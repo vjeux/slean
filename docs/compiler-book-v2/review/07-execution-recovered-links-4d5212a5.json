@@ -1,0 +1,3499 @@
+{
+  "chapter": "07-execution",
+  "checked_at_unix": 1797232372,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs",
+      "end_line": 150,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 150,
+      "markup": "[crates/slean-ir/src/interp.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs)",
+      "occurrence": 1,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [crates/slean-ir/src/interp.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs): `Interp::run`, `with_interpreter`, `with_active_interpreter`, the `Env` queries and errors."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs",
+      "end_line": 151,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 151,
+      "markup": "[crates/slean-ir/src/code.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs)",
+      "occurrence": 2,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [crates/slean-ir/src/code.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs): `Code`, decoding, the function-name interner and `literal_bits`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/abi.rs",
+      "end_line": 152,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 152,
+      "markup": "[crates/slean-ir/src/abi.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/abi.rs)",
+      "occurrence": 3,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [crates/slean-ir/src/abi.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/abi.rs): `lookup_symbol`, `lookup_native` and the executable's segments."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/capi.rs",
+      "end_line": 153,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 153,
+      "markup": "[crates/slean-ir/src/capi.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/capi.rs)",
+      "occurrence": 4,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [crates/slean-ir/src/capi.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/capi.rs): the environment over Lean objects, borrowed for each call."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/name.rs",
+      "end_line": 154,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 154,
+      "markup": "[crates/slean-ir/src/name.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/name.rs)",
+      "occurrence": 5,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [crates/slean-ir/src/name.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/name.rs): names printed as C++ prints them."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+      "end_line": 155,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 155,
+      "markup": "[specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md)",
+      "occurrence": 6,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md): Lean's results and errors, heartbeats, one interpreter per environment and thread, native lookups, messages and profiling."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md",
+      "end_line": 156,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 156,
+      "markup": "[specs/003-memory-safety/spec.md](https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md)",
+      "occurrence": 7,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [specs/003-memory-safety/spec.md](https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md): no native code reached from files."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+      "end_line": 157,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 157,
+      "markup": "[perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md)",
+      "occurrence": 8,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md) and [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): `core/interpreter` and the no-image import."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 157,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 157,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 9,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md) and [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): `core/interpreter` and the no-image import."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/88d8c5f3",
+      "end_line": 158,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 158,
+      "markup": "[88d8c5f3](https://github.com/vjeux/slean/commit/88d8c5f3)",
+      "occurrence": 10,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - Change records: [88d8c5f3](https://github.com/vjeux/slean/commit/88d8c5f3) (the executable's segments from its program headers), [3a96378a](https://github.com/vjeux/slean/commit/3a96378a) (compiled code calls the active interpreter), [b114527f](https://github.com/vjeux/slean/commit/b114527f) (the interner's initial size) and [43aece5b](https://github.com/vjeux/slean/commit/43aece5b) (heartbeats against a Lean release)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/3a96378a",
+      "end_line": 158,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 158,
+      "markup": "[3a96378a](https://github.com/vjeux/slean/commit/3a96378a)",
+      "occurrence": 11,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - Change records: [88d8c5f3](https://github.com/vjeux/slean/commit/88d8c5f3) (the executable's segments from its program headers), [3a96378a](https://github.com/vjeux/slean/commit/3a96378a) (compiled code calls the active interpreter), [b114527f](https://github.com/vjeux/slean/commit/b114527f) (the interner's initial size) and [43aece5b](https://github.com/vjeux/slean/commit/43aece5b) (heartbeats against a Lean release)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b114527f",
+      "end_line": 158,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 158,
+      "markup": "[b114527f](https://github.com/vjeux/slean/commit/b114527f)",
+      "occurrence": 12,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - Change records: [88d8c5f3](https://github.com/vjeux/slean/commit/88d8c5f3) (the executable's segments from its program headers), [3a96378a](https://github.com/vjeux/slean/commit/3a96378a) (compiled code calls the active interpreter), [b114527f](https://github.com/vjeux/slean/commit/b114527f) (the interner's initial size) and [43aece5b](https://github.com/vjeux/slean/commit/43aece5b) (heartbeats against a Lean release)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/43aece5b",
+      "end_line": 158,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 158,
+      "markup": "[43aece5b](https://github.com/vjeux/slean/commit/43aece5b)",
+      "occurrence": 13,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - Change records: [88d8c5f3](https://github.com/vjeux/slean/commit/88d8c5f3) (the executable's segments from its program headers), [3a96378a](https://github.com/vjeux/slean/commit/3a96378a) (compiled code calls the active interpreter), [b114527f](https://github.com/vjeux/slean/commit/b114527f) (the interner's initial size) and [43aece5b](https://github.com/vjeux/slean/commit/43aece5b) (heartbeats against a Lean release)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp",
+      "end_line": 160,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 160,
+      "markup": "[src/library/ir_interpreter.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp)",
+      "occurrence": 14,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [src/library/ir_interpreter.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp): the C++ interpreter, its symbol lookup, stub closures and `with_interpreter`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean",
+      "end_line": 161,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 161,
+      "markup": "[src/Lean/Compiler/IR/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean)",
+      "occurrence": 15,
+      "page": "01-interpreter.md",
+      "section": "The IR interpreter in slean-ir / Sources",
+      "source_line": "  - [src/Lean/Compiler/IR/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean): the IR the interpreter runs."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs",
+      "end_line": 156,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 156,
+      "markup": "[crates/slean-ir/src/interp.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs)",
+      "occurrence": 16,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [crates/slean-ir/src/interp.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs): `note_run`, `jit_threshold`, loops that switch to native code."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs",
+      "end_line": 157,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 157,
+      "markup": "[crates/slean-ir/src/jit/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs)",
+      "occurrence": 17,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs): `compile_hot`, batches and claims, the calling convention, `JIT_RUNTIME_IMPORTS`, `cranelift_settings` and the reference-counting helpers."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/ops.rs",
+      "end_line": 158,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 158,
+      "markup": "[crates/slean-ir/src/jit/ops.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/ops.rs)",
+      "occurrence": 18,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/ops.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/ops.rs): the runtime's inlined fast paths, from the header linked below."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs",
+      "end_line": 159,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 159,
+      "markup": "[crates/slean-ir/src/code.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs)",
+      "occurrence": 19,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [crates/slean-ir/src/code.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs): `Code::jit` and `Code::calls`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+      "end_line": 160,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 160,
+      "markup": "[specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md)",
+      "occurrence": 20,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md): the JIT on by default, hot code only, compilation cost, the threshold, shared compiled code, listed imports and the Mathlib measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/5712be52c",
+      "end_line": 161,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 161,
+      "markup": "[5712be52c](https://github.com/vjeux/slean/commit/5712be52c)",
+      "occurrence": 21,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - Change records: [5712be52c](https://github.com/vjeux/slean/commit/5712be52c) (the threshold of 4,096) and [3a96378a](https://github.com/vjeux/slean/commit/3a96378a) (callbacks into the interpreter active on the thread)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/3a96378a",
+      "end_line": 161,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 161,
+      "markup": "[3a96378a](https://github.com/vjeux/slean/commit/3a96378a)",
+      "occurrence": 22,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - Change records: [5712be52c](https://github.com/vjeux/slean/commit/5712be52c) (the threshold of 4,096) and [3a96378a](https://github.com/vjeux/slean/commit/3a96378a) (callbacks into the interpreter active on the thread)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean",
+      "end_line": 163,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 163,
+      "markup": "[src/Lean/Compiler/LCNF/EmitC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean)",
+      "occurrence": 23,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/EmitC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean): the C calling convention."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+      "end_line": 164,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 164,
+      "markup": "[src/include/lean/lean.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h)",
+      "occurrence": 24,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [src/include/lean/lean.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h): the runtime's inline fast paths."
+    },
+    {
+      "destination": "https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift",
+      "end_line": 166,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 166,
+      "markup": "[bytecodealliance/wasmtime: cranelift](https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift)",
+      "occurrence": 25,
+      "page": "02-cranelift-jit.md",
+      "section": "Cranelift compilation of hot IR functions / Sources",
+      "source_line": "  - [bytecodealliance/wasmtime: cranelift](https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift), at commit b3e41b606e08."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/aot.rs",
+      "end_line": 127,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 127,
+      "markup": "[crates/slean-build/src/aot.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/aot.rs)",
+      "occurrence": 26,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [crates/slean-build/src/aot.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/aot.rs): objects and traces, the library and its manifests, background updates, the base and the overlay, `overlay_limit`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/aot.rs",
+      "end_line": 128,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 128,
+      "markup": "[crates/slean-ir/src/jit/aot.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/aot.rs)",
+      "occurrence": 27,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/aot.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/aot.rs): object code per module, constants and literals at initialization, lazy slots, `link_shared`, `boxing_heartbeats` and the heartbeat switch."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs",
+      "end_line": 129,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 129,
+      "markup": "[crates/slean-ir/src/jit/seal.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs)",
+      "occurrence": 28,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/seal.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs): seals on cached libraries."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+      "end_line": 130,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 130,
+      "markup": "[specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md)",
+      "occurrence": 29,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md): libraries on by default, background updates, overlays, lazy slots, heartbeats, and the Mathlib measurement."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 131,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 131,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 30,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): the edit loop with libraries."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean",
+      "end_line": 133,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 133,
+      "markup": "[src/Lean/Compiler/LCNF/EmitC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean)",
+      "occurrence": 31,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/EmitC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean): the symbols and initializers object code reproduces."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp",
+      "end_line": 134,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 134,
+      "markup": "[src/library/ir_interpreter.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp)",
+      "occurrence": 32,
+      "page": "03-aot-libraries.md",
+      "section": "Ahead-of-time libraries for packages / Sources",
+      "source_line": "  - [src/library/ir_interpreter.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp): the boxing the reference interpreter does around native calls."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/shim.rs",
+      "end_line": 96,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 96,
+      "markup": "[crates/slean-ir/src/jit/shim.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/shim.rs)",
+      "occurrence": 33,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/shim.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/shim.rs): undefined symbols, imported modules, shims, their cache, and the SONAME stubs."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs",
+      "end_line": 97,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 97,
+      "markup": "[crates/slean-ir/src/jit/seal.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs)",
+      "occurrence": 34,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/seal.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs): the key, seals, file identities and `verify_with`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/precompile.rs",
+      "end_line": 98,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 98,
+      "markup": "[crates/slean-ir/src/precompile.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/precompile.rs)",
+      "occurrence": 35,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [crates/slean-ir/src/precompile.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/precompile.rs): which externs of a library need C."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/probe.rs",
+      "end_line": 99,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 99,
+      "markup": "[crates/slean-ir/src/probe.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/probe.rs)",
+      "occurrence": 36,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [crates/slean-ir/src/probe.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/probe.rs): the probe log of natives slean could not provide."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+      "end_line": 100,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 100,
+      "markup": "[specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md)",
+      "occurrence": 37,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md): plugins on a binary without Lean's compiled code, unprovided natives, and `precompileModules` on Cranelift."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md",
+      "end_line": 101,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 101,
+      "markup": "[specs/003-memory-safety/spec.md](https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md)",
+      "occurrence": 38,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [specs/003-memory-safety/spec.md](https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md): no native code from files, and its known gaps."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/76c0e679",
+      "end_line": 102,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 102,
+      "markup": "[76c0e679](https://github.com/vjeux/slean/commit/76c0e679)",
+      "occurrence": 39,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - Change records: [76c0e679](https://github.com/vjeux/slean/commit/76c0e679) and [fa31ac52](https://github.com/vjeux/slean/commit/fa31ac52) (pure-Lean precompiled libraries on Cranelift), [6222bde4](https://github.com/vjeux/slean/commit/6222bde4) (shims for ahead-of-time libraries) and [eaa9f1fe](https://github.com/vjeux/slean/commit/eaa9f1fe) (rebuilding a lost shim)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/fa31ac52",
+      "end_line": 102,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 102,
+      "markup": "[fa31ac52](https://github.com/vjeux/slean/commit/fa31ac52)",
+      "occurrence": 40,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - Change records: [76c0e679](https://github.com/vjeux/slean/commit/76c0e679) and [fa31ac52](https://github.com/vjeux/slean/commit/fa31ac52) (pure-Lean precompiled libraries on Cranelift), [6222bde4](https://github.com/vjeux/slean/commit/6222bde4) (shims for ahead-of-time libraries) and [eaa9f1fe](https://github.com/vjeux/slean/commit/eaa9f1fe) (rebuilding a lost shim)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/6222bde4",
+      "end_line": 102,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 102,
+      "markup": "[6222bde4](https://github.com/vjeux/slean/commit/6222bde4)",
+      "occurrence": 41,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - Change records: [76c0e679](https://github.com/vjeux/slean/commit/76c0e679) and [fa31ac52](https://github.com/vjeux/slean/commit/fa31ac52) (pure-Lean precompiled libraries on Cranelift), [6222bde4](https://github.com/vjeux/slean/commit/6222bde4) (shims for ahead-of-time libraries) and [eaa9f1fe](https://github.com/vjeux/slean/commit/eaa9f1fe) (rebuilding a lost shim)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/eaa9f1fe",
+      "end_line": 102,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 102,
+      "markup": "[eaa9f1fe](https://github.com/vjeux/slean/commit/eaa9f1fe)",
+      "occurrence": 42,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - Change records: [76c0e679](https://github.com/vjeux/slean/commit/76c0e679) and [fa31ac52](https://github.com/vjeux/slean/commit/fa31ac52) (pure-Lean precompiled libraries on Cranelift), [6222bde4](https://github.com/vjeux/slean/commit/6222bde4) (shims for ahead-of-time libraries) and [eaa9f1fe](https://github.com/vjeux/slean/commit/eaa9f1fe) (rebuilding a lost shim)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/FFI.lean",
+      "end_line": 104,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 104,
+      "markup": "[src/Lean/Compiler/FFI.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/FFI.lean)",
+      "occurrence": 43,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [src/Lean/Compiler/FFI.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/FFI.lean): the flags `leanc` passes to the C compiler."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/dynlib.cpp",
+      "end_line": 105,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 105,
+      "markup": "[src/library/dynlib.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/dynlib.cpp)",
+      "occurrence": 44,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [src/library/dynlib.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/dynlib.cpp): `Dynlib.load`."
+    },
+    {
+      "destination": "https://github.com/BLAKE3-team/BLAKE3",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[BLAKE3-team/BLAKE3](https://github.com/BLAKE3-team/BLAKE3)",
+      "occurrence": 45,
+      "page": "04-native-plugins.md",
+      "section": "Native plugins, shims and sealed libraries / Sources",
+      "source_line": "  - [BLAKE3-team/BLAKE3](https://github.com/BLAKE3-team/BLAKE3): the keyed hash."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md",
+      "end_line": 118,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 118,
+      "markup": "[specs/019-compiler/spec.md](https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md)",
+      "occurrence": 46,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [specs/019-compiler/spec.md](https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md): exact output, LCNF objects as views with sharing preserved, pass-internal state, scope sets and the local context in Rust."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs",
+      "end_line": 119,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 119,
+      "markup": "[crates/slean-compiler/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs)",
+      "occurrence": 47,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [crates/slean-compiler/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs): `closed!`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lcnf/basic_ports.rs",
+      "end_line": 120,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 120,
+      "markup": "[crates/slean-compiler/src/lcnf/basic_ports.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lcnf/basic_ports.rs)",
+      "occurrence": 48,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [crates/slean-compiler/src/lcnf/basic_ports.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lcnf/basic_ports.rs): `arg_to_let_value`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs",
+      "end_line": 121,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 121,
+      "markup": "[crates/slean-compiler-ir/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs)",
+      "occurrence": 49,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [crates/slean-compiler-ir/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs): the IR, the impure-phase passes and C emission in Rust."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/cb218c6d",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[cb218c6d](https://github.com/vjeux/slean/commit/cb218c6d)",
+      "occurrence": 50,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - Change records: [cb218c6d](https://github.com/vjeux/slean/commit/cb218c6d) (undo trails, with the list-literal measurements), [1ff2e101](https://github.com/vjeux/slean/commit/1ff2e101) (no scope copies in join points), [bf8cbb8e](https://github.com/vjeux/slean/commit/bf8cbb8e) (the local context mirrored in Rust) and [9d42c0d0](https://github.com/vjeux/slean/commit/9d42c0d0) (hashing in borrow inference)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/1ff2e101",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[1ff2e101](https://github.com/vjeux/slean/commit/1ff2e101)",
+      "occurrence": 51,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - Change records: [cb218c6d](https://github.com/vjeux/slean/commit/cb218c6d) (undo trails, with the list-literal measurements), [1ff2e101](https://github.com/vjeux/slean/commit/1ff2e101) (no scope copies in join points), [bf8cbb8e](https://github.com/vjeux/slean/commit/bf8cbb8e) (the local context mirrored in Rust) and [9d42c0d0](https://github.com/vjeux/slean/commit/9d42c0d0) (hashing in borrow inference)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/bf8cbb8e",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[bf8cbb8e](https://github.com/vjeux/slean/commit/bf8cbb8e)",
+      "occurrence": 52,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - Change records: [cb218c6d](https://github.com/vjeux/slean/commit/cb218c6d) (undo trails, with the list-literal measurements), [1ff2e101](https://github.com/vjeux/slean/commit/1ff2e101) (no scope copies in join points), [bf8cbb8e](https://github.com/vjeux/slean/commit/bf8cbb8e) (the local context mirrored in Rust) and [9d42c0d0](https://github.com/vjeux/slean/commit/9d42c0d0) (hashing in borrow inference)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/9d42c0d0",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[9d42c0d0](https://github.com/vjeux/slean/commit/9d42c0d0)",
+      "occurrence": 53,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - Change records: [cb218c6d](https://github.com/vjeux/slean/commit/cb218c6d) (undo trails, with the list-literal measurements), [1ff2e101](https://github.com/vjeux/slean/commit/1ff2e101) (no scope copies in join points), [bf8cbb8e](https://github.com/vjeux/slean/commit/bf8cbb8e) (the local context mirrored in Rust) and [9d42c0d0](https://github.com/vjeux/slean/commit/9d42c0d0) (hashing in borrow inference)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Basic.lean",
+      "end_line": 124,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 124,
+      "markup": "[src/Lean/Compiler/LCNF/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Basic.lean)",
+      "occurrence": 54,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Basic.lean): `Arg.toLetValue` and the `update…!` functions."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/stage0/stdlib/Lean/Compiler/LCNF/Basic.c",
+      "end_line": 125,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 125,
+      "markup": "[stage0/stdlib/Lean/Compiler/LCNF/Basic.c](https://github.com/leanprover/lean4/blob/v4.36.0/stage0/stdlib/Lean/Compiler/LCNF/Basic.c)",
+      "occurrence": 55,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [stage0/stdlib/Lean/Compiler/LCNF/Basic.c](https://github.com/leanprover/lean4/blob/v4.36.0/stage0/stdlib/Lean/Compiler/LCNF/Basic.c): the compiled `Arg.toLetValue` and its static `#[]`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/compact.cpp",
+      "end_line": 126,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 126,
+      "markup": "[src/runtime/compact.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/compact.cpp)",
+      "occurrence": 56,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [src/runtime/compact.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/compact.cpp): the compactor, which merges structurally equal objects."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/PhaseExt.lean",
+      "end_line": 127,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 127,
+      "markup": "[src/Lean/Compiler/LCNF/PhaseExt.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/PhaseExt.lean)",
+      "occurrence": 57,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/PhaseExt.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/PhaseExt.lean): the saved phases."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/LCtx.lean",
+      "end_line": 128,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 128,
+      "markup": "[src/Lean/Compiler/LCNF/LCtx.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/LCtx.lean)",
+      "occurrence": 58,
+      "page": "05-exact-compiler.md",
+      "section": "Byte-identical LCNF and IR passes in Rust / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/LCtx.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/LCtx.lean): the local context of six hash maps."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Passes.lean",
+      "end_line": 249,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 249,
+      "markup": "[src/Lean/Compiler/LCNF/Passes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Passes.lean)",
+      "occurrence": 59,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/Passes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Passes.lean): the pass list, its phases and `@[cpass]`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Main.lean",
+      "end_line": 250,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 250,
+      "markup": "[src/Lean/Compiler/LCNF/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Main.lean)",
+      "occurrence": 60,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Main.lean): `PassManager.run`, postponed compilation and the hand-off to `IR.toIR`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean",
+      "end_line": 251,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 251,
+      "markup": "[src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean)",
+      "occurrence": 61,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean), [src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean), [src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean), [src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean), [src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean) and [src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean): the memory passes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean",
+      "end_line": 251,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 251,
+      "markup": "[src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean)",
+      "occurrence": 62,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean), [src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean), [src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean), [src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean), [src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean) and [src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean): the memory passes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean",
+      "end_line": 251,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 251,
+      "markup": "[src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean)",
+      "occurrence": 63,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean), [src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean), [src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean), [src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean), [src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean) and [src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean): the memory passes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean",
+      "end_line": 251,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 251,
+      "markup": "[src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean)",
+      "occurrence": 64,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean), [src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean), [src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean), [src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean), [src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean) and [src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean): the memory passes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean",
+      "end_line": 251,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 251,
+      "markup": "[src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean)",
+      "occurrence": 65,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean), [src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean), [src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean), [src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean), [src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean) and [src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean): the memory passes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean",
+      "end_line": 251,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 251,
+      "markup": "[src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean)",
+      "occurrence": 66,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/ResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean), [src/Lean/Compiler/LCNF/InferBorrow.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean), [src/Lean/Compiler/LCNF/ExplicitBoxing.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean), [src/Lean/Compiler/LCNF/ExplicitRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean), [src/Lean/Compiler/LCNF/ExpandResetReuse.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean) and [src/Lean/Compiler/LCNF/CoalesceRC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean): the memory passes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean",
+      "end_line": 252,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 252,
+      "markup": "[src/Lean/Compiler/LCNF/EmitC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean)",
+      "occurrence": 67,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/LCNF/EmitC.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean): C emission and module initializers."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean",
+      "end_line": 253,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 253,
+      "markup": "[src/Lean/Compiler/IR/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean)",
+      "occurrence": 68,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/IR/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean) and [src/Lean/Compiler/IR.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean): IR types and `IR.compile`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean",
+      "end_line": 253,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 253,
+      "markup": "[src/Lean/Compiler/IR.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean)",
+      "occurrence": 69,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/IR/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean) and [src/Lean/Compiler/IR.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean): IR types and `IR.compile`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean",
+      "end_line": 254,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 254,
+      "markup": "[src/Lean/Compiler/IR/EmitLLVM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean)",
+      "occurrence": 70,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/IR/EmitLLVM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean) and [src/Lean/Shell.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean): `--bc`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean",
+      "end_line": 254,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 254,
+      "markup": "[src/Lean/Shell.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean)",
+      "occurrence": 71,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Lean/Compiler/IR/EmitLLVM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean) and [src/Lean/Shell.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean): `--bc`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp",
+      "end_line": 255,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 255,
+      "markup": "[src/library/ir_interpreter.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp)",
+      "occurrence": 72,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/library/ir_interpreter.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp): the interpreter, native lookup and stub closures."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean",
+      "end_line": 256,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 256,
+      "markup": "[src/Leanc.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean)",
+      "occurrence": 73,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Leanc.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean) and [src/LeanIR.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean): `leanc` and `leanir`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean",
+      "end_line": 256,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 256,
+      "markup": "[src/LeanIR.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean)",
+      "occurrence": 74,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Leanc.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean) and [src/LeanIR.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean): `leanc` and `leanir`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/List/Basic.lean",
+      "end_line": 257,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 257,
+      "markup": "[src/Init/Data/List/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/List/Basic.lean)",
+      "occurrence": 75,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [src/Init/Data/List/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/List/Basic.lean): `List.mapTR` and `map_eq_mapTR`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/15557",
+      "end_line": 258,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 258,
+      "markup": "[leanprover/lean4 pull request 15557](https://github.com/leanprover/lean4/pull/15557)",
+      "occurrence": 76,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [leanprover/lean4 pull request 15557](https://github.com/leanprover/lean4/pull/15557): a bytecode interpreter, after v4.36.0."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md",
+      "end_line": 260,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 260,
+      "markup": "[specs/019-compiler/spec.md](https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md)",
+      "occurrence": 77,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [specs/019-compiler/spec.md](https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md): byte-identical output, Lean objects for LCNF, preserved sharing."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+      "end_line": 261,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 261,
+      "markup": "[specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md)",
+      "occurrence": 78,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [specs/015-interpreter-jit-aot/spec.md](https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md): the interpreter, JIT and libraries, their defaults and the Mathlib measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md",
+      "end_line": 262,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 262,
+      "markup": "[specs/003-memory-safety/spec.md](https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md)",
+      "occurrence": 79,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [specs/003-memory-safety/spec.md](https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md): no native code from files."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs",
+      "end_line": 263,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 263,
+      "markup": "[crates/slean-compiler/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs)",
+      "occurrence": 80,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [crates/slean-compiler/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs) and [crates/slean-compiler-ir/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs): the code generator in Rust."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs",
+      "end_line": 263,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 263,
+      "markup": "[crates/slean-compiler-ir/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs)",
+      "occurrence": 81,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [crates/slean-compiler/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs) and [crates/slean-compiler-ir/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs): the code generator in Rust."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs",
+      "end_line": 264,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 264,
+      "markup": "[crates/slean-ir/src/interp.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs)",
+      "occurrence": 82,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [crates/slean-ir/src/interp.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs): the interpreter and the JIT threshold."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs",
+      "end_line": 265,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 265,
+      "markup": "[crates/slean-ir/src/jit/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs)",
+      "occurrence": 83,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs): Cranelift settings and reference-counting helpers."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs",
+      "end_line": 266,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 266,
+      "markup": "[crates/slean-ir/src/jit/seal.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs)",
+      "occurrence": 84,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [crates/slean-ir/src/jit/seal.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs): sealed libraries."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/5712be52c",
+      "end_line": 267,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 267,
+      "markup": "[5712be52c](https://github.com/vjeux/slean/commit/5712be52c)",
+      "occurrence": 85,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - Change records: [5712be52c](https://github.com/vjeux/slean/commit/5712be52c) (the JIT threshold) and [43aece5b](https://github.com/vjeux/slean/commit/43aece5b) (heartbeats against a Lean release)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/43aece5b",
+      "end_line": 267,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 267,
+      "markup": "[43aece5b](https://github.com/vjeux/slean/commit/43aece5b)",
+      "occurrence": 86,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - Change records: [5712be52c](https://github.com/vjeux/slean/commit/5712be52c) (the JIT threshold) and [43aece5b](https://github.com/vjeux/slean/commit/43aece5b) (heartbeats against a Lean release)."
+    },
+    {
+      "destination": "https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift",
+      "end_line": 269,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 269,
+      "markup": "[bytecodealliance/wasmtime: cranelift](https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift)",
+      "occurrence": 87,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - [bytecodealliance/wasmtime: cranelift](https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift), at commit b3e41b606e08."
+    },
+    {
+      "destination": "https://arxiv.org/abs/1908.05647",
+      "end_line": 270,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 270,
+      "markup": "[*Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming*](https://arxiv.org/abs/1908.05647)",
+      "occurrence": 88,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - Sebastian Ullrich and Leonardo de Moura, [*Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming*](https://arxiv.org/abs/1908.05647), IFL 2019."
+    },
+    {
+      "destination": "https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/",
+      "end_line": 271,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 271,
+      "markup": "[*Perceus: Garbage Free Reference Counting with Reuse*](https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/)",
+      "occurrence": 89,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - Alex Reinking, Ningning Xie, Leonardo de Moura and Daan Leijen, [*Perceus: Garbage Free Reference Counting with Reuse*](https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/), PLDI 2021."
+    },
+    {
+      "destination": "https://www.microsoft.com/en-us/research/publication/compiling-without-continuations/",
+      "end_line": 272,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 272,
+      "markup": "[*Compiling without continuations*](https://www.microsoft.com/en-us/research/publication/compiling-without-continuations/)",
+      "occurrence": 90,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - Luke Maurer, Paul Downen, Zena M. Ariola and Simon Peyton Jones, [*Compiling without continuations*](https://www.microsoft.com/en-us/research/publication/compiling-without-continuations/), PLDI 2017."
+    },
+    {
+      "destination": "https://arxiv.org/abs/2011.13127",
+      "end_line": 273,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 273,
+      "markup": "[*Copy-and-Patch Compilation*](https://arxiv.org/abs/2011.13127)",
+      "occurrence": 91,
+      "page": "index.md",
+      "section": "Chapter 7 — Compilation and execution / Sources",
+      "source_line": "  - Haoran Xu and Fredrik Kjolstad, [*Copy-and-Patch Compilation*](https://arxiv.org/abs/2011.13127), OOPSLA 2021."
+    }
+  ],
+  "occurrences": 91,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "51656a2522f9b296d463147f7927536ad4e64415"
+  },
+  "schema": 1,
+  "slean_pin": "51656a2522f9b296d463147f7927536ad4e64415",
+  "source_dir": "07-execution",
+  "source_hashes": {
+    "01-interpreter": "41c56d2b997b176acd6ed749f31801586f1cb9febf2337cd72a222ce4306ea77",
+    "02-cranelift-jit": "289106f585bc196b21b04fe20b5e9c874ca3f4931bf02775d64f2c1e417a8d80",
+    "03-aot-libraries": "24c7312c8908b177f69dd7a2bd881df6e2776a7f16c7c971535db7027be32063",
+    "04-native-plugins": "93d5e96bc9aca3a275cc31cfd5584e1d952f1a6ed2233e160c9eef330778e000",
+    "05-exact-compiler": "5742b3fbdb5ed97bd2a12b6c38f59c99dc02bdf0132764e85a8dbde883aaf16c",
+    "index": "4d5212a585dab1e4b2b8d0dd5052dac96686598b9323dbd864fa36961b8281fd"
+  },
+  "status": "pass",
+  "unique_urls": 66,
+  "url_checks": [
+    {
+      "destination": "https://arxiv.org/abs/1908.05647",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://arxiv.org/abs/1908.05647",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 40876,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://arxiv.org/abs/1908.05647"
+          }
+        ],
+        "status": "pass",
+        "title": "[1908.05647] Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming"
+      }
+    },
+    {
+      "destination": "https://arxiv.org/abs/2011.13127",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://arxiv.org/abs/2011.13127",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 45352,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://arxiv.org/abs/2011.13127"
+          }
+        ],
+        "status": "pass",
+        "title": "[2011.13127] Copy-and-Patch Compilation: A fast compilation algorithm for high-level languages and bytecode"
+      }
+    },
+    {
+      "destination": "https://github.com/BLAKE3-team/BLAKE3",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/BLAKE3-team/BLAKE3",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 305060,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/BLAKE3-team/BLAKE3"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - BLAKE3-team/BLAKE3: the official Rust and C implementations of the BLAKE3 cryptographic hash function · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift",
+        "git_oid": "b3e41b606e082e98c8de485942a5543ed6800c8c",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 259557,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/bytecodealliance/wasmtime/tree/b3e41b606e082e98c8de485942a5543ed6800c8c/cranelift"
+          }
+        ],
+        "status": "pass",
+        "title": "wasmtime/cranelift at b3e41b606e082e98c8de485942a5543ed6800c8c · bytecodealliance/wasmtime · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/List/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d99b37a6ff92aba32801ecf221eaece95db29faa",
+        "path": "src/Init/Data/List/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/List/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/List/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Data/List/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/FFI.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "219f0f9f3362b4b27964dd0b024b20ab285f0f62",
+        "path": "src/Lean/Compiler/FFI.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/FFI.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 207506,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/FFI.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/FFI.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d112b9b70c0d0d7eacb9cd16aa7654444f513077",
+        "path": "src/Lean/Compiler/IR.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 200526,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/IR.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "82b1c28be4ad727134f70a828bc94cdbde168ef5",
+        "path": "src/Lean/Compiler/IR/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/IR/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "87b00bd12a8663ec6020616bdedb99aa0d02b149",
+        "path": "src/Lean/Compiler/IR/EmitLLVM.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/IR/EmitLLVM.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/IR/EmitLLVM.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8d62f0d5fa484735efac2756bc271017b16cbd23",
+        "path": "src/Lean/Compiler/LCNF/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c63fb935c8d6fd3b7a3017c28b59ced774a87883",
+        "path": "src/Lean/Compiler/LCNF/CoalesceRC.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 231970,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/CoalesceRC.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/CoalesceRC.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "fa0dca009903874529661399c32a89a86c9bf3a3",
+        "path": "src/Lean/Compiler/LCNF/EmitC.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/EmitC.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/EmitC.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "de4ab29caa792acf3b7bf0a2e1c601672f6463fd",
+        "path": "src/Lean/Compiler/LCNF/ExpandResetReuse.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 347470,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExpandResetReuse.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/ExpandResetReuse.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7d36b3223bd202cd176ea6d7d6cbac1bfdc1c87b",
+        "path": "src/Lean/Compiler/LCNF/ExplicitBoxing.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 343093,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitBoxing.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/ExplicitBoxing.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7ded0e81caf40666094b7c759944b43547552ce8",
+        "path": "src/Lean/Compiler/LCNF/ExplicitRC.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ExplicitRC.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/ExplicitRC.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "54d168312e46c2066e4d93430d36c1f0c0353cec",
+        "path": "src/Lean/Compiler/LCNF/InferBorrow.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 378715,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/InferBorrow.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/InferBorrow.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/LCtx.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "91952cdb9213c2f44ca6edd47ad0f628a1cdb971",
+        "path": "src/Lean/Compiler/LCNF/LCtx.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/LCtx.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 237623,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/LCtx.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/LCtx.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Main.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b45ef9517225c9a07de317811493a34fb2c8e064",
+        "path": "src/Lean/Compiler/LCNF/Main.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Main.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 295874,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Main.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/Main.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Passes.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1c96fe21fa23fc4e2bc05304fc972d086b61a3b8",
+        "path": "src/Lean/Compiler/LCNF/Passes.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Passes.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 271229,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/Passes.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/Passes.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/PhaseExt.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "748231c42a9440cdc69d91f85a29a36328748df0",
+        "path": "src/Lean/Compiler/LCNF/PhaseExt.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/PhaseExt.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 287866,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/PhaseExt.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/PhaseExt.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "fc120590a914feecdd6c12d15ea43cc4569732d3",
+        "path": "src/Lean/Compiler/LCNF/ResetReuse.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 325602,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Compiler/LCNF/ResetReuse.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Compiler/LCNF/ResetReuse.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "eda810d0d63b4ece906150f9a26462614991c25d",
+        "path": "src/Lean/Shell.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Shell.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Shell.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dc9839259ab92e03459757278ee24e785505d58d",
+        "path": "src/LeanIR.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 259314,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanIR.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/LeanIR.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "da517a3bf8a1dd6b0c1770deae367be40725b6bf",
+        "path": "src/Leanc.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 200040,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Leanc.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Leanc.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a464f75872ba566055ed2d1afa5e5aa456b699ee",
+        "path": "src/include/lean/lean.h",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/include/lean/lean.h at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/dynlib.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "37473ff2071823f85f6b032b85e47083d5a7755b",
+        "path": "src/library/dynlib.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/dynlib.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 223132,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/dynlib.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/library/dynlib.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9d18f8f5bf23b6b9352b8060e8aa0fcfeae2cf5d",
+        "path": "src/library/ir_interpreter.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/library/ir_interpreter.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/library/ir_interpreter.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/compact.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "73c9a4e18798496bc764cdb7e9899021eed3e4b3",
+        "path": "src/runtime/compact.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/compact.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/compact.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/runtime/compact.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/stage0/stdlib/Lean/Compiler/LCNF/Basic.c",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "6e9551cf24542a2abd2b60be67556ac9d5c4394a",
+        "path": "stage0/stdlib/Lean/Compiler/LCNF/Basic.c",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/stage0/stdlib/Lean/Compiler/LCNF/Basic.c",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 187548,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/stage0/stdlib/Lean/Compiler/LCNF/Basic.c"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/stage0/stdlib/Lean/Compiler/LCNF/Basic.c at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/15557",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "refs/pull/15557/head",
+        "commit": "a12836171e781c689f153b3946bb52cf33d4e294",
+        "historical_justification": "Proposal cited separately from the pinned release; no claim of inclusion",
+        "kind": "pull",
+        "lines": null,
+        "object_id": "a12836171e781c689f153b3946bb52cf33d4e294",
+        "path": "",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/pull/15557",
+        "git_oid": "a12836171e781c689f153b3946bb52cf33d4e294",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/pull/15557"
+          }
+        ],
+        "status": "pass",
+        "title": "perf: bytecode interpreter by Rob23oba · Pull Request #15557 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/aot.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c056341b44c21e2b6a1f93ab5b9f82156313449f",
+        "path": "crates/slean-build/src/aot.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/aot.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/aot.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-build/src/aot.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2c64e06b7f284f18034504143a32b6904cb9bd41",
+        "path": "crates/slean-compiler-ir/src/lib.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 286558,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler-ir/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-compiler-ir/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lcnf/basic_ports.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7ae5d18b0c2b6cd1f59c445505c643f5de880634",
+        "path": "crates/slean-compiler/src/lcnf/basic_ports.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lcnf/basic_ports.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lcnf/basic_ports.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-compiler/src/lcnf/basic_ports.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "24668439d4fec4d62d4539cd28864dea206dbf02",
+        "path": "crates/slean-compiler/src/lib.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 244231,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-compiler/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-compiler/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/abi.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b7d900fdf976e74ef4686c63b35799ba2e1a0e3d",
+        "path": "crates/slean-ir/src/abi.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/abi.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/abi.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/abi.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/capi.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "fd3a7de2ac859e7167b02d76a08ad56f0524bf93",
+        "path": "crates/slean-ir/src/capi.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/capi.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/capi.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/capi.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "e2ea2b0f548c8c1ca83755b974674604cc233be7",
+        "path": "crates/slean-ir/src/code.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/code.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/code.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "16dd2882191b1720c0c1d6c0e7da026b7bb0d016",
+        "path": "crates/slean-ir/src/interp.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/interp.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/interp.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/aot.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c13960a353eaede516d1e2ced1cf9cc84f12bde9",
+        "path": "crates/slean-ir/src/jit/aot.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/aot.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/aot.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/jit/aot.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "064b9bffcb6909e6ccf421ac2055462f477b9673",
+        "path": "crates/slean-ir/src/jit/mod.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/mod.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/jit/mod.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/ops.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dba854a641c6189374641aaeb92543c2d9aa4515",
+        "path": "crates/slean-ir/src/jit/ops.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/ops.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/ops.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/jit/ops.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a616bb9009f3d156cddd0940761a8ecefb5333f2",
+        "path": "crates/slean-ir/src/jit/seal.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 328879,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/seal.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/jit/seal.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/shim.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d3ac98f66e98010192c7589fad19c68745908f1e",
+        "path": "crates/slean-ir/src/jit/shim.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/shim.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/jit/shim.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/jit/shim.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/name.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "4c6dd022399972dbd3423164512d50778a2e48cb",
+        "path": "crates/slean-ir/src/name.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/name.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 365606,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/name.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/name.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/precompile.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dd894c3b43e3bf02bf2b1a25b842a1e89fd513a6",
+        "path": "crates/slean-ir/src/precompile.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/precompile.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 354492,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/precompile.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/precompile.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/probe.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "e776e388d1c1af19ac379ae10fa5d64b26573e0b",
+        "path": "crates/slean-ir/src/probe.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/probe.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 271172,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ir/src/probe.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ir/src/probe.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c2ba8d4f47ef1ab85cdeaedc296eabe4f6f17f53",
+        "path": "perf/OPPORTUNITIES.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/perf/OPPORTUNITIES.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c46e6bfee3a6ab0e46207cba5de62b9c232a76a6",
+        "path": "perf/README.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/perf/README.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/perf/README.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b38206ba34b55a1a5c4c518929ffdf6fba09bff3",
+        "path": "specs/003-memory-safety/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 269270,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/003-memory-safety/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/003-memory-safety/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "cc1cdcd557fcb6239576cd2a04f1785082a13b0b",
+        "path": "specs/015-interpreter-jit-aot/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 276043,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/015-interpreter-jit-aot/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/015-interpreter-jit-aot/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "ac9b855abb2b82b72bf0f56667cfe07aa440a79d",
+        "path": "specs/019-compiler/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 219856,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/019-compiler/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/019-compiler/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/1ff2e101",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "1ff2e101",
+        "commit": "1ff2e10125405c9bb8255370f9077272c228487a",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "1ff2e10125405c9bb8255370f9077272c228487a",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/1ff2e101",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/1ff2e101"
+          }
+        ],
+        "status": "pass",
+        "title": "LCNF join points: no scope copy per alternative or per join point (sp… · vjeux/slean@1ff2e10 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/3a96378a",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "3a96378a",
+        "commit": "3a96378ae143ecb3c7e1207cc5c0cec07e27321a",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "3a96378ae143ecb3c7e1207cc5c0cec07e27321a",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/3a96378a",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 389330,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/3a96378a"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir interp (perf-jit): compiled code calls back into the interpr… · vjeux/slean@3a96378 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/43aece5b",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "43aece5b",
+        "commit": "43aece5bf3578868fd50552656b4a255350b1df1",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "43aece5bf3578868fd50552656b4a255350b1df1",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/43aece5b",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/43aece5b"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir, xtask: the SLEAN_IR_CPP path to Lean's C++ interpreter is g… · vjeux/slean@43aece5 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/5712be52c",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "5712be52c",
+        "commit": "5712be52c05dd363ca663d49f99b95543d43abf1",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "5712be52c05dd363ca663d49f99b95543d43abf1",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/5712be52c",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 302865,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/5712be52c"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir interp (perf-jit): the JIT compiles a function after 4096 ru… · vjeux/slean@5712be5 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/6222bde4",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "6222bde4",
+        "commit": "6222bde465907862a2c0e04be371f66ae08eaf2d",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "6222bde465907862a2c0e04be371f66ae08eaf2d",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/6222bde4",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/6222bde4"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir aot (perf-jit): an ahead-of-time library calling functions s… · vjeux/slean@6222bde · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/76c0e679",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "76c0e679",
+        "commit": "76c0e679fa5c02df83b2d3260af68037d555ec7f",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "76c0e679fa5c02df83b2d3260af68037d555ec7f",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/76c0e679",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 300970,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/76c0e679"
+          }
+        ],
+        "status": "pass",
+        "title": "spec 015 FR21 + spec 031 DEC-6: run pure-Lean precompileModules on Cr… · vjeux/slean@76c0e67 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/88d8c5f3",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "88d8c5f3",
+        "commit": "88d8c5f308196d65769f543fbee91f9a03f75f01",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "88d8c5f308196d65769f543fbee91f9a03f75f01",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/88d8c5f3",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/88d8c5f3"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir abi (perf-jit): the executable's segments come from its ELF … · vjeux/slean@88d8c5f · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/9d42c0d0",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "9d42c0d0",
+        "commit": "9d42c0d027a248ba78370e302463a60e719e5c26",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "9d42c0d027a248ba78370e302463a60e719e5c26",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/9d42c0d0",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 279678,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/9d42c0d0"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-compiler-ir (perf): InferBorrow's parameter index and FVarId se… · vjeux/slean@9d42c0d · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b114527f",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "b114527f",
+        "commit": "b114527f40d551bdea333fc0e39e71c408e5c93c",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "b114527f40d551bdea333fc0e39e71c408e5c93c",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/b114527f",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 236960,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/b114527f"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir code (perf-jit): the function-name interner starts at its im… · vjeux/slean@b114527 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/bf8cbb8e",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "bf8cbb8e",
+        "commit": "bf8cbb8e9dd0cb9aacb3d916b7318375dcb852db",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "bf8cbb8e9dd0cb9aacb3d916b7318375dcb852db",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/bf8cbb8e",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/bf8cbb8e"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-compiler (perf): LCNF's local context lives in Rust during a ru… · vjeux/slean@bf8cbb8 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/cb218c6d",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "cb218c6d",
+        "commit": "cb218c6dfe68eb8916d4ebd52bbe744ee1d6a1f4",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "cb218c6dfe68eb8916d4ebd52bbe744ee1d6a1f4",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/cb218c6d",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/cb218c6d"
+          }
+        ],
+        "status": "pass",
+        "title": "LCNF: scope sets are undo trails, not copies per binder; inferBorrow'… · vjeux/slean@cb218c6 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/eaa9f1fe",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "eaa9f1fe",
+        "commit": "eaa9f1fe7e929f779619efba461b82ec722beb17",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "eaa9f1fe7e929f779619efba461b82ec722beb17",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/eaa9f1fe",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/eaa9f1fe"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-ir shim (perf-jit): an ahead-of-time library's lost or changed … · vjeux/slean@eaa9f1f · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/fa31ac52",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "fa31ac52",
+        "commit": "fa31ac5261a7c9fc36bda7f7164b3273200ef780",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "fa31ac5261a7c9fc36bda7f7164b3273200ef780",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/fa31ac52",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/fa31ac52"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-build, xtask: pure-Lean precompiled libraries build natively, w… · vjeux/slean@fa31ac5 · GitHub"
+      }
+    },
+    {
+      "destination": "https://www.microsoft.com/en-us/research/publication/compiling-without-continuations/",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://www.microsoft.com/en-us/research/publication/compiling-without-continuations/",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 170573,
+            "content_type": "text/html; charset=UTF-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://www.microsoft.com/en-us/research/publication/compiling-without-continuations/"
+          }
+        ],
+        "status": "pass",
+        "title": "Compiling without continuations - Microsoft Research"
+      }
+    },
+    {
+      "destination": "https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 174726,
+            "content_type": "text/html; charset=UTF-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/"
+          }
+        ],
+        "status": "pass",
+        "title": "Perceus: Garbage Free Reference Counting with Reuse (Extended version) - Microsoft Research"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2038 @@
+{
+  "chapter": "09-workbench",
+  "checked_at_unix": 1797232429,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+      "end_line": 145,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 145,
+      "markup": "[INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md)",
+      "occurrence": 1,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - [INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md): queries, frames and verifying traces; the read kinds and choke points; the measured read sets and the table of reuse per keyed read; order in fingerprints; slean's own recording."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md",
+      "end_line": 146,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 146,
+      "markup": "[specs/030-incremental-build/spec.md](https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md)",
+      "occurrence": 2,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - [specs/030-incremental-build/spec.md](https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md): recording requirements, versions by content and by inputs, keyed reads, and the task-reads gap with its 142 and 143 counts."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-record/src/lib.rs",
+      "end_line": 147,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 147,
+      "markup": "[crates/slean-record/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-record/src/lib.rs)",
+      "occurrence": 3,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - [crates/slean-record/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-record/src/lib.rs): `Read`, `Recording`, frames, fingerprints and `first_mismatch`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-env/src/environment.rs",
+      "end_line": 148,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 148,
+      "markup": "[crates/slean-env/src/environment.rs](https://github.com/vjeux/slean/blob/main/crates/slean-env/src/environment.rs)",
+      "occurrence": 4,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - [crates/slean-env/src/environment.rs](https://github.com/vjeux/slean/blob/main/crates/slean-env/src/environment.rs): the environment port's constant reads and the part each lookup records."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean",
+      "end_line": 150,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 150,
+      "markup": "[src/Lean/Environment.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean)",
+      "occurrence": 5,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - [src/Lean/Environment.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean): `find?`, `findConstVal?`, extension states and their accessors."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean",
+      "end_line": 151,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 151,
+      "markup": "[src/Lean/Language/Lean.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean)",
+      "occurrence": 6,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - [src/Lean/Language/Lean.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean): the language server's reuse up to the first changed command."
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1145/3236774",
+      "end_line": 153,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 153,
+      "markup": "[*Build systems à la carte*](https://api.crossref.org/works/10.1145/3236774)",
+      "occurrence": 7,
+      "page": "01-recorded-reads.md",
+      "section": "Recorded reads / Sources",
+      "source_line": "  - Andrey Mokhov, Neil Mitchell and Simon Peyton Jones, [*Build systems à la carte*](https://api.crossref.org/works/10.1145/3236774), ICFP 2018; DOI 10.1145/3236774, linked to its Crossref bibliographic record: verifying traces."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md",
+      "end_line": 149,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 149,
+      "markup": "[specs/030-incremental-build/spec.md](https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md)",
+      "occurrence": 8,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [specs/030-incremental-build/spec.md](https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md): the daemon's requirements: what is served, the key, headers, stale imports, bounded resources, the fast path, deferred full runs and the Lake daemon."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+      "end_line": 150,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 150,
+      "markup": "[INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md)",
+      "occurrence": 9,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md): the daemon's design and its measurements, the fast path's rules and the Lake daemon's times."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/key.rs",
+      "end_line": 151,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 151,
+      "markup": "[crates/slean-build/src/daemon/key.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/key.rs)",
+      "occurrence": 10,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [crates/slean-build/src/daemon/key.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/key.rs): the daemon's key."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/cache.rs",
+      "end_line": 152,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 152,
+      "markup": "[crates/slean-build/src/daemon/cache.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/cache.rs)",
+      "occurrence": 11,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [crates/slean-build/src/daemon/cache.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/cache.rs): `HeaderKey`, the header and options snapshots are filed by."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/daemon.rs",
+      "end_line": 153,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 153,
+      "markup": "[crates/slean-driver/src/daemon.rs](https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/daemon.rs)",
+      "occurrence": 12,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [crates/slean-driver/src/daemon.rs](https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/daemon.rs): the served check, `fast_check` and the fallback to Lean's reuse."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/51656a2522f9b296d463147f7927536ad4e64415/crates/slean-build/src/daemon/fast.rs",
+      "end_line": 154,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 154,
+      "markup": "[crates/slean-build/src/daemon/fast.rs](https://github.com/vjeux/slean/blob/51656a2522f9b296d463147f7927536ad4e64415/crates/slean-build/src/daemon/fast.rs)",
+      "occurrence": 13,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [crates/slean-build/src/daemon/fast.rs](https://github.com/vjeux/slean/blob/51656a2522f9b296d463147f7927536ad4e64415/crates/slean-build/src/daemon/fast.rs): edits, changed state and `conflict`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Frontend.lean",
+      "end_line": 156,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 156,
+      "markup": "[src/Lean/Elab/Frontend.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Frontend.lean)",
+      "occurrence": 14,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [src/Lean/Elab/Frontend.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Frontend.lean): the frontend whose steps the daemon runs, and header snapshots."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean",
+      "end_line": 157,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 157,
+      "markup": "[src/Lean/Language/Lean.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean)",
+      "occurrence": 15,
+      "page": "02-resident-daemons.md",
+      "section": "The resident daemon / Sources",
+      "source_line": "  - [src/Lean/Language/Lean.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean): reuse of snapshots up to the first changed command."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md",
+      "end_line": 103,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 103,
+      "markup": "[specs/031-lake/spec.md](https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md)",
+      "occurrence": 16,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [specs/031-lake/spec.md](https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md): identical output, exit codes and files; delegation; Lake's loader and custom targets; the cached version line; updates in place; archives without native code."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+      "end_line": 104,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 104,
+      "markup": "[INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md)",
+      "occurrence": 17,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md): `depHash` bit for bit on Mathlib, the no-op and full build measurements, byte-identical artifacts, determinism, the scheduler and the critical path."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/LAKE.md",
+      "end_line": 105,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 105,
+      "markup": "[LAKE.md](https://github.com/vjeux/slean/blob/main/LAKE.md)",
+      "occurrence": 18,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [LAKE.md](https://github.com/vjeux/slean/blob/main/LAKE.md): the native and delegated paths and Lake's job accounting."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/dag.rs",
+      "end_line": 106,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 106,
+      "markup": "[crates/slean-build/src/dag.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/dag.rs)",
+      "occurrence": 19,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [crates/slean-build/src/dag.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/dag.rs): `critical_path` and the parallel executor."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/lake/build.rs",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[crates/slean-build/src/lake/build.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/lake/build.rs)",
+      "occurrence": 20,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [crates/slean-build/src/lake/build.rs](https://github.com/vjeux/slean/blob/main/crates/slean-build/src/lake/build.rs): where each command keeps its durations, and the estimated costs."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean",
+      "end_line": 109,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 109,
+      "markup": "[src/lake/Lake/Build/Trace.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean)",
+      "occurrence": 21,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [src/lake/Lake/Build/Trace.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean): traces, hashes and `mix`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean",
+      "end_line": 110,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 110,
+      "markup": "[src/lake/Lake/Build/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean)",
+      "occurrence": 22,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [src/lake/Lake/Build/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean): module traces and import information."
+    },
+    {
+      "destination": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean",
+      "end_line": 112,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 112,
+      "markup": "[mathlib4, Mathlib/Tactic/Says.lean](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean)",
+      "occurrence": 23,
+      "page": "03-lake-exact-builds.md",
+      "section": "Builds that match Lake's traces / Sources",
+      "source_line": "  - [mathlib4, Mathlib/Tactic/Says.lean](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean), at the commit tagged v4.36.0: the `says` tactic and the `CI` variable."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md",
+      "end_line": 110,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 110,
+      "markup": "[specs/034-repl-compat/spec.md](https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md)",
+      "occurrence": 24,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - [specs/034-repl-compat/spec.md](https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md): the protocol, ids, pickles, extensions under the `slean` key, time limits, crash isolation, pipelining, and the PutnamBench differences at the heartbeat limit."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/repl/pipeline.rs",
+      "end_line": 111,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 111,
+      "markup": "[crates/slean-driver/src/repl/pipeline.rs](https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/repl/pipeline.rs)",
+      "occurrence": 25,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - [crates/slean-driver/src/repl/pipeline.rs](https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/repl/pipeline.rs): pipelined requests and the two limits."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/31906653c",
+      "end_line": 112,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 112,
+      "markup": "[31906653c](https://github.com/vjeux/slean/commit/31906653c)",
+      "occurrence": 26,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - Change record: [31906653c](https://github.com/vjeux/slean/commit/31906653c) (the window of 128 checks per core, with the PutnamBench and 16-client measurements)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/032-proof-state-snapshots/spec.md",
+      "end_line": 113,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 113,
+      "markup": "[specs/032-proof-state-snapshots/spec.md](https://github.com/vjeux/slean/blob/main/specs/032-proof-state-snapshots/spec.md)",
+      "occurrence": 27,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - [specs/032-proof-state-snapshots/spec.md](https://github.com/vjeux/slean/blob/main/specs/032-proof-state-snapshots/spec.md): the snapshot methods, branching, child snapshots, closed candidates, the environment before the command, kernel checks and limits."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-server/src/snapshot_rpc/proof_state.rs",
+      "end_line": 114,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 114,
+      "markup": "[crates/slean-server/src/snapshot_rpc/proof_state.rs](https://github.com/vjeux/slean/blob/main/crates/slean-server/src/snapshot_rpc/proof_state.rs)",
+      "occurrence": 28,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - [crates/slean-server/src/snapshot_rpc/proof_state.rs](https://github.com/vjeux/slean/blob/main/crates/slean-server/src/snapshot_rpc/proof_state.rs): branching, closed candidates, kernel replay and `kernelChecked`."
+    },
+    {
+      "destination": "https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md",
+      "end_line": 116,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 116,
+      "markup": "[leanprover-community/repl, README.md](https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md)",
+      "occurrence": 29,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - [leanprover-community/repl, README.md](https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md), at the commit tagged v4.36.0: the reference protocol."
+    },
+    {
+      "destination": "https://arxiv.org/abs/2605.25556",
+      "end_line": 118,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 118,
+      "markup": "[*Keep the Proof State Live: Snapshotting for Efficient Tactic Search in Lean 4*](https://arxiv.org/abs/2605.25556)",
+      "occurrence": 30,
+      "page": "04-snapshots-and-repl.md",
+      "section": "The REPL and proof-state snapshots / Sources",
+      "source_line": "  - [*Keep the Proof State Live: Snapshotting for Efficient Tactic Search in Lean 4*](https://arxiv.org/abs/2605.25556), arXiv 2605.25556."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+      "end_line": 64,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 64,
+      "markup": "[INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md)",
+      "occurrence": 31,
+      "page": "05-statements-first.md",
+      "section": "Statements-first scheduling / Sources",
+      "source_line": "  - [INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md): Lean's parallel proofs and module system, the statement and body queries, realized constants, the module-system rule for interfaces, the experiment with every proof replaced by `sorry`, the critical path, and the milestones."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean",
+      "end_line": 66,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 66,
+      "markup": "[src/Lean/DefEqAttrib.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean)",
+      "occurrence": 32,
+      "page": "05-statements-first.md",
+      "section": "Statements-first scheduling / Sources",
+      "source_line": "  - [src/Lean/DefEqAttrib.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean): `@[defeq]` and theorems proved by `rfl`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean",
+      "end_line": 67,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 67,
+      "markup": "[src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean)",
+      "occurrence": 33,
+      "page": "05-statements-first.md",
+      "section": "Statements-first scheduling / Sources",
+      "source_line": "  - [src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean): the `Elab.async` option."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean",
+      "end_line": 68,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 68,
+      "markup": "[src/Lean/Environment.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean)",
+      "occurrence": 34,
+      "page": "05-statements-first.md",
+      "section": "Statements-first scheduling / Sources",
+      "source_line": "  - [src/Lean/Environment.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean): `addConstAsync`, `realizeConst` and the module system's parts."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean",
+      "end_line": 69,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 69,
+      "markup": "[src/lake/Lake/Build/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean)",
+      "occurrence": 35,
+      "page": "05-statements-first.md",
+      "section": "Statements-first scheduling / Sources",
+      "source_line": "  - [src/lake/Lake/Build/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean): import traces for each kind of import."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean",
+      "end_line": 197,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 197,
+      "markup": "[src/lake/Lake/Build/Trace.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean)",
+      "occurrence": 36,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/lake/Lake/Build/Trace.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean): `BuildTrace`, `Hash.nil` and mixing."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean",
+      "end_line": 198,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 198,
+      "markup": "[src/lake/Lake/Build/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean)",
+      "occurrence": 37,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/lake/Lake/Build/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean): import traces for each kind of import (`ModuleImportInfo.addImport`), `computeExportInfo` and the module's parts."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+      "end_line": 199,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 199,
+      "markup": "[src/include/lean/lean.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h)",
+      "occurrence": 38,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/include/lean/lean.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h): `lean_uint64_mix_hash`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean",
+      "end_line": 200,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 200,
+      "markup": "[src/Lean/DefEqAttrib.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean)",
+      "occurrence": 39,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/Lean/DefEqAttrib.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean): `@[defeq]` and theorems proved by `rfl`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean",
+      "end_line": 201,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 201,
+      "markup": "[src/Lean/Server/Watchdog.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean)",
+      "occurrence": 40,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/Lean/Server/Watchdog.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean) and [src/Lean/Server/FileWorker/SetupFile.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean): the watchdog, file workers and `lake setup-file`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean",
+      "end_line": 201,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 201,
+      "markup": "[src/Lean/Server/FileWorker/SetupFile.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean)",
+      "occurrence": 41,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/Lean/Server/Watchdog.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean) and [src/Lean/Server/FileWorker/SetupFile.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean): the watchdog, file workers and `lake setup-file`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean",
+      "end_line": 202,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 202,
+      "markup": "[src/Lean/Language/Lean.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean)",
+      "occurrence": 42,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [src/Lean/Language/Lean.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean): the notes on incremental parsing and incremental command elaboration."
+    },
+    {
+      "destination": "https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md",
+      "end_line": 204,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 204,
+      "markup": "[leanprover-community/repl, README.md](https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md)",
+      "occurrence": 43,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [leanprover-community/repl, README.md](https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md), at the commit tagged v4.36.0: the REPL's protocol and pickles."
+    },
+    {
+      "destination": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean",
+      "end_line": 205,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 205,
+      "markup": "[mathlib4, Mathlib/Tactic/Says.lean](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean)",
+      "occurrence": 44,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [mathlib4, Mathlib/Tactic/Says.lean](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean), at the commit tagged v4.36.0: `says` and the `CI` variable."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+      "end_line": 207,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 207,
+      "markup": "[INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md)",
+      "occurrence": 45,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [INCREMENTAL.md](https://github.com/vjeux/slean/blob/main/INCREMENTAL.md): Lean's incremental mechanisms, the read kinds and their measurements, the determinism contract, the Lake-compatible build and the daemon's measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/LAKE.md",
+      "end_line": 208,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 208,
+      "markup": "[LAKE.md](https://github.com/vjeux/slean/blob/main/LAKE.md)",
+      "occurrence": 46,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [LAKE.md](https://github.com/vjeux/slean/blob/main/LAKE.md): Lake's job count for a no-op Mathlib build."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md",
+      "end_line": 209,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 209,
+      "markup": "[specs/030-incremental-build/spec.md](https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md)",
+      "occurrence": 47,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [specs/030-incremental-build/spec.md](https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md): recording, reuse and the daemon."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md",
+      "end_line": 210,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 210,
+      "markup": "[specs/031-lake/spec.md](https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md)",
+      "occurrence": 48,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [specs/031-lake/spec.md](https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md): slean's `lake`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md",
+      "end_line": 211,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 211,
+      "markup": "[specs/034-repl-compat/spec.md](https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md)",
+      "occurrence": 49,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [specs/034-repl-compat/spec.md](https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md): REPL compatibility."
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1145/2364527.2364538",
+      "end_line": 213,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 213,
+      "markup": "[*Shake before building*](https://api.crossref.org/works/10.1145/2364527.2364538)",
+      "occurrence": 50,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - Neil Mitchell, [*Shake before building*](https://api.crossref.org/works/10.1145/2364527.2364538), ICFP 2012; DOI 10.1145/2364527.2364538, linked to its Crossref bibliographic record."
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1145/2594291.2594324",
+      "end_line": 214,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 214,
+      "markup": "[*Adapton: composable, demand-driven incremental computation*](https://api.crossref.org/works/10.1145/2594291.2594324)",
+      "occurrence": 51,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - Matthew A. Hammer, Khoo Yit Phang, Michael Hicks and Jeffrey S. Foster, [*Adapton: composable, demand-driven incremental computation*](https://api.crossref.org/works/10.1145/2594291.2594324), PLDI 2014; DOI 10.1145/2594291.2594324, linked to its Crossref bibliographic record."
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1145/3236774",
+      "end_line": 215,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 215,
+      "markup": "[*Build systems à la carte*](https://api.crossref.org/works/10.1145/3236774)",
+      "occurrence": 52,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - Andrey Mokhov, Neil Mitchell and Simon Peyton Jones, [*Build systems à la carte*](https://api.crossref.org/works/10.1145/3236774), ICFP 2018; DOI 10.1145/3236774, linked to its Crossref bibliographic record."
+    },
+    {
+      "destination": "https://github.com/salsa-rs/salsa/tree/5928b80363e73e0fdfd2020592e104a9ac1af594",
+      "end_line": 216,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 216,
+      "markup": "[salsa-rs/salsa](https://github.com/salsa-rs/salsa/tree/5928b80363e73e0fdfd2020592e104a9ac1af594)",
+      "occurrence": 53,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [salsa-rs/salsa](https://github.com/salsa-rs/salsa/tree/5928b80363e73e0fdfd2020592e104a9ac1af594): Salsa."
+    },
+    {
+      "destination": "https://github.com/bazelbuild/bazel/blob/e7c1a162c818fb041b64a3531836813db48f5b77/site/en/remote/persistent.md",
+      "end_line": 217,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 217,
+      "markup": "[bazelbuild/bazel, site/en/remote/persistent.md](https://github.com/bazelbuild/bazel/blob/e7c1a162c818fb041b64a3531836813db48f5b77/site/en/remote/persistent.md)",
+      "occurrence": 54,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [bazelbuild/bazel, site/en/remote/persistent.md](https://github.com/bazelbuild/bazel/blob/e7c1a162c818fb041b64a3531836813db48f5b77/site/en/remote/persistent.md): Bazel's persistent workers."
+    },
+    {
+      "destination": "https://github.com/gradle/gradle/blob/daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc",
+      "end_line": 218,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 218,
+      "markup": "[gradle/gradle, gradle_daemon.adoc](https://github.com/gradle/gradle/blob/daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc)",
+      "occurrence": 55,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [gradle/gradle, gradle_daemon.adoc](https://github.com/gradle/gradle/blob/daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc): Gradle's daemon."
+    },
+    {
+      "destination": "https://github.com/bazelbuild/remote-apis/blob/9e084d0e43e717128ee72b5be584a7ba33e8006b/build/bazel/remote/execution/v2/remote_execution.proto",
+      "end_line": 219,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 219,
+      "markup": "[bazelbuild/remote-apis, remote_execution.proto](https://github.com/bazelbuild/remote-apis/blob/9e084d0e43e717128ee72b5be584a7ba33e8006b/build/bazel/remote/execution/v2/remote_execution.proto)",
+      "occurrence": 56,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [bazelbuild/remote-apis, remote_execution.proto](https://github.com/bazelbuild/remote-apis/blob/9e084d0e43e717128ee72b5be584a7ba33e8006b/build/bazel/remote/execution/v2/remote_execution.proto): Bazel's action cache and content-addressable storage."
+    },
+    {
+      "destination": "https://github.com/ocaml/ocaml/blob/74a76cc2f2588eb18a443a60918f040838292ac7/manual/src/cmds/comp.etex",
+      "end_line": 220,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 220,
+      "markup": "[ocaml/ocaml, manual/src/cmds/comp.etex](https://github.com/ocaml/ocaml/blob/74a76cc2f2588eb18a443a60918f040838292ac7/manual/src/cmds/comp.etex)",
+      "occurrence": 57,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [ocaml/ocaml, manual/src/cmds/comp.etex](https://github.com/ocaml/ocaml/blob/74a76cc2f2588eb18a443a60918f040838292ac7/manual/src/cmds/comp.etex): OCaml's compiled interfaces."
+    },
+    {
+      "destination": "https://github.com/ghc/ghc/blob/6d779c0fab30c39475aef50d39064ed67ce839d7/docs/users_guide/separate_compilation.rst",
+      "end_line": 221,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 221,
+      "markup": "[ghc/ghc, docs/users_guide/separate_compilation.rst](https://github.com/ghc/ghc/blob/6d779c0fab30c39475aef50d39064ed67ce839d7/docs/users_guide/separate_compilation.rst)",
+      "occurrence": 58,
+      "page": "index.md",
+      "section": "Chapter 9 — Builds, language servers and the REPL / Sources",
+      "source_line": "  - [ghc/ghc, docs/users_guide/separate_compilation.rst](https://github.com/ghc/ghc/blob/6d779c0fab30c39475aef50d39064ed67ce839d7/docs/users_guide/separate_compilation.rst): GHC's `hs-boot` files."
+    }
+  ],
+  "occurrences": 58,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "51656a2522f9b296d463147f7927536ad4e64415"
+  },
+  "schema": 1,
+  "slean_pin": "51656a2522f9b296d463147f7927536ad4e64415",
+  "source_dir": "09-workbench",
+  "source_hashes": {
+    "01-recorded-reads": "83153e5679ba05af48503ed0060238b702a5e879f49d9da53634ad693f8b6516",
+    "02-resident-daemons": "f8f15c1c8f5cd34c79f0e0c6aea1497f7e7b31a8145d97d17a7c537adde791c7",
+    "03-lake-exact-builds": "d420ca2e9e6587d9cc78eb646f86f96770409b21c1c12977a7c097faba465e29",
+    "04-snapshots-and-repl": "168a882098f83fc316c9527b4741a9124e9df805ecde416fe85d9999d8e5913f",
+    "05-statements-first": "dde0d8e6e93d31e715f91d7b86a699a7d44c0af129ec2f934f7d2439e198c9b4",
+    "index": "5a25de271e4ee05ccefdb8c067c2be8c1c232328255a1ecb8dfed5cf012c1d5e"
+  },
+  "status": "pass",
+  "unique_urls": 39,
+  "url_checks": [
+    {
+      "destination": "https://api.crossref.org/works/10.1145/2364527.2364538",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "Crossref bibliographic record (not article access); DOI 10.1145/2364527.2364538; Mitchell; Proceedings of the 17th ACM SIGPLAN international conference on Functional programming, 2012; page=55-66",
+        "final_status": 200,
+        "final_url": "https://api.crossref.org/works/10.1145/2364527.2364538",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 4535,
+            "content_type": "application/json",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://api.crossref.org/works/10.1145/2364527.2364538"
+          }
+        ],
+        "status": "pass",
+        "title": "Shake before building"
+      }
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1145/2594291.2594324",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "Crossref bibliographic record (not article access); DOI 10.1145/2594291.2594324; Hammer, Phang, Hicks, Foster; Proceedings of the 35th ACM SIGPLAN Conference on Programming Language Design and Implementation, 2014; page=156-166",
+        "final_status": 200,
+        "final_url": "https://api.crossref.org/works/10.1145/2594291.2594324",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 7683,
+            "content_type": "application/json",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://api.crossref.org/works/10.1145/2594291.2594324"
+          }
+        ],
+        "status": "pass",
+        "title": "Adapton"
+      }
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1145/3236774",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "Crossref bibliographic record (not article access); DOI 10.1145/3236774; Mokhov, Mitchell, Peyton Jones; Proceedings of the ACM on Programming Languages, 2018; volume=2, issue=ICFP, page=1-29",
+        "final_status": 200,
+        "final_url": "https://api.crossref.org/works/10.1145/3236774",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 11882,
+            "content_type": "application/json",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://api.crossref.org/works/10.1145/3236774"
+          }
+        ],
+        "status": "pass",
+        "title": "Build systems à la carte"
+      }
+    },
+    {
+      "destination": "https://arxiv.org/abs/2605.25556",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://arxiv.org/abs/2605.25556",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 42220,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://arxiv.org/abs/2605.25556"
+          }
+        ],
+        "status": "pass",
+        "title": "[2605.25556] Keep the Proof State Live: Snapshotting for Efficient Tactic Search in Lean 4"
+      }
+    },
+    {
+      "destination": "https://github.com/bazelbuild/bazel/blob/e7c1a162c818fb041b64a3531836813db48f5b77/site/en/remote/persistent.md",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/bazelbuild/bazel/blob/e7c1a162c818fb041b64a3531836813db48f5b77/site/en/remote/persistent.md",
+        "git_oid": "e7c1a162c818fb041b64a3531836813db48f5b77",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 258352,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/bazelbuild/bazel/blob/e7c1a162c818fb041b64a3531836813db48f5b77/site/en/remote/persistent.md"
+          }
+        ],
+        "status": "pass",
+        "title": "bazel/site/en/remote/persistent.md at e7c1a162c818fb041b64a3531836813db48f5b77 · bazelbuild/bazel · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/bazelbuild/remote-apis/blob/9e084d0e43e717128ee72b5be584a7ba33e8006b/build/bazel/remote/execution/v2/remote_execution.proto",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/bazelbuild/remote-apis/blob/9e084d0e43e717128ee72b5be584a7ba33e8006b/build/bazel/remote/execution/v2/remote_execution.proto",
+        "git_oid": "9e084d0e43e717128ee72b5be584a7ba33e8006b",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/bazelbuild/remote-apis/blob/9e084d0e43e717128ee72b5be584a7ba33e8006b/build/bazel/remote/execution/v2/remote_execution.proto"
+          }
+        ],
+        "status": "pass",
+        "title": "remote-apis/build/bazel/remote/execution/v2/remote_execution.proto at 9e084d0e43e717128ee72b5be584a7ba33e8006b · bazelbuild/remote-apis · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/ghc/ghc/blob/6d779c0fab30c39475aef50d39064ed67ce839d7/docs/users_guide/separate_compilation.rst",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/ghc/ghc/blob/6d779c0fab30c39475aef50d39064ed67ce839d7/docs/users_guide/separate_compilation.rst",
+        "git_oid": "6d779c0fab30c39475aef50d39064ed67ce839d7",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/ghc/ghc/blob/6d779c0fab30c39475aef50d39064ed67ce839d7/docs/users_guide/separate_compilation.rst"
+          }
+        ],
+        "status": "pass",
+        "title": "ghc/docs/users_guide/separate_compilation.rst at 6d779c0fab30c39475aef50d39064ed67ce839d7 · ghc/ghc · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/gradle/gradle/blob/daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/gradle/gradle/blob/daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc",
+        "git_oid": "daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 291288,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/gradle/gradle/blob/daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc"
+          }
+        ],
+        "status": "pass",
+        "title": "gradle/subprojects/docs/src/docs/userguide/running-builds/gradle_daemon.adoc at daece9dbc5b79370cc8e4fd6fe4b2cd400e150a8 · gradle/gradle · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean",
+        "git_oid": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 240075,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Mathlib/Tactic/Says.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "mathlib4/Mathlib/Tactic/Says.lean at fc4f59e577feb1a4956671bc04ac18aaaf8cd842 · leanprover-community/mathlib4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md",
+        "git_oid": "1b9fdf8ab81e52ba8651207c07e405129de2ffbe",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 229326,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover-community/repl/blob/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/README.md"
+          }
+        ],
+        "status": "pass",
+        "title": "repl/README.md at 1b9fdf8ab81e52ba8651207c07e405129de2ffbe · leanprover-community/repl · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "bd521cb0b878d111a0a7c5c29d0a01fdc3772aea",
+        "path": "src/Lean/CoreM.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/CoreM.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f2778945ce525cd11447027083e89d29a7e91a21",
+        "path": "src/Lean/DefEqAttrib.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 259939,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/DefEqAttrib.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/DefEqAttrib.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Frontend.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2cc066851cb2b113fbf9d6f348343c3c18269d94",
+        "path": "src/Lean/Elab/Frontend.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Frontend.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 366833,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Frontend.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Frontend.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1dc15fcc135f8898ece3bf5e31cad04235268585",
+        "path": "src/Lean/Environment.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Environment.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Environment.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "85743c0766d90a69b2c25310648091dd600c997f",
+        "path": "src/Lean/Language/Lean.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Language/Lean.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Language/Lean.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2cba7ef18ec1e66aae574ef5ef874fd22729ec5e",
+        "path": "src/Lean/Server/FileWorker/SetupFile.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 222825,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/FileWorker/SetupFile.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Server/FileWorker/SetupFile.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dedb28154c483633b49a12d1689938209c1531c4",
+        "path": "src/Lean/Server/Watchdog.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Server/Watchdog.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Server/Watchdog.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a464f75872ba566055ed2d1afa5e5aa456b699ee",
+        "path": "src/include/lean/lean.h",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/include/lean/lean.h at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "bf457250186fa075fcef9a7d4d27f7a823b449c3",
+        "path": "src/lake/Lake/Build/Module.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Module.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/lake/Lake/Build/Module.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "de10607e262a092d9ce977fd544e207193729238",
+        "path": "src/lake/Lake/Build/Trace.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 334314,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/Build/Trace.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/lake/Lake/Build/Trace.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/ocaml/ocaml/blob/74a76cc2f2588eb18a443a60918f040838292ac7/manual/src/cmds/comp.etex",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/ocaml/ocaml/blob/74a76cc2f2588eb18a443a60918f040838292ac7/manual/src/cmds/comp.etex",
+        "git_oid": "74a76cc2f2588eb18a443a60918f040838292ac7",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/ocaml/ocaml/blob/74a76cc2f2588eb18a443a60918f040838292ac7/manual/src/cmds/comp.etex"
+          }
+        ],
+        "status": "pass",
+        "title": "ocaml/manual/src/cmds/comp.etex at 74a76cc2f2588eb18a443a60918f040838292ac7 · ocaml/ocaml · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/salsa-rs/salsa/tree/5928b80363e73e0fdfd2020592e104a9ac1af594",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/salsa-rs/salsa/tree/5928b80363e73e0fdfd2020592e104a9ac1af594",
+        "git_oid": "5928b80363e73e0fdfd2020592e104a9ac1af594",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 261913,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/salsa-rs/salsa/tree/5928b80363e73e0fdfd2020592e104a9ac1af594"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - salsa-rs/salsa at 5928b80363e73e0fdfd2020592e104a9ac1af594 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/51656a2522f9b296d463147f7927536ad4e64415/crates/slean-build/src/daemon/fast.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "51656a2522f9b296d463147f7927536ad4e64415",
+        "commit": "51656a2522f9b296d463147f7927536ad4e64415",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d1527562e4ea4efb8ae95ffea8c181f65b90e9a3",
+        "path": "crates/slean-build/src/daemon/fast.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/51656a2522f9b296d463147f7927536ad4e64415/crates/slean-build/src/daemon/fast.rs",
+        "git_oid": "51656a2522f9b296d463147f7927536ad4e64415",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 326936,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/51656a2522f9b296d463147f7927536ad4e64415/crates/slean-build/src/daemon/fast.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-build/src/daemon/fast.rs at 51656a2522f9b296d463147f7927536ad4e64415 · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "713b772df9a441cb61d5aeab4106fefef277a27a",
+        "path": "INCREMENTAL.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/INCREMENTAL.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/INCREMENTAL.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/LAKE.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b9893bdc11aab1f2f5fdd680db75a79fe3e613cf",
+        "path": "LAKE.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/LAKE.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 201875,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/LAKE.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/LAKE.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/cache.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "e78d7f41e678ab26a784a3248a3b19fbbc19bbdf",
+        "path": "crates/slean-build/src/daemon/cache.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/cache.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 354877,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/cache.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-build/src/daemon/cache.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/key.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9734023d6d012de119d507f015243b4a7b06550f",
+        "path": "crates/slean-build/src/daemon/key.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/key.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 312290,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/daemon/key.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-build/src/daemon/key.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/dag.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b94f890150415aebb854816fd0778b35f8f654cb",
+        "path": "crates/slean-build/src/dag.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/dag.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 238319,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/dag.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-build/src/dag.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/lake/build.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "6c644a6d6ac28bc25a0d3e9bced0cbb6025c5cf4",
+        "path": "crates/slean-build/src/lake/build.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/lake/build.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-build/src/lake/build.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-build/src/lake/build.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/daemon.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "6dbd2db11c896e970d606566509c0c4374000097",
+        "path": "crates/slean-driver/src/daemon.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/daemon.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/daemon.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-driver/src/daemon.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/repl/pipeline.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d9a958ae2f88a2b65f9f2c8c3321569a2044131d",
+        "path": "crates/slean-driver/src/repl/pipeline.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/repl/pipeline.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 312546,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-driver/src/repl/pipeline.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-driver/src/repl/pipeline.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-env/src/environment.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "42132870b4b07501c4971deb0a354beddd51ded6",
+        "path": "crates/slean-env/src/environment.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-env/src/environment.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-env/src/environment.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-env/src/environment.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-record/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d5ef3d24e030b5d8aa2afbc11940dd75b193866a",
+        "path": "crates/slean-record/src/lib.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-record/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-record/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-record/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-server/src/snapshot_rpc/proof_state.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8d390e73af43adb86ca029d228933291f09b305f",
+        "path": "crates/slean-server/src/snapshot_rpc/proof_state.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-server/src/snapshot_rpc/proof_state.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-server/src/snapshot_rpc/proof_state.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-server/src/snapshot_rpc/proof_state.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8c01a1d5a94e38d178846d6caf2a5ff228242e31",
+        "path": "specs/030-incremental-build/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 298261,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/030-incremental-build/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/030-incremental-build/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "025a4cd64871c9b9825b5053d4e6fb681cf20dca",
+        "path": "specs/031-lake/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 272389,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/031-lake/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/031-lake/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/032-proof-state-snapshots/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "faee60133a7f00cb82d63c135eb491b96063eb12",
+        "path": "specs/032-proof-state-snapshots/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/032-proof-state-snapshots/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 263293,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/032-proof-state-snapshots/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/032-proof-state-snapshots/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c94e62c55ecd7a41cbf57c0eb9f1343669446667",
+        "path": "specs/034-repl-compat/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 278813,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/034-repl-compat/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/034-repl-compat/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/31906653c",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "31906653c",
+        "commit": "31906653c9f9c06a3dfef53faa35628add2e1065",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "31906653c9f9c06a3dfef53faa35628add2e1065",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/31906653c",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/31906653c"
+          }
+        ],
+        "status": "pass",
+        "title": "slean repl: pipelining starts up to 128 checks a core ahead of the an… · vjeux/slean@3190665 · GitHub"
+      }
+    }
+  ]
+}

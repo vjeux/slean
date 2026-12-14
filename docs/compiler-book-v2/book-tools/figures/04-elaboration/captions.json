@@ -1,0 +1,20 @@
+{
+  "4.1": {
+    "caption": "Move ?m into or out of the scope of a and the assignment changes.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Solving ?m a =?= Nat.add a a"
+  },
+  "4.2": {
+    "caption": "Drag the depth and compare the nodes a tree walk visits with the nodes the term has.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Tree walk and DAG walk of a tower term"
+  },
+  "4.3": {
+    "caption": "The share of instance resolutions the rule could skip, in the measured file.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Pending instance problems in one elaboration"
+  }
+}

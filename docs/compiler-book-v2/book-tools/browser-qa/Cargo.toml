@@ -1,0 +1,14 @@
+[package]
+name = "book-browser-qa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+base64 = "=0.23.1"
+serde_json = "=1.0.157"
+sha2 = "=0.10.9"
+flate2 = "=1.1.10"
+pulldown-cmark = { version = "=0.13.6", default-features = false }
+[profile.dev]
+incremental = false

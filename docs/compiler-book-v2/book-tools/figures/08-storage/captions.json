@@ -1,0 +1,68 @@
+{
+  "8.1": {
+    "caption": "Every stored address is where its target will be once the file is mapped at its base address.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The name Nat.add as a 240-byte region"
+  },
+  "8.10": {
+    "caption": "The object and its Lake files are used only after their sizes and digests match the index entry, which the fetcher reads first to find them.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "A verified fetch"
+  },
+  "8.11": {
+    "caption": "A hit replaces tactic search with checks; a rejected hit pays for those checks and then elaborates normally.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "A proof-cache lookup"
+  },
+  "8.2": {
+    "caption": "The slow path translates every stored pointer; the fast path uses them as they are.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "The fast path and the slow path"
+  },
+  "8.3": {
+    "caption": "slean adds a structural check, or a sealed record of a structural result, before a data region's references are followed.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "What each path into memory checks"
+  },
+  "8.4": {
+    "caption": "One bit per word tells an object's start from its middle.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Validating the Nat.add region"
+  },
+  "8.5": {
+    "caption": "No table of the full index is built: the index is mapped and searched in place.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The validation record"
+  },
+  "8.6": {
+    "caption": "A body keeps only what the layout cannot predict, and a hash is recomputed from the children.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The Nat.add region as value-store rows"
+  },
+  "8.7": {
+    "caption": "Mathlib's store holds only the objects Lean's core does not already have.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Mathlib as a delta over Lean's core"
+  },
+  "8.8": {
+    "caption": "A store meant to be mapped aligns its sections to pages; a module's own file packs them.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "A full and a packed .slean file"
+  },
+  "8.9": {
+    "caption": "A cold import of Lean pays for decoding; a warm one costs about what mapping .olean files costs.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "A cold and a warm import from a store"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "chapter": 1,
+  "engineering_endings": "PASS",
+  "id": "01-objects",
+  "link_receipt_sha256": "9df74fec48ecc37b8cf527e91a64c15a4f70d6f6a0bc7e7f12c786736c053bd1",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "8a8d9793d26cf0aa0abca4a5581e9c4e01b4111694299744cee2644e8dce8704",
+      "slug": "index"
+    },
+    {
+      "sha256": "9fab4d58bf7c8f24e7229e096e63bb7f145d90610b4d767f981ed70c06abe014",
+      "slug": "01-rustalloc"
+    },
+    {
+      "sha256": "72b715eab0a599e4eb8f9dccd4613f1875cd2d1a205429fadbcb9b53be978afb",
+      "slug": "02-freeze-shared"
+    },
+    {
+      "sha256": "624910a1510ecba5ce6e6f6cc412ecaabd8376d21249422686f94d78822c31a7",
+      "slug": "03-rc-exclusivity-bugs"
+    },
+    {
+      "sha256": "b9ee33f9eeaa9ec66c4e27e1b1e15df43ea2c12ceea3e9c962dbfd8dc90789fe",
+      "slug": "04-aba-ptrmap"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/01-objects-recovery-PASS-8a8d9793.md",
+  "review_sha256": "9c827204c5ad621fefd84706c8bbb3314159ceecb2219e319eed45798017c484",
+  "source_dir": "01-objects",
+  "source_revision": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "sources_receipt": "review/01-objects-recovered-links-8a8d9793.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

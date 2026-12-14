@@ -1,0 +1,12 @@
+{
+  "chapter": 1, "id": "01-objects", "source_dir": "01-objects",
+  "verdict": "PASS", "review": "review/01-objects-signoff-r3.md",
+  "sources_receipt": "fixture-only: historical preview has no unified-book source-link receipt; not release authority",
+  "pages": [
+    {"slug":"index","sha256":"253c339c815358c1db4a721142b329d302ea77e289e4145de9d42c291cfb28c4"},
+    {"slug":"01-rustalloc","sha256":"7c5c7dffac2e916fae183ec2f215854aea6de99510b2b85f24354ebbcd35aa8b"},
+    {"slug":"02-freeze-shared","sha256":"4a59993e01bd09771a5e6095f5796383249e96a0a5af4297d1eaf46de85b7880"},
+    {"slug":"03-rc-exclusivity-bugs","sha256":"f6dacad70aa0654eb1a47f4827d412030ba7303982aa519c45990140e3ba230d"},
+    {"slug":"04-aba-ptrmap","sha256":"8405772a6d6588690de0fc6485e391e80ae1ab496ed435063d5d16d8604e655c"}
+  ]
+}

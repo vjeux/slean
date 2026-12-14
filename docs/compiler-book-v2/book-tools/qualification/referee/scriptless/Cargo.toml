@@ -1,0 +1,11 @@
+[package]
+name="book-scriptless-open"
+version="0.1.0"
+edition="2024"
+publish=false
+[workspace]
+[dependencies]
+anyhow="1"
+serde_json="=1.0.157"
+sha2="=0.10.9"
+base64="=0.23.1"

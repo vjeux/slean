@@ -1,0 +1,9 @@
+# Introduction — final chapter links: source sign-off
+
+The revised `00-introduction/index.md` is `940f0926ef32a98aec2c8236f7bddafd399587556fb8ba7f00cbd3970fa48c87`. I compared it directly with the preserved prior signed bytes, `834ba5198978c0bbbe039656e6212a7ee8d6f3db259e146c641ed456fcb924ac`. Only the four trailing references on lines 34–37 changed: five link nodes, for Chapter 6, Chapter 7, 7 and 8 in the combined reference, and Chapter 9. They retain their visible words. No listing, heading, other prose, table cell, figure intention or external bibliographic reference changed. Each target’s actual index bytes match its own source approval: `06-kernel` `60f819fb…`, `07-execution` `4d5212a5…`, `08-storage` `61b61670…`, `09-workbench` `5a25de27…`. The figure-specification comment is not a navigation target.
+
+I reran the benign `def two := 1 + 1` / `theorem two_eq : two = 2 := rfl` example against stock `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`. Explicit `#print two` reproduced the printed term, and `#print axioms two_eq` reported no axioms. All substantive source and editorial judgments in `00-introduction-unified-PASS-834ba519.md` stand, including the shares of one historical profile and their 11.9% residual. Longest prose paragraph: 94 words. The fresh canonical GET + Git-object receipt `00-introduction-final-links-940f0926.json`, SHA-256 `3049bf331af9115c984fade25e1066e0ef87f8ddd76747edde51ffc83fa2eec0`, binds all eight external occurrences and eight distinct destinations to this exact file, with zero failures. Technical slean pin remains `2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b`; a moving citation’s observed revision is recorded separately.
+
+This is source sign-off. Physical and opaque link traversal, initial figures, theme/layout, the browser visual matrix and remote publication remain separate release gates.
+
+**Verdict: PASS**

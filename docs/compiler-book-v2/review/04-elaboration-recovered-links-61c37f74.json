@@ -1,0 +1,1916 @@
+{
+  "chapter": "04-elaboration",
+  "checked_at_unix": 1797232235,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean)",
+      "occurrence": 1,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean) (`collectDeps`), [src/Lean/Elab/MutualDef.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean) (`linter.unusedSectionVars` and `MutualClosure`) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`removeUnusedArguments?`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[src/Lean/Elab/MutualDef.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean)",
+      "occurrence": 2,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean) (`collectDeps`), [src/Lean/Elab/MutualDef.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean) (`linter.unusedSectionVars` and `MutualClosure`) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`removeUnusedArguments?`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean)",
+      "occurrence": 3,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean) (`collectDeps`), [src/Lean/Elab/MutualDef.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean) (`linter.unusedSectionVars` and `MutualClosure`) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`removeUnusedArguments?`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/issues/16928",
+      "end_line": 123,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 123,
+      "markup": "[lean4#16928](https://github.com/leanprover/lean4/issues/16928)",
+      "occurrence": 4,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Lean upstream: issue [lean4#16928](https://github.com/leanprover/lean4/issues/16928) and pull request [lean4#17021](https://github.com/leanprover/lean4/pull/17021)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/17021",
+      "end_line": 123,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 123,
+      "markup": "[lean4#17021](https://github.com/leanprover/lean4/pull/17021)",
+      "occurrence": 5,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Lean upstream: issue [lean4#16928](https://github.com/leanprover/lean4/issues/16928) and pull request [lean4#17021](https://github.com/leanprover/lean4/pull/17021)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs",
+      "end_line": 124,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 124,
+      "markup": "[crates/slean-meta/src/fun_info.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs)",
+      "occurrence": 6,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/fun_info.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs) (`collect_deps_visit`), [crates/slean-elab/src/mutual_def.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs) (the linter check), [crates/slean-elab/src/mutual_closure.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs) (`is_applicable`) and [tests/lean/meta/shared_terms_issue16928.lean](https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean) (the tower workload)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs",
+      "end_line": 124,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 124,
+      "markup": "[crates/slean-elab/src/mutual_def.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs)",
+      "occurrence": 7,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/fun_info.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs) (`collect_deps_visit`), [crates/slean-elab/src/mutual_def.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs) (the linter check), [crates/slean-elab/src/mutual_closure.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs) (`is_applicable`) and [tests/lean/meta/shared_terms_issue16928.lean](https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean) (the tower workload)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs",
+      "end_line": 124,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 124,
+      "markup": "[crates/slean-elab/src/mutual_closure.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs)",
+      "occurrence": 8,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/fun_info.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs) (`collect_deps_visit`), [crates/slean-elab/src/mutual_def.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs) (the linter check), [crates/slean-elab/src/mutual_closure.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs) (`is_applicable`) and [tests/lean/meta/shared_terms_issue16928.lean](https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean) (the tower workload)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean",
+      "end_line": 124,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 124,
+      "markup": "[tests/lean/meta/shared_terms_issue16928.lean](https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean)",
+      "occurrence": 9,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/fun_info.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs) (`collect_deps_visit`), [crates/slean-elab/src/mutual_def.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs) (the linter check), [crates/slean-elab/src/mutual_closure.rs](https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs) (`is_applicable`) and [tests/lean/meta/shared_terms_issue16928.lean](https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean) (the tower workload)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/356279dc9",
+      "end_line": 125,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 125,
+      "markup": "[356279dc9](https://github.com/vjeux/slean/commit/356279dc9)",
+      "occurrence": 10,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Measurements, as reported in commits [356279dc9](https://github.com/vjeux/slean/commit/356279dc9) (`collectDeps` and the linter), [23c0b5b25](https://github.com/vjeux/slean/commit/23c0b5b25) (`isApplicable`) and [35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0) (`removeUnusedArguments?`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/23c0b5b25",
+      "end_line": 125,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 125,
+      "markup": "[23c0b5b25](https://github.com/vjeux/slean/commit/23c0b5b25)",
+      "occurrence": 11,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Measurements, as reported in commits [356279dc9](https://github.com/vjeux/slean/commit/356279dc9) (`collectDeps` and the linter), [23c0b5b25](https://github.com/vjeux/slean/commit/23c0b5b25) (`isApplicable`) and [35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0) (`removeUnusedArguments?`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/35c325ac0",
+      "end_line": 125,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 125,
+      "markup": "[35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0)",
+      "occurrence": 12,
+      "page": "01-sharing-aware-walks.md",
+      "section": "Traversals of shared terms / Sources",
+      "source_line": "- Measurements, as reported in commits [356279dc9](https://github.com/vjeux/slean/commit/356279dc9) (`collectDeps` and the linter), [23c0b5b25](https://github.com/vjeux/slean/commit/23c0b5b25) (`isApplicable`) and [35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0) (`removeUnusedArguments?`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean)",
+      "occurrence": 13,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean), [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean), [src/Lean/Meta/DiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean), [src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean) (`find?`) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp) (`replace_rec_fn`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean)",
+      "occurrence": 14,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean), [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean), [src/Lean/Meta/DiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean), [src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean) (`find?`) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp) (`replace_rec_fn`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[src/Lean/Meta/DiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean)",
+      "occurrence": 15,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean), [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean), [src/Lean/Meta/DiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean), [src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean) (`find?`) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp) (`replace_rec_fn`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean)",
+      "occurrence": 16,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean), [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean), [src/Lean/Meta/DiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean), [src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean) (`find?`) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp) (`replace_rec_fn`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp)",
+      "occurrence": 17,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean), [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean), [src/Lean/Meta/DiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean), [src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean) (`find?`) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp) (`replace_rec_fn`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs)",
+      "occurrence": 18,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/expr_match.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) (`lctx_find`), [crates/slean-meta/src/discr_tree/main.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs) and [crates/slean-leanobj/src/replace.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs) (`ReplaceRec`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[crates/slean-meta/src/expr_match.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs)",
+      "occurrence": 19,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/expr_match.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) (`lctx_find`), [crates/slean-meta/src/discr_tree/main.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs) and [crates/slean-leanobj/src/replace.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs) (`ReplaceRec`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs)",
+      "occurrence": 20,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/expr_match.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) (`lctx_find`), [crates/slean-meta/src/discr_tree/main.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs) and [crates/slean-leanobj/src/replace.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs) (`ReplaceRec`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[crates/slean-meta/src/discr_tree/main.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs)",
+      "occurrence": 21,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/expr_match.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) (`lctx_find`), [crates/slean-meta/src/discr_tree/main.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs) and [crates/slean-leanobj/src/replace.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs) (`ReplaceRec`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[crates/slean-leanobj/src/replace.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs)",
+      "occurrence": 22,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/expr_match.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) (`lctx_find`), [crates/slean-meta/src/discr_tree/main.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs) and [crates/slean-leanobj/src/replace.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs) (`ReplaceRec`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/9f2c8a489",
+      "end_line": 109,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 109,
+      "markup": "[9f2c8a489](https://github.com/vjeux/slean/commit/9f2c8a489)",
+      "occurrence": 23,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Measurements, as reported in commits [9f2c8a489](https://github.com/vjeux/slean/commit/9f2c8a489) (borrowed terms), [0ecab78a0](https://github.com/vjeux/slean/commit/0ecab78a0) (kept subterms) and [35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0) (the discrimination-tree lookup)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/0ecab78a0",
+      "end_line": 109,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 109,
+      "markup": "[0ecab78a0](https://github.com/vjeux/slean/commit/0ecab78a0)",
+      "occurrence": 24,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Measurements, as reported in commits [9f2c8a489](https://github.com/vjeux/slean/commit/9f2c8a489) (borrowed terms), [0ecab78a0](https://github.com/vjeux/slean/commit/0ecab78a0) (kept subterms) and [35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0) (the discrimination-tree lookup)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/35c325ac0",
+      "end_line": 109,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 109,
+      "markup": "[35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0)",
+      "occurrence": 25,
+      "page": "02-borrowing-hot-paths.md",
+      "section": "Borrowed terms on the definitional-equality path / Sources",
+      "source_line": "- Measurements, as reported in commits [9f2c8a489](https://github.com/vjeux/slean/commit/9f2c8a489) (borrowed terms), [0ecab78a0](https://github.com/vjeux/slean/commit/0ecab78a0) (kept subterms) and [35c325ac0](https://github.com/vjeux/slean/commit/35c325ac0) (the discrimination-tree lookup)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean",
+      "end_line": 68,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 68,
+      "markup": "[src/Lean/Elab/SyntheticMVars.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean)",
+      "occurrence": 26,
+      "page": "03-wake-on-assignment.md",
+      "section": "Skipping repeated type class problems / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Elab/SyntheticMVars.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean) (retrying pending problems) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (instance resolution and its cache)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "end_line": 68,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 68,
+      "markup": "[src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean)",
+      "occurrence": 27,
+      "page": "03-wake-on-assignment.md",
+      "section": "Skipping repeated type class problems / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Elab/SyntheticMVars.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean) (retrying pending problems) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (instance resolution and its cache)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 69,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 69,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 28,
+      "page": "03-wake-on-assignment.md",
+      "section": "Skipping repeated type class problems / Sources",
+      "source_line": "- slean: the two measured opportunities, with their numbers, in [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md), recorded in commits [cbb81d6f2](https://github.com/vjeux/slean/commit/cbb81d6f2) (waking on assignment) and [6990819ed](https://github.com/vjeux/slean/commit/6990819ed) (the negative cache)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/cbb81d6f2",
+      "end_line": 69,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 69,
+      "markup": "[cbb81d6f2](https://github.com/vjeux/slean/commit/cbb81d6f2)",
+      "occurrence": 29,
+      "page": "03-wake-on-assignment.md",
+      "section": "Skipping repeated type class problems / Sources",
+      "source_line": "- slean: the two measured opportunities, with their numbers, in [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md), recorded in commits [cbb81d6f2](https://github.com/vjeux/slean/commit/cbb81d6f2) (waking on assignment) and [6990819ed](https://github.com/vjeux/slean/commit/6990819ed) (the negative cache)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/6990819ed",
+      "end_line": 69,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 69,
+      "markup": "[6990819ed](https://github.com/vjeux/slean/commit/6990819ed)",
+      "occurrence": 30,
+      "page": "03-wake-on-assignment.md",
+      "section": "Skipping repeated type class problems / Sources",
+      "source_line": "- slean: the two measured opportunities, with their numbers, in [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md), recorded in commits [cbb81d6f2](https://github.com/vjeux/slean/commit/cbb81d6f2) (waking on assignment) and [6990819ed](https://github.com/vjeux/slean/commit/6990819ed) (the negative cache)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+      "end_line": 234,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 234,
+      "markup": "[src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean)",
+      "occurrence": 31,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean): `Expr`, `Expr.Data`, `instantiate`, `abstract`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/MetavarContext.lean",
+      "end_line": 235,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 235,
+      "markup": "[src/Lean/MetavarContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/MetavarContext.lean)",
+      "occurrence": 32,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/MetavarContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/MetavarContext.lean): `MetavarKind`, `MetavarDecl`, `MetavarContext`, delayed assignments."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean",
+      "end_line": 236,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 236,
+      "markup": "[src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean)",
+      "occurrence": 33,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/LocalContext.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean): local contexts."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean",
+      "end_line": 237,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 237,
+      "markup": "[src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean)",
+      "occurrence": 34,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean), [src/Lean/Meta/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean) (the two definitional-equality caches), [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean) and [src/Lean/Elab/Tactic/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean): the monads."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean",
+      "end_line": 237,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 237,
+      "markup": "[src/Lean/Meta/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean)",
+      "occurrence": 35,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean), [src/Lean/Meta/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean) (the two definitional-equality caches), [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean) and [src/Lean/Elab/Tactic/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean): the monads."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean",
+      "end_line": 237,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 237,
+      "markup": "[src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean)",
+      "occurrence": 36,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean), [src/Lean/Meta/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean) (the two definitional-equality caches), [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean) and [src/Lean/Elab/Tactic/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean): the monads."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean",
+      "end_line": 237,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 237,
+      "markup": "[src/Lean/Elab/Tactic/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean)",
+      "occurrence": 37,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/CoreM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean), [src/Lean/Meta/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean) (the two definitional-equality caches), [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean) and [src/Lean/Elab/Tactic/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean): the monads."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean",
+      "end_line": 238,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 238,
+      "markup": "[src/Lean/Elab/SyntheticMVars.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean)",
+      "occurrence": 38,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/Elab/SyntheticMVars.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean): `synthesizeSyntheticMVars`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean",
+      "end_line": 239,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 239,
+      "markup": "[src/Init/MetaTypes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean)",
+      "occurrence": 39,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Init/MetaTypes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean): `TransparencyMode`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean",
+      "end_line": 240,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 240,
+      "markup": "[src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean)",
+      "occurrence": 40,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean) and [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean): `whnf`, `isDefEq`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+      "end_line": 240,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 240,
+      "markup": "[src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean)",
+      "occurrence": 41,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "  - [src/Lean/Meta/WHNF.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean) and [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean): `whnf`, `isDefEq`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+      "end_line": 241,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 241,
+      "markup": "[crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs)",
+      "occurrence": 42,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) and [crates/slean-leanobj/src/instantiate_mvars.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs",
+      "end_line": 241,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 241,
+      "markup": "[crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs)",
+      "occurrence": 43,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) and [crates/slean-leanobj/src/instantiate_mvars.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs",
+      "end_line": 241,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 241,
+      "markup": "[crates/slean-leanobj/src/instantiate_mvars.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs)",
+      "occurrence": 44,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs), [crates/slean-meta/src/meta_basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs) and [crates/slean-leanobj/src/instantiate_mvars.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs)."
+    },
+    {
+      "destination": "https://arxiv.org/abs/1908.05839",
+      "end_line": 242,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 242,
+      "markup": "[*Bidirectional Typing*](https://arxiv.org/abs/1908.05839)",
+      "occurrence": 45,
+      "page": "index.md",
+      "section": "Chapter 4 — Elaboration and metavariables / Sources",
+      "source_line": "- Literature: Jana Dunfield and Neel Krishnaswami, [*Bidirectional Typing*](https://arxiv.org/abs/1908.05839), ACM Computing Surveys 2021."
+    }
+  ],
+  "occurrences": 45,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b"
+  },
+  "schema": 1,
+  "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "source_dir": "04-elaboration",
+  "source_hashes": {
+    "01-sharing-aware-walks": "e1bcaa868b5bdae619002f8a87c910156281d99d4124eb2a968c5c83d68f4e42",
+    "02-borrowing-hot-paths": "a4c1c678958b8475cd116a6acad473626a645b0d985a2771ec357d9829186c47",
+    "03-wake-on-assignment": "d7e077ead533416562ebf9396e702262af5719f2533441012ee9fa4fb9230913",
+    "index": "61c37f74abe30cd6ede98516dc85e1289a308c4bee77016e7c98ad321e026e3c"
+  },
+  "status": "pass",
+  "unique_urls": 37,
+  "url_checks": [
+    {
+      "destination": "https://arxiv.org/abs/1908.05839",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://arxiv.org/abs/1908.05839",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 41093,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://arxiv.org/abs/1908.05839"
+          }
+        ],
+        "status": "pass",
+        "title": "[1908.05839] Bidirectional Typing"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9dc60f9b32862069489bef92c22b3f02cc97a3e8",
+        "path": "src/Init/MetaTypes.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/MetaTypes.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "bd521cb0b878d111a0a7c5c29d0a01fdc3772aea",
+        "path": "src/Lean/CoreM.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/CoreM.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/CoreM.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "697b30d7fe1e618413bb486c33a669e158c16983",
+        "path": "src/Lean/Elab/MutualDef.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/MutualDef.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/MutualDef.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7b7f039bfa57aef97a3e44348d0f6194fa95fda9",
+        "path": "src/Lean/Elab/SyntheticMVars.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/SyntheticMVars.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/SyntheticMVars.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "40532cb931784319289a24caf8ccbccdb791ce9d",
+        "path": "src/Lean/Elab/Tactic/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Tactic/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "078679db07fa4b6b72b2fcb046ae9cef65eeef19",
+        "path": "src/Lean/Elab/Term/TermElabM.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Term/TermElabM.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "fed5307e77dafbc437a79f6c9a5803495764c64a",
+        "path": "src/Lean/Expr.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Expr.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b2b8bc66e89f00749fecc639338b1198cbb48d0d",
+        "path": "src/Lean/LocalContext.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/LocalContext.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/LocalContext.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "11a50bf8ac4ac8714ec41c0c055b9ce72958962c",
+        "path": "src/Lean/Meta/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "aaa28cc8b42abeebb3652cbe22efbc3b49bea61d",
+        "path": "src/Lean/Meta/DiscrTree.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 192336,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/DiscrTree.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dc3dca1f67a1a0a85e6eff92d6b0535ca643435d",
+        "path": "src/Lean/Meta/ExprDefEq.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/ExprDefEq.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "44ee46ca1761fba1e1d1380294b1762d8039ed49",
+        "path": "src/Lean/Meta/FunInfo.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 248625,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/FunInfo.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "43581c3b42a3ad1c9222ddb355f691c73a67f4b6",
+        "path": "src/Lean/Meta/SynthInstance.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/SynthInstance.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dac6e6c55b33db71ce86005034e48a24398851ad",
+        "path": "src/Lean/Meta/WHNF.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/WHNF.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/WHNF.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/MetavarContext.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "65d1ffff6a99519cd229a93f06b748ee1fa24b65",
+        "path": "src/Lean/MetavarContext.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/MetavarContext.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/MetavarContext.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/MetavarContext.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "08e6b17d85cd0079bbc1d6a2372fc8d723800088",
+        "path": "src/kernel/replace_fn.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 238191,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/replace_fn.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/issues/16928",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/issues/16928",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 345441,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/issues/16928"
+          }
+        ],
+        "status": "pass",
+        "title": "`getFunInfo` takes exponential time when a parameter type has shared subterms · Issue #16928 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/17021",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "refs/pull/17021/head",
+        "commit": "82dd7a30495554211959a2e5dd4e0aa86724f3e7",
+        "historical_justification": "Proposal cited separately from the pinned release; no claim of inclusion",
+        "kind": "pull",
+        "lines": null,
+        "object_id": "82dd7a30495554211959a2e5dd4e0aa86724f3e7",
+        "path": "",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/pull/17021",
+        "git_oid": "82dd7a30495554211959a2e5dd4e0aa86724f3e7",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 262510,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/pull/17021"
+          }
+        ],
+        "status": "pass",
+        "title": "perf: avoid exponential walks in `getFunInfo` and `linter.unusedSectionVars` by nomeata · Pull Request #17021 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2ac41cb57f76ac21dffd63a0f11c4c21fb9d8f96",
+        "path": "crates/slean-elab/src/mutual_closure.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_closure.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-elab/src/mutual_closure.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8abbd8397b40cafe5359264f27ea91ab758d9494",
+        "path": "crates/slean-elab/src/mutual_def.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-elab/src/mutual_def.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-elab/src/mutual_def.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "6632ae1e6f87b78cfee79b3410b415c49e4c6faf",
+        "path": "crates/slean-leanobj/src/instantiate_mvars.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/instantiate_mvars.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-leanobj/src/instantiate_mvars.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "4cd4b5350d816decc86a291ce95773420e29d95c",
+        "path": "crates/slean-leanobj/src/replace.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 277090,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanobj/src/replace.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-leanobj/src/replace.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b567c784eb53c82537a3951dd16a31b4a1fe5ed0",
+        "path": "crates/slean-meta/src/discr_tree/main.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/discr_tree/main.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/discr_tree/main.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d1c34455ddef7ab6c30e37e8d3ddab87fc900a73",
+        "path": "crates/slean-meta/src/expr_def_eq.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/expr_def_eq.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b0dc9aa00baed9c0d67cc00b814e4a86de047d62",
+        "path": "crates/slean-meta/src/expr_match.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 243298,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_match.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/expr_match.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "cdc634f08c3c74a4f972ec77d47c90cb2586d423",
+        "path": "crates/slean-meta/src/fun_info.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 392293,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/fun_info.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/fun_info.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "aaca5e65548e809099df607eb457a6e3d206e644",
+        "path": "crates/slean-meta/src/meta_basic.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/meta_basic.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/meta_basic.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c2ba8d4f47ef1ab85cdeaedc296eabe4f6f17f53",
+        "path": "perf/OPPORTUNITIES.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/perf/OPPORTUNITIES.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "0bec226b104af30adeb351ec34fae574581b2f62",
+        "path": "tests/lean/meta/shared_terms_issue16928.lean",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 214896,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/tests/lean/meta/shared_terms_issue16928.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/tests/lean/meta/shared_terms_issue16928.lean at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/0ecab78a0",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "0ecab78a0",
+        "commit": "0ecab78a05ed192d60b932b68dfbe5bea568dd24",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "0ecab78a05ed192d60b932b68dfbe5bea568dd24",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/0ecab78a0",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/0ecab78a0"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-leanobj replace (perf): instantiate's, abstract's, lift's and l… · vjeux/slean@0ecab78 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/23c0b5b25",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "23c0b5b25",
+        "commit": "23c0b5b2588f4dc634f37e9879f84eac7fe37bb6",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "23c0b5b2588f4dc634f37e9879f84eac7fe37bb6",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/23c0b5b25",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 291513,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/23c0b5b25"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-elab: MutualClosure's isApplicable visits each shared subterm o… · vjeux/slean@23c0b5b · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/356279dc9",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "356279dc9",
+        "commit": "356279dc9ac85b662895d0616360cad11209f038",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "356279dc9ac85b662895d0616360cad11209f038",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/356279dc9",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/356279dc9"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta, slean-elab: getFunInfo's collectDeps and the unusedSectio… · vjeux/slean@356279d · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/35c325ac0",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "35c325ac0",
+        "commit": "35c325ac0d17e1407c2499db74d17e187d2964ea",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "35c325ac0d17e1407c2499db74d17e187d2964ea",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/35c325ac0",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/35c325ac0"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta, slean-simp (perf): upstream output-identical wins lean4#1… · vjeux/slean@35c325a · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/6990819ed",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "6990819ed",
+        "commit": "6990819ed3c5ac5d417d11ca5ff7aa5648b92a16",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "6990819ed3c5ac5d417d11ca5ff7aa5648b92a16",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/6990819ed",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 223843,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/6990819ed"
+          }
+        ],
+        "status": "pass",
+        "title": "perf/OPPORTUNITIES.md: a ground-type negative type class cache measur… · vjeux/slean@6990819 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/9f2c8a489",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "9f2c8a489",
+        "commit": "9f2c8a489fcad08e4b3ce2067b1456f9a37beed3",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "9f2c8a489fcad08e4b3ce2067b1456f9a37beed3",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/9f2c8a489",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/9f2c8a489"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta (perf, Group 2): borrowed Exprs and direct Rust calls on t… · vjeux/slean@9f2c8a4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/cbb81d6f2",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "cbb81d6f2",
+        "commit": "cbb81d6f2054fcecdae3befeb0cc1b81bbb791a9",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "cbb81d6f2054fcecdae3befeb0cc1b81bbb791a9",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/cbb81d6f2",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 229517,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/cbb81d6f2"
+          }
+        ],
+        "status": "pass",
+        "title": "perf/OPPORTUNITIES.md: postponed type class wakeup re-measured on v4.… · vjeux/slean@cbb81d6 · GitHub"
+      }
+    }
+  ]
+}

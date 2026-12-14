@@ -1,0 +1,34 @@
+{
+  "chapter": 4,
+  "engineering_endings": "PASS",
+  "id": "04-elaboration",
+  "link_receipt_sha256": "b6b42fe6d330228c9f22020f68e2278362866c93c22d82eb5f56d30a710949d0",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "61c37f74abe30cd6ede98516dc85e1289a308c4bee77016e7c98ad321e026e3c",
+      "slug": "index"
+    },
+    {
+      "sha256": "e1bcaa868b5bdae619002f8a87c910156281d99d4124eb2a968c5c83d68f4e42",
+      "slug": "01-sharing-aware-walks"
+    },
+    {
+      "sha256": "a4c1c678958b8475cd116a6acad473626a645b0d985a2771ec357d9829186c47",
+      "slug": "02-borrowing-hot-paths"
+    },
+    {
+      "sha256": "d7e077ead533416562ebf9396e702262af5719f2533441012ee9fa4fb9230913",
+      "slug": "03-wake-on-assignment"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/04-elaboration-recovery-PASS-61c37f74.md",
+  "review_sha256": "3e949ad311290a6861cb49cad4b59f8287db072bea3a19fa9c0166c907245fac",
+  "source_dir": "04-elaboration",
+  "source_revision": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "sources_receipt": "review/04-elaboration-recovered-links-61c37f74.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

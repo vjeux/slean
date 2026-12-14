@@ -1,0 +1,38 @@
+{
+  "chapter": 8,
+  "engineering_endings": "PASS",
+  "id": "08-storage",
+  "link_receipt_sha256": "1df86d8c124485108af9a690f4db2982ce35988933ae07128930f3d7504d14b1",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "61b616708ce9f1ea5828ad5ad547bc27da80b10b0192bec3ccdfbaa573ce82ed",
+      "slug": "index"
+    },
+    {
+      "sha256": "bc48942483958546c62648e80e908c9b184771dabac88949be7fc0c90e17cfb3",
+      "slug": "01-validating-regions"
+    },
+    {
+      "sha256": "86834abcccd1f49a0a052c86cdcaa54f881a4c4057ac9fe5ecea1a37efabbe46",
+      "slug": "02-value-store"
+    },
+    {
+      "sha256": "2122a6238bcf1c9e70a4ddc3f479f46cf9f98559db301fc28246bf6d19172dec",
+      "slug": "03-native-format"
+    },
+    {
+      "sha256": "c8a044298226a3d6215b5f8cce0879532e8b8d48b6805c42da455174cb86a092",
+      "slug": "04-distribution-and-proof-cache"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/08-storage-recovery-PASS-61b61670.md",
+  "review_sha256": "92740b91a359e3727da8069b5abbcc099fd92249f0011576943c4ae7fb14734d",
+  "source_dir": "08-storage",
+  "source_revision": "51656a2522f9b296d463147f7927536ad4e64415",
+  "sources_receipt": "review/08-storage-recovered-links-61b61670.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

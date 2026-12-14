@@ -1,0 +1,4 @@
+[data-figure^="9."] svg.book-plate-diagram{display:block;width:100%;height:auto;max-width:100%;letter-spacing:0;font-variant-numeric:tabular-nums}
+[data-figure^="9."] .book-plate-picker{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;font:inherit}
+[data-figure^="9."] input[type="range"]{width:clamp(120px,25vw,260px);accent-color:var(--accent)}
+[data-figure^="9."] [data-controls]:empty{display:none}

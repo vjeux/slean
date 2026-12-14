@@ -1,0 +1,14 @@
+{
+  "0.1": {
+    "caption": "Select a stage to see what it reads and writes for the two-line example.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "The pipeline, stage by stage"
+  },
+  "0.2": {
+    "caption": "The five measured shares, and what remains.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Shares of the CPU profile of a 38,409-file formalization"
+  }
+}

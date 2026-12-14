@@ -1,0 +1,4263 @@
+{
+  "chapter": "06-kernel",
+  "checked_at_unix": 1797232322,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/node.rs",
+      "end_line": 217,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 217,
+      "markup": "[crates/slean-term/src/node.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/node.rs)",
+      "occurrence": 1,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-term/src/node.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/node.rs): `ExprNode`, `LBR_MANY`, `pack_hf`, `support_of`, `support_under`, `finish`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/ids.rs",
+      "end_line": 218,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 218,
+      "markup": "[crates/slean-term/src/ids.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/ids.rs)",
+      "occurrence": 2,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-term/src/ids.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/ids.rs): 32-bit ids and `LOCAL_BIT`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/hash.rs",
+      "end_line": 219,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 219,
+      "markup": "[crates/slean-term/src/hash.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/hash.rs)",
+      "occurrence": 3,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-term/src/hash.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/hash.rs): the content hash and what it leaves out."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/store.rs",
+      "end_line": 220,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 220,
+      "markup": "[crates/slean-term/src/store.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/store.rs)",
+      "occurrence": 4,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-term/src/store.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/store.rs): shards, id blocks, `intern`, `freeze`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/chunked.rs",
+      "end_line": 221,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 221,
+      "markup": "[crates/slean-term/src/chunked.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/chunked.rs)",
+      "occurrence": 5,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-term/src/chunked.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/chunked.rs): chunks of 65,536 entries."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/local.rs",
+      "end_line": 222,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 222,
+      "markup": "[crates/slean-term/src/local.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/local.rs)",
+      "occurrence": 6,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-term/src/local.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/local.rs): the per-worker overlay."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/lib.rs",
+      "end_line": 223,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 223,
+      "markup": "[crates/slean-kernel/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/lib.rs)",
+      "occurrence": 7,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-kernel/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/lib.rs): `decline_if_too_deep`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+      "end_line": 224,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 224,
+      "markup": "[crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs)",
+      "occurrence": 8,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs): `support` and `support_slow`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 225,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 225,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 9,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): exact supports, declines, the 24-byte node, supports in nodes, and the per-worker support memos, with their measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 226,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 226,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 10,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): the instruction, cycle and memory-fill comparison with Gruszka."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+      "end_line": 228,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 228,
+      "markup": "[src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean)",
+      "occurrence": 11,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean) and [src/kernel/expr.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp): `Expr.Data` and its 20-bit range."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp",
+      "end_line": 228,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 228,
+      "markup": "[src/kernel/expr.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp)",
+      "occurrence": 12,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean) and [src/kernel/expr.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp): `Expr.Data` and its 20-bit range."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr_eq_fn.cpp",
+      "end_line": 229,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 229,
+      "markup": "[src/kernel/expr_eq_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr_eq_fn.cpp)",
+      "occurrence": 13,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [src/kernel/expr_eq_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr_eq_fn.cpp): structural comparison."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[src/include/lean/lean.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h)",
+      "occurrence": 14,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [src/include/lean/lean.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h): the object header."
+    },
+    {
+      "destination": "https://github.com/jasisz/gruszka",
+      "end_line": 232,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 232,
+      "markup": "[jasisz/gruszka](https://github.com/jasisz/gruszka)",
+      "occurrence": 15,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - [jasisz/gruszka](https://github.com/jasisz/gruszka)."
+    },
+    {
+      "destination": "https://github.com/backtracking/ocaml-hashcons",
+      "end_line": 233,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 233,
+      "markup": "[backtracking/ocaml-hashcons](https://github.com/backtracking/ocaml-hashcons)",
+      "occurrence": 16,
+      "page": "01-expr-node.md",
+      "section": "Hash-consed expression nodes and support masks / Sources",
+      "source_line": "  - Jean-Christophe Filliâtre and Sylvain Conchon, *Type-safe modular hash-consing*, ML Workshop 2006; the authors' library: [backtracking/ocaml-hashcons](https://github.com/backtracking/ocaml-hashcons)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/value.rs",
+      "end_line": 285,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 285,
+      "markup": "[crates/slean-kernel/src/nbe/value.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/value.rs)",
+      "occurrence": 17,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/value.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/value.rs): tags, the 20-byte value node, memos and evaluation-environment nodes."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/eval.rs",
+      "end_line": 286,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 286,
+      "markup": "[crates/slean-kernel/src/nbe/eval.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/eval.rs)",
+      "occurrence": 18,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/eval.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/eval.rs): `eval_node`, `apply`, `inst` and `reads_binder`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+      "end_line": 287,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 287,
+      "markup": "[crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs)",
+      "occurrence": 19,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs): evaluation environments, frames, `trim`, `support` and canonical free variables."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/infer.rs",
+      "end_line": 288,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 288,
+      "markup": "[crates/slean-kernel/src/nbe/infer.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/infer.rs)",
+      "occurrence": 20,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/infer.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/infer.rs): `infer_app`, `check_lam`, `PiTyped` types and the `let` rule."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/conv.rs",
+      "end_line": 289,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 289,
+      "markup": "[crates/slean-kernel/src/nbe/conv.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/conv.rs)",
+      "occurrence": 21,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/conv.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/conv.rs): `def_eq_binding` and argument comparison."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/whnf.rs",
+      "end_line": 290,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 290,
+      "markup": "[crates/slean-kernel/src/nbe/whnf.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/whnf.rs)",
+      "occurrence": 22,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/whnf.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/whnf.rs): `reduce_ind_rec` and `ctor_when_structure`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/tc.rs",
+      "end_line": 291,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 291,
+      "markup": "[crates/slean-kernel/src/tc.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/tc.rs)",
+      "occurrence": 23,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel/src/tc.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/tc.rs): the term-store reference checker's recursor reduction, structure eta first."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/inductive.rs",
+      "end_line": 292,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 292,
+      "markup": "[crates/slean-kernel-lean/src/inductive.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/inductive.rs)",
+      "occurrence": 24,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kernel-lean/src/inductive.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/inductive.rs): the exact kernel's `inductive_reduce_rec`, in Lean v4.36.0's order."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 293,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 293,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 25,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): exact supports, the linear beta ladder and the `let` rule, Pi chains and placeholders with their measurements, and structure eta for proofs."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 294,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 294,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 26,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): the lazy-argument prototype and its cost."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson",
+      "end_line": 295,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 295,
+      "markup": "[crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson)",
+      "occurrence": 27,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson): the arena's export of the proof without a weak head normal form."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp",
+      "end_line": 297,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 297,
+      "markup": "[src/kernel/type_checker.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp)",
+      "occurrence": 28,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [src/kernel/type_checker.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp): `infer_app`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h",
+      "end_line": 298,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 298,
+      "markup": "[src/kernel/inductive.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h)",
+      "occurrence": 29,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [src/kernel/inductive.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h): `inductive_reduce_rec` and `to_cnstr_when_structure`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/15351",
+      "end_line": 299,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 299,
+      "markup": "[leanprover/lean4 pull request 15351](https://github.com/leanprover/lean4/pull/15351)",
+      "occurrence": 30,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [leanprover/lean4 pull request 15351](https://github.com/leanprover/lean4/pull/15351): eta-expanding recursor majors before `whnf`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean-kernel-arena",
+      "end_line": 301,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 301,
+      "markup": "[leanprover/lean-kernel-arena](https://github.com/leanprover/lean-kernel-arena)",
+      "occurrence": 31,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [leanprover/lean-kernel-arena](https://github.com/leanprover/lean-kernel-arena): the `perf` and `corner-cases` tests."
+    },
+    {
+      "destination": "https://github.com/sdiehl/nano-lean",
+      "end_line": 302,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 302,
+      "markup": "[sdiehl/nano-lean](https://github.com/sdiehl/nano-lean)",
+      "occurrence": 32,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [sdiehl/nano-lean](https://github.com/sdiehl/nano-lean) and [jasisz/gruszka](https://github.com/jasisz/gruszka), whose documented designs the evaluator follows."
+    },
+    {
+      "destination": "https://github.com/jasisz/gruszka",
+      "end_line": 302,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 302,
+      "markup": "[jasisz/gruszka](https://github.com/jasisz/gruszka)",
+      "occurrence": 33,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - [sdiehl/nano-lean](https://github.com/sdiehl/nano-lean) and [jasisz/gruszka](https://github.com/jasisz/gruszka), whose documented designs the evaluator follows."
+    },
+    {
+      "destination": "https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf",
+      "end_line": 303,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 303,
+      "markup": "[*An inverse of the evaluation functional for typed λ-calculus*](https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf)",
+      "occurrence": 34,
+      "page": "02-nbe-support-masks.md",
+      "section": "Normalization by evaluation with trimmed closures / Sources",
+      "source_line": "  - Ulrich Berger and Helmut Schwichtenberg, [*An inverse of the evaluation functional for typed λ-calculus*](https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf), LICS 1991."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs",
+      "end_line": 227,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 227,
+      "markup": "[crates/slean-kernel/src/nbe/decl.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs)",
+      "occurrence": 35,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/decl.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs): `check_nbe_impl`, `Chunk`, `steal`, `namespace_order`, `names_own_ctor_or_rec` and the reset condition."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+      "end_line": 228,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 228,
+      "markup": "[crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs)",
+      "occurrence": 36,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs): `ConstOrders`, `zeroed_atomics`, `SESSION_VALUES`, `start_session` and `Dirty`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/env.rs",
+      "end_line": 229,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 229,
+      "markup": "[crates/slean-kernel/src/env.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/env.rs)",
+      "occurrence": 37,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [crates/slean-kernel/src/env.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/env.rs): constants with their orders."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/alloc.rs",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[crates/slean-kernel/src/alloc.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/alloc.rs)",
+      "occurrence": 38,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [crates/slean-kernel/src/alloc.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/alloc.rs): `HugePageAlloc`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs",
+      "end_line": 231,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 231,
+      "markup": "[crates/slean-kcheck/src/olean_check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs)",
+      "occurrence": 39,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [crates/slean-kcheck/src/olean_check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs): `slean check --olean` and its default thread count."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 232,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 232,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 40,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): parallel checking and verdict independence, namespace order, session size and huge pages, with their measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+      "end_line": 233,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 233,
+      "markup": "[perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md)",
+      "occurrence": 41,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md): the Mathlib `.olean` check against stock `leanchecker --fresh`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 234,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 234,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 42,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): session sizes on `core-lake-parallel` and Mathlib, and the three attempts."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean",
+      "end_line": 236,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 236,
+      "markup": "[src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean)",
+      "occurrence": 43,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean): `replayFromFresh`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean",
+      "end_line": 237,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 237,
+      "markup": "[src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean)",
+      "occurrence": 44,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean): `replay`, which skips unsafe and partial constants."
+    },
+    {
+      "destination": "https://github.com/jasisz/gruszka",
+      "end_line": 239,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 239,
+      "markup": "[jasisz/gruszka](https://github.com/jasisz/gruszka)",
+      "occurrence": 45,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [jasisz/gruszka](https://github.com/jasisz/gruszka): the namespace order and the half-stealing schedule."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean-kernel-arena",
+      "end_line": 240,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 240,
+      "markup": "[leanprover/lean-kernel-arena](https://github.com/leanprover/lean-kernel-arena)",
+      "occurrence": 46,
+      "page": "03-parallel-sessions.md",
+      "section": "Parallel work stealing, sessions and forward-reference resets / Sources",
+      "source_line": "  - [leanprover/lean-kernel-arena](https://github.com/leanprover/lean-kernel-arena): the Mathlib export."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/idtable.rs",
+      "end_line": 218,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 218,
+      "markup": "[crates/slean-kernel/src/nbe/idtable.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/idtable.rs)",
+      "occurrence": 47,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/idtable.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/idtable.rs): `IdTable`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/memomap.rs",
+      "end_line": 219,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 219,
+      "markup": "[crates/slean-kernel/src/nbe/memomap.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/memomap.rs)",
+      "occurrence": 48,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/memomap.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/memomap.rs): `MemoMap`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+      "end_line": 220,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 220,
+      "markup": "[crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs)",
+      "occurrence": 49,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs): `intern`, `push` and the session's table sizes."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/fast.rs",
+      "end_line": 221,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 221,
+      "markup": "[crates/slean-ndjson/src/fast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/fast.rs)",
+      "occurrence": 50,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-ndjson/src/fast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/fast.rs): `app_line`, `C::lit` and `C::num`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/parse.rs",
+      "end_line": 222,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 222,
+      "markup": "[crates/slean-ndjson/src/parse.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/parse.rs)",
+      "occurrence": 51,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-ndjson/src/parse.rs](https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/parse.rs): `FastRec`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-export/src/lib.rs",
+      "end_line": 223,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 223,
+      "markup": "[crates/slean-export/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-export/src/lib.rs)",
+      "occurrence": 52,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-export/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-export/src/lib.rs): chunking, `ReadBuf`, `place_app` and the read pipeline."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/bulk.rs",
+      "end_line": 224,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 224,
+      "markup": "[crates/slean-term/src/bulk.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/bulk.rs)",
+      "occurrence": 53,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-term/src/bulk.rs](https://github.com/vjeux/slean/blob/main/crates/slean-term/src/bulk.rs): building cached data in ranges, and the deferred index."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/lib.rs",
+      "end_line": 225,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 225,
+      "markup": "[crates/slean-kcheck/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/lib.rs)",
+      "occurrence": 54,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-kcheck/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/lib.rs): `store_digest` and the deferred index beside the check."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson",
+      "end_line": 226,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 226,
+      "markup": "[crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson)",
+      "occurrence": 55,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson): the export lines quoted above."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 227,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 227,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 56,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): the store's independence from threads, one codec, the overlapped read and the deferred index, with their measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 228,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 228,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 57,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): the prototype without an index."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/686c69d5e",
+      "end_line": 229,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 229,
+      "markup": "[686c69d5e](https://github.com/vjeux/slean/commit/686c69d5e)",
+      "occurrence": 58,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - Change records: [686c69d5e](https://github.com/vjeux/slean/commit/686c69d5e) (`IdTable`), [2d223f4b0](https://github.com/vjeux/slean/commit/2d223f4b0) (`MemoMap`) and [addceaa1c](https://github.com/vjeux/slean/commit/addceaa1c) (application lines)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/2d223f4b0",
+      "end_line": 229,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 229,
+      "markup": "[2d223f4b0](https://github.com/vjeux/slean/commit/2d223f4b0)",
+      "occurrence": 59,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - Change records: [686c69d5e](https://github.com/vjeux/slean/commit/686c69d5e) (`IdTable`), [2d223f4b0](https://github.com/vjeux/slean/commit/2d223f4b0) (`MemoMap`) and [addceaa1c](https://github.com/vjeux/slean/commit/addceaa1c) (application lines)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/addceaa1c",
+      "end_line": 229,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 229,
+      "markup": "[addceaa1c](https://github.com/vjeux/slean/commit/addceaa1c)",
+      "occurrence": 60,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - Change records: [686c69d5e](https://github.com/vjeux/slean/commit/686c69d5e) (`IdTable`), [2d223f4b0](https://github.com/vjeux/slean/commit/2d223f4b0) (`MemoMap`) and [addceaa1c](https://github.com/vjeux/slean/commit/addceaa1c) (application lines)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4export",
+      "end_line": 231,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 231,
+      "markup": "[leanprover/lean4export](https://github.com/leanprover/lean4export)",
+      "occurrence": 61,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [leanprover/lean4export](https://github.com/leanprover/lean4export): the export format."
+    },
+    {
+      "destination": "https://github.com/rust-lang/hashbrown",
+      "end_line": 232,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 232,
+      "markup": "[rust-lang/hashbrown](https://github.com/rust-lang/hashbrown)",
+      "occurrence": 62,
+      "page": "04-idtable-ndjson.md",
+      "section": "Linear-probing hash-consing tables and NDJSON parsing / Sources",
+      "source_line": "  - [rust-lang/hashbrown](https://github.com/rust-lang/hashbrown): the SwissTable hash map."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/spec.rs",
+      "end_line": 207,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 207,
+      "markup": "[crates/slean-kernel-lean/src/spec.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/spec.rs)",
+      "occurrence": 63,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [crates/slean-kernel-lean/src/spec.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/spec.rs): eligibility, workers, the speculative environment, recorded reads, `consume`, `validate`, `reads_match` and `kept_at_rebase`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs",
+      "end_line": 208,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 208,
+      "markup": "[crates/slean-kernel-lean/src/nbe_bridge.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs)",
+      "occurrence": 64,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [crates/slean-kernel-lean/src/nbe_bridge.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs): the three modes, `add_checked`, the `Known` cache, decoding and the region epoch."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/ffi.rs",
+      "end_line": 209,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 209,
+      "markup": "[crates/slean-kernel-lean/src/ffi.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/ffi.rs)",
+      "occurrence": 65,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [crates/slean-kernel-lean/src/ffi.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/ffi.rs): where `addDecl` reaches speculation and the bridge."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md",
+      "end_line": 210,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 210,
+      "markup": "[specs/013-exact-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md)",
+      "occurrence": 66,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [specs/013-exact-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md): speculative checks and the reasons not to check against unchecked predecessors."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 211,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 211,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 67,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): the fast kernel on `addDecl` and its exactness requirements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/9ba2bc14f",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f)",
+      "occurrence": 68,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - Change records: [9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f) (bounded rebuilds, BitVec timings), [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) (the bridge and the differential mode), [8d4338386](https://github.com/vjeux/slean/commit/8d4338386) (the exact kernel's message when both kernels reject), [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4) (generated constants and speculation under `SLEAN_KERNEL=nbe`), [619488cf5](https://github.com/vjeux/slean/commit/619488cf5) (per-declaration cost) and [8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf) (freed regions)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/c93c58874",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[c93c58874](https://github.com/vjeux/slean/commit/c93c58874)",
+      "occurrence": 69,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - Change records: [9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f) (bounded rebuilds, BitVec timings), [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) (the bridge and the differential mode), [8d4338386](https://github.com/vjeux/slean/commit/8d4338386) (the exact kernel's message when both kernels reject), [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4) (generated constants and speculation under `SLEAN_KERNEL=nbe`), [619488cf5](https://github.com/vjeux/slean/commit/619488cf5) (per-declaration cost) and [8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf) (freed regions)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/8d4338386",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[8d4338386](https://github.com/vjeux/slean/commit/8d4338386)",
+      "occurrence": 70,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - Change records: [9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f) (bounded rebuilds, BitVec timings), [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) (the bridge and the differential mode), [8d4338386](https://github.com/vjeux/slean/commit/8d4338386) (the exact kernel's message when both kernels reject), [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4) (generated constants and speculation under `SLEAN_KERNEL=nbe`), [619488cf5](https://github.com/vjeux/slean/commit/619488cf5) (per-declaration cost) and [8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf) (freed regions)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b3a51d1c4",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4)",
+      "occurrence": 71,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - Change records: [9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f) (bounded rebuilds, BitVec timings), [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) (the bridge and the differential mode), [8d4338386](https://github.com/vjeux/slean/commit/8d4338386) (the exact kernel's message when both kernels reject), [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4) (generated constants and speculation under `SLEAN_KERNEL=nbe`), [619488cf5](https://github.com/vjeux/slean/commit/619488cf5) (per-declaration cost) and [8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf) (freed regions)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/619488cf5",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[619488cf5](https://github.com/vjeux/slean/commit/619488cf5)",
+      "occurrence": 72,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - Change records: [9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f) (bounded rebuilds, BitVec timings), [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) (the bridge and the differential mode), [8d4338386](https://github.com/vjeux/slean/commit/8d4338386) (the exact kernel's message when both kernels reject), [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4) (generated constants and speculation under `SLEAN_KERNEL=nbe`), [619488cf5](https://github.com/vjeux/slean/commit/619488cf5) (per-declaration cost) and [8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf) (freed regions)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/8ed27fbaf",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf)",
+      "occurrence": 73,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - Change records: [9ba2bc14f](https://github.com/vjeux/slean/commit/9ba2bc14f) (bounded rebuilds, BitVec timings), [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) (the bridge and the differential mode), [8d4338386](https://github.com/vjeux/slean/commit/8d4338386) (the exact kernel's message when both kernels reject), [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4) (generated constants and speculation under `SLEAN_KERNEL=nbe`), [619488cf5](https://github.com/vjeux/slean/commit/619488cf5) (per-declaration cost) and [8ed27fbaf](https://github.com/vjeux/slean/commit/8ed27fbaf) (freed regions)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/AddDecl.lean",
+      "end_line": 214,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 214,
+      "markup": "[src/Lean/AddDecl.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/AddDecl.lean)",
+      "occurrence": 74,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [src/Lean/AddDecl.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/AddDecl.lean): the check task mapped over `env.checked`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/environment.cpp",
+      "end_line": 215,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 215,
+      "markup": "[src/kernel/environment.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/environment.cpp)",
+      "occurrence": 75,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [src/kernel/environment.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/environment.cpp): `lean_add_decl` and its limits."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/16343",
+      "end_line": 216,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 216,
+      "markup": "[leanprover/lean4 pull request 16343](https://github.com/leanprover/lean4/pull/16343)",
+      "occurrence": 76,
+      "page": "05-speculative-checks.md",
+      "section": "Speculative kernel checks and the evaluation-based kernel on addDecl / Sources",
+      "source_line": "  - [leanprover/lean4 pull request 16343](https://github.com/leanprover/lean4/pull/16343): parallel kernel checking against unchecked predecessors."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/fast.rs",
+      "end_line": 206,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 206,
+      "markup": "[crates/slean-leanchecker/src/fast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/fast.rs)",
+      "occurrence": 77,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [crates/slean-leanchecker/src/fast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/fast.rs): `enabled`, `check`, the conditions it compares, theorem copies and on-demand proofs."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/driver.rs",
+      "end_line": 207,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 207,
+      "markup": "[crates/slean-leanchecker/src/driver.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/driver.rs)",
+      "occurrence": 78,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [crates/slean-leanchecker/src/driver.rs](https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/driver.rs): `check_olean`, `fast_path` and the fallback replay."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs",
+      "end_line": 208,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 208,
+      "markup": "[crates/slean-kcheck/src/olean_check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs)",
+      "occurrence": 79,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [crates/slean-kcheck/src/olean_check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs): `check_records`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs",
+      "end_line": 209,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 209,
+      "markup": "[crates/slean-kernel-lean/src/nbe_bridge.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs)",
+      "occurrence": 80,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [crates/slean-kernel-lean/src/nbe_bridge.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs): `use_reference_kernel`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 210,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 210,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 81,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): `leanchecker` on the fast kernel, theorem values outside the store, and the measured runs."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 211,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 211,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 82,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md): one module of a large closure, and memory under `--fresh`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+      "end_line": 212,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 212,
+      "markup": "[perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md)",
+      "occurrence": 83,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [perf/README.md](https://github.com/vjeux/slean/blob/main/perf/README.md): the separate stock `--fresh Mathlib` run."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/142aba4d9",
+      "end_line": 213,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 213,
+      "markup": "[142aba4d9](https://github.com/vjeux/slean/commit/142aba4d9)",
+      "occurrence": 84,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - Change records: [142aba4d9](https://github.com/vjeux/slean/commit/142aba4d9) (the fast path and its measurements) and [989fd6247](https://github.com/vjeux/slean/commit/989fd6247) (imports' proofs decoded on demand)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/989fd6247",
+      "end_line": 213,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 213,
+      "markup": "[989fd6247](https://github.com/vjeux/slean/commit/989fd6247)",
+      "occurrence": 85,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - Change records: [142aba4d9](https://github.com/vjeux/slean/commit/142aba4d9) (the fast path and its measurements) and [989fd6247](https://github.com/vjeux/slean/commit/989fd6247) (imports' proofs decoded on demand)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean",
+      "end_line": 215,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 215,
+      "markup": "[src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean)",
+      "occurrence": 86,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean): `replayFromImports`, `replayFromFresh` and `checkOlean`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean",
+      "end_line": 216,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 216,
+      "markup": "[src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean)",
+      "occurrence": 87,
+      "page": "06-leanchecker.md",
+      "section": "Bulk verification in leanchecker with the evaluation-based kernel / Sources",
+      "source_line": "  - [src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean): `replay` and duplicate theorems."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp",
+      "end_line": 309,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 309,
+      "markup": "[src/kernel/type_checker.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp)",
+      "occurrence": 88,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/type_checker.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp): `infer_type_core`, `infer_app`, `whnf_core`, `whnf`, `reduce_nat`, `is_def_eq_core`, `lazy_delta_reduction_step`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.h",
+      "end_line": 310,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 310,
+      "markup": "[src/kernel/type_checker.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.h)",
+      "occurrence": 89,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/type_checker.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.h): the caches of a check."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp",
+      "end_line": 311,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 311,
+      "markup": "[src/kernel/instantiate.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp)",
+      "occurrence": 90,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/instantiate.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp): substitution."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp",
+      "end_line": 311,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 311,
+      "markup": "[src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp)",
+      "occurrence": 91,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/instantiate.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp) and [src/kernel/replace_fn.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp): substitution."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/declaration.cpp",
+      "end_line": 312,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 312,
+      "markup": "[src/kernel/declaration.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/declaration.cpp)",
+      "occurrence": 92,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/declaration.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/declaration.cpp): `compare` on reducibility hints."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h",
+      "end_line": 313,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 313,
+      "markup": "[src/kernel/inductive.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h)",
+      "occurrence": 93,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/inductive.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h) and [src/kernel/quot.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp): recursor reduction and the quotient package."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp",
+      "end_line": 313,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 313,
+      "markup": "[src/kernel/quot.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp)",
+      "occurrence": 94,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/inductive.h](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h) and [src/kernel/quot.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp): recursor reduction and the quotient package."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/interrupt.cpp",
+      "end_line": 314,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 314,
+      "markup": "[src/runtime/interrupt.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/interrupt.cpp)",
+      "occurrence": 95,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/runtime/interrupt.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/interrupt.cpp): `check_system`, the tick count and the recursion factor of 16."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp",
+      "end_line": 315,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 315,
+      "markup": "[src/kernel/expr.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp)",
+      "occurrence": 96,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/expr.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp) and [src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean): the layout of `Expr.Data`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+      "end_line": 315,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 315,
+      "markup": "[src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean)",
+      "occurrence": 97,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/kernel/expr.cpp](https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp) and [src/Lean/Expr.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean): the layout of `Expr.Data`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean",
+      "end_line": 316,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 316,
+      "markup": "[src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean)",
+      "occurrence": 98,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean) and [src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean): `leanchecker` and `replay`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean",
+      "end_line": 316,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 316,
+      "markup": "[src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean)",
+      "occurrence": 99,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/LeanChecker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean) and [src/Lean/Replay.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean): `leanchecker` and `replay`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/CMakeLists.txt",
+      "end_line": 317,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 317,
+      "markup": "[src/CMakeLists.txt](https://github.com/leanprover/lean4/blob/v4.36.0/src/CMakeLists.txt)",
+      "occurrence": 100,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [src/CMakeLists.txt](https://github.com/leanprover/lean4/blob/v4.36.0/src/CMakeLists.txt): the `USE_GMP` option."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/16343",
+      "end_line": 318,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 318,
+      "markup": "[leanprover/lean4 pull request 16343](https://github.com/leanprover/lean4/pull/16343)",
+      "occurrence": 101,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [leanprover/lean4 pull request 16343](https://github.com/leanprover/lean4/pull/16343): parallel kernel checking, after v4.36.0."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md",
+      "end_line": 320,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 320,
+      "markup": "[specs/013-exact-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md)",
+      "occurrence": 102,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [specs/013-exact-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md): the exact kernel, and speculation chosen over unchecked predecessors."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "end_line": 321,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 321,
+      "markup": "[specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md)",
+      "occurrence": 103,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [specs/014-fast-kernel/spec.md](https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md): the evaluation-based kernel, verdicts and declines, the arena corpus, and the rejected substitution and structural-comparison designs."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+      "end_line": 322,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 322,
+      "markup": "[crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs)",
+      "occurrence": 104,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs) and [crates/slean-kernel/src/nbe/decl.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs): the evaluation-based checker and the declarations it hands to the reference checker."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs",
+      "end_line": 322,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 322,
+      "markup": "[crates/slean-kernel/src/nbe/decl.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs)",
+      "occurrence": 105,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [crates/slean-kernel/src/nbe/mod.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs) and [crates/slean-kernel/src/nbe/decl.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs): the evaluation-based checker and the declarations it hands to the reference checker."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs",
+      "end_line": 323,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 323,
+      "markup": "[crates/slean-kernel-lean/src/nbe_bridge.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs)",
+      "occurrence": 106,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [crates/slean-kernel-lean/src/nbe_bridge.rs](https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs): `SLEAN_KERNEL=nbe` and the differential mode."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson",
+      "end_line": 324,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 324,
+      "markup": "[crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson)",
+      "occurrence": 107,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson](https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson): the export lines quoted above."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/c93c58874",
+      "end_line": 325,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 325,
+      "markup": "[c93c58874](https://github.com/vjeux/slean/commit/c93c58874)",
+      "occurrence": 108,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - The bridge and the differential mode: [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) and [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b3a51d1c4",
+      "end_line": 325,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 325,
+      "markup": "[b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4)",
+      "occurrence": 109,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - The bridge and the differential mode: [c93c58874](https://github.com/vjeux/slean/commit/c93c58874) and [b3a51d1c4](https://github.com/vjeux/slean/commit/b3a51d1c4)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean-kernel-arena",
+      "end_line": 327,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 327,
+      "markup": "[leanprover/lean-kernel-arena](https://github.com/leanprover/lean-kernel-arena)",
+      "occurrence": 110,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [leanprover/lean-kernel-arena](https://github.com/leanprover/lean-kernel-arena)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4export",
+      "end_line": 328,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 328,
+      "markup": "[leanprover/lean4export](https://github.com/leanprover/lean4export)",
+      "occurrence": 111,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [leanprover/lean4export](https://github.com/leanprover/lean4export)."
+    },
+    {
+      "destination": "https://github.com/sdiehl/nano-lean",
+      "end_line": 329,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 329,
+      "markup": "[sdiehl/nano-lean](https://github.com/sdiehl/nano-lean)",
+      "occurrence": 112,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [sdiehl/nano-lean](https://github.com/sdiehl/nano-lean) and [jasisz/gruszka](https://github.com/jasisz/gruszka)."
+    },
+    {
+      "destination": "https://github.com/jasisz/gruszka",
+      "end_line": 329,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 329,
+      "markup": "[jasisz/gruszka](https://github.com/jasisz/gruszka)",
+      "occurrence": 113,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - [sdiehl/nano-lean](https://github.com/sdiehl/nano-lean) and [jasisz/gruszka](https://github.com/jasisz/gruszka)."
+    },
+    {
+      "destination": "https://www.cs.ru.nl/~freek/pubs/rspaper.pdf",
+      "end_line": 331,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 331,
+      "markup": "[*The challenge of computer mathematics*](https://www.cs.ru.nl/~freek/pubs/rspaper.pdf)",
+      "occurrence": 114,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Henk Barendregt and Freek Wiedijk, [*The challenge of computer mathematics*](https://www.cs.ru.nl/~freek/pubs/rspaper.pdf), 2005."
+    },
+    {
+      "destination": "https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf",
+      "end_line": 332,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 332,
+      "markup": "[*An inverse of the evaluation functional for typed λ-calculus*](https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf)",
+      "occurrence": 115,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Ulrich Berger and Helmut Schwichtenberg, [*An inverse of the evaluation functional for typed λ-calculus*](https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf), LICS 1991."
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1007/s10990-007-9018-9",
+      "end_line": 333,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 333,
+      "markup": "[*A call-by-name lambda-calculus machine*](https://api.crossref.org/works/10.1007/s10990-007-9018-9)",
+      "occurrence": 116,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Jean-Louis Krivine, [*A call-by-name lambda-calculus machine*](https://api.crossref.org/works/10.1007/s10990-007-9018-9), Higher-Order and Symbolic Computation 20(3):199–207, 2007; DOI 10.1007/s10990-007-9018-9, linked to its Crossref bibliographic record."
+    },
+    {
+      "destination": "https://xavierleroy.org/publi/strong-reduction.pdf",
+      "end_line": 334,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 334,
+      "markup": "[*A compiled implementation of strong reduction*](https://xavierleroy.org/publi/strong-reduction.pdf)",
+      "occurrence": 117,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Benjamin Grégoire and Xavier Leroy, [*A compiled implementation of strong reduction*](https://xavierleroy.org/publi/strong-reduction.pdf), ICFP 2002."
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1007/978-3-642-25379-9_26",
+      "end_line": 335,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 335,
+      "markup": "[*Full reduction at full throttle*](https://api.crossref.org/works/10.1007/978-3-642-25379-9_26)",
+      "occurrence": 118,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Mathieu Boespflug, Maxime Dénès and Benjamin Grégoire, [*Full reduction at full throttle*](https://api.crossref.org/works/10.1007/978-3-642-25379-9_26), Certified Programs and Proofs (CPP 2011), LNCS, 362–377; DOI 10.1007/978-3-642-25379-9_26, linked to its Crossref bibliographic record."
+    },
+    {
+      "destination": "https://github.com/backtracking/ocaml-hashcons",
+      "end_line": 336,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 336,
+      "markup": "[backtracking/ocaml-hashcons](https://github.com/backtracking/ocaml-hashcons)",
+      "occurrence": 119,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Jean-Christophe Filliâtre and Sylvain Conchon, *Type-safe modular hash-consing*, ML Workshop 2006; the authors' library: [backtracking/ocaml-hashcons](https://github.com/backtracking/ocaml-hashcons)."
+    },
+    {
+      "destination": "https://lean-lang.org/papers/lean4.pdf",
+      "end_line": 337,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 337,
+      "markup": "[*The Lean 4 theorem prover and programming language*](https://lean-lang.org/papers/lean4.pdf)",
+      "occurrence": 120,
+      "page": "index.md",
+      "section": "Chapter 6 — Kernel checking and normalization / Sources",
+      "source_line": "  - Leonardo de Moura and Sebastian Ullrich, [*The Lean 4 theorem prover and programming language*](https://lean-lang.org/papers/lean4.pdf), CADE 2021."
+    }
+  ],
+  "occurrences": 120,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "51656a2522f9b296d463147f7927536ad4e64415"
+  },
+  "schema": 1,
+  "slean_pin": "51656a2522f9b296d463147f7927536ad4e64415",
+  "source_dir": "06-kernel",
+  "source_hashes": {
+    "01-expr-node": "b67c4801d2a5ff08b6f0651a8ae2935c2b1d42e6bce16d1cdd8096bf9d9d2cc3",
+    "02-nbe-support-masks": "5f0c2f919ec046baba67d3b44022bea8a9e77e9dff417d80fb663936d6bc6829",
+    "03-parallel-sessions": "274f7b91cd0ed13035af980dde37c04447e708d55aa5970612b9868220ba50a6",
+    "04-idtable-ndjson": "5908982e7be20c2ae2eaa7aaa53ed3546929e7765feb09af933de38eff95095b",
+    "05-speculative-checks": "43db70efb3c42384196f31f8db5c461b2fdd5193a74ab61498ed242c68350dfa",
+    "06-leanchecker": "654690ca65ba0abfec5f3797318f1fc9b673efaab59ae7ee3189f2294c30faa2",
+    "index": "60f819fbe8a6679c62b27e8569a26bcc929df2b50046a3e370565c898c5bdc75"
+  },
+  "status": "pass",
+  "unique_urls": 79,
+  "url_checks": [
+    {
+      "destination": "https://api.crossref.org/works/10.1007/978-3-642-25379-9_26",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "Crossref bibliographic record (not article access); DOI 10.1007/978-3-642-25379-9_26; Boespflug, Dénès, Grégoire; Lecture Notes in Computer Science, 2011; page=362-377",
+        "final_status": 200,
+        "final_url": "https://api.crossref.org/works/10.1007/978-3-642-25379-9_26",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 8416,
+            "content_type": "application/json",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://api.crossref.org/works/10.1007/978-3-642-25379-9_26"
+          }
+        ],
+        "status": "pass",
+        "title": "Full Reduction at Full Throttle"
+      }
+    },
+    {
+      "destination": "https://api.crossref.org/works/10.1007/s10990-007-9018-9",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "Crossref bibliographic record (not article access); DOI 10.1007/s10990-007-9018-9; Krivine; Higher-Order and Symbolic Computation, 2007; volume=20, issue=3, page=199-207",
+        "final_status": 200,
+        "final_url": "https://api.crossref.org/works/10.1007/s10990-007-9018-9",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 5004,
+            "content_type": "application/json",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://api.crossref.org/works/10.1007/s10990-007-9018-9"
+          }
+        ],
+        "status": "pass",
+        "title": "A call-by-name lambda-calculus machine"
+      }
+    },
+    {
+      "destination": "https://github.com/backtracking/ocaml-hashcons",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/backtracking/ocaml-hashcons",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 228037,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/backtracking/ocaml-hashcons"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - backtracking/ocaml-hashcons: OCaml hash-consing library · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/jasisz/gruszka",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/jasisz/gruszka",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 305899,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/jasisz/gruszka"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - jasisz/gruszka: A Lean 4 kernel in Rust: normalization by evaluation, fed on Susz · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean-kernel-arena",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean-kernel-arena",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 327134,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean-kernel-arena"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - leanprover/lean-kernel-arena · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/CMakeLists.txt",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8a06193cc32ae6c537861aa443cbab7d4c9a4299",
+        "path": "src/CMakeLists.txt",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/CMakeLists.txt",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/CMakeLists.txt"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/CMakeLists.txt at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/AddDecl.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "e097e9a8db2cc56c555308ad2cfb74b71fe4166b",
+        "path": "src/Lean/AddDecl.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/AddDecl.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 285220,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/AddDecl.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/AddDecl.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "fed5307e77dafbc437a79f6c9a5803495764c64a",
+        "path": "src/Lean/Expr.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Expr.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Expr.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "0f93e850f8ec078e7cd15a8995363bdc5baa839b",
+        "path": "src/Lean/Replay.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 260660,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Replay.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Replay.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "aa69c77767cfab76fdb95a7cafb170d36b9950c2",
+        "path": "src/LeanChecker.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 238055,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/LeanChecker.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/LeanChecker.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a464f75872ba566055ed2d1afa5e5aa456b699ee",
+        "path": "src/include/lean/lean.h",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/include/lean/lean.h"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/include/lean/lean.h at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/declaration.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2a87323a040e9c6e68a066b9fdd37f986f5c24df",
+        "path": "src/kernel/declaration.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/declaration.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 280946,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/declaration.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/declaration.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/environment.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f5dd8c2a6df80cfb587595c1d8f3935e3bb123b9",
+        "path": "src/kernel/environment.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/environment.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 302182,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/environment.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/environment.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b640897d090b1a45d923867c780d0bd64a96c4e7",
+        "path": "src/kernel/expr.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 367684,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/expr.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr_eq_fn.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "13758f26ed448f9f246e8672d7ad32e7da32a983",
+        "path": "src/kernel/expr_eq_fn.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr_eq_fn.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 230624,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/expr_eq_fn.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/expr_eq_fn.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f1c1e01b7438fc96e2f7ea70d9b0c3956238316b",
+        "path": "src/kernel/inductive.h",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 238103,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/inductive.h"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/inductive.h at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9624cc89ab2a8e4ddce59c79362bea49d1279fbe",
+        "path": "src/kernel/instantiate.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 279830,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/instantiate.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/instantiate.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "51d399d391cfb16a03071c24696c3f4ec68c98aa",
+        "path": "src/kernel/quot.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 229061,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/quot.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/quot.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "08e6b17d85cd0079bbc1d6a2372fc8d723800088",
+        "path": "src/kernel/replace_fn.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 238184,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/replace_fn.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/replace_fn.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "544c70925b73fe6225b7ace7d813d1c052d80bfb",
+        "path": "src/kernel/type_checker.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/type_checker.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.h",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9b92722c04301e3db4d99021cc2fd69728e7bb1a",
+        "path": "src/kernel/type_checker.h",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.h",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 250901,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/kernel/type_checker.h"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/kernel/type_checker.h at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/interrupt.cpp",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "5d56b0b854a32e37b68f2de2dfdd791ac4d57fbe",
+        "path": "src/runtime/interrupt.cpp",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/interrupt.cpp",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 221940,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/runtime/interrupt.cpp"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/runtime/interrupt.cpp at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/15351",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "refs/pull/15351/head",
+        "commit": "fb2d7ef1f719b07996ead420b29f2b29611131c3",
+        "historical_justification": "Proposal cited separately from the pinned release; no claim of inclusion",
+        "kind": "pull",
+        "lines": null,
+        "object_id": "fb2d7ef1f719b07996ead420b29f2b29611131c3",
+        "path": "",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/pull/15351",
+        "git_oid": "fb2d7ef1f719b07996ead420b29f2b29611131c3",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/pull/15351"
+          }
+        ],
+        "status": "pass",
+        "title": "fix: eta-expand recursor majors before running `whnf` by arthur-adjedj · Pull Request #15351 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/pull/16343",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "refs/pull/16343/head",
+        "commit": "9fa2d209f7da1f0577aa8c473cc17debc14033a7",
+        "historical_justification": "Proposal cited separately from the pinned release; no claim of inclusion",
+        "kind": "pull",
+        "lines": null,
+        "object_id": "9fa2d209f7da1f0577aa8c473cc17debc14033a7",
+        "path": "",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/pull/16343",
+        "git_oid": "9fa2d209f7da1f0577aa8c473cc17debc14033a7",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/pull/16343"
+          }
+        ],
+        "status": "pass",
+        "title": "perf: check declarations in the kernel in parallel by Kha · Pull Request #16343 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4export",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4export",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 232528,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4export"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - leanprover/lean4export: Plain-text declaration export for Lean 4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/rust-lang/hashbrown",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/rust-lang/hashbrown",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 258023,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/rust-lang/hashbrown"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - rust-lang/hashbrown: Rust port of Google's SwissTable hash map · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/sdiehl/nano-lean",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/sdiehl/nano-lean",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 277744,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/sdiehl/nano-lean"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - sdiehl/nano-lean: A small parallel Lean 4 typechecker based on unbound de Bruijn indexes · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-export/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "37864b5c6b5e5e6d5cd052ceb714ec4f02ce9878",
+        "path": "crates/slean-export/src/lib.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-export/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-export/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-export/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "ac805262b03937fe2b8f7f03fa3856c6c7808a40",
+        "path": "crates/slean-kcheck/src/lib.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 254759,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kcheck/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "39dffcea36102526644f4e5587a22b988b198402",
+        "path": "crates/slean-kcheck/src/olean_check.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 371735,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/src/olean_check.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kcheck/src/olean_check.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "bad511f22e7152d983c71ed77314a87b5f0ac7c9",
+        "path": "crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kcheck/tests/data/eta-struct-major-and-no-whnf.ndjson at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "4b090d43a95e3060b54f21e27e68ebf45c1361b5",
+        "path": "crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 267903,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kcheck/tests/data/eta-struct-major-and.ndjson at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/ffi.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7b7f4500a3e06cdb0e80ca0b7fb565f4cdf9683f",
+        "path": "crates/slean-kernel-lean/src/ffi.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/ffi.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 281131,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/ffi.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel-lean/src/ffi.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/inductive.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "41fcbfa29043e5c61c7c38e7ae94b9c9a95c0baa",
+        "path": "crates/slean-kernel-lean/src/inductive.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/inductive.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/inductive.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel-lean/src/inductive.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "722047b9f1c5a8084d749394f93d18280c0cbab8",
+        "path": "crates/slean-kernel-lean/src/nbe_bridge.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/nbe_bridge.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel-lean/src/nbe_bridge.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/spec.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c2ca5ba0fe3338ae2f5f54e3582f1d93f43ee87d",
+        "path": "crates/slean-kernel-lean/src/spec.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/spec.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel-lean/src/spec.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel-lean/src/spec.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/alloc.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "97f7b95fcf41afe99b9641f2af7f20937be271a6",
+        "path": "crates/slean-kernel/src/alloc.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/alloc.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 206039,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/alloc.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/alloc.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/env.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "6a324ea7559f53e2482720335bc2a7daa1159dbe",
+        "path": "crates/slean-kernel/src/env.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/env.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 218314,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/env.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/env.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "57fe1eba72d05e79ca5b7f4aa69411351641cdeb",
+        "path": "crates/slean-kernel/src/lib.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 331262,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/conv.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9ec2ceac47eedab7a2f990c723c3a1f20d013181",
+        "path": "crates/slean-kernel/src/nbe/conv.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/conv.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/conv.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/conv.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "78a91edefc77485f4909cb4f573e39fe0e1db20c",
+        "path": "crates/slean-kernel/src/nbe/decl.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/decl.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/decl.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/eval.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c8b285672729993bfb9ef2fad7b624bfe8a09770",
+        "path": "crates/slean-kernel/src/nbe/eval.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/eval.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 313786,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/eval.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/eval.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/idtable.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "fb0f438cd2928bd9d79d1f74f5bacc034f2a5d1c",
+        "path": "crates/slean-kernel/src/nbe/idtable.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/idtable.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 240711,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/idtable.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/idtable.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/infer.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b175aaa161c12026d2ade3523c1e9d4a835f84a5",
+        "path": "crates/slean-kernel/src/nbe/infer.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/infer.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/infer.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/infer.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/memomap.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "53d2185e58fb1c2fd2a12d4eeee832c1dad0f5ac",
+        "path": "crates/slean-kernel/src/nbe/memomap.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/memomap.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 249149,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/memomap.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/memomap.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "4db62600b51d33e591949e0e770d8d66bc0e15c7",
+        "path": "crates/slean-kernel/src/nbe/mod.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/mod.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/mod.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/value.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "ee271b7c501cd7966e3541fee0c011454059c242",
+        "path": "crates/slean-kernel/src/nbe/value.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/value.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 245850,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/value.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/value.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/whnf.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "cabd5de03f2ff646629f987c3bde9db71982f30a",
+        "path": "crates/slean-kernel/src/nbe/whnf.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/whnf.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/nbe/whnf.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/nbe/whnf.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/tc.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "0faf8900656120c12ef675af9dbf42af07d18a2e",
+        "path": "crates/slean-kernel/src/tc.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/tc.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-kernel/src/tc.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-kernel/src/tc.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/driver.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "0cef640e0fe8794596e3f35272b90645d330a0ee",
+        "path": "crates/slean-leanchecker/src/driver.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/driver.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/driver.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-leanchecker/src/driver.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/fast.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "75e8c12c4bfaf937ae33e341a2a12878c564d8ab",
+        "path": "crates/slean-leanchecker/src/fast.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/fast.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-leanchecker/src/fast.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-leanchecker/src/fast.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/fast.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a0c4c599836b6f4111a0526b46a9a262ae160a0c",
+        "path": "crates/slean-ndjson/src/fast.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/fast.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/fast.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ndjson/src/fast.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/parse.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "edee8dfc3d516bfada9ed263ad3f51318af49f82",
+        "path": "crates/slean-ndjson/src/parse.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/parse.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-ndjson/src/parse.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-ndjson/src/parse.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/bulk.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7097da4e59f9acc79f9305da6cbf584446fca31b",
+        "path": "crates/slean-term/src/bulk.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/bulk.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/bulk.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/bulk.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/chunked.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8914531b2101f2d2aec5f102abaf09eb8724caf7",
+        "path": "crates/slean-term/src/chunked.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/chunked.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 313874,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/chunked.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/chunked.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/hash.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2afa409c1da2f8ff7c0c4fd80b13f1b56b74cf97",
+        "path": "crates/slean-term/src/hash.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/hash.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 240231,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/hash.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/hash.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/ids.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "35c1429b4e40d1dc833dab6e7a156371e43c68b9",
+        "path": "crates/slean-term/src/ids.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/ids.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 230878,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/ids.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/ids.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/local.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8650bccea2e2280845b8eb97545f3e784e39fcb9",
+        "path": "crates/slean-term/src/local.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/local.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 378545,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/local.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/local.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/node.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "29ad7cab72755ea5e61a9c981e0ae4a4c24b50e8",
+        "path": "crates/slean-term/src/node.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/node.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/node.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/node.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/store.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "31584a5ef4c112517038849cd7f0d7023d151172",
+        "path": "crates/slean-term/src/store.rs",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/store.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-term/src/store.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-term/src/store.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c2ba8d4f47ef1ab85cdeaedc296eabe4f6f17f53",
+        "path": "perf/OPPORTUNITIES.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/perf/OPPORTUNITIES.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c46e6bfee3a6ab0e46207cba5de62b9c232a76a6",
+        "path": "perf/README.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/perf/README.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/perf/README.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/perf/README.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8a0a2492a48533b391cbecd820d1ab12db8a77ab",
+        "path": "specs/013-exact-kernel/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 236789,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/013-exact-kernel/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/013-exact-kernel/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9ce405f18f209605d9adc782f7a02bee295032e1",
+        "path": "specs/014-fast-kernel/spec.md",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 334998,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/014-fast-kernel/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/014-fast-kernel/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/142aba4d9",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "142aba4d9",
+        "commit": "142aba4d9bbf37765236061d132b967739a9e8c7",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "142aba4d9bbf37765236061d132b967739a9e8c7",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/142aba4d9",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/142aba4d9"
+          }
+        ],
+        "status": "pass",
+        "title": "leanchecker: module checks on the fast kernel with SLEAN_KERNEL=nbe (… · vjeux/slean@142aba4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/2d223f4b0",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "2d223f4b0",
+        "commit": "2d223f4b02d5e58bddd13b388b2f79c692d6cc44",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "2d223f4b02d5e58bddd13b388b2f79c692d6cc44",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/2d223f4b0",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/2d223f4b0"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel: the memo maps are linear-probing tables of hash, key an… · vjeux/slean@2d223f4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/619488cf5",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "619488cf5",
+        "commit": "619488cf54d6cd96e9eb82139c69206549782137",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "619488cf54d6cd96e9eb82139c69206549782137",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/619488cf5",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/619488cf5"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel-lean, slean-kernel, slean-term: slean-kernel on addDecl … · vjeux/slean@619488c · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/686c69d5e",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "686c69d5e",
+        "commit": "686c69d5e251df51f49b734b8772199411ea5e0b",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "686c69d5e251df51f49b734b8772199411ea5e0b",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/686c69d5e",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/686c69d5e"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel: the hash-consing indexes are linear-probing tables of i… · vjeux/slean@686c69d · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/8d4338386",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "8d4338386",
+        "commit": "8d4338386b05bc203c60b662c4ef35a4b078646f",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "8d4338386b05bc203c60b662c4ef35a4b078646f",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/8d4338386",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/8d4338386"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel-lean: SLEAN_KERNEL=nbe reports a rejection as the refere… · vjeux/slean@8d43383 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/8ed27fbaf",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "8ed27fbaf",
+        "commit": "8ed27fbafe1a2bab942ea9aee83e20c31704bc10",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "8ed27fbafe1a2bab942ea9aee83e20c31704bc10",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/8ed27fbaf",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/8ed27fbaf"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel-lean, slean-env: the addDecl bridge forgets its Lean obj… · vjeux/slean@8ed27fb · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/989fd6247",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "989fd6247",
+        "commit": "989fd62473f9b4543f78a67179ef0669958d7e5d",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "989fd62473f9b4543f78a67179ef0669958d7e5d",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/989fd6247",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/989fd6247"
+          }
+        ],
+        "status": "pass",
+        "title": "leanchecker: the fast path decodes the imports' proofs only when a ch… · vjeux/slean@989fd62 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/9ba2bc14f",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "9ba2bc14f",
+        "commit": "9ba2bc14faef8deadff5d715706573c9cca07de5",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "9ba2bc14faef8deadff5d715706573c9cca07de5",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/9ba2bc14f",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/9ba2bc14f"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel-lean: the speculation engine drops abandoned branches' d… · vjeux/slean@9ba2bc1 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/addceaa1c",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "addceaa1c",
+        "commit": "addceaa1cf0f4933fb0106d7de93bdf144a62db7",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "addceaa1cf0f4933fb0106d7de93bdf144a62db7",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/addceaa1c",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/addceaa1c"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-export, slean-ndjson: application lines go straight from the bu… · vjeux/slean@addceaa · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b3a51d1c4",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "b3a51d1c4",
+        "commit": "b3a51d1c44f6680c3eff753fdbe018287d44ef31",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "b3a51d1c44f6680c3eff753fdbe018287d44ef31",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/b3a51d1c4",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 289692,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/b3a51d1c4"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel-lean, slean-kernel: SLEAN_KERNEL=nbe adds inductive bloc… · vjeux/slean@b3a51d1 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/c93c58874",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "c93c58874",
+        "commit": "c93c5887452fbcd48b635c4086effe0e25ec6d8b",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "c93c5887452fbcd48b635c4086effe0e25ec6d8b",
+        "path": "",
+        "pin": "51656a2522f9b296d463147f7927536ad4e64415",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/c93c58874",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 383069,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/c93c58874"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-kernel-lean, slean-kernel, slean-term: slean-kernel on addDecl … · vjeux/slean@c93c588 · GitHub"
+      }
+    },
+    {
+      "destination": "https://lean-lang.org/papers/lean4.pdf",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET; PDF header verified in bounded prefix (not a full PDF integrity check)",
+        "final_status": 200,
+        "final_url": "https://lean-lang.org/papers/lean4.pdf",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 16384,
+            "content_type": "application/pdf",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://lean-lang.org/papers/lean4.pdf"
+          }
+        ],
+        "status": "pass",
+        "title": null
+      }
+    },
+    {
+      "destination": "https://www.cs.ru.nl/~freek/pubs/rspaper.pdf",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET; PDF header verified in bounded prefix (not a full PDF integrity check)",
+        "final_status": 200,
+        "final_url": "https://www.cs.ru.nl/~freek/pubs/rspaper.pdf",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 16384,
+            "content_type": "application/pdf",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://www.cs.ru.nl/~freek/pubs/rspaper.pdf"
+          }
+        ],
+        "status": "pass",
+        "title": null
+      }
+    },
+    {
+      "destination": "https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET; PDF header verified in bounded prefix (not a full PDF integrity check)",
+        "final_status": 200,
+        "final_url": "https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 16384,
+            "content_type": "application/pdf",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://www.math.lmu.de/~schwicht/papers/lics91/paper.pdf"
+          }
+        ],
+        "status": "pass",
+        "title": null
+      }
+    },
+    {
+      "destination": "https://xavierleroy.org/publi/strong-reduction.pdf",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET; PDF header verified in bounded prefix (not a full PDF integrity check)",
+        "final_status": 200,
+        "final_url": "https://xavierleroy.org/publi/strong-reduction.pdf",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 16384,
+            "content_type": "application/pdf",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://xavierleroy.org/publi/strong-reduction.pdf"
+          }
+        ],
+        "status": "pass",
+        "title": null
+      }
+    }
+  ]
+}

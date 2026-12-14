@@ -1,0 +1,3659 @@
+{
+  "chapter": "02-syntax",
+  "checked_at_unix": 1797232177,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean",
+      "end_line": 223,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 223,
+      "markup": "[src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean)",
+      "occurrence": 1,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean) (`ParserState`, `SyntaxStack`, `pushSyntax`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`addEntryImpl`), [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean) (`matchPrefix`) and [tests/elab/parsePrelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean",
+      "end_line": 223,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 223,
+      "markup": "[src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean)",
+      "occurrence": 2,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean) (`ParserState`, `SyntaxStack`, `pushSyntax`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`addEntryImpl`), [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean) (`matchPrefix`) and [tests/elab/parsePrelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean",
+      "end_line": 223,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 223,
+      "markup": "[src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean)",
+      "occurrence": 3,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean) (`ParserState`, `SyntaxStack`, `pushSyntax`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`addEntryImpl`), [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean) (`matchPrefix`) and [tests/elab/parsePrelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean",
+      "end_line": 223,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 223,
+      "markup": "[tests/elab/parsePrelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean)",
+      "occurrence": 4,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean) (`ParserState`, `SyntaxStack`, `pushSyntax`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`addEntryImpl`), [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean) (`matchPrefix`) and [tests/elab/parsePrelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs",
+      "end_line": 225,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 225,
+      "markup": "[crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs)",
+      "occurrence": 5,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs): `update`, `take_stack`, `modify_stack`, `modify_raw`, `modify_cache`, `restore`, `with_cache_fn`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs",
+      "end_line": 226,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 226,
+      "markup": "[crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs)",
+      "occurrence": 6,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs): the token cache."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs",
+      "end_line": 227,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 227,
+      "markup": "[crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs)",
+      "occurrence": 7,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs): `modify_field`, `add_entry_impl`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs",
+      "end_line": 228,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 228,
+      "markup": "[crates/slean-data/src/data/trie.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs)",
+      "occurrence": 8,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "  - [crates/slean-data/src/data/trie.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs): `find_q`, `match_prefix`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/lean-obj/src/obj.rs",
+      "end_line": 229,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 229,
+      "markup": "[crates/lean-obj/src/obj.rs](https://github.com/vjeux/slean/blob/main/crates/lean-obj/src/obj.rs)",
+      "occurrence": 9,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "  - [crates/lean-obj/src/obj.rs](https://github.com/vjeux/slean/blob/main/crates/lean-obj/src/obj.rs): `make_mut`, `CtorMut::take`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/173ee7d3b",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[173ee7d3b](https://github.com/vjeux/slean/commit/173ee7d3b)",
+      "occurrence": 10,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [173ee7d3b](https://github.com/vjeux/slean/commit/173ee7d3b) (persistent placeholders), [b2225dd38](https://github.com/vjeux/slean/commit/b2225dd38) (one record update per step), [7e2f68233](https://github.com/vjeux/slean/commit/7e2f68233) (parser extension entries), [2e5a27315](https://github.com/vjeux/slean/commit/2e5a27315) (borrowed trie walks) and [288086b71](https://github.com/vjeux/slean/commit/288086b71) (the `withPosition` closure)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b2225dd38",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[b2225dd38](https://github.com/vjeux/slean/commit/b2225dd38)",
+      "occurrence": 11,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [173ee7d3b](https://github.com/vjeux/slean/commit/173ee7d3b) (persistent placeholders), [b2225dd38](https://github.com/vjeux/slean/commit/b2225dd38) (one record update per step), [7e2f68233](https://github.com/vjeux/slean/commit/7e2f68233) (parser extension entries), [2e5a27315](https://github.com/vjeux/slean/commit/2e5a27315) (borrowed trie walks) and [288086b71](https://github.com/vjeux/slean/commit/288086b71) (the `withPosition` closure)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/7e2f68233",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[7e2f68233](https://github.com/vjeux/slean/commit/7e2f68233)",
+      "occurrence": 12,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [173ee7d3b](https://github.com/vjeux/slean/commit/173ee7d3b) (persistent placeholders), [b2225dd38](https://github.com/vjeux/slean/commit/b2225dd38) (one record update per step), [7e2f68233](https://github.com/vjeux/slean/commit/7e2f68233) (parser extension entries), [2e5a27315](https://github.com/vjeux/slean/commit/2e5a27315) (borrowed trie walks) and [288086b71](https://github.com/vjeux/slean/commit/288086b71) (the `withPosition` closure)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/2e5a27315",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[2e5a27315](https://github.com/vjeux/slean/commit/2e5a27315)",
+      "occurrence": 13,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [173ee7d3b](https://github.com/vjeux/slean/commit/173ee7d3b) (persistent placeholders), [b2225dd38](https://github.com/vjeux/slean/commit/b2225dd38) (one record update per step), [7e2f68233](https://github.com/vjeux/slean/commit/7e2f68233) (parser extension entries), [2e5a27315](https://github.com/vjeux/slean/commit/2e5a27315) (borrowed trie walks) and [288086b71](https://github.com/vjeux/slean/commit/288086b71) (the `withPosition` closure)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/288086b71",
+      "end_line": 230,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 230,
+      "markup": "[288086b71](https://github.com/vjeux/slean/commit/288086b71)",
+      "occurrence": 14,
+      "page": "01-parser-state-updates.md",
+      "section": "In-place updates of the functional parser state / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [173ee7d3b](https://github.com/vjeux/slean/commit/173ee7d3b) (persistent placeholders), [b2225dd38](https://github.com/vjeux/slean/commit/b2225dd38) (one record update per step), [7e2f68233](https://github.com/vjeux/slean/commit/7e2f68233) (parser extension entries), [2e5a27315](https://github.com/vjeux/slean/commit/2e5a27315) (borrowed trie walks) and [288086b71](https://github.com/vjeux/slean/commit/288086b71) (the `withPosition` closure)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean",
+      "end_line": 161,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 161,
+      "markup": "[src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean)",
+      "occurrence": 15,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean) (`FileMap.ofString`, `toPosition`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`mkInputContext`) and [src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean",
+      "end_line": 161,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 161,
+      "markup": "[src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean)",
+      "occurrence": 16,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean) (`FileMap.ofString`, `toPosition`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`mkInputContext`) and [src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean",
+      "end_line": 161,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 161,
+      "markup": "[src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)",
+      "occurrence": 17,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean) (`FileMap.ofString`, `toPosition`), [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean) (`mkInputContext`) and [src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs",
+      "end_line": 162,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 162,
+      "markup": "[crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs)",
+      "occurrence": 18,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- slean: [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs) (`file_map_of_string`, `mk_input_context`), [crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs) (`to_position`, `char_starts`) and [crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs",
+      "end_line": 162,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 162,
+      "markup": "[crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs)",
+      "occurrence": 19,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- slean: [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs) (`file_map_of_string`, `mk_input_context`), [crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs) (`to_position`, `char_starts`) and [crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs",
+      "end_line": 162,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 162,
+      "markup": "[crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)",
+      "occurrence": 20,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- slean: [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs) (`file_map_of_string`, `mk_input_context`), [crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs) (`to_position`, `char_starts`) and [crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/25887fbd2",
+      "end_line": 163,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 163,
+      "markup": "[25887fbd2](https://github.com/vjeux/slean/commit/25887fbd2)",
+      "occurrence": 21,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Measurements: the docstring file, as reported in commit [25887fbd2](https://github.com/vjeux/slean/commit/25887fbd2); the long-line comparison and the checkpoint proposal, in slean's performance backlog, [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "end_line": 163,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 163,
+      "markup": "[perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)",
+      "occurrence": 22,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Measurements: the docstring file, as reported in commit [25887fbd2](https://github.com/vjeux/slean/commit/25887fbd2); the long-line comparison and the checkpoint proposal, in slean's performance backlog, [perf/OPPORTUNITIES.md](https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md)."
+    },
+    {
+      "destination": "https://github.com/leanprover/verso",
+      "end_line": 164,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 164,
+      "markup": "[github.com/leanprover/verso](https://github.com/leanprover/verso)",
+      "occurrence": 23,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Verso, Lean's documentation system: [github.com/leanprover/verso](https://github.com/leanprover/verso)."
+    },
+    {
+      "destination": "https://github.com/leanprover/verso",
+      "end_line": 165,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 165,
+      "markup": "[github.com/leanprover/verso](https://github.com/leanprover/verso)",
+      "occurrence": 24,
+      "page": "02-source-positions.md",
+      "section": "FileMap construction and position lookup / Sources",
+      "source_line": "- Verso, Lean's documentation system: [github.com/leanprover/verso](https://github.com/leanprover/verso)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean",
+      "end_line": 171,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 171,
+      "markup": "[src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean)",
+      "occurrence": 25,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) (deriving formatters and parenthesizers), [src/Lean/PrettyPrinter/Formatter.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean), [src/Lean/PrettyPrinter/Parenthesizer.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean), [src/Lean/PrettyPrinter/Delaborator/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`Syntax.Traverser`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean",
+      "end_line": 171,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 171,
+      "markup": "[src/Lean/PrettyPrinter/Formatter.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean)",
+      "occurrence": 26,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) (deriving formatters and parenthesizers), [src/Lean/PrettyPrinter/Formatter.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean), [src/Lean/PrettyPrinter/Parenthesizer.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean), [src/Lean/PrettyPrinter/Delaborator/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`Syntax.Traverser`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean",
+      "end_line": 171,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 171,
+      "markup": "[src/Lean/PrettyPrinter/Parenthesizer.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean)",
+      "occurrence": 27,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) (deriving formatters and parenthesizers), [src/Lean/PrettyPrinter/Formatter.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean), [src/Lean/PrettyPrinter/Parenthesizer.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean), [src/Lean/PrettyPrinter/Delaborator/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`Syntax.Traverser`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean",
+      "end_line": 171,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 171,
+      "markup": "[src/Lean/PrettyPrinter/Delaborator/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean)",
+      "occurrence": 28,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) (deriving formatters and parenthesizers), [src/Lean/PrettyPrinter/Formatter.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean), [src/Lean/PrettyPrinter/Parenthesizer.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean), [src/Lean/PrettyPrinter/Delaborator/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`Syntax.Traverser`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean",
+      "end_line": 171,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 171,
+      "markup": "[src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean)",
+      "occurrence": 29,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) (deriving formatters and parenthesizers), [src/Lean/PrettyPrinter/Formatter.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean), [src/Lean/PrettyPrinter/Parenthesizer.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean), [src/Lean/PrettyPrinter/Delaborator/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`Syntax.Traverser`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs",
+      "end_line": 173,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 173,
+      "markup": "[crates/slean-grammar/src/gen_pp/level.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs)",
+      "occurrence": 30,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-grammar/src/gen_pp/level.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs) and [crates/slean-grammar/src/gen_pp/term.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs): generated formatters and their statics."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs",
+      "end_line": 173,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 173,
+      "markup": "[crates/slean-grammar/src/gen_pp/term.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs)",
+      "occurrence": 31,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-grammar/src/gen_pp/level.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs) and [crates/slean-grammar/src/gen_pp/term.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs): generated formatters and their statics."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs",
+      "end_line": 174,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 174,
+      "markup": "[crates/slean-pp/src/direct.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs)",
+      "occurrence": 32,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-pp/src/direct.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs): the direct-call registry; [crates/slean-pp/src/formatter.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs) and [crates/slean-pp/src/parenthesizer.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs",
+      "end_line": 174,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 174,
+      "markup": "[crates/slean-pp/src/formatter.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs)",
+      "occurrence": 33,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-pp/src/direct.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs): the direct-call registry; [crates/slean-pp/src/formatter.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs) and [crates/slean-pp/src/parenthesizer.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs",
+      "end_line": 174,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 174,
+      "markup": "[crates/slean-pp/src/parenthesizer.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs)",
+      "occurrence": 34,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-pp/src/direct.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs): the direct-call registry; [crates/slean-pp/src/formatter.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs) and [crates/slean-pp/src/parenthesizer.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs",
+      "end_line": 175,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 175,
+      "markup": "[crates/slean-data/src/vocab/syntax.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs)",
+      "occurrence": 35,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-data/src/vocab/syntax.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs): the traverser."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs",
+      "end_line": 176,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 176,
+      "markup": "[crates/slean-pp/src/delab_memo.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs)",
+      "occurrence": 36,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-pp/src/delab_memo.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs) and [crates/slean-pp/src/unresolve.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs): name unresolution."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs",
+      "end_line": 176,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 176,
+      "markup": "[crates/slean-pp/src/unresolve.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs)",
+      "occurrence": 37,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "  - [crates/slean-pp/src/delab_memo.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs) and [crates/slean-pp/src/unresolve.rs](https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs): name unresolution."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/fec6866e3",
+      "end_line": 177,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 177,
+      "markup": "[fec6866e3](https://github.com/vjeux/slean/commit/fec6866e3)",
+      "occurrence": 38,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [fec6866e3](https://github.com/vjeux/slean/commit/fec6866e3) (in-place traversal and format stack), [1ad1fb149](https://github.com/vjeux/slean/commit/1ad1fb149) (closed statics and direct calls), [b220d7038](https://github.com/vjeux/slean/commit/b220d7038) and [ebf8c163f](https://github.com/vjeux/slean/commit/ebf8c163f) (name unresolution)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/1ad1fb149",
+      "end_line": 177,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 177,
+      "markup": "[1ad1fb149](https://github.com/vjeux/slean/commit/1ad1fb149)",
+      "occurrence": 39,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [fec6866e3](https://github.com/vjeux/slean/commit/fec6866e3) (in-place traversal and format stack), [1ad1fb149](https://github.com/vjeux/slean/commit/1ad1fb149) (closed statics and direct calls), [b220d7038](https://github.com/vjeux/slean/commit/b220d7038) and [ebf8c163f](https://github.com/vjeux/slean/commit/ebf8c163f) (name unresolution)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b220d7038",
+      "end_line": 177,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 177,
+      "markup": "[b220d7038](https://github.com/vjeux/slean/commit/b220d7038)",
+      "occurrence": 40,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [fec6866e3](https://github.com/vjeux/slean/commit/fec6866e3) (in-place traversal and format stack), [1ad1fb149](https://github.com/vjeux/slean/commit/1ad1fb149) (closed statics and direct calls), [b220d7038](https://github.com/vjeux/slean/commit/b220d7038) and [ebf8c163f](https://github.com/vjeux/slean/commit/ebf8c163f) (name unresolution)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/ebf8c163f",
+      "end_line": 177,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 177,
+      "markup": "[ebf8c163f](https://github.com/vjeux/slean/commit/ebf8c163f)",
+      "occurrence": 41,
+      "page": "03-pretty-printer-combinators.md",
+      "section": "Formatter and parenthesizer combinators / Sources",
+      "source_line": "- Measurements, as reported in the commits that introduced each mechanism: [fec6866e3](https://github.com/vjeux/slean/commit/fec6866e3) (in-place traversal and format stack), [1ad1fb149](https://github.com/vjeux/slean/commit/1ad1fb149) (closed statics and direct calls), [b220d7038](https://github.com/vjeux/slean/commit/b220d7038) and [ebf8c163f](https://github.com/vjeux/slean/commit/ebf8c163f) (name unresolution)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean",
+      "end_line": 106,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 106,
+      "markup": "[src/Lean/Linter/UnusedVariables.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean)",
+      "occurrence": 42,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Linter/UnusedVariables.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`findStack?`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean",
+      "end_line": 106,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 106,
+      "markup": "[src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean)",
+      "occurrence": 43,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Linter/UnusedVariables.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean) (`findStack?`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[crates/slean-linter/src/unused_variables.rs](https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs)",
+      "occurrence": 44,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- slean: [crates/slean-linter/src/unused_variables.rs](https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs) (`RangeMemo`, the info-range memo) and [crates/slean-data/src/vocab/syntax.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs) (`find_stack_go`, `find_stack_by`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs",
+      "end_line": 107,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 107,
+      "markup": "[crates/slean-data/src/vocab/syntax.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs)",
+      "occurrence": 45,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- slean: [crates/slean-linter/src/unused_variables.rs](https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs) (`RangeMemo`, the info-range memo) and [crates/slean-data/src/vocab/syntax.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs) (`find_stack_go`, `find_stack_by`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/ab3f4110",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[ab3f4110](https://github.com/vjeux/slean/commit/ab3f4110)",
+      "occurrence": 46,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- Measurements, as reported in commits [ab3f4110](https://github.com/vjeux/slean/commit/ab3f4110) (range memos), [01d79bba](https://github.com/vjeux/slean/commit/01d79bba) (single-vector search) and [3f42d50a](https://github.com/vjeux/slean/commit/3f42d50a) (memos that hold their nodes)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/01d79bba",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[01d79bba](https://github.com/vjeux/slean/commit/01d79bba)",
+      "occurrence": 47,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- Measurements, as reported in commits [ab3f4110](https://github.com/vjeux/slean/commit/ab3f4110) (range memos), [01d79bba](https://github.com/vjeux/slean/commit/01d79bba) (single-vector search) and [3f42d50a](https://github.com/vjeux/slean/commit/3f42d50a) (memos that hold their nodes)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/3f42d50a",
+      "end_line": 108,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 108,
+      "markup": "[3f42d50a](https://github.com/vjeux/slean/commit/3f42d50a)",
+      "occurrence": 48,
+      "page": "04-unused-variables-linter.md",
+      "section": "Range memos and stack search in the unused-variables linter / Sources",
+      "source_line": "- Measurements, as reported in commits [ab3f4110](https://github.com/vjeux/slean/commit/ab3f4110) (range memos), [01d79bba](https://github.com/vjeux/slean/commit/01d79bba) (single-vector search) and [3f42d50a](https://github.com/vjeux/slean/commit/3f42d50a) (memos that hold their nodes)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean",
+      "end_line": 333,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 333,
+      "markup": "[src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean)",
+      "occurrence": 49,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Parser/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean): `ParserFn`, `ParserState`, contexts, `SyntaxStack`, `withCacheFn`, the cache key."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Basic.lean",
+      "end_line": 334,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 334,
+      "markup": "[src/Lean/Parser/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Basic.lean)",
+      "occurrence": 50,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Parser/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Basic.lean): whitespace, `tokenFn`, the token cache, `orelseFn`, `atomicFn`, `longestMatchFn`, `prattParser`, `trailingLoop`, `checkPrecFn`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean",
+      "end_line": 335,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 335,
+      "markup": "[src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean)",
+      "occurrence": 51,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Parser/Extension.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean): the parser extension, `compileParserDescr`, parser attributes."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean",
+      "end_line": 336,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 336,
+      "markup": "[src/Lean/Parser/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean)",
+      "occurrence": 52,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Parser/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean) (`parseCommand`) and [src/Lean/Parser/Term.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean) (`app`, `num`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean",
+      "end_line": 336,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 336,
+      "markup": "[src/Lean/Parser/Term.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean)",
+      "occurrence": 53,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Parser/Module.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean) (`parseCommand`) and [src/Lean/Parser/Term.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean) (`app`, `num`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean",
+      "end_line": 337,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 337,
+      "markup": "[src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean)",
+      "occurrence": 54,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean), [src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean) and [src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean",
+      "end_line": 337,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 337,
+      "markup": "[src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean)",
+      "occurrence": 55,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean), [src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean) and [src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean",
+      "end_line": 337,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 337,
+      "markup": "[src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)",
+      "occurrence": 56,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Data/Trie.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean), [src/Lean/Data/Position.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean) and [src/Lean/Data/Lsp/Utf16.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean",
+      "end_line": 338,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 338,
+      "markup": "[src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean)",
+      "occurrence": 57,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean): `Syntax`, `SourceInfo`, `ParserDescr`, macro scopes and `addMacroScope`; [src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean): precedence levels, `infixl:65 \" + \"`; [src/Init/Meta/Defs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean): `expandMacros`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+      "end_line": 338,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 338,
+      "markup": "[src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean)",
+      "occurrence": 58,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean): `Syntax`, `SourceInfo`, `ParserDescr`, macro scopes and `addMacroScope`; [src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean): precedence levels, `infixl:65 \" + \"`; [src/Init/Meta/Defs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean): `expandMacros`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean",
+      "end_line": 338,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 338,
+      "markup": "[src/Init/Meta/Defs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean)",
+      "occurrence": 59,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean): `Syntax`, `SourceInfo`, `ParserDescr`, macro scopes and `addMacroScope`; [src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean): precedence levels, `infixl:65 \" + \"`; [src/Init/Meta/Defs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean): `expandMacros`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean",
+      "end_line": 339,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 339,
+      "markup": "[src/Lean/Elab/Mixfix.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean)",
+      "occurrence": 60,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Mixfix.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean), [src/Lean/Elab/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean), [src/Lean/Elab/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean) and [src/Lean/Elab/BuiltinNotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean): from `infixl` to `ParserDescr`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean",
+      "end_line": 339,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 339,
+      "markup": "[src/Lean/Elab/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean)",
+      "occurrence": 61,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Mixfix.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean), [src/Lean/Elab/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean), [src/Lean/Elab/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean) and [src/Lean/Elab/BuiltinNotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean): from `infixl` to `ParserDescr`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean",
+      "end_line": 339,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 339,
+      "markup": "[src/Lean/Elab/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean)",
+      "occurrence": 62,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Mixfix.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean), [src/Lean/Elab/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean), [src/Lean/Elab/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean) and [src/Lean/Elab/BuiltinNotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean): from `infixl` to `ParserDescr`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean",
+      "end_line": 339,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 339,
+      "markup": "[src/Lean/Elab/BuiltinNotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean)",
+      "occurrence": 63,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Mixfix.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean), [src/Lean/Elab/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean), [src/Lean/Elab/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean) and [src/Lean/Elab/BuiltinNotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean): from `infixl` to `ParserDescr`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean",
+      "end_line": 340,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 340,
+      "markup": "[src/Lean/Elab/Quotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean)",
+      "occurrence": 64,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Quotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean) (pre-resolution), [src/Lean/Elab/Command.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean) (quotation contexts, `elabCommand`), [src/Lean/Elab/Util.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean) (`expandMacroImpl?`) and [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean",
+      "end_line": 340,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 340,
+      "markup": "[src/Lean/Elab/Command.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean)",
+      "occurrence": 65,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Quotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean) (pre-resolution), [src/Lean/Elab/Command.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean) (quotation contexts, `elabCommand`), [src/Lean/Elab/Util.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean) (`expandMacroImpl?`) and [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean",
+      "end_line": 340,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 340,
+      "markup": "[src/Lean/Elab/Util.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean)",
+      "occurrence": 66,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Quotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean) (pre-resolution), [src/Lean/Elab/Command.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean) (quotation contexts, `elabCommand`), [src/Lean/Elab/Util.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean) (`expandMacroImpl?`) and [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean",
+      "end_line": 340,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 340,
+      "markup": "[src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean)",
+      "occurrence": 67,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/Elab/Quotation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean) (pre-resolution), [src/Lean/Elab/Command.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean) (quotation contexts, `elabCommand`), [src/Lean/Elab/Util.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean) (`expandMacroImpl?`) and [src/Lean/Elab/Term/TermElabM.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean",
+      "end_line": 341,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 341,
+      "markup": "[src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean)",
+      "occurrence": 68,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean",
+      "end_line": 341,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 341,
+      "markup": "[src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean)",
+      "occurrence": 69,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Lean/ParserCompiler.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean) and [src/Lean/Syntax.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean",
+      "end_line": 342,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 342,
+      "markup": "[src/Init/Data/String/Hashable.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean)",
+      "occurrence": 70,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Init/Data/String/Hashable.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean) and [src/Std/Data/DHashMap/Internal/Index.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean): position hashing and bucket choice."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean",
+      "end_line": 342,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 342,
+      "markup": "[src/Std/Data/DHashMap/Internal/Index.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean)",
+      "occurrence": 71,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [src/Init/Data/String/Hashable.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean) and [src/Std/Data/DHashMap/Internal/Index.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean): position hashing and bucket choice."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs",
+      "end_line": 344,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 344,
+      "markup": "[crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs)",
+      "occurrence": 72,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs), [crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs), [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs), [crates/slean-parser/src/safe/module.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs) and [crates/slean-parser/src/safe/entries2.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs) (the cache-key hash)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs",
+      "end_line": 344,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 344,
+      "markup": "[crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs)",
+      "occurrence": 73,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs), [crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs), [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs), [crates/slean-parser/src/safe/module.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs) and [crates/slean-parser/src/safe/entries2.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs) (the cache-key hash)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs",
+      "end_line": 344,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 344,
+      "markup": "[crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs)",
+      "occurrence": 74,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs), [crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs), [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs), [crates/slean-parser/src/safe/module.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs) and [crates/slean-parser/src/safe/entries2.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs) (the cache-key hash)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs",
+      "end_line": 344,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 344,
+      "markup": "[crates/slean-parser/src/safe/module.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs)",
+      "occurrence": 75,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs), [crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs), [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs), [crates/slean-parser/src/safe/module.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs) and [crates/slean-parser/src/safe/entries2.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs) (the cache-key hash)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs",
+      "end_line": 344,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 344,
+      "markup": "[crates/slean-parser/src/safe/entries2.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs)",
+      "occurrence": 76,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-parser/src/safe/types.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs), [crates/slean-parser/src/safe/basic.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs), [crates/slean-parser/src/safe/extension.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs), [crates/slean-parser/src/safe/module.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs) and [crates/slean-parser/src/safe/entries2.rs](https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs) (the cache-key hash)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs",
+      "end_line": 345,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 345,
+      "markup": "[crates/slean-grammar/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs)",
+      "occurrence": 77,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-grammar/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs) and [crates/slean-grammar/src/term.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs): generated built-in grammars."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs",
+      "end_line": 345,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 345,
+      "markup": "[crates/slean-grammar/src/term.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs)",
+      "occurrence": 78,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-grammar/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs) and [crates/slean-grammar/src/term.rs](https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs): generated built-in grammars."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs",
+      "end_line": 346,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 346,
+      "markup": "[crates/slean-data/src/data/trie.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs)",
+      "occurrence": 79,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-data/src/data/trie.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs), [crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs) and [crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs",
+      "end_line": 346,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 346,
+      "markup": "[crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs)",
+      "occurrence": 80,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-data/src/data/trie.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs), [crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs) and [crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs",
+      "end_line": 346,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 346,
+      "markup": "[crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)",
+      "occurrence": 81,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/slean-data/src/data/trie.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs), [crates/slean-data/src/data/position.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs) and [crates/slean-data/src/data/lsp_utf16.rs](https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs",
+      "end_line": 347,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 347,
+      "markup": "[crates/lean-types/src/gen/init/prelude.rs](https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs)",
+      "occurrence": 82,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/lean-types/src/gen/init/prelude.rs](https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs) (`Syntax` and `SourceInfo` views) and [crates/lean-containers/src/hash_map.rs](https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs) (bucket choice)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs",
+      "end_line": 347,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 347,
+      "markup": "[crates/lean-containers/src/hash_map.rs](https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs)",
+      "occurrence": 83,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - [crates/lean-types/src/gen/init/prelude.rs](https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs) (`Syntax` and `SourceInfo` views) and [crates/lean-containers/src/hash_map.rs](https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs) (bucket choice)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/2ecfc1363",
+      "end_line": 348,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 348,
+      "markup": "[2ecfc1363](https://github.com/vjeux/slean/commit/2ecfc1363)",
+      "occurrence": 84,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - Commit [2ecfc1363](https://github.com/vjeux/slean/commit/2ecfc1363): the cache-key hash."
+    },
+    {
+      "destination": "https://github.com/tdop/tdop.github.io",
+      "end_line": 350,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 350,
+      "markup": "[reprinted at github.com/tdop/tdop.github.io](https://github.com/tdop/tdop.github.io)",
+      "occurrence": 85,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - Vaughan R. Pratt, *Top Down Operator Precedence*, POPL 1973, [reprinted at github.com/tdop/tdop.github.io](https://github.com/tdop/tdop.github.io)."
+    },
+    {
+      "destination": "https://arxiv.org/abs/cs/0603077",
+      "end_line": 351,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 351,
+      "markup": "[*Packrat Parsing: Simple, Powerful, Lazy, Linear Time*](https://arxiv.org/abs/cs/0603077)",
+      "occurrence": 86,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - Bryan Ford, [*Packrat Parsing: Simple, Powerful, Lazy, Linear Time*](https://arxiv.org/abs/cs/0603077), ICFP 2002, and [*Parsing Expression Grammars: A Recognition-Based Syntactic Foundation*](https://bford.info/pub/lang/peg.pdf), POPL 2004."
+    },
+    {
+      "destination": "https://bford.info/pub/lang/peg.pdf",
+      "end_line": 351,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 351,
+      "markup": "[*Parsing Expression Grammars: A Recognition-Based Syntactic Foundation*](https://bford.info/pub/lang/peg.pdf)",
+      "occurrence": 87,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - Bryan Ford, [*Packrat Parsing: Simple, Powerful, Lazy, Linear Time*](https://arxiv.org/abs/cs/0603077), ICFP 2002, and [*Parsing Expression Grammars: A Recognition-Based Syntactic Foundation*](https://bford.info/pub/lang/peg.pdf), POPL 2004."
+    },
+    {
+      "destination": "https://github.com/mflatt/scope-sets",
+      "end_line": 352,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 352,
+      "markup": "[source of the paper at github.com/mflatt/scope-sets](https://github.com/mflatt/scope-sets)",
+      "occurrence": 88,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - Matthew Flatt, *Binding as Sets of Scopes*, POPL 2016, [source of the paper at github.com/mflatt/scope-sets](https://github.com/mflatt/scope-sets)."
+    },
+    {
+      "destination": "https://arxiv.org/abs/2001.10490",
+      "end_line": 353,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 353,
+      "markup": "[*Beyond Notations: Hygienic Macro Expansion for Theorem Proving Languages*](https://arxiv.org/abs/2001.10490)",
+      "occurrence": 89,
+      "page": "index.md",
+      "section": "Chapter 2 — Parsing, macros and source locations / Sources",
+      "source_line": "  - Sebastian Ullrich and Leonardo de Moura, [*Beyond Notations: Hygienic Macro Expansion for Theorem Proving Languages*](https://arxiv.org/abs/2001.10490), IJCAR 2020."
+    }
+  ],
+  "occurrences": 89,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b"
+  },
+  "schema": 1,
+  "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "source_dir": "02-syntax",
+  "source_hashes": {
+    "01-parser-state-updates": "1c9451520af4db65dc64d831238ec4dc08b2b51d32c1a6a50b948dfe3e951765",
+    "02-source-positions": "f33f66e9d18c7c68ee7b0a716a65a17ae981f08e9c4480d198a21402ffcb8788",
+    "03-pretty-printer-combinators": "e93a2388afa4f4e062e129cbc6af902caf8b9e4713eed3396deac069a764ab69",
+    "04-unused-variables-linter": "f7da2031afe4d075086d4b2adc09dd7731b910a0071f8e301ab1a53a1ec2169c",
+    "index": "8648c2b3138340fd0adc0756828547da77c7958d655d63dc9e718e533cfafc8b"
+  },
+  "status": "pass",
+  "unique_urls": 71,
+  "url_checks": [
+    {
+      "destination": "https://arxiv.org/abs/2001.10490",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://arxiv.org/abs/2001.10490",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 43965,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://arxiv.org/abs/2001.10490"
+          }
+        ],
+        "status": "pass",
+        "title": "[2001.10490] Beyond Notations: Hygienic Macro Expansion for Theorem Proving Languages"
+      }
+    },
+    {
+      "destination": "https://arxiv.org/abs/cs/0603077",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://arxiv.org/abs/cs/0603077",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 40917,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://arxiv.org/abs/cs/0603077"
+          }
+        ],
+        "status": "pass",
+        "title": "[cs/0603077] Packrat Parsing: Simple, Powerful, Lazy, Linear Time"
+      }
+    },
+    {
+      "destination": "https://bford.info/pub/lang/peg.pdf",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET; PDF header verified in bounded prefix (not a full PDF integrity check)",
+        "final_status": 200,
+        "final_url": "https://bford.info/pub/lang/peg.pdf",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 16384,
+            "content_type": "application/pdf",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://bford.info/pub/lang/peg.pdf"
+          }
+        ],
+        "status": "pass",
+        "title": null
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1925ae03e44609eee48a1ea77a6b47801e2afa51",
+        "path": "src/Init/Data/String/Hashable.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 178349,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Data/String/Hashable.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Data/String/Hashable.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "4c8e79d7e1a412238565bb08c23ec9f19b5dd0e7",
+        "path": "src/Init/Meta/Defs.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Meta/Defs.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Meta/Defs.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9881a62e0ab999ad45cca44cbf54fc63e3b732bc",
+        "path": "src/Init/Notation.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Notation.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "93cc20f0a801552ea7ca6ecfca2238c13ea48c5d",
+        "path": "src/Init/Prelude.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Prelude.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7f3f4a31438e93367af4406a603aae52c475b04e",
+        "path": "src/Lean/Data/Lsp/Utf16.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 237046,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Lsp/Utf16.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Data/Lsp/Utf16.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "26792c93299a567d99635867ad4262c0b9d8547f",
+        "path": "src/Lean/Data/Position.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 231665,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Position.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Data/Position.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "094b540159dff568148f929fd8c37526e37e319d",
+        "path": "src/Lean/Data/Trie.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 265580,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Data/Trie.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Data/Trie.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "93ccf3f0a584d0877fb3442500c1b7e37083fe83",
+        "path": "src/Lean/Elab/BuiltinNotation.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/BuiltinNotation.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/BuiltinNotation.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b9e0e1752b68961d03e2c12ce95d4640bcf797e3",
+        "path": "src/Lean/Elab/Command.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Command.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Command.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "ef1e74829345f5e155581070875c2dcd7d4a73b8",
+        "path": "src/Lean/Elab/Mixfix.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 205840,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Mixfix.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Mixfix.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9a03a980886c60bd767e9b657aa8c4230c26dad4",
+        "path": "src/Lean/Elab/Notation.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 256396,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Notation.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Notation.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8213946421eefb8d9285f496a3c5b4e57958e223",
+        "path": "src/Lean/Elab/Quotation.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Quotation.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Quotation.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7b11aaf4830c83cc828eb77f40de308c06307053",
+        "path": "src/Lean/Elab/Syntax.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Syntax.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Syntax.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "078679db07fa4b6b72b2fcb046ae9cef65eeef19",
+        "path": "src/Lean/Elab/Term/TermElabM.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Term/TermElabM.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Term/TermElabM.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c6978a5a0ebf63bea079384627070a511e0ccfae",
+        "path": "src/Lean/Elab/Util.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 299795,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Util.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Util.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "5fffdbe0d2d380a83e0aa43656b54af7c56c7b8c",
+        "path": "src/Lean/Linter/UnusedVariables.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Linter/UnusedVariables.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Linter/UnusedVariables.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f01b0558af4a68558d56df21002a68d32267fadf",
+        "path": "src/Lean/Parser/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Parser/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c981ad03186e2eda5fcc0f1ee3fc844af5f794cd",
+        "path": "src/Lean/Parser/Extension.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Extension.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Parser/Extension.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "4986a2e01eb04b16d0c35f85e49cc846677b67e8",
+        "path": "src/Lean/Parser/Module.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 268626,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Module.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Parser/Module.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "21407d94bbc6511340bd0cf4307cd9a67b25b060",
+        "path": "src/Lean/Parser/Term.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Term.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Parser/Term.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9049242c2619d306ea1a760c8ffd24b1e0fdf7d0",
+        "path": "src/Lean/Parser/Types.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Parser/Types.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Parser/Types.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8c80c6a996b2e9fc2395475ca8ae8755d34efe8f",
+        "path": "src/Lean/ParserCompiler.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 250769,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/ParserCompiler.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/ParserCompiler.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "e87733225cc617102091038a60873514f8df2a02",
+        "path": "src/Lean/PrettyPrinter/Delaborator/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Delaborator/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/PrettyPrinter/Delaborator/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "5d5131480c20689ecce1e1438ff97ef7e5b685e3",
+        "path": "src/Lean/PrettyPrinter/Formatter.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Formatter.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/PrettyPrinter/Formatter.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "73c27b942c09333ecf87e3c92b3528048822bdb2",
+        "path": "src/Lean/PrettyPrinter/Parenthesizer.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/PrettyPrinter/Parenthesizer.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/PrettyPrinter/Parenthesizer.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1080eba04370204dd195ce8da1faeee4c0b7ddc8",
+        "path": "src/Lean/Syntax.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Syntax.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Syntax.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9db685587bb7539e77fdb743165153060f3ae74a",
+        "path": "src/Std/Data/DHashMap/Internal/Index.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 205472,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Data/DHashMap/Internal/Index.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Std/Data/DHashMap/Internal/Index.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "89275d875ac45abb055413737c1c1e9b8e023d79",
+        "path": "tests/elab/parsePrelude.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 254458,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/tests/elab/parsePrelude.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/tests/elab/parsePrelude.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/verso",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/verso",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/verso"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - leanprover/verso: Lean documentation authoring tool · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/mflatt/scope-sets",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/mflatt/scope-sets",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 225469,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/mflatt/scope-sets"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - mflatt/scope-sets: Source to \"Binding as Sets of Scopes\" · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/tdop/tdop.github.io",
+      "local_error": null,
+      "local_evidence": null,
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/tdop/tdop.github.io",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 204831,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/tdop/tdop.github.io"
+          }
+        ],
+        "status": "pass",
+        "title": "GitHub - tdop/tdop.github.io: Reprinting Vaughan Pratt's Paper on Top Down Operator Precedence Parsing · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "316741f1af471fc069ee7fb98235f95bf8adee39",
+        "path": "crates/lean-containers/src/hash_map.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 332713,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/lean-containers/src/hash_map.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/lean-containers/src/hash_map.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/lean-obj/src/obj.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "53d28347aba1ec9f20875819a7e972790b148dda",
+        "path": "crates/lean-obj/src/obj.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/lean-obj/src/obj.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/lean-obj/src/obj.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/lean-obj/src/obj.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "00646f681128dc5a9e3e571004efb545bf489cb8",
+        "path": "crates/lean-types/src/gen/init/prelude.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/lean-types/src/gen/init/prelude.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/lean-types/src/gen/init/prelude.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "701c9a59ffc0378d5481380b87711e5eed84d508",
+        "path": "crates/slean-data/src/data/lsp_utf16.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 282534,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/lsp_utf16.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-data/src/data/lsp_utf16.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "630760ef50484346e92e096d80a5c58a4e073543",
+        "path": "crates/slean-data/src/data/position.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 318733,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/position.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-data/src/data/position.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9af03486fdaea1a6fd19916f8e624f0ac65c4c9c",
+        "path": "crates/slean-data/src/data/trie.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 304733,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/data/trie.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-data/src/data/trie.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1628172f9edc18003e9348ccbfb6cd2ffa74c616",
+        "path": "crates/slean-data/src/vocab/syntax.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-data/src/vocab/syntax.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-data/src/vocab/syntax.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d5052b8ea026369df9188addd8e63bb03e0e9ed5",
+        "path": "crates/slean-grammar/src/gen_pp/level.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/level.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-grammar/src/gen_pp/level.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "7bac261a14dda6900bdadc81c12ebff0de939499",
+        "path": "crates/slean-grammar/src/gen_pp/term.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 180104,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/gen_pp/term.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-grammar/src/gen_pp/term.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "74ea71cae59f392b166b041b322dfa6e3c80c88e",
+        "path": "crates/slean-grammar/src/lib.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 193224,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-grammar/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "cb760a3878900e81ae8edd799031fa1be374b6af",
+        "path": "crates/slean-grammar/src/term.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-grammar/src/term.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-grammar/src/term.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "31fa4d49d5c21dce719c4365e2d18b2c89b5cc32",
+        "path": "crates/slean-linter/src/unused_variables.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-linter/src/unused_variables.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-linter/src/unused_variables.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f2dcbf85d7ddb7210f082bfc12cef7e72dbc8750",
+        "path": "crates/slean-parser/src/safe/basic.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/basic.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-parser/src/safe/basic.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "ea9793d581a3e883f9f0d6ce86e6a4fa14d93bee",
+        "path": "crates/slean-parser/src/safe/entries2.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 271637,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/entries2.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-parser/src/safe/entries2.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1abfd90d506ecb0fef4c26f308c07cbf22375ce2",
+        "path": "crates/slean-parser/src/safe/extension.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/extension.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-parser/src/safe/extension.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1d3241dd7be38822dc1343dec884ae31710728e7",
+        "path": "crates/slean-parser/src/safe/module.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 381022,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/module.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-parser/src/safe/module.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f082954a0fa35de45e9f482f41493d7cad570fd7",
+        "path": "crates/slean-parser/src/safe/types.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-parser/src/safe/types.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-parser/src/safe/types.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "921f494ccbcb5c5475601f6213f103b725d45a3b",
+        "path": "crates/slean-pp/src/delab_memo.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 236755,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/delab_memo.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-pp/src/delab_memo.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "237ab1fd6970737cad7a6bacfc11b436709963b8",
+        "path": "crates/slean-pp/src/direct.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 218853,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/direct.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-pp/src/direct.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b279221556c80d1982b40781778479122b77e44a",
+        "path": "crates/slean-pp/src/formatter.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/formatter.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-pp/src/formatter.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d27f24a42a0406f04f071319142715bab40dc1e5",
+        "path": "crates/slean-pp/src/parenthesizer.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/parenthesizer.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-pp/src/parenthesizer.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "cf65eec9990181f370856c747e1ef74ce8808356",
+        "path": "crates/slean-pp/src/unresolve.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 291944,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-pp/src/unresolve.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-pp/src/unresolve.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c2ba8d4f47ef1ab85cdeaedc296eabe4f6f17f53",
+        "path": "perf/OPPORTUNITIES.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/perf/OPPORTUNITIES.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/perf/OPPORTUNITIES.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/01d79bba",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "01d79bba",
+        "commit": "01d79bba6eeea3a2bdc85748ab6913369f845852",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "01d79bba6eeea3a2bdc85748ab6913369f845852",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/01d79bba",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 334753,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/01d79bba"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-data (perf): Syntax.findStack? backtracks on one stack instead … · vjeux/slean@01d79bb · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/173ee7d3b",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "173ee7d3b",
+        "commit": "173ee7d3b5d2ea99f7ac6cdecc0e3dedf54246d2",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "173ee7d3b5d2ea99f7ac6cdecc0e3dedf54246d2",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/173ee7d3b",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 279500,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/173ee7d3b"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-parser: persistent placeholders for the syntax stack's take-out… · vjeux/slean@173ee7d · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/1ad1fb149",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "1ad1fb149",
+        "commit": "1ad1fb1495aef0839877b4f78c7e62c847025d2b",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "1ad1fb1495aef0839877b4f78c7e62c847025d2b",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/1ad1fb149",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/1ad1fb149"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-grammar, slean-pp, xtask grammar-gen: generated formatters buil… · vjeux/slean@1ad1fb1 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/25887fbd2",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "25887fbd2",
+        "commit": "25887fbd23eb7c9f93edf677709813471dc71970",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "25887fbd23eb7c9f93edf677709813471dc71970",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/25887fbd2",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/25887fbd2"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-parser: mkInputContext maps each input string once, and skips t… · vjeux/slean@25887fb · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/288086b71",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "288086b71",
+        "commit": "288086b715c1a2a5ab19df2ade30d9558fb7bee9",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "288086b715c1a2a5ab19df2ade30d9558fb7bee9",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/288086b71",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/288086b71"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-parser: adaptCacheableContextFn releases its function before th… · vjeux/slean@288086b · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/2e5a27315",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "2e5a27315",
+        "commit": "2e5a273151e14f7de29fd90b8b78169a9db9843d",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "2e5a273151e14f7de29fd90b8b78169a9db9843d",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/2e5a27315",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/2e5a27315"
+          }
+        ],
+        "status": "pass",
+        "title": "olean/db: Lean.Data.Trie's find? and matchPrefix walk the trie by ref… · vjeux/slean@2e5a273 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/2ecfc1363",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "2ecfc1363",
+        "commit": "2ecfc13633f642864b29108c17212ab82c020ba5",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "2ecfc13633f642864b29108c17212ab82c020ba5",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/2ecfc1363",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 299948,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/2ecfc1363"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-parser: the parser cache's keys hash as Lean's do (String.Pos.R… · vjeux/slean@2ecfc13 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/3f42d50a",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "3f42d50a",
+        "commit": "3f42d50ae51b40d088a9bb176bb286702e871728",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "3f42d50ae51b40d088a9bb176bb286702e871728",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/3f42d50a",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/3f42d50a"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-linter, slean-data: the linter's range memos hold their nodes (… · vjeux/slean@3f42d50 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/7e2f68233",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "7e2f68233",
+        "commit": "7e2f682331c602a1e7d874b4a51c86a0e5a47be1",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "7e2f682331c602a1e7d874b4a51c86a0e5a47be1",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/7e2f68233",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/7e2f68233"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-parser: parserExtension's addEntryImpl updates the State's toke… · vjeux/slean@7e2f682 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/ab3f4110",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "ab3f4110",
+        "commit": "ab3f4110fcf5ed3fe8cf0a22f36dae6c9d4eaf5c",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "ab3f4110fcf5ed3fe8cf0a22f36dae6c9d4eaf5c",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/ab3f4110",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/ab3f4110"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-linter (perf): the unused variables linter remembers syntax and… · vjeux/slean@ab3f411 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b220d7038",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "b220d7038",
+        "commit": "b220d70387a8cfc92ecea4e788f54afd749009e2",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "b220d70387a8cfc92ecea4e788f54afd749009e2",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/b220d7038",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/b220d7038"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-pp: one delaboration keeps its unresolveNameGlobalAvoidingLocal… · vjeux/slean@b220d70 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b2225dd38",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "b2225dd38",
+        "commit": "b2225dd38688de51b572df2bea0496a4cc5b15cf",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "b2225dd38688de51b572df2bea0496a4cc5b15cf",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/b2225dd38",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/b2225dd38"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-parser: the parser state's syntax stack, restore, withCacheFn's… · vjeux/slean@b2225dd · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/ebf8c163f",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "ebf8c163f",
+        "commit": "ebf8c163fa5a2605cf2d260dd832507d65022d93",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "ebf8c163fa5a2605cf2d260dd832507d65022d93",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/ebf8c163f",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/ebf8c163f"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-pp: unresolveNameGlobalAvoidingLocals? answered natively, globa… · vjeux/slean@ebf8c16 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/fec6866e3",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "fec6866e3",
+        "commit": "fec6866e34692c273129f49a1ba629e2f1f68d68",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "fec6866e34692c273129f49a1ba629e2f1f68d68",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/fec6866e3",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/fec6866e3"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-pp, slean-data: the formatter's and parenthesizer's traverser a… · vjeux/slean@fec6866 · GitHub"
+      }
+    }
+  ]
+}

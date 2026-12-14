@@ -1,0 +1,20 @@
+{
+  "5.1": {
+    "caption": "Swap the two default-priority declarations and the instance that resolution picks changes.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Candidate order for Shape Nat"
+  },
+  "5.2": {
+    "caption": "The same two equal-priority candidates, returned by the index in the order A, B: type class resolution tries B first, simp tries A first.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The two tie rules"
+  },
+  "5.3": {
+    "caption": "Drag the limit and compare how far each implementation's search gets.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Goals explored before the heartbeat cutoff"
+  }
+}

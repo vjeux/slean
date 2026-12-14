@@ -1,0 +1,50 @@
+# Calling `Expr.app` — not the filename
+
+## [A `typed` heading](#a-typed-heading)
+
+A [sibling `page`](second.md#try-it), an [explicit HTML route](second.html), and a [local exercise](#fig-0-1).
+
+- A nested list with a [compiler source alias](../07-compiler/index.md#calls).
+  - [The `storage` alias](../08-formats/tables.html).
+  - [Workbench](../09-builds/index.md).
+
+3. Native ordered list starts at three.
+4. Ordinary [external](https://example.org/path?q=x&y=2 "Quoted & linked").
+
+> **Figure 0.1 — What `x` denotes** *(interactive)*
+>
+> - **Concept:** a word.
+> - **Initial state:** `x`.
+> - **Reader controls:** advance.
+> - **Readouts:** value.
+> - **Caption:** the printed value is `1`.
+> - **By hand:** compare [these values](#sources).
+> - **Measured annotation:** not part of the model.
+
+## Sources
+
+1. **[A `linked` file][example]** and [an entire **marked link**](https://example.com/path).
+
+   A second paragraph within that ordered item.
+
+2. <https://example.net/citation>.
+
+[example]: https://example.org/source?x=1&b=2 "Ref & title"
+
+### Further reading
+
+[A paper](https://example.org/paper).
+
+## Normal links again
+
+[Outside Sources](https://example.org/outside).
+
+> **Case study**
+>
+> ```lean
+>   have a  :=  10
+>
+>     exact a
+> ```
+>
+> Quoted ending.

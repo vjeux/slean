@@ -1,0 +1,46 @@
+{
+  "chapter": 6,
+  "engineering_endings": "PASS",
+  "id": "06-kernel",
+  "link_receipt_sha256": "939e6fae60a87de6e0331581a836d832f70c1a6578239da3910d1815e9facb3b",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "60f819fbe8a6679c62b27e8569a26bcc929df2b50046a3e370565c898c5bdc75",
+      "slug": "index"
+    },
+    {
+      "sha256": "b67c4801d2a5ff08b6f0651a8ae2935c2b1d42e6bce16d1cdd8096bf9d9d2cc3",
+      "slug": "01-expr-node"
+    },
+    {
+      "sha256": "5f0c2f919ec046baba67d3b44022bea8a9e77e9dff417d80fb663936d6bc6829",
+      "slug": "02-nbe-support-masks"
+    },
+    {
+      "sha256": "274f7b91cd0ed13035af980dde37c04447e708d55aa5970612b9868220ba50a6",
+      "slug": "03-parallel-sessions"
+    },
+    {
+      "sha256": "5908982e7be20c2ae2eaa7aaa53ed3546929e7765feb09af933de38eff95095b",
+      "slug": "04-idtable-ndjson"
+    },
+    {
+      "sha256": "43db70efb3c42384196f31f8db5c461b2fdd5193a74ab61498ed242c68350dfa",
+      "slug": "05-speculative-checks"
+    },
+    {
+      "sha256": "654690ca65ba0abfec5f3797318f1fc9b673efaab59ae7ee3189f2294c30faa2",
+      "slug": "06-leanchecker"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/06-kernel-recovery-PASS-60f819fb.md",
+  "review_sha256": "4b31824b97e984c33514315be08806c75c2658f27b8c9b6777997adc1f50f2a7",
+  "source_dir": "06-kernel",
+  "source_revision": "51656a2522f9b296d463147f7927536ad4e64415",
+  "sources_receipt": "review/06-kernel-recovered-links-60f819fb.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

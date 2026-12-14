@@ -1,0 +1,2028 @@
+{
+  "version": 1,
+  "source": "chapters/01-objects/01-rustalloc.md",
+  "source_sha256": "7c5c7dffac2e916fae183ec2f215854aea6de99510b2b85f24354ebbcd35aa8b",
+  "block_selector": "h1,h2,h3,p,pre,th,td,li,figcaption",
+  "table_widths_by_row": [
+    [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  ],
+  "blocks": [
+    {
+      "source_lines": [
+        1,
+        1
+      ],
+      "path": "h1",
+      "text": "The allocator: segments, thread-local heaps and giving memory back"
+    },
+    {
+      "source_lines": [
+        3,
+        3
+      ],
+      "path": "p",
+      "text": "Chapter 1, deep dive 1. Status: on in every binary built with slean's runtime.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Chapter 1, deep dive 1. Status: on in every binary built with slean's runtime."
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        5,
+        5
+      ],
+      "path": "p",
+      "text": "When twoFrom builds its first cell, it asks the runtime for 24 bytes. When the cell's last owner releases it, the runtime gets the block back with nothing but its address: the header's size field may already hold the deletion worklist's link. This article follows those 24 bytes: where they come from, how a free finds their size, and what becomes of them in a process that runs for days.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        7,
+        7
+      ],
+      "path": "p",
+      "text": "slean's allocator, in crates/slean-rt-core/src/alloc.rs, follows the design of mimalloc and of Lean's earlier small-object allocator, and replaced the C library's malloc on Dec 8, 2026. That day, 17 programs from Lean's compiled-code benchmarks were built from the same C against both runtimes and run interleaved on one machine (median of three runs). The geometric mean of slean's time divided by Lean's was 2.039 with malloc and 1.284 with the new allocator.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/alloc.rs"
+        },
+        {
+          "tag": "code",
+          "text": "malloc"
+        },
+        {
+          "tag": "code",
+          "text": "malloc"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        9,
+        9
+      ],
+      "path": "h2",
+      "text": "Requirements"
+    },
+    {
+      "source_lines": [
+        11,
+        11
+      ],
+      "path": "p",
+      "text": "Three requirements shape the design besides speed. A free receives only an address, so the block's size must be found from the address alone. A block can be freed by a thread other than the one that allocated it, because values cross threads through tasks. And in slean's binaries this allocator is also Rust's global allocator for blocks of at most 32 KiB with an alignment of at most 8 bytes, so it must never allocate through itself. Its bookkeeping lives inside its own segments, a new heap's record comes from the C library, and even its locks are spin flags (WordLock) that never allocate.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "WordLock"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        13,
+        13
+      ],
+      "path": "h2",
+      "text": "From a block to a segment"
+    },
+    {
+      "source_lines": [
+        15,
+        15
+      ],
+      "path": "p",
+      "text": "A block is the memory of one object. An allocator page is 64 KiB of blocks that all have the same size, the page's size class. A segment is 4 MiB of memory whose address is a multiple of 4 MiB, divided into 64 allocator pages. A heap is the set of segments that one thread allocates from. (The operating system has pages too, of 4 KiB, and 2 MiB huge pages; this article says \"allocator page\" or \"system page\" where the difference matters.) Requests above 32 KiB skip all of this and go to the C library.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "block"
+        },
+        {
+          "tag": "em",
+          "text": "allocator page"
+        },
+        {
+          "tag": "em",
+          "text": "size class"
+        },
+        {
+          "tag": "em",
+          "text": "segment"
+        },
+        {
+          "tag": "em",
+          "text": "heap"
+        },
+        {
+          "tag": "em",
+          "text": "huge pages"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        17,
+        17
+      ],
+      "path": "p",
+      "text": "A 24-byte list cell falls into size class 2, whose blocks are 24 bytes. The classes come from two small functions:"
+    },
+    {
+      "source_lines": [
+        19,
+        40
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs\nfn bin_of(sz: usize) -> usize {\n    if sz <= 1024 {\n        (sz.max(1) - 1) >> 3\n    } else {\n        // sz in (2^k, 2^(k+1)] with k >= 10: 8 classes of 2^(k-3) bytes\n        let k = (usize::BITS - 1 - (sz - 1).leading_zeros()) as usize;\n        128 + (k - 10) * 8 + (((sz - 1) >> (k - 3)) & 7)\n    }\n}\n\nconst fn bin_size(bin: usize) -> usize {\n    if bin < 128 {\n        (bin + 1) * 8\n    } else {\n        let k = (bin - 128) / 8 + 10;\n        let j = (bin - 128) % 8;\n        (1 << k) + (j + 1) * (1 << (k - 3))\n    }\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        42,
+        42
+      ],
+      "path": "p",
+      "text": "Up to 1,024 bytes, every multiple of 8 has a class of its own, so rounding wastes at most 7 bytes. Above that, each range from 2ᵏ to 2ᵏ⁺¹ bytes is cut into eight equal steps, so rounding wastes less than an eighth of the request. A few classes, with the number of blocks in a full 64 KiB page:"
+    },
+    {
+      "source_lines": [
+        44,
+        44
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Request (bytes)"
+    },
+    {
+      "source_lines": [
+        44,
+        44
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Class"
+    },
+    {
+      "source_lines": [
+        44,
+        44
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Block (bytes)"
+    },
+    {
+      "source_lines": [
+        44,
+        44
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Blocks per page"
+    },
+    {
+      "source_lines": [
+        46,
+        46
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "24 (a list cell)"
+    },
+    {
+      "source_lines": [
+        46,
+        46
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "2"
+    },
+    {
+      "source_lines": [
+        46,
+        46
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "24"
+    },
+    {
+      "source_lines": [
+        46,
+        46
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "2,730"
+    },
+    {
+      "source_lines": [
+        47,
+        47
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "32 (an Expr.app)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Expr.app"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        47,
+        47
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "3"
+    },
+    {
+      "source_lines": [
+        47,
+        47
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "32"
+    },
+    {
+      "source_lines": [
+        47,
+        47
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "2,048"
+    },
+    {
+      "source_lines": [
+        48,
+        48
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "1,024"
+    },
+    {
+      "source_lines": [
+        48,
+        48
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "127"
+    },
+    {
+      "source_lines": [
+        48,
+        48
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "1,024"
+    },
+    {
+      "source_lines": [
+        48,
+        48
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "64"
+    },
+    {
+      "source_lines": [
+        49,
+        49
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "1,025"
+    },
+    {
+      "source_lines": [
+        49,
+        49
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "128"
+    },
+    {
+      "source_lines": [
+        49,
+        49
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "1,152"
+    },
+    {
+      "source_lines": [
+        49,
+        49
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "56"
+    },
+    {
+      "source_lines": [
+        50,
+        50
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "4,096"
+    },
+    {
+      "source_lines": [
+        50,
+        50
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "143"
+    },
+    {
+      "source_lines": [
+        50,
+        50
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "4,096"
+    },
+    {
+      "source_lines": [
+        50,
+        50
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "16"
+    },
+    {
+      "source_lines": [
+        51,
+        51
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "32,768"
+    },
+    {
+      "source_lines": [
+        51,
+        51
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "167"
+    },
+    {
+      "source_lines": [
+        51,
+        51
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "32,768"
+    },
+    {
+      "source_lines": [
+        51,
+        51
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "2"
+    },
+    {
+      "source_lines": [
+        53,
+        53
+      ],
+      "path": "p",
+      "text": "Each allocator page's bookkeeping lives at the start of its segment, in a table with one record per page. Abridged to the fields this article uses:"
+    },
+    {
+      "source_lines": [
+        55,
+        74
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\nstruct Page {\n    free: *mut Block,              // free blocks, for the owner thread\n    used: u32,                     // blocks handed out and not back on `free`\n    block_size: u32,\n    bump: *mut u8,                 // [bump, end) was never used\n    end: *mut u8,\n    thread_free: AtomicPtr<Block>, // blocks freed by other threads\n    in_full: AtomicBool,           // the page has left its size class's queue\n    free_since: u32,               // when the page became free\n    …\n}\n\nstruct Segment {\n    owner: AtomicUsize,            // the owner thread; 0 while abandoned\n    …\n    pages: [Page; PAGES_PER_SEG],\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        76,
+        76
+      ],
+      "path": "p",
+      "text": "On a 64-bit build the full Page record is 88 bytes, so the segment's header, the 64 records plus the segment's own fields, comes to 5,688 bytes, which the code rounds up to 5,888 (SEG_HEADER). Page 0 begins after that header and holds 2,485 list cells instead of 2,730.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Page"
+        },
+        {
+          "tag": "code",
+          "text": "SEG_HEADER"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        78,
+        78
+      ],
+      "path": "p",
+      "text": "This makes the most frequent lookup cheap: given a block, find its page. The low 22 bits of an address are its offset inside its segment:"
+    },
+    {
+      "source_lines": [
+        80,
+        89
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\nunsafe fn segment_of(p: *mut u8) -> *mut Segment {\n    (p as usize & !(SEG_SIZE - 1)) as *mut Segment\n}\n\nunsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {\n    unsafe { (&raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT]) as *mut Page }\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        91,
+        91
+      ],
+      "path": "p",
+      "text": "Clearing the low 22 bits gives the segment, and bits 16 to 21 of the offset give the page's index. Every page but page 0 starts at a multiple of 64 KiB, so the fifth 24-byte block of page 3 starts at the segment's base plus 3 × 65,536 + 4 × 24, the offset 0x30060, whose bits 16 to 21 read 3. The page record gives the block's size, which is why a free needs no size argument.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "0x30060"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        93,
+        93
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.4 — From an address to its page (interactive)",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.4 — From an address to its page"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        99,
+        99
+      ],
+      "path": "figure/p",
+      "text": "Caption: Whatever the segment's base, the masked address lands on the segment's header, and bits 16 to 21 name the page. The block never says how big it is.",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        100,
+        100
+      ],
+      "path": "figure/p",
+      "text": "By hand: 3 × 65,536 + 4 × 24 = 196,704 = 0x30060, and 0x30060 >> 16 = 3.",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        },
+        {
+          "tag": "code",
+          "text": "0x30060"
+        },
+        {
+          "tag": "code",
+          "text": "0x30060 >> 16"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        95,
+        95
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: alignment turns \"which page owns this block?\" into a mask and a shift.",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        96,
+        96
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: one 4 MiB segment drawn as a strip of 64 allocator pages, page 0 shortened by the 5,888-byte header. Page 3 serves the 24-byte class with five blocks handed out (used = 5), and the fifth block from the page's start, at offset 0x30060, is selected.",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        },
+        {
+          "tag": "code",
+          "text": "used = 5"
+        },
+        {
+          "tag": "code",
+          "text": "0x30060"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        97,
+        97
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: selecting any handed-out block of page 3; a control that moves the segment's base among multiples of 4 MiB; Reset, which restores the base and the page's state.",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "Reset"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        98,
+        98
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: the block's address; that address with the low 22 bits cleared; bits 16 to 21 of the offset; the page record's block_size and used.",
+      "figure": "1.4",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        },
+        {
+          "tag": "code",
+          "text": "block_size"
+        },
+        {
+          "tag": "code",
+          "text": "used"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        102,
+        102
+      ],
+      "path": "h2",
+      "text": "Allocating and freeing"
+    },
+    {
+      "source_lines": [
+        104,
+        104
+      ],
+      "path": "p",
+      "text": "A thread-local variable has one copy per thread. The allocator keeps two in one thread-local block, the thread's heartbeat counter and a pointer to its heap, so one thread-local access reaches both:",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "thread-local"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        106,
+        127
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\npub unsafe fn alloc_small(sz: usize) -> *mut lean_object {\n    unsafe {\n        let o = TLS.with(|t| {\n            t.heartbeat.set(t.heartbeat.get().wrapping_add(1));\n            let bin = bin_of(sz);\n            let pg = (*t.heap.get()).direct[bin];\n            let b = (*pg).free;\n            if !b.is_null() {\n                (*pg).free = (*b).next;\n                (*pg).used += 1;\n                b as *mut lean_object\n            } else {\n                alloc_slow(bin) as *mut lean_object\n            }\n        });\n        (*o).m_cs_sz = sz as u16;\n        o\n    }\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        129,
+        129
+      ],
+      "path": "p",
+      "text": "The heap's direct table names, for each size class, the page that allocations of that class come from. A free block's first word links to the next free block, so popping one takes a few plain loads and stores and no atomic instruction. A thread that has never allocated needs no special case: its heap pointer starts at a static, empty heap whose entries all point at a static page with an empty list, so its first allocation falls into alloc_slow, which installs a real heap.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "direct"
+        },
+        {
+          "tag": "code",
+          "text": "alloc_slow"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        131,
+        131
+      ],
+      "path": "p",
+      "text": "alloc_slow works through the class's queue of pages. It first moves the blocks other threads freed into a page onto the page's own list, then carves never-used blocks out of [bump, end), max(1, 4096 / block size) at a time (one block for the 32 KiB class). A page with nothing to offer leaves the queue and is marked full. Only when no queued page has room does the heap take a free page or a new segment.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "alloc_slow"
+        },
+        {
+          "tag": "code",
+          "text": "[bump, end)"
+        },
+        {
+          "tag": "code",
+          "text": "max(1, 4096 / block size)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        133,
+        133
+      ],
+      "path": "p",
+      "text": "Freeing is just as short when the owner frees:"
+    },
+    {
+      "source_lines": [
+        135,
+        154
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\nunsafe fn free_block_now(p: *mut u8) {\n    unsafe {\n        let seg = segment_of(p);\n        let pg = page_of(seg, p);\n        let b = p as *mut Block;\n        if (*seg).owner.load(Ordering::Relaxed) == thread_id() {\n            (*b).next = (*pg).free;\n            (*pg).free = b;\n            (*pg).used -= 1;\n            if (*pg).used == 0 || (*pg).in_full.load(Ordering::Relaxed) {\n                free_local_slow(seg, pg);\n            }\n        } else {\n            free_remote(seg, pg, b);\n        }\n    }\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        156,
+        156
+      ],
+      "path": "p",
+      "text": "The owner pushes the block onto the front of the page's list. Any other thread pushes it onto the page's atomic thread_free list with a compare-and-swap, and if the page was marked full, also publishes the page on its heap's remote_pages stack, so the owner learns that the page has room again: the owner's next slow-path allocation, in any size class, drains that stack and puts those pages back in their queues. Other threads write only the freed block's link word, those atomic lists and flags, and the page's link in the stack; everything else belongs to the owner. Only the owner moves blocks from thread_free to free, so until it does, used still counts them as handed out. That rule keeps the owner's paths free of atomic writes, and it is the root of one of the problems below.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "thread_free"
+        },
+        {
+          "tag": "code",
+          "text": "remote_pages"
+        },
+        {
+          "tag": "code",
+          "text": "thread_free"
+        },
+        {
+          "tag": "code",
+          "text": "free"
+        },
+        {
+          "tag": "code",
+          "text": "used"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        158,
+        158
+      ],
+      "path": "h2",
+      "text": "Where segments come from"
+    },
+    {
+      "source_lines": [
+        160,
+        160
+      ],
+      "path": "p",
+      "text": "A segment is a private anonymous mapping, aligned by mapping twice its size and trimming:"
+    },
+    {
+      "source_lines": [
+        162,
+        170
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\nlet p = libc::mmap(null_mut(), 2 * SEG_SIZE, libc::PROT_READ | libc::PROT_WRITE,\n                   libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0);\nlet start = p as usize;\nlet aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);\n// unmap [start, aligned) and whatever follows aligned + SEG_SIZE …\nlibc::madvise(aligned as *mut libc::c_void, SEG_SIZE, libc::MADV_HUGEPAGE);\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        172,
+        172
+      ],
+      "path": "p",
+      "text": "An 8 MiB mapping always contains a 4 MiB-aligned range. MADV_HUGEPAGE is advice: it asks Linux for 2 MiB huge pages, if the system has them to spare. With no address hint, Linux places segments near the top of the address space, above the window where .olean files ask to be mapped (Chapter 8), by its default placement rather than by any reservation. Segments are never unmapped, so a pointer into one always finds a valid header.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "MADV_HUGEPAGE"
+        },
+        {
+          "tag": "code",
+          "text": ".olean"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        174,
+        174
+      ],
+      "path": "h2",
+      "text": "A heap outlives its thread"
+    },
+    {
+      "source_lines": [
+        176,
+        176
+      ],
+      "path": "p",
+      "text": "Threads come and go: a build daemon, for example, starts workers for each request. When a thread exits, its heap is abandoned: its segments lose their owner, and the heap goes on a global list. The next thread that needs a heap adopts an abandoned one before it maps anything new, so a process whose threads come and go should stop mapping new segments once its heaps have settled.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "abandoned"
+        },
+        {
+          "tag": "em",
+          "text": "adopts"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        178,
+        178
+      ],
+      "path": "p",
+      "text": "The first version abandoned the heap from the destructor of a Rust thread-local value. Rust runs a thread's thread-local destructors in the reverse order of their registration, so the destructor of a thread-local first touched before the thread's first allocation ran after the heap had been abandoned. On one exiting thread, the sequence was:"
+    },
+    {
+      "source_lines": [
+        180,
+        180
+      ],
+      "path": "ol/li",
+      "text": "The allocator's destructor abandons the heap and pushes it on the abandoned list."
+    },
+    {
+      "source_lines": [
+        181,
+        181
+      ],
+      "path": "ol/li",
+      "text": "A later destructor allocates."
+    },
+    {
+      "source_lines": [
+        182,
+        182
+      ],
+      "path": "ol/li",
+      "text": "The allocation finds no heap and adopts the most recently abandoned one, which is this thread's own."
+    },
+    {
+      "source_lines": [
+        183,
+        183
+      ],
+      "path": "ol/li",
+      "text": "The thread exits. Nothing abandons the heap again, so its segments stay owned by a dead thread and are never used again."
+    },
+    {
+      "source_lines": [
+        185,
+        185
+      ],
+      "path": "p",
+      "text": "A warm Lake daemon serving whole-Mathlib builds, each with one worker thread per CPU, grew by 4.4 MB per request on 8 CPUs, 7.5 MB on 166 CPUs, and not at all on 1 CPU."
+    },
+    {
+      "source_lines": [
+        187,
+        187
+      ],
+      "path": "p",
+      "text": "The fix abandons the heap from the destructor of a POSIX thread-specific data key, created with pthread_key_create:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "pthread_key_create"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        189,
+        196
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\nunsafe extern \"C\" fn abandon_at_exit(h: *mut libc::c_void) {\n    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes.\n    let _ = TLS.try_with(|t| t.heap.replace(empty_heap()));\n    unsafe { abandon_heap(h as *mut Heap) };\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        198,
+        198
+      ],
+      "path": "p",
+      "text": "When a thread installs a heap, it stores the heap in the key. On glibc, key destructors run after the thread-local destructors of C++ and Rust; on macOS, the dynamic loader's terminators are themselves key destructors. Another key's destructor can still allocate, but that sets the key again, and the C library then runs the key destructors once more, for a bounded number of rounds (PTHREAD_DESTRUCTOR_ITERATIONS).",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "PTHREAD_DESTRUCTOR_ITERATIONS"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        200,
+        200
+      ],
+      "path": "p",
+      "text": "The regression test reproduces the churn. After ten warm-up rounds, it runs forty rounds of eight threads that each allocate 20,000 blocks, free half of them, and exit, leaving the other half for the main thread to free; in every round, half or all of the threads also allocate from a thread-local destructor touched before their first allocation. It requires fewer than 40 new segments over the forty rounds. It measured 7 with the fix, and 482 with the old abandonment, the positive control that shows the test can fail."
+    },
+    {
+      "source_lines": [
+        202,
+        202
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.5 — A thread's last moments (interactive)",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.5 — A thread's last moments"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        208,
+        208
+      ],
+      "path": "figure/p",
+      "text": "Caption: With thread-local abandonment, the late allocation adopts the heap that was just abandoned, and nothing abandons it again. With the key destructor, abandonment follows the allocation, and a late allocation only causes another round. (The test's 7 against 482 segments is a measured annotation, not output of this model.)",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        209,
+        209
+      ],
+      "path": "figure/p",
+      "text": "By hand: in thread-local mode the thread exits with an empty abandoned list and one orphaned segment; in key-destructor mode the list holds the heap and nothing is orphaned.",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: abandonment must come after the destructors that may still allocate, or a heap is orphaned.",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        205,
+        205
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: one exiting thread with a heap of one segment, an empty abandoned list, and a timeline with three steps: a thread-local destructor that allocates one block, the allocator's abandonment, and thread exit. A toggle chooses where abandonment runs: as a thread-local destructor, which then runs before the allocating one, or as a key destructor, which runs after it.",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        206,
+        206
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: Step runs the next destructor; Exit finishes the thread; Reset. In key-destructor mode, an option makes a second key destructor allocate, which sets the key again and adds one more round.",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "Step"
+        },
+        {
+          "tag": "code",
+          "text": "Exit"
+        },
+        {
+          "tag": "code",
+          "text": "Reset"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        207,
+        207
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: the heap each allocation lands in; whether the thread's heap ends abandoned or orphaned; the abandoned list.",
+      "figure": "1.5",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        211,
+        211
+      ],
+      "path": "h2",
+      "text": "Frees that nobody collects"
+    },
+    {
+      "source_lines": [
+        213,
+        213
+      ],
+      "path": "p",
+      "text": "That fix stopped the leak but not the growth. The daemon on 166 CPUs still grew by about 7 MB per request, and by 9 MB per request when its builds ran on a persistent pool of worker threads. On 8 CPUs it was flat."
+    },
+    {
+      "source_lines": [
+        215,
+        215
+      ],
+      "path": "p",
+      "text": "The cause is the owner-only rule. Suppose worker W builds a result of about 15 MiB of small blocks, and the main thread uses it and frees it. Those frees are remote, so the blocks land on the thread_free lists of W's pages, and only W can reuse them. A slow allocation by W in any size class drains the pages that were full and so were published on W's notification stack; other remotely freed blocks can wait until W next visits their page or sweeps. Either way they stay in W's heap, for W's own allocations of the same sizes. If W's next jobs are small, most of those pages stay free but assigned to W, and the next large job, on worker V, maps segments of its own. Each heap ends up holding the memory of the heaviest job its thread ever ran: with 166 workers whose heavy jobs moved around each round, the process grew from 214 to 830 segments by round 15 and stayed there.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "thread_free"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        217,
+        217
+      ],
+      "path": "p",
+      "text": "The remedy is a sweep, sweep_heap. It collects the remote frees of every page of a heap, returns empty pages to their segments, and moves entirely free segments to a global pool, SEGMENT_POOL, from which every heap takes before mapping a new segment. A heap is swept when a thread adopts it, when its thread exits, after a task-manager worker has been idle for 100 ms, when a thread calls alloc::collect, and before the heap maps a new segment, at most once per eighth of its size:",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "sweep"
+        },
+        {
+          "tag": "code",
+          "text": "sweep_heap"
+        },
+        {
+          "tag": "code",
+          "text": "SEGMENT_POOL"
+        },
+        {
+          "tag": "code",
+          "text": "alloc::collect"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        219,
+        225
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs\nif seg.is_null() && (*heap).grown_since_sweep >= ((*heap).seg_count / 8).max(1) {\n    sweep_heap(heap, Purge::No);\n    seg = (*heap).segs_with_free;\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        227,
+        227
+      ],
+      "path": "p",
+      "text": "A sweep visits every page of the heap, and this rule keeps that cost proportional to the growth it accompanies. With each worker calling collect, the 166-worker experiment plateaued at 262 segments. The regression test keeps 64 workers; each round, four of them allocate 60,000 blocks of 16 to 520 bytes, about 16 MB, the main thread frees them, and the heavy work moves on. With every worker calling collect as a round starts, the process maps fewer than 32 segments in the 28 rounds after the first four; without it, 192.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "collect"
+        },
+        {
+          "tag": "code",
+          "text": "collect"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        229,
+        229
+      ],
+      "path": "p",
+      "text": "Two more steps reached the daemon. After each reply, it called alloc::collect on every thread of its own worker pool, and over the last 20 of 120 requests its resident memory grew by about 3 MB per request (2,585 → 2,640 MB) instead of 9 (3,757 → 3,938 MB). It still grew, because the build's jobs also ran on Lean's task manager, whose workers sweep only after 100 ms without tasks. task::collect_all closes that gap: it sweeps the calling thread's heap, increments a global epoch and wakes the idle workers, and each worker that sees a new epoch sweeps its own heap, an idle one at once and a busy one between two tasks. The call does not wait for them. A test of 16 back-to-back rounds of 32 tasks maps 5 segments in its last 12 rounds with collect_all, and 69 without it.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "alloc::collect"
+        },
+        {
+          "tag": "code",
+          "text": "task::collect_all"
+        },
+        {
+          "tag": "code",
+          "text": "collect_all"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        231,
+        231
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.6 — Heavy work that moves between threads (interactive)",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.6 — Heavy work that moves between threads"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        237,
+        237
+      ],
+      "path": "figure/p",
+      "text": "Caption: Without sweeps, each worker keeps its hatched segments after its heavy round, and the mapped count rises until all eight workers have had one, then stops. With sweeps, the fully freed segments return to the pool, the next heavy worker takes them, and the count stays flat after the first round.",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        238,
+        238
+      ],
+      "path": "figure/p",
+      "text": "By hand: without sweeps, 8 × (1 + 4) = 40 segments; with them, 8 + 4 = 12.",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        233,
+        233
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: blocks freed by another thread go back to their owner's heap, where only the owner can reuse them, until a sweep returns whole pages and segments.",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        234,
+        234
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: eight worker heaps, each a row of segments holding one segment of the worker's own live data, and a main thread. The schedule is stipulated, not measured: each round one worker allocates a result that fills 4 segments of 64-byte blocks, the main thread frees it, and the worker then goes idle; the heavy job moves to the next worker each round, and no worker allocates between its heavy rounds.",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        235,
+        235
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: Next round; a toggle that turns sweeps on or off (when on, a worker sweeps as it goes idle); Reset.",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "Next round"
+        },
+        {
+          "tag": "code",
+          "text": "Reset"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        236,
+        236
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: live blocks; freed blocks still in their owner's heap, drawn hatched; segments in the shared pool; segments the allocator has mapped so far, a high-water mark of its own mappings rather than the process's whole address space.",
+      "figure": "1.6",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        240,
+        240
+      ],
+      "path": "h2",
+      "text": "Giving memory back to the system"
+    },
+    {
+      "source_lines": [
+        242,
+        242
+      ],
+      "path": "p",
+      "text": "So far, memory has only moved between the allocator's own lists: a remotely freed block collected for its owner, an empty segment pooled for other heaps. Neither changes how much memory the process holds. Returning a free range's physical memory to the operating system does; that is a purge, done on Linux with madvise(MADV_DONTNEED), after which the range stays mapped and faults back in, zero-filled, when next touched. A process's resident set size (RSS) is the physical memory it holds at a given moment. This chapter keeps five quantities apart:",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "purge"
+        },
+        {
+          "tag": "code",
+          "text": "madvise(MADV_DONTNEED)"
+        },
+        {
+          "tag": "em",
+          "text": "resident set size"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        244,
+        244
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Quantity"
+    },
+    {
+      "source_lines": [
+        244,
+        244
+      ],
+      "path": "table/thead/tr/th",
+      "text": "What it counts"
+    },
+    {
+      "source_lines": [
+        246,
+        246
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "live objects"
+    },
+    {
+      "source_lines": [
+        246,
+        246
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "objects that still have an owner"
+    },
+    {
+      "source_lines": [
+        247,
+        247
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "slots moved or copied"
+    },
+    {
+      "source_lines": [
+        247,
+        247
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "array words that an update moved or copied"
+    },
+    {
+      "source_lines": [
+        248,
+        248
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "allocation traffic"
+    },
+    {
+      "source_lines": [
+        248,
+        248
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "allocations made; each counted one is a heartbeat"
+    },
+    {
+      "source_lines": [
+        249,
+        249
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "mapped bytes"
+    },
+    {
+      "source_lines": [
+        249,
+        249
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "address space the process has mapped: segments, arenas"
+    },
+    {
+      "source_lines": [
+        250,
+        250
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "resident set size"
+    },
+    {
+      "source_lines": [
+        250,
+        250
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "physical memory the process holds now; its peak is a high-water mark"
+    },
+    {
+      "source_lines": [
+        252,
+        252
+      ],
+      "path": "p",
+      "text": "Without purges, a long-lived process keeps the sum of its threads' peaks. A language server's file worker had a flat live heap of 165–170 MiB while its free allocator pages grew from 70 to 142 MiB across 12 edits, and a warm Lake daemon on 166 CPUs grew from 2.07 to 2.54 GB over 100 requests. The policy went through three versions, all on Dec 13, 2026:"
+    },
+    {
+      "source_lines": [
+        254,
+        254
+      ],
+      "path": "ul/li",
+      "text": "Purge at every collection. On the daemon at 166 CPUs this halved RSS, from 2,072–2,536 MB to 986–1,344 MB over 100 requests, but each request then faulted its pages back in, and took 722 ms instead of 500 ms.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Purge at every collection."
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        255,
+        255
+      ],
+      "path": "ul/li",
+      "text": "Purge after one second. Pages had to stay free for a second first, like mimalloc's purge delay. At 8 CPUs the daemon went from 1,033 MB to 879 MB at the same 521 ms per request. But a process running heavy jobs one to two seconds apart now purged between them, and faulted its pages back 4 KiB at a time where they had been huge pages: 1.94 million page faults against 0.42 million without the purge, and 1.9 s more system time.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Purge after one second."
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        256,
+        256
+      ],
+      "path": "ul/li",
+      "text": "Whole huge-page ranges first. The current policy treats each 4 MiB segment as two 2 MiB ranges, the size of a huge page.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Whole huge-page ranges first."
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        258,
+        266
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, abridged\npub const PURGE_DELAY_MS: u32 = 5000;\n/// … free pages in a 2 MiB range that also holds live ones (or segment headers) go back\n/// only after this many purge delays: giving them back splits the range's transparent huge page …\npub const FRAGMENT_DELAYS: u32 = 6;\n/// The pages of a 2 MiB range, the transparent huge page a segment's memory is made of.\nconst RANGE_PAGES: usize = (2 << 20) / PAGE_SIZE;\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        268,
+        268
+      ],
+      "path": "p",
+      "text": "A segment's second range, 32 allocator pages, goes back in one madvise call once all its pages have been free for the purge delay, 5 seconds by default. The first range holds the segment's header and never goes back whole. Its free pages, and free pages in any range that still holds live blocks, are fragments: they go back after six delays, 30 seconds by default, because purging them splits a huge page. An empty pooled segment goes back after one delay, except for its header. A sweep on the growth path or at adoption purges nothing (Purge::No), and an exiting thread gives back all its free memory at once (Purge::All). An idle task-manager worker collects 100 ms after its last task, then every delay plus 50 ms (5,050 ms by default) while collect reports memory still too young. These are ages at which memory becomes eligible, not deadlines. (The tests shorten the delay with SLEAN_PURGE_DELAY_MS.)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "madvise"
+        },
+        {
+          "tag": "em",
+          "text": "fragments"
+        },
+        {
+          "tag": "code",
+          "text": "Purge::No"
+        },
+        {
+          "tag": "code",
+          "text": "Purge::All"
+        },
+        {
+          "tag": "code",
+          "text": "collect"
+        },
+        {
+          "tag": "code",
+          "text": "SLEAN_PURGE_DELAY_MS"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        270,
+        270
+      ],
+      "path": "p",
+      "text": "The measurement behind the current policy ran four jobs 1.5 s apart on one thread of a 40-core machine, each allocating and freeing 256 MiB of 64-byte blocks. With the one-second delay, every job took about 72,000 page faults and 90–99 ms. With the five-second delay, jobs 2 to 4 took 8,193–8,195 faults (those of their own 32 MiB vector from the C library) and 38–41 ms, against 70,000 faults and 83 ms for the first. That machine had few huge pages to spare, so the gain came from not purging between jobs."
+    },
+    {
+      "source_lines": [
+        272,
+        272
+      ],
+      "path": "p",
+      "text": "Two invariants make purging safe. Headers are never purged: page 0's purgeable memory starts after the segment header, rounded up to the next system page. And only allocator pages with no block handed out are purged. Such a page cannot receive a remote free, because a thread can free only a block it holds, so no other thread writes into memory while it is being discarded."
+    },
+    {
+      "source_lines": [
+        274,
+        274
+      ],
+      "path": "p",
+      "text": "Two tests hold the policy, with a 200 ms delay. The first allocates 128 MiB of 64-byte blocks, keeps one of every 16,384 and frees the rest: after one delay more than half the memory is still resident, because almost every range still holds a live block; after six, less than a quarter; once every block is freed, less than a sixteenth. The second frees only the blocks in each segment's second range and checks that one delay returns more than a third of what they made resident; with the whole-range purge disabled, it fails."
+    },
+    {
+      "source_lines": [
+        276,
+        276
+      ],
+      "path": "h2",
+      "text": "Trimming glibc's arenas"
+    },
+    {
+      "source_lines": [
+        278,
+        278
+      ],
+      "path": "p",
+      "text": "A census of the warm daemon across 500 requests on 166 CPUs then found slean's small-object heap flat at 40 MiB live, while 191 glibc malloc arenas held 870 MiB, 176 MiB of it dirty, for 7 MiB of live data. Those arenas serve what slean's allocator passes on, such as blocks above 32 KiB. glibc gives contending threads arenas of their own, and an arena keeps the memory freed into it even after its thread has exited."
+    },
+    {
+      "source_lines": [
+        280,
+        280
+      ],
+      "path": "p",
+      "text": "task::collect_all, which the daemon calls after each reply, now ends with glibc's malloc_trim(0), which returns the free pages of every arena to the system, including free pages between live blocks:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "task::collect_all"
+        },
+        {
+          "tag": "code",
+          "text": "malloc_trim(0)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        282,
+        293
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/task.rs, abridged\npub fn collect_all() {\n    crate::alloc::collect();\n    COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);\n    if let Some(m) = tm() {\n        let _lock = Lock::new(&m.mutex);\n        m.queue_cv.notify_all();\n    }\n    crate::alloc::trim_system_heap();\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        295,
+        295
+      ],
+      "path": "p",
+      "text": "The trim runs once per call, not in each worker's sweep, so that 166 workers do not each walk every arena under its lock, and it returns free pages, not every free byte. In the test, eight threads each allocate 1,000 blocks of 48 KiB, each followed by a small block they keep, then free the big blocks and exit, leaving 375 MiB of freed payload in a process of about 397 MB. The test requires RSS to fall by more than half the freed payload; with the trim removed, RSS stayed at 397,246,464 bytes and the test failed."
+    },
+    {
+      "source_lines": [
+        297,
+        297
+      ],
+      "path": "h2",
+      "text": "When an allocation is refused"
+    },
+    {
+      "source_lines": [
+        299,
+        299
+      ],
+      "path": "p",
+      "text": "When the system refuses memory, the runtime writes Lean's message to file descriptor 2 and calls _exit(1), without allocating, taking a lock or unwinding:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "_exit(1)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        301,
+        310
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/object.rs, abridged\npub fn out_of_memory() -> ! {\n    let msg = b\"INTERNAL PANIC: out of memory\\n\";\n    unsafe {\n        libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len());\n        libc::_exit(1)\n    }\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        312,
+        312
+      ],
+      "path": "p",
+      "text": "Before this, a refusal went through Rust's allocation error handler, whose report takes the standard library's backtrace lock. Under a 20 GB data limit (ulimit -d), a thread ran out of memory while symbolizing a backtrace, already holding that lock, and waited on itself forever, while every other thread waited on a task-manager lock it held. The test runs a child limited to 1 GiB of data that asks for 4 GiB, and checks for status 1 and Lean's message. (A kernel out-of-memory kill is a different event.)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ulimit -d"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        314,
+        314
+      ],
+      "path": "h2",
+      "text": "Trade-offs"
+    },
+    {
+      "source_lines": [
+        316,
+        316
+      ],
+      "path": "p",
+      "text": "The allocator's mappings only grow, since segments are never unmapped; that is a high-water mark of its own segments, not of the process's whole address space, which also holds the C library's arenas, thread stacks and mapped files. An idle process keeps its free memory 5 to 30 seconds longer than it must, in exchange for not faulting it back in when work resumes, and a program that never goes idle and never calls collect keeps what its threads have used. A batch compilation of one file hardly notices any of this, because it exits; the daemon, the language server and the REPL are why these mechanisms exist.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "collect"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        318,
+        318
+      ],
+      "path": "h2",
+      "text": "The incidents at a glance"
+    },
+    {
+      "source_lines": [
+        320,
+        320
+      ],
+      "path": "table/thead/tr/th",
+      "text": ""
+    },
+    {
+      "source_lines": [
+        320,
+        320
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Heaps lost at thread exit"
+    },
+    {
+      "source_lines": [
+        320,
+        320
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Frees stranded in idle heaps"
+    },
+    {
+      "source_lines": [
+        320,
+        320
+      ],
+      "path": "table/thead/tr/th",
+      "text": "glibc arenas"
+    },
+    {
+      "source_lines": [
+        320,
+        320
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Out-of-memory hang"
+    },
+    {
+      "source_lines": [
+        322,
+        322
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Input"
+    },
+    {
+      "source_lines": [
+        322,
+        322
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "warm Lake daemon, whole-Mathlib no-op builds"
+    },
+    {
+      "source_lines": [
+        322,
+        322
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the same daemon on 166 CPUs"
+    },
+    {
+      "source_lines": [
+        322,
+        322
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the same daemon, 500 requests"
+    },
+    {
+      "source_lines": [
+        322,
+        322
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "corpus run under a 20 GB data limit"
+    },
+    {
+      "source_lines": [
+        323,
+        323
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Symptom"
+    },
+    {
+      "source_lines": [
+        323,
+        323
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "+4.4 MB per request on 8 CPUs, +7.5 MB on 166"
+    },
+    {
+      "source_lines": [
+        323,
+        323
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "+7 MB per request; +9 MB with a persistent pool"
+    },
+    {
+      "source_lines": [
+        323,
+        323
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "RSS creep after the first two fixes"
+    },
+    {
+      "source_lines": [
+        323,
+        323
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "builds that never finished"
+    },
+    {
+      "source_lines": [
+        324,
+        324
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Explanations to tell apart"
+    },
+    {
+      "source_lines": [
+        324,
+        324
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "live objects leaking, or allocator memory lost at thread exit"
+    },
+    {
+      "source_lines": [
+        324,
+        324
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "live data growing, or freed blocks never reused"
+    },
+    {
+      "source_lines": [
+        324,
+        324
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "slean's heap growing, or the C library's"
+    },
+    {
+      "source_lines": [
+        324,
+        324
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "a deadlock in the program, or in the runtime's failure path"
+    },
+    {
+      "source_lines": [
+        325,
+        325
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Distinguishing observation"
+    },
+    {
+      "source_lines": [
+        325,
+        325
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the test reproduces the loss with raw blocks and no Lean objects"
+    },
+    {
+      "source_lines": [
+        325,
+        325
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the segment count plateaus at each worker's heaviest round"
+    },
+    {
+      "source_lines": [
+        325,
+        325
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "census: 40 MiB live in slean's heap, 870 MiB in 191 arenas"
+    },
+    {
+      "source_lines": [
+        325,
+        325
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the stuck thread waited for a lock it held itself"
+    },
+    {
+      "source_lines": [
+        326,
+        326
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Fix"
+    },
+    {
+      "source_lines": [
+        326,
+        326
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "abandon from a key destructor"
+    },
+    {
+      "source_lines": [
+        326,
+        326
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "sweeps, collect, collect_all",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "collect"
+        },
+        {
+          "tag": "code",
+          "text": "collect_all"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        326,
+        326
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "malloc_trim(0) in collect_all",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "malloc_trim(0)"
+        },
+        {
+          "tag": "code",
+          "text": "collect_all"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        326,
+        326
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "write, then _exit(1)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "write"
+        },
+        {
+          "tag": "code",
+          "text": "_exit(1)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        327,
+        327
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Residual cost"
+    },
+    {
+      "source_lines": [
+        327,
+        327
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "a late allocation causes another round of destructors"
+    },
+    {
+      "source_lines": [
+        327,
+        327
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "a heap that never sweeps keeps its remote frees"
+    },
+    {
+      "source_lines": [
+        327,
+        327
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "one walk of every arena per call"
+    },
+    {
+      "source_lines": [
+        327,
+        327
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "no backtrace for an out-of-memory exit"
+    },
+    {
+      "source_lines": [
+        329,
+        329
+      ],
+      "path": "h2",
+      "text": "Sources"
+    },
+    {
+      "source_lines": [
+        331,
+        331
+      ],
+      "path": "ul/li",
+      "text": "slean: crates/slean-rt-core/src/alloc.rs (geometry, fast and slow paths, sweeps, purge policy, RustAlloc), crates/slean-rt-core/src/task.rs (collect_all, idle collection), crates/slean-rt-core/src/object.rs (out_of_memory); the tests heap_reuse.rs, heap_collect.rs, heap_purge.rs, heap_purge_ranges.rs, malloc_trim.rs and oom.rs in crates/slean-rt-core/tests/, and crates/slean-rt-std/tests/task_heaps.rs; the runtime specification specs/010-runtime/spec.md.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/alloc.rs"
+        },
+        {
+          "tag": "code",
+          "text": "RustAlloc"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/task.rs"
+        },
+        {
+          "tag": "code",
+          "text": "collect_all"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/object.rs"
+        },
+        {
+          "tag": "code",
+          "text": "out_of_memory"
+        },
+        {
+          "tag": "code",
+          "text": "heap_reuse.rs"
+        },
+        {
+          "tag": "code",
+          "text": "heap_collect.rs"
+        },
+        {
+          "tag": "code",
+          "text": "heap_purge.rs"
+        },
+        {
+          "tag": "code",
+          "text": "heap_purge_ranges.rs"
+        },
+        {
+          "tag": "code",
+          "text": "malloc_trim.rs"
+        },
+        {
+          "tag": "code",
+          "text": "oom.rs"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/tests/"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-std/tests/task_heaps.rs"
+        },
+        {
+          "tag": "code",
+          "text": "specs/010-runtime/spec.md"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        332,
+        332
+      ],
+      "path": "ul/li",
+      "text": "Measurements as reported in the commits that made each change, all in 2026: the allocator and the compiled-code comparison (a8178fa7e, Dec 8); the circular segment list (dd478a98b, Dec 8); abandonment from a key destructor (236ad5bb2, Dec 13); sweeps (57c63eec9); collection on the daemon's pool (519c37edf); collect_all (003d2d164); purging at every collection and after one second (70b15eb6b); the current purge policy (ef16131e0); trimming glibc's arenas (7f69b457c); the out-of-memory path (8e9737f95).",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "collect_all"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        333,
+        333
+      ],
+      "path": "ul/li",
+      "text": "Lean 4 v4.36.0: src/runtime/mimalloc.cpp, src/runtime/alloc.cpp.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "src/runtime/mimalloc.cpp"
+        },
+        {
+          "tag": "code",
+          "text": "src/runtime/alloc.cpp"
+        }
+      ]
+    }
+  ]
+}

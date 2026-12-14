@@ -1,0 +1,128 @@
+{
+  "6.1": {
+    "caption": "The kernel unfolds seven declarations and computes one addition.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Reductions in the kernel check of two"
+  },
+  "6.10": {
+    "caption": "Eta first turns a reduction that never ends into two steps.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Structure eta on a proof before And.rec reduces"
+  },
+  "6.11": {
+    "caption": "The expensive first quarter ends up split among the workers.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Four workers splitting one work list by half stealing"
+  },
+  "6.12": {
+    "caption": "For an ordinary declaration taken out of order, a constant named at or after its own order makes the worker forget.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The reset decision for a declaration taken out of order"
+  },
+  "6.13": {
+    "caption": "A lookup for id 4 passes id 9 and stops at slot 4, and a miss stops at the first empty slot.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Probing a linear-probing IdTable"
+  },
+  "6.14": {
+    "caption": "Eight digits become one number in three steps instead of eight.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Parsing 12345678 with three multiplications"
+  },
+  "6.15": {
+    "caption": "Every stage works on a different chunk at the same moment.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The export reader's pipeline"
+  },
+  "6.16": {
+    "caption": "The checks end at time 6 instead of 12, before one short validation each.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "The chain of checks with and without speculation"
+  },
+  "6.17": {
+    "caption": "One differing object sends the declaration back to a normal check.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "A speculation's read log against the real environment"
+  },
+  "6.18": {
+    "caption": "Only an acceptance skips the exact kernel.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Decision tree of SLEAN_KERNEL=nbe for one declaration"
+  },
+  "6.19": {
+    "caption": "One closure decoded once replaces one import per target module.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Per-module replays against one decoded closure"
+  },
+  "6.2": {
+    "caption": "Substituting a closed term for one variable that occurs twice rebuilds three nodes.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Nodes rebuilt by instantiate"
+  },
+  "6.20": {
+    "caption": "A declaration in C that names B's constant fails one bit test, so the run replays.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Import bit sets for a five-module closure"
+  },
+  "6.21": {
+    "caption": "Every --fresh run is one to two orders of magnitude faster on the fast path.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "leanchecker --fresh wall times on a logarithmic scale"
+  },
+  "6.3": {
+    "caption": "Any test can settle the comparison and end the chain.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The order of tests in is_def_eq_core"
+  },
+  "6.4": {
+    "caption": "The switch changes which checker answers first; each entry point keeps its own fallback.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Kernel routing under SLEAN_KERNEL=nbe"
+  },
+  "6.5": {
+    "caption": "The node drops the object header and replaces two 8-byte pointers with 4-byte ids.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Nat.succ #0 as Lean's Expr.app and as slean's ExprNode"
+  },
+  "6.6": {
+    "caption": "Equal terms meet in the same shard, so a store holds each term once.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Interning Nat.succ #0 from two threads"
+  },
+  "6.7": {
+    "caption": "Under six binders, the term is closed and its mask is zero.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "The support mask of f #0 #2 #5 under binders"
+  },
+  "6.8": {
+    "caption": "Four evaluation environments give four untrimmed closures and one trimmed closure.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "A closure trimmed to its support"
+  },
+  "6.9": {
+    "caption": "Two of the four arguments are evaluated to build the type; in check mode the domains are evaluated too, to check the arguments.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Instantiating map's type along its Pi terms"
+  }
+}

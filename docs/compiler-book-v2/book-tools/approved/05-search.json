@@ -1,0 +1,38 @@
+{
+  "chapter": 5,
+  "engineering_endings": "PASS",
+  "id": "05-search",
+  "link_receipt_sha256": "ef545f1f35c0907761ecb76f255897d6775d38458b4b1b9dc511bb0ce08dbdc1",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "83e33eee5be9cfe54e83537dfe93adcca692ca8c3e82211f74bf615d6ead8af0",
+      "slug": "index"
+    },
+    {
+      "sha256": "e90de77ccdd40bc3ccf9ad3e3e9d7d851a936d9249a487e906f870db2b480880",
+      "slug": "01-ties"
+    },
+    {
+      "sha256": "1a1d9af378c272be26f299e3ff6022dd4726aa778ebc03e0685618bde10bbf39",
+      "slug": "02-heartbeats"
+    },
+    {
+      "sha256": "2529998cafa4ca1f634676f7c23d5a95046df3dd9eb27c90e1668ecb98303fbb",
+      "slug": "03-library-search-indexes"
+    },
+    {
+      "sha256": "6d65871ac1ae462da1e45689f73a1d38425302a8101e61f4e97ef7e1c75c5dee",
+      "slug": "04-sat-pipeline"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/05-search-recovery-PASS-83e33eee.md",
+  "review_sha256": "7d31de2335eaf8284e3a6f36b8563b40ff4c519269c56d53365a4de96d6c7cc9",
+  "source_dir": "05-search",
+  "source_revision": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "sources_receipt": "review/05-search-recovered-links-83e33eee.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

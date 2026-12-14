@@ -1,0 +1,38 @@
+{
+  "3.1": {
+    "caption": "The same theorem name in two modules: kept, replaced or rejected.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Duplicate declarations across modules"
+  },
+  "3.2": {
+    "caption": "Where the 256 ms of computing imported extension states goes.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Extension import costs on import Lean"
+  },
+  "3.3": {
+    "caption": "In this example, first uses move 59 ms of construction into commands and leave two extension states unforced.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Extension states computed at import and at first use"
+  },
+  "3.4": {
+    "caption": "Only the recorded words that point into the moved region are rewritten.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Fixing an image's pointers after a dependency region moves"
+  },
+  "3.5": {
+    "caption": "One header page, the regions at page-aligned offsets, then the records and the names.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Layout of a region archive"
+  },
+  "3.6": {
+    "caption": "The per-file system calls for five regions: five opens and five closes, or one open for the whole directory.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Mapping regions from files and from an archive"
+  }
+}

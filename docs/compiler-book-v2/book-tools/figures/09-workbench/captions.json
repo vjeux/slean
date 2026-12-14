@@ -1,0 +1,74 @@
+{
+  "9.1": {
+    "caption": "An ordinary importer sees its import's public .olean and, separately, the public imports it re-exports.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "How Demo.B's trace sees its import"
+  },
+  "9.10": {
+    "caption": "A window wide enough to cover the slowest request keeps the cores busy behind it.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "A slow request at the head of the queue"
+  },
+  "9.11": {
+    "caption": "Every branch starts from the same persistent states and builds only the states its candidate changes.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Branching from a captured proof state"
+  },
+  "9.12": {
+    "caption": "Under these assumptions, statements-first scheduling turns a chain of whole modules into a chain of statements.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "File-level and statements-first schedules"
+  },
+  "9.2": {
+    "caption": "Early cutoff follows the artifacts an edge uses: here, a public attribute for one importer and the private part for the other.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Proof edits and two kinds of importer"
+  },
+  "9.3": {
+    "caption": "For this one-line proof edit, the server elaborates everything below it.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Snapshots after an edit at command 62"
+  },
+  "9.4": {
+    "caption": "On this edit, keying reads turns \"everything after the edit\" into \"almost nothing after the edit\".",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Commands reported reusable after the command-62 edit"
+  },
+  "9.5": {
+    "caption": "Reads are checked in recording order, and the check stops at the first read whose fingerprint differs or is missing.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Checking a recording"
+  },
+  "9.6": {
+    "caption": "One lean daemon per binary, environment and header; everything else runs cold.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Routing a check to a daemon"
+  },
+  "9.7": {
+    "caption": "A change to a theorem's proof conflicts only with commands that read the proof.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "The fast path's decision"
+  },
+  "9.8": {
+    "caption": "The scheduler starts the module whose chain is longest.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Longest remaining path first"
+  },
+  "9.9": {
+    "caption": "The measured build ends 1 s after its longest chain and about 5% after its work bound.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Mathlib's two bounds"
+  }
+}

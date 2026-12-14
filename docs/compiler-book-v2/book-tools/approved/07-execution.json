@@ -1,0 +1,42 @@
+{
+  "chapter": 7,
+  "engineering_endings": "PASS",
+  "id": "07-execution",
+  "link_receipt_sha256": "3271c88ceac5f74e3b5a4f7adf04f3a480ae9261aff5688175bf1adcc22a1066",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "4d5212a585dab1e4b2b8d0dd5052dac96686598b9323dbd864fa36961b8281fd",
+      "slug": "index"
+    },
+    {
+      "sha256": "41c56d2b997b176acd6ed749f31801586f1cb9febf2337cd72a222ce4306ea77",
+      "slug": "01-interpreter"
+    },
+    {
+      "sha256": "289106f585bc196b21b04fe20b5e9c874ca3f4931bf02775d64f2c1e417a8d80",
+      "slug": "02-cranelift-jit"
+    },
+    {
+      "sha256": "24c7312c8908b177f69dd7a2bd881df6e2776a7f16c7c971535db7027be32063",
+      "slug": "03-aot-libraries"
+    },
+    {
+      "sha256": "93d5e96bc9aca3a275cc31cfd5584e1d952f1a6ed2233e160c9eef330778e000",
+      "slug": "04-native-plugins"
+    },
+    {
+      "sha256": "5742b3fbdb5ed97bd2a12b6c38f59c99dc02bdf0132764e85a8dbde883aaf16c",
+      "slug": "05-exact-compiler"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/07-execution-recovery-PASS-4d5212a5.md",
+  "review_sha256": "f7eb0ee4a65df38e9abb59aabf310e8e3bcc29d8a5c72eabbe2c9857b5b41411",
+  "source_dir": "07-execution",
+  "source_revision": "51656a2522f9b296d463147f7927536ad4e64415",
+  "sources_receipt": "review/07-execution-recovered-links-4d5212a5.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

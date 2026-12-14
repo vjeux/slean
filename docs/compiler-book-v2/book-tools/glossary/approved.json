@@ -1,0 +1,1090 @@
+{
+  "schema": 1,
+  "terms": [
+    {
+      "sha256": "010788afe816ce5ada717f92e36dbf9d154f8e54fd70e78fd94de47a7b52f687",
+      "slug": "aba-problem",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "6098b3888face79a6b9a0aec27b04e01dbde00d9e4b464e71ef00266f7b0b850",
+      "slug": "allocator-page",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "e227af62adf4d5d7d9f9bdd3c2bd5f2b1e73631ecf43eb13a1518bfdc856bd37",
+      "slug": "alpha-equivalence",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "136465eafae368977c514fd1e3ff98b2c9b15eb25320e99094d9a6ebac904782",
+      "slug": "and-inverter-graph",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "3540d1181ac64d8eff627b59e44bd6b88deb4daf44b4d28d86d062f66d81a20c",
+      "slug": "antiquotation",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "996480fa30a835e44d68f5dfcd41f3c31f7bcf9df743947e3df6e69bc8594e39",
+      "slug": "assignment",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "502b30ae699988c44f503960cb066bf85460b828f2641540523f66c88e5420a5",
+      "slug": "atom",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "1b86917578c212860f9406c523625e221a4a74d18e1d5cbab8622fe12af88daa",
+      "slug": "bit-blasting",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "3400008ed279b2ed36fb4975d9942d2089861709803d5433e6894c3adfb6b53e",
+      "slug": "borrowed-parameter",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "7fcaead406810bf6c30f4bb11d68a6692876943e2dfb30c6c108d833ca64c029",
+      "slug": "boxed-value",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "517e93bf1c04db70d77fd6c9602de9350d6e964fc551e1c565b6fd16c747f602",
+      "slug": "_boxed-entry-point",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "cf27f8d49526dee37dd925f9453d982295851874221ca49f29beeb00fe082550",
+      "slug": "choice-node",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "970ccb331a0fe6d5893e2f7db059ebeee65197da79692fa7c8f818ccdcdb7ec1",
+      "slug": "closure",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "f0ded707c50beb276f07c80453bc19df0a3e70bd553e6714cdc8b406f5e348f3",
+      "slug": "compacted-region",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "f167ec8245ce08605f1595d376e0e1194d6978db821f8e3d4eac9b5e0d44cb84",
+      "slug": "compare-and-swap",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "986130d6d8cea20ceb1e88b19dc7c0cb5aa221096419cf66f42de704115cc6d7",
+      "slug": "computed-field",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "1992ecae7665c614b15ff35145ca44db689bf95689a8929e2d17562eb5280130",
+      "slug": "constantinfo",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "958f15680eff2497b499724f5361f66d657a3728d888f79001919f0a113ed52f",
+      "slug": "constructor",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "080a920ef921742917a8afb4b7616010ddaaea4c8122b75131d20fbe290b3a67",
+      "slug": "consumer-node",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "6522e094a42d48fccd6f146fe3e344368255ce5e1e8bccc59b1e558412b9169a",
+      "slug": "de-bruijn-index",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "b8a61a6b473eed261d1a6e2fbb82b4af5df2bb19124f7021cbd8c4339fe7e522",
+      "slug": "declaration",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "252980353a45c6a28acbe25539a278b3655e10e0805beb551d4f2ece8c634082",
+      "slug": "default-instance",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "e7cf6891076cc09c9cb879adf2f99f0062883a575abd51eaea674653975bf316",
+      "slug": "definitional-equality",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "7c3ca4c6e15fd1556fba3365769097b3c59be2a98f12e1e88cd668c084a2d37b",
+      "slug": "delaborator",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "b7b3d85bd81ca8c75bc0a5815ab4ce091f4976f91cfc34ec9e73527377a56ee8",
+      "slug": "delayed-assignment",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "42bba72de977da37452fa7f2a27dc3a4fc2e7e012b9d5ab1e7be60f2554ec5f5",
+      "slug": "discrimination-tree",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "86c747d69dd5368cd74015a1183b373cd598d29ed101306250229c3d8d5c6226",
+      "slug": "e-graph",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "75af45aecd41bf85bbe07812d046f8b5660c3e159632c1a93305087da31f4765",
+      "slug": "e-matching",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "6659d73b46419ef6b48c1d7ebe32b7f2341d03d546f8b64f68cca1e67cd71b8c",
+      "slug": "elaborator",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "362549758b7a727f5510753cd8471ef0105023d61bc8b362719a69a7a88749a5",
+      "slug": "environment",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "90880af03120dd05d614a121b860301c1f28d06b600a1baeb1394e8080c59b26",
+      "slug": "environment-extension",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "a82b59d34a03c74ec200aa3c01f548f9d80c94394bb1a1e81d7c49a50e1fd1e6",
+      "slug": "exclusive",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "5b42c4f59cf969c6ec16e8bfc90a23e96ea50f1586e281c63fd16a7fa76320b9",
+      "slug": "expr",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "8bcef112fd9359835889092009a539675b9962d5d29ae7a5247b4970ebf8902f",
+      "slug": "filemap",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "f4ac6d13a5a61c49b68efc35957c7139867a85dd10268caec6ee06f6a4947dbf",
+      "slug": "formatter",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "2ea502c6c36a0aecb0cf35250b609a38b12bb6a8c4390fdef74d5e0c135b5a66",
+      "slug": "free-variable",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "9297faa4fcee95967b27ed1e0ba6a5b7612f47f0f32cf356549c3dbd1b22e95d",
+      "slug": "fun_cases",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "e559aa478e843ffb9a6a68917f8f8c9b686c291850e6d121f7e66e44aab13927",
+      "slug": "generator-node",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "0dc770af0d2ef4519314948bdcbd329149c8d0880c267797e6735863d7ec564d",
+      "slug": "goal",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "0149a001d349436d9afcab000680b142f31a5bb3657ca7ef373417b6966ed140",
+      "slug": "heap",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "00bda824af4c8882d4ca0bad6517d0866729d9696d380b22eebd8d6f9abda1e4",
+      "slug": "heartbeat",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "6ef5ebe55860f70fb9d2d413c8c13433b53ce7d3a676395c60e467ce865d5b1e",
+      "slug": "higher-order-pattern",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "b6230c7d609fb2be758b199254d1396d4a2d478eaa287ccc2550e093fce56fe7",
+      "slug": "huge-page",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "62156109a20ead9cd9266fa2f4ea70a0705f951a8242f4384fb68a86ff9cd369",
+      "slug": "hygiene",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "99647675f9f88daeb374c269405b229847ed89f1e8eb39c1a4220651560594b6",
+      "slug": "hypothesis",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "90082ce614c3b9d145bd1f715748bc4cddc1d8a450e31880e1d537fcd7a88515",
+      "slug": "ident",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "d1eb0ef73f102ec8454e882d54dab0c890fd938673368db6112724bdd10f0be7",
+      "slug": "immediate",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "bf4ad4433d4ec7d4558479b0f36090975e0f3525f2c0dc68e30a0125293dd8d2",
+      "slug": "import-image",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "c1c2d41b77f6b1ff3f480b1c566d91596d6d76e206dee029370b5b6ab2c9c154",
+      "slug": "import-level",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "13b14f3bdd04e388f476d19da420fb38330b10cd963556b826e6c0466e500a6a",
+      "slug": "instance",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "551ed754d9f1a86e40bd52f3c9cb27caefa99ef8128970fb189e35c48b7c9f36",
+      "slug": "instantiatemvars",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "cfa5a1e9852d5b4ebaa133c21a07aaa589ad876d203b59cc41d39d5982b9c72d",
+      "slug": "join-point",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "9b7dbf4681e3b3dee0f6dff78d950ca9f09d6e936acc1684de2d493b696d9f2e",
+      "slug": "kernel",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "6c540afd6e3be9d563b8e5821691ed59cfbcbefa062c54304fb491cc52bf1dd6",
+      "slug": "leading-parser",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "088e26d3446d42cda138aef89005a84484316d91dccaddb8b57fca5d51fd43d2",
+      "slug": "locally-nameless",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "bfe6c4d38f34e8a4b1b2ba259dd393d5146014050453e0331e789d0d91cb0956",
+      "slug": "longest-match",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "10b5a00a9d622a5659343da21f99f9ee3fb15a2a70b54a84a4ccf8585f9d8b76",
+      "slug": "loose-bound-variable",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "c8b47ec28f3480dae45cdb3da08bd89c6dfc05356b0988a5f0da138bb2693ce8",
+      "slug": "lrat-certificate",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "9563253cb8ed158c944b023c445d3e06a857fe5a1a31816bb6e1758109d76b8b",
+      "slug": "macro",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "5cd07cf8843b9d2a1a93136f837de9f4dec412df5c1e982a500433f0804ce957",
+      "slug": "macro-scope",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "790cc830502df3896752e12ab121d7963ab07c3736e307bcc0b34c2ad4139008",
+      "slug": "maxheartbeats",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "0d513ec4960ddf6247ea44e5e425cf7a45212938a8b0ceda25d83155460622ab",
+      "slug": "metavariable",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "225e875dd6c451be75ee4b470fa924211778485e00ec1b3ec3e44676c13f4632",
+      "slug": "moduledata",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "d22950e4794b075293759caa48da7a0858e173067cedb14cf95ee0eb9e7c58bc",
+      "slug": "motive",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "cfb5331c59c53310163b5690d979c2eea1eecdb7599af944784632bf0cf4b9e6",
+      "slug": "multi-threaded-count",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "b9227836bbd207d416ee4ec6b713f4db992979d6af4975467f8d2222194687ab",
+      "slug": "notation",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "ca61779202a9d48793252faf194f7ce39cb2c2158a4068833a99f4bffcf90198",
+      "slug": "object-header",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "a02aa6d24705a9cd58cad23cb3247b59e14358cf7894722060d4461b9f68a665",
+      "slug": "occurs-check",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "9f75e271a25d5ca58076701d532c1392d50662a4968924230c35d81705dd378a",
+      "slug": "olean-file",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "870ca6475476d3a0884009ec975f6404c137c6fec8c597fe4471f6d6bf3c4ebc",
+      "slug": "owned-parameter",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "c9068eb90cab0989b218ab25f82ead96fb9371c0a6a27d6916dacd64b5eb3887",
+      "slug": "parenthesizer",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "aa2a8a33d4a943d88543274614f195ad6d05134f923251095860739f8961869b",
+      "slug": "parser-combinator",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "5682be9ad809f1d01ddc98ad35fecb280bd549ce7277aae811f2895862eb1c73",
+      "slug": "parser-extension",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "0ce86c0c86c2be3992bfab2c811aaae8d6359248e1877e5b3243d17180c15ea6",
+      "slug": "parserdescr",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "fadd9a8f08589397e74dca892db15dfa1f684d8445c8f1208f47e49d0592b648",
+      "slug": "persistent",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "9b5c0bc4c54448a3fededa9c7cc65bf347c36d9d4f9cd282ae2f6843197376df",
+      "slug": "postponement",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "f9437a7066cedb992908f877f65264572961bebbf28a45a252b95af7d63dfc7c",
+      "slug": "pratt-parser",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "3db1d596e24ddda655518662a234af7d6fca760e02027be1d02c351f5b1415d0",
+      "slug": "precedence",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "4734b7837333b5ec433df87a518bf5a31de857c18124155e7905506e4826ad89",
+      "slug": "proof-irrelevance",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "eccebac257c1beaaf67e7a20e59abaaed7d42737c441c36fc40f5504206a5403",
+      "slug": "purge",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "0c27051d79f94d02083545e3c14d11705907bc09fc5ed842e041d457504f2515",
+      "slug": "quotation",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "982cfa69bb947a8d5c827e2c96b239880c13cdeb5ce3cd21419c3dd07d33eae1",
+      "slug": "recursor",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "0ca7b5a0540b1592a282842b3ecf7eee38810945304ff37bac2d30454bd43ac3",
+      "slug": "reference-count",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "58244531c4db2832f13e6f94d717794deb1595ae2062a620d112e92667cca65d",
+      "slug": "region-archive",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "a8b00b4a84228e97fc5555f9451286a56c9faa774d3f6b284c228da282c31f8d",
+      "slug": "reset-and-reuse",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "17e35032c131e34ca4c86cf73665a6d1c869f15ee7e69f570fbaef127785503b",
+      "slug": "resident-set-size",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "daad47015916c5c52e5ad1ccfd1d01d28c1f997b5d6ed4b561a4dd80c61deee6",
+      "slug": "root",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "5e381b40d9aa01d9e9e55f8db10838fbfd48f298915b430d8a3815d7841f4dd0",
+      "slug": "segment",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "402c2504f4c9b341a4d3b710793e6812b572a8dfb6f599a08050dc043f27f218",
+      "slug": "size-class",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "4bc66b354ecef683d6a6544576c451041acac09ed6a69ea0911cfd1598b048d9",
+      "slug": "smap",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "7ae8be6cb8d180d9e07c0d68f347b937777aa777c18d5d14be90286fa40f086f",
+      "slug": "smart-unfolding",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "cedfe07c427fd96d4e87b68e63b5a96f7467476aa62d7ef6823d2fcf1e0828c3",
+      "slug": "sourceinfo",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "29578a8f1be9ab4efe212dd79ae2ce5431d675651885d890c51ba9a9d941c5cb",
+      "slug": "sticky-band",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "4e4f6f30d2f6ae873ab30f82402d4b10cc408aec092ae763db79c728885b2302",
+      "slug": "subst",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "7e87d46ec1a3b6a681006db18f0e948b540639ccf6fe475cf8270a6fd3bdc4a9",
+      "slug": "sweep",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "44e032839352e27b7462971f06f5780b333df42d07cef410805517d0038fb1ca",
+      "slug": "syntax-category",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "a5d7e2cabef1645c1cb806591047a8d726c956cad40349a2c56ec85f8acdbb2b",
+      "slug": "syntax-node-kind",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "b0253905f32c3d344f25282ca5259706f49159ae107758b30558b13f6145e618",
+      "slug": "syntax-stack",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "deef2ceb02fd2b13f9966cd1d4f7f889f9a84d0ea0f8a262d7637e2cc6c8361c",
+      "slug": "syntax-tree",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "8d3e34b2326c868ec6d4e4cca72850e3f937b1e36c501ed2f276cdde804e9e7f",
+      "slug": "synthetic-metavariable",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "beb040792e21b4adaba487b070576402750418f12f78b2b705abbb1c517fd291",
+      "slug": "tabled-resolution",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "f512268075d196c3a7600617d36f3334aa7a0ae5a82ae795f8db5b92be0241df",
+      "slug": "tactic",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "084660aace6b1fee7eb911713ccdbea4b6a32a176693d4c9a83529b64c5ee9fd",
+      "slug": "tag",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "a1e0bf2cb2559be8d7a5ee7baa5e648e7c20be88db0499cada60008f8a2b8e67",
+      "slug": "task",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "e163086082cdbb6359f0ab9bacf4cff23ec6de2cff4e580014f9dc31755bfef4",
+      "slug": "thread-local-storage",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "65062536b25f38f515009606113aac87316fcc37d38ff2e74a7e08b778ce153c",
+      "slug": "thunk",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "38b9d7d4c89885931310263cf5a3607db80b58c0f96ea78b32122cdfcdc4c089",
+      "slug": "token-cache",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "c62cded96398c06d196f137da55786afa5eced22731f27c0643a54d65aa02582",
+      "slug": "token-table",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "26b1d6ae866a286cfba7751e8793f9f42a25d581cf41ec0b78496a524f1dcca8",
+      "slug": "trailing-parser",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "4f25415ae588e0b5a600829573fc469eb8bb22584a9dbec7cc5bc4c1ab5a630f",
+      "slug": "transparency-mode",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "3db6f61ba37efa6cc36eb52c51cc0ea870f42d70a5cc189471804821fd37b748",
+      "slug": "traverser",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "91fc0b3ef8d064f2fce57792db53bc8901f3b1269d997fccb0207ed8d99f70d6",
+      "slug": "trie",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "7acb06ef250ba87fc060d26657ba5b9b02f38f966596c6dd3d9b60578cda7bc6",
+      "slug": "type-class-resolution",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "6f7670ebc6d9acac1863177872911bda96d90704319978e5dc57e56e7625a7c4",
+      "slug": "unification",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "c366826f633d5ca1ab87b12d6b1783d5d56a0ef65c03d6f77a90b75a62d809b4",
+      "slug": "universe-level",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "59c3ce3fe774de8973cb906920bf037c88fbd4a9671751337c2a3eb8d8e97315",
+      "slug": "utf-16-position",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "76ff2b19f6889b5732c5c6af49cc0dcb9ec42202c23aefd17fa7ad47037c8508",
+      "slug": "weak-head-normal-form",
+      "source": "GLOSSARY.md"
+    },
+    {
+      "sha256": "900759beb9909fd06a329bb144ae89265fae2d6dda9bf1676230c2dc22ff6568",
+      "slug": "beta-reduction",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "edd33d5f160bdaf3ff05fc4eff044936254e8b41167ba8ed8f6ebe3d51e368c5",
+      "slug": "constant-order-table",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1ca32818f89532e890b5e22234b8d0f213e11dc5e1be1157c026a544e839f539",
+      "slug": "de-bruijn-criterion",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "36ab3b9f6cba0eb840e9e098b3681485cca240247f1ff683bba1d55fb22d5f3b",
+      "slug": "decline",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "5e7c9c89e1cce38c2677cc539196067ad07ff243ce0b0ecc1ea6355a1c07b17a",
+      "slug": "delta-reduction",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "ef277e111ebf69063765fe32c0b3e6e11b275050b687e51aa8dbd2ca7a6aaacf",
+      "slug": "deterministic-timeout",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "713e0273e393c13644757524b86268aeac34eeb009557535c28e824f645bc969",
+      "slug": "differential-mode",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "62d3f4e8649eabe10a6de40f1ea364c2530e725c6f3cc33022b08acfdd207682",
+      "slug": "eta",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "bd0ad47b2174830f2cc322fb11e25ced97fae2017d02481f369cbc3c1526e5ef",
+      "slug": "evaluation-environment",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "0919063b7901de03abfd8084e5152b464e9d1f065a1f5a857710b469160e5c29",
+      "slug": "evaluation-based-kernel",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "919d82a92069b38ff08ad23fb9d5780620b7c9ba3fa70ce38e7e247fe181dc8f",
+      "slug": "exact-kernel",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "9594a9da5bb69cd452f420c489dc2e9941a9f32777f3d738a94d0ae718a3c549",
+      "slug": "hash-consing",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "15a1800d6f11383a5ccb6381c4cf041630ff40b5da210c880aa2ad4d6bbac494",
+      "slug": "iota-reduction",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "87b31fff096338c401759479f139073d764566e19a35f857ebed8b3a77766fca",
+      "slug": "lazy-delta-reduction",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "09049a3bfd131fb9193bc041fa170b55c85cd083bb4a9633855176fe32d30343",
+      "slug": "lean-kernel-arena",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "2b86dc5ba7a122fbe20c180d6e7416e55bd6aa48f1509cbc0c4bffaf9b84f30e",
+      "slug": "lean4export",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "8284abb58ef60dc573498a330323e0373c33d4b689ef8ec51efb0528388297b2",
+      "slug": "linear-probing",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "33a89c25e60561c5aebd4b9876c1a2a6b57d75f6088714eaf6eaff52f3fe7741",
+      "slug": "loose-bound-variable-range",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "278705a92d73140152a940126d2b24c53b83042549f3a058601e665f4b4631ec",
+      "slug": "major-premise",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "4067018d78d4e2ac0a209571828abd6617b0cb23d8c6a03b2941bf76722bee36",
+      "slug": "namespace-order",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "c02d7b100fc56832e5827810224aa8a8dc20eb80a4835751fa52c184ebea9946",
+      "slug": "neutral-value",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "b93cfb91bf4dc934a6c850340d874e8a08624e1370cd56263858dbf6ed287915",
+      "slug": "normalization-by-evaluation",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "6beab67a3b4cd6c919086b8118e83ce11b0c62ea7fc7cf19b3beaccbd2b60f96",
+      "slug": "proof-term",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "5cca0e212af34cad6d2fcb95da8dbaaa60d3fcf4c83914fe79538ae5a072ff3a",
+      "slug": "quotient-package",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "866b85643f55e63bc7be2af2661401977705794e980464dd94c0f74078fa5d42",
+      "slug": "read-back",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "66fc3aab73ce33ec29dea447d7fca561bec5053068d266979eb7dd10f5660518",
+      "slug": "reference-checker",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "ce637fb158a249ee1715c34879b6f19e4f0e1a68f01179f510085569a37a6453",
+      "slug": "reducibilityhints",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "64e4a0bc6748e5badf996e9082a5f160489d9d0c9f58a4795f7682fa11e95efa",
+      "slug": "speculative-environment",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "3f5845763f1b048692315072799b7e995a9b681c4a1c0f80c1ac80200b08f28d",
+      "slug": "speculative-check",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "feb6f0f52a9859508a9ae4a5aecaf7749c5764848a346e27d65666c7db6477ac",
+      "slug": "structure-eta",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "75d55ac74899446e851dca428e36ab6e1239bf876b52a484781f843cadc32609",
+      "slug": "support-mask",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "43f5417306d14d9c5983cea2e2f1c4888512f9df926f5d78458b447df0310ebf",
+      "slug": "swar",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "303b86622a2454d91d27f4524794f8859486d17fe5e2362dd323d93baf7f2bbe",
+      "slug": "tick",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "0f35370de63d615efbaff0075703c6e7b8099f430cb2c5bc87c8f53efe44e9d9",
+      "slug": "unit-like-type",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "e2b77fd8d4de56b7d1da2806c7a95737550be4c1e449be87bcfbef7a268206d6",
+      "slug": "work-stealing",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "84ff8c53df5bb2f4153ff073b1d361b521186eee5e619cf5cf3618438e407114",
+      "slug": "zeta-reduction",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "6361f82f727cf31243e5ce8854e4d2e557785729bdec4dbf67d866f28be45049",
+      "slug": "a-normal-form",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "d794f95c885d0cc00f063819a581119434bf878d9ca0236a127d723de0d78487",
+      "slug": "ahead-of-time-library",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "0855d8184f9349afd3936f189356bc1444145d7e4ddee483e50654ac9b6d4a65",
+      "slug": "base-phase",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "c19a80ba9c17f1a60c585404b445b2977a8d4839c1f8e0b5a63b7fb8acef9f3f",
+      "slug": "~40~~5b~cpass~5d~",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1ede85c13913a08e215642c136ebfd31a4aa503a97eeddbd762adcfa4e4c91e7",
+      "slug": "~40~~5b~csimp~5d~",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "2d660837b136aafacb0a10db28d2ff277948385dbb9dfc803d5abbde7752a200",
+      "slug": "entry-slot",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "44d064d8feacadbebd77e90a7b2ee5a2b38538bc0f16088040a69af91edaa789",
+      "slug": "erased-value",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "ed9434270a17fc5ae9dbcc2d2af30afe41d710888d49ea7412ddf4b12decea50",
+      "slug": "impure-phase",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "f0d7b04c92f0c651da6562eab2faea6500008d1805327f64b764476c01eb41e3",
+      "slug": "ir",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "a4f08200606498fa6754486338a8b250ff4e4d6a75192b43cc88a5cf76660869",
+      "slug": "jit-compiler",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "48a46f14cef10b4f0d359348f7836c0e09798bccda8a8738dd7370d7ff647182",
+      "slug": "jit-batch",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "bbe8c28fa74e1cb7b49f909b1a8d4612e4304c8a3edb3db859197f38439f81cc",
+      "slug": "lazy-slot",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "bcda6907a44e25b7d2341717d2773b1617f67eceacf685c609807310207bf5fd",
+      "slug": "lcnf",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "749db86bd4b90bfe24904934aacfafdf96b52a87e58497f0f1c3e094900e67c1",
+      "slug": "module-initializer",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "23580ce3b2a3f15ff18847dbbd8d3014ca346cefcffcb70dca0f8bcea64ca410",
+      "slug": "mono-phase",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "be03aaf51f69732454ed27f675127fcab8b3f4d6e97d25d0648de159a99433b4",
+      "slug": "overlay-library",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "a19182770398d0295af69e72ec9f6992bb6a11f75d5e38f93dc86843aff0a2a1",
+      "slug": "precompilemodules",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "e7a9f0a62c1fad7708446609a4b2dd081aadd91266e8ad6c00efda729105c5ba",
+      "slug": "seal",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "30fdb5fca7a7084b600eb6771aa65dc21035630cc7907796c2272c8957e6fe5c",
+      "slug": "shim",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1f66dd71ea01f7eac080dcaa512f77690aa743704b35ff136edd41b1d9b51439",
+      "slug": "soname-stub",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "47197792b31bb622b79e2c006b989997578cac58d03587b95507b57cdebfc357",
+      "slug": "specialization",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "a9c5f5f5a854bf7993dede1c7b7c08332fb2b2331019de39ff6dbf7ff1677a71",
+      "slug": "stub-closure",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "cb4ccc9750355296150d9c9cfcb70e01ba1a706d733ba85ea1a900809c124682",
+      "slug": "undo-trail",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1910697b667cb719806b1a9b4b831569f28e3fe3895b32bc8a1930529fd431da",
+      "slug": "base-address",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "6820cf266f2ce8ed1254915637eaadb3f379fb3036ed76b3be76bf3b935247e0",
+      "slug": "cdn-channel",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "67c9ef9c6fd700e9d7de2a87fe64615116b2765a6969f02d7b76b10213e638eb",
+      "slug": "compactor",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1a66537e203338df4ac745bfaf6ebe7b6e065d5ee07dad6be316581ff5ac31d3",
+      "slug": "content-addressing",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "38cf8bde275b00ed07cbafa3773b26dc3f739def3e48e991c30bd66728046356",
+      "slug": "content-hash",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "714b068d795cb57ad0c7b8901615c8798e3fd211222595d19e5e787e92ed5ffe",
+      "slug": "asset-digest",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "e14862af22ed505f8d4d197d446cc7a81876089de0aedbb03bfd1f015caf9d3f",
+      "slug": "module-id",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "e8f00170a8968482c541ba91920d665abbb1b15a321f877166356a41aad0dc07",
+      "slug": "store-id",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "fd96fc99a2a3de0323dcf619626248d28acc033a183e2331088981fca2d2bb5b",
+      "slug": "data-policy",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "7a3fade50354ed87f0fba6a2e0d09c63cfc35dd9a1fb7b6a0875b4425d19dc1b",
+      "slug": "delta-store",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1ef1464ddfd8a27ec551dc07659d92e3faafd23369b3d026e2930b4df759a2ba",
+      "slug": "dependency-region",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "012786a40a0a98770e212bb04c9297aa89aff29514d1fd2b3ff22ddb0bc7e5ab",
+      "slug": "file-identity",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "62a18a6095aa280ced19ee98d3727ecf62c1a6719678b62dc0b7e1839f56f6bc",
+      "slug": "hydration",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "e2e155de7f990a29f63f3890400296743144629f6958dddca6699721327fef36",
+      "slug": "message-authentication-code",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "c041a541f2a9f03fd206a729f31599c265fed10759eaad97b2aefb1316adccd7",
+      "slug": "move-to-front-rank",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "0793caf87f301bb578949493edeebf901a32c868469c65f538d8cd119c95a161",
+      "slug": "proof-term-cache",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1e1185be3b0cebdafa51f4eeaf19c0d3bd95d5c86f8b88c875496f158c2ac705",
+      "slug": "range-coding",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1d449454a0d5e6559be593c11b807dbdeb1539c9e90bfbd257484ee61c5f0bf7",
+      "slug": "region-cache",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "5c6ab2020aee876097da5d56ecae0b30eed44c4a74c533f291cf5039b4b6cb07",
+      "slug": "relocation",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "2f24c731d22e410ac3c3292824ef40cd81b8f28fabdf9e7647cf7bf363a45b14",
+      "slug": "slean-file",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "4ac2dfc8bdb17db1c666b7ed57cb5f5479230fb70997c69e735119a8dfcefe82",
+      "slug": "validation-record",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "5c334826fd03eeace1f577758cca510fdfc80d0b4c67a6163ce3064290d0881d",
+      "slug": "value-store",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "db273d6b543d660427fb8da54da2bbe668c3661e179c13e6fedf03f44b23f275",
+      "slug": "build-trace",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "1555d2b9b54bab830e083d93e09a5267079ebc3449b76d46145edf52998b2fd6",
+      "slug": "dephash",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "d3fa46c2888bb859210c4dbfbcf15f52724dd9ce3045d23fa863cf9a3d72e872",
+      "slug": "early-cutoff",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "d9f7b0e9a109678e5beed3322f98cc4eb7f922caaca997dc916073a36ea7cbaf",
+      "slug": "watchdog",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "0b3874af2afe69a1348c779165a7354eac5fc544b8cc65e763abf91132190cf3",
+      "slug": "file-worker",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "4ba6306235ab553308af5980570b37273692d9c95b0d3999437541d5bcab818e",
+      "slug": "command-snapshot",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "94d93d718c5dcb45da0e2e0f8fafae786473318da5520242c575093a6279d61d",
+      "slug": "verifying-trace",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "22cbad878bff5372c18dc74903e8932e1553a57d8579df0132367ff78d3eb8db",
+      "slug": "recording-frame",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "4c9acc1e0905bfe44166738301d39097baa57fce49a07dd58f7b8021f9bfb09b",
+      "slug": "keyed-read",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "26e078b9654dd723eb4bfd6b262a205dccc8eb88fff9b0e046da630bed35ebc3",
+      "slug": "extension-version",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "6a8098129f255cd6d5d628ce05d51101bd2a94379c44a49daabb7b8706ed714e",
+      "slug": "resident-daemon",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "edb50cc3c378d6c3de6459485350127af8211581428a7b00dd933e6c13efc440",
+      "slug": "import-set",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "2b9700c43a9dd429e81175d4ab5d8fa06787c98f4453f840d0016058f102b698",
+      "slug": "edit-fast-path",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "f6c44276d13062d365a77ba77bcf50c1df4408589dcd80b1be3bec9e33070f3b",
+      "slug": "proof-state",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "e6f5185d2ab9fa69df6502b09fe819801f6c2e0cd0cd663d01eda6fe2c5db09d",
+      "slug": "pickle",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "67af1ad994c3844b34c3b54fd7b89863c9581d7d54b7e41d0b30d8ba915c50b6",
+      "slug": "pipelining",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "136c7ab7f85406b176f91f06d815268a905bc3b49b89e1ad619026d177336ca8",
+      "slug": "snapshot-branching",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "33bf11cb14b3129fe1ee9a746409f16d63caf1615f52d9e30e8c2b5a6e20ca2c",
+      "slug": "critical-path",
+      "source": "GLOSSARY-B.md"
+    },
+    {
+      "sha256": "31649e7da57387b224f3c8c20c4f9a8080854211789df557b6e21b6f972de3c2",
+      "slug": "statements-first-scheduling",
+      "source": "GLOSSARY-B.md"
+    }
+  ]
+}

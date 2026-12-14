@@ -1,0 +1,5 @@
+253c339c815358c1db4a721142b329d302ea77e289e4145de9d42c291cfb28c4  chapters/01-objects/index.md
+7c5c7dffac2e916fae183ec2f215854aea6de99510b2b85f24354ebbcd35aa8b  chapters/01-objects/01-rustalloc.md
+4a59993e01bd09771a5e6095f5796383249e96a0a5af4297d1eaf46de85b7880  chapters/01-objects/02-freeze-shared.md
+f6dacad70aa0654eb1a47f4827d412030ba7303982aa519c45990140e3ba230d  chapters/01-objects/03-rc-exclusivity-bugs.md
+8405772a6d6588690de0fc6485e391e80ae1ab496ed435063d5d16d8604e655c  chapters/01-objects/04-aba-ptrmap.md

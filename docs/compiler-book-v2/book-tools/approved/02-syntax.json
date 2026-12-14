@@ -1,0 +1,38 @@
+{
+  "chapter": 2,
+  "engineering_endings": "PASS",
+  "id": "02-syntax",
+  "link_receipt_sha256": "273a6ea24158458f600fa5eccd07d72fa39f98679f9e6f455846940e5233e4bd",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "8648c2b3138340fd0adc0756828547da77c7958d655d63dc9e718e533cfafc8b",
+      "slug": "index"
+    },
+    {
+      "sha256": "1c9451520af4db65dc64d831238ec4dc08b2b51d32c1a6a50b948dfe3e951765",
+      "slug": "01-parser-state-updates"
+    },
+    {
+      "sha256": "f33f66e9d18c7c68ee7b0a716a65a17ae981f08e9c4480d198a21402ffcb8788",
+      "slug": "02-source-positions"
+    },
+    {
+      "sha256": "e93a2388afa4f4e062e129cbc6af902caf8b9e4713eed3396deac069a764ab69",
+      "slug": "03-pretty-printer-combinators"
+    },
+    {
+      "sha256": "f7da2031afe4d075086d4b2adc09dd7731b910a0071f8e301ab1a53a1ec2169c",
+      "slug": "04-unused-variables-linter"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/02-syntax-recovery-PASS-8648c2b3.md",
+  "review_sha256": "06d47f564ea84f54a10bc15701b91b9733b8823c8682777795b3838d02259651",
+  "source_dir": "02-syntax",
+  "source_revision": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "sources_receipt": "review/02-syntax-recovered-links-8648c2b3.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

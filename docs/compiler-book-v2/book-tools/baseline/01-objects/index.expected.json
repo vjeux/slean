@@ -1,0 +1,2657 @@
+{
+  "version": 1,
+  "source": "chapters/01-objects/index.md",
+  "source_sha256": "253c339c815358c1db4a721142b329d302ea77e289e4145de9d42c291cfb28c4",
+  "block_selector": "h1,h2,h3,p,pre,th,td,li,figcaption",
+  "table_widths_by_row": [
+    [
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  ],
+  "blocks": [
+    {
+      "source_lines": [
+        1,
+        1
+      ],
+      "path": "h1",
+      "text": "Chapter 1 — Objects in memory"
+    },
+    {
+      "source_lines": [
+        3,
+        3
+      ],
+      "path": "p",
+      "text": "Representation, reference counting and allocation",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Representation, reference counting and allocation"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        5,
+        5
+      ],
+      "path": "h2",
+      "text": "A list in memory"
+    },
+    {
+      "source_lines": [
+        7,
+        9
+      ],
+      "path": "pre",
+      "text": "def twoFrom (n : Nat) : List Nat := [n, n + 1]\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        11,
+        11
+      ],
+      "path": "p",
+      "text": "Nat is Lean's type of natural numbers, List Nat is the type of lists of them, and := introduces the definition's body. Called at run time with the argument 1, twoFrom returns the list [1, 2]. This chapter follows that list into memory. Everything below describes a 64-bit build of Lean v4.36.0 on a little-endian machine, with the object layout that Lean's C header lean.h defines.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Nat"
+        },
+        {
+          "tag": "code",
+          "text": "List Nat"
+        },
+        {
+          "tag": "code",
+          "text": ":="
+        },
+        {
+          "tag": "code",
+          "text": "1"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        },
+        {
+          "tag": "code",
+          "text": "[1, 2]"
+        },
+        {
+          "tag": "code",
+          "text": "lean.h"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        13,
+        13
+      ],
+      "path": "p",
+      "text": "Before Lean emits C, it compiles twoFrom to a lower-level form, which stock Lean v4.36.0 prints with set_option trace.Compiler.saveImpure true:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        },
+        {
+          "tag": "code",
+          "text": "set_option trace.Compiler.saveImpure true"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        15,
+        23
+      ],
+      "path": "pre",
+      "text": "def twoFrom n : tobj :=\n  let _x.1 := 1;\n  let _x.2 := Nat.add n _x.1;\n  let _x.3 := ctor_0[List.nil];\n  let _x.4 := ctor_1[List.cons] _x.2 _x.3;\n  let _x.5 := ctor_1[List.cons] n _x.4;\n  return _x.5\n"
+    },
+    {
+      "source_lines": [
+        25,
+        25
+      ],
+      "path": "p",
+      "text": "Each ctor_1[List.cons] line builds one list cell: constructor number 1 of List, which holds a head and a tail. The empty list, ctor_0[List.nil], needs no memory at all, for a reason the next section gives. The function therefore makes two cells and returns one machine word holding the address of the first. That word is a handle: the list's contents live in the cells it points to. Byte by byte, the two cells look like this (18 is hexadecimal for 24):",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ctor_1[List.cons]"
+        },
+        {
+          "tag": "code",
+          "text": "List"
+        },
+        {
+          "tag": "code",
+          "text": "ctor_0[List.nil]"
+        },
+        {
+          "tag": "em",
+          "text": "handle"
+        },
+        {
+          "tag": "code",
+          "text": "18"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        27,
+        36
+      ],
+      "path": "pre",
+      "text": "cell A (the returned word holds its address)\n  +0   01 00 00 00  18 00  02  01      m_rc = 1, m_cs_sz = 24, m_other = 2, m_tag = 1 (cons)\n  +8   0x0000000000000003              head: the number 1\n  +16  address of cell B               tail\ncell B\n  +0   01 00 00 00  18 00  02  01      the same header\n  +8   0x0000000000000005              head: the number 2\n  +16  0x0000000000000001              tail: List.nil\n"
+    },
+    {
+      "source_lines": [
+        38,
+        38
+      ],
+      "path": "p",
+      "text": "The first word of each cell is a header, which tells the runtime what kind of object it is reading, and the two words after it are the cell's fields, the constructor's arguments. Two things need explaining: why the number 1 is stored as 3, and who is responsible for cell B.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "header"
+        },
+        {
+          "tag": "em",
+          "text": "fields"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        40,
+        40
+      ],
+      "path": "h2",
+      "text": "Words that are not addresses"
+    },
+    {
+      "source_lines": [
+        42,
+        42
+      ],
+      "path": "p",
+      "text": "Every object field of a Lean object is one 64-bit word, and the runtime tells two kinds of such word apart by the lowest bit. (Raw scalar fields, such as an unboxed UInt8, are stored as plain bytes after the object fields and carry no tag bit.)",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "object field"
+        },
+        {
+          "tag": "code",
+          "text": "UInt8"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        44,
+        49
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h\nstatic inline uint8_t lean_is_scalar(lean_object * o) { return ((size_t)(o) & 1) == 1; }\nstatic inline lean_object * lean_box(size_t n) { return (lean_object*)(((size_t)(n) << 1) | 1); }\nstatic inline size_t lean_unbox(lean_object * o) { return (size_t)(o) >> 1; }\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        51,
+        51
+      ],
+      "path": "p",
+      "text": "The runtime places every heap object at an address that is a multiple of 8 (the object is aligned to 8 bytes), so an address always ends in a 0 bit. A word that ends in 1 is an immediate, also called a boxed scalar: a small value shifted left by one bit, with the low bit set. lean_box(1) is 0x3 and lean_box(2) is 0x5, the heads of the two cells. Constructors without fields are immediates too. List.nil is constructor number 0 of List, so the empty list is lean_box(0), the word 0x1, and building it allocates nothing.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "aligned"
+        },
+        {
+          "tag": "em",
+          "text": "immediate"
+        },
+        {
+          "tag": "code",
+          "text": "lean_box(1)"
+        },
+        {
+          "tag": "code",
+          "text": "0x3"
+        },
+        {
+          "tag": "code",
+          "text": "lean_box(2)"
+        },
+        {
+          "tag": "code",
+          "text": "0x5"
+        },
+        {
+          "tag": "code",
+          "text": "List.nil"
+        },
+        {
+          "tag": "code",
+          "text": "List"
+        },
+        {
+          "tag": "code",
+          "text": "lean_box(0)"
+        },
+        {
+          "tag": "code",
+          "text": "0x1"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        53,
+        53
+      ],
+      "path": "p",
+      "text": "Natural numbers up to 2⁶³ − 1 (the constant LEAN_MAX_SMALL_NAT) are immediates. A larger one is a heap object of kind MPZ, which holds a big natural number or integer. So twoFrom allocates exactly two cells for most arguments, but when n is 2⁶³ − 1, the sum n + 1 does not fit in a word, and Nat.add allocates a third object for it.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "LEAN_MAX_SMALL_NAT"
+        },
+        {
+          "tag": "code",
+          "text": "MPZ"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        },
+        {
+          "tag": "code",
+          "text": "n"
+        },
+        {
+          "tag": "code",
+          "text": "n + 1"
+        },
+        {
+          "tag": "code",
+          "text": "Nat.add"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        55,
+        55
+      ],
+      "path": "h2",
+      "text": "The header"
+    },
+    {
+      "source_lines": [
+        57,
+        57
+      ],
+      "path": "p",
+      "text": "Every heap object starts with the same header:"
+    },
+    {
+      "source_lines": [
+        59,
+        67
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h\ntypedef struct {\n    int      m_rc;\n    unsigned m_cs_sz:16;\n    unsigned m_other:8;\n    unsigned m_tag:8;\n} lean_object;\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        69,
+        69
+      ],
+      "path": "p",
+      "text": "The four fields occupy the header's eight bytes in this order:"
+    },
+    {
+      "source_lines": [
+        71,
+        71
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Bytes"
+    },
+    {
+      "source_lines": [
+        71,
+        71
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Field"
+    },
+    {
+      "source_lines": [
+        71,
+        71
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Contents"
+    },
+    {
+      "source_lines": [
+        73,
+        73
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "0–3"
+    },
+    {
+      "source_lines": [
+        73,
+        73
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "m_rc",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "m_rc"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        73,
+        73
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the reference count, a signed 32-bit integer"
+    },
+    {
+      "source_lines": [
+        74,
+        74
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "4–5"
+    },
+    {
+      "source_lines": [
+        74,
+        74
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "m_cs_sz",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "m_cs_sz"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        74,
+        74
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "for a small heap object, its requested size rounded up to a multiple of 8; for an object in a compacted region, its size (1 for arrays and strings); on other objects its value depends on how they were allocated"
+    },
+    {
+      "source_lines": [
+        75,
+        75
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "6"
+    },
+    {
+      "source_lines": [
+        75,
+        75
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "m_other",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "m_other"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        75,
+        75
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "for a constructor, its number of object fields; for a scalar array, its element size (with the top bit masked off)"
+    },
+    {
+      "source_lines": [
+        76,
+        76
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "7"
+    },
+    {
+      "source_lines": [
+        76,
+        76
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "m_tag",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "m_tag"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        76,
+        76
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "for a constructor, its index; otherwise the kind of runtime object"
+    },
+    {
+      "source_lines": [
+        78,
+        78
+      ],
+      "path": "p",
+      "text": "A constructor object stores its object fields right after the header, each one a word that holds either an address or an immediate, followed by any raw scalar fields, such as an unboxed UInt64. lean_alloc_ctor(tag, num_objs, scalar_sz) asks for 8 + 8·num_objs + scalar_sz bytes, rounded up to a multiple of 8, and writes a header with the count 1, the tag and the number of object fields. Because m_other is a single byte, one constructor object holds at most 255 object fields, and its scalar area is limited to 1,023 bytes.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "object fields"
+        },
+        {
+          "tag": "code",
+          "text": "UInt64"
+        },
+        {
+          "tag": "code",
+          "text": "lean_alloc_ctor(tag, num_objs, scalar_sz)"
+        },
+        {
+          "tag": "code",
+          "text": "8 + 8·num_objs + scalar_sz"
+        },
+        {
+          "tag": "code",
+          "text": "m_other"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        80,
+        80
+      ],
+      "path": "p",
+      "text": "Tags 0 through 243 (LeanMaxCtorTag) are constructor indices; the list cells above have tag 1. The remaining tags name the runtime's built-in kinds:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "LeanMaxCtorTag"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        82,
+        82
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Tag"
+    },
+    {
+      "source_lines": [
+        82,
+        82
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Kind"
+    },
+    {
+      "source_lines": [
+        82,
+        82
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Tag"
+    },
+    {
+      "source_lines": [
+        82,
+        82
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Kind"
+    },
+    {
+      "source_lines": [
+        84,
+        84
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "244"
+    },
+    {
+      "source_lines": [
+        84,
+        84
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Promise",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Promise"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        84,
+        84
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "250"
+    },
+    {
+      "source_lines": [
+        84,
+        84
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "MPZ (a big natural number or integer)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "MPZ"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        85,
+        85
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "245"
+    },
+    {
+      "source_lines": [
+        85,
+        85
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Closure",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Closure"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        85,
+        85
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "251"
+    },
+    {
+      "source_lines": [
+        85,
+        85
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Thunk",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Thunk"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        86,
+        86
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "246"
+    },
+    {
+      "source_lines": [
+        86,
+        86
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Array",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Array"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        86,
+        86
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "252"
+    },
+    {
+      "source_lines": [
+        86,
+        86
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Task",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Task"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        87,
+        87
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "247"
+    },
+    {
+      "source_lines": [
+        87,
+        87
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "StructArray",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "StructArray"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        87,
+        87
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "253"
+    },
+    {
+      "source_lines": [
+        87,
+        87
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "Ref (a mutable cell)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Ref"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        88,
+        88
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "248"
+    },
+    {
+      "source_lines": [
+        88,
+        88
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "ScalarArray",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ScalarArray"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        88,
+        88
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "254"
+    },
+    {
+      "source_lines": [
+        88,
+        88
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "External (a value managed by foreign code)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "External"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        89,
+        89
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "249"
+    },
+    {
+      "source_lines": [
+        89,
+        89
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "String",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "String"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        89,
+        89
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "255"
+    },
+    {
+      "source_lines": [
+        89,
+        89
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "reserved"
+    },
+    {
+      "source_lines": [
+        91,
+        91
+      ],
+      "path": "p",
+      "text": "A closure is a function value: the address of the function's code plus the arguments already supplied to it. A thunk is a computation that runs at most once, when its value is first needed. Arrays, strings and closures each have their own layout after the header; an array, for example, stores its size and its capacity, then its element words. A closure stores the code address, the number of arguments the code expects and the number already fixed, then those arguments:",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "closure"
+        },
+        {
+          "tag": "em",
+          "text": "thunk"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        93,
+        102
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h\ntypedef struct {\n    lean_object   m_header;\n    void *        m_fun;\n    uint16_t      m_arity;     /* Number of arguments expected by m_fun. */\n    uint16_t      m_num_fixed; /* Number of arguments that have been already fixed. */\n    lean_object * m_objs[];\n} lean_closure_object;\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        104,
+        104
+      ],
+      "path": "p",
+      "text": "The same rules lay out the rest of this book's data. Lean's expressions are values of the inductive type Expr, and an application f a, \"apply the function f to the argument a\", is the constructor Expr.app f a. Its object has two object fields and one scalar field, a cached 64-bit summary of the expression that includes a hash, so it takes 8 + 16 + 8 = 32 bytes. (slean's kernel stores expressions in a different, 24-byte form, which Chapter 6 describes.)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Expr"
+        },
+        {
+          "tag": "code",
+          "text": "f a"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        },
+        {
+          "tag": "code",
+          "text": "a"
+        },
+        {
+          "tag": "code",
+          "text": "Expr.app f a"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        106,
+        106
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.1 — A value, word by word (interactive)",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.1 — A value, word by word"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        112,
+        112
+      ],
+      "path": "figure/p",
+      "text": "Caption: [] uses no heap object. With the argument 2⁶³ − 2, both heads are immediates; with 2⁶³ − 1, the second head overflows the immediate range and a third object appears, an MPZ record whose digits live in a block of their own, and whose allocation is counted like the cells'.",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        },
+        {
+          "tag": "code",
+          "text": "[]"
+        },
+        {
+          "tag": "code",
+          "text": "MPZ"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        113,
+        113
+      ],
+      "path": "figure/p",
+      "text": "By hand: twoFrom 1 occupies 2 × 24 = 48 bytes of cells, and its heads are the words 2·1 + 1 = 3 and 2·2 + 1 = 5.",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom 1"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        108,
+        108
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: a boxed value, the kind an object field holds or a lean_object * carries, is one word: either an immediate or the address of a header followed by fields. Unboxed scalars, such as a UInt64 passed directly, are outside this picture.",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        },
+        {
+          "tag": "code",
+          "text": "lean_object *"
+        },
+        {
+          "tag": "code",
+          "text": "UInt64"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        109,
+        109
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: the result of a run-time call twoFrom 1, in the 64-bit layout above: the returned word, and two 24-byte cells drawn as rows of three words, with the header split into its four fields. The payload words read 0x3, the address of cell B, 0x5 and 0x1.",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom 1"
+        },
+        {
+          "tag": "code",
+          "text": "0x3"
+        },
+        {
+          "tag": "code",
+          "text": "0x5"
+        },
+        {
+          "tag": "code",
+          "text": "0x1"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        110,
+        110
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: a selector switches between twoFrom 1, [] and (3, \"hi\") : Nat × String (a pair cell whose fields are the immediate 0x7 and the address of a string object). A number field sets the argument of twoFrom. Each word can be selected with the keyboard or the pointer to name the field it belongs to.",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom 1"
+        },
+        {
+          "tag": "code",
+          "text": "[]"
+        },
+        {
+          "tag": "code",
+          "text": "(3, \"hi\") : Nat × String"
+        },
+        {
+          "tag": "code",
+          "text": "0x7"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        111,
+        111
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: each word in hexadecimal; the number of heap objects the value uses; the shallow size of each object, as lean_object_byte_size reports it, not counting what its fields point to.",
+      "figure": "1.1",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        },
+        {
+          "tag": "code",
+          "text": "lean_object_byte_size"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        115,
+        115
+      ],
+      "path": "h2",
+      "text": "Owners"
+    },
+    {
+      "source_lines": [
+        117,
+        117
+      ],
+      "path": "p",
+      "text": "Cell A's tail field holds the address of cell B. That field owns cell B: it is responsible for releasing B eventually, when A itself goes away. A local variable can own an object too, and the word twoFrom returns is owned by whoever called it. Three kinds of reference meet in one picture (illustrative):",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "owns"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        119,
+        129
+      ],
+      "path": "pre",
+      "text": "xs  (a root: the caller's local variable)\n │ owns\n ▼\ncell A [ header | 0x3 | ● ]                        0x3, 0x5, 0x1: immediates, owned by nobody\n                        │ owns (a heap edge)\n                        ▼\n                 cell B [ header | 0x5 | 0x1 ]\n\nsum (xs : @& List Nat)  ┄┄ borrows ┄┄▶  cell A      reads it while it runs; no count change\n"
+    },
+    {
+      "source_lines": [
+        131,
+        131
+      ],
+      "path": "p",
+      "text": "The variable xs is a root: a reference held outside the heap. The tail field of A is a heap edge. The last line is a borrow, written @& in Lean: a function that only reads its argument and leaves the caller's ownership as it was.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "xs"
+        },
+        {
+          "tag": "em",
+          "text": "root"
+        },
+        {
+          "tag": "em",
+          "text": "heap edge"
+        },
+        {
+          "tag": "em",
+          "text": "borrow"
+        },
+        {
+          "tag": "code",
+          "text": "@&"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        133,
+        133
+      ],
+      "path": "p",
+      "text": "An object can have several owners. Suppose the caller binds the result to xs and then writes:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "xs"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        135,
+        137
+      ],
+      "path": "pre",
+      "text": "let ys := 0 :: xs\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        139,
+        139
+      ],
+      "path": "p",
+      "text": "The new cell for ys stores the address of cell A in its tail field, so that field now owns A. If the program uses xs again later, the variable xs also still owns A, and A has two owners; if this line is the last use of xs, the compiler hands the variable's ownership to the new cell. Lean values never change once built, so sharing them is safe; the only question is when the last owner lets go.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ys"
+        },
+        {
+          "tag": "code",
+          "text": "xs"
+        },
+        {
+          "tag": "code",
+          "text": "xs"
+        },
+        {
+          "tag": "code",
+          "text": "xs"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        141,
+        141
+      ],
+      "path": "h2",
+      "text": "Strategies for reclaiming memory"
+    },
+    {
+      "source_lines": [
+        143,
+        143
+      ],
+      "path": "p",
+      "text": "A runtime has to free each object after its last owner releases it. Three families of techniques do this."
+    },
+    {
+      "source_lines": [
+        145,
+        145
+      ],
+      "path": "p",
+      "text": "Tracing garbage collection is the most common choice for functional languages; OCaml (on which Rocq is built) and GHC use generational tracing collectors. From time to time the collector finds everything reachable from the program's roots (registers, stacks and globals) and reclaims the rest, so copying or dropping a pointer costs little when it happens. Finding the roots is hard when the compiler emits C, unless the collector scans conservatively. And tracing does not tell a running program whether a value has other references, so in-place updates of immutable values need another source of that fact, such as uniqueness types in Clean or the ST monad in Haskell.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Tracing garbage collection"
+        },
+        {
+          "tag": "code",
+          "text": "ST"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        147,
+        147
+      ],
+      "path": "p",
+      "text": "Reference counting is used by CPython, Swift, Koka and Lean. Each object counts its owners, and the release that brings the count to zero frees the object at once. The count also answers the question tracing cannot: a count of 1 means the holder is the only owner, so an update can write into the object, because nobody can observe the old version. The costs are an update for every copy and drop of an owning pointer, atomic instructions for counts that several threads update, and cycles that counting alone never frees (CPython adds a cycle collector). Ordinary Lean values cannot form cycles, because each is built from parts that already exist. A cycle needs a mutable cell such as an IO.Ref, or an external object, and Lean does not reclaim it.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Reference counting"
+        },
+        {
+          "tag": "code",
+          "text": "IO.Ref"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        149,
+        149
+      ],
+      "path": "p",
+      "text": "Arenas, also called regions, place a group of objects in one block of memory and release the block as a whole; MLKit infers regions automatically. Freeing costs nothing per object, but no object can be freed before its arena. Lean uses this idea for imported modules (Chapter 8). The .olean file of a module is a compacted region. When it can be mapped at its preferred address it is used in place; otherwise the reader loads and relocates it. Either way its objects carry the count 0, which marks them persistent: reference counting never frees them one by one, and they go away only with their whole region. (Hash-consing, which makes equal terms share one object, is a representation choice rather than a way of reclaiming memory; Chapter 6 covers it.)",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Arenas"
+        },
+        {
+          "tag": "code",
+          "text": ".olean"
+        },
+        {
+          "tag": "em",
+          "text": "compacted region"
+        },
+        {
+          "tag": "em",
+          "text": "persistent"
+        },
+        {
+          "tag": "em",
+          "text": "Hash-consing"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        151,
+        151
+      ],
+      "path": "p",
+      "text": "Lean combines the last two approaches. Imported libraries are persistent regions, and everything a running program builds is reference counted. The compiler inserts the increments and decrements itself, following Counting Immutable Beans (Ullrich and de Moura, 2019).",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Counting Immutable Beans"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        153,
+        153
+      ],
+      "path": "h2",
+      "text": "Counting references"
+    },
+    {
+      "source_lines": [
+        155,
+        155
+      ],
+      "path": "p",
+      "text": "The 32-bit m_rc field says how many owners an object has and whether more than one thread can see it:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "m_rc"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        157,
+        157
+      ],
+      "path": "table/thead/tr/th",
+      "text": "m_rc",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "m_rc"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        157,
+        157
+      ],
+      "path": "table/thead/tr/th",
+      "text": "State"
+    },
+    {
+      "source_lines": [
+        159,
+        159
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "greater than 0"
+    },
+    {
+      "source_lines": [
+        159,
+        159
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "single-threaded: the number of owners, updated with plain loads and stores",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "single-threaded"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        160,
+        160
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "0"
+    },
+    {
+      "source_lines": [
+        160,
+        160
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "persistent: never counted, never freed one by one (a region's objects go away only with the region)",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "persistent"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        161,
+        161
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "from −1 down to just above LEAN_RC_STICKY_DROP",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "LEAN_RC_STICKY_DROP"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        161,
+        161
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "multi-threaded: −n means n owners, updated with atomic instructions",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "multi-threaded"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        162,
+        162
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "from LEAN_RC_STICKY_DROP down to INT_MIN",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "LEAN_RC_STICKY_DROP"
+        },
+        {
+          "tag": "code",
+          "text": "INT_MIN"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        162,
+        162
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "sticky: frozen, never freed",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "sticky"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        164,
+        164
+      ],
+      "path": "p",
+      "text": "Here are the increment and decrement. The listing is abridged: the full increment also sends very large increments to a separate function, and C++ builds use std::atomic.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "std::atomic"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        166,
+        183
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h, abridged\nstatic inline void lean_inc_ref_n(lean_object * o, size_t n) {\n    if (LEAN_LIKELY(lean_is_st(o))) {\n        lean_internal_add_rc(o, n);\n    } else if (lean_is_unstuck_mt(o)) {\n        atomic_fetch_sub_explicit(lean_get_rc_mt_addr(o), n, memory_order_relaxed);\n    }\n}\n\nstatic inline void lean_dec_ref(lean_object * o) {\n    if (LEAN_LIKELY(lean_internal_get_rc(o) > 1)) {\n        lean_internal_sub_rc(o, 1);\n    } else if (lean_internal_get_rc(o) != 0) {\n        lean_dec_ref_cold(o);\n    }\n}\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        185,
+        185
+      ],
+      "path": "p",
+      "text": "An increment of a single-threaded count is a plain addition. A multi-threaded count grows more negative as owners are added, so its increment is an atomic subtraction. A decrement of a count above 1 is a plain subtraction, a decrement of a persistent object does nothing, and every other decrement goes to lean_dec_ref_cold. That function frees a single-threaded object whose count is 1. For a multi-threaded object it returns at once if the count is sticky, and otherwise adds 1 atomically; if the value before the addition was −1, this was the last owner, and the object is freed.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "lean_dec_ref_cold"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        187,
+        187
+      ],
+      "path": "p",
+      "text": "Freeing is a loop, not a recursion. lean_del_core releases each field of the dead object, and a field whose count reaches zero joins a worklist. The worklist needs no memory of its own. A dead object's count is no longer needed, so the runtime stores the address of the next dead object in the low 48 bits of the header and keeps bytes 6 and 7 (m_other and m_tag), which say how that object's fields are laid out. Releasing a list of a million cells uses no extra stack. (An external object's finalizer is foreign code, and it may do anything.)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "lean_del_core"
+        },
+        {
+          "tag": "code",
+          "text": "m_other"
+        },
+        {
+          "tag": "code",
+          "text": "m_tag"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        189,
+        189
+      ],
+      "path": "p",
+      "text": "A value that another thread will see must switch to atomic counting first. lean_mark_mt walks the value's graph and turns each single-threaded count c it reaches into −c; persistent and already multi-threaded objects are left as they are. A count that has overflowed, or one too large to negate into the multi-threaded range (1,610,612,736 or more), becomes sticky instead. The runtime calls it on the closure that Task.spawn hands to a worker thread, on the value a worker produces when it finishes a task, and on the value a thunk computes. Not every task's value is marked: Task.pure v holds v as it is, and mapping a synchronous function over a task that has already finished runs the function on the calling thread. Once marked, an object stays multi-threaded, with a consequence that is easy to miss:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "lean_mark_mt"
+        },
+        {
+          "tag": "code",
+          "text": "c"
+        },
+        {
+          "tag": "code",
+          "text": "−c"
+        },
+        {
+          "tag": "code",
+          "text": "Task.spawn"
+        },
+        {
+          "tag": "code",
+          "text": "Task.pure v"
+        },
+        {
+          "tag": "code",
+          "text": "v"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        191,
+        200
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h\nstatic inline bool lean_is_exclusive(lean_object * o) {\n    if (LEAN_LIKELY(lean_is_st(o))) {\n        return lean_internal_get_rc(o) == 1;\n    } else {\n        return false;\n    }\n}\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        202,
+        202
+      ],
+      "path": "p",
+      "text": "An object is exclusive only if its count is single-threaded and equal to 1. A multi-threaded object is never exclusive, even with a single owner left, so it is never updated in place again. An update copies it, and the copy is a fresh single-threaded object that can be exclusive. (This concerns the in-place updates of ordinary values. A mutable cell such as an IO.Ref is updated through its own synchronized operations.) The third deep dive of this chapter shows a build system losing seconds to this rule.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "exclusive"
+        },
+        {
+          "tag": "code",
+          "text": "IO.Ref"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "p",
+      "text": "The sticky band protects counts that would over- or underflow 32 bits. Lean v4.36 defines it with two thresholds:"
+    },
+    {
+      "source_lines": [
+        206,
+        210
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h\n#define LEAN_RC_STICKY      (INT_MIN + 0x10000000)\n#define LEAN_RC_STICKY_DROP (INT_MIN + 0x20000000)\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        212,
+        212
+      ],
+      "path": "p",
+      "text": "A decrement leaves any count at or below LEAN_RC_STICKY_DROP unchanged, so such an object is never freed. An increment stops changing a count at or below LEAN_RC_STICKY, but still subtracts from a count between the two thresholds. The band is wide because updates can be in flight: a thread that read a count just before it entered the band still applies its update afterwards, and the band's width keeps such late updates inside it. Lean uses the band for overflows; slean also moves counts into it on purpose, as the second deep dive explains.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "LEAN_RC_STICKY_DROP"
+        },
+        {
+          "tag": "code",
+          "text": "LEAN_RC_STICKY"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        214,
+        214
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.2 — One count, six states (interactive)",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.2 — One count, six states"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        220,
+        220
+      ],
+      "path": "figure/p",
+      "text": "Caption: After mark_mt, the count 1 becomes −1, and the object is no longer exclusive although it still has one owner. Releasing the last owner of a single-threaded or multi-threaded object frees it, and a freed object accepts no further operations. A persistent or frozen object is never freed.",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        },
+        {
+          "tag": "code",
+          "text": "mark_mt"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        221,
+        221
+      ],
+      "path": "figure/p",
+      "text": "By hand: from the fresh object, retain then mark_mt gives −2; the first release gives −1, and the second finds −1 and frees the object. From the second preset, freeze gives 0x90000000, applying the release in flight gives 0x90000001, sticky with increments still applying, and one retain brings it back to 0x90000000.",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        },
+        {
+          "tag": "code",
+          "text": "retain"
+        },
+        {
+          "tag": "code",
+          "text": "mark_mt"
+        },
+        {
+          "tag": "code",
+          "text": "release"
+        },
+        {
+          "tag": "code",
+          "text": "freeze"
+        },
+        {
+          "tag": "code",
+          "text": "0x90000000"
+        },
+        {
+          "tag": "code",
+          "text": "0x90000001"
+        },
+        {
+          "tag": "code",
+          "text": "retain"
+        },
+        {
+          "tag": "code",
+          "text": "0x90000000"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        216,
+        216
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: one 32-bit field records both the number of owners and how the object is shared, and each state reacts differently to the same operations.",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        217,
+        217
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: a preset selector with two starting points, drawn on a broken axis with zoomed segments around 1, around 0, around −1, and around the two sticky thresholds: fresh, a new constructor object with m_rc = 1; and shared, release in flight, a multi-threaded object with m_rc = −3 and a release from another thread that has already read the count and passed its check. The states are labeled single-threaded, persistent, multi-threaded, sticky (increments still apply), sticky (no updates) and freed.",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        },
+        {
+          "tag": "em",
+          "text": "fresh"
+        },
+        {
+          "tag": "code",
+          "text": "m_rc = 1"
+        },
+        {
+          "tag": "em",
+          "text": "shared, release in flight"
+        },
+        {
+          "tag": "code",
+          "text": "m_rc = −3"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        218,
+        218
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: retain, release, mark_mt (stock Lean), mark_persistent (used at initialization), freeze (slean only, described in the second deep dive) and, in the second preset, apply the release in flight. Each is enabled only in the states where it is a legal operation, and freeze on a single-threaded object does nothing. Reset restores the selected preset.",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "retain"
+        },
+        {
+          "tag": "code",
+          "text": "release"
+        },
+        {
+          "tag": "code",
+          "text": "mark_mt"
+        },
+        {
+          "tag": "code",
+          "text": "mark_persistent"
+        },
+        {
+          "tag": "code",
+          "text": "freeze"
+        },
+        {
+          "tag": "code",
+          "text": "apply the release in flight"
+        },
+        {
+          "tag": "code",
+          "text": "freeze"
+        },
+        {
+          "tag": "code",
+          "text": "Reset"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        219,
+        219
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: m_rc in decimal and hexadecimal; the state's name; whether lean_is_exclusive holds; the number of owners the model tracks.",
+      "figure": "1.2",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        },
+        {
+          "tag": "code",
+          "text": "m_rc"
+        },
+        {
+          "tag": "code",
+          "text": "lean_is_exclusive"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        223,
+        223
+      ],
+      "path": "h2",
+      "text": "Owning, borrowing and reusing"
+    },
+    {
+      "source_lines": [
+        225,
+        225
+      ],
+      "path": "p",
+      "text": "The compiler decides, for each parameter of each function, whether the function takes ownership of it. lean.h names the two conventions:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "lean.h"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        227,
+        231
+      ],
+      "path": "pre",
+      "text": "// src/include/lean/lean.h\ntypedef lean_object * lean_obj_arg;   /* Standard object argument. */\ntypedef lean_object * b_lean_obj_arg; /* Borrowed object argument. */\n",
+      "language": "c"
+    },
+    {
+      "source_lines": [
+        233,
+        233
+      ],
+      "path": "p",
+      "text": "A function that takes a standard (owned) argument receives one reference and must eventually release it, store it or pass it on. A function that takes a borrowed argument only looks at it while it runs, and the caller keeps its reference. Lean's compiler inserts the count updates these conventions require (Chapter 7) and infers which parameters can be borrowed. Code stored in a closure always takes owned arguments, because whoever applies a closure cannot know what its code borrows. For a function that borrows a parameter, the compiler therefore also emits a _boxed variant that takes every argument owned, calls the original and then releases the borrowed ones, and closures point at that variant.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "standard"
+        },
+        {
+          "tag": "em",
+          "text": "borrowed"
+        },
+        {
+          "tag": "code",
+          "text": "_boxed"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        235,
+        235
+      ],
+      "path": "p",
+      "text": "Ownership is what makes in-place updates possible. Here is the runtime's Array.push:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Array.push"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        237,
+        254
+      ],
+      "path": "pre",
+      "text": "// src/runtime/object.cpp, abridged\nextern \"C\" LEAN_EXPORT object * lean_array_push(obj_arg a, obj_arg v) {\n    object * r;\n    if (lean_is_exclusive(a)) {\n        if (lean_array_capacity(a) > lean_array_size(a))\n            r = a;\n        else\n            r = lean_copy_expand_array(a, true);\n    } else {\n        r = lean_copy_expand_array_nonlinear(a, lean_array_capacity(a) < 2*lean_array_size(a) + 1);\n    }\n    …\n    *it = v;\n    sz++;\n    return r;\n}\n",
+      "language": "cpp"
+    },
+    {
+      "source_lines": [
+        256,
+        256
+      ],
+      "path": "p",
+      "text": "There are three cases. If the caller is the only owner and the array has room, the new element goes into the next slot of the same array. If the array is exclusive but full, its words move into a new array with capacity 2·(capacity + 1), without touching any element's count, and the old block is freed. If the array is shared, the push copies the current elements into a new array, retaining each element that is an object (immediates have no count), and releases the caller's reference to the original. The copy's capacity becomes 2·(capacity + 1) whenever the old capacity is less than 2·size + 1, even if there was room: a shared array of size 2 and capacity 4 is copied into an array of capacity 10. The same line, a.push v, therefore costs constant amortized time on an exclusive array and time proportional to the array's size on a shared one.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "a.push v"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        258,
+        258
+      ],
+      "path": "p",
+      "text": "The compiler applies the same idea to constructors. Consider:"
+    },
+    {
+      "source_lines": [
+        260,
+        264
+      ],
+      "path": "pre",
+      "text": "def bump : List Nat → List Nat\n  | []      => []\n  | x :: xs => (x + 1) :: bump xs\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        266,
+        266
+      ],
+      "path": "p",
+      "text": "Each input cell is no longer needed once bump has read its head and tail, and the function then builds an output cell of exactly the same shape. Lean's ResetReuse and ExpandResetReuse passes pair the two. This is the cons case as stock Lean v4.36.0 prints it, abridged; a join point (jp) is a block of code that the function jumps to with goto:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "bump"
+        },
+        {
+          "tag": "code",
+          "text": "ResetReuse"
+        },
+        {
+          "tag": "code",
+          "text": "ExpandResetReuse"
+        },
+        {
+          "tag": "code",
+          "text": "cons"
+        },
+        {
+          "tag": "em",
+          "text": "join point"
+        },
+        {
+          "tag": "code",
+          "text": "jp"
+        },
+        {
+          "tag": "code",
+          "text": "goto"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        268,
+        293
+      ],
+      "path": "pre",
+      "text": "let head.2 := oproj[0] x.1;\nlet tail.3 := oproj[1] x.1;\njp resetjp.4 _x.5 isShared.6 : tobj :=\n  let _x.8 := Nat.add head.2 _x.7;        -- _x.7 is 1\n  dec head.2;\n  let _x.9 := bump tail.3;\n  …\n  cases isShared.6 : tobj\n  | Bool.false =>\n    oset _x.5 [1] := _x.9;\n    oset _x.5 [0] := _x.8;\n    goto reusejp.10 _x.5\n  | Bool.true =>\n    let reuseFailAlloc.12 := ctor_1[List.cons] _x.8 _x.9;\n    goto reusejp.10 reuseFailAlloc.12;\nlet isSharedCheck.13 := isShared x.1;\ncases isSharedCheck.13 : tobj\n| Bool.false =>\n  goto resetjp.4 x.1 isSharedCheck.13\n| Bool.true =>\n  inc tail.3;\n  inc head.2;\n  dec x.1;\n  goto resetjp.4 ◾ isSharedCheck.13\n"
+    },
+    {
+      "source_lines": [
+        295,
+        295
+      ],
+      "path": "p",
+      "text": "The function first checks whether the input cell x.1 is shared. If it is not (Bool.false), the cell itself becomes the token _x.5, and its head and tail need no increments, because the old cell still holds them. The code computes the new head, releases the old one, recurses on the tail, and on return writes both results into the old cell with oset. No cell is allocated, and nothing at all as long as each x + 1 stays an immediate; a head of 2⁶³ − 1 makes Nat.add allocate a counted MPZ object even on this branch. If the cell is shared (Bool.true), the code retains the head and the tail, releases its own reference to the cell, which another owner keeps alive, and on return allocates a fresh cell. On a list whose cells each have a single owner, bump therefore rewrites the list in place.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "x.1"
+        },
+        {
+          "tag": "code",
+          "text": "Bool.false"
+        },
+        {
+          "tag": "code",
+          "text": "_x.5"
+        },
+        {
+          "tag": "code",
+          "text": "oset"
+        },
+        {
+          "tag": "code",
+          "text": "x + 1"
+        },
+        {
+          "tag": "code",
+          "text": "Nat.add"
+        },
+        {
+          "tag": "code",
+          "text": "MPZ"
+        },
+        {
+          "tag": "code",
+          "text": "Bool.true"
+        },
+        {
+          "tag": "code",
+          "text": "bump"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        297,
+        297
+      ],
+      "path": "p",
+      "text": "One extra owner changes that. If something else holds the first cell, that cell takes the shared branch, which retains the tail before recursing. The second cell now has two owners, the first cell and the recursive call, so it takes the shared branch too, and so on down the list: every cell is copied. This cascade is a property of bump's code, not a general rule that sharing a root shares everything below it.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "bump"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        299,
+        299
+      ],
+      "path": "p",
+      "text": "Whether code like this runs in place depends on one dynamic fact, the count of one object at one moment, and nothing in the source shows it. For arrays, strings and scalar arrays Lean offers a diagnostic. Array.markLinear sets a mark in the array's header (the top bit of m_other), and when the environment variable LEAN_ABORT_ON_NONLINEAR is set, a later copy of a marked array because it was shared reports the copy and ends the process.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Array.markLinear"
+        },
+        {
+          "tag": "code",
+          "text": "m_other"
+        },
+        {
+          "tag": "code",
+          "text": "LEAN_ABORT_ON_NONLINEAR"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        301,
+        301
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.3 — The same function, unique and shared (interactive)",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.3 — The same function, unique and shared"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        307,
+        307
+      ],
+      "path": "figure/p",
+      "text": "Caption: With no extra owner, the call allocates no new cells. With an extra owner of the first cell, all three cells are copied: three new cells, three heartbeats. With an extra owner of the middle cell, the first cell is reused and the last two are copied.",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        308,
+        308
+      ],
+      "path": "figure/p",
+      "text": "By hand: with an extra owner of the first cell, the call allocates 3 × 24 = 72 bytes of new cells.",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        303,
+        303
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: reset and reuse rewrite a list in place when its cells have one owner each, and copy it when they do not.",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        304,
+        304
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: the list [1, 2, 3] built at run time as three fresh 24-byte cells, each with m_rc = 1 and no other owner, and a call of bump on it ready to run.",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        },
+        {
+          "tag": "code",
+          "text": "[1, 2, 3]"
+        },
+        {
+          "tag": "code",
+          "text": "m_rc = 1"
+        },
+        {
+          "tag": "code",
+          "text": "bump"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        305,
+        305
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: Step advances one event: checking a cell, descending into its tail, and, on the way back, writing into the old cell or allocating a new one. One toggle keeps a second owner of the first cell until the call returns; another keeps one of the middle cell instead. Reset rebuilds the fresh input.",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "Step"
+        },
+        {
+          "tag": "code",
+          "text": "Reset"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        306,
+        306
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: each cell's count and the branch it takes; new cons cells allocated by the call, not counting the input's; heartbeats charged by those allocations.",
+      "figure": "1.3",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        },
+        {
+          "tag": "code",
+          "text": "cons"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        310,
+        310
+      ],
+      "path": "h2",
+      "text": "Heartbeats"
+    },
+    {
+      "source_lines": [
+        312,
+        312
+      ],
+      "path": "p",
+      "text": "Every small allocation in Lean adds one to a counter that belongs to the allocating thread. The counter lives in thread-local storage (TLS), memory of which each thread has its own copy, and in stock Lean the increment sits inside the allocation entry point:",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "thread-local storage"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        314,
+        325
+      ],
+      "path": "pre",
+      "text": "// src/runtime/mimalloc.cpp, abridged\nextern \"C\" LEAN_EXPORT LEAN_ATTR_MALLOC lean_object * lean_alloc_small_object_core(unsigned sz) {\n    lean_runtime_tls * tls = &lean_g_tls;\n    tls->heartbeat++;\n    void * mem = mi_theap_malloc_small(tls->mi_theap_default, sz);\n    if (LEAN_UNLIKELY(mem == NULL)) lean_internal_panic_out_of_memory();\n    lean_object * o = (lean_object *)mem;\n    o->m_cs_sz = sz;\n    return o;\n}\n",
+      "language": "cpp"
+    },
+    {
+      "source_lines": [
+        327,
+        327
+      ],
+      "path": "p",
+      "text": "That counter is the heartbeat count. A call to twoFrom charges two heartbeats, one per cell, for most arguments, and three for 2⁶³ − 1, whose successor is a counted MPZ object. Small objects are those allocated through lean_alloc_small_object, which include every constructor. Arrays, strings and closures go through lean_alloc_object, which counts nothing, so an Array.push that grows its array charges no heartbeat for the new buffer. A few operations add heartbeats without allocating: comparing two expressions adds one for each pair of compound nodes it descends into (identical pointers, mismatched hashes, leaves and cache hits add nothing), and Lean code can adjust the counter with IO.addHeartbeats.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "heartbeat"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        },
+        {
+          "tag": "code",
+          "text": "MPZ"
+        },
+        {
+          "tag": "code",
+          "text": "lean_alloc_small_object"
+        },
+        {
+          "tag": "code",
+          "text": "lean_alloc_object"
+        },
+        {
+          "tag": "code",
+          "text": "Array.push"
+        },
+        {
+          "tag": "code",
+          "text": "IO.addHeartbeats"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        329,
+        329
+      ],
+      "path": "p",
+      "text": "The option maxHeartbeats limits how much work one command may do. Its default, 200,000, counts in thousands, so the budget is 200 million heartbeats. Lean does not stop at the exact heartbeat that crosses the line. At each check point (checkSystem) it compares the heartbeats charged since the command began with the limit, and raises an error if the difference is strictly greater; a limit of 0 means no limit. The count is therefore observable: a proof near the limit succeeds or fails depending on what it allocated. An implementation that wants Lean's results on such proofs must charge the same counts at the same check points. slean's compatibility specification defers that parity for now: allocations through Lean's allocator charge as they do in Lean, and Rust code that loops without allocating Lean objects must charge per step, so that a runaway computation still reaches its limit. Chapter 5 returns to the question.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "maxHeartbeats"
+        },
+        {
+          "tag": "code",
+          "text": "checkSystem"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        331,
+        331
+      ],
+      "path": "h2",
+      "text": "Allocators"
+    },
+    {
+      "source_lines": [
+        333,
+        333
+      ],
+      "path": "p",
+      "text": "Stock Lean v4.36.0 allocates with mimalloc: its config.h defines LEAN_MIMALLOC, and the bundled mimalloc.h reports version 3.4.5. The runtime compiles mimalloc into the same translation unit as its allocation entry point, so mimalloc's fast path for blocks up to MI_SMALL_SIZE_MAX, 1,024 bytes on these builds, is inlined into it. The heartbeat counter and mimalloc's heap pointer share one block of thread-local storage, so the fast path finds both with one address computation. A larger small object still charges a heartbeat and then calls mimalloc's general entry point.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "config.h"
+        },
+        {
+          "tag": "code",
+          "text": "LEAN_MIMALLOC"
+        },
+        {
+          "tag": "code",
+          "text": "mimalloc.h"
+        },
+        {
+          "tag": "code",
+          "text": "MI_SMALL_SIZE_MAX"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        335,
+        335
+      ],
+      "path": "p",
+      "text": "mimalloc's central idea, free-list sharding (Leijen, Zorn and de Moura, 2019), gives each page of memory, which holds blocks of a single size, several short free lists: one serves allocations, one collects the owner thread's frees, and one collects frees from other threads, so a free from another thread never contends with the owner's allocations. Allocators differ in the length of the fast path, the cost of frees from other threads, fragmentation, and how readily memory goes back to the operating system; the last two matter most to a process that runs for days.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "free-list sharding"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        337,
+        337
+      ],
+      "path": "p",
+      "text": "slean keeps lean.h's object layouts exactly, so the C code that Lean's compiler generates links against slean's runtime unchanged, and C and Rust code share one heap. Its allocator, in crates/slean-rt-core/src/alloc.rs, belongs to the same family as mimalloc:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "lean.h"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/alloc.rs"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        339,
+        350
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs\nconst SEG_SHIFT: usize = 22;\nconst SEG_SIZE: usize = 1 << SEG_SHIFT;\nconst PAGE_SHIFT: usize = 16;\nconst PAGE_SIZE: usize = 1 << PAGE_SHIFT;\nconst PAGES_PER_SEG: usize = SEG_SIZE / PAGE_SIZE;\n/// Largest size served from pages; larger allocations use the system allocator.\npub const MEDIUM_MAX: usize = 32 * 1024;\n/// Size classes: multiples of 8 up to 1024, then 8 classes per power of two up to `MEDIUM_MAX`.\nconst NBINS: usize = 128 + 8 * 5;\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        352,
+        352
+      ],
+      "path": "p",
+      "text": "Each thread owns a heap of 4 MiB segments, each segment is divided into 64 KiB pages, and each page serves one of 168 size classes up to 32 KiB. The heartbeat counter sits next to the heap pointer in one thread-local block, as in stock Lean. In binaries built with slean's runtime, the same allocator is also Rust's global allocator for allocations of at most 32 KiB with an alignment of at most 8 bytes, which it serves without counting heartbeats; the rest go to the C library. The first deep dive shows why that split matters to a process that runs for days.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "heap"
+        },
+        {
+          "tag": "em",
+          "text": "segments"
+        },
+        {
+          "tag": "em",
+          "text": "pages"
+        },
+        {
+          "tag": "em",
+          "text": "size classes"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        354,
+        354
+      ],
+      "path": "h2",
+      "text": "Holding objects from Rust"
+    },
+    {
+      "source_lines": [
+        356,
+        356
+      ],
+      "path": "p",
+      "text": "Much of slean is Rust code that works on Lean objects directly, and it expresses the ownership rules above in Rust's types. An Obj (in crates/lean-obj/src/obj.rs) is one owned reference: cloning it calls lean_inc, dropping it calls lean_dec, and it cannot be sent to another thread. Obj::make_mut returns None for an object that is not a constructor, and otherwise an exclusive view, after a shallow copy (which retains the fields) if the object is shared. A Shared<T> marks its value's graph multi-threaded when created, which makes it safe to send. A Persistent<T> holds only an immediate or a count-0 object. Reading a field first checks the object's shape, so a live object of the wrong type reads as wrong data or panics instead of being read out of bounds.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Obj"
+        },
+        {
+          "tag": "code",
+          "text": "crates/lean-obj/src/obj.rs"
+        },
+        {
+          "tag": "code",
+          "text": "lean_inc"
+        },
+        {
+          "tag": "code",
+          "text": "lean_dec"
+        },
+        {
+          "tag": "code",
+          "text": "Obj::make_mut"
+        },
+        {
+          "tag": "code",
+          "text": "None"
+        },
+        {
+          "tag": "code",
+          "text": "Shared<T>"
+        },
+        {
+          "tag": "code",
+          "text": "Persistent<T>"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        358,
+        358
+      ],
+      "path": "p",
+      "text": "unsafe code is allowed only in a small core: the object API, the allocator and object layouts, closure application, tasks, region mapping and JIT execution. Each unsafe block there states the invariant it relies on in a comment, and every other crate is compiled with #![forbid(unsafe_code)]. These rules make the common ownership mistakes compile errors or checked panics; they do not prove the core itself correct.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "unsafe"
+        },
+        {
+          "tag": "code",
+          "text": "unsafe"
+        },
+        {
+          "tag": "code",
+          "text": "#![forbid(unsafe_code)]"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        360,
+        360
+      ],
+      "path": "p",
+      "text": "For the bugs that remain, slean can be built in a debug mode (cargo xtask slean --memcheck) that lives in the allocator. A freed block is filled with 0xDB and given the count 0x0DB0DEAD and the tag 255, which no live object has, and it waits in a quarantine, 256 MiB by default, before it is reused. A count operation on a poisoned object aborts with a report, and a write to a quarantined block is reported when the block leaves the quarantine. Code emitted by the JIT and ahead-of-time compilers counts inline and is not covered.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "cargo xtask slean --memcheck"
+        },
+        {
+          "tag": "code",
+          "text": "0xDB"
+        },
+        {
+          "tag": "code",
+          "text": "0x0DB0DEAD"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        362,
+        362
+      ],
+      "path": "h2",
+      "text": "The deep dives in this chapter"
+    },
+    {
+      "source_lines": [
+        364,
+        364
+      ],
+      "path": "ol/li",
+      "text": "The allocator: segments, thread-local heaps and giving memory back follows one 24-byte block to its segment, and memory back to the system.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "The allocator: segments, thread-local heaps and giving memory back"
+        },
+        {
+          "tag": "a",
+          "text": "The allocator: segments, thread-local heaps and giving memory back",
+          "href": "01-rustalloc.html"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        365,
+        365
+      ],
+      "path": "ol/li",
+      "text": "Freezing shared declarations shows how threads that only read shared terms still write their counts, and how slean stops those writes safely.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Freezing shared declarations"
+        },
+        {
+          "tag": "a",
+          "text": "Freezing shared declarations",
+          "href": "02-freeze-shared.html"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        366,
+        366
+      ],
+      "path": "ol/li",
+      "text": "How rc = 2 turns linear code quadratic works through three real bugs in which one unintended owner made updates copy or kept memory alive.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "How rc = 2 turns linear code quadratic"
+        },
+        {
+          "tag": "a",
+          "text": "How rc = 2 turns linear code quadratic",
+          "href": "03-rc-exclusivity-bugs.html"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        367,
+        367
+      ],
+      "path": "ol/li",
+      "text": "When a freed address comes back explains why a table keyed by addresses must own its keys, using two proofs that failed when a freed address was reused.",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "When a freed address comes back"
+        },
+        {
+          "tag": "a",
+          "text": "When a freed address comes back",
+          "href": "04-aba-ptrmap.html"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        369,
+        369
+      ],
+      "path": "h2",
+      "text": "Sources"
+    },
+    {
+      "source_lines": [
+        371,
+        371
+      ],
+      "path": "ul/li",
+      "text": "Lean 4 v4.36.0: src/include/lean/lean.h (layouts, tags, counting, the sticky band); src/runtime/object.cpp (freeing, lean_mark_mt, lean_task_pure, lean_task_map_core, lean_array_push, lean_alloc_object); src/runtime/mimalloc.cpp (the allocation entry point); src/kernel/expr_eq_fn.cpp (heartbeats while comparing); src/Lean/CoreM.lean (maxHeartbeats, checkMaxHeartbeatsCore); src/Init/System/IO.lean (addHeartbeats); src/Lean/Compiler/LCNF/ResetReuse.lean, ExpandResetReuse.lean and ExplicitBoxing.lean. The compiler output for twoFrom and bump was printed by stock Lean v4.36.0 with set_option trace.Compiler.saveImpure true.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "src/include/lean/lean.h"
+        },
+        {
+          "tag": "code",
+          "text": "src/runtime/object.cpp"
+        },
+        {
+          "tag": "code",
+          "text": "lean_mark_mt"
+        },
+        {
+          "tag": "code",
+          "text": "lean_task_pure"
+        },
+        {
+          "tag": "code",
+          "text": "lean_task_map_core"
+        },
+        {
+          "tag": "code",
+          "text": "lean_array_push"
+        },
+        {
+          "tag": "code",
+          "text": "lean_alloc_object"
+        },
+        {
+          "tag": "code",
+          "text": "src/runtime/mimalloc.cpp"
+        },
+        {
+          "tag": "code",
+          "text": "src/kernel/expr_eq_fn.cpp"
+        },
+        {
+          "tag": "code",
+          "text": "src/Lean/CoreM.lean"
+        },
+        {
+          "tag": "code",
+          "text": "maxHeartbeats"
+        },
+        {
+          "tag": "code",
+          "text": "checkMaxHeartbeatsCore"
+        },
+        {
+          "tag": "code",
+          "text": "src/Init/System/IO.lean"
+        },
+        {
+          "tag": "code",
+          "text": "addHeartbeats"
+        },
+        {
+          "tag": "code",
+          "text": "src/Lean/Compiler/LCNF/ResetReuse.lean"
+        },
+        {
+          "tag": "code",
+          "text": "ExpandResetReuse.lean"
+        },
+        {
+          "tag": "code",
+          "text": "ExplicitBoxing.lean"
+        },
+        {
+          "tag": "code",
+          "text": "twoFrom"
+        },
+        {
+          "tag": "code",
+          "text": "bump"
+        },
+        {
+          "tag": "code",
+          "text": "set_option trace.Compiler.saveImpure true"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        372,
+        372
+      ],
+      "path": "ul/li",
+      "text": "slean: crates/slean-rt-core/src/alloc.rs, object.rs and memcheck.rs; crates/slean-rt/include/lean/lean.h; crates/lean-obj/src/obj.rs and threads.rs; crates/slean-cli/src/main.rs (the global allocator); the runtime specification specs/010-runtime/spec.md and the memory-safety specification specs/003-memory-safety/spec.md.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/alloc.rs"
+        },
+        {
+          "tag": "code",
+          "text": "object.rs"
+        },
+        {
+          "tag": "code",
+          "text": "memcheck.rs"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt/include/lean/lean.h"
+        },
+        {
+          "tag": "code",
+          "text": "crates/lean-obj/src/obj.rs"
+        },
+        {
+          "tag": "code",
+          "text": "threads.rs"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-cli/src/main.rs"
+        },
+        {
+          "tag": "code",
+          "text": "specs/010-runtime/spec.md"
+        },
+        {
+          "tag": "code",
+          "text": "specs/003-memory-safety/spec.md"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        373,
+        373
+      ],
+      "path": "ul/li",
+      "text": "Sebastian Ullrich and Leonardo de Moura, Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming, IFL 2019. Daan Leijen, Benjamin Zorn and Leonardo de Moura, Mimalloc: Free List Sharding in Action, APLAS 2019.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming"
+        },
+        {
+          "tag": "em",
+          "text": "Mimalloc: Free List Sharding in Action"
+        }
+      ]
+    }
+  ]
+}

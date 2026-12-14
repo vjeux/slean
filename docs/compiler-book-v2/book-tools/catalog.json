@@ -1,0 +1,12 @@
+[
+  {"chapter":0,"id":"00-introduction","topic":"Introduction to the Lean compiler"},
+  {"chapter":1,"id":"01-objects","topic":"Object representation and memory management"},
+  {"chapter":2,"id":"02-syntax","topic":"Parsing, macros and source locations"},
+  {"chapter":3,"id":"03-environment","topic":"Environments and module imports"},
+  {"chapter":4,"id":"04-elaboration","topic":"Elaboration and metavariables"},
+  {"chapter":5,"id":"05-search","topic":"Proof search and automation"},
+  {"chapter":6,"id":"06-kernel","topic":"Kernel checking and normalization"},
+  {"chapter":7,"id":"07-execution","topic":"Compilation and execution"},
+  {"chapter":8,"id":"08-storage","topic":"Module formats and storage"},
+  {"chapter":9,"id":"09-workbench","topic":"Builds, language servers and the REPL"}
+]

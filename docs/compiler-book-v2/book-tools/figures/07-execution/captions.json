@@ -1,0 +1,80 @@
+{
+  "7.1": {
+    "caption": "Fifty pass entries take a definition from elaborated terms to impure code.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The LCNF pass list of Lean v4.36.0"
+  },
+  "7.10": {
+    "caption": "The plugin sees the libraries and functions it was linked against, and slean's runtime stays the only one.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Loading a plugin on a binary without Lean's compiled code"
+  },
+  "7.11": {
+    "caption": "Without the user's key, no one can produce a seal that slean accepts.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "The seal check before a cached library is opened"
+  },
+  "7.12": {
+    "caption": "Sharing the closed term saves an allocation per call; the file is the same either way.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "One closed term against a fresh object per call"
+  },
+  "7.13": {
+    "caption": "At 1,000 bindings, the copies hold half a million set entries; the one set holds a thousand, beside a thousand undo marks.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Scope sets as copies and as an undo trail"
+  },
+  "7.2": {
+    "caption": "An exclusive list is reused cell by cell; a shared one is copied.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Reset and reuse in Demo.map._redArg"
+  },
+  "7.3": {
+    "caption": "Every crossing between the two worlds goes through boxed values.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Calls between interpreted and native code"
+  },
+  "7.4": {
+    "caption": "The first three tiers run slean's compilations of the same IR; a plugin runs machine code built elsewhere.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Four ways slean runs a compiled Lean function"
+  },
+  "7.5": {
+    "caption": "Every name in the body becomes an index fixed at decoding time.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Demo.map._redArg decoded into Code"
+  },
+  "7.6": {
+    "caption": "For six interpreted functions, reuse halves the decoding of two calls on one environment.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "Interpreter reuse across top-level calls"
+  },
+  "7.7": {
+    "caption": "On these two workloads, 4,096 avoids the tactic file's compilation cost and barely delays the benchmark.",
+    "format": "interactive",
+    "max_controls": 1,
+    "title": "The JIT threshold on two workloads"
+  },
+  "7.8": {
+    "caption": "The loader binds none of these references at load time; each slot is looked up once, at its first use.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "A call through a lazy slot"
+  },
+  "7.9": {
+    "caption": "Small edits touch only the overlay.",
+    "format": "static",
+    "max_controls": 0,
+    "title": "Base library and overlay after an edit"
+  }
+}

@@ -1,0 +1,1804 @@
+{
+  "chapter": "05-search",
+  "checked_at_unix": 1797232259,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "end_line": 52,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 52,
+      "markup": "[src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean)",
+      "occurrence": 1,
+      "page": "01-ties.md",
+      "section": "Search order is part of the input / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`getInstances`, `generate`), [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean) (`rewrite?`) and [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`, insertion) and [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`getMatchLoop`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean",
+      "end_line": 52,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 52,
+      "markup": "[src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean)",
+      "occurrence": 2,
+      "page": "01-ties.md",
+      "section": "Search order is part of the input / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`getInstances`, `generate`), [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean) (`rewrite?`) and [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`, insertion) and [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`getMatchLoop`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean",
+      "end_line": 52,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 52,
+      "markup": "[src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean)",
+      "occurrence": 3,
+      "page": "01-ties.md",
+      "section": "Search order is part of the input / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`getInstances`, `generate`), [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean) (`rewrite?`) and [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`, insertion) and [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`getMatchLoop`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean",
+      "end_line": 52,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 52,
+      "markup": "[src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean)",
+      "occurrence": 4,
+      "page": "01-ties.md",
+      "section": "Search order is part of the input / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`getInstances`, `generate`), [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean) (`rewrite?`) and [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`, insertion) and [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`getMatchLoop`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md",
+      "end_line": 53,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 53,
+      "markup": "[ARCHITECTURE.md](https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md)",
+      "occurrence": 5,
+      "page": "01-ties.md",
+      "section": "Search order is part of the input / Sources",
+      "source_line": "- slean: [ARCHITECTURE.md](https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md) (the reversed-tie measurement) and [specs/020-type-classes/spec.md](https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md) (the order-sensitivity experiments and the 40-module measurement)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md",
+      "end_line": 53,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 53,
+      "markup": "[specs/020-type-classes/spec.md](https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md)",
+      "occurrence": 6,
+      "page": "01-ties.md",
+      "section": "Search order is part of the input / Sources",
+      "source_line": "- slean: [ARCHITECTURE.md](https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md) (the reversed-tie measurement) and [specs/020-type-classes/spec.md](https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md) (the order-sensitivity experiments and the 40-module measurement)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+      "end_line": 64,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 64,
+      "markup": "[src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean)",
+      "occurrence": 7,
+      "page": "02-heartbeats.md",
+      "section": "Heartbeat charges in Rust code / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean) (`CheckAssignmentQuick`, `CheckAssignment`, `typeOccursCheck`), [src/Lean/Util/OccursCheck.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean) (`occursCheck`) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`MkTableKey`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean",
+      "end_line": 64,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 64,
+      "markup": "[src/Lean/Util/OccursCheck.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean)",
+      "occurrence": 8,
+      "page": "02-heartbeats.md",
+      "section": "Heartbeat charges in Rust code / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean) (`CheckAssignmentQuick`, `CheckAssignment`, `typeOccursCheck`), [src/Lean/Util/OccursCheck.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean) (`occursCheck`) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`MkTableKey`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "end_line": 64,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 64,
+      "markup": "[src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean)",
+      "occurrence": 9,
+      "page": "02-heartbeats.md",
+      "section": "Heartbeat charges in Rust code / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/ExprDefEq.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean) (`CheckAssignmentQuick`, `CheckAssignment`, `typeOccursCheck`), [src/Lean/Util/OccursCheck.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean) (`occursCheck`) and [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean) (`MkTableKey`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+      "end_line": 65,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 65,
+      "markup": "[crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs)",
+      "occurrence": 10,
+      "page": "02-heartbeats.md",
+      "section": "Heartbeat charges in Rust code / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/expr_def_eq.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs) (the assignment checks)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/871b0d934",
+      "end_line": 66,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 66,
+      "markup": "[871b0d934](https://github.com/vjeux/slean/commit/871b0d934)",
+      "occurrence": 11,
+      "page": "02-heartbeats.md",
+      "section": "Heartbeat charges in Rust code / Sources",
+      "source_line": "- Measurements, as reported in commit [871b0d934](https://github.com/vjeux/slean/commit/871b0d934); the file is `Provenance.HavingQueryCounterexamples`, from a public Lean project."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean",
+      "end_line": 75,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 75,
+      "markup": "[src/Lean/Meta/LazyDiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean)",
+      "occurrence": 12,
+      "page": "03-library-search-indexes.md",
+      "section": "Library-search indexes / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/LazyDiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean) (`addLazyEntryToTrie`, lazy evaluation of nodes) and [src/Lean/Meta/Tactic/LibrarySearch.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean) (`exact?`'s index)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean",
+      "end_line": 75,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 75,
+      "markup": "[src/Lean/Meta/Tactic/LibrarySearch.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean)",
+      "occurrence": 13,
+      "page": "03-library-search-indexes.md",
+      "section": "Library-search indexes / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Lean/Meta/LazyDiscrTree.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean) (`addLazyEntryToTrie`, lazy evaluation of nodes) and [src/Lean/Meta/Tactic/LibrarySearch.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean) (`exact?`'s index)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/lazy_discr_tree.rs",
+      "end_line": 76,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 76,
+      "markup": "[crates/slean-meta/src/lazy_discr_tree.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/lazy_discr_tree.rs)",
+      "occurrence": 14,
+      "page": "03-library-search-indexes.md",
+      "section": "Library-search indexes / Sources",
+      "source_line": "- slean: [crates/slean-meta/src/lazy_discr_tree.rs](https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/lazy_discr_tree.rs) (in-place growth, slices)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b82581630",
+      "end_line": 77,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 77,
+      "markup": "[b82581630](https://github.com/vjeux/slean/commit/b82581630)",
+      "occurrence": 15,
+      "page": "03-library-search-indexes.md",
+      "section": "Library-search indexes / Sources",
+      "source_line": "- Measurements, as reported in commits [b82581630](https://github.com/vjeux/slean/commit/b82581630) (in-place growth) and [e60f75820](https://github.com/vjeux/slean/commit/e60f75820) (slices)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/e60f75820",
+      "end_line": 77,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 77,
+      "markup": "[e60f75820](https://github.com/vjeux/slean/commit/e60f75820)",
+      "occurrence": 16,
+      "page": "03-library-search-indexes.md",
+      "section": "Library-search indexes / Sources",
+      "source_line": "- Measurements, as reported in commits [b82581630](https://github.com/vjeux/slean/commit/b82581630) (in-place growth) and [e60f75820](https://github.com/vjeux/slean/commit/e60f75820) (slices)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean",
+      "end_line": 70,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 70,
+      "markup": "[src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean)",
+      "occurrence": 17,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`, `verifyCert_correct`), [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`), [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`) and [src/Std/Sat/CNF/Dimacs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean) (`dimacs`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean",
+      "end_line": 70,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 70,
+      "markup": "[src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean)",
+      "occurrence": 18,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`, `verifyCert_correct`), [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`), [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`) and [src/Std/Sat/CNF/Dimacs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean) (`dimacs`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean",
+      "end_line": 70,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 70,
+      "markup": "[src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean)",
+      "occurrence": 19,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`, `verifyCert_correct`), [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`), [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`) and [src/Std/Sat/CNF/Dimacs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean) (`dimacs`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean",
+      "end_line": 70,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 70,
+      "markup": "[src/Std/Sat/CNF/Dimacs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean)",
+      "occurrence": 20,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`, `verifyCert_correct`), [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`), [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`) and [src/Std/Sat/CNF/Dimacs.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean) (`dimacs`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs",
+      "end_line": 72,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 72,
+      "markup": "[crates/slean-sat/src/lrat/check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs)",
+      "occurrence": 21,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-sat/src/lrat/check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs) and [crates/slean-sat/src/lrat/format.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs): the flat checker and the certificate formats."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs",
+      "end_line": 72,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 72,
+      "markup": "[crates/slean-sat/src/lrat/format.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs)",
+      "occurrence": 22,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-sat/src/lrat/check.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs) and [crates/slean-sat/src/lrat/format.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs): the flat checker and the certificate formats."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs",
+      "end_line": 73,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 73,
+      "markup": "[crates/slean-sat/src/aig.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs)",
+      "occurrence": 23,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-sat/src/aig.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs), [crates/slean-sat/src/bitblast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs) and [crates/slean-sat/src/lrat/dimacs.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs): the flat bit-blaster and the DIMACS text."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs",
+      "end_line": 73,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 73,
+      "markup": "[crates/slean-sat/src/bitblast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs)",
+      "occurrence": 24,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-sat/src/aig.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs), [crates/slean-sat/src/bitblast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs) and [crates/slean-sat/src/lrat/dimacs.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs): the flat bit-blaster and the DIMACS text."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs",
+      "end_line": 73,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 73,
+      "markup": "[crates/slean-sat/src/lrat/dimacs.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs)",
+      "occurrence": 25,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-sat/src/aig.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs), [crates/slean-sat/src/bitblast.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs) and [crates/slean-sat/src/lrat/dimacs.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs): the flat bit-blaster and the DIMACS text."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs",
+      "end_line": 74,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 74,
+      "markup": "[crates/slean-cadical/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs)",
+      "occurrence": 26,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-cadical/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs) and [crates/slean-sat/src/cache.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs): the in-process solver and the answer cache."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs",
+      "end_line": 74,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 74,
+      "markup": "[crates/slean-sat/src/cache.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs)",
+      "occurrence": 27,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-cadical/src/lib.rs](https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs) and [crates/slean-sat/src/cache.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs): the in-process solver and the answer cache."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat-lean/src/lrat.rs",
+      "end_line": 75,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 75,
+      "markup": "[crates/slean-sat-lean/src/lrat.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat-lean/src/lrat.rs)",
+      "occurrence": 28,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [crates/slean-sat-lean/src/lrat.rs](https://github.com/vjeux/slean/blob/main/crates/slean-sat-lean/src/lrat.rs): the replacement of the compiled checker behind `verifyCert`."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/028-sat/spec.md",
+      "end_line": 76,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 76,
+      "markup": "[specs/028-sat/spec.md](https://github.com/vjeux/slean/blob/main/specs/028-sat/spec.md)",
+      "occurrence": 29,
+      "page": "04-sat-pipeline.md",
+      "section": "bv_decide over flat buffers / Sources",
+      "source_line": "  - [specs/028-sat/spec.md](https://github.com/vjeux/slean/blob/main/specs/028-sat/spec.md): the requirements, the comparisons, the identity log over the corpus, the profile of `bv_decide_large_aig`, and the decisions on the C++ interface, the portfolio and the cache."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "end_line": 186,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 186,
+      "markup": "[src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean)",
+      "occurrence": 30,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/SynthInstance.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean): generator and consumer nodes, table keys, `step`, `getInstances`, `generate`, `synthInstance.maxHeartbeats`, `synthInstance.maxSize`."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+      "end_line": 187,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 187,
+      "markup": "[src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean)",
+      "occurrence": 31,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean): the priority names."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean",
+      "end_line": 188,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 188,
+      "markup": "[src/Lean/Meta/DiscrTree/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean)",
+      "occurrence": 32,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/DiscrTree/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean), [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`), [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`ignoreArg`, `mkPath`) and [src/Lean/Elab/Tactic/DiscrTreeKey.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean",
+      "end_line": 188,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 188,
+      "markup": "[src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean)",
+      "occurrence": 33,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/DiscrTree/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean), [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`), [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`ignoreArg`, `mkPath`) and [src/Lean/Elab/Tactic/DiscrTreeKey.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean",
+      "end_line": 188,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 188,
+      "markup": "[src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean)",
+      "occurrence": 34,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/DiscrTree/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean), [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`), [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`ignoreArg`, `mkPath`) and [src/Lean/Elab/Tactic/DiscrTreeKey.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean",
+      "end_line": 188,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 188,
+      "markup": "[src/Lean/Elab/Tactic/DiscrTreeKey.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean)",
+      "occurrence": 35,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/DiscrTree/Types.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean), [src/Lean/Meta/DiscrTree/Basic.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean) (`Key.lt`), [src/Lean/Meta/DiscrTree/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean) (`ignoreArg`, `mkPath`) and [src/Lean/Elab/Tactic/DiscrTreeKey.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean",
+      "end_line": 189,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 189,
+      "markup": "[src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean)",
+      "occurrence": 36,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean), [src/Lean/Meta/Tactic/Simp/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean) (the step count) and [src/Init/MetaTypes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean) (`defaultMaxSteps`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean",
+      "end_line": 189,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 189,
+      "markup": "[src/Lean/Meta/Tactic/Simp/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean)",
+      "occurrence": 37,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean), [src/Lean/Meta/Tactic/Simp/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean) (the step count) and [src/Init/MetaTypes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean) (`defaultMaxSteps`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean",
+      "end_line": 189,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 189,
+      "markup": "[src/Init/MetaTypes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean)",
+      "occurrence": 38,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/Simp/Rewrite.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean), [src/Lean/Meta/Tactic/Simp/Main.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean) (the step count) and [src/Init/MetaTypes.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean) (`defaultMaxSteps`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/tree/v4.36.0/src/Lean/Meta/Tactic/Grind",
+      "end_line": 190,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 190,
+      "markup": "[src/Lean/Meta/Tactic/Grind/](https://github.com/leanprover/lean4/tree/v4.36.0/src/Lean/Meta/Tactic/Grind)",
+      "occurrence": 39,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/Grind/](https://github.com/leanprover/lean4/tree/v4.36.0/src/Lean/Meta/Tactic/Grind): `grind` and its solvers."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean",
+      "end_line": 191,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 191,
+      "markup": "[src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean)",
+      "occurrence": 40,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`), [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`) and [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean",
+      "end_line": 191,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 191,
+      "markup": "[src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean)",
+      "occurrence": 41,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`), [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`) and [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean",
+      "end_line": 191,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 191,
+      "markup": "[src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean)",
+      "occurrence": 42,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "  - [src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean) (`nativeEqTrue`), [src/Std/Tactic/BVDecide/Reflect.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean) (`verifyCert`, `verifyBVExpr`) and [src/Std/Tactic/BVDecide/LRAT/Checker.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean) (`check_sound`)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md",
+      "end_line": 192,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 192,
+      "markup": "[specs/020-type-classes/spec.md](https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md)",
+      "occurrence": 43,
+      "page": "index.md",
+      "section": "Chapter 5 — Proof search and automation / Sources",
+      "source_line": "- slean: [specs/020-type-classes/spec.md](https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md) (the line-by-line resolution and its measured neutrality)."
+    }
+  ],
+  "occurrences": 43,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b"
+  },
+  "schema": 1,
+  "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "source_dir": "05-search",
+  "source_hashes": {
+    "01-ties": "e90de77ccdd40bc3ccf9ad3e3e9d7d851a936d9249a487e906f870db2b480880",
+    "02-heartbeats": "1a1d9af378c272be26f299e3ff6022dd4726aa778ebc03e0685618bde10bbf39",
+    "03-library-search-indexes": "2529998cafa4ca1f634676f7c23d5a95046df3dd9eb27c90e1668ecb98303fbb",
+    "04-sat-pipeline": "6d65871ac1ae462da1e45689f73a1d38425302a8101e61f4e97ef7e1c75c5dee",
+    "index": "83e33eee5be9cfe54e83537dfe93adcca692ca8c3e82211f74bf615d6ead8af0"
+  },
+  "status": "pass",
+  "unique_urls": 34,
+  "url_checks": [
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9dc60f9b32862069489bef92c22b3f02cc97a3e8",
+        "path": "src/Init/MetaTypes.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/MetaTypes.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/MetaTypes.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9881a62e0ab999ad45cca44cbf54fc63e3b732bc",
+        "path": "src/Init/Notation.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Notation.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "68476f2327f97e44d056baa7fc4cce4d963e6887",
+        "path": "src/Lean/Elab/Tactic/DiscrTreeKey.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 220110,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Elab/Tactic/DiscrTreeKey.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Elab/Tactic/DiscrTreeKey.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "48200403cfa6c881a9af1adbcd261c2b238dd931",
+        "path": "src/Lean/Meta/DiscrTree/Basic.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 265442,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Basic.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/DiscrTree/Basic.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b77b886cc25a301a7634ed796afed6b4388425f4",
+        "path": "src/Lean/Meta/DiscrTree/Main.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Main.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/DiscrTree/Main.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "406ca654eddb37ab3fa97e53b012e8931bc6ae3f",
+        "path": "src/Lean/Meta/DiscrTree/Types.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 224336,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/DiscrTree/Types.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/DiscrTree/Types.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "dc3dca1f67a1a0a85e6eff92d6b0535ca643435d",
+        "path": "src/Lean/Meta/ExprDefEq.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/ExprDefEq.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/ExprDefEq.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "86a661841a135e68caa22b56b8ad4b8788a1dd8d",
+        "path": "src/Lean/Meta/LazyDiscrTree.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/LazyDiscrTree.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/LazyDiscrTree.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "43581c3b42a3ad1c9222ddb355f691c73a67f4b6",
+        "path": "src/Lean/Meta/SynthInstance.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/SynthInstance.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/SynthInstance.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c37b30008fec2746228b8fc24abbea7db7e7f1db",
+        "path": "src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 248586,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "2296198ad773bb12be7a314a97f67b1dff8e05c5",
+        "path": "src/Lean/Meta/Tactic/LibrarySearch.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 366555,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/LibrarySearch.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/Tactic/LibrarySearch.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b648566cb9eb4c6aad421ead0e849092fcf4cffa",
+        "path": "src/Lean/Meta/Tactic/Simp/Main.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Main.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/Tactic/Simp/Main.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "8512275eee6f58439c931be533a2221ebfb3a888",
+        "path": "src/Lean/Meta/Tactic/Simp/Rewrite.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/Tactic/Simp/Rewrite.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/Tactic/Simp/Rewrite.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f7c24e7cbbf0f7ff4f31ede9c51ab17ec3ee4703",
+        "path": "src/Lean/Util/OccursCheck.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 205251,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Util/OccursCheck.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Util/OccursCheck.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "282c042b18ecc88689abfcfbdbf91a8c1caedbc5",
+        "path": "src/Std/Sat/CNF/Dimacs.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 198923,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Sat/CNF/Dimacs.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Std/Sat/CNF/Dimacs.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "206afbdf22db848cfd29a33e0f0c3f581c5762fe",
+        "path": "src/Std/Tactic/BVDecide/LRAT/Checker.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 192543,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/LRAT/Checker.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Std/Tactic/BVDecide/LRAT/Checker.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "22dc6e6fb703045003dd9f025f0aefc837bcc544",
+        "path": "src/Std/Tactic/BVDecide/Reflect.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 258385,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Std/Tactic/BVDecide/Reflect.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Std/Tactic/BVDecide/Reflect.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/tree/v4.36.0/src/Lean/Meta/Tactic/Grind",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "tree",
+        "lines": null,
+        "object_id": "64c8187111cfc7e33fbcfc967b3845868aacec6a",
+        "path": "src/Lean/Meta/Tactic/Grind",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/tree/v4.36.0/src/Lean/Meta/Tactic/Grind",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 378856,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/tree/v4.36.0/src/Lean/Meta/Tactic/Grind"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/Tactic/Grind at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a2e83c11adeb0b624ada45fa82dd4e53781e3dc8",
+        "path": "ARCHITECTURE.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 212822,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/ARCHITECTURE.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "39d16ef5cca1b1003a7ff844ef727f027d988d08",
+        "path": "crates/slean-cadical/src/lib.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 304721,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-cadical/src/lib.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-cadical/src/lib.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "d1c34455ddef7ab6c30e37e8d3ddab87fc900a73",
+        "path": "crates/slean-meta/src/expr_def_eq.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/expr_def_eq.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/expr_def_eq.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/lazy_discr_tree.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "cb052ee55bc71da09c1cf594ef28e43f93c6575a",
+        "path": "crates/slean-meta/src/lazy_discr_tree.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/lazy_discr_tree.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-meta/src/lazy_discr_tree.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-meta/src/lazy_discr_tree.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat-lean/src/lrat.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "1030a52e3e40246cf73a10fa2f86c97d5faddbe5",
+        "path": "crates/slean-sat-lean/src/lrat.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat-lean/src/lrat.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 231344,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat-lean/src/lrat.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat-lean/src/lrat.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "15e12f75e84cb2640986bf9d94870cb71f1dc65e",
+        "path": "crates/slean-sat/src/aig.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 369105,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/aig.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat/src/aig.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "689e3db194d1bb7adc21f870ffd6390cc74b24b4",
+        "path": "crates/slean-sat/src/bitblast.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/bitblast.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat/src/bitblast.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "efce585df544dc614887a7f224e68923aec6453e",
+        "path": "crates/slean-sat/src/cache.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 223279,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/cache.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat/src/cache.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "aa552a6aebefedc094ad721b093e7c16e7e2936f",
+        "path": "crates/slean-sat/src/lrat/check.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 330479,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/check.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat/src/lrat/check.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "c3b568f895d5e0635b36a7d55fcd0f2744fcda8e",
+        "path": "crates/slean-sat/src/lrat/dimacs.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 219830,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/dimacs.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat/src/lrat/dimacs.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "b700087992b011770baccef7a2cfce9092b0657a",
+        "path": "crates/slean-sat/src/lrat/format.rs",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 263415,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/crates/slean-sat/src/lrat/format.rs"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/crates/slean-sat/src/lrat/format.rs at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "37041ead79a4938c30048fa0cf0146aa1393514b",
+        "path": "specs/020-type-classes/spec.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 217411,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/020-type-classes/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/020-type-classes/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/028-sat/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "81ef8740ce3c50a6082268aa0ef687e3559033f7",
+        "path": "specs/028-sat/spec.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/028-sat/spec.md",
+        "git_oid": "9099bea8d488f481f5d03baf65ba669106b17ee4",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 253059,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/028-sat/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/028-sat/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/871b0d934",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "871b0d934",
+        "commit": "871b0d934fc509fbff99a663f0ac198664503b04",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "871b0d934fc509fbff99a663f0ac198664503b04",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/871b0d934",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/871b0d934"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta: the assignment checks' walks and mkTableKey charge heartb… · vjeux/slean@871b0d9 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/b82581630",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "b82581630",
+        "commit": "b8258163031ce281f64f98cc30b767a3e50505e3",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "b8258163031ce281f64f98cc30b767a3e50505e3",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/b82581630",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 385528,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/b82581630"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta: lazy discrimination trees grow in place (spec 027 FR8): a… · vjeux/slean@b825816 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/e60f75820",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "e60f75820",
+        "commit": "e60f75820729528890a1ef7941f229bfb5734c96",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "e60f75820729528890a1ef7941f229bfb5734c96",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/e60f75820",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 268365,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/e60f75820"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta: library-search slices per module (spec 027 FR9): an impor… · vjeux/slean@e60f758 · GitHub"
+      }
+    }
+  ]
+}

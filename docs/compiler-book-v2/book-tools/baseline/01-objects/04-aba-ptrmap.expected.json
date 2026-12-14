@@ -1,0 +1,1602 @@
+{
+  "version": 1,
+  "source": "chapters/01-objects/04-aba-ptrmap.md",
+  "source_sha256": "8405772a6d6588690de0fc6485e391e80ae1ab496ed435063d5d16d8604e655c",
+  "block_selector": "h1,h2,h3,p,pre,th,td,li,figcaption",
+  "table_widths_by_row": [
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  ],
+  "blocks": [
+    {
+      "source_lines": [
+        1,
+        1
+      ],
+      "path": "h1",
+      "text": "When a freed address comes back"
+    },
+    {
+      "source_lines": [
+        3,
+        3
+      ],
+      "path": "p",
+      "text": "Chapter 1, deep dive 4. Status: on; tables keyed by object addresses own their keys, or rely on a stated owner that outlives them.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "Chapter 1, deep dive 4. Status: on; tables keyed by object addresses own their keys, or rely on a stated owner that outlives them."
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        5,
+        5
+      ],
+      "path": "h2",
+      "text": "Two boxes"
+    },
+    {
+      "source_lines": [
+        7,
+        7
+      ],
+      "path": "p",
+      "text": "Here is the whole problem, before any proof is involved (illustrative):"
+    },
+    {
+      "source_lines": [
+        9,
+        15
+      ],
+      "path": "pre",
+      "text": "step 1   object X (the term g x) lives in the block at address A        table: { }\nstep 2   a walk visits X and records its address                        table: { A }\nstep 3   X's last owner lets go; the block at A is free again           table: { A }   ← no object lives at A\nstep 4   a new object Y (the term f x) is allocated in the block at A   table: { A }\nstep 5   the walk reaches Y, finds A in the table, and skips Y as visited\n"
+    },
+    {
+      "source_lines": [
+        17,
+        17
+      ],
+      "path": "p",
+      "text": "While an object is alive, no other object can occupy its block, so its address identifies it. Once it is freed, the same number can name a different object. An integer address is therefore an identity key only while some lifetime argument covers it: something must keep the object alive for as long as the table compares against its address. In the two incidents below, nothing dereferences a dangling pointer. The table compares one integer with another, finds them equal, and skips a term it has never seen."
+    },
+    {
+      "source_lines": [
+        19,
+        19
+      ],
+      "path": "h2",
+      "text": "Why walks keep visited sets"
+    },
+    {
+      "source_lines": [
+        21,
+        21
+      ],
+      "path": "p",
+      "text": "Lean's terms share subterms. Take t₀ = a and tₖ₊₁ = h tₖ tₖ, which is app (app h tₖ) tₖ: two paths from each tₖ₊₁ reach the same child object. Such a structure is a directed acyclic graph (DAG) rather than a tree. A walk that treats t₃₀ as a tree makes more than 2³⁰ visits, while the term has only 62 distinct objects: two application nodes per level, plus h and a. A visited set, keyed by each object's identity, lets the walk visit every object once. The cheapest identity is the object's address.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "t₀ = a"
+        },
+        {
+          "tag": "code",
+          "text": "tₖ₊₁ = h tₖ tₖ"
+        },
+        {
+          "tag": "code",
+          "text": "app (app h tₖ) tₖ"
+        },
+        {
+          "tag": "code",
+          "text": "tₖ₊₁"
+        },
+        {
+          "tag": "em",
+          "text": "directed acyclic graph"
+        },
+        {
+          "tag": "code",
+          "text": "t₃₀"
+        },
+        {
+          "tag": "code",
+          "text": "h"
+        },
+        {
+          "tag": "code",
+          "text": "a"
+        },
+        {
+          "tag": "em",
+          "text": "visited set"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        23,
+        23
+      ],
+      "path": "p",
+      "text": "Lean has a type for exactly this purpose:"
+    },
+    {
+      "source_lines": [
+        25,
+        39
+      ],
+      "path": "pre",
+      "text": "-- src/Lean/Util/PtrSet.lean (Lean v4.36.0), abridged\nstructure Ptr (α : Type u) where\n  value : α\n\nunsafe instance : Hashable (Ptr α) where\n  hash a := hash64 (ptrAddrUnsafe a).toUInt64\n\nunsafe instance : BEq (Ptr α) where\n  beq a b := ptrAddrUnsafe a == ptrAddrUnsafe b\n\n/-- Set of pointers. It is a low-level auxiliary datastructure used for traversing DAGs. -/\nunsafe def PtrSet (α : Type) :=\n  Std.HashSet (Ptr α)\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        41,
+        41
+      ],
+      "path": "p",
+      "text": "Two elements of a PtrSet are equal when they have the same address (ptrAddrUnsafe), whatever their contents. The definitions are unsafe because an address is not a function of a value: two equal terms can live at different addresses, and one address can hold different terms at different times. There is a second detail that is easy to read past. Ptr α is a one-field structure whose field holds the value itself, so a PtrSet keeps a reference to every element. An element cannot be freed while it is in the set, and its address cannot be reused.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        },
+        {
+          "tag": "code",
+          "text": "ptrAddrUnsafe"
+        },
+        {
+          "tag": "code",
+          "text": "unsafe"
+        },
+        {
+          "tag": "code",
+          "text": "Ptr α"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        43,
+        43
+      ],
+      "path": "h2",
+      "text": "How an address can come back"
+    },
+    {
+      "source_lines": [
+        45,
+        45
+      ],
+      "path": "p",
+      "text": "Within one allocator page, freed blocks form a last-in, first-out list. The owner thread pushes a freed block onto the front, and the next allocation from that page pops the front:"
+    },
+    {
+      "source_lines": [
+        47,
+        51
+      ],
+      "path": "pre",
+      "text": "// crates/slean-rt-core/src/alloc.rs, free_block_now and alloc_small (abridged)\n(*b).next = (*pg).free;    (*pg).free = b;          // free: push\nlet b = (*pg).free;        (*pg).free = (*b).next;  // allocate: pop\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        53,
+        53
+      ],
+      "path": "p",
+      "text": "A size class is not one list, though. Each thread's heap keeps a queue of pages for each class, and each page has its own lists. Which block the next allocation gets depends on the thread, on the page at the head of that class's queue, on pages that became full or empty, and on every allocation in between. In the simplest case, one thread, one page and nothing allocated in between, the next 32-byte allocation gets the block of the 32-byte object freed last; every application node f a is 32 bytes, so a walk that frees one application node and builds another may well reuse its address. That is a possibility, not a schedule: the same program can reuse different blocks on another run, machine or allocator. mimalloc also serves allocations from per-page free lists of freed blocks, so the hazard does not depend on slean's allocator.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "f a"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        55,
+        55
+      ],
+      "path": "p",
+      "text": "Lock-free programming calls a related failure the ABA problem: a thread reads value A, other threads change it to B and back to A, and a compare-and-swap that only checks for A concludes that nothing happened. Here no other thread is involved. The table recorded address A for object X, X died, Y appeared at A, and a membership test that compares only addresses concludes that Y was visited.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "ABA problem"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        57,
+        57
+      ],
+      "path": "h2",
+      "text": "A search that loses a call"
+    },
+    {
+      "source_lines": [
+        59,
+        59
+      ],
+      "path": "p",
+      "text": "A few terms first. A goal is a proposition still to be proved, together with the hypotheses, named facts and variables, available for proving it. A metavariable, written ?n, is a placeholder for a term that is not known yet, and its assignment records the term it stands for once it is known. instantiateMVars e replaces the assigned metavariables in e with their assignments; it returns e itself when there is nothing to replace, and otherwise builds a new term.",
+      "marks": [
+        {
+          "tag": "em",
+          "text": "goal"
+        },
+        {
+          "tag": "em",
+          "text": "hypotheses"
+        },
+        {
+          "tag": "em",
+          "text": "metavariable"
+        },
+        {
+          "tag": "code",
+          "text": "?n"
+        },
+        {
+          "tag": "em",
+          "text": "assignment"
+        },
+        {
+          "tag": "code",
+          "text": "instantiateMVars e"
+        },
+        {
+          "tag": "code",
+          "text": "e"
+        },
+        {
+          "tag": "code",
+          "text": "e"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        61,
+        61
+      ],
+      "path": "p",
+      "text": "The tactic fun_cases f splits a goal into the cases of f's definition. Used without arguments, it chooses the call of f to split on by searching the hypotheses and the goal for calls of f. Here is the smallest example that went wrong, from slean's regression test:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "fun_cases f"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        63,
+        75
+      ],
+      "path": "pre",
+      "text": "-- tests/lean/tactic/fun_cases_collect.lean (abridged)\ndef f : Nat → Nat\n  | 0 => 0\n  | n+1 => f n + 1\n\ndef g (n : Nat) : Nat := n\n\ntheorem t1 (x : Nat) (key : ∀ m, (g m = g m → f m ≤ f m + 1) → True) : True := by\n  refine key ?n (fun (h : g ?n = g ?n) => ?b)\n  case n => exact x\n  case b => fun_cases f <;> omega\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        77,
+        77
+      ],
+      "path": "p",
+      "text": "refine leaves two goals: ?n, a natural number, and ?b, a proof of f ?n ≤ f ?n + 1 under the hypothesis h : g ?n = g ?n. case n => exact x assigns x to ?n. In case b, the goal is therefore f x ≤ f x + 1 once instantiated, and the hypothesis is g x = g x; fun_cases f should find the call f x, and <;> omega then proves each case with omega, Lean's decision procedure for linear arithmetic.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "refine"
+        },
+        {
+          "tag": "code",
+          "text": "?n"
+        },
+        {
+          "tag": "code",
+          "text": "?b"
+        },
+        {
+          "tag": "code",
+          "text": "f ?n ≤ f ?n + 1"
+        },
+        {
+          "tag": "code",
+          "text": "h : g ?n = g ?n"
+        },
+        {
+          "tag": "code",
+          "text": "case n => exact x"
+        },
+        {
+          "tag": "code",
+          "text": "x"
+        },
+        {
+          "tag": "code",
+          "text": "?n"
+        },
+        {
+          "tag": "code",
+          "text": "case b"
+        },
+        {
+          "tag": "code",
+          "text": "f x ≤ f x + 1"
+        },
+        {
+          "tag": "code",
+          "text": "g x = g x"
+        },
+        {
+          "tag": "code",
+          "text": "fun_cases f"
+        },
+        {
+          "tag": "code",
+          "text": "f x"
+        },
+        {
+          "tag": "code",
+          "text": "<;> omega"
+        },
+        {
+          "tag": "code",
+          "text": "omega"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        79,
+        79
+      ],
+      "path": "p",
+      "text": "Stock Lean's collector, which fun_cases uses to search:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "fun_cases"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        81,
+        109
+      ],
+      "path": "pre",
+      "text": "-- src/Lean/Meta/Tactic/FunIndCollect.lean (abridged)\nunsafe abbrev Cache := PtrSet Expr\n\nunsafe def visit (e : Expr) : StateRefT Cache M Unit := do\n  unless (← get).contains e do\n    modify fun s => s.insert e\n    match e with\n      …\n      | .app ..           => e.withApp fun f args => do\n        if let .const declName _ := f then\n          if declName = (← read).funName then\n            unless e.hasLooseBVars do\n              visitApp e (← read) args\n        else\n          visit f\n        args.forM visit\n      …\n\n-- and, in `main`:\n  go : StateRefT Cache M Unit := do\n    for localDecl in (← getLCtx) do\n      unless localDecl.isAuxDecl do\n        if let some val := localDecl.value? then\n          visit (← instantiateMVars val)\n        else\n          visit (← instantiateMVars localDecl.type)\n    visit (← instantiateMVars (← mvarId.getType))\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        111,
+        111
+      ],
+      "path": "p",
+      "text": "For each hypothesis that is not an auxiliary declaration, the collector instantiates its value if it has one, otherwise its type, and visits the result; then it does the same with the goal's type, all with one cache. Before reading on, predict whether the search finds f x.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "f x"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        113,
+        113
+      ],
+      "path": "p",
+      "text": "In stock Lean it does. Because ?n is assigned, instantiating h's type builds a new term, g x = g x, and the cache's Ptr entries keep its nodes alive until the search ends. The goal's new term, f x ≤ f x + 1, is built in other blocks, and the search records f x.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "?n"
+        },
+        {
+          "tag": "code",
+          "text": "h"
+        },
+        {
+          "tag": "code",
+          "text": "g x = g x"
+        },
+        {
+          "tag": "code",
+          "text": "Ptr"
+        },
+        {
+          "tag": "code",
+          "text": "f x ≤ f x + 1"
+        },
+        {
+          "tag": "code",
+          "text": "f x"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        115,
+        115
+      ],
+      "path": "p",
+      "text": "slean's first Rust version of the collector cached bare addresses. The instantiated hypothesis was visited, its addresses recorded, and then released: it had no other owner, so its blocks went back to their page's free list. Building the goal's term popped those blocks again. When the goal's nodes landed at addresses the cache already held, the collector skipped them as visited, the call f x among them, and fun_cases failed with \"Could not find suitable call of f in the goal\". The same error had appeared in a public project, verse-lab/veil, where fun_cases tryExploreNeighbor failed in two of its model checker's files; stock Lean compiles them.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "f x"
+        },
+        {
+          "tag": "code",
+          "text": "fun_cases"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        },
+        {
+          "tag": "code",
+          "text": "verse-lab/veil"
+        },
+        {
+          "tag": "code",
+          "text": "fun_cases tryExploreNeighbor"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        117,
+        117
+      ],
+      "path": "p",
+      "text": "The fix makes the cache a map from each visited address to the expression itself, a HashMap<usize, Expr> whose values keep the expressions alive until the walk ends, as Lean's Ptr entries do. The regression test runs this example and two variants, with fun_cases and with fun_induction; they failed with the same error before the fix and match stock Lean after it.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "HashMap<usize, Expr>"
+        },
+        {
+          "tag": "code",
+          "text": "Ptr"
+        },
+        {
+          "tag": "code",
+          "text": "fun_cases"
+        },
+        {
+          "tag": "code",
+          "text": "fun_induction"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        119,
+        119
+      ],
+      "path": "figure/figcaption",
+      "text": "Figure 1.11 — A freed slot comes back (interactive)",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Figure 1.11 — A freed slot comes back"
+        },
+        {
+          "tag": "em",
+          "text": "(interactive)"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        125,
+        125
+      ],
+      "path": "figure/p",
+      "text": "Caption: With bare addresses, releasing the hypothesis leaves the cache holding A1 and A2 with no object behind them, a state the reader can stop at. The release frees the top node, then g x, so the free list starts A1, A2. The goal's f x takes A1 and its top node A2; the visit finds A2 in the cache and skips the whole goal. With owned keys, the hypothesis's nodes stay allocated, the goal takes A3 and A4, and the call is found. This is one possible allocation order, not the one the test is guaranteed to produce.",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Caption:"
+        },
+        {
+          "tag": "code",
+          "text": "g x"
+        },
+        {
+          "tag": "code",
+          "text": "f x"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        126,
+        126
+      ],
+      "path": "figure/p",
+      "text": "By hand: bare addresses find 0 calls; owned keys find 1.",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "By hand:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        121,
+        121
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Concept: a table of bare addresses can mistake a new object for a visited one after the allocator reuses a freed block; a table that owns its keys cannot.",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Concept:"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        122,
+        122
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Initial state: a simplified model in which each instantiated type is two new 32-byte nodes, its top node and the call inside it. One thread and one allocator page with free blocks A1 to A6, the free list in that order, and no other allocations; the shared nodes f, g and x are allocated elsewhere and stay allocated. The cache is empty. A toggle chooses the cache: bare addresses or addresses that own their keys; the two modes differ in nothing else.",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Initial state:"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        },
+        {
+          "tag": "code",
+          "text": "g"
+        },
+        {
+          "tag": "code",
+          "text": "x"
+        },
+        {
+          "tag": "em",
+          "text": "bare addresses"
+        },
+        {
+          "tag": "em",
+          "text": "addresses that own their keys"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        123,
+        123
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Reader controls: Step performs the collector's next action: build the hypothesis's term (its call g x takes A1, its top node takes A2), visit it, release it, build the goal's term, visit it. Reset.",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Reader controls:"
+        },
+        {
+          "tag": "code",
+          "text": "Step"
+        },
+        {
+          "tag": "code",
+          "text": "g x"
+        },
+        {
+          "tag": "code",
+          "text": "Reset"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        124,
+        124
+      ],
+      "path": "figure/details/ul/li",
+      "text": "Readouts: each distinct object (g x, the hypothesis's top node, f x, the goal's top node), its block and its remaining owners; the free list from top to bottom; the cache's entries, with the object each one keeps alive, if any; the calls of f found.",
+      "figure": "1.11",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "Readouts:"
+        },
+        {
+          "tag": "code",
+          "text": "g x"
+        },
+        {
+          "tag": "code",
+          "text": "f x"
+        },
+        {
+          "tag": "code",
+          "text": "f"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        128,
+        128
+      ],
+      "path": "h2",
+      "text": "Case study: a dependency that disappears"
+    },
+    {
+      "source_lines": [
+        130,
+        130
+      ],
+      "path": "p",
+      "text": "The first incident of this kind, found earlier the same evening, involved more machinery. slean's corpus runs, which elaborate public Lean projects and compare the outcome with stock Lean's, found that the file Graphplay/Algorithm/ParityWL.lean of the project emberian/graphplay failed in slean with a kernel error:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Graphplay/Algorithm/ParityWL.lean"
+        },
+        {
+          "tag": "code",
+          "text": "emberian/graphplay"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        132,
+        134
+      ],
+      "path": "pre",
+      "text": "(kernel) application type mismatch: Eq.symm hu✝ argument has type (ψ x).fst = u✝¹\n"
+    },
+    {
+      "source_lines": [
+        136,
+        136
+      ],
+      "path": "p",
+      "text": "The error came from subst, a tactic that eliminates a local variable using an equation that mentions it, such as hu : (ψ x).fst = u, by replacing the variable everywhere; the tactic chooses which side to eliminate. To build the replacement correctly, subst needs a motive, the function that describes how the goal depends on what is being eliminated. If the goal mentions the proof hu itself, the motive must abstract over that proof too, because changing u also changes the type of any proof that mentions u. So subst asks exprDependsOn whether the goal depends on hu.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "subst"
+        },
+        {
+          "tag": "code",
+          "text": "hu : (ψ x).fst = u"
+        },
+        {
+          "tag": "code",
+          "text": "subst"
+        },
+        {
+          "tag": "em",
+          "text": "motive"
+        },
+        {
+          "tag": "code",
+          "text": "hu"
+        },
+        {
+          "tag": "code",
+          "text": "u"
+        },
+        {
+          "tag": "code",
+          "text": "u"
+        },
+        {
+          "tag": "code",
+          "text": "subst"
+        },
+        {
+          "tag": "code",
+          "text": "exprDependsOn"
+        },
+        {
+          "tag": "code",
+          "text": "hu"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        138,
+        138
+      ],
+      "path": "blockquote/p",
+      "text": "The shape, from slean's regression test (tests/lean/tactic/subst_dep_elim.lean, abridged; V, adj, N, nmap, symm, Tag, val, ψ, x and y are parameters of the example)",
+      "marks": [
+        {
+          "tag": "strong",
+          "text": "The shape, from slean's regression test"
+        },
+        {
+          "tag": "code",
+          "text": "tests/lean/tactic/subst_dep_elim.lean"
+        },
+        {
+          "tag": "code",
+          "text": "V"
+        },
+        {
+          "tag": "code",
+          "text": "adj"
+        },
+        {
+          "tag": "code",
+          "text": "N"
+        },
+        {
+          "tag": "code",
+          "text": "nmap"
+        },
+        {
+          "tag": "code",
+          "text": "symm"
+        },
+        {
+          "tag": "code",
+          "text": "Tag"
+        },
+        {
+          "tag": "code",
+          "text": "val"
+        },
+        {
+          "tag": "code",
+          "text": "ψ"
+        },
+        {
+          "tag": "code",
+          "text": "x"
+        },
+        {
+          "tag": "code",
+          "text": "y"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        140,
+        148
+      ],
+      "path": "blockquote/pre",
+      "text": "have h1 : ∀ (u : V) (hu : (ψ x).fst = u) (v : V) (hv : (ψ y).fst = v)\n    (huv : adj (ψ x).fst (ψ y).fst)\n    (heq' : val (ψ x).snd ⟨(ψ y).fst, nmap huv⟩ = val (ψ y).snd ⟨(ψ x).fst, nmap (symm huv)⟩),\n    val (ψ x).snd ⟨v, by rw [← hv]; exact nmap huv⟩\n      = val (ψ y).snd ⟨u, by rw [← hu]; exact nmap (symm huv)⟩ := by\n  rintro _ rfl _ rfl _ heq'\n  exact heq'\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        150,
+        150
+      ],
+      "path": "blockquote/p",
+      "text": "rintro introduces the binders one by one, and each rfl pattern eliminates the equation it names with subst. The proofs written by rw [← hu]; … inside the statement are elaborated as metavariables whose delayed assignments mention hu, so the goal does depend on hu, but only through those assignments.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "rintro"
+        },
+        {
+          "tag": "code",
+          "text": "rfl"
+        },
+        {
+          "tag": "code",
+          "text": "subst"
+        },
+        {
+          "tag": "code",
+          "text": "by rw [← hu]; …"
+        },
+        {
+          "tag": "code",
+          "text": "hu"
+        },
+        {
+          "tag": "code",
+          "text": "hu"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        152,
+        152
+      ],
+      "path": "p",
+      "text": "Stock Lean's DependsOn walk looks through assignments as it goes:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "DependsOn"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        154,
+        172
+      ],
+      "path": "pre",
+      "text": "-- src/Lean/MetavarContext.lean, namespace DependsOn (abridged)\nstructure State where\n  visited : ExprSet := {}\n  mctx    : MetavarContext\n…\n      | e@(.app ..)      => do\n        let f := e.getAppFn\n        if f.isMVar then\n          let e' ← instantiateMVars e\n          if e'.getAppFn != f then\n            visitMain e'\n          else if pm f.mvarId! then\n            return true\n          else\n            visitApp e\n        else\n          visitApp e\n",
+      "language": "lean"
+    },
+    {
+      "source_lines": [
+        174,
+        174
+      ],
+      "path": "p",
+      "text": "At an application whose head is a metavariable, the walk instantiates the application. If the head changed, the metavariable was assigned, and the walk visits the instantiated term; otherwise it treats the head as unassigned. instantiateMVars may return its input, and only an assignment makes it build a new term. The visited set is an ExprSet, a Std.HashSet Expr whose equality is Expr.eqv, alpha-equivalence that ignores binder annotations, and like a PtrSet it holds a reference to every term it contains.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "instantiateMVars"
+        },
+        {
+          "tag": "code",
+          "text": "ExprSet"
+        },
+        {
+          "tag": "code",
+          "text": "Std.HashSet Expr"
+        },
+        {
+          "tag": "code",
+          "text": "Expr.eqv"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        176,
+        176
+      ],
+      "path": "p",
+      "text": "slean's Rust version of the walk kept its visited set as bare addresses. The new terms that instantiateMVars built were freed as soon as their visit returned, and so were assignments that instantiation replaced in the metavariable context, while their addresses stayed in the set. Later instantiations allocated new nodes at some of those addresses, and the walk skipped them, with every free variable inside them. exprDependsOn answered false for hu, subst built a motive that did not abstract over the proof, the resulting proof term was ill-typed, and the kernel rejected it. The kernel checks every proof independently of the elaborator (Chapter 6), so the bug made slean reject a valid file; it could not make slean accept an invalid proof. That is a loss of completeness for this input, not evidence that every elaborator bug is equally harmless.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "instantiateMVars"
+        },
+        {
+          "tag": "code",
+          "text": "exprDependsOn"
+        },
+        {
+          "tag": "code",
+          "text": "hu"
+        },
+        {
+          "tag": "code",
+          "text": "subst"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        178,
+        178
+      ],
+      "path": "p",
+      "text": "The fix keeps the address set and holds each visited term alive until the walk ends:"
+    },
+    {
+      "source_lines": [
+        180,
+        198
+      ],
+      "path": "pre",
+      "text": "// crates/slean-meta/src/expr_def_eq.rs\nstruct Visited {\n    addrs: FxHashSet<usize>,\n    keep: Vec<Expr>,\n}\n\nimpl Visited {\n    /// Whether `e` is new (and, if so, records it).\n    fn insert(&mut self, e: &Expr) -> bool {\n        if self.addrs.insert(e.as_obj().addr()) {\n            self.keep.push(e.clone());\n            true\n        } else {\n            false\n        }\n    }\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        200,
+        200
+      ],
+      "path": "p",
+      "text": "Lean's set compares by alpha-equivalence and slean's by address, so the two walks can differ in one direction. slean's may visit a separately allocated term that is equivalent to one it has seen, which Lean's would skip. While the walk runs, the dependency question and the local context do not change, and neither does what each assignment denotes: instantiation can replace a stored assignment with a normalized one, a new object, but one that means the same thing for this question. So visiting an equivalent term again gives the same answer and costs only work. Normalization does not keep the old assignment object alive; only the visited table can do that. What slean's walk must never do is skip a term it has not seen, and holding every key rules that out. The regression test reproduces the shape above without Mathlib; it failed with the same kernel error before the fix and matches stock Lean's output after it."
+    },
+    {
+      "source_lines": [
+        202,
+        202
+      ],
+      "path": "h2",
+      "text": "Ways to make identity safe"
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Approach"
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Identity"
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "table/thead/tr/th",
+      "text": "What keeps keys valid"
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Lookup"
+    },
+    {
+      "source_lines": [
+        204,
+        204
+      ],
+      "path": "table/thead/tr/th",
+      "text": "Extra lifetime"
+    },
+    {
+      "source_lines": [
+        206,
+        206
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "structural set (ExprSet)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ExprSet"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        206,
+        206
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "alpha-equivalence"
+    },
+    {
+      "source_lines": [
+        206,
+        206
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the set holds its values"
+    },
+    {
+      "source_lines": [
+        206,
+        206
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "a cached hash, then a comparison on collisions"
+    },
+    {
+      "source_lines": [
+        206,
+        206
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "until the set is dropped"
+    },
+    {
+      "source_lines": [
+        207,
+        207
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "bare addresses plus kept references (Visited)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "Visited"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        207,
+        207
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "address"
+    },
+    {
+      "source_lines": [
+        207,
+        207
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the keep vector",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "keep"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        207,
+        207
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "one hash of a word"
+    },
+    {
+      "source_lines": [
+        207,
+        207
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "until the walk ends"
+    },
+    {
+      "source_lines": [
+        208,
+        208
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "entries that hold their keys (PtrSet, PtrMap)",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        },
+        {
+          "tag": "code",
+          "text": "PtrMap"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        208,
+        208
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "address"
+    },
+    {
+      "source_lines": [
+        208,
+        208
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "each entry's reference"
+    },
+    {
+      "source_lines": [
+        208,
+        208
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "one hash of a word"
+    },
+    {
+      "source_lines": [
+        208,
+        208
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "until the entry goes"
+    },
+    {
+      "source_lines": [
+        209,
+        209
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "bare addresses over objects kept alive otherwise"
+    },
+    {
+      "source_lines": [
+        209,
+        209
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "address"
+    },
+    {
+      "source_lines": [
+        209,
+        209
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "an owner the walk already holds, such as its root"
+    },
+    {
+      "source_lines": [
+        209,
+        209
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "one hash of a word"
+    },
+    {
+      "source_lines": [
+        209,
+        209
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "none beyond that owner"
+    },
+    {
+      "source_lines": [
+        210,
+        210
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "stable identifiers (Chapter 6's term store)"
+    },
+    {
+      "source_lines": [
+        210,
+        210
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "identifier"
+    },
+    {
+      "source_lines": [
+        210,
+        210
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "the store"
+    },
+    {
+      "source_lines": [
+        210,
+        210
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "an index"
+    },
+    {
+      "source_lines": [
+        210,
+        210
+      ],
+      "path": "table/tbody/tr/td",
+      "text": "as long as the store"
+    },
+    {
+      "source_lines": [
+        212,
+        212
+      ],
+      "path": "p",
+      "text": "A structural comparison alone would not have repaired either bug: what mattered in both was that the cache owned what it compared against, and stock ExprSet does. Concurrent code delays the reuse of freed memory with hazard pointers or epoch-based reclamation, in which every thread announces the references it may still compare against. Those schemes protect memory that is being reclaimed, not every logical change of a key, and they need every walk's participation; here, each walk can keep its own temporaries alive more simply.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ExprSet"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        214,
+        214
+      ],
+      "path": "h2",
+      "text": "PtrMap and PtrSet",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "PtrMap"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        216,
+        216
+      ],
+      "path": "p",
+      "text": "After the two incidents, slean adopted a rule: a table keyed by object addresses must hold a reference to each key, or keep every key alive by some other means for the table's whole life. The types in crates/lean-obj/src/ptrmap.rs make the first option the default:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "crates/lean-obj/src/ptrmap.rs"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        218,
+        248
+      ],
+      "path": "pre",
+      "text": "// crates/lean-obj/src/ptrmap.rs (abridged)\npub struct PtrMap<K: Value, V> {\n    map: HashMap<usize, (K, V), BuildHasherDefault<AddrHasher>>,\n}\n\nimpl<K: Value, V> PtrMap<K, V> {\n    pub fn insert(&mut self, k: K, v: V) -> Option<V> {\n        self.map.insert(k.as_obj().addr(), (k, v)).map(|(_, v)| v)\n    }\n    …\n}\n\npub struct PtrSet<K: Value> {\n    map: HashMap<usize, K, BuildHasherDefault<AddrHasher>>,\n}\n\nimpl<K: Value> PtrSet<K> {\n    /// Adds `k` (taking a new reference to it); whether it was absent.\n    pub fn insert(&mut self, k: &K) -> bool {\n        match self.map.entry(k.as_obj().addr()) {\n            std::collections::hash_map::Entry::Occupied(_) => false,\n            std::collections::hash_map::Entry::Vacant(e) => {\n                e.insert(k.clone());\n                true\n            }\n        }\n    }\n    …\n}\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        250,
+        250
+      ],
+      "path": "p",
+      "text": "Both tables are keyed by the address, and both store the key object with it. PtrMap::insert takes its key by value, so the caller's reference moves into the entry without a clone. PtrSet::insert borrows its key and clones it only when the entry is new. Removing an entry, clearing a table or dropping it releases the references it held. The hasher, AddrHasher, mixes each word it is given (an address, or the word of an immediate) with a rotation, an exclusive-or and one multiplication by a large odd constant, and its final step rotates the result so that the well-mixed high bits reach the bucket index.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "PtrMap::insert"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet::insert"
+        },
+        {
+          "tag": "code",
+          "text": "AddrHasher"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        252,
+        252
+      ],
+      "path": "p",
+      "text": "The unit test ptr_set_keeps_its_elements_alive checks the properties one by one. Inserting an element twice adds it once. While the element is in the set, it is not exclusive. After the test drops its own reference, a newly allocated object gets a different address, because the set still holds the old one. Removing an element releases the set's reference and makes the element exclusive again in the hands of its outside owner. clear empties the set. Two distinct strings with equal contents are two elements, since the set compares identity, not equality:",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "ptr_set_keeps_its_elements_alive"
+        },
+        {
+          "tag": "code",
+          "text": "clear"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        254,
+        265
+      ],
+      "path": "pre",
+      "text": "// crates/lean-obj/src/ptrmap.rs, ptr_set_keeps_its_elements_alive (abridged)\nlet a = LString::new(\"a\").into_obj();\nlet addr = a.addr();\nassert!(seen.insert(&a));\n…\ndrop(a);\n// The address stays taken while the set holds the object: a new object gets another.\nlet b = LString::new(\"b\").into_obj();\nassert_ne!(b.addr(), addr);\n…\n",
+      "language": "rust"
+    },
+    {
+      "source_lines": [
+        267,
+        267
+      ],
+      "path": "h2",
+      "text": "The observable cost"
+    },
+    {
+      "source_lines": [
+        269,
+        269
+      ],
+      "path": "p",
+      "text": "Holding a reference has side effects in Lean's object model, and PtrSet's documentation says so. While the set and another owner both hold a counted single-threaded object, the object is not exclusive, and an update through the other owner copies it; once the other owner lets go, the set may be the object's only owner. Immediates and persistent objects have no count to change.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        271,
+        271
+      ],
+      "path": "p",
+      "text": "Some of Lean's algorithms read counts on purpose. Lean's kernel term walks call is_likely_unshared, which is true when a node's count is exactly 1 or −1, its only reference, single- or multi-threaded, and skip caching such a node, because a node with one reference has one parent in the term at hand. Lean's header calls this a conservative heuristic for deciding when to cache, not a proof of unique access: the term is borrowed, and another thread could add a reference meanwhile. (A node with one reference can still be reached along two paths through a shared ancestor; the ancestor's own cache entry covers that case.) A walk whose cache held references would make every node it had seen look shared, and so cache differently from Lean. Its results could then share memory differently, which changes what later updates copy and allocate, and allocations that are counted change heartbeats. Where slean must reproduce Lean's behavior exactly, it keeps bare addresses and relies on another owner that outlives the table: slean's instantiateMVars, for example, keys its caches by objects that its input, the metavariable assignments and saved vectors keep alive.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "is_likely_unshared"
+        },
+        {
+          "tag": "code",
+          "text": "instantiateMVars"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        273,
+        273
+      ],
+      "path": "p",
+      "text": "Applying the rule began with an audit of slean's address-keyed tables. The instantiateMVars caches were safe for that reason. The linters check_univs and unused_variables walk borrowed graphs that stay alive for the whole run and visit no temporaries. missing_docs and constructor_as_variable key their tables by source positions, not addresses. The linter's range memos keyed syntax and info nodes by bare address; that was safe, because every node they saw stays alive for the run, but they were switched to PtrMap anyway, so that their safety no longer rests on that argument. An audit and two regression tests are not a static proof that every such table in slean is safe; the rule and the default types are there to keep new ones from depending on such arguments.",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "instantiateMVars"
+        },
+        {
+          "tag": "code",
+          "text": "check_univs"
+        },
+        {
+          "tag": "code",
+          "text": "unused_variables"
+        },
+        {
+          "tag": "code",
+          "text": "missing_docs"
+        },
+        {
+          "tag": "code",
+          "text": "constructor_as_variable"
+        },
+        {
+          "tag": "code",
+          "text": "PtrMap"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        275,
+        275
+      ],
+      "path": "h2",
+      "text": "What to take from it"
+    },
+    {
+      "source_lines": [
+        277,
+        277
+      ],
+      "path": "p",
+      "text": "An address names an object only while the object is alive. A table that compares addresses must keep its keys alive or rely on a stated owner that does, and the allocator's habit of reusing recently freed blocks of the same size makes a violation possible on any run. The two incidents ended in two different visible failures: a proof term the kernel rejected, and a tactic that found no candidate to split on."
+    },
+    {
+      "source_lines": [
+        279,
+        279
+      ],
+      "path": "h2",
+      "text": "Sources"
+    },
+    {
+      "source_lines": [
+        281,
+        281
+      ],
+      "path": "ul/li",
+      "text": "Lean 4 v4.36.0: src/Lean/Util/PtrSet.lean (Ptr, PtrSet, PtrMap), src/Lean/MetavarContext.lean (DependsOn), src/Lean/Meta/Tactic/FunIndCollect.lean (the fun_cases collector), src/Lean/Expr.lean (ExprSet, Expr.eqv, Expr.equal), src/kernel/expr.h (is_likely_unshared).",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "src/Lean/Util/PtrSet.lean"
+        },
+        {
+          "tag": "code",
+          "text": "Ptr"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        },
+        {
+          "tag": "code",
+          "text": "PtrMap"
+        },
+        {
+          "tag": "code",
+          "text": "src/Lean/MetavarContext.lean"
+        },
+        {
+          "tag": "code",
+          "text": "DependsOn"
+        },
+        {
+          "tag": "code",
+          "text": "src/Lean/Meta/Tactic/FunIndCollect.lean"
+        },
+        {
+          "tag": "code",
+          "text": "fun_cases"
+        },
+        {
+          "tag": "code",
+          "text": "src/Lean/Expr.lean"
+        },
+        {
+          "tag": "code",
+          "text": "ExprSet"
+        },
+        {
+          "tag": "code",
+          "text": "Expr.eqv"
+        },
+        {
+          "tag": "code",
+          "text": "Expr.equal"
+        },
+        {
+          "tag": "code",
+          "text": "src/kernel/expr.h"
+        },
+        {
+          "tag": "code",
+          "text": "is_likely_unshared"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        282,
+        282
+      ],
+      "path": "ul/li",
+      "text": "slean: crates/lean-obj/src/ptrmap.rs (PtrMap, PtrSet, AddrHasher and the test ptr_set_keeps_its_elements_alive), crates/lean-obj/src/obj.rs (addr, is_exclusive, is_likely_unshared), crates/slean-meta/src/expr_def_eq.rs (Visited), crates/slean-tactic/src/meta/tactic/fun_ind_collect.rs (the collector and its cache), crates/slean-rt-core/src/alloc.rs (the free lists); the regression tests tests/lean/tactic/subst_dep_elim.lean and tests/lean/tactic/fun_cases_collect.lean; the memory-safety specification specs/003-memory-safety/spec.md (identity-keyed tables).",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "crates/lean-obj/src/ptrmap.rs"
+        },
+        {
+          "tag": "code",
+          "text": "PtrMap"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        },
+        {
+          "tag": "code",
+          "text": "AddrHasher"
+        },
+        {
+          "tag": "code",
+          "text": "ptr_set_keeps_its_elements_alive"
+        },
+        {
+          "tag": "code",
+          "text": "crates/lean-obj/src/obj.rs"
+        },
+        {
+          "tag": "code",
+          "text": "addr"
+        },
+        {
+          "tag": "code",
+          "text": "is_exclusive"
+        },
+        {
+          "tag": "code",
+          "text": "is_likely_unshared"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-meta/src/expr_def_eq.rs"
+        },
+        {
+          "tag": "code",
+          "text": "Visited"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-tactic/src/meta/tactic/fun_ind_collect.rs"
+        },
+        {
+          "tag": "code",
+          "text": "crates/slean-rt-core/src/alloc.rs"
+        },
+        {
+          "tag": "code",
+          "text": "tests/lean/tactic/subst_dep_elim.lean"
+        },
+        {
+          "tag": "code",
+          "text": "tests/lean/tactic/fun_cases_collect.lean"
+        },
+        {
+          "tag": "code",
+          "text": "specs/003-memory-safety/spec.md"
+        }
+      ]
+    },
+    {
+      "source_lines": [
+        283,
+        283
+      ],
+      "path": "ul/li",
+      "text": "Commits, as reported: the DependsOn fix (345c66db5, Dec 12, 2026), the collector fix for verse-lab/veil (d508739b6, Dec 12), PtrSet beside the existing PtrMap, with the audit (e96b8ca2f, Dec 12), and the linter memos (3f42d50ae, Dec 13).",
+      "marks": [
+        {
+          "tag": "code",
+          "text": "DependsOn"
+        },
+        {
+          "tag": "code",
+          "text": "verse-lab/veil"
+        },
+        {
+          "tag": "code",
+          "text": "PtrSet"
+        },
+        {
+          "tag": "code",
+          "text": "PtrMap"
+        }
+      ]
+    }
+  ]
+}

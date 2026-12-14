@@ -1,0 +1,42 @@
+{
+  "chapter": 9,
+  "engineering_endings": "PASS",
+  "id": "09-workbench",
+  "link_receipt_sha256": "29d6b2c9ff52e4eff559890ea17ebcf455d80fff2ed78aafbcf8403c8c37a031",
+  "literal_headings": "PASS",
+  "pages": [
+    {
+      "sha256": "5a25de271e4ee05ccefdb8c067c2be8c1c232328255a1ecb8dfed5cf012c1d5e",
+      "slug": "index"
+    },
+    {
+      "sha256": "83153e5679ba05af48503ed0060238b702a5e879f49d9da53634ad693f8b6516",
+      "slug": "01-recorded-reads"
+    },
+    {
+      "sha256": "f8f15c1c8f5cd34c79f0e0c6aea1497f7e7b31a8145d97d17a7c537adde791c7",
+      "slug": "02-resident-daemons"
+    },
+    {
+      "sha256": "d420ca2e9e6587d9cc78eb646f86f96770409b21c1c12977a7c097faba465e29",
+      "slug": "03-lake-exact-builds"
+    },
+    {
+      "sha256": "168a882098f83fc316c9527b4741a9124e9df805ecde416fe85d9999d8e5913f",
+      "slug": "04-snapshots-and-repl"
+    },
+    {
+      "sha256": "dde0d8e6e93d31e715f91d7b86a699a7d44c0af129ec2f934f7d2439e198c9b4",
+      "slug": "05-statements-first"
+    }
+  ],
+  "paragraph_review": "PASS",
+  "review": "review/09-workbench-recovery-PASS-5a25de27.md",
+  "review_sha256": "862be39a32b2e543ef25f59a76164748f0b82ea586917df515755f0b117a0c49",
+  "source_dir": "09-workbench",
+  "source_revision": "51656a2522f9b296d463147f7927536ad4e64415",
+  "sources_receipt": "review/09-workbench-recovered-links-5a25de27.json",
+  "technical_prose": "PASS",
+  "timeless_prose": "PASS",
+  "verdict": "PASS"
+}

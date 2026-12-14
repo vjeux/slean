@@ -1,0 +1,1 @@
+[data-figure^="4."] .m-plate{display:block;width:100%;height:auto;letter-spacing:0;font-variant-numeric:tabular-nums}[data-figure^="4."] [data-controls]:empty{display:none}.m-picker{display:inline-flex;align-items:center;gap:.75rem;font-family:var(--sans)}.m-picker input{width:clamp(130px,24vw,240px);accent-color:var(--accent)}

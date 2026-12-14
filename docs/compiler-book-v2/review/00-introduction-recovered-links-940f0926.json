@@ -1,0 +1,418 @@
+{
+  "chapter": "00-introduction",
+  "checked_at_unix": 1797231448,
+  "failed_or_unverified_urls": [],
+  "issues": [],
+  "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "links": [
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean)",
+      "occurrence": 1,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean) and [src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean) (the definitions behind the example)."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+      "end_line": 122,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 122,
+      "markup": "[src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean)",
+      "occurrence": 2,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "- Lean 4 v4.36.0: [src/Init/Prelude.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean) and [src/Init/Notation.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean) (the definitions behind the example)."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/README.md",
+      "end_line": 124,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 124,
+      "markup": "[README.md](https://github.com/vjeux/slean/blob/main/README.md)",
+      "occurrence": 3,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "  - [README.md](https://github.com/vjeux/slean/blob/main/README.md): what slean is."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/2eeb24446/README.md",
+      "end_line": 125,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 125,
+      "markup": "[README.md at 2eeb24446](https://github.com/vjeux/slean/blob/2eeb24446/README.md)",
+      "occurrence": 4,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "  - [README.md at 2eeb24446](https://github.com/vjeux/slean/blob/2eeb24446/README.md): the CPU profile of a 38,409-file formalization."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md",
+      "end_line": 126,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 126,
+      "markup": "[ARCHITECTURE.md](https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md)",
+      "occurrence": 5,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "  - [ARCHITECTURE.md](https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md): the reversed-tie measurement."
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean",
+      "end_line": 127,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 127,
+      "markup": "[src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean)",
+      "occurrence": 6,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "  - [src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean) in Lean v4.36.0 and commit [356279dc9](https://github.com/vjeux/slean/commit/356279dc9): the tower-term measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/356279dc9",
+      "end_line": 127,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 127,
+      "markup": "[356279dc9](https://github.com/vjeux/slean/commit/356279dc9)",
+      "occurrence": 7,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "  - [src/Lean/Meta/FunInfo.lean](https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean) in Lean v4.36.0 and commit [356279dc9](https://github.com/vjeux/slean/commit/356279dc9): the tower-term measurements."
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/001-compatibility/spec.md",
+      "end_line": 128,
+      "in_sources": true,
+      "kind": "markdown-link",
+      "line": 128,
+      "markup": "[specs/001-compatibility/spec.md](https://github.com/vjeux/slean/blob/main/specs/001-compatibility/spec.md)",
+      "occurrence": 8,
+      "page": "index.md",
+      "section": "Chapter 0 — Introduction to the Lean compiler / Sources",
+      "source_line": "  - [specs/001-compatibility/spec.md](https://github.com/vjeux/slean/blob/main/specs/001-compatibility/spec.md): the definition of compatibility and the variation of Lean's own heartbeat counts."
+    }
+  ],
+  "occurrences": 8,
+  "reviewer_policy": {
+    "allowlist_sha256": null,
+    "historical": {},
+    "lean_pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b"
+  },
+  "schema": 1,
+  "slean_pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+  "source_dir": "00-introduction",
+  "source_hashes": {
+    "index": "940f0926ef32a98aec2c8236f7bddafd399587556fb8ba7f00cbd3970fa48c87"
+  },
+  "status": "pass",
+  "unique_urls": 8,
+  "url_checks": [
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "9881a62e0ab999ad45cca44cbf54fc63e3b732bc",
+        "path": "src/Init/Notation.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Notation.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Notation.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "93cc20f0a801552ea7ca6ecfca2238c13ea48c5d",
+        "path": "src/Init/Prelude.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Init/Prelude.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Init/Prelude.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "v4.36.0",
+        "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "44ee46ca1761fba1e1d1380294b1762d8039ed49",
+        "path": "src/Lean/Meta/FunInfo.lean",
+        "pin": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "repository": "leanprover/lean4",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean",
+        "git_oid": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 248627,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/leanprover/lean4/blob/v4.36.0/src/Lean/Meta/FunInfo.lean"
+          }
+        ],
+        "status": "pass",
+        "title": "lean4/src/Lean/Meta/FunInfo.lean at v4.36.0 · leanprover/lean4 · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/2eeb24446/README.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "2eeb24446",
+        "commit": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "f5b1303d6d18e1152496ca8883f66f2d525efccd",
+        "path": "README.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/2eeb24446/README.md",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 189639,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/2eeb24446/README.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/README.md at 2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "c573313d72cd875cab245815ecfce269205e75ee",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "a2e83c11adeb0b624ada45fa82dd4e53781e3dc8",
+        "path": "ARCHITECTURE.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md",
+        "git_oid": "c573313d72cd875cab245815ecfce269205e75ee",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 212810,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/ARCHITECTURE.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/ARCHITECTURE.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/README.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "c573313d72cd875cab245815ecfce269205e75ee",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "aa3ece24727320b3f5f6b175f4d4e57c59d7dd34",
+        "path": "README.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/README.md",
+        "git_oid": "c573313d72cd875cab245815ecfce269205e75ee",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 209450,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/README.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/README.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/blob/main/specs/001-compatibility/spec.md",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "main",
+        "commit": "c573313d72cd875cab245815ecfce269205e75ee",
+        "historical_justification": null,
+        "kind": "blob",
+        "lines": null,
+        "object_id": "aed159feb5f30f222ba8f261d50197815aea80da",
+        "path": "specs/001-compatibility/spec.md",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/blob/main/specs/001-compatibility/spec.md",
+        "git_oid": "c573313d72cd875cab245815ecfce269205e75ee",
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 239432,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": false,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/blob/main/specs/001-compatibility/spec.md"
+          }
+        ],
+        "status": "pass",
+        "title": "slean/specs/001-compatibility/spec.md at main · vjeux/slean · GitHub"
+      }
+    },
+    {
+      "destination": "https://github.com/vjeux/slean/commit/356279dc9",
+      "local_error": null,
+      "local_evidence": {
+        "citation_ref": "356279dc9",
+        "commit": "356279dc9ac85b662895d0616360cad11209f038",
+        "historical_justification": null,
+        "kind": "commit",
+        "lines": null,
+        "object_id": "356279dc9ac85b662895d0616360cad11209f038",
+        "path": "",
+        "pin": "2eeb24446a0d3c615e3f5a52de9c7bfd017ff85b",
+        "repository": "vjeux/slean",
+        "total_lines": null
+      },
+      "status": "pass",
+      "web": {
+        "detail": "public GET, destination and non-error HTML title verified",
+        "final_status": 200,
+        "final_url": "https://github.com/vjeux/slean/commit/356279dc9",
+        "git_oid": null,
+        "hops": [
+          {
+            "attempts": 1,
+            "bytes_sampled": 393216,
+            "content_type": "text/html; charset=utf-8",
+            "error": null,
+            "location": null,
+            "sample_truncated": true,
+            "status": 200,
+            "url": "https://github.com/vjeux/slean/commit/356279dc9"
+          }
+        ],
+        "status": "pass",
+        "title": "slean-meta, slean-elab: getFunInfo's collectDeps and the unusedSectio… · vjeux/slean@356279d · GitHub"
+      }
+    }
+  ]
+}
