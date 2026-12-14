@@ -317,3 +317,127 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
     assert_eq!(want, Ok(()));
     assert_eq!(got, want);
 }
+
+/// `d` with its terms copied into the overlay `l`.
+fn copy_decl(l: &mut Local<'_>, d: &ExportDecl) -> ExportDecl {
+    let mut memo = HashMap::new();
+    let mut m = |t: &mut ExprId| *t = copy(l, *t, &mut memo);
+    let mut d = d.clone();
+    match &mut d {
+        ExportDecl::Constant(c) => match c {
+            ConstantInfo::Axiom(v) => m(&mut v.cval.ty),
+            ConstantInfo::Defn(v) => {
+                m(&mut v.cval.ty);
+                m(&mut v.value);
+            }
+            ConstantInfo::Thm(v) => {
+                m(&mut v.cval.ty);
+                m(&mut v.value);
+            }
+            ConstantInfo::Opaque(v) => {
+                m(&mut v.cval.ty);
+                m(&mut v.value);
+            }
+            ConstantInfo::Quot(v) => m(&mut v.cval.ty),
+            ConstantInfo::Induct(v) => m(&mut v.cval.ty),
+            ConstantInfo::Ctor(v) => m(&mut v.cval.ty),
+            ConstantInfo::Rec(v) => {
+                m(&mut v.cval.ty);
+                for r in &mut v.rules {
+                    m(&mut r.rhs);
+                }
+            }
+        },
+        ExportDecl::Inductive { types, ctors, recs } => {
+            for t in types {
+                m(&mut t.cval.ty);
+            }
+            for c in ctors {
+                m(&mut c.cval.ty);
+            }
+            for r in recs {
+                m(&mut r.cval.ty);
+                for x in &mut r.rules {
+                    m(&mut x.rhs);
+                }
+            }
+        }
+    }
+    d
+}
+
+/// The verdict of `check_decoded` on every declaration of `text` (each at its order, entry 0
+/// a copy of the first, never checked), decoded into the worker's overlay with nothing in
+/// its environment and a loader that has nothing; and the number of times it decoded. The
+/// first decoding leaves out the value of theorem `hole`, which the evaluation-based checker
+/// then declines.
+fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize) {
+    std::thread::Builder::new()
+        .stack_size(512 << 20)
+        .spawn(move || {
+            let ex = slean_export::read_bytes(&text, 1).expect("read the export");
+            let empty = Env::new();
+            let loading = Loading::new(Copying {
+                env: &empty,
+                asked: RefCell::new(Vec::new()),
+                refuse: None,
+                fail: None,
+            });
+            let mut w = Worker::<true, false, Copying>::with_loader(
+                &ex.store,
+                &empty,
+                Buffers::new(),
+                &loading,
+            );
+            w.set_stack_room(512 << 20);
+            let mut calls = 0;
+            let r = w
+                .check_decoded(|l| {
+                    calls += 1;
+                    let mut out = vec![copy_decl(l, &ex.decls[0])];
+                    out.extend(ex.decls.iter().map(|d| copy_decl(l, d)));
+                    if calls == 1 {
+                        for d in &mut out {
+                            if let ExportDecl::Constant(ConstantInfo::Thm(t)) = d
+                                && Some(ex.store.name_to_string(t.cval.name).as_str()) == hole
+                            {
+                                t.value = ExprId::NONE;
+                            }
+                        }
+                    }
+                    out
+                })
+                .map_err(|e| (e.failure, e.msg));
+            (r, calls)
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread")
+}
+
+/// spec 014 FR15: a worker checks declarations decoded into its overlay for the check (the
+/// kernel on `addDecl` keeps no declaration resident): each at its order, seen by the later
+/// ones (own constants before the environment and the loader), inductive blocks and unsafe
+/// definitions by its reference port from that port's own decoded copy, with a full
+/// environment's verdicts.
+#[test]
+fn a_worker_checks_declarations_decoded_into_its_overlay() {
+    for text in [AND, AND_NO_WHNF] {
+        let (r, calls) = decoded_verdict(text.as_bytes().to_vec(), None);
+        assert_eq!(r, Ok(()));
+        // Once for the evaluation-based checker, once for the port (the inductive blocks).
+        assert_eq!(calls, 2);
+    }
+}
+
+/// spec 014 FR15: a declaration the evaluation-based checker declines ends its session, and the
+/// decoded terms with it: the reference port checks it from its own copy, and the worker
+/// decodes again before checking the next declaration, which names the earlier ones.
+#[test]
+fn a_worker_decodes_again_after_a_declined_declaration() {
+    let (r, calls) = decoded_verdict(AND.as_bytes().to_vec(), Some("And.left"));
+    assert_eq!(r, Ok(()));
+    // The evaluation-based checker's copy, the port's (`And.left` with its value), and the
+    // evaluation-based checker's again after the session `And.left` ended.
+    assert_eq!(calls, 3);
+}

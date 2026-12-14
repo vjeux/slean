@@ -398,6 +398,101 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// Checks declarations `1..` of what `decode` writes into this worker's overlay, each at its
+    /// order (entry 0 is never checked), as [`Worker::check`] would with them in the environment,
+    /// and drops their terms with the session (spec 014 FR15): a check holds only the
+    /// declarations in flight. The worker decodes after starting a new session if the current
+    /// one is full, and again, into whichever overlay checks next, after a session ends: the
+    /// reference port's for a declaration it checks (an inductive block, the quotient package,
+    /// an unsafe or partial definition, one the evaluation-based checker declines), the
+    /// evaluation-based checker's after a new session. `decode` must write the same
+    /// declarations each time. Stops at the first failure. Needs a loader
+    /// ([`Worker::with_loader`]).
+    pub fn check_decoded(
+        &mut self,
+        mut decode: impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
+    ) -> R<()> {
+        let loading = self
+            .vk
+            .loading
+            .expect("check_decoded needs a worker with a loader (Worker::with_loader)");
+        let mut decls: Vec<ExportDecl> = Vec::new();
+        // The session the evaluation-based checker's copy is of, and the port's copy.
+        let mut vk_epoch = None;
+        let mut port: Option<(Vec<ExportDecl>, u64)> = None;
+        let mut r = Ok(());
+        if self.vk.session_full() {
+            self.vk.reset_session();
+        }
+        for k in 1.. {
+            // Decoded terms last until the session ends (a declined declaration ends it).
+            if vk_epoch != Some(self.vk.epoch) {
+                decls = decode(&mut self.vk.st);
+                self.vk.set_own(&decls, loading);
+                vk_epoch = Some(self.vk.epoch);
+            }
+            if k >= decls.len() {
+                break;
+            }
+            r = self.check_decoded_one(&decls, k, &mut port, &mut decode);
+            if r.is_err() {
+                break;
+            }
+        }
+        self.vk.clear_own();
+        self.tc.clear_own();
+        r
+    }
+
+    /// [`Worker::check_decoded`] of declaration `k` of `decls` (the evaluation-based checker's
+    /// copy); `port` is the reference port's copy and the session it is of.
+    fn check_decoded_one(
+        &mut self,
+        decls: &[ExportDecl],
+        k: usize,
+        port: &mut Option<(Vec<ExportDecl>, u64)>,
+        decode: &mut impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
+    ) -> R<()> {
+        crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
+        if handled(&decls[k]) {
+            self.vk.limit = k as u32;
+            let ExportDecl::Constant(c) = &decls[k] else {
+                unreachable!()
+            };
+            self.vk.missed.set(false);
+            let r = match self.vk.check_constant(c) {
+                Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
+                    e.failure = Failure::Decline;
+                    Err(e)
+                }
+                r => r,
+            };
+            match r {
+                // As in [`Worker::check`]: the reference port takes a declaration the
+                // evaluation-based checker declines, unless it ran out of steps or was cancelled.
+                Err(e) if e.failure == Failure::Decline => {
+                    self.vk.reset_session();
+                    if std::mem::take(&mut self.vk.limit_hit) {
+                        return Err(e);
+                    }
+                }
+                r => return r,
+            }
+        }
+        if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
+            self.tc.reset_session();
+        }
+        if !matches!(port, Some((_, e)) if *e == self.tc.epoch) {
+            let d = decode(&mut self.tc.st);
+            self.tc.set_own(&d);
+            *port = Some((d, self.tc.epoch));
+        }
+        let (d, _) = port.as_ref().expect("decoded just above");
+        // An inductive block is checked without the evaluation-based checker's help: its terms
+        // are the port's overlay terms, which that checker does not read.
+        crate::check_decl(&mut self.tc, d, k)
+    }
+
     /// Drops everything learnt (after a failure: later declarations may depend on it).
     pub fn reset(&mut self) {
         self.vk.reset_session();

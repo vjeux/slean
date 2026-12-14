@@ -422,6 +422,11 @@ pub(crate) struct Vk<
     loaded_consts: FxHashMap<NameId, Option<&'a ConstantInfo>>,
     /// Constants `env` holds whose related constants this session made sure of.
     related_done: rustc_hash::FxHashSet<NameId>,
+    /// The declarations [`Worker::check_decoded`] decoded into this session's overlay, by name,
+    /// with their order.
+    own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
+    /// Sessions started (a decoded declaration's terms last until the next).
+    pub(crate) epoch: u64,
     /// A lookup found no constant where a loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
@@ -813,6 +818,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             loading: None,
             loaded_consts: FxHashMap::default(),
             related_done: Default::default(),
+            own_consts: FxHashMap::default(),
+            epoch: 0,
             missed: std::cell::Cell::new(false),
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
@@ -830,6 +837,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Drops every value and memo.
     pub fn reset_session(&mut self) {
         stat!(self.sessions);
+        self.epoch += 1;
         // A session's terms go; its universe levels (and their substitution caches) are mostly
         // the next session's, and stay until the overlay holds `LEVEL_KEEP` of them.
         if self.st.num_local_levels() < LEVEL_KEEP {
@@ -843,6 +851,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // Loaded constants' terms were overlay terms.
             self.loaded_consts.clear();
             self.related_done.clear();
+            self.own_consts.clear();
         }
         self.start_session();
     }
@@ -1084,6 +1093,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The constant named `n`, if visible.
     #[inline]
     fn decl(&self, n: NameId) -> Option<&'a ConstantInfo> {
+        if L::LOADS
+            && !self.own_consts.is_empty()
+            && let Some(&(c, order)) = self.own_consts.get(&n)
+        {
+            return (order < self.limit).then_some(c);
+        }
         let env: &'a Env = self.env;
         match env.get(n) {
             Some(e) if e.order < self.limit => Some(&e.info),
@@ -1118,15 +1133,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.ensure_slow(n)
     }
 
+    /// Holds the declarations `1..` of `decls`, decoded into this session's overlay
+    /// ([`Worker::check_decoded`]), as the check's own constants, each at its order.
+    pub(crate) fn set_own(&mut self, decls: &[ExportDecl], loading: &'a crate::loader::Loading<L>) {
+        self.own_consts.clear();
+        for (k, d) in decls.iter().enumerate().skip(1) {
+            for c in crate::loader::constants_of(d) {
+                let n = c.name();
+                self.own_consts.insert(n, (loading.hold(c), k as u32));
+            }
+        }
+    }
+
+    /// Forgets the own constants of the last [`Vk::set_own`].
+    pub(crate) fn clear_own(&mut self) {
+        self.own_consts.clear();
+    }
+
     /// [`Vk::ensure_const`] of a name this session has not seen: a constant `env` holds brings
     /// the constants its record names (a loader may have stored it alone), any other is loaded.
     #[cold]
     #[inline(never)]
     fn ensure_slow(&mut self, n: NameId) -> R<()> {
         let env: &'a Env = self.env;
-        if let Some(e) = env.get(n) {
+        let held = match self.own_consts.get(&n) {
+            Some(&(c, _)) => Some(c),
+            None => env.get(n).map(|e| &e.info),
+        };
+        if let Some(c) = held {
             self.related_done.insert(n);
-            for m in crate::loader::related(&e.info) {
+            for m in crate::loader::related(c) {
                 self.ensure_const(m)?;
             }
             return Ok(());

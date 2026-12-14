@@ -60,6 +60,11 @@ impl<L: EnvLoader> Loading<L> {
         self.arena.len()
     }
 
+    /// Stores `c` (a declaration a worker checks, decoded into its overlay).
+    pub(crate) fn hold(&self, c: ConstantInfo) -> &ConstantInfo {
+        self.arena.alloc(c)
+    }
+
     /// Loads `name` into `local` and stores it.
     pub(crate) fn load(
         &self,
@@ -74,6 +79,20 @@ impl<L: EnvLoader> Loading<L> {
 /// block, a constructor's inductive, a recursor's block and its rules' constructors. A worker
 /// with a loader makes sure of them with the record, whether it loaded it or its environment
 /// holds it (a loader may have stored the record alone).
+/// The constants of a declaration, as the environment holds them.
+pub(crate) fn constants_of(d: &slean_term::decl::ExportDecl) -> Vec<ConstantInfo> {
+    match d {
+        slean_term::decl::ExportDecl::Constant(c) => vec![c.clone()],
+        slean_term::decl::ExportDecl::Inductive { types, ctors, recs } => types
+            .iter()
+            .cloned()
+            .map(ConstantInfo::Induct)
+            .chain(ctors.iter().cloned().map(ConstantInfo::Ctor))
+            .chain(recs.iter().cloned().map(ConstantInfo::Rec))
+            .collect(),
+    }
+}
+
 pub(crate) fn related(c: &ConstantInfo) -> Vec<NameId> {
     match c {
         ConstantInfo::Induct(v) => v.ctors.iter().chain(&v.all).copied().collect(),

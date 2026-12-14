@@ -201,6 +201,11 @@ pub struct Checker<'a> {
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     /// Constants held (by `env` or the block) whose related constants this session made sure of.
     related_done: FxHashSet<NameId>,
+    /// The declarations decoded into this session's overlay for a check
+    /// ([`crate::nbe::Worker::check_decoded`]), by name, with their order.
+    own_consts: FxHashMap<NameId, (Rc<ConstantInfo>, u32)>,
+    /// Sessions started (a decoded declaration's terms last until the next).
+    pub(crate) epoch: u64,
     /// A lookup found no constant where the loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
@@ -298,6 +303,8 @@ impl<'a> Checker<'a> {
             loader: None,
             loaded_consts: FxHashMap::default(),
             related_done: FxHashSet::default(),
+            own_consts: FxHashMap::default(),
+            epoch: 0,
             missed: std::cell::Cell::new(false),
             success: FxHashSet::default(),
             failure: FxHashSet::default(),
@@ -349,6 +356,8 @@ impl<'a> Checker<'a> {
         self.loaded.clear();
         self.loaded_consts.clear();
         self.related_done.clear();
+        self.own_consts.clear();
+        self.epoch += 1;
         self.st.clear();
         self.names = Names::new(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
@@ -384,6 +393,12 @@ impl<'a> Checker<'a> {
             && let Some(c) = self.overlay.get(&n)
         {
             return Some(CRef::Over(c.clone()));
+        }
+        // A check's own constants, after the block being added (which holds the block's).
+        if !self.own_consts.is_empty()
+            && let Some((c, order)) = self.own_consts.get(&n)
+        {
+            return (*order < self.limit).then(|| CRef::Over(c.clone()));
         }
         let env: &'a Env = self.env;
         match env.get(n) {
@@ -437,7 +452,11 @@ impl<'a> Checker<'a> {
             return Ok(());
         }
         let env: &'a Env = self.env;
-        let held = match self.overlay.get(&n) {
+        let held = match self
+            .overlay
+            .get(&n)
+            .or_else(|| self.own_consts.get(&n).map(|x| &x.0))
+        {
             Some(c) => Some(crate::loader::related(c)),
             None => env.get(n).map(|e| crate::loader::related(&e.info)),
         };
@@ -505,6 +524,41 @@ impl<'a> Checker<'a> {
             ExprView::Const(n, _) => self.ensure(n),
             _ => Ok(()),
         }
+    }
+
+    /// Holds the declarations `1..` of `decls`, decoded into this session's overlay, as the
+    /// check's own constants, each at its order.
+    pub(crate) fn set_own(&mut self, decls: &[ExportDecl]) {
+        self.own_consts.clear();
+        for (k, d) in decls.iter().enumerate().skip(1) {
+            for c in crate::loader::constants_of(d) {
+                self.own_consts.insert(c.name(), (Rc::new(c), k as u32));
+            }
+        }
+    }
+
+    /// Forgets the own constants of the last [`Checker::set_own`].
+    pub(crate) fn clear_own(&mut self) {
+        self.own_consts.clear();
+    }
+
+    /// The constant named `n` among the check's own constants or the environment's, whatever
+    /// its order.
+    pub(crate) fn own_or_env(&self, n: NameId) -> Option<ConstantInfo> {
+        match self.own_consts.get(&n) {
+            Some((c, _)) => Some((**c).clone()),
+            None => self.env.get(n).map(|e| e.info.clone()),
+        }
+    }
+
+    /// [`Checker::add_inductive`] of the block `decode` writes into this checker's overlay (its
+    /// terms dropped with the session; spec 014 FR15).
+    pub fn add_inductive_decoded(
+        &mut self,
+        decode: impl FnOnce(&mut Local<'a>) -> crate::inductive::IndDecl,
+    ) -> R<Vec<ConstantInfo>> {
+        let d = decode(&mut self.st);
+        self.add_inductive(&d)
     }
 
     /// `r` as a verdict: with a loader, a rejection after a lookup no load answered is a

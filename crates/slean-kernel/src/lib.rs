@@ -115,9 +115,9 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
             {
                 for &n in &d.all {
                     if n != d.cval.name
-                        && let Some(e) = tc.env.get(n)
+                        && let Some(c) = tc.own_or_env(n)
                     {
-                        block.push(e.info.clone());
+                        block.push(c);
                     }
                 }
             }
