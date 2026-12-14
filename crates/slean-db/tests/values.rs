@@ -270,7 +270,10 @@ fn a_delta_store_holds_what_its_base_lacks() {
     let back = slean_db::values::of_file(&file).unwrap().unwrap();
     assert_eq!(back.base, delta.base);
     assert_eq!(back.content_id_bytes(), delta.content_id_bytes());
-    assert_eq!(base.count + delta.count, full.count);
+    // Its objects: the full store's past the base's, and copies of the base's outside its shared
+    // table that its modules reach (layout 4), a few.
+    assert!(base.count + delta.count >= full.count);
+    assert!((base.count + delta.count - full.count) * 20 < delta.count);
     let size = |e: &slean_db::values::Encoded| e.lens.len() + e.bodies.len() + e.refs.len();
     assert!(
         size(&delta) < size(&full),
@@ -283,7 +286,7 @@ fn a_delta_store_holds_what_its_base_lacks() {
         .unwrap()
         .finish()
         .unwrap();
-    assert_eq!(dec.len(), full.count as usize);
+    assert_eq!(dec.len(), (base.count + delta.count) as usize);
     assert_eq!(dec.modules.len(), full_closure.len());
     let dir = std::env::temp_dir().join(format!("slean-delta-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -685,4 +688,80 @@ fn walk(d: &std::path::Path) -> Vec<PathBuf> {
         }
     }
     out
+}
+
+/// spec 018 FR12 (layout 4): the objects several modules reach are numbered first (the shared
+/// table), then each module's own, in a segment of its own modules: a module's files are built from
+/// the shared table and the one segment holding its own objects, nothing else decoded, and they are
+/// the files the whole store decodes to, byte for byte; a delta store's modules the same over their
+/// base.
+#[test]
+fn a_module_needs_the_shared_table_and_its_own_segment() {
+    use slean_db::values::{Lazy, encode_delta, encode_segmented};
+    use std::sync::Arc;
+    let search = SearchPath::new(vec![lib_lean()]);
+    let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
+    let enc = Arc::new(encode_segmented(&closure, 4096).unwrap());
+    let whole = decode(&enc).unwrap();
+    let lazy = Lazy::new(enc.clone(), None).unwrap();
+    assert!(
+        lazy.segments() > lazy.shared_segment_count() + 2,
+        "own segments"
+    );
+    let mut own_seen = 0;
+    for (i, m) in lazy.modules().iter().enumerate() {
+        let fresh = Lazy::new(enc.clone(), None).unwrap();
+        fresh.decode_shared().unwrap();
+        let files = fresh.module_files(i).unwrap();
+        assert_eq!(files, whole.module_files(i).unwrap(), "{}", m.name);
+        let own = usize::from(fresh.own_segment(i).is_some());
+        own_seen += own;
+        assert_eq!(
+            fresh.decoded_segments(),
+            fresh.shared_segment_count() + own,
+            "{}: decoded beyond the shared table and its own segment",
+            m.name
+        );
+        // The same from the store decoded segment by segment across modules.
+        assert_eq!(lazy.module_files(i).unwrap(), files);
+    }
+    assert!(own_seen > 0);
+    // A delta store over Init.Prelude's store: its modules' files over the base, lazily.
+    let base_closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let base = Arc::new(encode_segmented(&base_closure, 4096).unwrap());
+    let mut both = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let base_len = both.len();
+    both.extend(open_closure(&search, &[mod_name("Init.Core")]).unwrap());
+    let delta = Arc::new(encode_delta(&base, base_len, &both, None, 4096).unwrap());
+    let full = slean_db::values::Decoder::with_base(
+        &delta,
+        decode(&base).unwrap(),
+        base.content_id_bytes(),
+    )
+    .unwrap()
+    .finish()
+    .unwrap();
+    let base_lazy = Arc::new(Lazy::new(base, None).unwrap());
+    let dl = Lazy::new(delta, Some(base_lazy.clone())).unwrap();
+    dl.decode_shared().unwrap();
+    // Its own modules read their base's shared table only (the base objects outside it that they
+    // reach are copied into the delta); its base's modules read the base.
+    let (own, of_base): (Vec<usize>, Vec<usize>) =
+        (0..dl.modules().len()).partition(|&i| !dl.is_base_module(i));
+    assert!(!own.is_empty());
+    for i in own.into_iter().chain(of_base) {
+        assert_eq!(
+            dl.module_files(i).unwrap(),
+            full.module_files(i).unwrap(),
+            "delta {}",
+            dl.modules()[i].name
+        );
+        if !dl.is_base_module(i) {
+            assert!(
+                base_lazy.decoded_segments() <= base_lazy.shared_segment_count(),
+                "{} read its base's own segments",
+                dl.modules()[i].name
+            );
+        }
+    }
 }
