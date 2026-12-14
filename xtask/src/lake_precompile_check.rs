@@ -18,7 +18,8 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       `precompileImports`): slean's `lake build` of each importing target must take the native
       path (SLEAN_LAKE_NATIVE_LOG), succeed, and report the messages Lean's precompiled build
       reports (its `#eval`s of the precompiled modules' initialized references), and build no
-      shared library where Lean's build makes them. BIN is a slean toolchain's lake (default
+      shared library where Lean's build makes them; and once Lake's own build (SLEAN_LAKE_NATIVE=0)
+      built the workspace, slean's default path must build nothing again. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -212,6 +213,61 @@ pub fn run(args: &Args) -> Result<(), String> {
         failures.push(format!(
             "shared libraries: slean built {mine:?}; Lean built {}",
             lean.len()
+        ));
+    }
+    // A workspace Lake's own build built first (its shared libraries, their traces in importers'
+    // traces) stays with Lake's own build: natively, every importer of a precompiled library would
+    // be built again (native precompilation mixes no shared library into traces).
+    let lakeown = scratch.join("lakeown");
+    copy_tree(&test, &lakeown)?;
+    let mut first = Vec::new();
+    for target in TARGETS {
+        let o = run_in(
+            &lakeown,
+            &lake,
+            &["build", target],
+            &[
+                ("SLEAN_LAKE_NATIVE", Path::new("0")),
+                ("LEAN_SYSROOT", &sysroot),
+            ],
+        )?;
+        first.push(o.code);
+    }
+    let again_log = scratch.join("lakeown.log");
+    let (mut codes, mut paths, mut rebuilt) = (Vec::new(), Vec::new(), Vec::new());
+    for target in TARGETS {
+        let o = run_in(
+            &lakeown,
+            &lake,
+            &["build", target],
+            &[
+                ("SLEAN_LAKE_NATIVE_LOG", &again_log),
+                ("LEAN_SYSROOT", &sysroot),
+            ],
+        )?;
+        codes.push(o.code);
+        paths.push(last_line(&again_log));
+        rebuilt.extend(
+            o.out
+                .lines()
+                .filter(|l| l.contains("] Built "))
+                .map(String::from),
+        );
+    }
+    let ok = first.iter().chain(codes.iter()).all(|&c| c == 0) && rebuilt.is_empty();
+    println!(
+        " {}. Lake's own build first  {}",
+        TARGETS.len() + 2,
+        if ok {
+            "then replayed by slean's default path".to_string()
+        } else {
+            format!("WRONG: {} job(s) built again", rebuilt.len())
+        }
+    );
+    if !ok {
+        failures.push(format!(
+            "after Lake's own build (exits {first:?}), slean's default path (exits {codes:?}, paths {paths:?}) built again:\n{}",
+            rebuilt.join("\n")
         ));
     }
     if failures.is_empty() {

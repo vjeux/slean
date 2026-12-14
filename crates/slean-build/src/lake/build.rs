@@ -613,6 +613,30 @@ fn precompile_clang_wanted(value: Option<&str>) -> bool {
 /// instead: `clang` asked (`SLEAN_PRECOMPILE_CLANG=1`), native code linked in (`moreLinkArgs`),
 /// or an extern symbol slean cannot call in one of its modules (perf-jit's detector: every
 /// module's source, and the IR of the modules built, for externs a macro generates).
+/// spec 015 FR21: whether Lake built shared libraries for package `p`: a `.so`, `.dylib` or `.dll`
+/// trace file in its library directories (a module's library in `leanLibDir`, a library's in
+/// `nativeLibDir`). Native precompilation writes none, and a natively built workspace has no
+/// `extern_lib` (Lake's loader alone describes those).
+fn lake_built_shared_libraries(p: &super::workspace::Package) -> bool {
+    let dirs = [
+        p.lean_lib_dir(),
+        super::workspace::join(&p.build_dir(), &p.config.native_lib_dir),
+    ];
+    dirs.iter().any(|d| {
+        std::fs::read_dir(d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|e| {
+                let name = e.file_name();
+                let name = name.to_string_lossy();
+                [".so.trace", ".dylib.trace", ".dll.trace"]
+                    .iter()
+                    .any(|x| name.ends_with(x))
+            })
+    })
+}
+
 fn precompile_natively(
     p: &super::workspace::Package,
     l: &LeanLibConfig,
@@ -1606,15 +1630,24 @@ impl Plan {
             .into_iter()
             .filter_map(|(on, what)| on.then_some(what))
             .collect();
-            // spec 031 FR18: a library precompiled by a package whose build directory came from a
-            // downloaded archive: its importers' traces (the archive's, and those Lake's own build
-            // writes from the hashes recorded beside the removed libraries) mix in its shared
-            // libraries, which native precompilation leaves out; Lake's own build replays them.
-            if !precompiled.is_empty() && p.build_dir().join(super::ARCHIVE_MARKER).exists() {
-                bad.push(format!(
-                    "{} from a downloaded build archive",
-                    precompiled.join(", ")
-                ));
+            // spec 015 FR21, spec 031 FR18: a library precompiled by a package whose shared
+            // libraries Lake built (Lake's own build, Lean's Lake, or a downloaded archive's, whose
+            // traces unpacking keeps): its importers' traces mix them in, which native
+            // precompilation leaves out, so the native path would build every importer again
+            // (Aeneas's tests after a first build from source: 374 jobs on a no-op); Lake's own
+            // build replays them.
+            if !precompiled.is_empty() {
+                if p.build_dir().join(super::ARCHIVE_MARKER).exists() {
+                    bad.push(format!(
+                        "{} from a downloaded build archive",
+                        precompiled.join(", ")
+                    ));
+                } else if lake_built_shared_libraries(p) {
+                    bad.push(format!(
+                        "{} with shared libraries Lake built",
+                        precompiled.join(", ")
+                    ));
+                }
             }
             if !precompiled.is_empty() {
                 let mods: Vec<&Module> = self
