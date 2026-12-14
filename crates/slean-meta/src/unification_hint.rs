@@ -285,29 +285,16 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
         );
         match kind {
             0 => crate::imports::meta_modify_env(m, |env| {
-                slean_env::scoped_env_extension::add_entry(
-                    ::lean_obj::retype(ext),
-                    env,
-                    ::lean_obj::retype(entry),
-                )
+                slean_env::scoped_env_extension::add_entry(ext, env, entry)
             }),
             1 => crate::imports::meta_modify_env(m, |env| {
-                slean_env::scoped_env_extension::add_local_entry(
-                    ::lean_obj::retype(ext),
-                    env,
-                    ::lean_obj::retype(entry),
-                )
+                slean_env::scoped_env_extension::add_local_entry(ext, env, entry)
             }),
             _ => {
                 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
                 let ns = m.inner().ctx().to_cold().curr_namespace().clone();
                 crate::imports::meta_modify_env(m, |env| {
-                    slean_env::scoped_env_extension::add_scoped_entry(
-                        ::lean_obj::retype(ext),
-                        env,
-                        ns,
-                        ::lean_obj::retype(entry),
-                    )
+                    slean_env::scoped_env_extension::add_scoped_entry(ext, env, ns, entry)
                 })
             }
         }

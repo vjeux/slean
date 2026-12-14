@@ -359,12 +359,32 @@ fn add_entry_core(ext: Ext, env: LeanEnvironment, entry: Entry<Obj>, b: &Obj) ->
 }
 
 /// `ScopedEnvExtension.addEntry ext env b`: a global entry.
-pub fn add_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
+/// `addEntry` over any views of the extension's types (spec 016 FR54: lean-calls' item is generic,
+/// the export glue instantiates `Obj`; the same objects).
+pub fn add_entry<A: Value, B: Value, S: Value>(
+    ext: ScopedEnvExtension<A, B, S>,
+    env: LeanEnvironment,
+    b: B,
+) -> LeanEnvironment {
+    add_entry_obj(lean_obj::retype(ext), env, b.into_obj())
+}
+
+pub fn add_entry_obj(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
     add_entry_core(ext, env, Entry::global(b.clone()), &b)
 }
 
 /// `ScopedEnvExtension.addScopedEntry ext env ns b`.
-pub fn add_scoped_entry(ext: Ext, env: LeanEnvironment, ns: Name, b: Obj) -> LeanEnvironment {
+/// Over any views of the extension's types (spec 016 FR54).
+pub fn add_scoped_entry<A: Value, B: Value, S: Value>(
+    ext: ScopedEnvExtension<A, B, S>,
+    env: LeanEnvironment,
+    ns: Name,
+    b: B,
+) -> LeanEnvironment {
+    add_scoped_entry_obj(lean_obj::retype(ext), env, ns, b.into_obj())
+}
+
+pub fn add_scoped_entry_obj(ext: Ext, env: LeanEnvironment, ns: Name, b: Obj) -> LeanEnvironment {
     add_entry_core(ext, env, Entry::scoped(ns, b.clone()), &b)
 }
 
@@ -390,7 +410,16 @@ fn stack_modify(descr: &Descr, states: List<State<Obj>>, b: &Obj) -> List<State<
 }
 
 /// `ScopedEnvExtension.addLocalEntry ext env b`.
-pub fn add_local_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
+/// Over any views of the extension's types (spec 016 FR54).
+pub fn add_local_entry<A: Value, B: Value, S: Value>(
+    ext: ScopedEnvExtension<A, B, S>,
+    env: LeanEnvironment,
+    b: B,
+) -> LeanEnvironment {
+    add_local_entry_obj(lean_obj::retype(ext), env, b.into_obj())
+}
+
+pub fn add_local_entry_obj(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
     let log = write_log(&ext, &b);
     let descr = ext.descr().clone();
     let pext = ext.ext().clone();

@@ -602,18 +602,14 @@ pub(crate) fn add_panel_widget_env(
 ) -> lean_types::lean::environment::LeanEnvironment {
     let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
     match kind {
-        0 => slean_env::scoped_env_extension::add_entry(
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
-            env,
-            entry.into_obj(),
-        ),
+        0 => slean_env::scoped_env_extension::add_entry(panel_widgets_ext(), env, entry.into_obj()),
         1 => slean_env::scoped_env_extension::add_local_entry(
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
+            panel_widgets_ext(),
             env,
             entry.into_obj(),
         ),
         _ => slean_env::scoped_env_extension::add_scoped_entry(
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
+            panel_widgets_ext(),
             env,
             ns,
             entry.into_obj(),

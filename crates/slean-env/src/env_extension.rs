@@ -477,7 +477,28 @@ fn find_imported<'a>(
 }
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
-pub fn map_find(
+/// `MapDeclarationExtension.find?` over any view of the value (spec 016 FR54: lean-calls' item is
+/// generic, the export glue instantiates `Obj`; the same objects).
+pub fn map_find<T: lean_obj::Value>(
+    inst: impl std::borrow::Borrow<Inhabited<T>>,
+    ext: &MapDeclarationExtension<T>,
+    environment: LeanEnvironment,
+    decl: Name,
+    mode: &AsyncMode,
+    level: OLeanLevel,
+) -> lean_types::Option<T> {
+    drop(inst);
+    map_find_with(
+        lean_obj::retype_ref(ext),
+        &environment,
+        &decl,
+        mode,
+        level,
+        |v| lean_types::Option::from_option(v.cloned().map(lean_obj::retype)),
+    )
+}
+
+pub fn map_find_obj(
     inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,
     environment: LeanEnvironment,

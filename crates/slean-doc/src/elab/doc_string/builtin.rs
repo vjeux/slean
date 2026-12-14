@@ -2402,10 +2402,7 @@ pub fn with_highlighting_info_trees<T>(
     let new_trees = if enabled {
         let mut all = outer;
         for t in slean_data::data::persistent_array::to_array(&trees).iter() {
-            all = ::lean_obj::retype(slean_data::data::persistent_array::push(
-                ::lean_obj::retype(all),
-                t.clone(),
-            ));
+            all = ::lean_obj::retype(slean_data::data::persistent_array::push(all, t.clone()));
         }
         all
     } else {

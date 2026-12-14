@@ -174,10 +174,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         let mut mapped = ::lean_obj::retype(slean_data::data::persistent_array::empty());
         for t in traces.iter() {
             let r = lean_calls::init::prelude::replace_ref(t.r#ref(), &cmd_ref);
-            mapped = slean_data::data::persistent_array::push(
-                mapped,
-                ::lean_obj::retype(t.clone().with_ref(r)),
-            );
+            mapped = slean_data::data::persistent_array::push(mapped, t.clone().with_ref(r));
         }
         let trace_state = s.trace_state().clone().with_traces(mapped);
         let messages = slean_data::vocab::message::message_log_append(

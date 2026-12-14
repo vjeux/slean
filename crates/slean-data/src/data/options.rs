@@ -143,8 +143,21 @@ pub fn option_get_q(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> LOpt
     options_get_q(inst, opts, opt.name())
 }
 /// `Option.get opts opt`: the option's value, else its default.
-pub fn option_get(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Obj {
+pub fn option_get_obj(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Obj {
     options_get(inst, opts, opt.name(), opt.def_value())
+}
+/// `Option.get opts opt`, over any view of the value (spec 016 FR54: lean-calls' item is
+/// generic, the export glue instantiates `Obj`; the same objects).
+pub fn option_get<T: Value>(
+    inst: lean_types::lean::data::kv_map::Value<T>,
+    opts: &Options,
+    opt: &LeanOption<T>,
+) -> T {
+    lean_obj::retype(option_get_obj(
+        lean_obj::retype(inst),
+        opts,
+        lean_obj::retype_ref(opt),
+    ))
 }
 /// `Option.set opts opt val`.
 /// Over any view of the value (spec 016 FR54: lean-calls' item is generic, the export glue

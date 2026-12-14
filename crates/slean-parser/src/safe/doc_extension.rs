@@ -187,8 +187,8 @@ pub mod rest {
         );
         let async_mode = pext.to_env_extension().async_mode().clone();
         ::lean_obj::retype(slean_env::env_extension::map_find(
-            lean_types::init::prelude::Inhabited::<Obj>::from_obj(inh),
-            ::lean_obj::retype_ref(ext),
+            lean_types::init::prelude::Inhabited::<T>::from_obj(inh),
+            ext,
             env.clone(),
             decl_name.clone(),
             &async_mode,
