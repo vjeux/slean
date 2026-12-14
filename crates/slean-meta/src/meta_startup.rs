@@ -1298,6 +1298,12 @@ pub fn init_fn_method_specs_attr()
         false,
         filter.clone(),
     );
+    // spec 036 FR4: v4.33 registers it with its own `registerParametricAttribute` (no `...Ext`).
+    slean_version::if_lt_4_34! {
+        return slean_env::attributes::register_parametric_attribute(lean_obj::Shared::new(imp).into_inner())
+            .map(lean_obj::Value::into_obj);
+    }
+    #[allow(unreachable_code)]
     let ext = slean_env::attributes::register_parametric_attribute_ext(
         lean_obj::Shared::new(r).into_inner(),
         false,

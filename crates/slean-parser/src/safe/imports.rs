@@ -111,12 +111,16 @@ slean_version::if_ge_4_34! {
     }
 }
 slean_version::if_lt_4_34! {
-    /// spec 036 FR4: `withForbiddens` was introduced in v4.34; build the closure directly in safe
-    /// Rust on v4.33.
+    /// spec 036 FR4: `withForbiddens` was introduced in v4.34. v4.33's context has one
+    /// `forbiddenTk?`, which `withForbiddens tks` sets to `tks[0]?`: `withForbidden tks[0]`'s
+    /// closure (`withoutForbidden`'s without a token), closures of compiled code, so that an
+    /// environment holding the parsers can be compacted (`--incr-header-save`).
     pub fn with_forbiddens_red_arg_lam_0_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure {
-        lean_obj::closure::Closure::from_fn_with(vec![a0], 1, |c, args| {
-            crate::safe::lams::with_forbiddens_lam_0(c[0].clone(), args[0].clone())
-        })
+        use lean_obj::Value as _;
+        match lean_obj::LArray::<lean_obj::LString>::from_obj(a0).get(0).cloned() {
+            Some(tk) => with_forbidden_lam_0_pap(tk.into_obj()),
+            None => without_forbidden_lam_0_pap(),
+        }
     }
 }
 

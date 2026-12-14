@@ -1529,6 +1529,16 @@ pub fn register_parametric_attribute(
     lean_types::lean::attributes::ParametricAttribute<Obj>,
     lean_types::init::system::io_error::Error,
 > {
+    // spec 036 FR4: v4.33 has neither `registerParametricAttributeExt` nor
+    // `registerParametricAttributeForExt` (nor the ports of their lambdas): its own
+    // `registerParametricAttribute` registers both with closures of compiled code, so that an
+    // environment holding them can be compacted (`--incr-header-save`), which the Rust closures of
+    // this port on v4.33 prevent.
+    slean_version::if_lt_4_34! {
+        return register_parametric_attribute_v433(imp.into_obj())
+            .map(lean_types::lean::attributes::ParametricAttribute::<Obj>::from_obj);
+    }
+    #[allow(unreachable_code)]
     use lean_types::lean::attributes::{AttributeImplCoreApi, ParametricAttributeImplApi};
     let ext = register_parametric_attribute_ext(
         imp.to_attribute_impl_core().r#ref().clone(),
@@ -1537,6 +1547,13 @@ pub fn register_parametric_attribute(
         false,
     )?;
     register_parametric_attribute_for_ext(imp, ext)
+}
+
+slean_version::if_lt_4_34! {
+    lean_obj::import! {
+        /// v4.33's own `registerParametricAttribute` (with its reduced arguments: `impl`).
+        fn register_parametric_attribute_v433(imp: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> = "slean_lean_l_Lean_registerParametricAttribute___redArg";
+    }
 }
 
 // ----- `registerEnumAttributes` (closures paps of its exported lambdas) -----

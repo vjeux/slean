@@ -256,7 +256,7 @@ slean_version::if_lt_4_36! {
     lean_obj::import! {
         pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 5;
     }
-    // Used on v4.33 only: v4.34 and v4.35 run Lean's own `initFn` (see `init_fn_deprecated_arg_attr`).
+    // Unused: v4.33-v4.35 run Lean's own `initFn` (see `init_fn_deprecated_arg_attr`).
     #[allow(dead_code)]
     fn deprecated_arg_add_pap(
         c0: lean_obj::Obj,
@@ -292,25 +292,21 @@ slean_version::if_lt_4_36! {
     }
 }
 
-slean_version::if_ge_4_34! {
-    slean_version::if_lt_4_36! {
-        lean_obj::import! {
-            /// v4.34 and v4.35's own `initFn` of `deprecated_arg` (spec 036 FR4): it registers the
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+            /// v4.33-v4.35's own `initFn` of `deprecated_arg` (spec 036 FR4): it registers the
             /// attribute with Lean's `add` and `erase`, closures of compiled code, so that an
             /// environment holding the attribute can be compacted (`--incr-header-save`), which the
             /// port's Rust closure (Rust state) prevents; Lean's `add` captures objects of its module.
-            fn deprecated_arg_init_fn_v434() -> Result<Obj, IoError> = "slean_lean_l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2_";
-        }
+            fn deprecated_arg_init_fn_v435() -> Result<Obj, IoError> = "slean_lean_l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2_";
     }
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `deprecated_arg, descr := "mark a
 /// parameter as deprecated", add }`: its `initFn`.
 pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
-    slean_version::if_ge_4_34! {
-        slean_version::if_lt_4_36! {
-            return deprecated_arg_init_fn_v434();
-        }
+    slean_version::if_lt_4_36! {
+        return deprecated_arg_init_fn_v435();
     }
     #[allow(unreachable_code)]
     let attr = name(&["deprecated_arg"]);
