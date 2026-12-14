@@ -476,7 +476,7 @@ pub fn library_note(lib: &Path) -> PathBuf {
 /// library of the cache).
 fn is_shim_name(s: &str) -> bool {
     s.strip_prefix("SleanPluginShim_")
-        .is_some_and(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        .is_some_and(|h| h.len() == 32 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// spec 015 FR13 with FR18: when the ahead-of-time library `lib`, just linked, calls functions or
