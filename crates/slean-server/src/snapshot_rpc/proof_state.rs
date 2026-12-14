@@ -757,14 +757,6 @@ fn nat_to_usize(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
 
-lean_obj::import! {
-    /// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`, what `leanchecker` runs).
-    fn kernel_replay(
-        new_constants: lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_types::lean::declaration::ConstantInfo>,
-        env: lean_types::lean::environment::KernelEnvironment,
-    ) -> Result<lean_types::lean::environment::KernelEnvironment, lean_types::init::system::io_error::Error> = "l_Lean_Kernel_Environment_replay";
-}
-
 /// The constants `after` has that `before` lacks, replayed through the kernel into `before`:
 /// the kernel's error if one is not accepted.
 fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(), String> {
@@ -800,7 +792,7 @@ fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(),
     if added == 0 {
         return Ok(());
     }
-    kernel_replay(new_constants, kbefore)
+    slean_env::replay::kernel_replay(&new_constants, kbefore)
         .map(|_| ())
         .map_err(|e| {
             lean_calls::init::system::io_error::to_string(e)
