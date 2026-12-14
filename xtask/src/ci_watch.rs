@@ -122,7 +122,7 @@ fn gh(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).to_string())
 }
 
-const REPO: &str = "vjeux/slean";
+const REPO: &str = slean_cdn::SLEAN_REPO;
 
 /// What ci-watch found: the report lines, and whether main's latest finished run failed.
 pub struct Watch {

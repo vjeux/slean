@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 /// The repository releases come from.
-pub const REPO: &str = "vjeux/slean";
+pub const REPO: &str = slean_cdn::SLEAN_REPO;
 
 /// The release platform of this machine, as archives name it (spec 035 FR3), if slean ships one.
 pub fn platform() -> Option<&'static str> {
@@ -128,7 +128,7 @@ pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacke
         let rel = entry.path().map_err(e)?.into_owned();
         if rel.components().next() != Some(Component::Normal(OsStr::new(top))) {
             return Err(format!(
-                "'{}' is outside the archive's top-level directory {top} (spec 035 FR3)",
+                "'{}' is outside the archive's top-level directory {top}",
                 rel.display()
             ));
         }
@@ -240,7 +240,7 @@ pub fn latest_tag(repo: &str, curl: &Path) -> Result<String, String> {
 pub fn install(opts: &Install) -> Result<Installed, String> {
     let platform = platform().ok_or_else(|| {
         format!(
-            "slean has no release for {} {} (spec 035 FR3)",
+            "slean has no release for {} {}",
             std::env::consts::OS,
             std::env::consts::ARCH
         )
@@ -281,9 +281,7 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
     let got = sha256_file(&archive)?;
     if got != want {
         let _ = std::fs::remove_file(&archive);
-        return Err(format!(
-            "{name}: sha256 {got}, but SHA256SUMS says {want} (spec 037 FR7)"
-        ));
+        return Err(format!("{name}: sha256 {got}, but SHA256SUMS says {want}"));
     }
     std::fs::create_dir_all(&toolchains).map_err(|e| format!("{}: {e}", toolchains.display()))?;
     let part = toolchains.join(format!(".{toolchain}.part.{}", std::process::id()));

@@ -5,14 +5,18 @@
 
 use std::path::PathBuf;
 
-const USAGE: &str =
-    "usage: slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force] [--no-fill]
+fn usage() -> String {
+    let repo = slean_install::REPO;
+    format!(
+        "usage: slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force] [--no-fill]
 
-Installs a slean release (default: the latest of vjeux/slean) where elan keeps its toolchains,
+Installs a slean release (default: the latest of {repo}) where elan keeps its toolchains,
 checked against the release's SHA256SUMS. --from takes the assets from another base URL, such as
 file:///path/to/a/copy. It fills the region cache with the toolchain's Lean core, so that its
 first `lean` starts at once; --no-fill leaves that to the first `lean`. Then use it with
-`elan default vjeux/slean:TAG`, or name it in a project's lean-toolchain.";
+`elan default {repo}:TAG`, or name it in a project's lean-toolchain."
+    )
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -34,7 +38,11 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut fill = true;
     let mut it = args.iter();
     while let Some(a) = it.next() {
-        let mut value = || it.next().cloned().ok_or(format!("{a}: a value\n\n{USAGE}"));
+        let mut value = || {
+            it.next()
+                .cloned()
+                .ok_or_else(|| format!("{a}: a value\n\n{}", usage()))
+        };
         match a.as_str() {
             "--tag" => tag = Some(value()?),
             "--repo" => repo = value()?,
@@ -43,10 +51,10 @@ fn run(args: &[String]) -> Result<(), String> {
             "--force" => force = true,
             "--no-fill" => fill = false,
             "-h" | "--help" => {
-                println!("{USAGE}");
+                println!("{}", usage());
                 return Ok(());
             }
-            _ => return Err(format!("{a}?\n\n{USAGE}")),
+            _ => return Err(format!("{a}?\n\n{}", usage())),
         }
     }
     let curl = PathBuf::from("curl");

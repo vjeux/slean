@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub const ENV: &str = "SLEAN_CDN";
 
 /// The CDN repository on GitHub (live since Dec 13 2026), whose releases are the channels.
-pub const OFFICIAL_REPO: &str = "vjeux/slean-cdn";
+pub const OFFICIAL_REPO: &str = crate::CDN_REPO;
 
 /// The download URL of `channel`'s release on the official repository.
 pub fn official_base_url(channel: &crate::Channel) -> String {
@@ -164,21 +164,17 @@ pub fn hydrated(
         .map_err(|e| at(object, &e))?
         .ok_or_else(|| at(object, &"no value store"))?;
     if enc.content_id() != entry.content_id {
-        return Err(at(
-            object,
-            &"not the content id its index entry names (FR1)",
-        ));
+        return Err(at(object, &"not the content id its index entry names"));
     }
     let dec = match enc.base {
         None => slean_db::values::decode(&enc).map_err(|e| at(object, &e))?,
         Some(b) => {
-            let base =
-                over.ok_or_else(|| at(object, &"a delta store, and no base store given (FR8)"))?;
+            let base = over.ok_or_else(|| at(object, &"a delta store, and no base store given"))?;
             let benc = slean_db::values::of_path(base)
                 .map_err(|e| at(base, &e))?
                 .ok_or_else(|| at(base, &"no value store"))?;
             if benc.content_id_bytes() != b.id {
-                return Err(at(base, &"not the base this delta store names (FR8)"));
+                return Err(at(base, &"not the base this delta store names"));
             }
             let bdec = slean_db::values::decode(&benc).map_err(|e| at(base, &e))?;
             drop(benc);
@@ -265,7 +261,7 @@ pub fn fill_store(
     dirs.extend(packages.iter().map(|(_, b)| b.join("lib/lean")));
     slean_db::native::fill_cache(store, &|| dirs.clone())
         .map(Some)
-        .map_err(|e| format!("{}: {e} (spec 038 DEC-2)", store.display()))
+        .map_err(|e| format!("{}: {e}", store.display()))
 }
 
 /// spec 038 FR2: `object` (fetched for `entry`) as the store, `<lib dir>/.store.slean`, of every
@@ -286,7 +282,7 @@ fn place_store(
             .map(|id| hex(&id));
         if have.as_deref() != Some(base.as_str()) {
             return Err(format!(
-                "{}: a delta over {base}, which this toolchain's Lean core ({}) is not (spec 037 FR8)",
+                "{}: a delta over {base}, which this toolchain's Lean core ({}) is not",
                 entry.project,
                 over.map_or("none".to_string(), |p| p.display().to_string())
             ));
@@ -386,11 +382,11 @@ pub fn install(
             .components()
             .all(|c| matches!(c, std::path::Component::Normal(_)))
         {
-            return Err(format!("{}: not a plain path (DEC-4)", path.display()));
+            return Err(format!("{}: not a plain path", path.display()));
         }
         let s = path.to_string_lossy().to_string();
         let Some((pkg, rel)) = s.split_once('/') else {
-            return Err(format!("{s}: not <package>/... (DEC-4)"));
+            return Err(format!("{s}: not <package>/..."));
         };
         // A package the workspace does not have: nothing of it is installed.
         let Some(build) = build_of(pkg) else {
@@ -555,7 +551,10 @@ mod tests {
         for on in [None, Some(""), Some(" "), Some("1")] {
             assert_eq!(
                 base_url_for(on, &ch).as_deref(),
-                Some("https://github.com/vjeux/slean-cdn/releases/download/v4.36.0-f6.2"),
+                Some(
+                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-f6.2")
+                        .as_str()
+                ),
                 "{on:?}"
             );
         }

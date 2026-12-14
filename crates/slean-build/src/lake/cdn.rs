@@ -4,8 +4,10 @@
 //! never built them, come from the channel's object for the revisions its manifest pins, verified
 //! and installed into the dependencies' build directories, never overwriting a file (slean-cdn's
 //! `install`, DEC-4, DEC-5). The build then checks their traces as Lake would and replays them.
-//! Nothing is printed: what was done, or why nothing was, goes to `SLEAN_CDN_LOG`, and any failure
-//! leaves the build to build what it must, as stock Lean does.
+//! On a terminal, a fetch and a fallback because the CDN cannot be reached each print one line on
+//! standard error (DEC-8). Everything else, and everything when standard error is not a terminal,
+//! goes to `SLEAN_CDN_LOG`, and any failure leaves the build to build what it must, as stock Lean
+//! does.
 
 use super::build::{Plan, Toolchain};
 use super::workspace::Workspace;
@@ -124,6 +126,11 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
         }
         Err(e) => {
             // FR5: a missing or failing CDN is never an error; Lake's build goes on.
+            if slean_cdn::unreachable(&e) {
+                slean_cdn::notice(&format!(
+                    "slean: {base} cannot be reached; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)"
+                ));
+            }
             slean_cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; not using {base}: {e}",
                 ws.display()
@@ -146,19 +153,27 @@ fn fill_from(
     let githash = &toolchain.githash;
     if !index.serves(githash) {
         return Err(format!(
-            "the channel serves Lean {}, this toolchain is {githash} (FR2)",
+            "the channel serves Lean {}, this toolchain is {githash}",
             index.channel.lean_githash
         ));
     }
     let pins = slean_cdn::install::pins(ws)?;
     let entry = index
         .for_pins(&pins)
-        .ok_or("no object for the revisions lake-manifest.json pins (DEC-5)")?
+        .ok_or("no object for the revisions lake-manifest.json pins")?
         .clone();
+    if !fetcher.object_path(&entry).exists() {
+        let bytes = entry.object().size + entry.lake_files.as_ref().map_or(0, |a| a.size);
+        slean_cdn::notice(&format!(
+            "slean: fetching the prebuilt {} ({} MiB) from {base} (`lake build --no-cdn` or SLEAN_CDN=0 builds it instead)",
+            entry.project,
+            bytes >> 20
+        ));
+    }
     let object = fetcher.fetch(&entry)?;
     let lake_files = fetcher
         .fetch_lake_files(&entry)?
-        .ok_or_else(|| format!("{}: no Lake files in the index (DEC-4)", entry.project))?;
+        .ok_or_else(|| format!("{}: no Lake files in the index", entry.project))?;
     // A delta over the toolchain's own Lean core (FR8): its store, `lib/lean/.store.slean` (spec
     // 038 FR2), or, before spec 038, the store hydrated into lib/lean on first use.
     let over = entry.base.as_ref().map(|_| {

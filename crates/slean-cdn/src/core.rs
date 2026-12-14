@@ -180,5 +180,5 @@ pub fn fill(lib_lean: &Path) -> Result<Option<usize>, String> {
     let dirs = vec![lib_lean.to_path_buf()];
     slean_db::native::fill_cache(&store, &|| dirs.clone())
         .map(Some)
-        .map_err(|e| format!("{}: {e} (spec 038 DEC-2)", store.display()))
+        .map_err(|e| format!("{}: {e}", store.display()))
 }

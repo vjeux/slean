@@ -20,6 +20,13 @@ use std::process::Command;
 /// The index schema this fetcher reads and the publisher writes (FR2).
 pub const SCHEMA: u32 = 1;
 
+/// slean's GitHub repository (`owner/name`): its releases (spec 035), and the elan toolchains they
+/// install as (`<repo>:<tag>`). With [`CDN_REPO`], the one place a repository is named.
+pub const SLEAN_REPO: &str = "vjeux/slean";
+
+/// The CDN's GitHub repository (`owner/name`), whose releases are the channels (DEC-6).
+pub const CDN_REPO: &str = "vjeux/slean-cdn";
+
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
 /// channel's tag (FR3, DEC-7). A channel's objects are deltas over the Lean core of the toolchains
 /// that read it (FR8), so a release whose core store changes takes a new revision: `v4.36.0-f6.3`
@@ -163,14 +170,14 @@ impl Index {
             serde_json::from_str(json).map_err(|e| format!("index.json: {e}"))?;
         if index.schema > SCHEMA {
             return Err(format!(
-                "index.json: schema {} is newer than this slean's {SCHEMA} (spec 037 FR2)",
+                "index.json: schema {} is newer than this slean's {SCHEMA}",
                 index.schema
             ));
         }
         let c = &index.channel;
         if !known.formats.contains(&c.format) || !known.layouts.contains(&c.layout) {
             return Err(format!(
-                "index.json: channel {} (format {}, layout {}) is not one this slean reads (spec 037 FR2)",
+                "index.json: channel {} (format {}, layout {}) is not one this slean reads",
                 c.tag(),
                 c.format,
                 c.layout
@@ -182,7 +189,7 @@ impl Index {
                 || e.base.as_deref().is_some_and(|b| !is_hex(b, 32))
             {
                 return Err(format!(
-                    "index.json: {}: a digest is 64 and a content id 32 lowercase hex digits (spec 037 FR1)",
+                    "index.json: {}: a digest is 64 and a content id 32 lowercase hex digits",
                     e.project
                 ));
             }
@@ -257,7 +264,7 @@ pub fn verify_asset(path: &Path, asset: &Asset) -> Result<(), String> {
     let (size, digest) = digest_file(path)?;
     if size != entry.size || digest != entry.digest {
         return Err(format!(
-            "{}: {size} bytes with digest {digest}, but the index says {} bytes with digest {} (spec 037 FR1)",
+            "{}: {size} bytes with digest {digest}, but the index says {} bytes with digest {}",
             path.display(),
             entry.size,
             entry.digest
@@ -273,6 +280,22 @@ pub fn log(line: &str) {
         std::env::var_os("SLEAN_CDN_LOG").as_deref().map(Path::new),
         line,
     )
+}
+
+/// [`log`]s a line and, when standard error is a terminal, prints it there too (FR5, DEC-8): a
+/// fetch starting, or a fallback because the CDN cannot be reached. Piped or captured, standard
+/// error stays stock Lean's.
+pub fn notice(line: &str) {
+    use std::io::IsTerminal;
+    log(line);
+    let err = std::io::stderr();
+    notice_to(line, err.is_terminal(), &mut err.lock());
+}
+
+fn notice_to(line: &str, terminal: bool, w: &mut dyn std::io::Write) {
+    if terminal {
+        let _ = writeln!(w, "{line}");
+    }
 }
 
 fn log_to(file: Option<&Path>, line: &str) {
@@ -336,7 +359,7 @@ impl Fetcher {
     /// in the log.
     pub fn fetch_asset(&self, asset: &Asset, what: &str) -> Result<PathBuf, String> {
         if asset.name.contains('/') || asset.name.starts_with('.') {
-            return Err(format!("{}: not an asset name (spec 037 FR1)", asset.name));
+            return Err(format!("{}: not an asset name", asset.name));
         }
         let dst = self.cache.join(&asset.name);
         if dst.exists() {
@@ -382,7 +405,7 @@ impl Fetcher {
         let tmp = self
             .cache
             .join(format!("index.json.{}.part", std::process::id()));
-        let r = self.download(&format!("{}/index.json", self.base_url), &tmp, false);
+        let r = self.download_small(&format!("{}/index.json", self.base_url), &tmp);
         let text = r.and_then(|()| {
             std::fs::read_to_string(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))
         });
@@ -392,6 +415,10 @@ impl Fetcher {
 
     fn download(&self, url: &str, to: &Path, resume: bool) -> Result<(), String> {
         curl(&self.curl, url, to, resume)
+    }
+
+    fn download_small(&self, url: &str, to: &Path) -> Result<(), String> {
+        curl_small(&self.curl, url, to)
     }
 }
 
@@ -424,58 +451,86 @@ fn is_loopback_http(url: &str) -> bool {
 }
 
 /// The system's curl (DEC-2) for `url`: failing on HTTP errors, silent but for errors, following
-/// redirects, retrying 3 times, over the protocols [`protocols`] allows.
+/// redirects over the protocols [`protocols`] allows, and giving up on a connection that does not
+/// open within 5 seconds (FR5), so that a machine offline or behind a firewall falls back at once.
 fn curl_command(curl: &Path, url: &str) -> Command {
     let mut cmd = Command::new(curl);
-    cmd.args(["-fsSL", "--retry", "3", "--proto", protocols(url)])
+    cmd.args(["-fsSL", "--connect-timeout", "5", "--proto", protocols(url)])
         .args(["--proto-redir", "=https,file"]);
     cmd
 }
 
 /// The body of `url` (https or file; http to this machine, [`protocols`]) fetched with the system's
-/// curl (DEC-2), within `max_time` seconds when given: for the pages and small files slean's tools
-/// read (xtask's corpus census, its Kimina datasets), not for archives, which [`curl`] writes to
-/// disk.
+/// curl (DEC-2), retrying 3 times, within `max_time` seconds when given: for the pages and small
+/// files slean's tools read (xtask's corpus census, its Kimina datasets), not for archives, which
+/// [`curl`] writes to disk.
 pub fn curl_get(curl: &Path, url: &str, max_time: Option<u32>) -> Result<Vec<u8>, String> {
     let mut cmd = curl_command(curl, url);
+    cmd.args(["--retry", "3"]);
     if let Some(t) = max_time {
         cmd.args(["--max-time", &t.to_string()]);
     }
-    let out = cmd
-        .arg(url)
-        .output()
-        .map_err(|e| format!("{}: {e} (spec 037 DEC-2)", curl.display()))?;
-    if !out.status.success() {
-        return Err(format!(
-            "curl {url}: {}: {}",
-            out.status,
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    Ok(out.stdout)
+    Ok(run(cmd.arg(url), curl, url)?.stdout)
 }
 
 /// Downloads `url` (https or file; http to this machine, [`protocols`]) to `to` with the system's
-/// curl (DEC-2), resuming a partial file when `resume` is set.
+/// curl (DEC-2), retrying 3 times, resuming a partial file when `resume` is set.
 pub fn curl(curl: &Path, url: &str, to: &Path, resume: bool) -> Result<(), String> {
+    run(
+        &mut download_command(curl, url, to, resume, false),
+        curl,
+        url,
+    )
+    .map(drop)
+}
+
+/// [`curl`] for a small file a build waits on, a channel's index: at most 15 seconds, one retry.
+pub fn curl_small(curl: &Path, url: &str, to: &Path) -> Result<(), String> {
+    run(&mut download_command(curl, url, to, false, true), curl, url).map(drop)
+}
+
+/// The command [`curl`] (`small`: [`curl_small`]) runs.
+fn download_command(curl: &Path, url: &str, to: &Path, resume: bool, small: bool) -> Command {
     let mut cmd = curl_command(curl, url);
+    if small {
+        cmd.args(["--max-time", "15", "--retry", "1"]);
+    } else {
+        cmd.args(["--retry", "3"]);
+    }
     if resume && to.exists() {
         cmd.args(["-C", "-"]);
     }
+    cmd.arg("-o").arg(to).arg(url);
+    cmd
+}
+
+/// Runs a curl command; a failure names curl's exit code ([`unreachable`] reads it).
+fn run(cmd: &mut Command, curl: &Path, url: &str) -> Result<std::process::Output, String> {
     let out = cmd
-        .arg("-o")
-        .arg(to)
-        .arg(url)
         .output()
-        .map_err(|e| format!("{}: {e} (spec 037 DEC-2)", curl.display()))?;
+        .map_err(|e| format!("{}: {e}", curl.display()))?;
     if !out.status.success() {
+        let code = out
+            .status
+            .code()
+            .map_or_else(|| "killed".to_string(), |c| c.to_string());
         return Err(format!(
-            "curl {url}: {}: {}",
-            out.status,
+            "curl {url}: exit {code}: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
-    Ok(())
+    Ok(out)
+}
+
+/// Whether a [`curl`] error says that the server could not be reached (no network, no DNS, a
+/// firewall, a timeout), rather than that it answered (a missing file, a refused request).
+pub fn unreachable(err: &str) -> bool {
+    // curl's exit codes: 5 and 6 (no proxy or host address), 7 (no connection), 28 (timeout), 35
+    // (TLS handshake), 52, 55 and 56 (the connection dropped).
+    err.starts_with("curl ")
+        && [5, 6, 7, 28, 35, 52, 55, 56]
+            .iter()
+            .any(|c| err.contains(&format!(": exit {c}: ")))
 }
 
 /// `$XDG_CACHE_HOME/slean/cdn`, else `~/.cache/slean/cdn` (FR4).
@@ -598,6 +653,80 @@ mod tests {
     /// spec 037 DEC-2: curl fetches over https or from files, and over plain http only from this
     /// machine (a loopback mirror, perf-sat's benchmark): nothing between to tamper, and objects
     /// are checked by digest anyway (FR1).
+    /// spec 037 FR5: a CDN that cannot be reached fails at once (a connection opens within 5
+    /// seconds; the index arrives within 15, with one retry), and the error says so.
+    #[test]
+    fn an_unreachable_cdn_fails_fast() {
+        let d = scratch("unreachable");
+        let to = d.join("index.json");
+        let words = |c: Command| -> Vec<String> {
+            c.get_args()
+                .map(|w| w.to_string_lossy().into_owned())
+                .collect()
+        };
+        let curl = Path::new("curl");
+        let small = words(download_command(
+            curl,
+            "https://cdn.invalid/index.json",
+            &to,
+            false,
+            true,
+        ));
+        for w in [
+            ["--connect-timeout", "5"],
+            ["--max-time", "15"],
+            ["--retry", "1"],
+        ] {
+            assert!(small.windows(2).any(|p| p == w), "{small:?}");
+        }
+        let big = words(download_command(
+            curl,
+            "https://cdn.invalid/x.slean",
+            &to,
+            false,
+            false,
+        ));
+        for w in [["--connect-timeout", "5"], ["--retry", "3"]] {
+            assert!(big.windows(2).any(|p| p == w), "{big:?}");
+        }
+        assert!(!big.iter().any(|a| a == "--max-time"), "{big:?}");
+        // A loopback port nothing listens on: refused at once.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let t = std::time::Instant::now();
+        let url = format!("http://127.0.0.1:{port}/index.json");
+        let e = curl_small(curl, &url, &to).unwrap_err();
+        assert!(unreachable(&e), "{e}");
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(10),
+            "{:?}",
+            t.elapsed()
+        );
+        assert!(unreachable(
+            "curl https://x/index.json: exit 28: Connection timed out after 5001 milliseconds"
+        ));
+        // A server that answers was reached.
+        assert!(!unreachable(
+            "curl https://x/index.json: exit 22: The requested URL returned error: 404"
+        ));
+        assert!(!unreachable(
+            "index.json: schema 2 is newer than this slean's 1"
+        ));
+    }
+
+    /// spec 037 FR5, DEC-8: a notice reaches standard error only when it is a terminal.
+    #[test]
+    fn notices_reach_a_terminal_only() {
+        let mut out = Vec::new();
+        notice_to("slean: fetching", false, &mut out);
+        assert!(out.is_empty());
+        notice_to("slean: fetching", true, &mut out);
+        assert_eq!(out, b"slean: fetching\n");
+    }
+
     #[test]
     fn only_loopback_mirrors_may_be_plain_http() {
         for ok in [

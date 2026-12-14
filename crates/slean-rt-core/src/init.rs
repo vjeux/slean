@@ -25,7 +25,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // than pass unchecked silently. (`SLEAN_RUST`, which tests still set to `all`, is ignored
     // quietly: every port is on.)
     if std::env::var_os("SLEAN_RUST_CHECK").is_some() {
-        eprintln!("slean: SLEAN_RUST_CHECK is ignored: slean has no check mode (spec 004 FR27)");
+        eprintln!("slean: SLEAN_RUST_CHECK is ignored: slean has no check mode");
     }
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };

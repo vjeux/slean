@@ -40,7 +40,7 @@ pub const USAGE: &str =
       build of a library and an executable, the executable, leanchecker, leanc) with the build
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
-  release publish --tag TAG [--repo vjeux/slean] (--draft [--commit REV] | --attach ARCHIVE |
+  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] | --attach ARCHIVE |
                   --finalize [--platforms linux,darwin_aarch64]) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main);
@@ -50,7 +50,7 @@ pub const USAGE: &str =
 ";
 
 pub const LEAN_VERSION: &str = "4.36.0";
-pub const DEFAULT_REPO: &str = "vjeux/slean";
+pub const DEFAULT_REPO: &str = slean_cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
     "lake",
@@ -2985,7 +2985,7 @@ mod tests {
         let mut remote = Remote::default();
         let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
         assert!(
-            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains("vjeux/slean:v4.36.0-slean.1.0.0") && !notes.contains(":stable"))
+            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains(&format!("{DEFAULT_REPO}:v4.36.0-slean.1.0.0")) && !notes.contains(":stable"))
         );
         apply(&mut remote, &t, &acts, "");
         let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
@@ -3118,18 +3118,18 @@ mod tests {
             Action::Publish,
         ];
         for a in &all {
-            let argv = gh_argv(a, "vjeux/slean", &t);
+            let argv = gh_argv(a, DEFAULT_REPO, &t);
             assert_eq!(
                 &argv[..3],
                 ["release", argv[1].as_str(), "v4.36.0-slean.1.0.0"]
             );
             assert!(["create", "upload", "edit"].contains(&argv[1].as_str()));
-            assert!(argv.iter().any(|s| s == "vjeux/slean"));
+            assert!(argv.iter().any(|s| s == DEFAULT_REPO));
             assert!(
                 !argv.iter().any(|s| s.contains("clobber") || s == "delete"),
                 "{argv:?}"
             );
         }
-        assert!(gh_argv(&all[3], "vjeux/slean", &t).contains(&"--latest".to_string()));
+        assert!(gh_argv(&all[3], DEFAULT_REPO, &t).contains(&"--latest".to_string()));
     }
 }
