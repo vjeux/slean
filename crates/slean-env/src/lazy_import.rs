@@ -340,6 +340,63 @@ fn scoped_state(mk_initial: &Obj, add_entry: &Obj, finalize_import: &Obj, entrie
     s
 }
 
+/// spec 017 FR23, spec 034 FR6: computes every lazy imported state of `env` that no read has
+/// needed yet, as the first read of each would (a thunk keeps its value, and a thread that forces
+/// one another thread is computing waits for it), so that the reads after it find them computed:
+/// for a process with cores to spare before its next reads, such as the REPL between an import's
+/// answer and the session's next request. The states of pure scoped extensions are forced in their
+/// stacks. Only the extensions whose index is `part` modulo `parts`: threads given the parts of one
+/// environment compute its states in parallel, as the import's workers would (`parallel_import`).
+/// Returns how many states it computed.
+pub fn force_all(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    part: usize,
+    parts: usize,
+) -> usize {
+    use lean_types::ListApi as _;
+    use lean_types::lean::environment::{
+        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
+    };
+    use lean_types::lean::scoped_env_extension::{StateApi as _, StateStack, StateStackApi as _};
+    let unforced_thunk = |s: &Obj| {
+        s.tag() == Some(THUNK_TAG)
+            && matches!(lean_obj::graph::node(s), lean_obj::graph::Node::Thunk(None))
+    };
+    let mut n = 0;
+    let mut visit = |exts: &LArray<Obj>| {
+        for (idx, s) in exts.iter().enumerate() {
+            if idx % parts.max(1) != part {
+                continue;
+            }
+            // A pure scoped extension's imported state is lazy twice: the slot (its persistent
+            // state, `addImportedFn`'s stack) and, in that stack, the top state's `state`.
+            let s = if is_lazy(idx, s) {
+                if unforced(idx, s) {
+                    n += 1;
+                }
+                force(idx, s.clone())
+            } else {
+                s.clone()
+            };
+            if scoped_may_be_lazy(idx) && s.tag() != Some(THUNK_TAG) {
+                let stack = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).state();
+                for st in StateStack::<Obj, Obj, Obj>::cast_ref(stack)
+                    .state_stack()
+                    .iter()
+                {
+                    if unforced_thunk(st.state()) {
+                        let _ = force_scoped(st.state().clone());
+                        n += 1;
+                    }
+                }
+            }
+        }
+    };
+    visit(env.base().private().extensions());
+    visit(env.checked().get().extensions());
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Mode, mode_of};

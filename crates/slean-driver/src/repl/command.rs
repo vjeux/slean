@@ -150,6 +150,7 @@ pub fn process_input(
                         lean_types::init::prelude::Name::anonymous(),
                     )?;
                     let (env, out) = (r.fst().clone(), r.snd().clone());
+                    prefetch_lazy_states(&env);
                     if slean_data::vocab::message::to_array(&messages).is_empty()
                         && slean_data::vocab::message::to_array(&out).is_empty()
                     {
@@ -609,6 +610,28 @@ pub fn compute_tactics(
     }
     Ok(out)
 }
+
+/// spec 034 FR6: the import leaves the imported states of pure extensions lazy (spec 017 FR23),
+/// computed by the first command that reads each (about 0.5 s of `import Mathlib`'s, under
+/// `norm_num`), where the reference REPL computes them during its import. Threads compute them now
+/// instead (about 300 states of `import Mathlib` in 0.4 s on 8), while the session answers and
+/// waits for its next request; a command that needs one still being computed waits for it, as for
+/// any thunk.
+fn prefetch_lazy_states(env: &lean_types::lean::environment::LeanEnvironment) {
+    let parts = std::thread::available_parallelism()
+        .map_or(4, |p| p.get())
+        .clamp(1, PREFETCH_THREADS);
+    for part in 0..parts {
+        let env = lean_obj::Shared::new(env.clone());
+        let _ = std::thread::Builder::new()
+            .name("slean-repl-prefetch".into())
+            .stack_size(256 << 20)
+            .spawn(move || slean_env::lazy_import::force_all(env.get(), part, parts));
+    }
+}
+
+/// The threads [`prefetch_lazy_states`] uses at most.
+const PREFETCH_THREADS: usize = 8;
 
 /// Headers imported before, by their text, each with the environment its import gave (spec 034
 /// FR6): a request on no environment whose header was imported without a message gets that
