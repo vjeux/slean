@@ -44,6 +44,10 @@ pub struct BuildStats {
     pub assemble: Duration,
 }
 
+/// A scoped `SimpEntry` as a module's output keeps it: its record (set and module unset), its
+/// keys and its extra names.
+type SimpOut = (SimpRec, Vec<KeyRec>, Vec<u32>);
+
 struct ModOut {
     name: NameId,
     is_module: bool,
@@ -56,7 +60,7 @@ struct ModOut {
     defaults: Vec<DefaultRec>,
     /// Extensions whose entries all decode as scoped `SimpEntry`s in this module, with the
     /// entries: record (set and module unset), keys, extra names.
-    simps: Vec<(NameId, Vec<(SimpRec, Vec<KeyRec>, Vec<u32>)>)>,
+    simps: Vec<(NameId, Vec<SimpOut>)>,
     /// Extensions with an entry that is not a `SimpEntry` in this module.
     not_simp: Vec<NameId>,
     /// Per extension with entries: the fingerprint of every entry.
@@ -82,16 +86,16 @@ fn simp_rec<T: TermsMut>(
             r.kind = simp_kind::THM;
             r.proof = th.proof.0;
             r.priority = small(th.priority, "simp priority")?;
-            r.flags = u8::from(th.post) * simp_flag::POST
-                | u8::from(th.perm) * simp_flag::PERM
-                | u8::from(th.rfl) * simp_flag::RFL
-                | u8::from(th.backward_rfl) * simp_flag::BACKWARD_RFL;
+            r.flags = (u8::from(th.post) * simp_flag::POST)
+                | (u8::from(th.perm) * simp_flag::PERM)
+                | (u8::from(th.rfl) * simp_flag::RFL)
+                | (u8::from(th.backward_rfl) * simp_flag::BACKWARD_RFL);
             match th.origin {
                 Origin::Decl { name, post, inv } => {
                     r.origin_kind = 0;
                     r.name = name.0;
-                    r.flags |= u8::from(post) * simp_flag::ORIGIN_POST
-                        | u8::from(inv) * simp_flag::ORIGIN_INV;
+                    r.flags |= (u8::from(post) * simp_flag::ORIGIN_POST)
+                        | (u8::from(inv) * simp_flag::ORIGIN_INV);
                 }
                 Origin::FVar(n) => {
                     r.origin_kind = 1;
@@ -249,7 +253,7 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
     let store = Store::new();
     let first: Vec<ModOut> = closure
         .par_iter()
-        .map_init(|| store.builder(), |b, m| decode_module(b, m))
+        .map_init(|| store.builder(), decode_module)
         .collect::<Result<_>>()?;
     drop(first);
     stats.decode_interfaces = t.elapsed();
@@ -803,9 +807,9 @@ fn encode_const(ci: &CI, module: u32, value: u32, v: u8, extra: &mut Vec<u32>) -
             ..
         } => {
             rec.kind = kind::INDUCT;
-            rec.flags = u8::from(*is_unsafe) * flag::UNSAFE
-                | u8::from(*is_rec) * flag::IS_REC
-                | u8::from(*is_reflexive) * flag::IS_REFLEXIVE;
+            rec.flags = (u8::from(*is_unsafe) * flag::UNSAFE)
+                | (u8::from(*is_rec) * flag::IS_REC)
+                | (u8::from(*is_reflexive) * flag::IS_REFLEXIVE);
             extra.push(small(*num_params, "numParams")?);
             extra.push(small(*num_indices, "numIndices")?);
             names(extra, all);
@@ -839,7 +843,7 @@ fn encode_const(ci: &CI, module: u32, value: u32, v: u8, extra: &mut Vec<u32>) -
             ..
         } => {
             rec.kind = kind::REC;
-            rec.flags = u8::from(*is_unsafe) * flag::UNSAFE | u8::from(*k) * flag::K;
+            rec.flags = (u8::from(*is_unsafe) * flag::UNSAFE) | (u8::from(*k) * flag::K);
             names(extra, all);
             extra.push(small(*num_params, "numParams")?);
             extra.push(small(*num_indices, "numIndices")?);

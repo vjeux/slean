@@ -54,8 +54,10 @@ pub const RECHECK: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The stores asked for, by their paths' bytes (a `Path` hashes component by component), and the
 /// last use's tick.
-fn stores() -> &'static Mutex<(u64, rustc_hash::FxHashMap<Box<[u8]>, Slot>)> {
-    static S: OnceLock<Mutex<(u64, rustc_hash::FxHashMap<Box<[u8]>, Slot>)>> = OnceLock::new();
+type Stores = Mutex<(u64, rustc_hash::FxHashMap<Box<[u8]>, Slot>)>;
+
+fn stores() -> &'static Stores {
+    static S: OnceLock<Stores> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 

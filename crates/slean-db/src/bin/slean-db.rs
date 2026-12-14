@@ -1,27 +1,25 @@
 //! Development tool for slean-db: `slean-db <command> ...`.
 //!
-//! - `build --out=<file> --roots=A,B [--layout=inline|companion|omit] [--compress[=BYTES]] [--values]
-//!   <search dir>...`                                build a database from .olean files (a
-//!                                                      companion proofs file next to it)
-//! - `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`
-//!                                                      the same database, proofs laid out anew
-//! - `pack <file> --out=<file>`                       the compact form of a database (spec 018
-//!                                                      FR11): compact term store, zstd sections
-//! - `unpack <file> --out=<file>`                     the database a compact file stands for
-//! - `values --roots=A,B [--dump-refs=<file>] <dir>...` how a closure's module parts hash-cons:
-//!                                                      objects, distinct ones, and a pointer-free
-//!                                                      encoding's size (raw, zstd)
-//! - `store --roots=A,B [--check] <dir>...`          encode a closure's value store (spec 018 FR12),
-//!                                                      decode it, and with `--check` compare every
-//!                                                      part compacted from it with its file
-//! - `hydrate <file> --out=<dir>`                    write every module file of the database's value
-//!                                                      store under a directory (spec 018 FR13)
-//! - `stats <file> [--sections]`                       open (timed) and summarize
-//! - `find <file> <name>`                              constant records with that name
-//! - `verify <file> <search dir>...`                   compare every record and proof with the
-//!                                                      .olean files it was built from
-//! - `proofs <file> [--cache-mb=N] [--release]`        decode every proof (parallel), reporting
-//!                                                      time, the block cache and peak memory
+//! - `build --out=<file> --roots=A,B [--layout=inline|companion|omit] [--compress[=BYTES]]
+//!   [--values] <search dir>...`: build a database from .olean files (a companion proofs file
+//!   next to it)
+//! - `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`: the same database,
+//!   proofs laid out anew
+//! - `pack <file> --out=<file>`: the compact form of a database (spec 018 FR11): compact term
+//!   store, zstd sections
+//! - `unpack <file> --out=<file>`: the database a compact file stands for
+//! - `values --roots=A,B [--dump-refs=<file>] <dir>...`: how a closure's module parts hash-cons:
+//!   objects, distinct ones, and a pointer-free encoding's size (raw, zstd)
+//! - `store --roots=A,B [--check] <dir>...`: encode a closure's value store (spec 018 FR12),
+//!   decode it, and with `--check` compare every part compacted from it with its file
+//! - `hydrate <file> --out=<dir>`: write every module file of the database's value store under a
+//!   directory (spec 018 FR13)
+//! - `stats <file> [--sections]`: open (timed) and summarize
+//! - `find <file> <name>`: constant records with that name
+//! - `verify <file> <search dir>...`: compare every record and proof with the .olean files it
+//!   was built from
+//! - `proofs <file> [--cache-mb=N] [--release]`: decode every proof (parallel), reporting time,
+//!   the block cache and peak memory
 //!
 //! Commands that read proofs attach `--proofs=<file>`, or the database's companion proofs file.
 
@@ -79,6 +77,11 @@ fn opt<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     args.iter().find_map(|a| a.strip_prefix(key))
 }
 
+/// [`opt`], required: a usage error naming `key` and its `form` when it is missing.
+fn required<'a>(args: &'a [String], key: &str, form: &str) -> slean_db::Result<&'a str> {
+    opt(args, key).ok_or_else(|| slean_db::Error::Unsupported(format!("{key}{form} is required")))
+}
+
 /// spec 038 FR3: the search directories, `.slean` modules found as `lean` finds them.
 fn search_path(args: &[String]) -> SearchPath {
     slean_db::native::search_path(
@@ -90,9 +93,8 @@ fn search_path(args: &[String]) -> SearchPath {
 }
 
 fn cmd_build(args: &[String]) -> slean_db::Result<()> {
-    let out = opt(args, "--out=").expect("--out=<file>");
-    let roots: Vec<_> = opt(args, "--roots=")
-        .expect("--roots=A,B")
+    let out = required(args, "--out=", "<file>")?;
+    let roots: Vec<_> = required(args, "--roots=", "A,B")?
         .split(',')
         .map(mod_name)
         .collect();
@@ -175,7 +177,7 @@ fn write_built(out: &str, built: &slean_db::Built) -> slean_db::Result<()> {
 /// `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`: the same database with its
 /// proofs laid out anew (spec 018 FR8), every other section copied.
 fn cmd_relayout(args: &[String]) -> slean_db::Result<()> {
-    let out = opt(args, "--out=").expect("--out=<file>");
+    let out = required(args, "--out=", "<file>")?;
     let db = open_db(args)?;
     let t = Instant::now();
     let built = slean_db::relayout(&db, layout_options(args)?)?;
@@ -192,7 +194,7 @@ fn cmd_relayout(args: &[String]) -> slean_db::Result<()> {
 
 /// `pack <file> --out=<file>`: the compact form of a database (spec 018 FR11).
 fn cmd_pack(args: &[String]) -> slean_db::Result<()> {
-    let out = opt(args, "--out=").expect("--out=<file>");
+    let out = required(args, "--out=", "<file>")?;
     let db = Db::open(Path::new(&args[0]))?;
     let t = Instant::now();
     let c = slean_db::compact::pack(&db)?;
@@ -208,7 +210,7 @@ fn cmd_pack(args: &[String]) -> slean_db::Result<()> {
 
 /// `unpack <file> --out=<file>`: the database a compact file stands for (spec 018 FR11).
 fn cmd_unpack(args: &[String]) -> slean_db::Result<()> {
-    let out = opt(args, "--out=").expect("--out=<file>");
+    let out = required(args, "--out=", "<file>")?;
     let b = std::fs::read(&args[0]).map_err(|e| slean_db::Error::Io(args[0].clone().into(), e))?;
     let t = Instant::now();
     let raw = slean_db::compact::unpack(&b)?;
@@ -457,7 +459,7 @@ fn cmd_verify(args: &[String]) -> slean_db::Result<()> {
                         let (mut ci, proof) = dec.constant_opts(p, true)?;
                         drop(dec);
                         let mut stored = db.constant(c)?;
-                        if let Some(_) = proof {
+                        if proof.is_some() {
                             unreachable!("values are decoded");
                         }
                         let ok_value =
@@ -555,7 +557,8 @@ fn cmd_instances(args: &[String]) -> slean_db::Result<()> {
                     slean_db::dtree::key_hash(db.terms(), &k),
                     db.module_name(r.module),
                     r.index,
-                    env.position(r.module).unwrap()
+                    env.position(r.module)
+                        .map_or_else(|| "?".to_string(), |p| p.to_string())
                 );
             }
         }
@@ -854,7 +857,7 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
             let mut i = i + 1;
             while i < fen.len() {
                 fen[i] += v;
-                i += i & i.wrapping_neg();
+                i += i.isolate_lowest_one();
             }
         }
         fn sum(fen: &[i32], i: usize) -> i64 {
@@ -863,7 +866,7 @@ fn cmd_values(args: &[String]) -> slean_db::Result<()> {
             let mut s = 0i64;
             while i > 0 {
                 s += i64::from(fen[i]);
-                i -= i & i.wrapping_neg();
+                i -= i.isolate_lowest_one();
             }
             s
         }
@@ -1480,7 +1483,7 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
     // `--out=<file>`: the store on its own (spec 018 FR14), a delta store with its base named.
     if let Some(out) = opt(args, "--out=") {
         let bytes = slean_db::values::to_file(enc)?;
-        std::fs::write(&out, &bytes).map_err(|e| slean_db::Error::Io(PathBuf::from(&out), e))?;
+        std::fs::write(out, &bytes).map_err(|e| slean_db::Error::Io(PathBuf::from(out), e))?;
         println!("{out}: {} bytes", bytes.len());
     }
     Ok(())
@@ -1506,7 +1509,7 @@ fn cmd_hydrate(args: &[String]) -> slean_db::Result<()> {
     let dec = match opt(args, "--base=") {
         None => slean_db::values::decode(&enc)?,
         Some(p) => {
-            let base = store(&p)?;
+            let base = store(p)?;
             slean_db::values::Decoder::with_base(
                 &enc,
                 slean_db::values::decode(&base)?,
@@ -1536,7 +1539,7 @@ fn cmd_columns(args: &[String]) -> slean_db::Result<()> {
         .ok_or_else(|| slean_db::Error::Unsupported("columns needs --out=<dir>".into()))?;
     let enc = slean_db::values::of_path(Path::new(file))?
         .ok_or_else(|| slean_db::Error::Unsupported(format!("{file}: no value store")))?;
-    std::fs::create_dir_all(&out).map_err(|e| slean_db::Error::Io(PathBuf::from(&out), e))?;
+    std::fs::create_dir_all(out).map_err(|e| slean_db::Error::Io(PathBuf::from(out), e))?;
     for (n, c) in [
         ("lens", &enc.lens),
         ("bodies", &enc.bodies),
@@ -1562,7 +1565,7 @@ fn cmd_to_slean(args: &[String]) -> slean_db::Result<()> {
         )
     };
     let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
-    if pos.is_empty() || pos.len() % 2 != 0 {
+    if pos.is_empty() || !pos.len().is_multiple_of(2) {
         return Err(usage());
     }
     let modules: Vec<slean_db::values::PartsModule> = pos

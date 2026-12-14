@@ -38,7 +38,6 @@ fn types(root: &str) -> (Frozen, Vec<(String, slean_term::ExprId)>) {
             v.push((*ci.name(), ci.cv().ty));
         }
     }
-    drop(b);
     let t = store.freeze();
     let v = v
         .into_iter()
@@ -125,7 +124,6 @@ fn database_constant_fingerprints_are_content_hashes() {
             decoded.push(dec.constant(c).unwrap());
         }
     }
-    drop(b);
     let t = store.freeze();
     let mut f = Fingerprinter::new(None);
     for ci in &decoded {

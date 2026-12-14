@@ -717,8 +717,7 @@ fn version_4_parts_round_trip() {
     // A version 4 region of Lean 4.36, a version 2 region of Lean 4.37: refused.
     for (lean, version) in [("4.36.0", 4), ("4.37.0", 2)] {
         let err = slean_db::values::encode_parts(vec![module(as_version(lean, version))])
-            .err()
-            .expect("refused")
+            .expect_err("refused")
             .to_string();
         assert!(
             err.contains(&format!("a version {version} region")),

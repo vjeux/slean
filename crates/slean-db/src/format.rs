@@ -268,7 +268,9 @@ pub fn records_bytes<T: Copy>(v: &[T]) -> Vec<u8> {
 /// View `b` as records of `T`.
 pub fn records<T: Copy>(b: &[u8]) -> Result<&[T]> {
     let size = std::mem::size_of::<T>();
-    if b.len() % size != 0 || b.as_ptr() as usize % std::mem::align_of::<T>() != 0 {
+    if !b.len().is_multiple_of(size)
+        || !(b.as_ptr() as usize).is_multiple_of(std::mem::align_of::<T>())
+    {
         return Err(Error::Corrupt("misaligned record section".into()));
     }
     // SAFETY: aligned, in bounds, and every bit pattern is a valid `T` (integers only).
@@ -398,7 +400,9 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         codecs.push(u32_at(t + 4));
         let off = u64_at(t + 8) as usize;
         let len = u64_at(t + 16) as usize;
-        if (!packed && off % ALIGN != 0) || off.checked_add(len).is_none_or(|e| e > b.len()) {
+        if (!packed && !off.is_multiple_of(ALIGN))
+            || off.checked_add(len).is_none_or(|e| e > b.len())
+        {
             return Err(Error::Corrupt(format!("section {id} out of bounds")));
         }
         sections.push((id, off..off + len));

@@ -79,11 +79,10 @@ fn phase_a(img: &slean_olean::Image) -> slean_db::Result<ModA> {
             let mut k = Key(0x243f_6a88_85a3_08d3, 0x1319_8a2e_0370_7344);
             // The bytes without the pointer slots, eight at a time (the tail padded).
             let word = |k: &mut Key, s: &[u8]| {
-                let mut c = s.chunks_exact(8);
-                for w in &mut c {
-                    k.add(u64::from_le_bytes(w.try_into().unwrap()));
+                let (words, r) = s.as_chunks::<8>();
+                for w in words {
+                    k.add(u64::from_le_bytes(*w));
                 }
-                let r = c.remainder();
                 if !r.is_empty() {
                     let mut t = [0u8; 8];
                     t[..r.len()].copy_from_slice(r);
@@ -273,7 +272,7 @@ pub(crate) fn cmd_values_par(args: &[String]) -> slean_db::Result<()> {
     let z: Vec<usize> = bufs
         .par_iter()
         .map(|b| {
-            zstd::bulk::compress(*b, 1)
+            zstd::bulk::compress(b, 1)
                 .expect("zstd compresses a buffer")
                 .len()
         })

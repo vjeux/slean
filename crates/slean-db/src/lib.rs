@@ -402,7 +402,9 @@ impl Db {
         let all = self.u32s(&self.imports);
         let s = 2 * r.imports_off as usize;
         all[s..s + 2 * r.imports_len as usize]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| (c[0], c[1] as u8))
             .collect()
     }
@@ -597,7 +599,9 @@ impl Db {
         let mut pos = vec![NONE; n];
         let mut seen = vec![false; n];
         let mut order = Vec::new();
-        let mut stack: Vec<(u32, Vec<(u32, u8)>, usize)> = Vec::new();
+        // A module, its imports (index, flags) and the next one to visit.
+        type Frame = (u32, Vec<(u32, u8)>, usize);
+        let mut stack: Vec<Frame> = Vec::new();
         let mut pending = roots.iter();
         loop {
             let next = if let Some((_, imports, i)) = stack.last_mut() {
@@ -1163,8 +1167,10 @@ impl<'a> SimpIndex<'a> {
 impl Db {
     /// The fingerprint serialization version the database was built with.
     pub fn fp_version(&self) -> u32 {
+        // A section too short to hold one (a damaged database) reads as version 0, which no build
+        // writes.
         let b = self.sec(&self.fp[4]);
-        u32::from_le_bytes(b[..4].try_into().unwrap())
+        b.first_chunk::<4>().map_or(0, |w| u32::from_le_bytes(*w))
     }
 
     /// Fingerprints of every name, level and expression of the term store, by id.
