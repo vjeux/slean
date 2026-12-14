@@ -532,6 +532,9 @@ fn held_with_rust_callers(
     ];
     let mut follows: BTreeSet<(String, String)> = BTreeSet::new();
     let mut calls: HashMap<String, Vec<(String, String, usize, String)>> = HashMap::new();
+    // Each function's callees and the functions each crate defines, for the thin wrappers below.
+    let mut callees_of: HashMap<(String, String), BTreeSet<String>> = HashMap::new();
+    let mut defined: BTreeSet<(String, String)> = BTreeSet::new();
     for (p, text) in &sources {
         let krate_dir = p
             .strip_prefix(root.join("crates"))
@@ -582,6 +585,7 @@ fn held_with_rust_callers(
                     .chars()
                     .take_while(|c| c.is_alphanumeric() || *c == '_')
                     .collect();
+                defined.insert((files[file_idx].0.clone(), enclosing.clone()));
             }
             let b = line.as_bytes();
             let mut j = 0;
@@ -596,6 +600,10 @@ fn held_with_rust_callers(
                             .rsplit([' ', '(', ',', '!', '&'])
                             .next()
                             .unwrap_or("");
+                        callees_of
+                            .entry((files[file_idx].0.clone(), enclosing.clone()))
+                            .or_default()
+                            .insert(line[s..j].to_owned());
                         calls.entry(line[s..j].to_owned()).or_default().push((
                             format!("{}:{}", p.display(), i + 1),
                             enclosing.clone(),
@@ -666,19 +674,39 @@ fn held_with_rust_callers(
         }
         let ident = krate.replace('-', "_");
         let path = format!("{ident}::");
-        let sites: Vec<&str> = calls
-            .get(f)
-            .map(|v| {
-                v.iter()
-                    .filter(|(_, encl, _, _)| !held_fns.contains(encl.as_str()))
-                    .filter(|(_, _, fi, prefix)| {
-                        let (own, used) = &files[*fi];
-                        own == krate || prefix.contains(&path) || used.contains(&ident)
-                    })
-                    .map(|(site, _, _, _)| site.as_str())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let outside = |g: &str, skip: &str| -> Vec<&str> {
+            calls
+                .get(g)
+                .map(|v| {
+                    v.iter()
+                        .filter(|(_, encl, _, _)| encl != skip && !held_fns.contains(encl.as_str()))
+                        .filter(|(_, _, fi, prefix)| {
+                            let (own, used) = &files[*fi];
+                            own == krate || prefix.contains(&path) || used.contains(&ident)
+                        })
+                        .map(|(site, _, _, _)| site.as_str())
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let mut sites: Vec<&str> = outside(f, "");
+        // A thin export wrapper (`exports::f`, `f_e`, `f_entry`, calling one function of its crate)
+        // holds its body too: Rust that calls the body directly still runs the base version's code.
+        let wrapper = rust.contains("::exports::") || f.ends_with("_e") || f.ends_with("_entry");
+        if wrapper && let Some(callees) = callees_of.get(&(krate.clone(), f.clone())) {
+            let inner: Vec<&String> = callees
+                .iter()
+                .filter(|g| *g != f && defined.contains(&(krate.clone(), (*g).clone())))
+                .filter(|g| !held_fns.contains(g.as_str()))
+                .collect();
+            if inner.len() == 1 {
+                for g in inner {
+                    if !follows.contains(&(krate.clone(), g.clone())) {
+                        sites.extend(outside(g, f));
+                    }
+                }
+            }
+        }
         if !sites.is_empty() {
             by_crate.entry(krate).or_default().push((lean, rust, sites));
         }
