@@ -567,6 +567,7 @@ pub fn add_entry(
         let fp = ext_key(ext.to_env_extension());
         // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
         let efp = lean_obj::graph::Walk::new(ENTRY_BUDGET)
+            .in_memory()
             .closures()
             .force_thunks()
             .fingerprint(&b);

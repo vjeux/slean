@@ -679,6 +679,7 @@ dependencies = [
  "lean-obj-macros",
  "slean-rt",
  "slean-rt-core",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -1844,6 +1845,7 @@ dependencies = [
  "serde_json",
  "slean-db",
  "slean-rt",
+ "xxhash-rust",
 ]
 
 [[package]]

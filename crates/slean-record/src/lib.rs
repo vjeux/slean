@@ -74,6 +74,14 @@ pub fn fp_bytes(bytes: &[u8]) -> Fp {
     u128::from_le_bytes(h.as_bytes()[..16].try_into().unwrap())
 }
 
+/// XXH3-128 of `bytes`: the digest of what recording compares inside one process (entries,
+/// state diffs, versions; lean-obj's `Walk::in_memory`, so that `keyed::write`'s versions equal
+/// [`entry_fp`]'s). Nothing recorded outlives the process; names, inputs and syntax keep
+/// [`fp_bytes`] (BLAKE3), the database's.
+pub fn mem_fp(bytes: &[u8]) -> Fp {
+    xxhash_rust::xxh3::xxh3_128(bytes)
+}
+
 /// The fingerprint recorded for something that does not exist (a negative lookup).
 pub const ABSENT: Fp = 0;
 
@@ -572,14 +580,14 @@ fn frameless_fp(key: Fp) -> Fp {
         let mut b = Vec::with_capacity(20);
         b.extend_from_slice(&t.to_le_bytes());
         b.extend_from_slice(&std::process::id().to_le_bytes());
-        fp_bytes(&b)
+        mem_fp(&b)
     });
     let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut b = Vec::with_capacity(40);
     b.extend_from_slice(&nonce.to_le_bytes());
     b.extend_from_slice(&key.to_le_bytes());
     b.extend_from_slice(&n.to_le_bytes());
-    fp_bytes(&b)
+    mem_fp(&b)
 }
 
 fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
@@ -587,7 +595,7 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
     for x in [a, b, c] {
         v.extend_from_slice(&x.to_le_bytes());
     }
-    fp_bytes(&v)
+    mem_fp(&v)
 }
 
 /// Records a read of the extension `ext`'s state (INCREMENTAL.md 11) in the current frame.
@@ -873,7 +881,7 @@ unsafe fn hash_obj(
                 }
                 _ => return None,
             }
-            let f = fp_bytes(&b);
+            let f = mem_fp(&b);
             memo.insert(o as usize, f);
             Some(f)
         }
@@ -961,7 +969,7 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
                     buf.extend_from_slice(sa);
                 }
             }
-            Some(changed.then(|| fp_bytes(&buf)))
+            Some(changed.then(|| mem_fp(&buf)))
         }
     }
     let mut memo = HashMap::new();
