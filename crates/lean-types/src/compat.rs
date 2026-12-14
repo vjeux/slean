@@ -325,7 +325,7 @@ fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entr
         let _ = (mk_initial, of_o_lean_entry, add_imported_entry);
         unreachable!("a v4.37 descriptor field")
     })
-                }
+}
 
 slean_version::if_ge_4_37! {
     lean_obj::import! {
