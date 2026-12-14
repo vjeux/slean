@@ -44,8 +44,13 @@ pub enum Mode {
     Check,
 }
 
-/// The mode, read once: on unless `SLEAN_LAZY_IMPORT=0`.
+/// The mode, read once: on unless `SLEAN_LAZY_IMPORT=0` (off on non-default Lean versions, where
+/// held compiled originals such as v4.37's `replayKernel` read extension-state slots directly
+/// without forcing thunks; spec 017 FR23, spec 036 FR4).
 pub fn mode() -> Mode {
+    if !slean_version::TARGET.is_default() {
+        return Mode::Off;
+    }
     static M: OnceLock<Mode> = OnceLock::new();
     *M.get_or_init(|| mode_of(std::env::var("SLEAN_LAZY_IMPORT").ok().as_deref()))
 }
