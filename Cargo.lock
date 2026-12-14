@@ -1921,6 +1921,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-config",
  "slean-leanobj",
  "slean-rt",
  "slean-sat",
@@ -1997,6 +1998,7 @@ dependencies = [
  "lean-types",
  "slean-cadical",
  "slean-compiler-ir",
+ "slean-config",
  "slean-core",
  "slean-data",
  "slean-env",

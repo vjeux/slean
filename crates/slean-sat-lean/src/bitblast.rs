@@ -318,11 +318,11 @@ fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> Option<bool> {
     Some(crate::lrat::check_charged(&prob))
 }
 
-/// Whether the flat bitblaster runs: `SLEAN_SAT_BITBLAST=0` switches it off, and both callers run
-/// Std's compiled code.
+/// Whether the flat bitblaster runs: `SLEAN_OFF=sat-bitblast` switches it off, and both callers
+/// run Std's compiled code.
 pub fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_SAT_BITBLAST").is_none_or(|v| v != "0"))
+    *ON.get_or_init(|| !slean_config::off("sat-bitblast"))
 }
 
 /// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in

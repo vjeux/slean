@@ -165,6 +165,14 @@ pub const LOG_AREAS: &[Entry] = &[
         "leanchecker",
         "What leanchecker's fast path did: declarations accepted, modules read, or why it replayed.",
     ),
+    e(
+        "sat-inprocess",
+        "In-process CaDiCaL's identity evidence: the binary run too, and whether its answers match (JSON lines).",
+    ),
+    e(
+        "sat-bitblast",
+        "The flat bitblaster against Std's compiled one, per tactic call (JSON lines).",
+    ),
 ];
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
@@ -176,6 +184,14 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "aot-charge",
         "Ahead-of-time code charging the heartbeats the interpreter would spend.",
+    ),
+    e(
+        "sat-inprocess",
+        "`External.satQuery` with CaDiCaL in process; the `cadical` binary runs instead (spec 028 FR5).",
+    ),
+    e(
+        "sat-bitblast",
+        "slean-sat's flat bitblaster; Std's compiled code runs instead (spec 028 FR9).",
     ),
 ];
 
@@ -220,6 +236,14 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "check-show",
         "The failures `slean check --olean` lists (default 50).",
+    ),
+    e(
+        "sat-portfolio",
+        "CaDiCaL instances raced per query, at most 64 (default 1: no portfolio; spec 028 FR6).",
+    ),
+    e(
+        "sat-cache",
+        "A directory: solver answers are kept there and reused (opt-in; spec 028 FR8).",
     ),
 ];
 
@@ -319,12 +343,6 @@ pub const LEGACY_VARS: &[&str] = &[
     "SLEAN_REGION_CACHE_MAX_GB",
     "SLEAN_REGION_STATS",
     "SLEAN_REPL_HEADER_CACHE",
-    "SLEAN_SAT_BITBLAST",
-    "SLEAN_SAT_BITBLAST_LOG",
-    "SLEAN_SAT_CACHE",
-    "SLEAN_SAT_INPROCESS",
-    "SLEAN_SAT_INPROCESS_LOG",
-    "SLEAN_SAT_PORTFOLIO",
     "SLEAN_SERVER_FAST",
     "SLEAN_SERVER_FAST_LOG",
     "SLEAN_SNAPSHOT_CAPACITY",

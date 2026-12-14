@@ -356,8 +356,8 @@ fn flat_dimacs(
 }
 
 /// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's, unless it declines the expression or
-/// Lean's AIG is wanted. `SLEAN_SAT_BITBLAST_LOG=<file>` also runs Std's compiled bitblaster and
-/// `toCNF` and appends a JSON line comparing the two (spec 028 FR9's identity log).
+/// Lean's AIG is wanted. `SLEAN_LOG=sat-bitblast=<file>` also runs Std's compiled bitblaster
+/// and `toCNF` and appends a JSON line comparing the two (spec 028 FR9's identity log).
 fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     use lean_obj::Value;
     use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
@@ -375,7 +375,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     }});
     if let Some((p, root)) = flat {
         let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
-        if let Some(log) = std::env::var_os("SLEAN_SAT_BITBLAST_LOG") {
+        if let Some(log) = slean_config::log("sat-bitblast") {
             let entry = lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
                 bv_expr.clone(),
             );
@@ -389,14 +389,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
                 ours.len(),
                 lean_dimacs.as_deref() == Some(&ours[..]),
             );
-            use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(log)
-            {
-                let _ = f.write_all(line.as_bytes());
-            }
+            log.write(&line);
         }
         return Blasted::Flat(aig, out);
     }

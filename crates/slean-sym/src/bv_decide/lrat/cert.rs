@@ -455,7 +455,7 @@ fn run_external_with(
                 }
             };
             let bytes = dimacs_bytes(cnf);
-            // `SLEAN_SAT_INPROCESS_LOG`: the writer's text against the compiled `cnf.dimacs`.
+            // `SLEAN_LOG=sat-inprocess`: the writer's text against the compiled `cnf.dimacs`.
             if crate::bv_decide::external_in_process::logging() {
                 let same = bytes
                     .as_deref()

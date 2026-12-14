@@ -1,5 +1,5 @@
 //! perf-sat (spec 028 FR5; an addition to kernel-perf's port, agreed with kernel-perf):
-//! `External.satQuery` with CaDiCaL in process, by default (`SLEAN_SAT_INPROCESS=0` runs the binary;
+//! `External.satQuery` with CaDiCaL in process, by default (`SLEAN_OFF=sat-inprocess` runs the binary;
 //! read once).
 //!
 //! When the solver is the toolchain's bundled `cadical` (by resolved path, so a `sat.solver`
@@ -13,17 +13,17 @@
 //! verdicts map to the command line's: the witness is `val i` for `1..=vars`, as `print_witness`
 //! prints it, and an unknown result is the binary's `c UNKNOWN` line.
 //!
-//! With `SLEAN_SAT_INPROCESS_LOG=<file>` too, the command line runs as well (its proof written next
+//! With `SLEAN_LOG=sat-inprocess=<file>` too, the command line runs as well (its proof written next
 //! to `proofOutput`) and a JSON line saying whether the verdict, witness and LRAT bytes are
 //! identical is appended to the file: the evidence for switching this on.
 //!
-//! `SLEAN_SAT_PORTFOLIO=N` (spec 028 FR6, opt-in; `1` means 4) solves in process with `N` racing
+//! `SLEAN_TUNE=sat-portfolio=N` (spec 028 FR6, opt-in) solves in process with `N` racing
 //! instances: instance 0 is the binary's run, instance `k` adds `--seed=k`. The first refutation
 //! wins once slean-sat's checker accepts its proof against the problem; a satisfiable verdict is
 //! instance 0's, so counterexamples stay the binary's. Proofs, and so certificates and `.olean`
 //! files, may then differ from the default mode's.
 //!
-//! `SLEAN_SAT_CACHE=<dir>` (spec 028 FR8, opt-in) keeps every in-process answer in `<dir>`, keyed by
+//! `SLEAN_TUNE=sat-cache=<dir>` (spec 028 FR8, opt-in) keeps every in-process answer in `<dir>`, keyed by
 //! the BLAKE3 hash of the problem, the arguments, the solver's signature and the portfolio size, and
 //! answers a query from it when the recorded search time fits the query's timeout: the same
 //! verdict, model and proof bytes as solving (the solver is deterministic).
@@ -40,11 +40,12 @@ use std::sync::OnceLock;
 
 type Res<T> = Result<T, Exception>;
 
-/// `SLEAN_SAT_INPROCESS`, `SLEAN_SAT_INPROCESS_LOG` and `SLEAN_SAT_PORTFOLIO`, read once.
+/// `SLEAN_OFF=sat-inprocess`, `SLEAN_LOG=sat-inprocess` and `SLEAN_TUNE=sat-portfolio` and
+/// `sat-cache`, read once (spec 007).
 struct Config {
     on: bool,
-    log: Option<PathBuf>,
-    /// `SLEAN_SAT_CACHE`: the directory of the persistent answer cache (spec 028 FR8).
+    log: Option<slean_config::LogTarget>,
+    /// `SLEAN_TUNE=sat-cache`: the directory of the persistent answer cache (spec 028 FR8).
     cache: Option<PathBuf>,
     /// Solver instances raced per query (1: no portfolio).
     portfolio: usize,
@@ -53,18 +54,14 @@ struct Config {
 fn config() -> &'static Config {
     static C: OnceLock<Config> = OnceLock::new();
     C.get_or_init(|| {
-        // `SLEAN_SAT_PORTFOLIO=1` races 4 instances; `=N` (N >= 2) races N, at most 64.
-        let portfolio = match std::env::var("SLEAN_SAT_PORTFOLIO").ok().as_deref() {
-            None | Some("") | Some("0") => 1,
-            Some("1") => 4,
-            Some(n) => n.parse::<usize>().map_or(1, |n| n.clamp(1, 64)),
-        };
+        // `SLEAN_TUNE=sat-portfolio=N` races N instances, at most 64 (unset, 0 or 1: none).
+        let portfolio = slean_config::tune::<usize>("sat-portfolio").map_or(1, |n| n.clamp(1, 64));
         Config {
-            // On unless `SLEAN_SAT_INPROCESS=0` (spec 028 FR5: identical to the binary on every
+            // On unless `SLEAN_OFF=sat-inprocess` (spec 028 FR5: identical to the binary on every
             // solver call of the corpus); a portfolio solves in process anyway.
-            on: portfolio > 1 || std::env::var_os("SLEAN_SAT_INPROCESS").is_none_or(|v| v != "0"),
-            log: std::env::var_os("SLEAN_SAT_INPROCESS_LOG").map(PathBuf::from),
-            cache: std::env::var_os("SLEAN_SAT_CACHE")
+            on: portfolio > 1 || !slean_config::off("sat-inprocess"),
+            log: slean_config::log("sat-inprocess"),
+            cache: slean_config::tune::<String>("sat-cache")
                 .filter(|d| !d.is_empty())
                 .map(PathBuf::from),
             portfolio,
@@ -73,7 +70,8 @@ fn config() -> &'static Config {
 }
 
 /// Whether in-process solving is switched on (one cached environment read): by
-/// default (not `SLEAN_SAT_INPROCESS=0`), or by `SLEAN_SAT_PORTFOLIO`, which solves in process.
+/// default (not `SLEAN_OFF=sat-inprocess`), or by `SLEAN_TUNE=sat-portfolio`, which solves in
+/// process.
 pub fn enabled() -> bool {
     slean_version::if_else_ge_4_36!({ config().on } else { false })
 }
@@ -117,7 +115,7 @@ fn configure(s: &mut slean_cadical::Solver, args: &[String]) -> Option<()> {
 }
 
 /// The search on `n` solver instances, watched like `runInterruptible`'s process. Instance 0 runs
-/// `args` alone, the binary's run; with `SLEAN_SAT_PORTFOLIO` (spec 028 FR6), instance `k > 0`
+/// `args` alone, the binary's run; with `SLEAN_TUNE=sat-portfolio` (spec 028 FR6), instance `k > 0`
 /// also gets `--seed=k`. The verdict is the first refutation, or instance 0's verdict when it
 /// comes first or the problem is satisfiable (so that a counterexample is the binary's); a seeded
 /// instance's proof stands only once `check_dimacs` accepts it. Returns the outcome, the proof and
@@ -319,7 +317,7 @@ pub fn sat_query(
             .is_some_and(lean_calls::init::system::cancel_token::is_set_export)
     };
     let portfolio = config().portfolio;
-    // `SLEAN_SAT_CACHE` (spec 028 FR8): an answer found for this very problem, arguments,
+    // `SLEAN_TUNE=sat-cache` (spec 028 FR8): an answer found for this very problem, arguments,
     // solver and portfolio, in less time than this query's budget, is the answer.
     let cache = config()
         .cache
@@ -368,7 +366,7 @@ pub fn sat_query(
     verdict(m, outcome).map(Some)
 }
 
-/// `SLEAN_SAT_INPROCESS_LOG`: the command line run too, and whether everything it produces is
+/// `SLEAN_LOG=sat-inprocess`: the command line run too, and whether everything it produces is
 /// identical, as one JSON line.
 fn log_both(
     m: &mut CoreM<'_>,
@@ -411,25 +409,19 @@ fn log_both(
     log_line(&line);
 }
 
-/// Appends `line` (a JSON object and a newline) to the `SLEAN_SAT_INPROCESS_LOG` file, if any.
+/// Writes `line` (a JSON object and a newline) to the `sat-inprocess` log, if on.
 pub fn log_line(line: &str) {
-    use std::io::Write as _;
-    if let Some(log) = &config().log
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-    {
-        let _ = f.write_all(line.as_bytes());
+    if let Some(log) = &config().log {
+        log.write(line);
     }
 }
 
-/// Whether `SLEAN_SAT_INPROCESS_LOG` asks for the identity evidence.
+/// Whether `SLEAN_LOG=sat-inprocess` asks for the identity evidence.
 pub fn logging() -> bool {
     config().log.is_some()
 }
 
-/// `SLEAN_SAT_CACHE`'s files (spec 028 FR8): `<dir>/<key>.lrat`, the proof as the solver wrote it,
+/// `SLEAN_TUNE=sat-cache`'s files (spec 028 FR8): `<dir>/<key>.lrat`, the proof as the solver wrote it,
 /// and `<dir>/<key>.meta`, the rest (slean-sat's `cache` text), each written to a temporary file
 /// renamed into place, the metadata last. A key names one problem, solver and arguments, whose
 /// answers (the solver being deterministic) are all the same.

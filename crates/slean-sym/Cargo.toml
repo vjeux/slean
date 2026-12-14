@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 slean-hash = { path = "../slean-hash" }
+slean-config = { path = "../slean-config" }
 slean-version = { path = "../slean-version" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
