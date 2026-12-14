@@ -34,8 +34,8 @@ slean-rt = { path = "../slean-rt" }
 [dev-dependencies]
 # The runtime's C ABI, so the unit-test binary links without Lean's libraries (as slean-lake's does).
 slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
-# The Init functions the runtime calls, as panicking stand-ins (spec 010 FR20).
-slean-test-stubs = { path = "../slean-test-stubs" }
+# The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
+slean-init = { path = "../slean-init" }
 # slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
 # slean-rt's `abi` sets slean-rt-std's.
 slean-rt = { path = "../slean-rt", features = ["abi"] }

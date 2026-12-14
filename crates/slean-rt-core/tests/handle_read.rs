@@ -5,8 +5,8 @@
 use core::ffi::c_void;
 use slean_rt_core::io::lean_io_prim_handle_read;
 use slean_rt_core::lean::*;
-// the `IO.Error` constructors the runtime calls, which this binary links without `Init`
-use slean_test_stubs as _;
+// the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
+use slean_init as _;
 
 extern "C-unwind" fn close_stream(p: *mut c_void) {
     // SAFETY: the stream this test's handle owns, closed once by the handle's finalizer.

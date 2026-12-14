@@ -1168,7 +1168,6 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "slean-rt-std",
- "slean-test-stubs",
  "slean-version",
 ]
 
@@ -1184,12 +1183,12 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-env",
+ "slean-init",
  "slean-leanobj",
  "slean-meta",
  "slean-record",
  "slean-rt",
  "slean-rt-core",
- "slean-test-stubs",
  "slean-version",
 ]
 
@@ -1673,6 +1672,7 @@ dependencies = [
  "slean-doc",
  "slean-elab",
  "slean-env",
+ "slean-init",
  "slean-ir",
  "slean-leanexport",
  "slean-leanobj",
@@ -1685,7 +1685,6 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "slean-rt-std",
- "slean-test-stubs",
  "slean-version",
 ]
 
@@ -1999,8 +1998,8 @@ dependencies = [
  "libc",
  "slean-config",
  "slean-hash",
+ "slean-init",
  "slean-rt-macros",
- "slean-test-stubs",
  "slean-version",
 ]
 
@@ -2230,10 +2229,6 @@ dependencies = [
  "num-bigint",
  "slean-hash",
 ]
-
-[[package]]
-name = "slean-test-stubs"
-version = "0.0.0"
 
 [[package]]
 name = "slean-version"

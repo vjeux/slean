@@ -42,4 +42,5 @@ lean_4_37 = ["slean-version/lean_4_37"]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)", "cfg(slean_no_crosscheck)"] }
 
 [dev-dependencies]
-slean-test-stubs = { path = "../slean-test-stubs" }
+# The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
+slean-init = { path = "../slean-init" }

@@ -78,7 +78,6 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-ndjson` | the export reader's bulk expression-store writes and reads (its `read` module; the codec modules forbid unsafe code) |
 | `slean-kernel-lean` | the pthread stack-bounds read of the kernel's stack check |
 | `slean-build` | `lean_initialize_runtime_module`, once per `slean build` process |
-| `slean-test-stubs` | no `unsafe` block: `#[unsafe(no_mangle)]` stand-ins for the Init functions the runtime calls, in unit-test binaries only |
 <!-- tier1-crates:end -->
 
 ## 3. The safe core API

@@ -6,10 +6,10 @@
 
 #![forbid(unsafe_code)]
 
-// The unit-test binary links the runtime without Lean's Init: these define the Init functions the
-// runtime calls (spec 010 FR20).
+// The unit-test binary links the runtime without Lean's compiled Init: slean-init defines the Init
+// functions the runtime calls (spec 010 FR20).
 #[cfg(test)]
-use slean_test_stubs as _;
+use slean_init as _;
 
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
 #[cfg(not(slean_non_default_abi))]

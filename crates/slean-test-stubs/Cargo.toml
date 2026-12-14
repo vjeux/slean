@@ -1,9 +1,0 @@
-[package]
-name = "slean-test-stubs"
-description = "Panicking stand-ins for the Init functions slean-rt-core calls, for unit-test binaries that link the runtime without Lean's Init (a dev-dependency only; spec 010 FR20)"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
-
-[dependencies]
