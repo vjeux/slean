@@ -101,6 +101,7 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
         lean_githash: toolchain.githash.clone(),
         format: slean_db::format::VERSION,
         layout: slean_db::values::LAYOUT,
+        revision: slean_cdn::REVISION,
     };
     // `SLEAN_CDN` (FR4, on by default): unset, empty or `1` the official repository; `0`, `off` or
     // `false` off; else a channel release URL.

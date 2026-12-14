@@ -15,7 +15,7 @@ Building Mathlib's `.olean` files takes hours. Mathlib has its own cache (`lake 
 - **Content id**: the 16-byte BLAKE3 digest olean/db's value store records (`values::stored_id`), in lowercase hex. It covers the value store only, not the whole file.
 - **Index**: the JSON document that maps a project at a revision, in one channel, to an object.
 - **Channel**: one Lean build and database format: the Lean version and its githash (`lean --githash`), the database format version (`slean_db::format::VERSION`) and the value store layout (`values::LAYOUT`).
-- **Channel tag**: `<lean version>-f<format version>.<layout>`, `v4.36.0-f6.1` say.
+- **Channel tag**: `v<lean version>-f<format version>.<revision>`, `v4.36.0-f6.4` say: the revision is the CDN's (`slean_cdn::REVISION`, DEC-7), a new one for each new Lean core; the channels before revision 4 were named by their layout.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ Building Mathlib's `.olean` files takes hours. Mathlib has its own cache (`lake 
 |---|---|---|
 | FR1 | `fetched_objects_are_verified_and_reused` | unit |
 | FR2 | `indexes_refuse_what_this_slean_cannot_read`; `objects_cover_imports_within_their_modules`; `indexes_are_fetched_and_checked`; `objects_are_found_by_the_revisions_a_workspace_pins` | unit |
-| FR3 | `channels_are_tagged_by_lean_format_and_layout`; `cdn_publish_adds_objects_and_never_changes_a_project` | unit |
+| FR3 | `channels_are_tagged_by_lean_format_and_layout`; `channel_tags_name_the_cdn_revision`; `cdn_publish_adds_objects_and_never_changes_a_project`; `a_new_lean_core_takes_a_new_channel_revision` | unit |
 | FR4 | `fetched_objects_are_verified_and_reused`; `fetching_is_on_by_default_with_opt_out`; `only_loopback_mirrors_may_be_plain_http`; `interrupted_downloads_resume`; `lake_files_are_fetched_and_checked_as_objects_are`; `lake_files_are_every_file_but_the_stores`; `packages_are_named_as_lake_names_them`; cargo xtask cdn get, the reference consumer, by hand on Dec 13: a one-module project published to a local mirror, fetched into a fresh copy at another path, is replayed by lake build; and Mathlib v4.36.0 (cdn build: 780 MB object, proofs omitted, and 62 MB of Lake files), fetched into a fresh project requiring it with no cache, after which lake build builds only the project (292 jobs, 4.0 s); `xtask lake-cdn-check` (lake's own use, SLEAN_CDN naming a local mirror: a git dependency installed and only the project built, Lean's lake build -v then replaying the dependency, a second build fetching nothing; with SLEAN_CDN=0, and with lake build --no-cdn and a mirror named, Lean's build, nothing fetched); on macOS arm64 (Dec 13), slean_cdn::install (Rust zstd) through cargo xtask cdn get fills a fresh copy of a one-module project, replayed by lake build | unit, integration |
 | FR5 | `notes_go_to_the_named_log_only`; `xtask lake-cdn-check` (without SLEAN_CDN, and with SLEAN_CDN naming a missing mirror, slean's lake build is Lean's, exit code, stdout and stderr, the miss noted in SLEAN_CDN_LOG) | unit, integration |
 | FR6 | `cdn_publish_adds_objects_and_never_changes_a_project`; cargo xtask cdn build (refuses a toolchain without slean-release.json), by hand on Dec 13: a one-module project and Mathlib v4.36.0 built with the published v4.36.0-slean.1.0.0 | unit, integration |
@@ -67,6 +67,10 @@ perf-db, Dec 13: lake knows a workspace's dependencies from `lake-manifest.json`
 ### DEC-6 — The CDN is `vjeux/slean-cdn`, on by default with `SLEAN_CDN=0` opt-out
 
 vjeux, Dec 13, 2026: "Why would we build things off by default" (spec 006 FR9, DEC-5). The CDN is the public repository `vjeux/slean-cdn`, one release per channel, separate from `vjeux/slean` toolchain releases. Fetching is on by default during `lake build` when a workspace's dependencies are not yet built or cached locally, falling back silently to normal Lake behavior when offline or when a package/revision is absent (FR5), and disabled via `SLEAN_CDN=0` (`off`/`false`) or `--no-cdn` (used by oracle parity runs and offline builds). Dec 13, 2026.
+
+### DEC-7 — A channel revision per Lean core
+
+perf-db, Dec 13: a channel's objects are deltas over the Lean core of the toolchains that read it (FR8), and a published project never changes (FR3). v4.36.0-slean.1.3.0's core store differs from 1.2.0's: it records Lake's part hashes and keeps its module table raw (spec 038 FR2, FR7), with the same database format (6) and layout (3). So its Mathlib object could go neither into `v4.36.0-f6.3`, which 1.2.0 reads, nor beside 1.2.0's object there. A channel's tag now names the CDN's revision, `slean_cdn::REVISION`, in place of the layout: 4 for 1.3.0 (`v4.36.0-f6.4`). An index records it, and the indexes written before it carry none, so their tags still name their layout. `cdn publish` refuses an object over another Lean core than the channel's: the next core change bumps the revision.
 
 ## Open questions
 

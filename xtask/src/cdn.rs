@@ -118,6 +118,7 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         lean_githash: header.githash,
         format: slean_db::format::VERSION,
         layout: LAYOUT,
+        revision: slean_cdn::REVISION,
     };
     let (size, digest) = slean_cdn::digest_file(path)?;
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
@@ -528,13 +529,28 @@ fn plan(
         actions.push(Action::CreateRelease {
             title: format!("slean-cdn {}", channel.tag()),
             notes: format!(
-                "Prebuilt slean databases for Lean {} ({}), database format {}, value store layout {} (spec 037). Fetched by slean; see index.json.",
-                channel.lean_version, channel.lean_githash, channel.format, channel.layout
+                "Prebuilt slean databases for Lean {} ({}), database format {}, value store layout {}, channel revision {} (spec 037). Fetched by slean; see index.json.",
+                channel.lean_version, channel.lean_githash, channel.format, channel.layout, channel.revision
             ),
         });
     }
     let mut grew = remote.index.is_none();
     for (e, from) in objects {
+        // spec 037 DEC-7: a channel's objects are deltas over one Lean core; another core takes
+        // another revision of the channel, so that the toolchains of each find their own objects.
+        if let Some(b) = &e.base
+            && let Some(other) = index
+                .objects
+                .iter()
+                .filter_map(|o| o.base.as_ref())
+                .find(|o| *o != b)
+        {
+            return Err(format!(
+                "{}: {} holds deltas over the Lean core {other}; this object is a delta over {b}: a new Lean core takes a new channel revision (slean_cdn::REVISION, spec 037 DEC-7)",
+                e.project,
+                channel.tag()
+            ));
+        }
         match index.find(&e.project) {
             Some(old) if old.digest != e.digest || old.lake_files != e.lake_files => {
                 return Err(format!(
@@ -814,6 +830,7 @@ mod tests {
             lean_githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
             format: 6,
             layout: 1,
+            revision: 0,
         }
     }
 
@@ -894,6 +911,30 @@ mod tests {
     /// the object and the index; publishing it again does nothing; a new project adds its object
     /// and an index entry; another object for a published project is refused, and so is an index
     /// of another channel.
+    /// spec 037 DEC-7: a channel holds deltas over one Lean core; an object over another core is
+    /// refused, to be published in a new revision of the channel.
+    #[test]
+    fn a_new_lean_core_takes_a_new_channel_revision() {
+        let ch = channel();
+        let over = |p: &str, d: char, base: char| {
+            let mut e = entry(p, d);
+            e.base = Some(base.to_string().repeat(32));
+            (e, PathBuf::from(format!("/x/{p}.slean")))
+        };
+        let first = plan(&Remote::default(), &ch, &[over("mathlib", 'a', '1')], &[]).unwrap();
+        let Some(Action::UploadIndex { json }) = first.last() else {
+            panic!("{first:?}")
+        };
+        let published = Remote {
+            release: true,
+            assets: Default::default(),
+            index: Some(serde_json::from_str(json).unwrap()),
+        };
+        assert!(plan(&published, &ch, &[over("batteries", 'b', '1')], &[]).is_ok());
+        let e = plan(&published, &ch, &[over("batteries", 'b', '2')], &[]).unwrap_err();
+        assert!(e.contains("a new channel revision"), "{e}");
+    }
+
     #[test]
     fn cdn_publish_adds_objects_and_never_changes_a_project() {
         let ch = channel();

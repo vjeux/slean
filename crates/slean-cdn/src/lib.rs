@@ -20,6 +20,13 @@ use std::process::Command;
 /// The index schema this fetcher reads and the publisher writes (FR2).
 pub const SCHEMA: u32 = 1;
 
+/// The CDN's revision of the channels this build reads and publishes: the second number of a
+/// channel's tag (FR3, DEC-7). A channel's objects are deltas over the Lean core of the toolchains
+/// that read it (FR8), so a release whose core store changes takes a new revision: `v4.36.0-f6.3`
+/// serves v4.36.0-slean.1.2.0, `v4.36.0-f6.4` serves 1.3.0, whose store records Lake's part hashes
+/// and keeps its module table raw (spec 038 FR2, FR7).
+pub const REVISION: u32 = 4;
+
 /// One Lean build and database format: the key of an index (FR2, spec 037 Terms).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
@@ -31,12 +38,25 @@ pub struct Channel {
     pub format: u32,
     /// `slean_db::values::LAYOUT`.
     pub layout: u32,
+    /// The CDN's revision ([`REVISION`], DEC-7). Indexes written before revision 4 have none: their
+    /// revision is their layout.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub revision: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3): `v4.36.0-f6.1`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7): `v4.36.0-f6.4`.
     pub fn tag(&self) -> String {
-        format!("v{}-f{}.{}", self.lean_version, self.format, self.layout)
+        let revision = if self.revision == 0 {
+            self.layout
+        } else {
+            self.revision
+        };
+        format!("v{}-f{}.{revision}", self.lean_version, self.format)
     }
 }
 
@@ -459,7 +479,30 @@ mod tests {
             lean_githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
             format: 6,
             layout: 1,
+            revision: 0,
         }
+    }
+
+    /// spec 037 FR3, DEC-7: a channel's tag names the CDN's revision; the indexes written before
+    /// revision 4 carry none, and their tag names their layout, as they were published.
+    #[test]
+    fn channel_tags_name_the_cdn_revision() {
+        let ch = Channel {
+            layout: 3,
+            revision: REVISION,
+            ..channel()
+        };
+        assert_eq!(ch.tag(), "v4.36.0-f6.4");
+        assert!(
+            serde_json::to_string(&ch)
+                .unwrap()
+                .contains("\"revision\":4")
+        );
+        let old: Channel = serde_json::from_str(
+            r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 6, "layout": 3}"#,
+        )
+        .unwrap();
+        assert_eq!((old.revision, old.tag().as_str()), (0, "v4.36.0-f6.3"));
     }
 
     /// An object with these bytes, published in `dir`, and its entry.

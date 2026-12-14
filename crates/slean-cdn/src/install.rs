@@ -505,6 +505,7 @@ mod tests {
             lean_githash: "0".repeat(40),
             format: 6,
             layout: 2,
+            revision: 0,
         };
         for off in [
             Some("0"),
