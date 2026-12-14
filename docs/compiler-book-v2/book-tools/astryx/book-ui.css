@@ -1,0 +1,52 @@
+/* Book layout adaptations. The component visuals and variables above this
+   file in tokens.css are compiled Astryx Core and Neutral package output. */
+:root[data-astryx-theme="neutral"]:not([data-theme="light"], [data-theme="dark"]) {
+  color-scheme: light dark;
+}
+.book-ax-link, .book-ax-controls, .book-ax-note {
+  font-family: var(--font-family-body);
+}
+.book-ax-link {
+  padding-block: var(--spacing-1);
+}
+.book-ax-number {
+  min-inline-size: 2ch;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+/* SideNavItem's label defaults to a one-line ellipsis. Book titles must wrap. */
+.book-ax-link > .book-ax-number + span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.book-ax-link[aria-current="page"] {
+  background-color: var(--color-neutral);
+  font-weight: var(--font-weight-semibold);
+}
+@media (forced-colors: active) {
+  .book-ax-link[aria-current="page"] { outline: 1px solid Highlight; }
+}
+.book-ax-compare {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.book-ax-compare select {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--size-element-md);
+  font: inherit;
+  font-size: var(--text-label-size);
+  color: var(--color-text-primary);
+  background-color: var(--color-background-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-element);
+  padding-inline: var(--spacing-2);
+}
+.book-ax-controls button:disabled { opacity: .6; cursor: default; }
