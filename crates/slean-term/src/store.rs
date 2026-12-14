@@ -962,7 +962,7 @@ impl Frozen {
     pub fn build_deferred_index(&self) {
         if let Some(d) = &self.deferred_exprs {
             d.leaves
-                .get_or_init(|| crate::bulk::build_leaf_index(&self.data.exprs, d.n, d.threads));
+                .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
         }
     }
 
@@ -993,7 +993,7 @@ impl Frozen {
             let exprs = &self.data.exprs;
             let leaves = d
                 .leaves
-                .get_or_init(|| crate::bulk::build_leaf_index(exprs, d.n, d.threads));
+                .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
             return leaves
                 .find(node.hash(), |&id| exprs.get(id).same(node))
                 .copied()

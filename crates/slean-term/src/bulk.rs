@@ -2,7 +2,6 @@
 //! cached data and index entries in one pass. Used by the export reader, whose files
 //! already number every expression densely and uniquely.
 
-use crate::chunked::Chunked;
 use crate::ids::*;
 use crate::node::{ExprKind, ExprNode, NodeEnv};
 use crate::store::{K_EXPR, Store, shard_of};
@@ -431,25 +430,23 @@ fn part(t: usize, n: u32, threads: usize) -> (u32, u32) {
     (start as u32, (start + per).min(u64::from(n)) as u32)
 }
 
-/// The leaves among the expressions `0..n` of `exprs` ([`ExprKind::is_leaf`]: variables,
+/// The leaves among the expressions `0..n` of `store` ([`ExprKind::is_leaf`]: variables,
 /// sorts, constants, literals) by hash: the deferred index of
 /// [`Store::freeze_deferring_expr_index`] (spec 014 DEC-12). `threads` threads find them and
 /// one table holds them (1.5 M of the arena Mathlib export's 107 M terms). Identical leaves are
 /// both indexed (equality is structural, so a duplicate costs only sharing).
-pub(crate) fn build_leaf_index(
-    exprs: &Chunked<ExprNode>,
-    n: u32,
-    threads: usize,
-) -> HashTable<u32> {
+pub(crate) fn build_leaf_index(store: &crate::Frozen, n: u32, threads: usize) -> HashTable<u32> {
     let threads = threads.max(1);
     let parts: Vec<Vec<(u64, u32)>> = std::thread::scope(|s| {
         let hs: Vec<_> = (0..threads)
             .map(|t| {
                 s.spawn(move || {
                     let (start, end) = part(t, n, threads);
+                    // Read straight from the store's block when it has one.
+                    let exprs = store.expr_table();
                     let mut leaves = Vec::new();
                     for id in start..end {
-                        let e = exprs.get(id);
+                        let e = exprs.get(ExprId(id));
                         if e.kind().is_leaf() {
                             leaves.push((e.hash(), id));
                         }
@@ -465,7 +462,7 @@ pub(crate) fn build_leaf_index(
     let mut table = HashTable::with_capacity(parts.iter().map(Vec::len).sum());
     for leaves in parts {
         for (hash, id) in leaves {
-            table.insert_unique(hash, id, |&o| exprs.get(o).hash());
+            table.insert_unique(hash, id, |&o| store.data.exprs.get(o).hash());
         }
     }
     table
