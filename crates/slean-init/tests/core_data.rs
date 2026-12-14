@@ -959,3 +959,84 @@ fn prelude_instances_match_lean() {
     assert!(beq_nat(3, 3));
     assert!(!beq_nat(3, 4));
 }
+
+/// spec 002 FR29: `Syntax.formatStx` (atoms quoted, identifiers backquoted, `<missing>`, null
+/// nodes in brackets, kinds without `Lean.Parser.`, `..` past `maxDepth`, source positions with
+/// `showInfo`) and `toString` of syntax (its rendering, wrapped at the default width) give Lean
+/// v4.36.0's output.
+#[test]
+fn syntax_formats_as_lean_does() {
+    use lean_types::init::data::to_string::basic::ToStringApi;
+    use lean_types::init::prelude::{PosRaw, SubstringRaw};
+    use slean_init::core_data::init::data::format::syntax::{
+        syntax_format_stx, syntax_inst_to_string,
+    };
+    let pos = |i: usize| PosRaw::mk(Nat::small(i));
+    let src = s("  foo bar ");
+    let sub = |b: usize, e: usize| SubstringRaw::mk(src.clone(), pos(b), pos(e));
+    let orig = SourceInfo::original(sub(0, 2), pos(2), sub(5, 6), pos(5));
+    let syn = SourceInfo::synthetic(pos(3), pos(7), true);
+    let syn2 = SourceInfo::synthetic(pos(1), pos(4), false);
+    let idf = Syntax::ident(
+        orig,
+        p::string_to_raw_substring(s("foo")),
+        name(&["foo", "bar baz"]),
+        List::nil(),
+    );
+    let a = Syntax::atom(syn, s("x\"y"));
+    let inner = Syntax::node(
+        syn2,
+        p::null_kind(),
+        LArray::from_vec(vec![
+            a,
+            Syntax::missing(),
+            Syntax::atom(SourceInfo::none(), s("z")),
+        ]),
+    );
+    let other = Syntax::node(SourceInfo::none(), name(&["Other", "kind"]), LArray::new());
+    let stx = Syntax::node(
+        SourceInfo::none(),
+        name(&["Lean", "Parser", "Term", "app"]),
+        LArray::from_vec(vec![idf, inner, other]),
+    );
+    let ts = syntax_inst_to_string();
+    let to_string = |x: &Syntax| {
+        LString::from_obj(Closure::cast_ref(ts.to_string()).apply1(x.clone().into_obj()))
+            .as_str()
+            .to_string()
+    };
+    assert_eq!(
+        to_string(&stx),
+        "(Term.app `foo.«bar baz» [\"x\\\"y\" <missing> \"z\"] (Other.kind))"
+    );
+    let fmt = |depth: Option<usize>, info: bool| {
+        let d = match depth {
+            Some(d) => lean_types::Option::some(Nat::small(d)),
+            None => lean_types::Option::none(),
+        };
+        render(syntax_format_stx(stx.clone(), d, info))
+    };
+    assert_eq!(
+        fmt(Some(1), true),
+        "(Term.app \"  \":2:`foo.«bar baz»:5:\" \" [..] (Other.kind))"
+    );
+    assert_eq!(fmt(Some(0), false), "(Term.app ..)");
+    assert_eq!(
+        fmt(None, true),
+        "(Term.app \"  \":2:`foo.«bar baz»:5:\" \" [3!:\"x\\\"y\":7 <missing> \"z\"] (Other.kind))"
+    );
+    let big = Syntax::node(
+        SourceInfo::none(),
+        name(&["Lean", "Parser", "Term", "app"]),
+        LArray::from_vec(
+            (0..30)
+                .map(|i| Syntax::atom(SourceInfo::none(), s(&format!("tok{i}"))))
+                .collect(),
+        ),
+    );
+    let want: String = std::iter::once("(Term.app".to_string())
+        .chain((0..30).map(|i| format!("\n \"tok{i}\"")))
+        .chain(std::iter::once(")".to_string()))
+        .collect();
+    assert_eq!(to_string(&big), want);
+}
