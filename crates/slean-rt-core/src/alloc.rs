@@ -1231,8 +1231,10 @@ unsafe fn abandon_heap(heap: *mut Heap) {
 // ---------------------------------------------------------------------------------------------
 // Entry points
 
+/// A fresh block of at least `sz` bytes (any size: this allocator's up to `MEDIUM_MAX`, the C
+/// library's above), uninitialized; never null.
 #[inline(always)]
-unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
+fn raw_alloc(sz: usize) -> *mut lean_object {
     // SAFETY: a block of at least `sz` bytes from this allocator or the C library (null checked).
     unsafe {
         if sz <= MEDIUM_MAX {
@@ -1320,13 +1322,20 @@ pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object
     }
 }
 
-/// The allocation entry points that Lean v4.36.0's own `lean.h` (built with mimalloc) inlines into
-/// compiled code, so objects compiled against it also link with slean-rt. Lean's header only uses
-/// them for small objects.
+/// The allocation entry points that Lean's own `lean.h` (built with mimalloc) inlines into compiled
+/// code, so objects compiled against it also link with slean-rt. Lean's header only uses them for
+/// small objects.
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
-    // SAFETY: as `raw_alloc`.
-    unsafe { raw_alloc(sz) as *mut libc::c_void }
+    raw_alloc(sz) as *mut libc::c_void
+}
+
+/// `mi_malloc` for at most `MI_SMALL_SIZE_MAX` bytes: what the `lean.h` of Lean v4.33 and v4.34
+/// calls for small objects (v4.35 on calls `mi_malloc`), so that plugins and other objects
+/// compiled against those headers load on slean (spec 010 FR1, spec 036).
+#[abi]
+pub unsafe extern "C-unwind" fn mi_malloc_small(sz: usize) -> *mut libc::c_void {
+    raw_alloc(sz) as *mut libc::c_void
 }
 
 #[abi]
@@ -1443,6 +1452,30 @@ mod tests {
             }
         }
         assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
+    }
+}
+
+#[cfg(all(test, feature = "abi"))]
+mod mimalloc_abi {
+    /// spec 010 FR1 (and spec 036): the allocation functions of each supported Lean's `lean.h`
+    /// (built with mimalloc) are defined: v4.33 and v4.34 allocate small objects with
+    /// `mi_malloc_small` (a plugin compiled against them failed to load: "undefined symbol:
+    /// mi_malloc_small"), later versions with `mi_malloc`, and all free them with `mi_free`.
+    #[test]
+    fn every_supported_lean_h_allocator_entry_is_defined() {
+        // SAFETY: blocks of the sizes asked, written within them, each freed once by `mi_free`.
+        unsafe {
+            for sz in [8usize, 24, 512, 1024] {
+                let small = super::mi_malloc_small(sz) as *mut u8;
+                let any = super::mi_malloc(sz) as *mut u8;
+                assert!(!small.is_null() && !any.is_null());
+                core::ptr::write_bytes(small, 0xa5, sz);
+                core::ptr::write_bytes(any, 0x5a, sz);
+                assert_eq!(*small.add(sz - 1), 0xa5);
+                super::mi_free(small as *mut libc::c_void);
+                super::mi_free(any as *mut libc::c_void);
+            }
+        }
     }
 }
 
@@ -1615,8 +1648,7 @@ mod segment_reuse {
             let n = 3 * SEG_SIZE / sz;
             let mut v = Vec::with_capacity(n);
             for _ in 0..n {
-                // SAFETY: `raw_alloc` has no precondition.
-                v.push(unsafe { raw_alloc(sz) } as usize);
+                v.push(raw_alloc(sz) as usize);
             }
             for p in v {
                 // SAFETY: each block of `sz` bytes from `raw_alloc` is freed once.
