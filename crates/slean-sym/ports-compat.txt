@@ -873,3 +873,7 @@
 >=4.37 _private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpImpl = d_simp::main::dsimp_impl
 >=4.37 _private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpStep = d_simp::main::dsimp_step
 >=4.37 _private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpStep = simp::main::simp_step
+# tactics: DSimp.EvalGround re-ported for v4.37 (spec 036 FR4): isSafeBitVecWidth / isSafeShiftLeft guards, maxShiftLeft, evalBitVecShiftLeft;
+# evalShift and evalBitVecShiftLeftZeroExtend (v4.37 adds a maxShiftLeft argument) and the helpers whose v4.37 entries borrow their
+# arguments stay held (evalGround's Rust calls the re-ported helpers directly).
+>=4.37 Lean.Meta.Sym.DSimp.evalGround = d_simp::eval_ground::entry_eval_ground
