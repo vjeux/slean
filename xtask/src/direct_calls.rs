@@ -1125,10 +1125,25 @@ fn compared_index(label: &str, enums: &BTreeMap<String, String>) -> bool {
     (found == "integer" || found == "`u8`") && enums.contains_key(name)
 }
 
-/// The rewritten call that `text[s..]` is compared with (`<call> == s`, `<call> != s`, ...):
-/// its extent, `(path start, after its closing parenthesis)`.
+/// The rewritten call that `text[s..]` is compared with (`<call> == s`, `<call> != s`, ...) or
+/// is a pattern of a `match` on (`match <call> { s => … }`): its extent, `(path start, after its
+/// closing parenthesis)`.
 fn compared_call(text: &str, s: usize, calls: &[(usize, usize)]) -> Option<(usize, usize)> {
     let before = text.get(..s)?.trim_end();
+    // A pattern of a `match` on the call: `match <call> { 0 => …, … }`.
+    if let Some(m) = calls
+        .iter()
+        .copied()
+        .filter(|&(start, end)| {
+            end <= s
+                && text[..start].trim_end().ends_with("match")
+                && text[end..].trim_start().starts_with('{')
+        })
+        .max_by_key(|&(start, _)| start)
+        && text[m.1..s].matches('{').count() > text[m.1..s].matches('}').count()
+    {
+        return Some(m);
+    }
     let op = ["==", "!=", "<=", ">=", "<", ">"]
         .into_iter()
         .find(|op| before.ends_with(op))?;
@@ -1260,6 +1275,8 @@ fn wrap(
             // A whole argument (between `(`/`,` and `)`/`,`) needs no parentheses (rustc warns
             // about them there); anywhere else they keep `x as u8 < 1` and the like parsing.
             Wrap::AsU8 if is_argument(&text, s, e) => format!("{arg} as u8"),
+            // A `match` scrutinee takes no parentheses either.
+            Wrap::AsU8 if text[..s].trim_end().ends_with("match") => format!("{arg} as u8"),
             Wrap::AsU8 => format!("({arg} as u8)"),
             Wrap::Retype { borrowed: false } => format!("{RETYPE_OWNED}{arg})"),
             Wrap::Retype { borrowed: true } => format!("{RETYPE_BORROWED}{arg})"),
@@ -3099,6 +3116,9 @@ mod tests {
         let s = text.find('0').unwrap();
         assert_eq!(compared_call(text, s, &[(3, 11)]), Some((3, 11)));
         assert_eq!(compared_call(text, s, &[(3, 10)]), None);
+        let text = "match a::f(&x) {\n    0 => 1,\n    _ => 2,\n}";
+        let s = text.find("0 =>").unwrap();
+        assert_eq!(compared_call(text, s, &[(6, 14)]), Some((6, 14)));
         assert!(!repr_index("expected `u8`, found `Expr`", &enums));
         // An enum result converted to its index needs no parentheses as a whole argument.
         assert!(is_argument("f(a, x(y), b)", 5, 9));
