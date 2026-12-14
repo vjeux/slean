@@ -35,10 +35,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilatorUSize___boxed" / 11;
     pap fn p_right_neutral(t0: Obj, a: Obj, beq: Obj, n: Obj, op: Obj, h: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___boxed" / 13;
-    pap fn p_left_annihilator(t0: Obj, t1: Obj, t2: Obj, a: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 17;
-    pap fn p_right_annihilator(t0: Obj, t1: Obj, t2: Obj, b: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 17;
     pap fn p_div_shift(t0: Obj, a: Obj, beq: Obj, shift: Obj, pow2: Obj, log2: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShift___boxed" / 13;
     pap fn p_div_shift_usize() -> Closure =
@@ -73,6 +69,10 @@ lean_obj::import! {
 
 slean_version::if_ge_4_36! {
     lean_obj::import! {
+        pap fn p_left_annihilator(t0: Obj, t1: Obj, t2: Obj, a: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 17;
+        pap fn p_right_annihilator(t0: Obj, t1: Obj, t2: Obj, b: Obj, beq: Obj, c: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 17;
         pap fn p_mk_unary_usize(f64: Obj, f32: Obj) -> Closure =
             "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkUnaryUSize___boxed" / 9;
         pap fn p_mk_unary_to_usize(t0: Obj, a: Obj, f64: Obj, f32: Obj) -> Closure =
@@ -94,6 +94,12 @@ slean_version::if_ge_4_36! {
     }
 }
 slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        pap fn p_left_annihilator_le_4_35(t0: Obj, a: Obj, beq: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___boxed" / 14;
+        pap fn p_right_annihilator_le_4_35(t0: Obj, b: Obj, beq: Obj, ann: Obj, zero: Obj, op: Obj, h: Obj) -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___boxed" / 14;
+    }
     /// No-op `Folder` (`fun _ => return none`) for v4.36-only folders on <= v4.35 (spec 036 FR4):
     /// `Folder.first #[]`, a Lean closure, so that an environment holding the folder table can be
     /// compacted (`--incr-header-save`), which a Rust closure (Rust state) prevents.
@@ -411,32 +417,62 @@ fn right_neutral(a: &Ty, n: Obj, op: Closure) -> Obj {
     ))
 }
 fn left_annihilator(a: &Ty, c: &Ty, ann: Obj, zero: Obj, op: Closure) -> Obj {
-    o(p_left_annihilator(
-        e(),
-        e(),
-        e(),
-        a.lit.clone(),
-        a.beq.clone(),
-        c.lit.clone(),
-        ann,
-        zero,
-        o(op),
-        e(),
-    ))
+    // spec 036 FR4: v4.36 generalized `leftAnnihilator` across three types `(α, β, γ)` (arity 17);
+    // <= v4.35 has a single type `α` (arity 14, 7 fixed args).
+    let _ = c;
+    slean_version::if_else_ge_4_36!({
+        o(p_left_annihilator(
+            e(),
+            e(),
+            e(),
+            a.lit.clone(),
+            a.beq.clone(),
+            c.lit.clone(),
+            ann,
+            zero,
+            o(op),
+            e(),
+        ))
+    } else {
+        o(p_left_annihilator_le_4_35(
+            e(),
+            a.lit.clone(),
+            a.beq.clone(),
+            ann,
+            zero,
+            o(op),
+            e(),
+        ))
+    })
 }
 fn right_annihilator(b: &Ty, c: &Ty, ann: Obj, zero: Obj, op: Closure) -> Obj {
-    o(p_right_annihilator(
-        e(),
-        e(),
-        e(),
-        b.lit.clone(),
-        b.beq.clone(),
-        c.lit.clone(),
-        ann,
-        zero,
-        o(op),
-        e(),
-    ))
+    // spec 036 FR4: v4.36 generalized `rightAnnihilator` across three types `(α, β, γ)` (arity 17);
+    // <= v4.35 has a single type `α` (arity 14, 7 fixed args).
+    let _ = c;
+    slean_version::if_else_ge_4_36!({
+        o(p_right_annihilator(
+            e(),
+            e(),
+            e(),
+            b.lit.clone(),
+            b.beq.clone(),
+            c.lit.clone(),
+            ann,
+            zero,
+            o(op),
+            e(),
+        ))
+    } else {
+        o(p_right_annihilator_le_4_35(
+            e(),
+            b.lit.clone(),
+            b.beq.clone(),
+            ann,
+            zero,
+            o(op),
+            e(),
+        ))
+    })
 }
 fn same_arg(c: &Ty, zero: Obj, op: Closure) -> Obj {
     o(p_same_arg(e(), e(), c.lit.clone(), zero, o(op), e()))
