@@ -1230,7 +1230,7 @@ impl MacroQuot {
     fn of(ctx: &lean_types::init::prelude::Context) -> Self {
         use lean_types::init::prelude::ContextApi as _;
         MacroQuot {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             main_module: ctx.quot_context().clone(),
             scp: ctx.curr_macro_scope().clone(),
         }
@@ -1257,8 +1257,10 @@ impl MacroQuot {
     ) -> lean_types::init::prelude::Syntax {
         lean_types::init::prelude::Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+                lean_obj::LString::new(raw),
+            ),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 val,
                 self.scp.clone(),
@@ -1284,7 +1286,9 @@ fn report_message(
     s: lean_types::init::prelude::Syntax,
 ) -> lean_types::init::prelude::Syntax {
     let term = |k: &str| name_fresh(&["Lean", "Parser", "Term", k]);
-    if lean_calls::init::prelude::get_kind(s.clone()) == names(&["interpolatedStrKind"]) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(s.clone())
+        == names(&["interpolatedStrKind"])
+    {
         return q.node(names(&["Lean", "termM!_"]), vec![q.atom("m!"), s]);
     }
     let hygiene = q.node(

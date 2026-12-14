@@ -65,7 +65,7 @@ pub fn replace_arrow_binder_names_go(new_names: &LArray<Name>, ty: Expr, i: &Nat
         } => {
             let bi = binder_info as u8;
             let b = replace_arrow_binder_names_go(new_names, body.clone(), &nat(idx + 1));
-            let n = if lean_calls::init::prelude::has_macro_scopes(binder_name) {
+            let n = if slean_init::core_data::init::prelude::name_has_macro_scopes(binder_name) {
                 new_name
             } else {
                 binder_name.clone()
@@ -101,7 +101,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             {
                 break;
             }
-            if !lean_calls::init::prelude::has_macro_scopes(
+            if !slean_init::core_data::init::prelude::name_has_macro_scopes(
                 &slean_data::vocab::local_context::user_name(&local_decl),
             ) {
                 break;
@@ -314,7 +314,8 @@ fn elab_ctor_body(
             }
         };
         slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
-        let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(ctor_view.decl_id(), true);
+        let pos =
+            slean_init::core_data::init::prelude::syntax_get_tail_pos_q(ctor_view.decl_id(), true);
         let ctor_params =
             slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &ctor_params, pos)?;
         let cps = ctor_params.clone();
@@ -471,7 +472,8 @@ pub fn inductive_syntax_to_view(
             )),
             decl.clone(),
         )?;
-        if lean_calls::init::prelude::has_macro_scopes(&decl_name) && is_coinductive {
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(&decl_name) && is_coinductive
+        {
             return throw_error(
                 m,
                 text("Coinductive predicates are not allowed inside of macro scopes"),
@@ -486,7 +488,8 @@ pub fn inductive_syntax_to_view(
             ctors.push(v);
         }
         let cf_args: Vec<lean_types::init::prelude::Syntax> =
-            match lean_calls::init::prelude::get_optional_q(&arg(&decl, 5)).get() {
+            match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&decl, 5)).get()
+            {
                 Some(s) => args(&arg(s, 1)).iter().cloned().collect(),
                 None => Vec::new(),
             };
@@ -614,9 +617,10 @@ fn inductive_ctor_view(
         lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone()),
         false,
     )?;
-    if let Some(leading) = lean_calls::init::prelude::get_optional_q(&arg(&ctor, 0))
-        .get()
-        .cloned()
+    if let Some(leading) =
+        slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&ctor, 0))
+            .get()
+            .cloned()
     {
         if ctor_modifiers.doc_string_q().get().is_some() {
             slean_core::rt::log::log_error_at(m, &leading, fmt_msg("Duplicate doc string"))?;
@@ -664,13 +668,13 @@ fn inductive_ctor_view(
         );
     }
     let ctor_name = slean_data::vocab::syntax::get_id_at(&ctor, &Nat::from_u64(3));
-    if lean_calls::init::prelude::has_macro_scopes(&ctor_name) && is_coinductive {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&ctor_name) && is_coinductive {
         return throw_error(
             m,
             text("Coinductive predicates are not allowed inside of macro scopes"),
         );
     }
-    let ctor_name = lean_calls::init::prelude::name_append(decl_name.clone(), ctor_name);
+    let ctor_name = slean_init::core_data::init::prelude::name_append(decl_name.clone(), ctor_name);
     let cm = ctor_modifiers.clone();
     let ctor_name = term::with_ref(m, &arg(&ctor, 3), move |m| {
         slean_elab::decl_checks::apply_visibility(m.inner_mut(), &cm, ctor_name)
@@ -712,7 +716,7 @@ fn private_ctor_hint(
         SuggestionTextApi,
     };
     if !matches!(
-        lean_calls::init::prelude::get_head_info(modifiers_stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(modifiers_stx).view(),
         SourceInfoView::Original { .. }
     ) {
         return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());

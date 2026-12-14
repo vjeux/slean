@@ -21,14 +21,14 @@ pub fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name
     match ns.view() {
         lean_types::init::prelude::NameView::Str { pre, .. } => {
             let mut rest = scope_candidates(env, id, pre);
-            let cand = lean_calls::init::prelude::name_append(ns.clone(), id.clone());
+            let cand = slean_init::core_data::init::prelude::name_append(ns.clone(), id.clone());
             if slean_env::namespace::is_namespace(env.clone(), &cand) {
                 rest.insert(0, cand);
             }
             rest
         }
         _ => {
-            let id = lean_calls::init::meta::defs::replace_prefix(
+            let id = slean_init::core_data::init::meta::defs::name_replace_prefix(
                 id.clone(),
                 &name(&["_root_"]),
                 &Name::anonymous(),

@@ -335,7 +335,7 @@ pub fn add(
     }
     let alt_ids: Vec<Name> = ids
         .iter()
-        .map(|s| lean_calls::init::prelude::get_id(s))
+        .map(|s| slean_init::core_data::init::prelude::syntax_get_id(s))
         .collect();
     let entry = Entry::new(decl, LArray::from_vec(alt_ids));
     for ext in [e2i, i2e] {
@@ -494,11 +494,14 @@ pub fn throw_unknown_name_with_suggestions_typed(
     let hint = if suggestions.is_empty() {
         slean_data::lean_globals::lean::message::NIL.get().clone()
     } else {
-        let raw_id = lean_calls::init::prelude::get_id(&r#ref);
+        let raw_id = slean_init::core_data::init::prelude::syntax_get_id(&r#ref);
         let env = m.inner().inner().with_state(|s| s.env().clone());
         let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
         let open_decls = m.inner().inner().ctx().to_cold().open_decls().clone();
-        let prefix = lean_calls::init::meta::defs::erase_suffix_q(const_name.clone(), &raw_id);
+        let prefix = slean_init::core_data::init::meta::defs::name_erase_suffix_q(
+            const_name.clone(),
+            &raw_id,
+        );
         let alternative = if suggestions.len() == 1 {
             ticked_const(suggestions[0].clone())
         } else {
@@ -532,11 +535,12 @@ pub fn throw_unknown_name_with_suggestions_typed(
                 let modified = match prefix.get() {
                     None => s.clone(),
                     Some(p) => {
-                        let candidate = lean_calls::init::meta::defs::replace_prefix(
-                            s.clone(),
-                            p,
-                            &Name::anonymous(),
-                        );
+                        let candidate =
+                            slean_init::core_data::init::meta::defs::name_replace_prefix(
+                                s.clone(),
+                                p,
+                                &Name::anonymous(),
+                            );
                         let resolved = slean_env::resolve_name::resolve_global_name(
                             env.clone(),
                             &opts,
@@ -552,7 +556,9 @@ pub fn throw_unknown_name_with_suggestions_typed(
                     }
                 };
                 let text = SuggestionText::string(
-                    lean_calls::init::data::to_string::name::to_string(modified, true),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        modified, true,
+                    ),
                 );
                 let t = Suggestion::mk(
                     text,

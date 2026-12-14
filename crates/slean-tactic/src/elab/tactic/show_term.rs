@@ -39,11 +39,11 @@ fn get_ref(m: &MetaM<'_>) -> Syntax {
 
 /// `evalShowTerm`: `show_term tac` runs `tac`, then suggests `exact e` for the term it built.
 pub fn eval_show_term(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_SHOW_TERM.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_SHOW_TERM.get()) {
         return throw_unsupported_syntax();
     }
-    let tk = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
-    let tac = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
+    let tk = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0));
+    let tac = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
     with_main_context(t, |t| {
         let g = get_main_goal(t)?;
         let initial_state = t.save_state()?;
@@ -72,11 +72,14 @@ pub fn elab_show_term(
     stx: &Syntax,
     ty: lean_types::Option<Expr>,
 ) -> MetaResult<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_SHOW_TERM_ELAB_IMPL.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        K_SHOW_TERM_ELAB_IMPL.get(),
+    ) {
         return throw_unsupported_syntax();
     }
-    let tk = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
-    let term = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
+    let tk = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0));
+    let term = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
     let e = slean_elab::term::term_elab_m::elab_term_ensuring_type(
         t,
         term,

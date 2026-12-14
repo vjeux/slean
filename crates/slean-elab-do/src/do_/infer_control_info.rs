@@ -207,12 +207,12 @@ fn sarg(s: &Syntax, i: u64) -> Syntax {
 }
 
 fn mnull(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `$[…]?` of an `n`-node splice: `Some(None)`, `Some(Some node)`, or `None` (no match).
 fn opt_n(s: &Syntax, n: usize) -> Option<Option<Syntax>> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Some(None)
     } else if mnull(s, n) {
         Some(Some(s.clone()))
@@ -311,7 +311,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
 
 /// The `match` of `ofElem` without its fallback: `None` when no alternative matches.
 fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
-    let k = lean_calls::init::prelude::get_kind(s.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(s.clone());
     let is = |kk: &'static LeanLazy<Name>| crate::dm::name_eq(&k, kk.get());
     if is(&K_DO_BREAK) {
         return Ok(Some(info_mk(true, false, false, 0, true)));
@@ -378,7 +378,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         // `(doElem| let $[mut]? $_:letConfig $_ := $_ | $otherwise $(body?)?)`
         if opt_n(&sarg(s, 1), 1).is_some() && is_kind(&sarg(s, 2), &K_LET_CONFIG) {
             let otherwise = ts(sarg(s, 7));
-            let body_q = lean_calls::init::prelude::get_optional_q(&sarg(s, 8))
+            let body_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&sarg(s, 8))
                 .get()
                 .cloned()
                 .map(ts);
@@ -452,7 +452,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
             return Ok(None);
         }
         let mut info = EMPTY.get().clone();
-        for alt in lean_calls::init::prelude::get_args(&sarg(&sarg(s, 6), 0)).iter() {
+        for alt in slean_init::core_data::init::prelude::syntax_get_args(&sarg(&sarg(s, 6), 0)).iter() {
             let Some(rhs) = match_alt_rhs(alt) else {
                 return crate::do_::basic::throw_unsupported_syntax();
             };
@@ -464,7 +464,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
     if is(&K_DO_IF) {
         // `(doElem| if $_:doIfCond then $thenSeq $[else if $_:doIfCond then $thenSeqs]* $[else $elseSeq?]?)`
         let mut then_seqs = Vec::new();
-        for g in lean_calls::init::prelude::get_args(&sarg(s, 4)).iter() {
+        for g in slean_init::core_data::init::prelude::syntax_get_args(&sarg(s, 4)).iter() {
             if !(is_kind(g, &K_GROUP) && is_kind(&sarg(g, 0), &K_GROUP)) {
                 return Ok(None);
             }
@@ -490,7 +490,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
     }
     if is(&K_DO_FOR) {
         // `(doElem| for $[$[$_ :]? $_ in $_],* $[$_:doLoopInvariant]? $[$_:doLoopDecreasing]? do $bodySeq)`
-        for d in lean_calls::init::prelude::get_args(&sarg(s, 1))
+        for d in slean_init::core_data::init::prelude::syntax_get_args(&sarg(s, 1))
             .iter()
             .step_by(2)
         {
@@ -534,14 +534,14 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
             return Ok(None);
         };
         let mut info = of_seq(m, ts(sarg(s, 1)))?;
-        for c in lean_calls::init::prelude::get_args(&sarg(s, 2)).iter() {
+        for c in slean_init::core_data::init::prelude::syntax_get_args(&sarg(s, 2)).iter() {
             if is_kind(c, &K_DO_CATCH) && opt_n(&sarg(c, 2), 2).is_some() {
                 // `(doCatch| catch $_ $[: $_]? => $catchSeq)`
                 let catch_info = of_seq(m, ts(sarg(c, 4)))?;
                 info = control_info_alternative(catch_info, info);
             } else if is_kind(c, &K_DO_CATCH_MATCH) && is_kind(&sarg(c, 1), &K_MATCH_ALTS) {
                 // `(doCatchMatch| catch $matchAlts:matchAlt*)`
-                for alt in lean_calls::init::prelude::get_args(&sarg(&sarg(c, 1), 0)).iter() {
+                for alt in slean_init::core_data::init::prelude::syntax_get_args(&sarg(&sarg(c, 1), 0)).iter() {
                     let Some(rhs) = match_alt_rhs(alt) else {
                         return crate::do_::basic::throw_unsupported_syntax();
                     };
@@ -579,7 +579,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
             return Ok(None);
         }
         let mut rhs_seqs = Vec::new();
-        for a in lean_calls::init::prelude::get_args(&sarg(&alts, 0)).iter() {
+        for a in slean_init::core_data::init::prelude::syntax_get_args(&sarg(&alts, 0)).iter() {
             if !(is_kind(a, &K_MATCH_EXPR_ALT) && is_kind(&sarg(a, 1), &K_MATCH_EXPR_PAT)) {
                 return Ok(None);
             }
@@ -596,7 +596,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         // `(doElem| let_expr $_ := $_ | $otherwise $(body?)?)` / `(doElem| let_expr $_ ← $_ | …)`
         // rhs is always just a term
         let otherwise_info = of_seq(m, ts(sarg(s, 5)))?;
-        let body_info = match lean_calls::init::prelude::get_optional_q(&sarg(s, 6)).get() {
+        let body_info = match slean_init::core_data::init::prelude::syntax_get_optional_q(&sarg(s, 6)).get() {
             None => default_info(),
             Some(b) => of_seq(m, ts(b.clone()))?,
         };
@@ -610,7 +610,7 @@ fn of_elem_default(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     use lean_types::ListApi;
     use lean_types::lean::keyed_decls_attribute::AttributeEntryApi;
     let s = Syntax::from_obj(stx.clone().into_obj());
-    let kind = lean_calls::init::prelude::get_kind(s.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(s.clone());
     let env = term_env(m);
     let handlers = slean_env::keyed_decls_attribute::get_entries(
         crate::lean_globals::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE
@@ -797,7 +797,7 @@ pub fn inst_to_message_data_control_info_lam_1(
     let m = compose(m, M_NUM_REGULAR_EXITS.get().clone());
     let m = compose(
         m,
-        text_msg(lean_calls::init::data::repr::repr_fast(
+        text_msg(slean_init::core_data::init::data::repr::nat_repr_fast(
             info.num_regular_exits().clone(),
         )),
     );

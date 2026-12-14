@@ -435,5 +435,5 @@ pub fn null_kind() -> Name {
 pub fn quot_info_tactic(t: &TacticM<'_>) -> lean_types::init::prelude::SourceInfo {
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let r = t.inner().inner().inner().ctx().r#ref().clone();
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }

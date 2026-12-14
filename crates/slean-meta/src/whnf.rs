@@ -1991,7 +1991,7 @@ pub fn reduce_proj_of_q(
 fn nat_str(n: &Nat) -> String {
     match n.to_small() {
         Some(k) => k.to_string(),
-        None => lean_calls::init::data::repr::repr_fast(n.clone())
+        None => slean_init::core_data::init::data::repr::nat_repr_fast(n.clone())
             .as_str()
             .to_string(),
     }

@@ -16,7 +16,7 @@ use lean_types::lean::environment::{KernelEnvironmentApi as _, LeanEnvironment};
 const STANDARD: [&str; 4] = ["propext", "Classical.choice", "Quot.sound", "sorryAx"];
 
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

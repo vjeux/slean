@@ -65,7 +65,10 @@ pub fn set_all_diag_ranges(
         lean_calls::init::system::st::prim_mk_ref(lean_types::Option::none());
     let diagnostics = Diagnostics::mk(msg_log, lean_types::Option::some(slot.into_obj()));
     let element = Snapshot::mk(
-        lean_calls::init::data::to_string::name::to_string(set_all_diag_ranges_decl_name(), true),
+        slean_init::core_data::init::data::to_string::name::name_to_string(
+            set_all_diag_ranges_decl_name(),
+            true,
+        ),
         diagnostics,
         lean_types::Option::none(),
         {
@@ -369,8 +372,8 @@ pub fn realize_const(
                 m.inner_mut(),
                 act.into_obj(),
                 lean_types::Option::none(),
-                lean_calls::init::data::to_string::name::to_string(
-                    lean_calls::init::prelude::mk_str3(
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::name_mk_str3(
                         lean_obj::LString::new("Lean"),
                         lean_obj::LString::new("Meta"),
                         lean_obj::LString::new("realizeConst"),

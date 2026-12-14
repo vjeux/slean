@@ -148,7 +148,7 @@ pub fn run_package_checks(
                 // `s!"{declName} has failed: " ++ err.toMessageData`
                 let head = format!(
                     "{} has failed: ",
-                    lean_calls::init::data::to_string::name::to_string(decl.clone(), true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(decl.clone(), true).as_str()
                 );
                 errors.push(MessageData::compose(
                     slean_data::vocab::message_format::string_to_message_data_port(LString::new(

@@ -465,7 +465,7 @@ fn fapp(a: Format, b: Format) -> Format {
 
 fn fname(n: Name) -> Format {
     use lean_types::init::data::format::basic::FormatApi as _;
-    Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+    Format::text(slean_init::core_data::init::data::to_string::name::name_to_string(n, true))
 }
 
 fn fnat(n: &Nat) -> Format {
@@ -507,7 +507,7 @@ pub fn format_stx_range(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     stx: &Syntax,
 ) -> Format {
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned();
     let pos = pos.unwrap_or_else(|| {
@@ -515,12 +515,12 @@ pub fn format_stx_range(
             Nat::from_u64(0),
         )
     });
-    let end = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+    let end = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .cloned()
         .unwrap_or_else(|| pos.clone());
-    let head = lean_calls::init::prelude::get_head_info(stx);
-    let tail = lean_calls::init::meta::defs::get_tail_info(stx);
+    let head = slean_init::core_data::init::prelude::syntax_get_head_info(stx);
+    let tail = slean_init::core_data::init::meta::defs::syntax_get_tail_info(stx);
     let a = format_stx_range_fmt_pos(ctx.clone(), &pos, &head);
     fapp(
         fapp(a, ftext("-")),
@@ -583,7 +583,7 @@ pub fn doc_info_format(
 ) -> Format {
     use lean_types::lean::elab::info_tree::types::{DocInfoApi as _, ElabInfoApi as _};
     let elab = info.to_elab_info().clone();
-    let kind = lean_calls::init::prelude::get_kind(elab.stx().clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(elab.stx().clone());
     fapp(
         fapp(fapp(ftext("[Doc] "), fname(kind)), ftext(" @ ")),
         format_elab_info(ctx, elab),
@@ -618,7 +618,7 @@ pub fn fvar_alias_info_format(
     info: lean_types::lean::elab::info_tree::types::FVarAliasInfo,
 ) -> Format {
     use lean_types::lean::elab::info_tree::types::FVarAliasInfoApi as _;
-    let user = lean_calls::init::prelude::erase_macro_scopes(info.user_name());
+    let user = slean_init::core_data::init::prelude::name_erase_macro_scopes(info.user_name());
     let id = Name::from_obj(info.id().clone().into_obj());
     let base = Name::from_obj(info.base_id().clone().into_obj());
     let f = fapp(
@@ -680,7 +680,10 @@ pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
     match ctx.view() {
         PartialContextInfoView::CommandCtx { .. } => ftext("command"),
         PartialContextInfoView::ParentDeclCtx { parent_decl } => {
-            let n = lean_calls::init::data::to_string::name::to_string(parent_decl.clone(), true);
+            let n = slean_init::core_data::init::data::to_string::name::name_to_string(
+                parent_decl.clone(),
+                true,
+            );
             ftext(&format!("parent[{}]", n.as_str()))
         }
         PartialContextInfoView::AutoImplicitCtx { auto_implicits } => {
@@ -1189,7 +1192,9 @@ pub fn delab_term_info_format(
             Some(s) => lean_calls::init::data::repr::add_app_paren(
                 fapp(
                     ftext("some "),
-                    ftext(lean_calls::init::data::repr::string_quote(s.clone()).as_str()),
+                    ftext(
+                        slean_init::core_data::init::data::repr::string_quote(s.clone()).as_str(),
+                    ),
                 ),
                 &Nat::from_u64(0),
             ),

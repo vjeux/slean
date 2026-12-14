@@ -28,10 +28,10 @@ slean_core::static_name! {
 
 /// `SorryLabelView.decode? name`.
 pub fn decode_q(name: &Name) -> Option<SorryLabelView> {
-    if !lean_calls::init::prelude::has_macro_scopes(name) {
+    if !slean_init::core_data::init::prelude::name_has_macro_scopes(name) {
         return None;
     }
-    let erased = lean_calls::init::prelude::erase_macro_scopes(name);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(name);
     let NameView::Str { pre, str: s } = erased.view() else {
         return None;
     };
@@ -195,8 +195,8 @@ pub fn mk_labeled_sorry(
         return throw_abort_command();
     }
     let r = m.inner().ref_();
-    let start = lean_calls::init::prelude::syntax_get_pos_q(&r, false);
-    let stop = lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false);
+    let start = slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false);
+    let stop = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&r, false);
     let view = match (start.get(), stop.get()) {
         (Some(s), Some(e)) => {
             let fm = m.inner().ctx().to_cold().file_map().clone();

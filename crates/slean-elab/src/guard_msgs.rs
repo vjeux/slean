@@ -223,7 +223,7 @@ pub fn parse_guard_msgs_spec(
     }
     // `$[$elts:guardMsgsSpecElt],*`: every other argument
     let elts: Vec<lean_types::init::prelude::Syntax> =
-        lean_calls::init::prelude::get_args(&arg(&spec, 1))
+        slean_init::core_data::init::prelude::syntax_get_args(&arg(&spec, 1))
             .iter()
             .step_by(2)
             .cloned()
@@ -245,7 +245,7 @@ pub fn parse_guard_msgs_spec(
             let a = arg(&e, 0);
             let action_q = if crate::port_util::is_none(&a) {
                 LOption::none()
-            } else if lean_calls::init::prelude::matches_null(
+            } else if slean_init::core_data::init::prelude::syntax_matches_null(
                 a.clone(),
                 &lean_obj::Nat::from_u64(1),
             ) {
@@ -414,7 +414,10 @@ pub fn elab_guard_msgs(
     let dc = arg(&stx, 0);
     let dc_q = if crate::port_util::is_none(&dc) {
         None
-    } else if lean_calls::init::prelude::matches_null(dc.clone(), &lean_obj::Nat::from_u64(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        dc.clone(),
+        &lean_obj::Nat::from_u64(1),
+    ) {
         let d = arg(&dc, 0);
         if !is_of_kind(&d, &kind(&["Lean", "Parser", "Command", "docComment"])) {
             return unsupported();
@@ -424,12 +427,13 @@ pub fn elab_guard_msgs(
         return unsupported();
     };
     let tk = arg(&stx, 1);
-    let spec_q = match lean_calls::init::prelude::get_optional_q(&arg(&stx, 2)).get() {
-        Some(s) => LOption::some(lean_types::init::prelude::TSyntax::from_obj(
-            s.clone().into_obj(),
-        )),
-        None => LOption::none(),
-    };
+    let spec_q =
+        match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&stx, 2)).get() {
+            Some(s) => LOption::some(lean_types::init::prelude::TSyntax::from_obj(
+                s.clone().into_obj(),
+            )),
+            None => LOption::none(),
+        };
     let cmd = arg(&stx, 4);
     let expected = match dc_q {
         Some(d) => get_doc_string_text_cmd(m, &d)?.as_str().to_string(),
@@ -466,7 +470,7 @@ pub fn elab_guard_msgs(
     }
     let map = m.ctx().file_map().clone();
     let report_pos_q = if report_positions {
-        match lean_calls::init::prelude::syntax_get_pos_q(&tk, false).get() {
+        match slean_init::core_data::init::prelude::syntax_get_pos_q(&tk, false).get() {
             Some(pos) => {
                 let p = slean_data::data::position::to_position(map, pos);
                 LOption::some(p.line().clone())
@@ -658,20 +662,21 @@ pub fn guard_msgs_code_action(
             doc_sh.get().clone(),
         );
         let ca = (|| {
-            let Some(start) = lean_calls::init::prelude::syntax_get_pos_q(&stx, true)
+            let Some(start) = slean_init::core_data::init::prelude::syntax_get_pos_q(&stx, true)
                 .get()
                 .cloned()
             else {
                 return e2.clone();
             };
-            let head_less = lean_calls::init::syntax::set_arg(
+            let head_less = slean_init::core_data::init::syntax::syntax_set_arg(
                 stx.clone(),
                 &Nat::from_u64(0),
-                lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new()),
+                slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new()),
             );
-            let Some(tail) = lean_calls::init::prelude::syntax_get_pos_q(&head_less, true)
-                .get()
-                .cloned()
+            let Some(tail) =
+                slean_init::core_data::init::prelude::syntax_get_pos_q(&head_less, true)
+                    .get()
+                    .cloned()
             else {
                 return e2.clone();
             };

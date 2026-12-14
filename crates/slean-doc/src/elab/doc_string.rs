@@ -9,7 +9,6 @@
 //! module's own compiled specializations, called through lean-calls, so they keep the instance
 //! path the compiled code takes.
 
-use lean_calls::lean::elab::doc_string as c;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -176,7 +175,7 @@ pub fn term_get_options(t: &TermM<'_>) -> lean_types::lean::data::options::Optio
 /// `withRef ref x` at `DocM`: the Core context's reference replaced (`replaceRef`).
 pub fn with_ref<T>(m: &mut DocM<'_>, r: &Syntax, f: impl FnOnce(&mut DocM<'_>) -> T) -> T {
     let old = core(m).ctx();
-    let r = lean_calls::init::prelude::replace_ref(r, old.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, old.r#ref());
     let ctx = old.clone().with_ref(r);
     let mut m2 = m.map_inner(|a| {
         a.map_inner(|b| {
@@ -850,7 +849,7 @@ pub fn doc_m_exec_build_context(
         }
     }
     let mut names: Vec<LOption<Syntax>> = Vec::new();
-    for b in lean_calls::init::prelude::get_args(binders).iter() {
+    for b in slean_init::core_data::init::prelude::syntax_get_args(binders).iter() {
         names.extend(doc_m_exec_binder_names(t, b.clone())?.iter().cloned());
     }
     let mut i = 0usize;
@@ -882,9 +881,11 @@ pub fn doc_m_exec_build_context(
                 match &x {
                     Some(s) if s.get().is_some() => {
                         let x2 = s.get().unwrap().clone();
-                        if lean_calls::init::prelude::get_kind(x2.clone()) == *HOLE.get() {
+                        if slean_init::core_data::init::prelude::syntax_get_kind(x2.clone())
+                            == *HOLE.get()
+                        {
                             x = None;
-                        } else if lean_calls::init::prelude::get_id(&x2) == y {
+                        } else if slean_init::core_data::init::prelude::syntax_get_id(&x2) == y {
                             lctx = slean_data::vocab::local_context::mk_local_decl(
                                 lctx,
                                 fv.clone(),
@@ -962,7 +963,7 @@ pub fn doc_m_exec_binder_names(
         IDENT_KIND = "ident";
     }
     let binder_stx = &binder_stx;
-    let k = lean_calls::init::prelude::get_kind(binder_stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(binder_stx.clone());
     if k == *EXPLICIT_BINDER.get()
         || k == *IMPLICIT_BINDER.get()
         || k == *STRICT_IMPLICIT_BINDER.get()
@@ -972,7 +973,7 @@ pub fn doc_m_exec_binder_names(
     if k == *INST_BINDER.get() {
         let x = arg(&arg(binder_stx, 1), 0);
         return Ok(LArray::from_vec(vec![
-            if lean_calls::init::prelude::is_missing(&x) {
+            if slean_init::core_data::init::prelude::syntax_is_missing(&x) {
                 LOption::none()
             } else {
                 LOption::some(x)
@@ -992,8 +993,8 @@ pub fn doc_m_exec_get_names(t: &mut TermM<'_>, ids: &Syntax) -> R<LArray<LOption
         IDENT_KIND = "ident";
     }
     let mut out = Vec::new();
-    for x in lean_calls::init::prelude::get_args(ids).iter() {
-        let k = lean_calls::init::prelude::get_kind(x.clone());
+    for x in slean_init::core_data::init::prelude::syntax_get_args(ids).iter() {
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(x.clone());
         if k == *IDENT_KIND.get() || k == *HOLE.get() {
             out.push(LOption::some(x.clone()));
         } else {
@@ -1006,7 +1007,7 @@ pub fn doc_m_exec_get_names(t: &mut TermM<'_>, ids: &Syntax) -> R<LArray<LOption
 
 /// `stx[i]`.
 pub fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `DocArg.syntax`: the syntax an argument was drawn from.
@@ -1076,7 +1077,7 @@ pub fn message_hint(
 
 /// `Name.toString` (escaped).
 pub fn name_to_string(n: &Name) -> LString {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
 }
 
 /// `severityHint ref`: a hint to use one of the message severities.
@@ -1212,7 +1213,7 @@ pub fn name_map_get<'a>(map: &'a Obj, k: &Name) -> Option<&'a Obj> {
 
 /// `n₁ ++ n₂` on names (`Name.append`).
 pub fn name_append(a: &Name, b: &Name) -> Name {
-    lean_calls::init::prelude::name_append(a.clone(), b.clone())
+    slean_init::core_data::init::prelude::name_append(a.clone(), b.clone())
 }
 
 /// `nameOrBuiltinName x`: `x` when the environment has it, else `Lean.Doc ++ x` (monad-generic in
@@ -1222,7 +1223,7 @@ pub fn name_or_builtin_name(c: &lean_types::monad::CoreM<'_>, x: &Name) -> Name 
     if slean_env::environment::contains(c.env(), x.clone(), true) {
         x.clone()
     } else {
-        lean_calls::init::prelude::name_append(LEAN_DOC.get().clone(), x.clone())
+        slean_init::core_data::init::prelude::name_append(LEAN_DOC.get().clone(), x.clone())
     }
 }
 
@@ -1256,7 +1257,7 @@ pub fn resolve_builtin_doc_name(t: &mut TermM<'_>, builtins: &Obj, x: Name) -> R
                         return Ok(LOption::some(v.clone()));
                     }
                 } else if slean_data::data::name::is_prefix_of(opened_id, &x) {
-                    let candidate = lean_calls::init::meta::defs::replace_prefix(
+                    let candidate = slean_init::core_data::init::meta::defs::name_replace_prefix(
                         x.clone(),
                         opened_id,
                         decl_name,
@@ -1313,7 +1314,7 @@ pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
     // `(Parser.Term.argument| ($x := $v))`, every token at `SourceInfo.fromRef ref`.
     let named = |m: &mut DocM<'_>, x: &TSyntax, v: Syntax| -> TSyntax {
         let r = get_ref(m);
-        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
         let atom = |s: &str| Syntax::atom(info.clone(), ls(s));
         let args = vec![atom("("), x.raw().clone(), atom(":="), v, atom(")")];
         TSyntax::mk(Syntax::node(
@@ -1338,11 +1339,15 @@ pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
             let (main_module, scope) =
                 (cold.quot_context().clone(), cold.curr_macro_scope().clone());
             let r = get_ref(m);
-            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
             let value = Syntax::ident(
                 info,
-                lean_calls::init::prelude::to_raw_substring_prime(ls(text)),
-                lean_calls::init::prelude::lean_add_macro_scope(main_module, id.clone(), scope),
+                slean_init::core_data::init::prelude::string_to_raw_substring_prime(ls(text)),
+                slean_init::core_data::init::prelude::add_macro_scope(
+                    main_module,
+                    id.clone(),
+                    scope,
+                ),
                 List::from_vec(vec![Preresolved::decl(decl.clone(), List::nil())]),
             );
             Ok(named(m, name, value))
@@ -1370,8 +1375,8 @@ pub fn mk_app_stx(m: &mut DocM<'_>, name: TSyntax, args: Obj) -> R<TSyntax> {
     for a in args.iter() {
         out.push(mk_arg(m, a.clone())?.raw().clone());
     }
-    let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(out));
-    Ok(lean_calls::init::prelude::mk_node(
+    let null = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(out));
+    Ok(slean_init::core_data::init::prelude::mk_node(
         APP.get().clone(),
         LArray::from_vec(vec![name.raw().clone(), null]),
     ))
@@ -1481,7 +1486,7 @@ pub fn shadowed_hint(
     name: TSyntax,
     kind: LString,
 ) -> R<MessageData> {
-    let id = lean_calls::init::prelude::get_id(name.raw());
+    let id = slean_init::core_data::init::prelude::syntax_get_id(name.raw());
     let candidates = lift(m, |t| find_shadowed_names(t, env_entries, builtins, &id))?;
     let (name, kind) = (&name, &kind);
     if candidates.is_empty() {
@@ -2523,7 +2528,7 @@ pub fn without_exporting<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>) -> R
     });
     let r = x(m);
     slean_meta::imports::meta_modify_env(term(m).inner_mut(), |e| {
-        lean_calls::lean::environment::set_exporting(e, old)
+        slean_env::environment::set_exporting(e, old)
     });
     r
 }
@@ -2556,7 +2561,7 @@ pub fn elab_mod_snippet(
 /// `docElementMessage.isBuiltin extension`.
 pub fn doc_element_message_is_builtin(extension: &Name) -> bool {
     let refs = [
-        c::BUILTIN_DOC_ROLES.get(),
+        crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get(),
         crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
         crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
         crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
@@ -3367,7 +3372,9 @@ pub fn from_doc_arg_string(
 ) -> R<LString> {
     use lean_types::lean::elab::doc_string::DocArgView;
     match v.view() {
-        DocArgView::Str { val } => Ok(lean_calls::init::meta::defs::get_string(val)),
+        DocArgView::Str { val } => Ok(slean_init::core_data::init::meta::defs::tsyntax_get_string(
+            val,
+        )),
         _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a string")),
     }
 }
@@ -3391,7 +3398,9 @@ pub fn from_doc_arg_nat(
 ) -> R<Nat> {
     use lean_types::lean::elab::doc_string::DocArgView;
     match v.view() {
-        DocArgView::Num { val } => Ok(lean_calls::init::meta::defs::get_nat(val)),
+        DocArgView::Num { val } => Ok(slean_init::core_data::init::meta::defs::tsyntax_get_nat(
+            val,
+        )),
         _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a number")),
     }
 }
@@ -3433,9 +3442,9 @@ pub fn from_doc_arg_data_value(
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
     use lean_types::lean::elab::doc_string::DocArgView;
     match v.view() {
-        DocArgView::Num { val } => Ok(DataValue::of_nat(lean_calls::init::meta::defs::get_nat(
-            val,
-        ))),
+        DocArgView::Num { val } => Ok(DataValue::of_nat(
+            slean_init::core_data::init::meta::defs::tsyntax_get_nat(val),
+        )),
         DocArgView::Ident { val: x } => {
             let y = realize_with_info(t, x)?;
             if y == *TRUE_CONST.get() {
@@ -3465,7 +3474,7 @@ pub fn from_doc_arg_data_value(
             }
         }
         DocArgView::Str { val } => Ok(DataValue::of_string(
-            lean_calls::init::meta::defs::get_string(val),
+            slean_init::core_data::init::meta::defs::tsyntax_get_string(val),
         )),
         DocArgView::_Phantom(..) => unreachable!(),
     }
@@ -3652,13 +3661,13 @@ pub fn take_named(
     default: Obj,
     args: Args,
 ) -> R<Prod<Obj, Args>> {
-    let name = lean_calls::init::prelude::erase_macro_scopes(name);
+    let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(name);
     for i in 0..args.len() {
         let a = args.get(i).unwrap().clone();
         if let Some(p) = as_named(a).get() {
             let (x, v) = (p.fst().clone(), p.snd().clone());
-            let xid = lean_calls::init::prelude::erase_macro_scopes(
-                &lean_calls::init::prelude::get_id(x.raw()),
+            let xid = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(x.raw()),
             );
             if xid == name {
                 let rest = remove_arg(&args, i);
@@ -3678,14 +3687,14 @@ pub fn take_many(
     name: &Name,
     args: Args,
 ) -> R<Prod<LArray<Obj>, Args>> {
-    let name = lean_calls::init::prelude::erase_macro_scopes(name);
+    let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(name);
     let mut this_arg = Vec::new();
     let mut others = Vec::new();
     for a in args.iter() {
         if let Some(p) = as_named(a.clone()).get() {
             let (x, v) = (p.fst().clone(), p.snd().clone());
-            let xid = lean_calls::init::prelude::erase_macro_scopes(
-                &lean_calls::init::prelude::get_id(x.raw()),
+            let xid = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(x.raw()),
             );
             if xid == name {
                 let d = lift(m, |t| doc_arg_of_syntax(t, v))?;
@@ -3710,13 +3719,13 @@ pub fn take_flag(
     args: Args,
 ) -> R<Prod<lean_types::Boxed<bool>, Args>> {
     use lean_types::containers::BoxedApi;
-    let name = lean_calls::init::prelude::erase_macro_scopes(name);
+    let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(name);
     for i in 0..args.len() {
         let a = args.get(i).unwrap().clone();
         if let Some(p) = take_flag_as_flag(a).get() {
             let (x, v) = (p.fst().clone(), p.snd().get());
-            let xid = lean_calls::init::prelude::erase_macro_scopes(
-                &lean_calls::init::prelude::get_id(x.raw()),
+            let xid = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(x.raw()),
             );
             if xid == name {
                 return Ok(Prod::new(lean_types::Boxed::new(v), remove_arg(&args, i)));
@@ -3734,12 +3743,16 @@ pub fn no_more_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Obj, Args>> {
         let msg = match view.as_ref().map(|v| v.view()) {
             Some(ArgViewView::Flag { name, .. }) => m!(
                 "Unexpected flag `",
-                msg::of_name(&lean_calls::init::prelude::get_id(name.raw())),
+                msg::of_name(&slean_init::core_data::init::prelude::syntax_get_id(
+                    name.raw()
+                )),
                 "`"
             ),
             Some(ArgViewView::Named { name, .. }) => m!(
                 "Unexpected named argument `",
-                msg::of_name(&lean_calls::init::prelude::get_id(name.raw())),
+                msg::of_name(&slean_init::core_data::init::prelude::syntax_get_id(
+                    name.raw()
+                )),
                 "`"
             ),
             Some(ArgViewView::Anon { .. }) => msg::of_str("Unexpected positional argument"),
@@ -4011,8 +4024,8 @@ fn expanders_for(
             evaluated, &builtins,
         ))
     } else {
-        let x = lean_calls::init::prelude::erase_macro_scopes(
-            &lean_calls::init::meta::defs::get_id(name),
+        let x = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+            &slean_init::core_data::init::meta::defs::tsyntax_get_id(name),
         );
         let found = resolve_builtin_doc_name(t, &builtin_ref_get(builtins), x)?;
         Ok(match found.get() {
@@ -4112,8 +4125,8 @@ pub fn command_expanders_for_unsafe(
             evaluated, &builtins,
         ))
     } else {
-        let x = lean_calls::init::prelude::erase_macro_scopes(
-            &lean_calls::init::meta::defs::get_id(&command_name),
+        let x = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+            &slean_init::core_data::init::meta::defs::tsyntax_get_id(&command_name),
         );
         let b1 = builtin_ref_get(
             crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
@@ -4758,7 +4771,7 @@ pub fn name_or_builtin_name_generic(
         let n = if slean_env::environment::contains(env, x.clone(), true) {
             x
         } else {
-            lean_calls::init::prelude::name_append(LEAN_DOC.get().clone(), x)
+            slean_init::core_data::init::prelude::name_append(LEAN_DOC.get().clone(), x)
         };
         Closure::cast_ref(&c[1]).apply2(Obj::boxed(0), n.into_obj())
     });

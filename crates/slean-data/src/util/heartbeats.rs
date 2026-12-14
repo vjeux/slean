@@ -52,7 +52,7 @@ pub fn report_out_of_heartbeats(
     }
     let text = format!(
         "`{}` stopped because it was running out of time.\nYou may get better results using `set_option maxHeartbeats 0`.",
-        lean_calls::init::data::to_string::name::to_string(tac, true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(tac, true).as_str()
     );
     let msg: MessageData = crate::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),

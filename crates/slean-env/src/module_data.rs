@@ -692,7 +692,7 @@ pub(crate) fn user_error(msg: &str) -> IoError {
 }
 
 pub(crate) fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -1844,7 +1844,8 @@ pub fn throw_already_imported(
         cname.clone(),
     );
     let const_mod_name = name_at(&const_mod_idx);
-    let show = |n: Name| lean_calls::init::data::to_string::name::to_string(n, true);
+    let show =
+        |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
     Err(user_error(&format!(
         "import {} failed, environment already contains '{}' from {}",
         show(mod_name).as_str(),
@@ -1872,7 +1873,8 @@ pub fn throw_already_imported_v4_37(
     };
     let mod_name = name_at(mod_idx);
     let const_mod_name = name_at(prev_mod_idx);
-    let show = |n: Name| lean_calls::init::data::to_string::name::to_string(n, true);
+    let show =
+        |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
     Err(user_error(&format!(
         "import {} failed, environment already contains '{}' from {}",
         show(mod_name).as_str(),

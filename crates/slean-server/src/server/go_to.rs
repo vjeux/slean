@@ -630,7 +630,7 @@ pub fn location_links_from_command_info(m: &mut GoToM<'_>, i: CommandInfo) -> MR
 /// `stx[i]` for an optional `$[k]?`: absent, or one node of kind `k`.
 fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, i: usize, k: &Name) -> bool {
     let a = prelude_calls::get_arg(stx, &lean_obj::Nat::small(i));
-    if lean_calls::init::meta::defs::is_none(&a) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
         return true;
     }
     prelude_calls::matches_null(a.clone(), &lean_obj::Nat::small(1))

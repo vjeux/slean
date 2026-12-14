@@ -114,7 +114,7 @@ fn is_anonymous(n: &Obj) -> bool {
 }
 
 fn append(kind: &Obj, facet: &Obj) -> Obj {
-    lean_calls::init::prelude::name_append(
+    slean_init::core_data::init::prelude::name_append(
         Name::cast_ref(kind).clone(),
         Name::cast_ref(facet).clone(),
     )
@@ -241,7 +241,7 @@ fn config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: &Obj, facet: Obj) -
         }
         None => {
             let kind =
-                lean_calls::init::data::to_string::name::to_string(Name::from_obj(kind), true);
+                slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(kind), true);
             Err(unknown_facet(kind, facet))
         }
     }
@@ -264,7 +264,7 @@ fn target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Cli<Obj> {
         return module_target(ws, module.clone(), facet).map(singleton);
     }
     let base = field(&pkg, 1).clone();
-    let target = lean_calls::init::data::to_string::name::to_string(Name::from_obj(target), false);
+    let target = slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(target), false);
     Err(cli_error(17, vec![base, target.into_obj()]))
 }
 

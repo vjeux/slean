@@ -329,7 +329,7 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
         .map(|p| used.contains(p.fvar_id()))
         .collect();
     // `decl.name ++ `_redArg` (`Name.append`: before the macro scopes of a hygienic name).
-    let aux_name = lean_calls::init::prelude::name_append(
+    let aux_name = slean_init::core_data::init::prelude::name_append(
         sig.name().clone(),
         Name::str(Name::anonymous(), LString::new("_redArg")),
     );

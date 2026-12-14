@@ -151,7 +151,9 @@ pub mod impl_entries {
         closed(&CELL, || {
             let key = Expr::from_obj(not_an_expr());
             let dummy = crate::vocab::expr::mk_const(
-                lean_calls::init::prelude::mk_str1(lean_obj::LString::new("_inhabitedExprDummy")),
+                slean_init::core_data::init::prelude::name_mk_str1(lean_obj::LString::new(
+                    "_inhabitedExprDummy",
+                )),
                 List::nil(),
             );
             State::mk(

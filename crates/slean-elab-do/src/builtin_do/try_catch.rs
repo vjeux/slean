@@ -46,12 +46,12 @@ fn raw<T: Value>(s: &T) -> Syntax {
 }
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `$[: $t]?`: `Ok(None)`, `Ok(Some(t))` or `Err(())` when the node has another shape.
 fn opt_type(s: &Syntax) -> Result<Option<Syntax>, ()> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Ok(None)
     } else if matches_null(s, 2) {
         Ok(Some(arg(s, 1)))
@@ -84,7 +84,7 @@ pub fn elab_do_catch(
     let catch_seq = t(arg(&s, 4));
     let ty = match &e_type_q {
         Some(e_type) => t(e_type.clone()),
-        None => lean_calls::init::meta::defs::mk_hole(&x, false),
+        None => slean_init::core_data::init::meta::defs::mk_hole(&x, false),
     };
     let binder = slean_elab::term::term_elab_m::mk_explicit_binder(t(x), ty);
     let has_type = e_type_q.is_some();
@@ -151,12 +151,12 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     if !is_kind(&s, &K_DO_TRY) {
         return throw_unsupported_syntax();
     }
-    let catches: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&s, 2))
+    let catches: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&s, 2))
         .iter()
         .cloned()
         .collect();
     let fin = arg(&s, 3);
-    let fin_seq_q = if lean_calls::init::meta::defs::is_none(&fin) {
+    let fin_seq_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&fin) {
         None
     } else if matches_null(&fin, 1) && is_kind(&arg(&fin, 0), &K_DO_FINALLY) {
         Some(t(arg(&arg(&fin, 0), 1)))

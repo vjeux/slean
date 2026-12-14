@@ -140,11 +140,11 @@ fn mk_if(discr: &FVarId, discr_type: &Expr, result_type: &Expr, t: Code, e: Code
             Nat::small(0),
         )
     };
-    let bool_false = lean_calls::init::prelude::name_append(
+    let bool_false = slean_init::core_data::init::prelude::name_append(
         Name::str(Name::anonymous(), LString::new("Bool")),
         Name::str(Name::anonymous(), LString::new("false")),
     );
-    let bool_true = lean_calls::init::prelude::name_append(
+    let bool_true = slean_init::core_data::init::prelude::name_append(
         Name::str(Name::anonymous(), LString::new("Bool")),
         Name::str(Name::anonymous(), LString::new("true")),
     );

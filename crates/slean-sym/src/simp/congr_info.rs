@@ -146,7 +146,11 @@ pub fn entry_mk_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
 pub fn congr_info_to_message_data(info: &CongrInfo) -> slean_core::rt::message::MessageData {
     use lean_types::lean::meta::sym::sym_m::CongrInfoView;
     use slean_core::rt::message::{MessageData, of_expr, of_list, of_str, of_text_string};
-    let nat = |n: &Nat| of_text_string(lean_calls::init::data::repr::repr_fast(n.clone()));
+    let nat = |n: &Nat| {
+        of_text_string(slean_init::core_data::init::data::repr::nat_repr_fast(
+            n.clone(),
+        ))
+    };
     match info.view() {
         CongrInfoView::None => of_str("none"),
         CongrInfoView::FixedPrefix {

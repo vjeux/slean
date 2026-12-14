@@ -30,7 +30,7 @@ lean_obj::import! {
 fn tactic(m: &mut GrindM<'_>, kind: &Name, atom: &str) -> TSyntax {
     let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
     let r = slean_core::rt::core_m::CoreOps::ref_(core);
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let a = Syntax::atom(info.clone(), LString::new(atom));
     TSyntax::from_obj(Syntax::node(info, kind.clone(), LArray::from_vec(vec![a])).into_obj())
 }

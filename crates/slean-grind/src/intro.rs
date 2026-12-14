@@ -255,8 +255,8 @@ fn update_clean(g: &mut GoalM<'_>, f: impl FnOnce(CleanState) -> CleanState) {
 fn mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: &Expr) -> Res<Name> {
     if config(g).clean() {
         let mut name = name;
-        if lean_calls::init::prelude::has_macro_scopes(&name) {
-            name = lean_calls::init::prelude::erase_macro_scopes(&name);
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(&name) {
+            name = slean_init::core_data::init::prelude::name_erase_macro_scopes(&name);
             if (&name == X.get() || &name == A.get()) && is_prop(g, ty)? {
                 name = H.get().clone();
             }
@@ -267,7 +267,7 @@ fn mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: &Expr) -> Res<Name> {
             let next = PersistentHashMap::<Name, Nat>::cast_ref(&next).clone();
             let mut i = next.find(&base).cloned().unwrap_or_else(|| Nat::small(1));
             loop {
-                name = lean_calls::init::meta::defs::append_index_after(base.clone(), i.clone());
+                name = slean_init::core_data::init::meta::defs::name_append_index_after(base.clone(), i.clone());
                 i = i.add(&Nat::small(1));
                 if !clean_used(g).contains(&name) {
                     break;
@@ -289,8 +289,8 @@ fn mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: &Expr) -> Res<Name> {
         Ok(name)
     } else if let Some(original) = crate::mark_accessible::get_original_name_q(&name).get() {
         Ok(original.clone())
-    } else if lean_calls::init::prelude::has_macro_scopes(&name) {
-        let name2 = lean_calls::init::prelude::erase_macro_scopes(&name);
+    } else if slean_init::core_data::init::prelude::name_has_macro_scopes(&name) {
+        let name2 = slean_init::core_data::init::prelude::name_erase_macro_scopes(&name);
         if (&name2 == X.get() || &name2 == A.get()) && is_prop(g, ty)? {
             return slean_env::core_m_ops::mk_fresh_user_name(
                 crate::handles::core(g),

@@ -28,7 +28,7 @@ impl Q {
     pub fn of_core(c: &lean_types::lean::core_m::Context) -> Q {
         let cold = c.to_cold();
         Q {
-            info: lean_calls::init::prelude::from_ref(c.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(c.r#ref(), false),
             scp: cold.curr_macro_scope().clone(),
             quot_ctx: cold.quot_context().clone(),
         }
@@ -38,7 +38,7 @@ impl Q {
     pub fn of_macro(c: &lean_types::init::prelude::Context) -> Q {
         use lean_types::init::prelude::ContextApi as MacroContextApi;
         Q {
-            info: lean_calls::init::prelude::from_ref(c.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(c.r#ref(), false),
             scp: c.curr_macro_scope().clone(),
             quot_ctx: c.quot_context().clone(),
         }
@@ -64,7 +64,7 @@ impl Q {
         let s = LString::new(raw);
         let stop = PosRaw::from_obj(Nat::small(raw.len()).into_obj());
         let raw_val = SubstringRaw::mk(s, PosRaw::from_obj(Nat::small(0).into_obj()), stop);
-        let val = lean_calls::init::prelude::lean_add_macro_scope(
+        let val = slean_init::core_data::init::prelude::add_macro_scope(
             self.quot_ctx.clone(),
             val,
             self.scp.clone(),
@@ -82,7 +82,7 @@ impl Q {
 /// `tk%$t`: the atom `val` carrying `SourceInfo.fromRef t (canonical := true)`.
 pub fn tk_atom(t: &Syntax, val: &str) -> Syntax {
     Syntax::atom(
-        lean_calls::init::prelude::from_ref(t, true),
+        slean_init::core_data::init::prelude::source_info_from_ref(t, true),
         LString::new(val),
     )
 }

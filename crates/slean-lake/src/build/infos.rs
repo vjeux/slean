@@ -255,7 +255,7 @@ pub fn module_facet_core(facet: Name, m: Obj) -> Obj {
 
 /// `kind ++ facet`.
 fn qualified(kind: &Name, facet: Name) -> Name {
-    lean_calls::init::prelude::name_append(kind.clone(), facet)
+    slean_init::core_data::init::prelude::name_append(kind.clone(), facet)
 }
 
 /// `Lake.Module.facet facet self`: the facet qualified by `module`.

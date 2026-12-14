@@ -59,7 +59,9 @@ fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
     let mut items = Vec::new();
     for (i, a) in attrs.into_iter().enumerate() {
         if i > 0 {
-            items.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+            items.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
+                ",",
+            )));
         }
         items.push(a);
     }
@@ -96,13 +98,16 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
             return unsupported();
         }
         let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
-        let k2 = lean_calls::init::prelude::get_kind(quoted.clone());
+        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
         if check_rule_kind(&k2, k) {
             out.push(alt.clone());
         } else if k2 == name(&["choice"]) {
-            let found = args(&quoted)
-                .into_iter()
-                .find(|qa| check_rule_kind(&lean_calls::init::prelude::get_kind(qa.clone()), k));
+            let found = args(&quoted).into_iter().find(|qa| {
+                check_rule_kind(
+                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
+                    k,
+                )
+            });
             match found {
                 None => {
                     let mm = msg(vec![
@@ -602,7 +607,7 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     };
     // `syntax%$tk`: the keyword carries `tk`'s (canonical) position.
     let syntax_kw = Syntax::atom(
-        lean_calls::init::prelude::from_ref(&tk, true),
+        slean_init::core_data::init::prelude::source_info_from_ref(&tk, true),
         LString::new("syntax"),
     );
     let syntax_cmd = q.node(
@@ -646,7 +651,7 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         ],
     );
     let kind = elab_syntax(m, syntax_cmd)?;
-    let pat = lean_calls::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
+    let pat = slean_init::core_data::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
         .raw()
         .clone();
     let q = command_quot(m);

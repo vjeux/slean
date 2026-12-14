@@ -48,7 +48,7 @@ pub fn mk_hole_from(r: &Syntax) -> TSyntax {
 
 /// `Lake.expandOptType ref optType`: the type of `(: type)?`, else a hole.
 pub fn expand_opt_type(r: &Syntax, opt_type: &Syntax) -> TSyntax {
-    if lean_calls::init::meta::defs::is_none(opt_type) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(opt_type) {
         mk_hole_from(r)
     } else {
         ts(quote::arg(&quote::arg(opt_type, 0), 1))
@@ -109,7 +109,7 @@ fn expand_binder_ident_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
 
 /// `Lake.expandOptIdent stx`: the identifier of `ident?`, else a hole.
 pub fn expand_opt_ident(stx: &Syntax) -> TSyntax {
-    if lean_calls::init::meta::defs::is_none(stx) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         mk_hole_from(stx)
     } else {
         ts(quote::arg(stx, 0))
@@ -159,9 +159,9 @@ pub fn expand_binder_core(
 /// [`expand_binder_core`] on `MacroM` objects.
 fn expand_binder_core_s(binders: LArray<Obj>, stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let binders = binders;
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let none = Obj::boxed(0);
-    if lean_calls::init::prelude::is_ident(&stx) || k == name("Lean.Parser.Term.hole") {
+    if slean_init::core_data::init::prelude::syntax_is_ident(&stx) || k == name("Lean.Parser.Term.hole") {
         let r = expand_binder_ident_s(stx.clone(), ctx, state);
         let rc = r.ctor().expect("an EStateM.Result");
         if rc.tag() != 0 {

@@ -55,7 +55,7 @@ impl Quot {
     /// the macro scope `scope`.
     pub fn new(r: &Syntax, main_module: Name, scope: Nat) -> Quot {
         Quot {
-            info: lean_calls::init::prelude::from_ref(r, false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(r, false),
             main_module,
             scope,
         }
@@ -84,7 +84,7 @@ impl Quot {
     /// The identifier `raw` of the quotation, denoting `val` under the macro scope, with the
     /// names the quotation preresolved.
     pub fn ident(&self, raw: &str, val: &Name, pre: List<Preresolved>) -> Syntax {
-        let v = lean_calls::init::prelude::lean_add_macro_scope(
+        let v = slean_init::core_data::init::prelude::add_macro_scope(
             self.main_module.clone(),
             val.clone(),
             self.scope.clone(),
@@ -154,17 +154,17 @@ pub fn mk_optional_node(stx: Option<Syntax>) -> Syntax {
 
 /// `stx.isOfKind k`.
 pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// `stx[i]` (`Syntax.getArg`, `missing` out of range).
 pub fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i as u64))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i as u64))
 }
 
 /// `stx.getArgs`.
 pub fn args(stx: &Syntax) -> Vec<Syntax> {
-    lean_calls::init::prelude::get_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_args(stx)
         .iter()
         .cloned()
         .collect()

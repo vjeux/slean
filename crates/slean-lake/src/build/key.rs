@@ -146,7 +146,7 @@ pub fn partial_mk(k: &Obj) -> Obj {
 
 /// `toString n` for a name: `Name.toString n` (escaped).
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

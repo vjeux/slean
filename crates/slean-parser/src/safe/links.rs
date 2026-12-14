@@ -179,7 +179,9 @@ pub fn validate_builtin_doc_string(doc: &str) -> Result<(), String> {
     }
     let mut msg = String::from("Errors in builtin documentation comment:\n");
     for ((b, e), m) in errs {
-        let quoted = lean_calls::init::data::repr::string_quote(lean_obj::LString::new(&doc[b..e]));
+        let quoted = slean_init::core_data::init::data::repr::string_quote(lean_obj::LString::new(
+            &doc[b..e],
+        ));
         msg.push_str(&format!(" * {}:\n    {m}\n", quoted.as_str()));
     }
     Err(msg)

@@ -21,7 +21,7 @@ pub fn is_none(o: &WhereFinallyView) -> bool {
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// The error for a named sub-section (the module's closed term).

@@ -297,7 +297,7 @@ pub fn elim_mutual_recursion(
             let mut out = Vec::with_capacity(f_args.len());
             for (idx, f_arg) in f_args.iter().enumerate() {
                 let p = pre_def_bang(pre_defs, idx);
-                let f_name = lean_calls::init::prelude::name_append(
+                let f_name = slean_init::core_data::init::prelude::name_append(
                     p.decl_name().clone(),
                     UNDERSCORE_F.get().clone(),
                 );
@@ -453,7 +453,7 @@ fn with_fun_types<R>(
             let ty = m.infer_type(value)?;
             let ty = slean_data::vocab::expr2::head_beta(ty);
             let fun_type = mk_lambda_fvars(m, xs, ty)?;
-            let name = lean_calls::init::meta::defs::append_index_after(
+            let name = slean_init::core_data::init::meta::defs::name_append_index_after(
                 FUN_TYPE.get().clone(),
                 Nat::from_u64((i + 1) as u64),
             );

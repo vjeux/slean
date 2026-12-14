@@ -8,7 +8,7 @@ use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax};
 
 /// `SourceInfo.fromRef ref` (not canonical): the info a quotation gives its syntax.
 pub fn info(r#ref: &Syntax) -> SourceInfo {
-    lean_calls::init::prelude::from_ref(r#ref, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(r#ref, false)
 }
 
 /// `Syntax.atom info val`.

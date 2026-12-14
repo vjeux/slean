@@ -699,7 +699,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 ) -> TacticResult<R> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
     let ctx = core(t).ctx().clone();
-    let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
     let ctx = ctx.with_ref(r.clone());
     let curr = ctx.curr_rec_depth().clone();
     // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
@@ -723,7 +723,7 @@ pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
     slean_env::core_m_ops::check_system(core(t), lean_obj::LString::new("tactic execution"))?;
     let opts = slean_env::core_m_ops::checked_options(core(t).ctx());
-    let decl = lean_calls::init::prelude::get_kind(stx.clone());
+    let decl = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     profileit_tactic(
         t,
         "tactic execution",
@@ -754,7 +754,10 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 });
             }
             let kind = kind.clone();
-            let tag = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+            let tag = slean_init::core_data::init::data::to_string::name::name_to_string(
+                kind.clone(),
+                true,
+            );
             let stx_msg = stx.clone();
             slean_core::rt::trace::with_trace_node(
                 t,
@@ -1017,8 +1020,10 @@ lean_obj::import! {
 fn expand_eval_snapshot() -> lean_types::lean::language::basic::Snapshot {
     use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
-    let desc =
-        lean_calls::init::data::to_string::name::to_string(N_EXPAND_EVAL_DECL.get().clone(), true);
+    let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+        N_EXPAND_EVAL_DECL.get().clone(),
+        true,
+    );
     Snapshot::mk(
         desc,
         slean_elab::lean_globals::lean::language::basic::EMPTY
@@ -1133,10 +1138,10 @@ fn expand_eval_incremental(
     };
     let next_macro_scope = core(t).with_state(|s| s.next_macro_scope().clone());
     let trace_state = core(t).with_state(|s| s.trace_state().clone());
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let old_q: Option<TacticParsedSnapshot> = (|| {
         let old = snap.old_q().get()?.clone();
-        if !lean_calls::init::prelude::is_of_kind(old.stx().clone(), &kind) {
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(old.stx().clone(), &kind) {
             return None;
         }
         let val = TacticParsedSnapshot::from_obj(snapshot_task_get(old.val().clone().into_obj()));
@@ -1379,7 +1384,7 @@ pub fn adapt_expander(
 pub fn with_ref<R>(t: &mut TacticM<'_>, stx: &Syntax, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let ctx = core(t).ctx().clone();
-    let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
     let ctx = ctx.with_ref(r);
     with_core_ctx(t, &ctx, f)
 }
@@ -1649,7 +1654,7 @@ fn with_options_ctx(
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
 /// has a position.
 pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .is_none()
     {
@@ -2391,7 +2396,7 @@ pub fn throw_error_at_term<T>(
 ) -> TacticResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
     let cur = t.inner().inner().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &cur);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &cur);
     let (r, msg) = add_error_message_context_term(t, r, msg)?;
     Err(Exception::error(r, msg))
 }

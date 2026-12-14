@@ -42,7 +42,7 @@ fn unpack(m: &mut DelabM<'_>, t: TSyntax) -> R<TSyntax> {
 /// `SourceInfo.fromRef (← getRef)` of the quotations below.
 fn ref_info(m: &mut DelabM<'_>) -> SourceInfo {
     let core_ctx = m.inner().inner().ctx().clone();
-    lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false)
+    slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false)
 }
 
 /// `NameMap Nat` (a `TreeMap` by `Name.quickCmp`).
@@ -91,8 +91,8 @@ fn delab_hypotheses(m: &mut DelabM<'_>, acc: HypAcc) -> R<HypAcc> {
             mut inaccessibles,
             mut lines,
         } = acc;
-        let name = lean_calls::init::prelude::erase_macro_scopes(hyp.name());
-        let has_scopes = lean_calls::init::prelude::has_macro_scopes(hyp.name());
+        let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(hyp.name());
+        let has_scopes = slean_init::core_data::init::prelude::name_has_macro_scopes(hyp.name());
         // `mintro _ _` names the hypotheses `h✝` and `h✝₁`; `intro _ _` shows them as `h✝₁` and
         // `h✝`. The erased name is looked up in a separate map, starting from index 0 for `✝`.
         let m_idx = if has_scopes {
@@ -107,7 +107,7 @@ fn delab_hypotheses(m: &mut DelabM<'_>, acc: HypAcc) -> R<HypAcc> {
                 } else {
                     format!(
                         "✝{}",
-                        lean_calls::init::data::repr::to_superscript_string(idx.clone()).as_str()
+                        slean_init::core_data::init::data::repr::nat_to_superscript_string(idx.clone()).as_str()
                     )
                 };
                 let n2 = name_append_after(&name, suffix);
@@ -119,7 +119,7 @@ fn delab_hypotheses(m: &mut DelabM<'_>, acc: HypAcc) -> R<HypAcc> {
         let p = with_mdata_expr(m, delab)?;
         let p = unpack(m, p)?;
         let info = ref_info(m);
-        let stx = lean_calls::init::prelude::node3(
+        let stx = slean_init::core_data::init::prelude::syntax_node3(
             info.clone(),
             KIND_MGOAL_HYP.get().clone(),
             ident.raw().clone(),
@@ -169,7 +169,7 @@ pub fn delab_mgoal(m: &mut DelabM<'_>) -> R<TSyntax> {
         KIND_NULL.get().clone(),
         LArray::from_vec(hyps),
     );
-    let stx = lean_calls::init::prelude::node3(
+    let stx = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         KIND_MGOAL_STX.get().clone(),
         hyps_node,

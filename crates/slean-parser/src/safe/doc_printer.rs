@@ -60,8 +60,8 @@ pub fn ident_string(stx: &Syntax) -> String {
         SyntaxView::Node { args, .. } if args.len() == 1 => {
             ident_string(args.iter().next().unwrap())
         }
-        SyntaxView::Ident { val, .. } => s(lean_calls::init::data::to_string::name::to_string(
-            lean_calls::init::prelude::erase_macro_scopes(val),
+        SyntaxView::Ident { val, .. } => s(slean_init::core_data::init::data::to_string::name::name_to_string(
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
             true,
         )),
         _ => format!("NON-IDENT {}", stx_to_string(stx)),
@@ -401,9 +401,9 @@ impl Printer {
         alternate: bool,
         i: usize,
     ) {
-        if lean_calls::init::prelude::get_kind(stx.clone()) == null_kind() {
+        if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == null_kind() {
             self.seq(
-                &arr(&lean_calls::init::prelude::get_args(stx).into_obj()),
+                &arr(&slean_init::core_data::init::prelude::syntax_get_args(stx).into_obj()),
                 false,
                 i,
             );
@@ -652,7 +652,7 @@ impl Printer {
             }
             BlockViewView::Metadata { view_ } => {
                 self.start_block(i);
-                match lean_calls::init::meta::defs::get_substring_q(stx, false, false).get() {
+                match slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false).get() {
                     Some(source) => {
                         let (b, e) = (
                             super::types::pos_usize(source.start_pos()),

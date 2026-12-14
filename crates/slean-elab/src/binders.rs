@@ -35,7 +35,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 }
 
 fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// `throwErrorAt ref msg` in `TermElabM`.
@@ -67,8 +67,8 @@ static THIS: LeanLazy<Name> = LeanLazy::new(|| name_of(&["this"]));
 
 /// `expandBinderType ref stx`: the binder's type, or a hole at `ref` when it has none.
 pub fn expand_binder_type(r: &Syntax, stx: &Syntax) -> Syntax {
-    if lean_calls::init::prelude::get_num_args(stx) == Nat::from_u64(0) {
-        lean_calls::init::meta::defs::mk_hole(r, false)
+    if slean_init::core_data::init::prelude::syntax_get_num_args(stx) == Nat::from_u64(0) {
+        slean_init::core_data::init::meta::defs::mk_hole(r, false)
             .raw()
             .clone()
     } else {
@@ -78,10 +78,10 @@ pub fn expand_binder_type(r: &Syntax, stx: &Syntax) -> Syntax {
 
 /// `getBinderIds ids`: the binder identifiers (identifiers or `_`).
 pub fn get_binder_ids(m: &mut TermM<'_>, ids: &Syntax) -> TermResult<LArray<Syntax>> {
-    let args = lean_calls::init::prelude::get_args(ids);
+    let args = slean_init::core_data::init::prelude::syntax_get_args(ids);
     let mut out = Vec::new();
     for id in args.iter() {
-        let k = lean_calls::init::prelude::get_kind(id.clone());
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(id.clone());
         if name_beq(&k, IDENT_KIND.get()) || name_beq(&k, TERM_HOLE.get()) {
             out.push(id.clone());
         } else {
@@ -108,7 +108,9 @@ pub fn add_local_var_info(m: &mut TermM<'_>, stx: Syntax, fvar: Expr) -> TermRes
 /// `ensureAtomicBinderName binderView`.
 pub fn ensure_atomic_binder_name(m: &mut TermM<'_>, binder_view: &BinderView) -> TermResult<()> {
     let id = binder_view.id();
-    let n = lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(id));
+    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(id),
+    );
     if !slean_data::data::name::is_atomic(&n) {
         let msg = MessageData::compose(
             MessageData::compose(
@@ -129,8 +131,8 @@ pub fn register_failed_to_infer_binder_type_info(
     r#type: Expr,
     view: BinderView,
 ) -> TermResult<()> {
-    let id = lean_calls::init::prelude::get_id(view.id());
-    let msg = if lean_calls::init::prelude::has_macro_scopes(&id) {
+    let id = slean_init::core_data::init::prelude::syntax_get_id(view.id());
+    let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&id) {
         text("binder type")
     } else {
         MessageData::compose(
@@ -175,7 +177,7 @@ pub fn elab_arrow(
     }
     let dom = elab_type(m, arg(&stx, 0))?;
     let rng = elab_type(m, arg(&stx, 2))?;
-    let n = lean_calls::init::prelude::lean_add_macro_scope(
+    let n = slean_init::core_data::init::prelude::add_macro_scope(
         name_of(&["_internal"]),
         name_of(&["a"]),
         Nat::from_u64(0),
@@ -223,11 +225,14 @@ pub fn elab_forall(
     _expected_type_q: &LOption<Expr>,
 ) -> TermResult<Expr> {
     if !kind_is(&stx, TERM_FORALL.get())
-        || !lean_calls::init::prelude::matches_null(arg(&stx, 2), &Nat::from_u64(0))
+        || !slean_init::core_data::init::prelude::syntax_matches_null(
+            arg(&stx, 2),
+            &Nat::from_u64(0),
+        )
     {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let binders = lean_calls::init::prelude::get_args(&arg(&stx, 1));
+    let binders = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 1));
     let term = arg(&stx, 4);
     ::lean_obj::retype_result(crate::binders::elab_binders(
         m,
@@ -294,7 +299,7 @@ pub fn mk_let_id_decl_view(let_id_decl: &Syntax) -> LetIdDeclView {
     } else {
         first
     };
-    let binders = lean_calls::init::prelude::get_args(&arg(let_id_decl, 1));
+    let binders = slean_init::core_data::init::prelude::syntax_get_args(&arg(let_id_decl, 1));
     let opt_type = arg(let_id_decl, 2);
     let r#type = crate::binders_util::expand_opt_type(&id, &opt_type);
     let value = arg(let_id_decl, 4);
@@ -323,7 +328,7 @@ pub fn expand_binder_ident(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Syntax>
 /// `expandOptIdent stx`: the instance binder's name, or a fresh `inst`.
 pub fn expand_opt_ident(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<Syntax> {
     use lean_types::lean::core_m::StateApi as _;
-    if !lean_calls::init::meta::defs::is_none(stx) {
+    if !slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         return Ok(arg(stx, 0));
     }
     // `withFreshMacroScope <| MonadQuotation.addMacroScope `inst`.
@@ -336,8 +341,11 @@ pub fn expand_opt_ident(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<Syntax> {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         core.ctx().to_cold().quot_context().clone()
     };
-    let id =
-        lean_calls::init::prelude::lean_add_macro_scope(main_module, INST.get().clone(), fresh);
+    let id = slean_init::core_data::init::prelude::add_macro_scope(
+        main_module,
+        INST.get().clone(),
+        fresh,
+    );
     Ok(lean_calls::init::meta::defs::mk_ident_from(stx, id, false)
         .raw()
         .clone())
@@ -347,11 +355,12 @@ pub fn expand_opt_ident(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<Syntax> {
 /// implicit or instance binder.
 pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<BinderView>> {
     use lean_types::lean::expr::BinderInfo;
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
-    let hole = lean_calls::init::meta::defs::mk_hole(&stx, false)
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    let hole = slean_init::core_data::init::meta::defs::mk_hole(&stx, false)
         .raw()
         .clone();
-    if lean_calls::init::prelude::is_ident(&stx) || name_beq(&k, TERM_HOLE.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_ident(&stx) || name_beq(&k, TERM_HOLE.get())
+    {
         let id = expand_binder_ident(m, stx.clone())?;
         return Ok(LArray::from_vec(vec![BinderView::mk(
             stx,
@@ -497,7 +506,7 @@ pub fn elab_binder_views_loop(
             })?;
         }
     }
-    let id = lean_calls::init::prelude::get_id(binder_view.id());
+    let id = slean_init::core_data::init::prelude::syntax_get_id(binder_view.id());
     let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id);
     let (bv, views2, k2, i2, fvars2) = (binder_view.clone(), binder_views, k, i, fvars);
     let cont = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
@@ -931,7 +940,7 @@ pub fn elab_let_decl_aux(
         r.snd().fst().clone(),
         r.snd().snd().clone(),
     );
-    let id_name = lean_calls::init::prelude::get_id(&id);
+    let id_name = slean_init::core_data::init::prelude::syntax_get_id(&id);
     let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id_name);
     let (n1, t1, v1) = (id_name.clone(), r#type.clone(), val.clone());
     slean_core::rt::trace::trace(m, ELAB_LET_DECL.get(), move || {
@@ -1111,7 +1120,7 @@ fn let_decl_body(
     };
     let h_ty = slean_meta::app_builder::exports::mk_eq(m.inner_mut(), x.clone(), val.clone())?;
     let refl = slean_meta::app_builder::exports::mk_eq_refl(m.inner_mut(), x.clone())?;
-    let h_name = lean_calls::init::meta::defs::get_id(&h);
+    let h_name = slean_init::core_data::init::meta::defs::tsyntax_get_id(&h);
     let (val2, config2, body2, et2) = (
         val.clone(),
         config.clone(),
@@ -1221,7 +1230,8 @@ pub fn elab_let_fun_decl(
     expected_type_q: LOption<Expr>,
 ) -> TermResult<Expr> {
     use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
-    let kw = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::from_u64(0));
+    let kw =
+        slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::from_u64(0));
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let msg = slean_data::vocab::message::message_of_format(Format::text(LString::new(
         "`let_fun` has been deprecated in favor of `have`",
@@ -1409,10 +1419,12 @@ pub fn check_match_alt_pattern_counts(
         })?
     };
     let kinds = lean_types::List::from_vec(vec![crate::options::name_of(&["term"])]);
-    let alts = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
-        match_alts,
-        &lean_obj::Nat::from_u64(0),
-    ));
+    let alts = slean_init::core_data::init::prelude::syntax_get_args(
+        &slean_init::core_data::init::prelude::syntax_get_arg(
+            match_alts,
+            &lean_obj::Nat::from_u64(0),
+        ),
+    );
     let views: Vec<_> = alts
         .iter()
         .filter_map(|a| {
@@ -1853,7 +1865,7 @@ fn simple_binder_with_type(
     binder: Syntax,
 ) -> crate::macro_m::MResult<Syntax> {
     if !(crate::quot::is_of_kind(&binder, &mt_term_kind("hole"))
-        || lean_calls::init::prelude::is_ident(&binder))
+        || slean_init::core_data::init::prelude::syntax_is_ident(&binder))
     {
         return m.throw_error_at(&ty, "unexpected type ascription");
     }
@@ -1971,7 +1983,7 @@ pub fn expand_let_eqns_decl(
         let val =
             m.call(|c, s| expand_match_alts_into_match(let_decl, alts, use_explicit, c, s))?;
         let assign = Syntax::atom(
-            lean_calls::init::prelude::from_ref(let_decl, false),
+            slean_init::core_data::init::prelude::source_info_from_ref(let_decl, false),
             LString::new(" := "),
         );
         Ok(Syntax::node(
@@ -2069,7 +2081,7 @@ pub fn expand_fun(
 fn macro_fresh_ident(m: &mut crate::macro_m::MacroM, r#ref: &Syntax) -> Syntax {
     let n = m
         .with_fresh_macro_scope(|m| {
-            Ok(lean_calls::init::prelude::lean_add_macro_scope(
+            Ok(slean_init::core_data::init::prelude::add_macro_scope(
                 m.main_module(),
                 crate::quot::name(&["x"]),
                 m.curr_macro_scope(),
@@ -2094,10 +2106,11 @@ fn fun_binders_loop(
     let Some(binder) = binders.get(i).cloned() else {
         return Ok((new_binders, body, false));
     };
-    let hole_of =
-        |b: &Syntax| TSyntax::from_obj(lean_calls::init::meta::defs::mk_hole(b, false).into_obj());
+    let hole_of = |b: &Syntax| {
+        TSyntax::from_obj(slean_init::core_data::init::meta::defs::mk_hole(b, false).into_obj())
+    };
     let ts = |s: Syntax| TSyntax::from_obj(s.into_obj());
-    let kind = lean_calls::init::prelude::get_kind(binder.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(binder.clone());
     let is = |parts: &[&str]| name_beq(&kind, &name(parts));
     if is(&["Lean", "Parser", "Term", "implicitBinder"])
         || is(&["Lean", "Parser", "Term", "strictImplicitBinder"])
@@ -2120,7 +2133,7 @@ fn fun_binders_loop(
             // Binders only if no identifier names a global (as a pattern it might be a constant).
             let mut all_local = true;
             for id in &ids {
-                let n = lean_calls::init::prelude::get_id(id);
+                let n = slean_init::core_data::init::prelude::syntax_get_id(id);
                 let rs = m.call(|c, s| lean_calls::init::prelude::resolve_global_name(n, c, s))?;
                 if rs.iter().next().is_some() {
                     all_local = false;
@@ -2242,8 +2255,9 @@ pub fn get_fun_binder_ids_q(
     use crate::quot::{arg, args, is_of_kind};
     use lean_types::init::prelude::ResultApi as _;
     let convert = |s: Syntax| -> Option<Syntax> {
-        (is_of_kind(&s, &mt_term_kind("hole")) || lean_calls::init::prelude::is_ident(&s))
-            .then_some(s)
+        (is_of_kind(&s, &mt_term_kind("hole"))
+            || slean_init::core_data::init::prelude::syntax_is_ident(&s))
+        .then_some(s)
     };
     let ids: Option<Vec<Syntax>> = if is_of_kind(&stx, &mt_term_kind("app")) {
         std::iter::once(arg(&stx, 0))
@@ -2273,7 +2287,7 @@ pub fn expand_binder_modifier(
         return Ok(ty);
     }
     let modifier = arg(opt_binder_modifier, 0);
-    let kind = lean_calls::init::prelude::get_kind(modifier.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(modifier.clone());
     let app = |q: &crate::quot::Quot, f: &str, a: Syntax| {
         let n = crate::quot::name(&[f]);
         let fid = q.ident_pre(
@@ -2399,7 +2413,7 @@ pub fn elab_let_decl_core(
     };
     let let_decl = arg(&arg(&stx, decl_idx), 0);
     let body = arg(&stx, decl_idx + 2);
-    let kind = lean_calls::init::prelude::get_kind(let_decl.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(let_decl.clone());
     let fresh_ident = |m: &mut TermM<'_>, r: &Syntax| -> TermResult<Syntax> {
         let id =
             lean_calls::lean::elab::binders::mk_fresh_ident_at_expand_binder_ident(m, r, true)?;
@@ -2414,7 +2428,7 @@ pub fn elab_let_decl_core(
     if name_beq(&kind, &mt_term_kind("letIdDecl")) {
         let view = mk_let_id_decl_view(&let_decl);
         let id = view.id().clone();
-        let id = if lean_calls::init::prelude::is_ident(&id) {
+        let id = if slean_init::core_data::init::prelude::syntax_is_ident(&id) {
             id
         } else {
             fresh_ident(m, &id)?
@@ -2599,7 +2613,7 @@ pub fn precheck_fun(
                 move |m, _| qp::precheck(m, ty.clone()).map_err(|e| e.into_obj()),
             );
             crate::quotation::precheck::entry_with_new_locals(m, &ids, k.into_obj())?;
-            ids = ids.push(lean_calls::init::prelude::get_id(v.id()));
+            ids = ids.push(slean_init::core_data::init::prelude::syntax_get_id(v.id()));
         }
     }
     let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
@@ -2645,7 +2659,10 @@ pub fn quote_auto_tactic(
         SyntaxView::Ident {
             val, preresolved, ..
         } => {
-            let s = lean_calls::init::data::to_string::name::to_string(val.clone(), true);
+            let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+                val.clone(),
+                true,
+            );
             // `toExpr preresolved` (`instToExprList`: `List.toExprAux` over `instToExprPreresolved`).
             let pre = slean_data::vocab::to_expr::to_expr_entries::list_to_expr_aux(
                 ::lean_obj::retype(
@@ -2786,9 +2803,9 @@ pub(crate) fn term_mk_fresh_binder_name(m: &mut TermM<'_>) -> Name {
     crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().inner().ctx().to_cold().clone();
-        lean_calls::init::prelude::lean_add_macro_scope(
+        slean_init::core_data::init::prelude::add_macro_scope(
             cold.quot_context().clone(),
-            lean_calls::init::prelude::mk_simple(LString::new("x")),
+            slean_init::core_data::init::prelude::name_mk_simple(LString::new("x")),
             cold.curr_macro_scope().clone(),
         )
     })
@@ -2873,7 +2890,7 @@ fn core_meta_throw_error_at<'a, H: slean_core::rt::trace::TraceM<'a>, T>(
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     let current = h.trace_core().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
     let msg = h.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }

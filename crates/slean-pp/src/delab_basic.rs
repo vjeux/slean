@@ -23,7 +23,7 @@ type Exception = lean_types::lean::exception::Exception;
 
 /// `n₁ ++ n₂` on names.
 fn append(a: Name, b: &Name) -> Name {
-    lean_calls::init::prelude::name_append(a, b.clone())
+    slean_init::core_data::init::prelude::name_append(a, b.clone())
 }
 
 /// `getExpr`: the subexpression being delaborated.
@@ -109,7 +109,7 @@ pub fn get_options_at_curr_pos(m: &mut DelabM<'_>) -> Result<Options, Exception>
 pub fn annotate_pos(pos: &Nat, stx: &Syntax) -> Syntax {
     let p = lean_types::init::prelude::PosRaw::from_obj(pos.clone().into_obj());
     let info = SourceInfo::synthetic(p.clone(), p, false);
-    lean_calls::init::meta::defs::set_info(info, stx.clone())
+    slean_init::core_data::init::meta::defs::syntax_set_info(info, stx.clone())
 }
 
 /// `annotateCurPos stx`.
@@ -247,7 +247,7 @@ pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, 
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::ContextApi as _;
     let r = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let dots = Syntax::atom(info.clone(), LString::new("⋯"));
     let stx = Syntax::node(
         info,
@@ -387,7 +387,7 @@ pub fn annotate_term_info_unless_annotated(
     stx: TSyntax,
 ) -> Result<TSyntax, Exception> {
     use lean_types::init::prelude::SourceInfoView;
-    if let Some(info) = lean_calls::init::prelude::get_info_q(stx.raw()).get() {
+    if let Some(info) = slean_init::core_data::init::prelude::syntax_get_info_q(stx.raw()).get() {
         if let SourceInfoView::Synthetic { pos, end_pos, .. } = info.view() {
             if pos.byte_idx() == end_pos.byte_idx() {
                 let p = pos.byte_idx().clone();
@@ -616,7 +616,10 @@ pub fn delab_for(m: &mut DelabM<'_>, k: &Name) -> R<TSyntax> {
             if slean_data::data::name::is_atomic(k) {
                 failure(m)
             } else {
-                delab_for(m, &lean_calls::init::meta::defs::get_root(k))
+                delab_for(
+                    m,
+                    &slean_init::core_data::init::meta::defs::name_get_root(k),
+                )
             }
         },
     )
@@ -656,9 +659,9 @@ fn type_ascription(m: &DelabM<'_>, x: TSyntax, y: TSyntax) -> TSyntax {
 /// `($x : $y)` as the compiled quotation at a site whose open namespaces are `opens`.
 pub fn type_ascription_with(m: &DelabM<'_>, x: TSyntax, y: TSyntax, opens: &[&[&str]]) -> TSyntax {
     let core = m.inner().inner().ctx();
-    let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false);
     let cold = core.to_cold();
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         Name::anonymous(),
         cold.curr_macro_scope().clone(),
@@ -709,7 +712,10 @@ fn throw_dont_know<T>(m: &mut DelabM<'_>, k: &Name) -> R<T> {
             text("don't know how to delaborate `"),
             slean_core::rt::message::of_format(
                 lean_types::init::data::format::basic::Format::text(
-                    lean_calls::init::data::to_string::name::to_string(k.clone(), true),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        k.clone(),
+                        true,
+                    ),
                 ),
             ),
         ),
@@ -799,8 +805,8 @@ pub fn get_unused_name(
         (true, name(&["a"]))
     } else {
         (
-            lean_calls::init::prelude::has_macro_scopes(suggestion),
-            lean_calls::init::prelude::erase_macro_scopes(suggestion),
+            slean_init::core_data::init::prelude::name_has_macro_scopes(suggestion),
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(suggestion),
         )
     };
     let l = lctx(m);
@@ -818,7 +824,7 @@ pub fn get_unused_name(
             s.with_next_macro_scope(n)
         });
         let quot = core.ctx().to_cold().quot_context().clone();
-        return Ok(lean_calls::init::prelude::lean_add_macro_scope(
+        return Ok(slean_init::core_data::init::prelude::add_macro_scope(
             quot, suggestion, fresh,
         ));
     }

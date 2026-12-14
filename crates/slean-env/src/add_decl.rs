@@ -727,8 +727,10 @@ fn add_decl_core_body(
                 add_decl_core_do_add_and_commit(m, decl, res).map_err(Value::into_obj)
             },
         );
-        let desc =
-            lean_calls::init::data::to_string::name::to_string(N_ADD_DECL_CORE.get().clone(), true);
+        let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+            N_ADD_DECL_CORE.get().clone(),
+            true,
+        );
         let check_act = crate::core_m_ops::wrap_async_as_snapshot(
             m,
             act.into_obj(),

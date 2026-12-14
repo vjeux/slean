@@ -78,7 +78,7 @@ pub fn meta_int_to_bit_vec_name() -> Name {
 fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
     use slean_core::rt::core_m::CoreOps;
     use slean_core::rt::trace::TraceM;
-    let r = lean_calls::init::prelude::replace_ref(r, &m.ref_());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.ref_());
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
@@ -116,11 +116,11 @@ pub fn elab_bv_decide_types(
     let Some(stx) = stx else {
         return Ok(None);
     };
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_BV_TYPES.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_BV_TYPES.get()) {
         return throw_error_at(m, stx, of_str("unexpected `types` clause"));
     }
-    let sep = lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(2));
-    let args = lean_calls::init::prelude::get_args(&sep);
+    let sep = slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(2));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&sep);
     // `ids.getElems`: the identifiers between the separators.
     let ids: Vec<Syntax> = args.iter().step_by(2).cloned().collect();
     let mut types: Vec<Name> = Vec::new();

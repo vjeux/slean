@@ -13,7 +13,7 @@ use lean_types::init::prelude::Name;
 
 /// `Lake.defaultBuildArchive name`: `s!"{name.toString false}-{System.Platform.target}.tar.gz"`.
 pub fn default_build_archive(name: Name) -> LString {
-    let n = lean_calls::init::data::to_string::name::to_string(name, false);
+    let n = slean_init::core_data::init::data::to_string::name::name_to_string(name, false);
     let target = crate::build::common::PLATFORM_TARGET.get();
     LString::new(&format!("{}-{}.tar.gz", n.as_str(), target.as_str()))
 }

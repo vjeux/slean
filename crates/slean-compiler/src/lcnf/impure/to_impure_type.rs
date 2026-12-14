@@ -418,7 +418,7 @@ pub fn num_spill_objs(num_objs: &Nat) -> Nat {
 /// `Lean.Compiler.LCNF.spillCtorInfo`.
 pub fn spill_ctor_info(ctor_name: &Name, size: Nat) -> CtorInfo {
     CtorInfo::mk(
-        lean_calls::init::prelude::name_append(ctor_name.clone(), SPILL_N.get().clone()),
+        slean_init::core_data::init::prelude::name_append(ctor_name.clone(), SPILL_N.get().clone()),
         Nat::small(0),
         size,
         Nat::small(0),

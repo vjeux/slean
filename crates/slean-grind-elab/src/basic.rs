@@ -209,7 +209,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 ) -> Res<R> {
     use lean_types::lean::core_m::{ColdApi as _, StateApi as _};
     let ctx = core_ctx(t).clone();
-    let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
     let ctx = ctx.with_ref(r.clone());
     let curr = ctx.curr_rec_depth().clone();
     // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
@@ -261,7 +261,7 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
                 });
             }
             let kind = kind.clone();
-            let tag = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+            let tag = slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
             let stx_msg = stx.clone();
             slean_core::rt::trace::with_trace_node(
                 t,
@@ -578,7 +578,7 @@ pub fn or_else<R>(
 
 /// `saveTacticInfoForToken stx`: the tactic state at `stx` when it has a position.
 pub fn save_tactic_info_for_token(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
-    if lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .is_some()
     {

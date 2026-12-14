@@ -99,7 +99,7 @@ pub fn congr_attr_add(
     let stx = lean_types::init::prelude::Syntax::cast_ref(stx);
     let prio = slean_env::attributes::get_attr_param_opt_prio(
         c,
-        lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
+        slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(1)),
     )?;
     run_meta(c, |m| {
         crate::simp_congr_theorems::add_simp_congr_theorem(m, &decl, kind, prio)

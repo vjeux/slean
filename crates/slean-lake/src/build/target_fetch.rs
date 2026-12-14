@@ -28,7 +28,7 @@ lean_obj::global! {
 }
 
 fn name_str(n: &Obj) -> String {
-    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true)
         .as_str()
         .to_string()
 }
@@ -308,7 +308,7 @@ fn fetch_in_core_aux(
                 Name::cast_ref(short).clone()
             };
             let facet =
-                lean_calls::init::prelude::name_append(Name::cast_ref(&kind).clone(), short);
+                slean_init::core_data::init::prelude::name_append(Name::cast_ref(&kind).clone(), short);
             let ws = c.ws();
             let Some(cfg) = crate::config::config_target::find_facet_config_q(&facet, &ws)
                 .get()

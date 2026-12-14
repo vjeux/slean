@@ -171,9 +171,9 @@ pub mod entries {
         let mut result = Format::nil();
         for (f, info) in entries {
             let name = crate::lcnf::compiler_m_ports::get_binder_name(m, &f)?;
-            let name = Format::text(lean_calls::init::data::to_string::name::to_string(
-                name, true,
-            ));
+            let name = Format::text(
+                slean_init::core_data::init::data::to_string::name::name_to_string(name, true),
+            );
             let repr = crate::derived::lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
                 info,
                 &lean_obj::Nat::from_u64(0),

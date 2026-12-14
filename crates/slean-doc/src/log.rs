@@ -77,7 +77,7 @@ pub fn throw_error_at<'a, H: ErrorContext<'a>, T>(
     msg: MessageData,
 ) -> Res<T> {
     let current = h.trace_core().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
     let (r, msg) = h.add_error_context(r, msg)?;
     Err(lean_types::lean::exception::Exception::error(r, msg))
 }
@@ -112,7 +112,7 @@ pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
     use lean_types::lean::data::position::PositionApi as _;
     let ctx = h.trace_core().ctx();
     // `getRefPos`: the reference's position, else 0.
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
         .get()
         .cloned()
         .unwrap_or_else(|| {
@@ -120,7 +120,7 @@ pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
         });
     let ex_ref = slean_env::exception::get_ref(ex);
     let ex_msg = slean_env::exception::to_message_data(ex.clone());
-    match lean_calls::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
+    match slean_init::core_data::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
         None => ex_msg,
         Some(ex_pos)
             if {
@@ -178,7 +178,11 @@ pub fn mk_fresh_binder_name<'a, H: TraceM<'a>>(h: &mut H) -> Name {
     });
     let quot_ctx = core.ctx().to_cold().quot_context().clone();
     let x = Name::str(Name::anonymous(), LString::new("x"));
-    lean_calls::init::prelude::lean_add_macro_scope(quot_ctx, x, fresh.expect("set by the update"))
+    slean_init::core_data::init::prelude::add_macro_scope(
+        quot_ctx,
+        x,
+        fresh.expect("set by the update"),
+    )
 }
 
 /// `m!` interpolation: the parts composed left to right.

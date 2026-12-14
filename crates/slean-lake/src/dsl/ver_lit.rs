@@ -236,7 +236,7 @@ pub fn expand_ver_lit(
         ));
     }
     let v = super::quote::arg(&stx, 1);
-    let info = lean_calls::init::prelude::from_ref(&mctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&mctx.r#ref(), false);
     let atom = |s: &str| lean_types::init::prelude::Syntax::atom(info.clone(), LString::new(s));
     let s = lean_types::init::prelude::Syntax::node(
         info.clone(),

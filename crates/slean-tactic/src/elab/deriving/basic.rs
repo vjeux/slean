@@ -25,11 +25,11 @@ fn kind_opt_deriving() -> Name {
 }
 
 fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 fn matches_null(stx: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &lean_obj::Nat::small(n))
 }
 
 /// `DerivingClassView.ofSyntax`: `$[@[expose%$expTk?]]? $cls:term`.
@@ -149,7 +149,7 @@ fn with_ref<R>(
 ) -> R {
     use lean_types::lean::elab::command::ContextApi as _;
     let ctx = m.ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, ctx.r#ref());
     let ctx = ctx.with_ref(new_ref);
     m.with_ctx(&ctx, f)
 }
@@ -157,7 +157,8 @@ fn with_ref<R>(
 /// `Unhygienic.run `(Parser.Term.attrInstance| expose)`: no source info, `expose` scoped at
 /// `UnhygienicMain` and the first frontend macro scope.
 fn expose_attr_instance() -> TSyntax {
-    let info = lean_calls::init::prelude::from_ref(&Syntax::missing(), false);
+    let info =
+        slean_init::core_data::init::prelude::source_info_from_ref(&Syntax::missing(), false);
     let null = |args: Vec<Syntax>| {
         Syntax::node(
             info.clone(),
@@ -168,7 +169,7 @@ fn expose_attr_instance() -> TSyntax {
     let id = Syntax::ident(
         info.clone(),
         crate::quote::raw_substring("expose"),
-        lean_calls::init::prelude::lean_add_macro_scope(
+        slean_init::core_data::init::prelude::add_macro_scope(
             super::dotted(&["UnhygienicMain"]),
             super::dotted(&["expose"]),
             lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1230,7 +1231,7 @@ mod process {
         let has = |n: &Name| {
             slean_env::environment::contains(
                 env.clone(),
-                lean_calls::init::prelude::name_append_core(ns, n.clone()),
+                slean_init::core_data::init::prelude::name_append_core(ns, n.clone()),
                 true,
             )
         };
@@ -1239,8 +1240,10 @@ mod process {
         }
         let mut idx = 1u64;
         loop {
-            let n =
-                lean_calls::init::meta::defs::append_index_after(base.clone(), Nat::from_u64(idx));
+            let n = slean_init::core_data::init::meta::defs::name_append_index_after(
+                base.clone(),
+                Nat::from_u64(idx),
+            );
             if !has(&n) {
                 return n;
             }
@@ -1369,7 +1372,9 @@ mod process {
                                         pre_norm.r#type.clone(),
                                     )?;
                                     let inst_name =
-                                        lean_calls::init::prelude::name_append_core(&ns, base);
+                                        slean_init::core_data::init::prelude::name_append_core(
+                                            &ns, base,
+                                        );
                                     let mut inst_name = mk_unused_base_name(m, &ns, inst_name);
                                     if slean_core::private_name::is_private_name(&decl_name) {
                                         inst_name =
@@ -1654,7 +1659,7 @@ mod def_deriving {
     fn with_ref<T>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> T) -> T {
         use lean_types::lean::core_m::ContextApi as _;
         let core_ctx = m.inner().inner().ctx().clone();
-        let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+        let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
         let core_ctx = core_ctx.with_ref(new_ref);
         m.with_inner(
             |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
@@ -1677,7 +1682,9 @@ mod def_deriving {
         for decl in decls.iter() {
             with_ref(m, decl, |m| {
                 with_logging(m, |m| {
-                    let decl_expr: Expr = if lean_calls::init::prelude::is_ident(decl) {
+                    let decl_expr: Expr = if slean_init::core_data::init::prelude::syntax_is_ident(
+                        decl,
+                    ) {
                         let decl_name =
                             slean_meta::reserved_name_action::realize_global_const_no_overload(
                                 m.inner_mut().inner_mut(),

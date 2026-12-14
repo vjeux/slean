@@ -1074,7 +1074,7 @@ fn eval_bit_vec_cast(d: &mut SimpM<'_>, cfg: &Cfg, m: &Expr, a: &Expr) -> Res<SR
     let Some(m) = eval_nat(d, m)? else {
         return Ok(rfl());
     };
-    let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(
+    let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
         &m,
         a.to_fin().val(),
     ));
@@ -1195,7 +1195,10 @@ fn eval_bit_vec_of_fin(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<
     let Some(a) = get_fin_value(a) else {
         return Ok(rfl());
     };
-    let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(&n, a.val().val()));
+    let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
+        &n,
+        a.val().val(),
+    ));
     step_bv(d, cfg, &n, &v)
 }
 
@@ -1675,7 +1678,9 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
         return Ok(rfl());
     }
     if let Some(nv) = eval_nat(d, n)? {
-        let v = bvn(lean_calls::init::prelude::bit_vec_of_nat(&nv, &av));
+        let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
+            &nv, &av,
+        ));
         return step_bv(d, cfg, &nv, &v);
     }
     if bv_of_nat {

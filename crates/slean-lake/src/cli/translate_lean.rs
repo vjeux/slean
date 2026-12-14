@@ -117,7 +117,7 @@ pub fn quote_lean_option_value(v: LeanOptionValue) -> TSyntax {
         0 => str_lit(LString::cast_ref(c.field(0)).clone()),
         1 => mk_ident(name(if c.u8(0) != 0 { "true" } else { "false" })),
         _ => Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_num_lit(
+            slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
                 LString::new(&Nat::cast_ref(c.field(0)).to_string()),
                 none_info(),
             )
@@ -143,9 +143,9 @@ pub fn quote_lean_option(opt: LeanOption) -> TSyntax {
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.LeanVer.toLean v`: `v!"…"`.
 pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
     let s = crate::util::version::std_ver_to_string(v);
-    let quoted = lean_calls::init::data::repr::string_quote(s);
+    let quoted = slean_init::core_data::init::data::repr::string_quote(s);
     let lit = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_lit(name("interpolatedStrLitKind"), quoted, none_info())
+        slean_init::core_data::init::meta::defs::syntax_mk_lit(name("interpolatedStrLitKind"), quoted, none_info())
             .into_obj(),
     );
     let interp = quote::mk_node(&name("interpolatedStrKind"), vec![lit]);
@@ -170,7 +170,7 @@ pub fn get_escaped_name_parts_q(
             }
         }
         NameView::Str { pre: p, str: s } => {
-            match lean_calls::init::data::to_string::name::escape_part(s.clone(), false).get() {
+            match slean_init::core_data::init::data::to_string::name::escape_part(s.clone(), false).get() {
                 Some(s) => {
                     get_escaped_name_parts_q(lean_types::List::cons(s.clone(), acc), p.clone())
                 }
@@ -191,7 +191,7 @@ pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
             let parts: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", parts.join("."));
             lean_types::Option::some(ts(Syntax::from_obj(
-                lean_calls::init::meta::defs::mk_name_lit(LString::new(&lit), none_info())
+                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&lit), none_info())
                     .into_obj(),
             )))
         }

@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-config = { path = "../slean-config" }
+# Init and Std in Rust (spec 002 FR29): their ports called directly.
+slean-init = { path = "../slean-init" }
 slean-version = { path = "../slean-version" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }

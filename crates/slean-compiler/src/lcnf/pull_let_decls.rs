@@ -267,7 +267,7 @@ pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
     crate::closed!(
         lean_types::lean::compiler::lcnf::pass_manager::Pass,
         crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
-            lean_calls::init::prelude::mk_str1(LString::new("pullInstances")),
+            slean_init::core_data::init::prelude::name_mk_str1(LString::new("pullInstances")),
             lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
             lean_obj::Value::into_obj(paps::decl_pull_instances()),
             lean_obj::Nat::from_u64(0),

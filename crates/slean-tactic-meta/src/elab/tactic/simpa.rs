@@ -140,7 +140,8 @@ struct SimpaStx {
 fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
     if syntax::is_none(stx) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(stx.clone(), &Nat::small(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1))
+    {
         Some(Some(syntax::arg(stx, 0)))
     } else {
         None
@@ -168,7 +169,10 @@ fn match_simpa(stx: &Syntax) -> Option<SimpaStx> {
     let args_stx = syntax::arg(&rest, 3);
     let args = if syntax::is_none(&args_stx) {
         None
-    } else if lean_calls::init::prelude::matches_null(args_stx.clone(), &Nat::small(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        args_stx.clone(),
+        &Nat::small(1),
+    ) {
         let a = syntax::arg(&args_stx, 0);
         if !syntax::is_of_kind(&a, SIMP_ARGS.get()) {
             return None;
@@ -180,7 +184,10 @@ fn match_simpa(stx: &Syntax) -> Option<SimpaStx> {
     let using_stx = syntax::arg(&rest, 4);
     let (using_tk, using_arg) = if syntax::is_none(&using_stx) {
         (None, None)
-    } else if lean_calls::init::prelude::matches_null(using_stx.clone(), &Nat::small(2)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        using_stx.clone(),
+        &Nat::small(2),
+    ) {
         (
             Some(syntax::arg(&using_stx, 0)),
             Some(syntax::arg(&using_stx, 1)),
@@ -468,10 +475,10 @@ fn eval_simpa_body(
         let using_arg = s
             .using_arg
             .as_ref()
-            .map(|u| lean_calls::init::meta::defs::unset_trailing(u.clone()));
+            .map(|u| slean_init::core_data::init::meta::defs::syntax_unset_trailing(u.clone()));
         let simp_only = slean_tactic::elab::tactic::simp::exports::mk_simp_only(
             meta(t),
-            lean_calls::init::meta::defs::unset_trailing(simp_stx.clone()),
+            slean_init::core_data::init::meta::defs::syntax_unset_trailing(simp_stx.clone()),
             stats.used_theorems(),
         )?;
         let stx = mk_simpa_suggestion(t, s, use_reducible, &simp_only, using_arg)?;
@@ -509,7 +516,10 @@ fn mk_simpa_suggestion(
         let args_stx = syntax::arg(simp_only, 4);
         let args = if syntax::is_none(&args_stx) {
             None
-        } else if lean_calls::init::prelude::matches_null(args_stx.clone(), &Nat::small(3)) {
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
+            args_stx.clone(),
+            &Nat::small(3),
+        ) {
             Some(syntax::args(&syntax::arg(&args_stx, 1)))
         } else {
             return None;
@@ -625,7 +635,7 @@ fn simpa_discharged(
 ) -> TacticResult<Stats> {
     // When there is a `using` clause we add tactic info showing the simplified goal. The span is
     // `simpa ... using`.
-    let info_stx = lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+    let info_stx = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
         s.tk.clone(),
         s.using_tk.clone().unwrap_or_else(syntax::missing),
     ]));
@@ -880,7 +890,10 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
         let args_stx = syntax::arg(&rest, 3);
         let args = if syntax::is_none(&args_stx) {
             None
-        } else if lean_calls::init::prelude::matches_null(args_stx.clone(), &Nat::small(1)) {
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
+            args_stx.clone(),
+            &Nat::small(1),
+        ) {
             let a = syntax::arg(&args_stx, 0);
             if !syntax::is_of_kind(&a, SIMP_ARGS.get()) {
                 return None;

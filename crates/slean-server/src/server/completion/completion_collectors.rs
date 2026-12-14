@@ -57,11 +57,18 @@ pub fn match_decl_q(
     if !slean_data::data::name::is_prefix_of(ns, &decl_name) {
         return Ok(None);
     }
-    let decl_name = lean_calls::init::meta::defs::replace_prefix(decl_name, ns, &Name::anonymous());
+    let decl_name = slean_init::core_data::init::meta::defs::name_replace_prefix(
+        decl_name,
+        ns,
+        &Name::anonymous(),
+    );
     if dangling_dot {
         if slean_data::data::name::is_prefix_of(id, &decl_name) {
-            let decl_name =
-                lean_calls::init::meta::defs::replace_prefix(decl_name, id, &Name::anonymous());
+            let decl_name = slean_init::core_data::init::meta::defs::name_replace_prefix(
+                decl_name,
+                id,
+                &Name::anonymous(),
+            );
             if slean_data::data::name::is_atomic(&decl_name)
                 && !matches!(decl_name.view(), NameView::Anonymous)
             {
@@ -389,7 +396,7 @@ pub fn end_section_completion(
         Some(id) => slean_data::data::name::components(id.clone())
             .iter()
             .map(|c| {
-                lean_calls::init::data::to_string::name::to_string(c.clone(), true)
+                slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), true)
                     .as_str()
                     .to_string()
             })
@@ -548,7 +555,7 @@ fn completion_item(
 }
 
 fn name_string(n: &Name) -> LString {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
 }
 
 /// `addUnresolvedCompletionItem label id kind tags`.
@@ -908,12 +915,12 @@ pub fn id_completion_core(
     };
     use lean_types::lean::server::completion::completion_utils::HoverInfoView;
     let mut id = id.clone();
-    if lean_calls::init::prelude::has_macro_scopes(&id) {
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&id) {
         if matches!(
-            lean_calls::init::prelude::get_head_info(stx).view(),
+            slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
             lean_types::init::prelude::SourceInfoView::Original { .. }
         ) {
-            id = lean_calls::init::prelude::erase_macro_scopes(&id);
+            id = slean_init::core_data::init::prelude::name_erase_macro_scopes(&id);
         } else {
             return Ok(Except::ok(unit()));
         }
@@ -973,8 +980,11 @@ pub fn id_completion_core(
     tri!(check_cancelled(m));
     let match_alias = |ns: &Name, alias: &Name| -> bool {
         if slean_data::data::name::is_prefix_of(ns, alias) {
-            let alias =
-                lean_calls::init::meta::defs::replace_prefix(alias.clone(), ns, &Name::anonymous());
+            let alias = slean_init::core_data::init::meta::defs::name_replace_prefix(
+                alias.clone(),
+                ns,
+                &Name::anonymous(),
+            );
             match_atomic(&id, &alias, dangling_dot)
         } else {
             false
@@ -1241,7 +1251,9 @@ fn trailing_dot_completion<T>(
     use lean_types::lean::data::lsp::language_features::InsertReplaceEdit;
     use lean_types::lean::elab::info_tree::types::CommandContextInfoApi as _;
     let (partial_name, trailing_dot) =
-        match lean_calls::init::meta::defs::get_substring_q(stx, false, false).get() {
+        match slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false)
+            .get()
+        {
             None => (String::new(), false),
             Some(ss) => {
                 let s = ss.str().as_str();
@@ -1375,7 +1387,10 @@ pub fn option_completion(
             );
             let items = trailing_dot_completion(
                 &entries,
-                &lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
+                &slean_init::core_data::init::prelude::syntax_get_arg(
+                    stx,
+                    &lean_obj::Nat::small(1),
+                ),
                 caps,
                 ctx2,
                 |name, decl, text_edit| {

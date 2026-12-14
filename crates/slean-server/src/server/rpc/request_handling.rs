@@ -355,7 +355,7 @@ fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
     {
         Some(parts) => {
             let s: Vec<String> = parts.iter().map(|p| p.as_str().to_string()).collect();
-            let lit = lean_calls::init::meta::defs::mk_name_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
                 LString::new(&format!("`{}", s.join("."))),
                 SourceInfo::none(),
             );
@@ -424,8 +424,10 @@ pub fn register_rpc_procedure(
             MessageData::compose(err_msg, text(": already registered")),
         );
     }
-    let wrapped_name =
-        lean_calls::init::prelude::name_append(method.clone(), support::name(&["_rpc_wrapped"]));
+    let wrapped_name = slean_init::core_data::init::prelude::name_append(
+        method.clone(),
+        support::name(&["_rpc_wrapped"]),
+    );
     let proc_t = slean_data::vocab::expr::mk_const(
         support::name(&["Lean", "Server", "RpcProcedure"]),
         lean_types::List::nil(),

@@ -218,8 +218,8 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
                     return Err(ex);
                 }
                 let core_ctx = m.inner().ctx().clone();
-                let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
-                let tac = lean_calls::init::prelude::node1(
+                let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
+                let tac = slean_init::core_data::init::prelude::syntax_node1(
                     info.clone(),
                     KIND_TACTIC_TRIVIAL.get().clone(),
                     lean_types::init::prelude::Syntax::atom(

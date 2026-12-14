@@ -157,10 +157,11 @@ pub fn forall_telescope_compatible_aux(
                     ],
                 )?;
             }
-            let hygienic_inst = slean_data::vocab::expr::is_inst_implicit(
-                lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
-            ) && lean_calls::init::prelude::has_macro_scopes(&n1)
-                && lean_calls::init::prelude::has_macro_scopes(&n2);
+            let hygienic_inst =
+                slean_data::vocab::expr::is_inst_implicit(
+                    lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
+                ) && slean_init::core_data::init::prelude::name_has_macro_scopes(&n1)
+                    && slean_init::core_data::init::prelude::name_has_macro_scopes(&n2);
             if !(lean_calls::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
                 throw(
                     m,

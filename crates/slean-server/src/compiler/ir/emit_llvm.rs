@@ -94,7 +94,7 @@ fn decl_str(d: &Decl) -> String {
 }
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }

@@ -176,7 +176,7 @@ impl State {
                 let fvar_id = FVarId::mk(self.mk_fresh_id());
                 let fvar = Expr::fvar(fvar_id.clone());
                 let user_name = if *decl.user_name() == Name::anonymous() {
-                    lean_calls::init::meta::defs::append_index_after(
+                    slean_init::core_data::init::meta::defs::name_append_index_after(
                         N_X.get().clone(),
                         Nat::small(self.fvars.len()),
                     )

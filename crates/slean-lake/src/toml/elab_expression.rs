@@ -113,11 +113,11 @@ fn kind(s: &str) -> Name {
 }
 
 fn is_of_kind(x: &Syntax, k: &str) -> bool {
-    lean_calls::init::prelude::is_of_kind(x.clone(), &kind(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(x.clone(), &kind(k))
 }
 
 fn arg(x: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(x, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(x, &Nat::from_u64(i))
 }
 
 fn text(s: &str) -> MessageData {
@@ -159,7 +159,7 @@ fn simple_keys(k: &Syntax) -> Option<Vec<Syntax>> {
     if !is_of_kind(k, "key") {
         return None;
     }
-    let args = lean_calls::init::prelude::get_args(&arg(k, 0));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(k, 0));
     let ks: Vec<Syntax> = args.iter().step_by(2).cloned().collect();
     ks.iter().all(|k| is_of_kind(k, "simpleKey")).then_some(ks)
 }
@@ -314,7 +314,7 @@ fn elab_array_table(m: &mut CoreM<'_>, st: &mut ElabState, x: &Syntax) -> CoreRe
                 let s = format!(
                     "cannot redefine {} key `{}`",
                     key_ty_str(ty),
-                    lean_calls::init::data::to_string::name::to_string(k.clone(), true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(k.clone(), true).as_str()
                 );
                 throw_at(m, &tail_key, msg::of_str(&s))
             }
@@ -519,7 +519,7 @@ pub fn elab_toml(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
     if !(is_of_kind(&x, "toml") && is_of_kind(&arg(&x, 0), "header")) {
         return throw_at(m, &x, text("ill-formed TOML syntax"));
     }
-    let xs = lean_calls::init::prelude::get_args(&arg(&x, 1));
+    let xs = slean_init::core_data::init::prelude::syntax_get_args(&arg(&x, 1));
     let st = RefCell::new(ElabState::new());
     let recovering = Cell::new(false);
     for x in xs.iter().step_by(2) {

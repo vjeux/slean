@@ -408,7 +408,8 @@ static N_SIMP_DISCHARGER: LeanStatic<Name> = LeanStatic::new();
 pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticResult<(Obj, Obj)> {
     use slean_core::rt::core_m::CoreOps as _;
     // `(tactic| try ($tacticCode:tacticSeq))`
-    let i = lean_calls::init::prelude::from_ref(&meta(t).inner().ref_(), false);
+    let i =
+        slean_init::core_data::init::prelude::source_info_from_ref(&meta(t).inner().ref_(), false);
     let node =
         |k: &Name, args: Vec<Syntax>| Syntax::node(i.clone(), k.clone(), LArray::from_vec(args));
     let atom = |s: &str| Syntax::atom(i.clone(), lean_obj::LString::new(s));
@@ -731,8 +732,9 @@ fn resolve_simp_id_theorem_q(
                 }
                 return Ok(ResolveSimpIdResult::expr(e.clone()));
             }
-            let name =
-                lean_calls::init::prelude::erase_macro_scopes(&syntax::get_id(simp_arg_term));
+            let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &syntax::get_id(simp_arg_term),
+            );
             if slean_simp::simproc::exports::is_builtin_simproc(m.inner_mut().inner_mut(), &name)? {
                 Ok(ResolveSimpIdResult::simproc(name))
             } else {
@@ -748,7 +750,9 @@ fn resolve_simp_id_theorem_q(
             }
             Err(_) => resolve_ext(
                 m,
-                lean_calls::init::prelude::erase_macro_scopes(&syntax::get_id(simp_arg_term)),
+                slean_init::core_data::init::prelude::name_erase_macro_scopes(&syntax::get_id(
+                    simp_arg_term,
+                )),
             ),
             ok => ok,
         };
@@ -997,7 +1001,7 @@ fn elab_simp_arg(
                     }
                     return Ok(ElabSimpArgResult::erase(Origin::decl(decl_name, true, false)));
                 }
-                let name = lean_calls::init::prelude::erase_macro_scopes(&syntax::get_id(&id));
+                let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(&syntax::get_id(&id));
                 if slean_simp::simproc::exports::is_builtin_simproc(meta(t).inner_mut(), &name)? {
                     return Ok(ElabSimpArgResult::erase_simproc(name));
                 }
@@ -1153,7 +1157,8 @@ fn elab_simp_args_body(
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
     let mut star_arg = false; // only after `*` can local declarations be erased
     let mut args: Vec<(Syntax, ElabSimpArgResult)> = Vec::new();
-    let sep_args = lean_calls::init::meta::defs::get_sep_args(&syntax::arg(stx, 1));
+    let sep_args =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&syntax::arg(stx, 1));
     let index_config = ctx.index_config().clone();
     for arg_stx in sep_args.iter() {
         let arg = elab_simp_arg(t, &index_config, erase_local || star_arg, kind, arg_stx)?;
@@ -1267,7 +1272,8 @@ fn elab_simp_args_to_zeta_delta_set(
     // `Term.withoutCheckDeprecated`: deprecated constants are not reported in this first pass.
     crate::elab::tactic::basic::without_check_deprecated_tactic(t, |t| {
         let mut s = empty;
-        let sep_args = lean_calls::init::meta::defs::get_sep_args(&syntax::arg(stx, 1));
+        let sep_args =
+            slean_init::core_data::init::meta::defs::syntax_get_sep_args(&syntax::arg(stx, 1));
         for arg in sep_args.iter() {
             if syntax::kind(arg) == *K_SIMP_LEMMA.get()
                 && syntax::is_none(&syntax::arg(arg, 0))
@@ -1483,13 +1489,12 @@ pub fn mk_simp_only(
     let mut stx = stx.clone();
     let none = lean_types::init::prelude::SourceInfo::none();
     if syntax::is_none(&syntax::arg(&stx, 3)) {
-        stx = lean_calls::init::syntax::set_arg(
+        stx = slean_init::core_data::init::syntax::syntax_set_arg(
             stx,
             &lean_obj::Nat::small(3),
-            lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![Syntax::atom(
-                none.clone(),
-                lean_obj::LString::new("only"),
-            )])),
+            slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+                Syntax::atom(none.clone(), lean_obj::LString::new("only")),
+            ])),
         );
     }
     let mut args: Vec<Syntax> = Vec::new();
@@ -1536,9 +1541,9 @@ pub fn mk_simp_only(
                     }
                     locals_or_star = locals_or_star.and_then(|mut locals| {
                         let user_name = slean_data::vocab::local_context::user_name(ldecl);
-                        let ok = !lean_calls::init::meta::defs::is_inaccessible_user_name(
+                        let ok = !slean_init::core_data::init::meta::defs::name_is_inaccessible_user_name(
                             user_name.clone(),
-                        ) && !lean_calls::init::prelude::has_macro_scopes(&user_name)
+                        ) && !slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name)
                             && slean_data::vocab::local_context::find_from_user_name_q(
                                 &lctx, &user_name,
                             )
@@ -1594,7 +1599,7 @@ pub fn mk_simp_only(
 /// `SourceInfo.fromRef ref` of the current ref, as a quotation takes it.
 fn quote_info(m: &MetaM<'_>) -> lean_types::init::prelude::SourceInfo {
     use slean_core::rt::core_m::CoreOps as _;
-    lean_calls::init::prelude::from_ref(&m.inner().ref_(), false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&m.inner().ref_(), false)
 }
 
 /// A null node with the given info.
@@ -1806,7 +1811,7 @@ fn with_loop_checking_go(
 fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }

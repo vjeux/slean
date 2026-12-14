@@ -189,7 +189,7 @@ pub fn symm_saturate(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MVarId> {
                             } => user_name.clone(),
                             _ => unreachable!(),
                         };
-                        let name = lean_calls::init::meta::defs::append_after(
+                        let name = slean_init::core_data::init::meta::defs::name_append_after(
                             user_name,
                             lean_obj::LString::new("_symm"),
                         );

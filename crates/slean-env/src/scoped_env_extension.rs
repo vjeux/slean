@@ -814,7 +814,7 @@ pub fn rseu_stats_lam(s: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::scoped_env_extension::StateStackApi;
     let n = Nat::from_u64(Stack::cast_ref(s).new_entries().iter().count() as u64);
-    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RSEU_STATS_PREFIX.get().clone()), text).into_obj()
 }
 

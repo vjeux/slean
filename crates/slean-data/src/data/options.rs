@@ -246,7 +246,7 @@ fn io_user_error(msg: String) -> IoError {
     IoError::user_error(LString::new(&msg))
 }
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -383,10 +383,9 @@ pub fn inst_to_format_name() -> lean_obj::Obj {
 /// escaped where needed, as text.
 pub fn inst_to_format_name_lam_0(n: Obj) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        Name::from_obj(n),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(n), true),
+    )
 }
 
 /// `Options.empty` and `Options.instEmptyCollection`: one closed term, no options, no trace.

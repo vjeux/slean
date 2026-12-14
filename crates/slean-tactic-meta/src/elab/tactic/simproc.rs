@@ -206,7 +206,10 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
             let core = t.inner_mut().inner_mut();
             let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
                 core,
-                lean_calls::init::prelude::name_append(decl_name, N_DECLARE.get().clone()),
+                slean_init::core_data::init::prelude::name_append(
+                    decl_name,
+                    N_DECLARE.get().clone(),
+                ),
             )?;
             slean_compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
                 .map(drop)

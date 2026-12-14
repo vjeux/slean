@@ -309,11 +309,11 @@ fn find_suffix_match(base: &Name, seg: &Name, allow_offset: bool) -> Option<Name
     selection = "70:40-70:53"
 )]
 pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), NAMESPACE.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), NAMESPACE.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let n = arg(&stx, 1);
-    add_namespace(m, lean_calls::init::prelude::get_id(&n))
+    add_namespace(m, slean_init::core_data::init::prelude::syntax_get_id(&n))
 }
 
 /// `elabUniverse`: `universe u v ...`.
@@ -325,7 +325,7 @@ pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     selection = "122:39-122:51"
 )]
 pub fn elab_universe(m: &mut CommandM<'_>, n: &Syntax) -> CommandResult<()> {
-    for id in lean_calls::init::prelude::get_args(&arg(n, 1)).iter() {
+    for id in slean_init::core_data::init::prelude::syntax_get_args(&arg(n, 1)).iter() {
         crate::command::add_univ_level(m, id)?;
     }
     Ok(())
@@ -346,30 +346,31 @@ static COMMAND_END: LeanLazy<Name> =
 pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     let n = |i: u64| Nat::from_u64(i);
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), COMMAND_END.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), COMMAND_END.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let a1 = get_arg(&stx, &n(1));
-    let (header_q, dangling_dot, end_size) = if lean_calls::init::meta::defs::is_none(&a1) {
-        (None, false, n(1))
-    } else {
-        if !lean_calls::init::prelude::matches_null(a1.clone(), &n(2)) {
-            return Err(crate::exception::unsupported_syntax_exception());
-        }
-        let ident = get_arg(&a1, &n(0));
-        let t = get_arg(&a1, &n(1));
-        let has_dot = if lean_calls::init::meta::defs::is_none(&t) {
-            false
+    let (header_q, dangling_dot, end_size) =
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&a1) {
+            (None, false, n(1))
         } else {
-            if !lean_calls::init::prelude::matches_null(t, &n(2)) {
+            if !slean_init::core_data::init::prelude::syntax_matches_null(a1.clone(), &n(2)) {
                 return Err(crate::exception::unsupported_syntax_exception());
             }
-            true
+            let ident = get_arg(&a1, &n(0));
+            let t = get_arg(&a1, &n(1));
+            let has_dot = if slean_init::core_data::init::meta::defs::syntax_is_none(&t) {
+                false
+            } else {
+                if !slean_init::core_data::init::prelude::syntax_matches_null(t, &n(2)) {
+                    return Err(crate::exception::unsupported_syntax_exception());
+                }
+                true
+            };
+            let header = slean_init::core_data::init::prelude::syntax_get_id(&ident);
+            let size = slean_data::data::name::get_num_parts(&header);
+            (Some(header), has_dot, size)
         };
-        let header = lean_calls::init::prelude::get_id(&ident);
-        let size = slean_data::data::name::get_num_parts(&header);
-        (Some(header), has_dot, size)
-    };
     let scopes = crate::command::get_scopes(m)?;
     let num_scopes = scopes.iter().count();
     if num_scopes == 1 {
@@ -450,7 +451,7 @@ pub(crate) fn with_ref_cmd<R>(
 ) -> R {
     use lean_types::lean::elab::command::ContextApi as _;
     let ctx = m.ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, ctx.r#ref());
     let ctx = ctx.with_ref(new_ref);
     m.with_ctx(&ctx, f)
 }
@@ -465,7 +466,7 @@ pub(crate) fn with_ref_cmd<R>(
     selection = "144:35-144:43"
 )]
 pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), COMMAND_OPEN.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), COMMAND_OPEN.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let decl = get_arg(&stx, &Nat::from_u64(1));
@@ -489,7 +490,9 @@ pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> 
         get_arg(stx, &Nat::from_u64(3)),
     );
     let (options, decl) = crate::set_option::elab_set_option(m, &a1, &a3)?;
-    let id = lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&a1));
+    let id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(&a1),
+    );
     with_ref_cmd(m, &a1, move |m| {
         crate::set_option::check_deprecated_option(m, &id, &decl)
     })?;
@@ -562,7 +565,8 @@ pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
     lean_src = "Lean/Elab/BuiltinCommand.lean:120"
 )]
 pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
-    let depth = lean_calls::init::meta::defs::to_nat(&get_arg(stx, &Nat::from_u64(1)));
+    let depth =
+        slean_init::core_data::init::meta::defs::syntax_to_nat(&get_arg(stx, &Nat::from_u64(1)));
     crate::log::set_delimits_local(m, &depth);
     Ok(())
 }
@@ -599,7 +603,7 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
 /// (recorded as the choice node's resolution).
 pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> CommandResult<()> {
     use lean_types::lean::exception::ExceptionView;
-    if !(i < lean_calls::init::prelude::get_num_args(&choice_stx)) {
+    if !(i < slean_init::core_data::init::prelude::syntax_get_num_args(&choice_stx)) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let r = (|| -> CommandResult<()> {
@@ -662,11 +666,11 @@ pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
 pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
     let raw = |t: &TSyntax| Syntax::from_obj(lean_obj::Value::as_obj(t).clone());
     let id = raw(id);
-    lean_calls::init::prelude::is_ident(&id)
+    slean_init::core_data::init::prelude::syntax_is_ident(&id)
         && ids.iter().any(|i| {
             lean_containers::name::quick_cmp(
-                &lean_calls::init::prelude::get_id(&raw(i)),
-                &lean_calls::init::prelude::get_id(&id),
+                &slean_init::core_data::init::prelude::syntax_get_id(&raw(i)),
+                &slean_init::core_data::init::prelude::syntax_get_id(&id),
             ) == std::cmp::Ordering::Equal
         })
 }
@@ -699,13 +703,14 @@ pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> 
 )]
 pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name_of(&["Lean", "Parser", "Command", "include"]),
     ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let ids = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(1)));
+    let ids =
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(&stx, &Nat::from_u64(1)));
     let sc = get_scope(m)?;
     let mut vars: Vec<Name> = Vec::new();
     for d in sc.var_decls().iter() {
@@ -720,7 +725,7 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal;
     let mut uids: Vec<Name> = Vec::new();
     for id in ids.iter() {
-        let n = lean_calls::init::prelude::get_id(id);
+        let n = slean_init::core_data::init::prelude::syntax_get_id(id);
         match vars.iter().position(|v| eq(v, &n)) {
             Some(idx) => uids.push(
                 sc.var_u_ids()
@@ -767,7 +772,7 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     lean_src = "Lean/Elab/BuiltinCommand.lean:726"
 )]
 pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name_of(&["Lean", "Parser", "Command", "withExporting"]),
     ) {
@@ -796,14 +801,15 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
 pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use crate::info_tree::main::InfoTreeM;
     use lean_types::lean::elab::info_tree::types::InfoStateApi;
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name_of(&["Lean", "Parser", "Command", "export"]),
     ) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let ns = get_arg(&stx, &Nat::from_u64(1));
-    let ids = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(3)));
+    let ids =
+        slean_init::core_data::init::prelude::syntax_get_args(&get_arg(&stx, &Nat::from_u64(3)));
     let nss = crate::log::resolve_namespace(m, &ns)?;
     let curr = get_scope(m)?.curr_namespace().clone();
     let self_export = {
@@ -819,13 +825,13 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     }
     let mut aliases: Vec<(Name, Name)> = Vec::new();
     for id_stx in ids.iter() {
-        let id = lean_calls::init::prelude::get_id(id_stx);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(id_stx);
         let decl_name = crate::open::resolve_name_using_namespaces(m, &nss, id_stx)?;
         if m.get_info_state().enabled() {
             crate::log::add_const_info(m, &id_stx, &decl_name, LOption::none())?;
         }
         aliases.push((
-            lean_calls::init::prelude::name_append(curr.clone(), id),
+            slean_init::core_data::init::prelude::name_append(curr.clone(), id),
             decl_name,
         ));
     }
@@ -923,7 +929,7 @@ pub fn elab_check_core(
     ignore_stuck_tc: bool,
     stx: Syntax,
 ) -> CommandResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name_of(&["Lean", "Parser", "Command", "check"]),
     ) {
@@ -938,7 +944,7 @@ pub fn elab_check_core(
             (|| -> CommandResult<()> {
                 use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
                 use lean_types::lean::message::{MessageData, MessageDataApi};
-                if lean_calls::init::prelude::is_ident(&term) {
+                if slean_init::core_data::init::prelude::syntax_is_ident(&term) {
                     let r = (|| -> CommandResult<bool> {
                         let cs = crate::info_tree::main::realize_global_const_with_infos(
                             m.inner_mut().inner_mut(),
@@ -948,7 +954,7 @@ pub fn elab_check_core(
                         if let Some(c) = cs.iter().next().cloned() {
                             let info = CompletionInfo::id(
                                 term.clone(),
-                                lean_calls::init::prelude::get_id(&term),
+                                slean_init::core_data::init::prelude::syntax_get_id(&term),
                                 false,
                                 slean_data::lean_globals::lean::local_context::EMPTY
                                     .get()
@@ -1231,10 +1237,10 @@ fn quot_main_module(m: &mut CommandM<'_>) -> Name {
 /// a null node of `n` arguments, else unsupported syntax.
 fn opt_part(stx: &Syntax, i: u64, n: u64, j: u64) -> core::result::Result<Option<Syntax>, ()> {
     let a = arg(stx, i);
-    if lean_calls::init::meta::defs::is_none(&a) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
         return Ok(None);
     }
-    if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(n)) {
+    if slean_init::core_data::init::prelude::syntax_matches_null(a.clone(), &Nat::from_u64(n)) {
         return Ok(Some(arg(&a, j)));
     }
     Err(())
@@ -1256,11 +1262,11 @@ fn throw_unsupported<T>() -> CommandResult<T> {
 )]
 pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxApi as _;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), SECTION.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), SECTION.get()) {
         return throw_unsupported();
     }
     let hdr = arg(&stx, 0);
-    if !lean_calls::init::prelude::is_of_kind(hdr.clone(), SECTION_HEADER.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(hdr.clone(), SECTION_HEADER.get()) {
         return throw_unsupported();
     }
     let Ok(exp_tk) = opt_part(&hdr, 0, 3, 1) else {
@@ -1275,31 +1281,43 @@ pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let Ok(meta_tk) = opt_part(&hdr, 3, 1, 0) else {
         return throw_unsupported();
     };
-    let header_q = lean_calls::init::prelude::get_optional_q(&arg(&stx, 2));
+    let header_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&stx, 2));
     let attrs: List<TSyntax> = if exp_tk.is_some() {
         // `(Parser.Term.attrInstance| expose)`
         let r = crate::command::get_ref(m)?;
-        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
         let scope = crate::command::get_curr_macro_scope(m)?;
         let main_module = quot_main_module(m);
         let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
-        let kind =
-            lean_calls::init::prelude::node1(info.clone(), ATTR_KIND.get().clone(), empty.clone());
-        let raw = lean_calls::init::prelude::to_raw_substring(LString::new("expose"));
+        let kind = slean_init::core_data::init::prelude::syntax_node1(
+            info.clone(),
+            ATTR_KIND.get().clone(),
+            empty.clone(),
+        );
+        let raw =
+            slean_init::core_data::init::prelude::string_to_raw_substring(LString::new("expose"));
         let id = Syntax::ident(
             info.clone(),
             raw,
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::add_macro_scope(
                 main_module,
                 EXPOSE.get().clone(),
                 scope,
             ),
             List::nil(),
         );
-        let simple =
-            lean_calls::init::prelude::node2(info.clone(), ATTR_SIMPLE.get().clone(), id, empty);
-        let inst =
-            lean_calls::init::prelude::node2(info, ATTR_INSTANCE.get().clone(), kind, simple);
+        let simple = slean_init::core_data::init::prelude::syntax_node2(
+            info.clone(),
+            ATTR_SIMPLE.get().clone(),
+            id,
+            empty,
+        );
+        let inst = slean_init::core_data::init::prelude::syntax_node2(
+            info,
+            ATTR_INSTANCE.get().clone(),
+            kind,
+            simple,
+        );
         List::cons(TSyntax::from_obj(inst.into_obj()), List::nil())
     } else {
         List::nil()
@@ -1307,7 +1325,7 @@ pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     match header_q.get() {
         Some(header) => add_scopes(
             m,
-            lean_calls::init::prelude::get_id(header),
+            slean_init::core_data::init::prelude::syntax_get_id(header),
             false,
             nc_tk.is_some(),
             public_tk.is_some(),
@@ -1349,11 +1367,11 @@ fn compose(
 fn end_quote(m: &mut CommandM<'_>, name: Option<&Name>) -> CommandResult<Syntax> {
     use lean_types::init::prelude::SyntaxApi as _;
     let r = crate::command::get_ref(m)?;
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
     let atom = Syntax::atom(info.clone(), LString::new("end"));
     let opt = match name {
-        Some(n) => lean_calls::init::prelude::node2(
+        Some(n) => slean_init::core_data::init::prelude::syntax_node2(
             info.clone(),
             NULL.get().clone(),
             Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj()),
@@ -1361,7 +1379,7 @@ fn end_quote(m: &mut CommandM<'_>, name: Option<&Name>) -> CommandResult<Syntax>
         ),
         None => empty,
     };
-    Ok(lean_calls::init::prelude::node2(
+    Ok(slean_init::core_data::init::prelude::syntax_node2(
         info,
         END.get().clone(),
         atom,
@@ -1454,11 +1472,11 @@ pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()>
 /// `(end $(mkIdent name))` / `(end)` at reference `r`.
 fn end_quote_at(r: &Syntax, name: Option<&Name>) -> Syntax {
     use lean_types::init::prelude::SyntaxApi as _;
-    let info = lean_calls::init::prelude::from_ref(r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(r, false);
     let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
     let atom = Syntax::atom(info.clone(), LString::new("end"));
     let opt = match name {
-        Some(n) => lean_calls::init::prelude::node2(
+        Some(n) => slean_init::core_data::init::prelude::syntax_node2(
             info.clone(),
             NULL.get().clone(),
             Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj()),
@@ -1466,7 +1484,7 @@ fn end_quote_at(r: &Syntax, name: Option<&Name>) -> Syntax {
         ),
         None => empty,
     };
-    lean_calls::init::prelude::node2(info, END.get().clone(), atom, opt)
+    slean_init::core_data::init::prelude::syntax_node2(info, END.get().clone(), atom, opt)
 }
 
 /// `MessageData.hint msg suggestions (codeActionPrefix? := some prefix)` in `CoreM`.
@@ -1672,9 +1690,9 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
     lean_src = "Lean/Elab/BuiltinCommand.lean:291"
 )]
 pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
-    let xs = lean_calls::init::prelude::get_args(&arg(stx, 1));
+    let xs = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     for x in xs.iter() {
-        if lean_calls::init::prelude::get_kind(x.clone()) != *IDENT_KIND.get() {
+        if slean_init::core_data::init::prelude::syntax_get_kind(x.clone()) != *IDENT_KIND.get() {
             continue;
         }
         let xi = lean_obj::Shared::new(x.clone());
@@ -1835,11 +1853,11 @@ static DOC_COMMENT: LeanLazy<Name> =
     selection = "475:56-475:70"
 )]
 pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), ADD_DOC_STRING.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), ADD_DOC_STRING.get()) {
         return throw_unsupported();
     }
     let doc = arg(&stx, 0);
-    if !lean_calls::init::prelude::is_of_kind(doc.clone(), DOC_COMMENT.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(doc.clone(), DOC_COMMENT.get()) {
         return throw_unsupported();
     }
     let id = arg(&stx, 2);
@@ -1870,7 +1888,7 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
         lean_calls::lean::doc_string::add::add_doc_string(
             m,
             decl_name.get().clone(),
-            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new()),
+            slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new()),
             doc.get().clone(),
         )
     })?;
@@ -1983,7 +2001,7 @@ fn names_to_string(names: &[Name]) -> String {
     let parts: Vec<String> = names
         .iter()
         .map(|n| {
-            lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
                 .as_str()
                 .to_string()
         })
@@ -2010,7 +2028,8 @@ fn deprecated_module_line(
         .collect();
     format!(
         "'{}' deprecates to\n{}\nwith {}\n",
-        lean_calls::init::data::to_string::name::to_string(mod_name.clone(), true).as_str(),
+        slean_init::core_data::init::data::to_string::name::name_to_string(mod_name.clone(), true)
+            .as_str(),
         names_to_string(&replacements),
         msg
     )
@@ -2103,7 +2122,10 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         DeprecatedModuleEntry, DeprecatedModuleEntryApi as _,
     };
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), DEPRECATED_MODULE.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        DEPRECATED_MODULE.get(),
+    ) {
         return throw_unsupported();
     }
     let Ok(msg_q) = opt_part(&stx, 1, 1, 0) else {
@@ -2112,8 +2134,11 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     let Ok(since_stx_q) = opt_part(&stx, 2, 5, 3) else {
         return throw_unsupported();
     };
-    let get_string =
-        |s: Syntax| lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(s.into_obj()));
+    let get_string = |s: Syntax| {
+        slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(
+            s.into_obj(),
+        ))
+    };
     let message_q = LOption::from_option(msg_q.map(get_string));
     let since_q = LOption::from_option(since_stx_q.map(get_string));
     let env = m.with_state(|s| s.env().clone());
@@ -2172,14 +2197,14 @@ static CHECK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Com
 pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::Value as _;
     use lean_types::init::prelude::SyntaxApi as _;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), CHECK_FAILURE.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), CHECK_FAILURE.get()) {
         return throw_unsupported();
     }
     let term = arg(&stx, 1);
     // `(#check $term)`
     let r = crate::command::get_ref(m)?;
-    let info = lean_calls::init::prelude::from_ref(&r, false);
-    let check_stx = lean_calls::init::prelude::node2(
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
+    let check_stx = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         CHECK.get().clone(),
         Syntax::atom(info, LString::new("#check")),
@@ -2226,7 +2251,7 @@ pub fn expand_in_cmd(
         lean_types::init::prelude::State,
         Syntax,
     >;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), IN_CMD.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), IN_CMD.get()) {
         return R::error(
             lean_types::init::prelude::Exception::unsupported_syntax(),
             st,
@@ -2235,8 +2260,8 @@ pub fn expand_in_cmd(
     let cmd1 = arg(&stx, 0);
     let tk = arg(&stx, 1);
     let cmd2 = arg(&stx, 2);
-    let r = lean_calls::init::prelude::replace_ref(&tk, ctx.r#ref());
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let r = slean_init::core_data::init::prelude::replace_ref(&tk, ctx.r#ref());
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let node = |k: &Name, args: Vec<Syntax>| {
         Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
     };
@@ -2271,8 +2296,12 @@ pub fn typeless_binder_q(
     use lean_types::lean::expr::BinderInfo;
     let stx = &stx;
     let k = |parts: &[&str]| name_of(parts);
-    let is = |s: &Syntax, n: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), n);
-    let null0 = |s: &Syntax| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(0));
+    let is = |s: &Syntax, n: &Name| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), n)
+    };
+    let null0 = |s: &Syntax| {
+        slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::from_u64(0))
+    };
     let some = |ids: lean_obj::LArray<Syntax>, bi: BinderInfo| {
         use lean_types::BoxedApi as _;
         let ids: lean_obj::LArray<TSyntax> = lean_obj::LArray::from_vec(
@@ -2285,7 +2314,7 @@ pub fn typeless_binder_q(
     if is(stx, &k(&["Lean", "Parser", "Term", "explicitBinder"])) {
         if null0(&arg(stx, 2)) && null0(&arg(stx, 3)) {
             return some(
-                lean_calls::init::prelude::get_args(&arg(stx, 1)),
+                slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1)),
                 BinderInfo::Default,
             );
         }
@@ -2294,7 +2323,7 @@ pub fn typeless_binder_q(
     if is(stx, &k(&["Lean", "Parser", "Term", "implicitBinder"])) {
         if null0(&arg(stx, 2)) {
             return some(
-                lean_calls::init::prelude::get_args(&arg(stx, 1)),
+                slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1)),
                 BinderInfo::Implicit,
             );
         }
@@ -2303,7 +2332,7 @@ pub fn typeless_binder_q(
     if is(stx, &k(&["Lean", "Parser", "Term", "strictImplicitBinder"])) {
         if null0(&arg(stx, 2)) {
             return some(
-                lean_calls::init::prelude::get_args(&arg(stx, 1)),
+                slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1)),
                 BinderInfo::StrictImplicit,
             );
         }
@@ -2385,7 +2414,7 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
     use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
     use lean_types::monad::TermFamily;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), VARIABLE.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), VARIABLE.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     if opt_part(&stx, 0, 1, 0).is_err() {
@@ -2393,7 +2422,7 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     }
     let tk = arg(&stx, 1);
     let mut binders: Vec<TSyntax> = Vec::new();
-    for b in lean_calls::init::prelude::get_args(&arg(&stx, 2)).iter() {
+    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 2)).iter() {
         let r = replace_binder_annotation(m, TSyntax::mk(b.clone()))?;
         binders.extend(r.iter().cloned());
     }
@@ -2409,7 +2438,8 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                 let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(
                     args.into_iter().next().expect("the binders' variables"),
                 );
-                let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(tk.get(), true);
+                let pos =
+                    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(tk.get(), true);
                 crate::term::term_elab_m::add_auto_bound_implicits(t, &xs, pos)
                     .map(|_| Obj::boxed(0))
                     .map_err(|e| e.into_obj())
@@ -2434,7 +2464,7 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let next = fresh.add(&lean_obj::Nat::from_u64(1));
             m.state().update(|s| s.with_next_macro_scope(next));
             let main = quot_main_module(m);
-            uids.push(lean_calls::init::prelude::lean_add_macro_scope(
+            uids.push(slean_init::core_data::init::prelude::add_macro_scope(
                 main,
                 id.clone(),
                 fresh,
@@ -2474,14 +2504,14 @@ static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
 
 /// `containsId ids id`: some of `ids` is the identifier `id`.
 fn contains_id_r(ids: &[Syntax], id: &Syntax) -> bool {
-    lean_calls::init::prelude::is_ident(id) && ids.iter().any(|x| same_id(x, id))
+    slean_init::core_data::init::prelude::syntax_is_ident(id) && ids.iter().any(|x| same_id(x, id))
 }
 
 /// `a.getId == b.getId`.
 fn same_id(a: &Syntax, b: &Syntax) -> bool {
     lean_containers::name::quick_cmp(
-        &lean_calls::init::prelude::get_id(a),
-        &lean_calls::init::prelude::get_id(b),
+        &slean_init::core_data::init::prelude::syntax_get_id(a),
+        &slean_init::core_data::init::prelude::syntax_get_id(b),
     ) == std::cmp::Ordering::Equal
 }
 
@@ -2551,9 +2581,9 @@ fn binder_parts(
     Option<Syntax>,
 )> {
     use lean_types::lean::expr::BinderInfo;
-    let is = |k: &Name| lean_calls::init::prelude::is_of_kind(stx.clone(), k);
+    let is = |k: &Name| slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k);
     let args_of = |s: &Syntax| -> Vec<Syntax> {
-        lean_calls::init::prelude::get_args(s)
+        slean_init::core_data::init::prelude::syntax_get_args(s)
             .iter()
             .cloned()
             .collect()
@@ -2561,9 +2591,12 @@ fn binder_parts(
     // `$[: $ty?]?` at `stx[i]`: absent, or `stx[i][1]` of a null node of two.
     let opt_ty = |i: u64| -> Option<Option<Syntax>> {
         let a = arg(stx, i);
-        if lean_calls::init::meta::defs::is_none(&a) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
             Some(None)
-        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(2)) {
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
+            a.clone(),
+            &Nat::from_u64(2),
+        ) {
             Some(Some(arg(&a, 1)))
         } else {
             None
@@ -2573,9 +2606,12 @@ fn binder_parts(
         let ids = args_of(&arg(stx, 1));
         let ty = opt_ty(2)?;
         let a = arg(stx, 3);
-        let annot = if lean_calls::init::meta::defs::is_none(&a) {
+        let annot = if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
             None
-        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(1)) {
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
+            a.clone(),
+            &Nat::from_u64(1),
+        ) {
             Some(arg(&a, 0))
         } else {
             return None;
@@ -2597,7 +2633,8 @@ fn binder_parts(
         ))
     } else if is(INST_BINDER.get()) {
         let a = arg(stx, 1);
-        if !lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(2)) {
+        if !slean_init::core_data::init::prelude::syntax_matches_null(a.clone(), &Nat::from_u64(2))
+        {
             return None;
         }
         Some((
@@ -2666,7 +2703,7 @@ pub fn replace_binder_annotation(
             var_decls_new.push(var_decl.clone());
         } else {
             let r = crate::command::get_ref(m)?;
-            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
             let mk = |m: &mut CommandM<'_>,
                       id: &Syntax,
                       bi: BinderInfo|
@@ -2686,9 +2723,9 @@ pub fn replace_binder_annotation(
                 Ok(TSyntax::mk(mk_binder_syntax(&info, id, ty_q.as_ref(), bi)))
             };
             for id in ids.iter().rev() {
-                let idx = binder_ids
-                    .iter()
-                    .position(|b| lean_calls::init::prelude::is_ident(b) && same_id(b, id));
+                let idx = binder_ids.iter().position(|b| {
+                    slean_init::core_data::init::prelude::syntax_is_ident(b) && same_id(b, id)
+                });
                 if let Some(idx) = idx {
                     binder_ids.remove(idx);
                     modified_var_decls = true;
@@ -2740,7 +2777,7 @@ pub fn replace_binder_annotation(
             return Err(crate::exception::unsupported_syntax_exception());
         }
         let r = crate::command::get_ref(m)?;
-        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
         Ok(LArray::from_vec(
             binder_ids
                 .iter()
@@ -2822,10 +2859,10 @@ pub fn elab_omit(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
     use lean_types::lean::elab::command::scope::Scope;
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), OMIT.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), OMIT.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let omits: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&stx, 1))
+    let omits: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 1))
         .iter()
         .cloned()
         .collect();
@@ -2875,15 +2912,26 @@ fn omitted_vars(
     // Resolve each omit to a variable user name or a type pattern.
     let mut elaborated: Vec<OmitTarget> = Vec::with_capacity(omits.len());
     for o in omits {
-        if lean_calls::init::prelude::is_of_kind(o.clone(), IDENT_KIND.get()) {
-            elaborated.push(OmitTarget::Name(lean_calls::init::prelude::get_id(o)));
-        } else if lean_calls::init::prelude::is_of_kind(o.clone(), INST_BINDER.get()) {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(o.clone(), IDENT_KIND.get()) {
+            elaborated.push(OmitTarget::Name(
+                slean_init::core_data::init::prelude::syntax_get_id(o),
+            ));
+        } else if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            o.clone(),
+            INST_BINDER.get(),
+        ) {
             let a = arg(o, 1);
-            if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(2)) {
-                elaborated.push(OmitTarget::Name(lean_calls::init::prelude::get_id(&arg(
-                    &a, 0,
-                ))));
-            } else if lean_calls::init::prelude::matches_null(a, &Nat::from_u64(0)) {
+            if slean_init::core_data::init::prelude::syntax_matches_null(
+                a.clone(),
+                &Nat::from_u64(2),
+            ) {
+                elaborated.push(OmitTarget::Name(
+                    slean_init::core_data::init::prelude::syntax_get_id(&arg(&a, 0)),
+                ));
+            } else if slean_init::core_data::init::prelude::syntax_matches_null(
+                a,
+                &Nat::from_u64(0),
+            ) {
                 let ty = lean_obj::Shared::new(arg(o, 2));
                 let k = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
                     0,
@@ -3042,7 +3090,7 @@ impl WhereQuot {
     fn new(m: &mut CommandM<'_>) -> CommandResult<Self> {
         let r = crate::command::get_ref(m)?;
         Ok(WhereQuot {
-            info: lean_calls::init::prelude::from_ref(&r, false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(&r, false),
         })
     }
     fn atom(&self, s: &str) -> Syntax {
@@ -3093,14 +3141,20 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let mut msg: Vec<lean_types::lean::message::MessageData> = Vec::new();
     let is_expose = scope.attrs().iter().any(|a| {
         let a = a.raw();
-        let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
-        let null0 =
-            |s: &Syntax| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(0));
+        let is = |s: &Syntax, k: &Name| {
+            slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
+        };
+        let null0 = |s: &Syntax| {
+            slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::from_u64(0))
+        };
         is(a, ATTR_INSTANCE.get())
             && is(&arg(a, 0), ATTR_KIND.get())
             && null0(&arg(&arg(a, 0), 0))
             && is(&arg(a, 1), ATTR_SIMPLE.get())
-            && lean_calls::init::prelude::matches_ident(&arg(&arg(a, 1), 0), EXPOSE.get())
+            && slean_init::core_data::init::prelude::syntax_matches_ident(
+                &arg(&arg(a, 1), 0),
+                EXPOSE.get(),
+            )
             && null0(&arg(&arg(a, 1), 1))
     });
     // Section header
@@ -3109,7 +3163,10 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
         // The tokens are `Syntax.missing`, so their atoms have no source information.
         let tk_atom = |s: &str| {
             Syntax::atom(
-                lean_calls::init::prelude::from_ref(&Syntax::missing(), true),
+                slean_init::core_data::init::prelude::source_info_from_ref(
+                    &Syntax::missing(),
+                    true,
+                ),
                 LString::new(s),
             )
         };
@@ -3170,7 +3227,9 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
         let decls: Vec<Syntax> = scope
             .var_decls()
             .iter()
-            .map(|d| lean_calls::init::meta::defs::unset_trailing(d.raw().clone()))
+            .map(|d| {
+                slean_init::core_data::init::meta::defs::syntax_unset_trailing(d.raw().clone())
+            })
             .collect();
         let v = q.node(
             VARIABLE.get(),
@@ -3181,7 +3240,7 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let idents = |names: &lean_types::List<Name>| -> Vec<Syntax> {
         names
             .iter()
-            .map(|n| mk_ident_raw(lean_calls::init::prelude::erase_macro_scopes(n)))
+            .map(|n| mk_ident_raw(slean_init::core_data::init::prelude::name_erase_macro_scopes(n)))
             .collect()
     };
     // Included variables
@@ -3362,7 +3421,7 @@ fn describe_options(
             }
             DataValueView::OfNat { v } => {
                 use lean_types::init::prelude::TSyntaxApi as _;
-                lean_calls::init::meta::defs::mk_nat_lit(
+                slean_init::core_data::init::meta::defs::syntax_mk_nat_lit(
                     v.clone(),
                     lean_types::init::prelude::SourceInfo::none(),
                 )
@@ -3422,7 +3481,7 @@ static SMART_UNFOLDING: LeanLazy<Name> = LeanLazy::new(|| name_of(&["smartUnfold
 )]
 pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::meta_types::{ReduceConfig, ReduceConfigApi as _, TransparencyMode};
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), REDUCE_CMD.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), REDUCE_CMD.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let tk = arg(&stx, 0);
@@ -3480,7 +3539,8 @@ fn elab_reduce_go(
                     crate::port_util::with_core_ctx_t(
                         t,
                         move |ctx| {
-                            let r = lean_calls::init::prelude::replace_ref(&tk, ctx.r#ref());
+                            let r =
+                                slean_init::core_data::init::prelude::replace_ref(&tk, ctx.r#ref());
                             ctx.with_ref(r)
                         },
                         move |t| {

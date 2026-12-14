@@ -61,10 +61,10 @@ pub fn compute_absolute_lsp_semantic_tokens(
     for tok in tokens.iter() {
         let stx = tok.stx();
         let (Some(pos), Some(tail_pos)) = (
-            lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+            slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
                 .get()
                 .cloned(),
-            lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+            slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
                 .get()
                 .cloned(),
         ) else {

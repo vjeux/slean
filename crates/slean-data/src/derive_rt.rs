@@ -59,7 +59,7 @@ impl JsonRt for Rt {
         pretty(j.clone(), &Nat::small(80)).as_str().to_owned()
     }
     fn name_to_string(n: &Name) -> LString {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
     fn name_from_json(j: &Json) -> Result<Name, LString> {
         match name_from_json_q(j.clone()).view() {

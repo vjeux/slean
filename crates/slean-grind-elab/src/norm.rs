@@ -197,7 +197,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         )?;
         // `stx[2].getOptional?`
         let opt = arg(&stx, 2);
-        let mode = match lean_calls::init::prelude::get_optional_q(&opt).get() {
+        let mode = match slean_init::core_data::init::prelude::syntax_get_optional_q(&opt).get() {
             None => NormMode::Legacy,
             Some(s) => {
                 if slean_data::vocab::syntax::get_atom_val(&arg(s, 0)).as_str() == "sym" {

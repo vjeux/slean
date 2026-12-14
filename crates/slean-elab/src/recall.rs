@@ -567,7 +567,8 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
                 Name::anonymous(),
                 LString::new(&format!(
                     "_recall_{}",
-                    lean_calls::init::data::to_string::name::to_string(fresh, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(fresh, true)
+                        .as_str()
                 )),
             );
             let new_id = Syntax::from_obj(

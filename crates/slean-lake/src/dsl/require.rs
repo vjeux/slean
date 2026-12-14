@@ -92,7 +92,7 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
         let tk = quote::arg(&g, 0);
         let url = quote::arg(&g, 1);
         let opt2 = |x: &Syntax| -> Result<Option<Syntax>, ()> {
-            if lean_calls::init::meta::defs::is_none(x) {
+            if slean_init::core_data::init::meta::defs::syntax_is_none(x) {
                 Ok(None)
             } else if matches_null(x, 2) {
                 Ok(Some(quote::arg(x, 1)))
@@ -200,12 +200,12 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
         return fail(&full_name, "ill-formed name syntax", ctx, state);
     }
     let scope_part = quote::arg(&full_name, 0);
-    let scope = if lean_calls::init::meta::defs::is_none(&scope_part) {
+    let scope = if slean_init::core_data::init::meta::defs::syntax_is_none(&scope_part) {
         // `Syntax.mkStrLit "" (.fromRef fullNameStx)`
         Syntax::from_obj(
             lean_calls::init::meta::defs::mk_str_lit(
                 LString::new(""),
-                lean_calls::init::prelude::from_ref(&full_name, false),
+                slean_init::core_data::init::prelude::source_info_from_ref(&full_name, false),
             )
             .into_obj(),
         )
@@ -268,7 +268,7 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
                     return None;
                 }
                 let sub = quote::arg(&g, 3);
-                if !lean_calls::init::meta::defs::is_none(&sub) && !matches_null(&sub, 2) {
+                if !slean_init::core_data::init::meta::defs::syntax_is_none(&sub) && !matches_null(&sub, 2) {
                     return None;
                 }
                 Some(quote::arg(&at, 1))

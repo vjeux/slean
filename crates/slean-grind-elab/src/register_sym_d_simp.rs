@@ -69,7 +69,7 @@ pub fn elab_register_sym_d_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
             if max_steps.is_some() {
                 return throw_error_at(c, field, m!("duplicate `maxSteps` field"));
             }
-            max_steps = Some(lean_calls::init::meta::defs::get_nat(
+            max_steps = Some(slean_init::core_data::init::meta::defs::tsyntax_get_nat(
                 &lean_types::init::prelude::TSyntax::from_obj(val.clone().into_obj()),
             ));
         } else if stx_is_of_kind(field, F_PRE.get()) {

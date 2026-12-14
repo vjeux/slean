@@ -121,7 +121,7 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
     let exp = match dir.ctor().filter(|c| c.tag() == 1) {
         Some(c) => {
             let s = LString::cast_ref(c.field(0)).clone();
-            let lit = mk_str_lit(s, lean_calls::init::prelude::from_ref(&stx, false));
+            let lit = mk_str_lit(s, slean_init::core_data::init::prelude::source_info_from_ref(&stx, false));
             mk_app(mk_c_ident_from(&stx, "System.FilePath.mk"), vec![lit])
         }
         None => mk_app(
@@ -167,7 +167,7 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
             let joined: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", joined.join("."));
             let name_lit =
-                lean_calls::init::meta::defs::mk_name_lit(LString::new(&lit), quote::none_info());
+                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&lit), quote::none_info());
             quote::mk_node(
                 &name("Lean.Parser.Term.quotedName"),
                 vec![Syntax::from_obj(name_lit.into_obj())],

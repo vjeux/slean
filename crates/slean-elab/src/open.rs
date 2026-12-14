@@ -77,7 +77,7 @@ fn compose(parts: Vec<MessageData>) -> MessageData {
 }
 
 fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -99,7 +99,7 @@ fn throw_error<M: OpenDeclM, T>(m: &mut M, msg: MessageData) -> Res<T> {
 /// The reference under `withRef stx`: `replaceRef stx (← getRef)`.
 fn eff_ref<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Syntax {
     let r = m.get_ref();
-    lean_calls::init::prelude::replace_ref(stx, &r)
+    slean_init::core_data::init::prelude::replace_ref(stx, &r)
 }
 
 /// `mkConst n`.
@@ -278,7 +278,7 @@ fn resolve_unique_namespace<M: OpenDeclM>(m: &mut M, st: &State, stx: &Syntax) -
     let shown: Vec<String> = nss.iter().map(name_to_string).collect();
     let msg = text(&format!(
         "ambiguous namespace `{}`, possible interpretations: `[{}]`",
-        name_to_string(&lean_calls::init::prelude::get_id(stx)),
+        name_to_string(&slean_init::core_data::init::prelude::syntax_get_id(stx)),
         shown.join(", ")
     ));
     throw_error(m, msg)
@@ -306,14 +306,14 @@ fn scope_candidates(env: &LeanEnvironment, id: &Name, ns: &Name) -> Vec<Name> {
     match ns.view() {
         NameView::Str { pre, .. } => {
             let mut rest = scope_candidates(env, id, pre);
-            let full = lean_calls::init::prelude::name_append(ns.clone(), id.clone());
+            let full = slean_init::core_data::init::prelude::name_append(ns.clone(), id.clone());
             if slean_env::namespace::is_namespace(env.clone(), &full) {
                 rest.insert(0, full);
             }
             rest
         }
         _ => {
-            let id = lean_calls::init::meta::defs::replace_prefix(
+            let id = slean_init::core_data::init::meta::defs::name_replace_prefix(
                 id.clone(),
                 &root_namespace(),
                 &Name::anonymous(),
@@ -439,10 +439,9 @@ fn check_ambiguous_open<M: OpenDeclM>(
     let display = |n: &Name| {
         compose(vec![
             text("`"),
-            slean_data::vocab::message::message_of_name(lean_calls::init::prelude::name_append(
-                root_namespace(),
-                n.clone(),
-            )),
+            slean_data::vocab::message::message_of_name(
+                slean_init::core_data::init::prelude::name_append(root_namespace(), n.clone()),
+            ),
             text("`"),
         ])
     };
@@ -466,10 +465,9 @@ fn check_ambiguous_open<M: OpenDeclM>(
     let head = resolved.first().cloned().unwrap_or_else(Name::anonymous);
     let hint = compose(vec![
         text(" Specify the namespace unambiguously, e.g. `"),
-        slean_data::vocab::message::message_of_name(lean_calls::init::prelude::name_append(
-            root_namespace(),
-            head,
-        )),
+        slean_data::vocab::message::message_of_name(
+            slean_init::core_data::init::prelude::name_append(root_namespace(), head),
+        ),
         text(
             "`. The warning can sometimes also be addressed by moving the `open` outside of the surrounding `namespace`.",
         ),
@@ -566,13 +564,13 @@ fn nested_exception_to_message_data<M: OpenDeclM>(
     r: &Syntax,
     ex: &Exception,
 ) -> MessageData {
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(r, false)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(r, false)
         .get()
         .map(|p| p.byte_idx().clone())
         .unwrap_or_else(|| lean_obj::Nat::small(0));
     let ex_ref = slean_env::exception::get_ref(ex);
     let msg = slean_env::exception::to_message_data(ex.clone());
-    match lean_calls::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
+    match slean_init::core_data::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
         None => msg,
         Some(ex_pos) if *ex_pos.byte_idx() == pos => msg,
         Some(ex_pos) => {
@@ -608,9 +606,9 @@ fn throw_error_with_nested_errors<M: OpenDeclM, T>(
 /// `OpenDecl.resolveId ns idStx`: `ns ++ id` when it is a constant, else the unique global
 /// constant it resolves to (at `idStx`).
 pub fn resolve_id<M: OpenDeclM>(m: &mut M, st: &State, ns: &Name, id_stx: &Syntax) -> Res<Name> {
-    let decl_name = lean_calls::init::prelude::name_append(
+    let decl_name = slean_init::core_data::init::prelude::name_append(
         ns.clone(),
-        lean_calls::init::prelude::get_id(id_stx),
+        slean_init::core_data::init::prelude::syntax_get_id(id_stx),
     );
     if slean_env::environment::contains(m.get_env(), decl_name.clone(), true) {
         return Ok(decl_name);
@@ -657,7 +655,9 @@ pub fn resolve_name_using_namespaces_core<M: OpenDeclM>(
         .collect();
     let msg = compose(vec![
         text("ambiguous identifier `"),
-        slean_data::vocab::message::message_of_name(lean_calls::init::prelude::get_id(id_stx)),
+        slean_data::vocab::message::message_of_name(
+            slean_init::core_data::init::prelude::syntax_get_id(id_stx),
+        ),
         text("`, possible interpretations: "),
         slean_data::vocab::message::message_of_array(LArray::from_vec(consts)),
     ]);
@@ -679,7 +679,8 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
 /// and its constants recorded in the info tree.
 pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDecl>> {
     let mut st = State::of(m);
-    let is = |k: &str| lean_calls::init::prelude::is_of_kind(stx.clone(), &kind(k));
+    let is =
+        |k: &str| slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind(k));
     let a = args(stx);
     if is("openSimple") && a.len() == 1 {
         for ns in args(&a[0]) {
@@ -707,7 +708,7 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             if m.get_info_state().enabled() {
                 add_const_info(m, &id_stx, &decl_name)?;
             }
-            let id = lean_calls::init::prelude::get_id(&id_stx);
+            let id = slean_init::core_data::init::prelude::syntax_get_id(&id_stx);
             add_open_decl(&mut st, OpenDecl::explicit(id, decl_name));
         }
     } else if is("openHiding") && a.len() == 3 {
@@ -743,7 +744,10 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             }
             add_open_decl(
                 &mut st,
-                OpenDecl::explicit(lean_calls::init::prelude::get_id(to), decl_name),
+                OpenDecl::explicit(
+                    slean_init::core_data::init::prelude::syntax_get_id(to),
+                    decl_name,
+                ),
             );
         }
     } else {

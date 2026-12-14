@@ -120,17 +120,16 @@ pub fn get_names_from(
 pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let mut aliases = Vec::new();
-    if lean_calls::init::prelude::is_of_kind(
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name(&["Lean", "Parser", "Command", "export"]),
     ) {
-        let ids = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
-            stx,
-            &lean_obj::Nat::small(3),
-        ));
+        let ids = slean_init::core_data::init::prelude::syntax_get_args(
+            &slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(3)),
+        );
         let ns = scope(m).curr_namespace().clone();
         for id in ids.iter() {
-            let n = lean_calls::init::meta::defs::get_id(
+            let n = slean_init::core_data::init::meta::defs::tsyntax_get_id(
                 &lean_types::init::prelude::TSyntax::from_obj(id.clone().into_obj()),
             );
             let range = slean_data::vocab::syntax::get_range_q(id, false)
@@ -148,7 +147,7 @@ pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
             aliases.push(
                 lean_calls::init::meta::defs::mk_ident_from(
                     &r,
-                    lean_calls::init::prelude::name_append(ns.clone(), n),
+                    slean_init::core_data::init::prelude::name_append(ns.clone(), n),
                     false,
                 )
                 .raw()
@@ -176,11 +175,11 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let mut aliases = Vec::new();
     let export = name(&["Lean", "Parser", "Command", "export"]);
     if let Some(exp) = crate::info_util::syntax_find(stx, &|s: &Syntax| {
-        lean_calls::init::prelude::is_of_kind(s.clone(), &export)
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &export)
     }) {
         aliases = get_alias_syntax(m, &exp)?;
     }
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned()
         .unwrap_or_else(|| {
@@ -190,10 +189,10 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let mut ids = get_names_from(m, &pos);
     ids.extend(aliases);
     for id in ids {
-        let decl_name = lean_calls::init::meta::defs::get_id(
+        let decl_name = slean_init::core_data::init::meta::defs::tsyntax_get_id(
             &lean_types::init::prelude::TSyntax::from_obj(id.clone().into_obj()),
         );
-        if lean_calls::init::prelude::has_macro_scopes(&decl_name)
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(&decl_name)
             || slean_core::private_name::is_private_name(&decl_name)
         {
             continue;
@@ -268,7 +267,7 @@ pub mod entries {
 
     /// `dupNamespace._lam_0`: the `export` predicate of `Syntax.find?`.
     pub fn lam_0(x: Obj) -> u8 {
-        lean_calls::init::prelude::is_of_kind(
+        slean_init::core_data::init::prelude::syntax_is_of_kind(
             Syntax::from_obj(x),
             &name(&["Lean", "Parser", "Command", "export"]),
         ) as u8

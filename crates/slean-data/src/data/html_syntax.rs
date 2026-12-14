@@ -187,7 +187,7 @@ pub fn subsyntax_node_atom(s: &Syntax, b: &PosRaw, e: &PosRaw) -> Syntax {
 
 /// `throwErrorAt ref msg` in `CoreM`.
 fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(&r, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&r, m.ctx().r#ref());
     let act = Closure::cast_ref(
         lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
             .get()
@@ -308,7 +308,7 @@ pub fn decode_character_reference_at(
 /// `Lean.Html.Syntax.decodeCharacterReferences ref`: the string literal's value with its
 /// character references decoded.
 pub fn decode_character_references(m: &mut CoreM<'_>, r: TSyntax) -> CoreResult<LString> {
-    let s = lean_calls::init::meta::defs::get_string(&r);
+    let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(&r);
     decode_character_references_go(m, r, &s, pos(0), LString::new(""))
 }
 
@@ -746,7 +746,7 @@ pub mod pp_combinators {
                     m,
                     CONTENT_KIND.get().clone(),
                 )?;
-                let n = lean_calls::init::prelude::get_args(&get_cur_formatter(m)?).len();
+                let n = slean_init::core_data::init::prelude::syntax_get_args(&get_cur_formatter(m)?).len();
                 let items = Closure::from_monadic_fn_with::<lean_types::monad::FormatterFamily>(
                     vec![],
                     0,
@@ -773,7 +773,7 @@ pub mod pp_combinators {
                         m,
                         CONTENT_KIND.get().clone(),
                     )?;
-                    let n = lean_calls::init::prelude::get_args(&get_cur_parenthesizer(m)?).len();
+                    let n = slean_init::core_data::init::prelude::syntax_get_args(&get_cur_parenthesizer(m)?).len();
                     let items = Closure::from_monadic_fn_with::<
                         lean_types::monad::ParenthesizerFamily,
                     >(vec![], 0, move |m, _, _| {
@@ -812,7 +812,7 @@ pub mod pp_combinators {
     }
 
     fn kind(s: &str) -> Name {
-        lean_calls::init::prelude::mk_str4(
+        slean_init::core_data::init::prelude::name_mk_str4(
             LString::new("Lean"),
             LString::new("Html"),
             LString::new("Syntax"),
@@ -909,7 +909,7 @@ pub mod pp_combinators {
     }
     /// `contentItem.formatter`: by the item's kind.
     pub fn content_item_formatter(m: &mut FormatterM<'_>) -> R {
-        let k = lean_calls::init::prelude::get_kind(get_cur_formatter(m)?);
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(get_cur_formatter(m)?);
         if k == *TEXT_KIND.get() {
             text_formatter(m)
         } else if k == *COMMENT_KIND.get() {
@@ -931,7 +931,7 @@ pub mod pp_combinators {
     }
     /// `contentItem.parenthesizer`.
     pub fn content_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
-        let k = lean_calls::init::prelude::get_kind(get_cur_parenthesizer(m)?);
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(get_cur_parenthesizer(m)?);
         if k == *TEXT_KIND.get() || k == *COMMENT_KIND.get() {
             visit_token(m)
         } else if k == *INTERP_KIND.get() {
@@ -1037,7 +1037,7 @@ fn with_ref<T>(
     x: impl FnOnce(&mut CoreM<'_>) -> CoreResult<T>,
 ) -> CoreResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
-    let r = lean_calls::init::prelude::replace_ref(&r, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&r, m.ctx().r#ref());
     let ctx = m.ctx().clone().with_ref(r);
     m.with_ctx(&ctx, x)
 }
@@ -1052,7 +1052,7 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
             _ => unreachable!("Sum: two constructors"),
         })
         .collect();
-    lean_calls::init::prelude::mk_null_node(LArray::from_vec(args))
+    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(args))
 }
 
 // ## The views, monad-generic (PORTING.md: plain Rust over the caller's `Monad` and `MonadError`

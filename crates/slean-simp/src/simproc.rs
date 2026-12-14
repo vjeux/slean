@@ -394,7 +394,10 @@ pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
     } else if attr_name == *N_SEVAL.get() {
         N_SEVALPROC_ATTR.get().clone()
     } else {
-        lean_calls::init::meta::defs::append_after(attr_name, lean_obj::LString::new("_proc"))
+        slean_init::core_data::init::meta::defs::name_append_after(
+            attr_name,
+            lean_obj::LString::new("_proc"),
+        )
     }
 }
 
@@ -1566,7 +1569,10 @@ pub fn add_builtin(
         let core = m.inner_mut();
         let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
             core,
-            lean_calls::init::prelude::name_append(decl_name.clone(), N_DECLARE.get().clone()),
+            slean_init::core_data::init::prelude::name_append(
+                decl_name.clone(),
+                N_DECLARE.get().clone(),
+            ),
         )?;
         slean_compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val).map(drop)
     })

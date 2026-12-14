@@ -530,7 +530,7 @@ pub fn mk_match_new(
                     let decl = m.get_fvar_local_decl(&x)?;
                     let user_name = slean_data::vocab::local_context::user_name(&decl);
                     let a = fresh(m, &user_name)?;
-                    let primed = lean_calls::init::meta::defs::append_after(
+                    let primed = slean_init::core_data::init::meta::defs::name_append_after(
                         user_name,
                         lean_obj::LString::new("'"),
                     );

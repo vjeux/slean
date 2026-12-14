@@ -90,7 +90,7 @@ fn sx(t: TSyntax) -> Syntax {
 
 /// `stx.getId`.
 fn get_id(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_id(stx)
+    slean_init::core_data::init::prelude::syntax_get_id(stx)
 }
 
 /// `mkIdentFrom src val`.
@@ -101,10 +101,10 @@ fn mk_ident_from(src: &Syntax, val: Name) -> Syntax {
 /// `n.modifyBase f`: `f` on the name without its macro scopes, which are put back.
 fn modify_base(n: Name, f: impl FnOnce(Name) -> Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi as _;
-    if lean_calls::init::prelude::has_macro_scopes(&n) {
-        let view = lean_calls::init::prelude::extract_macro_scopes(n);
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
+        let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
         let base = f(view.name().clone());
-        lean_calls::init::prelude::review(view.with_name(base))
+        slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(base))
     } else {
         f(n)
     }
@@ -115,7 +115,7 @@ fn member_ident(id: &Syntax, struct_id: &Syntax, s: &str) -> Syntax {
     let struct_name = get_id(struct_id);
     let n = modify_base(get_id(id), |base| {
         Name::str(
-            lean_calls::init::prelude::name_append(struct_name, base),
+            slean_init::core_data::init::prelude::name_append(struct_name, base),
             LString::new(s),
         )
     });
@@ -679,13 +679,13 @@ fn config_aux_decls(
     let struct_name_lit = quote::mk_node(
         &name("Lean.Parser.Term.doubleQuotedName"),
         vec![
-            lean_calls::init::prelude::mk_atom(LString::new("`")),
-            lean_calls::init::prelude::mk_atom(LString::new("`")),
+            slean_init::core_data::init::prelude::mk_atom(LString::new("`")),
+            slean_init::core_data::init::prelude::mk_atom(LString::new("`")),
             struct_id.clone(),
         ],
     );
     let arity = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_num_lit(
+        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
             LString::new(&struct_arity.to_string()),
             quote::none_info(),
         )
@@ -767,7 +767,7 @@ fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
         return throw(ILL_FORMED, ctx, state);
     }
     let id_q = quote::arg(&stx, 1);
-    let id_q = if lean_calls::init::meta::defs::is_none(&id_q) {
+    let id_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&id_q) {
         None
     } else if matches_null(&id_q, 2) {
         Some(quote::arg(&id_q, 0))
@@ -786,7 +786,7 @@ fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
     let bs = quote::arg(&sig, 0);
     let rty = quote::arg(&spec, 1);
     let val_q = quote::arg(&stx, 4);
-    let val_q = if lean_calls::init::meta::defs::is_none(&val_q) {
+    let val_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&val_q) {
         None
     } else if matches_null(&val_q, 2) {
         Some(quote::arg(&val_q, 1))
@@ -865,7 +865,7 @@ fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
         return throw("ill-formed parent", ctx, state);
     }
     let id_q = quote::arg(&stx, 0);
-    let id_q = if lean_calls::init::meta::defs::is_none(&id_q) {
+    let id_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&id_q) {
         None
     } else if matches_null(&id_q, 2) {
         Some(quote::arg(&id_q, 0))
@@ -877,10 +877,10 @@ fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
         Some(id) => id,
         None => {
             // `($id:ident)` or `($id:ident $(_)*)`
-            let type_id = if lean_calls::init::prelude::is_ident(&ty) {
+            let type_id = if slean_init::core_data::init::prelude::syntax_is_ident(&ty) {
                 ty.clone()
             } else if quote::is_of_kind(&ty, &name("Lean.Parser.Term.app"))
-                && lean_calls::init::prelude::is_ident(&quote::arg(&ty, 0))
+                && slean_init::core_data::init::prelude::syntax_is_ident(&quote::arg(&ty, 0))
             {
                 quote::arg(&ty, 0)
             } else {
@@ -889,7 +889,7 @@ fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
             };
             let n = modify_base(get_id(&type_id), |type_name| {
                 let s = get_string_bang(&type_name);
-                lean_calls::init::prelude::mk_simple(LString::new(&format!("to{s}")))
+                slean_init::core_data::init::prelude::name_mk_simple(LString::new(&format!("to{s}")))
             });
             mk_ident_from(&type_id, n)
         }
@@ -944,7 +944,7 @@ fn config_decl(stx: Syntax, ctx: &Obj, state: Obj) -> M<Syntax> {
     let decl_id = quote::arg(&stx, 2);
     let bs = quote::args(&quote::arg(&stx, 3));
     let opt = |s: Syntax| -> Result<Option<Syntax>, ()> {
-        if lean_calls::init::meta::defs::is_none(&s) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&s) {
             Ok(None)
         } else if matches_null(&s, 1) {
             Ok(Some(quote::arg(&s, 0)))
@@ -973,7 +973,7 @@ fn config_decl(stx: Syntax, ctx: &Obj, state: Obj) -> M<Syntax> {
     };
     // `$[where $[$ctor?]? $fs?*]?`
     let body = quote::arg(&stx, 6);
-    let (ctor, fs) = if lean_calls::init::meta::defs::is_none(&body) {
+    let (ctor, fs) = if slean_init::core_data::init::meta::defs::syntax_is_none(&body) {
         (None, None)
     } else if matches_null(&body, 3) {
         let where_tk = quote::arg(&body, 0);
@@ -1097,7 +1097,7 @@ fn expand_binders(bs: &LArray<Syntax>, ctx: &Obj, state: Obj) -> Obj {
 
 /// `stx.matchesNull n`.
 fn matches_null(stx: &Syntax, n: u64) -> bool {
-    lean_calls::init::prelude::matches_null(stx.clone(), &Nat::from_u64(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::from_u64(n))
 }
 
 /// `n.getString!`: the last component's string (`""` after the panic of a non-string one).

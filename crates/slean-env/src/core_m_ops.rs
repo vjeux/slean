@@ -9,7 +9,6 @@ use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::init::prelude::{
     erase_macro_scopes, has_macro_scopes, lean_add_macro_scope, name_append,
 };
-use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Obj};
@@ -536,7 +535,7 @@ pub fn mk_snapshot_q(
     let mut msgs = st.messages().clone();
     if !output.as_str().is_empty() {
         let cold = ctx.to_cold();
-        let p = lean_calls::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
+        let p = slean_init::core_data::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
             .get()
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
@@ -1423,8 +1422,10 @@ pub fn compile_decls(
     let main_env = res.main_env().clone();
     core_modify_env(m, |_| main_env);
     let tk = lean_calls::init::system::cancel_token::new();
-    let desc =
-        lean_calls::init::data::to_string::name::to_string(N_COMPILE_DECLS.get().clone(), true);
+    let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+        N_COMPILE_DECLS.get().clone(),
+        true,
+    );
     let check_act = wrap_async_as_snapshot(
         m,
         act.into_obj(),
@@ -1499,7 +1500,8 @@ pub fn throw_max_heartbeat(
     let at_module = if include {
         format!(
             " at `{}`",
-            lean_calls::init::data::to_string::name::to_string(module_name, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(module_name, true)
+                .as_str()
         )
     } else {
         String::new()
@@ -1674,7 +1676,10 @@ pub fn import_m_run_core_m(
                     match crate::internal_exception_id::get_name(id) {
                         Ok(n) => format!(
                             "internal exception {}",
-                            lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                            slean_init::core_data::init::data::to_string::name::name_to_string(
+                                n, true
+                            )
+                            .as_str()
                         ),
                         Err(_) => format!("internal exception #{} (unknown)", id.idx()),
                     }
@@ -1767,7 +1772,8 @@ fn core_exception_to_io_error(e: Obj) -> lean_types::init::system::io_error::Err
         ExceptionView::Internal { id, .. } => match crate::internal_exception_id::get_name(id) {
             Ok(n) => format!(
                 "internal exception {}",
-                lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
+                    .as_str()
             ),
             Err(_) => format!("internal exception #{} (unknown)", id.idx()),
         },

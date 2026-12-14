@@ -201,7 +201,8 @@ fn mark_used_tactics(multigoals: &TreeSet<Name>, t: &InfoTree, map: &mut BTreeMa
                 if let Some(r) = slean_data::vocab::syntax::get_range_q(stx, true).get() {
                     let k = key(r);
                     if map.contains_key(&k) {
-                        let kind = lean_calls::init::prelude::get_kind(stx.clone());
+                        let kind =
+                            slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
                         let path: Option<&[(usize, usize)]> = if kind == tactic_seq_focus() {
                             Some(&[(1, 0), (2, 1), (1, 0), (5, 0)])
                         } else if kind == conv_seq_focus() {
@@ -219,11 +220,14 @@ fn mark_used_tactics(multigoals: &TreeSet<Name>, t: &InfoTree, map: &mut BTreeMa
                             None
                         };
                         if let Some(path) = path {
-                            let first = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
+                            let first = slean_init::core_data::init::prelude::syntax_get_arg(
+                                stx,
+                                &Nat::small(0),
+                            );
                             let ok = ti.goals_before().iter().count() == 1
                                 || !multigoals.contains(
                                     lean_containers::name::quick_cmp,
-                                    &lean_calls::init::prelude::get_kind(first),
+                                    &slean_init::core_data::init::prelude::syntax_get_kind(first),
                                 );
                             let is_bad = ok
                                 && match get_path(i, children, path).as_ref().map(|i2| i2.view()) {
@@ -276,7 +280,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let mut unused: Vec<(Range, Syntax)> = Vec::new();
     for (k, e) in map.iter() {
         if e.used {
-            let s1 = lean_calls::init::prelude::get_arg(&e.stx, &Nat::small(1));
+            let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&e.stx, &Nat::small(1));
             let r = slean_data::vocab::syntax::get_range_q(&s1, false)
                 .get()
                 .cloned()

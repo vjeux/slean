@@ -87,7 +87,7 @@ pub mod aux_entries {
         loop {
             match cur.view() {
                 NameView::Anonymous => {
-                    let s = lean_calls::init::data::repr::repr_fast(sz);
+                    let s = slean_init::core_data::init::data::repr::nat_repr_fast(sz);
                     let f = mk_const(
                         Name::str(
                             N_LEAN_NAME.get().clone(),

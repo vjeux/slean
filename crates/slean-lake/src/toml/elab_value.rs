@@ -35,11 +35,11 @@ fn msg(s: &str) -> MessageData {
 }
 
 fn is_of_kind(x: &Syntax, k: &str) -> bool {
-    lean_calls::init::prelude::is_of_kind(x.clone(), &kind(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(x.clone(), &kind(k))
 }
 
 fn arg0(x: &Syntax) -> Syntax {
-    lean_calls::init::prelude::get_arg(x, &Nat::from_u64(0))
+    slean_init::core_data::init::prelude::syntax_get_arg(x, &Nat::from_u64(0))
 }
 
 fn raw(x: &TSyntax) -> &Syntax {
@@ -47,7 +47,7 @@ fn raw(x: &TSyntax) -> &Syntax {
 }
 
 fn lit(m: &mut CoreM<'_>, k: &str, x: &Syntax, name: &str) -> CoreResult<String> {
-    match lean_calls::init::meta::defs::is_lit_q(&kind(k), x).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_lit_q(&kind(k), x).get() {
         Some(s) => Ok(s.as_str().to_string()),
         None => throw_error_at(m, x, msg(&format!("ill-formed {name} syntax")))
             .map(|s: LString| s.as_str().to_string()),
@@ -57,7 +57,7 @@ fn lit(m: &mut CoreM<'_>, k: &str, x: &Syntax, name: &str) -> CoreResult<String>
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabLit x name`: the literal's spelling.
 pub fn elab_lit(m: &mut CoreM<'_>, k: &Name, x: TSyntax, name: &LString) -> CoreResult<LString> {
     let x = raw(&x);
-    match lean_calls::init::meta::defs::is_lit_q(k, x).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_lit_q(k, x).get() {
         Some(s) => Ok(s.clone()),
         None => throw_error_at(m, x, msg(&format!("ill-formed {} syntax", name.as_str()))),
     }
@@ -470,8 +470,8 @@ pub fn elab_array(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreResult<LA
         return throw_error_at(m, x, msg("ill-formed array syntax"));
     }
     // `[`, the separated elements, `]`: every other argument of the middle node.
-    let elems = lean_calls::init::prelude::get_arg(x, &Nat::from_u64(1));
-    let args = lean_calls::init::prelude::get_args(&elems);
+    let elems = slean_init::core_data::init::prelude::syntax_get_arg(x, &Nat::from_u64(1));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&elems);
     let f = lean_obj::closure::Closure::cast_ref(&elab_val);
     let mut out = Vec::new();
     for (i, e) in args.iter().enumerate() {
@@ -544,7 +544,7 @@ pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreRe
         return throw_error_at(m, &x, msg("ill-formed inline table syntax"));
     }
     let cmp = || name_quick_cmp_pap().into_obj();
-    let kvs = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+    let kvs = slean_init::core_data::init::prelude::syntax_get_args(&slean_init::core_data::init::prelude::syntax_get_arg(
         &x,
         &Nat::from_u64(1),
     ));
@@ -560,12 +560,12 @@ pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreRe
         }
         let (k, v) = (
             arg0(kv),
-            lean_calls::init::prelude::get_arg(kv, &Nat::from_u64(2)),
+            slean_init::core_data::init::prelude::syntax_get_arg(kv, &Nat::from_u64(2)),
         );
         if !is_of_kind(&k, "key") {
             return throw_error_at(m, &k, msg("ill-formed key syntax"));
         }
-        let ks = lean_calls::init::meta::defs::get_sep_args(&arg0(&k));
+        let ks = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg0(&k));
         let ks: Vec<Syntax> = ks.iter().cloned().collect();
         let (tail_key, prefix) = ks.split_last().expect("a key has a simple key");
         let before = t.clone();

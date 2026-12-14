@@ -674,7 +674,7 @@ pub fn add_rewrite_suggestion(
                 vec![null_node(&i, arrow), term.raw().clone()],
             ));
         }
-        let rules_stx = lean_calls::init::meta::defs::mk_sep_array(
+        let rules_stx = slean_init::core_data::init::meta::defs::mk_sep_array(
             &LArray::from_vec(rule_stxs),
             Syntax::atom(
                 lean_types::init::prelude::SourceInfo::none(),

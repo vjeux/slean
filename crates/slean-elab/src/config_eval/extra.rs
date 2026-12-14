@@ -63,17 +63,19 @@ pub fn eval_set_options(
     use lean_types::lean::elab::info_tree::types::{
         CompletionInfo, CompletionInfoApi as _, Info, InfoApi as _, OptionInfo, OptionInfoApi as _,
     };
-    let opt_name =
-        lean_calls::init::prelude::name_append(option_prefix.clone(), get_curr_option_name(item));
-    let comps = lean_calls::init::prelude::mk_null_node(LArray::from_vec(
+    let opt_name = slean_init::core_data::init::prelude::name_append(
+        option_prefix.clone(),
+        get_curr_option_name(item),
+    );
+    let comps = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(
         item.option_comps().iter().cloned().collect(),
     ));
     let prev_root = prev_root(item);
     crate::info_tree::main::add_completion_info(
         m,
-        CompletionInfo::option(lean_calls::init::prelude::mk_null_node(LArray::from_vec(
-            vec![prev_root, comps],
-        ))),
+        CompletionInfo::option(slean_init::core_data::init::prelude::mk_null_node(
+            LArray::from_vec(vec![prev_root, comps]),
+        )),
     );
     let decl = slean_data::data::options::get_option_decl(opt_name.clone()).map_err(|e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};

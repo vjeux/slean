@@ -849,7 +849,7 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
                 if !slean_data::data::name::is_prefix_of(namespace, &decl) {
                     continue;
                 }
-                let namespaced = lean_calls::init::meta::defs::replace_prefix(
+                let namespaced = slean_init::core_data::init::meta::defs::name_replace_prefix(
                     decl.clone(),
                     namespace,
                     &Name::anonymous(),
@@ -2067,7 +2067,7 @@ pub fn handle_did_open(
     let module = crate::server::utils::module_from_document_uri(doc.uri().clone())?;
     // LSP refers to characters by (line, column): converting CRLF to LF keeps both.
     let text = slean_data::data::position::string_to_file_map(
-        lean_calls::init::data::string::extra::crlf_to_lf(doc.text()),
+        slean_init::core_data::init::data::string::extra::string_crlf_to_lf(doc.text()),
     );
     let mode = p
         .dependency_build_mode_q()
@@ -3827,7 +3827,7 @@ pub mod hashed {
 
     /// `Name.toString n`.
     pub(crate) fn wd_name_to_string(n: &Name) -> LString {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
 
     /// `xs.groupByKey key` (compiled), then `grouped.toArray` in its iteration order.

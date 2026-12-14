@@ -180,7 +180,7 @@ pub fn spec_attr_add(
     let attr_kind = AttributeKind::from_repr(kind);
     slean_meta::startup::run_meta(c, |m| {
         slean_core::rt::monad_env::get_async_const_info(m, decl.clone(), false)?;
-        let prio_stx = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
+        let prio_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
         let prio = slean_env::attributes::get_attr_param_opt_prio(m.inner_mut(), prio_stx.clone())?;
         let do_ext = crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get();
         let vcgen_ext =
@@ -228,13 +228,13 @@ pub fn spec_attr_add(
                                         slean_core::rt::core_m::CoreOps::ref_(m.inner()),
                                     )
                                 };
-                                let info = lean_calls::init::prelude::from_ref(&r, false);
+                                let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
                                 let ident = Syntax::ident(
                                     info.clone(),
-                                    lean_calls::init::prelude::to_raw_substring_prime(
+                                    slean_init::core_data::init::prelude::string_to_raw_substring_prime(
                                         LString::new("mvcgen_simp"),
                                     ),
-                                    lean_calls::init::prelude::lean_add_macro_scope(
+                                    slean_init::core_data::init::prelude::add_macro_scope(
                                         main,
                                         name_of(&["mvcgen_simp"]),
                                         scope,
@@ -246,13 +246,13 @@ pub fn spec_attr_add(
                                     name_of(&["null"]),
                                     lean_obj::LArray::new(),
                                 );
-                                let new_stx = lean_calls::init::prelude::node2(
+                                let new_stx = slean_init::core_data::init::prelude::syntax_node2(
                                     info,
                                     name_of(&["Lean", "Parser", "Attr", "simple"]),
                                     ident,
                                     null,
                                 );
-                                let new_stx = lean_calls::init::syntax::set_arg(
+                                let new_stx = slean_init::core_data::init::syntax::syntax_set_arg(
                                     new_stx,
                                     &lean_obj::Nat::small(3),
                                     prio_stx.clone(),

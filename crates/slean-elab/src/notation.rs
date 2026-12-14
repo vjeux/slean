@@ -94,7 +94,8 @@ pub fn add_inherit_doc_default(rhs: &Syntax, attrs: Option<Vec<Syntax>>) -> Opti
                 && matches_null(&arg(&a, 1), 0);
             if bare {
                 let attr = arg(&a, 0);
-                let n = lean_calls::init::prelude::erase_macro_scopes(&get_id(&attr));
+                let n =
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(&get_id(&attr));
                 if n == name(&["inherit_doc"]) {
                     return q.node(
                         term_kind("attrInstance"),
@@ -112,9 +113,9 @@ pub fn add_inherit_doc_default(rhs: &Syntax, attrs: Option<Vec<Syntax>>) -> Opti
     let mut out = Vec::new();
     for (i, e) in elems.into_iter().enumerate() {
         if i > 0 {
-            out.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
-                ",",
-            )));
+            out.push(slean_init::core_data::init::prelude::mk_atom(
+                lean_obj::LString::new(","),
+            ));
         }
         out.push(e);
     }
@@ -163,7 +164,7 @@ pub fn expand_notation_item_into_syntax_item(m: &mut MacroM, stx: &Syntax) -> MR
 
 /// `expandNotationItemIntoPattern stx`.
 pub fn expand_notation_item_into_pattern(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if k == cmd("identPrec") {
         return Ok(antiquot_term(arg(stx, 0)));
     }
@@ -183,10 +184,10 @@ pub fn expand_notation_item_into_pattern(m: &mut MacroM, stx: &Syntax) -> MResul
 /// `removeParenthesesAux parens body`: `body` with the parentheses' outer whitespace when both
 /// carry original source information.
 pub fn remove_parentheses_aux(parens: &Syntax, body: &Syntax) -> Syntax {
-    let ph = lean_calls::init::prelude::get_head_info(parens);
-    let bh = lean_calls::init::prelude::get_head_info(body);
-    let bt = lean_calls::init::meta::defs::get_tail_info(body);
-    let pt = lean_calls::init::meta::defs::get_tail_info(parens);
+    let ph = slean_init::core_data::init::prelude::syntax_get_head_info(parens);
+    let bh = slean_init::core_data::init::prelude::syntax_get_head_info(body);
+    let bt = slean_init::core_data::init::meta::defs::syntax_get_tail_info(body);
+    let pt = slean_init::core_data::init::meta::defs::syntax_get_tail_info(parens);
     match (ph.view(), bh.view(), bt.view(), pt.view()) {
         (
             SourceInfoView::Original { leading: lead, .. },
@@ -214,8 +215,9 @@ pub fn remove_parentheses_aux(parens: &Syntax, body: &Syntax) -> Syntax {
                 end_trail.clone(),
                 end_pos2.clone(),
             );
-            let b = lean_calls::init::meta::defs::set_head_info(body.clone(), head);
-            lean_calls::init::meta::defs::set_tail_info(b, tail)
+            let b =
+                slean_init::core_data::init::meta::defs::syntax_set_head_info(body.clone(), head);
+            slean_init::core_data::init::meta::defs::syntax_set_tail_info(b, tail)
         }
         _ => body.clone(),
     }
@@ -236,7 +238,7 @@ pub fn remove_parentheses(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
         && is_of_kind(&hi, &name(&["hygieneInfo"]))
     {
         let e = arg(stx, 1);
-        let hyg = lean_calls::init::meta::defs::get_hygiene_info(
+        let hyg = slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(
             &lean_types::init::prelude::TSyntax::from_obj(hi.into_obj()),
         );
         let te = lean_types::init::prelude::TSyntax::from_obj(e.clone().into_obj());
@@ -691,7 +693,9 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
     let kind = crate::syntax::elab_syntax(m, &syntax_cmd)?;
     let vars: Vec<Syntax> = items
         .iter()
-        .filter(|it| lean_calls::init::prelude::get_kind((*it).clone()) == cmd("identPrec"))
+        .filter(|it| {
+            slean_init::core_data::init::prelude::syntax_get_kind((*it).clone()) == cmd("identPrec")
+        })
         .map(|it| arg(it, 0))
         .collect();
     let qrhs = antiquote(&vars, &rhs);
@@ -702,7 +706,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
             en_imports::pattern_pap(it.clone()).into_obj(),
         )?));
     }
-    let pat = lean_calls::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
+    let pat = slean_init::core_data::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
         .raw()
         .clone();
     let q = crate::macro_arg_util::command_quot(m);

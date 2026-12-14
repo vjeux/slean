@@ -160,7 +160,7 @@ pub fn register_failed_to_infer_def_type_info(
         DefKind::Example => text("example"),
         DefKind::Instance => {
             let original = matches!(
-                lean_calls::init::prelude::get_head_info(view.decl_id()).view(),
+                slean_init::core_data::init::prelude::syntax_get_head_info(view.decl_id()).view(),
                 lean_types::init::prelude::SourceInfoView::Original { .. }
             );
             if original {
@@ -186,7 +186,7 @@ fn single_with_ident_binders(views: &LArray<DefView>, kind: DefKind) -> LOption<
         return LOption::none();
     }
     let v = views.get(0).expect("one view");
-    let args = lean_calls::init::prelude::get_args(v.binders());
+    let args = slean_init::core_data::init::prelude::syntax_get_args(v.binders());
     if v.kind() == kind && args.len() > 0 && args.iter().all(lean_calls::init::prelude::is_ident) {
         LOption::some(List::from_vec(
             args.iter().map(lean_calls::init::prelude::get_id).collect(),
@@ -805,13 +805,13 @@ fn mk_where_finally_view(
     use lean_types::init::prelude::Syntax;
     use lean_types::lean::elab::where_finally::{WhereFinallyView, WhereFinallyViewApi};
     let where_finally = arg(&arg(&stx, 2), 0);
-    if lean_calls::init::prelude::is_missing(&where_finally) {
+    if slean_init::core_data::init::prelude::syntax_is_missing(&where_finally) {
         return Ok(WhereFinallyView::mk(
             stx,
             lean_types::init::prelude::TSyntax::from_obj(Syntax::missing().into_obj()),
         ));
     }
-    if !lean_calls::init::prelude::is_missing(&arg(&arg(&where_finally, 2), 0)) {
+    if !slean_init::core_data::init::prelude::syntax_is_missing(&arg(&arg(&where_finally, 2), 0)) {
         return crate::port_util::throw_error_at(
             m,
             &stx,
@@ -877,7 +877,7 @@ pub fn decl_val_to_term(
                 Box::new(move |ctx, st| expand_where_struct_inst(d.clone(), ctx, st).into_obj()),
             );
         }
-        if lean_calls::init::prelude::is_missing(&dv) {
+        if slean_init::core_data::init::prelude::syntax_is_missing(&dv) {
             return crate::port_util::throw_error_at(m, &dv, text("declaration body is missing"));
         }
         crate::port_util::throw_error_at(m, &dv, text("unexpected declaration body"))
@@ -1202,7 +1202,7 @@ pub fn elab_fun_values(
             let more_snaps =
                 slean_env::core_m_ops::get_and_empty_snapshot_tasks(m.inner_mut().inner_mut())?;
             // `desc := decl_name%.toString`
-            let desc = lean_calls::init::data::to_string::name::to_string(
+            let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
                 slean_core::private_name::mk_private_name_core(
                     name_of(&["Lean", "Elab", "MutualDef"]),
                     name_of(&["Lean", "Elab", "Term", "elabFunValues"]),
@@ -1726,10 +1726,12 @@ pub fn mk_tac_task(
                     use lean_types::lean::core_m::ColdApi;
                     let cancel_tk = m.inner().inner().ctx().to_cold().cancel_tk_q().clone();
                     // `TSepArray.getElems`: the elements, without the separators
-                    let tacs = lean_calls::init::prelude::get_args(&arg(&seq1, 0));
+                    let tacs =
+                        slean_init::core_data::init::prelude::syntax_get_args(&arg(&seq1, 0));
                     let elems: Vec<lean_types::init::prelude::Syntax> =
                         tacs.iter().step_by(2).cloned().collect();
-                    let node = lean_calls::init::prelude::mk_null_node(LArray::from_vec(elems));
+                    let node =
+                        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(elems));
                     let stx_q = LOption::some(node);
                     let range = crate::language::basic::default_reporting_range(&stx_q);
                     let dflt = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
@@ -1951,7 +1953,9 @@ fn elab_headers_core(
             let (tac_stx_q, new_tac_task_q) = (tt.fst().clone(), tt.snd().clone());
             let cancel_tk = m.inner().inner().ctx().to_cold().cancel_tk_q().clone();
             let range = if new_tac_task_q.get().is_some() {
-                match lean_calls::init::prelude::syntax_get_pos_q(view.r#ref(), false).get() {
+                match slean_init::core_data::init::prelude::syntax_get_pos_q(view.r#ref(), false)
+                    .get()
+                {
                     Some(pos) => LOption::some(
                         <lean_types::lean::syntax::Range as lean_types::lean::syntax::RangeApi>::mk(
                             pos.clone(),
@@ -1982,7 +1986,7 @@ fn elab_headers_core(
             let more_snaps =
                 slean_env::core_m_ops::get_and_empty_snapshot_tasks(m.inner_mut().inner_mut())?;
             // `desc := decl_name%.toString`
-            let desc = lean_calls::init::data::to_string::name::to_string(
+            let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
                 slean_core::private_name::mk_private_name_core(
                     name_of(&["Lean", "Elab", "MutualDef"]),
                     name_of(&["Lean", "Elab", "Term", "elabHeaders"]),
@@ -2082,7 +2086,9 @@ fn elab_header_act(
                             prev.clone(),
                         );
                         crate::term::term_elab_m::with_level_names_r(m, ln.clone(), move |m| {
-                            let binders = lean_calls::init::prelude::get_args(view.binders());
+                            let binders = slean_init::core_data::init::prelude::syntax_get_args(
+                                view.binders(),
+                            );
                             let (view2, dn2, sdn2, views2, prev2) = (
                                 view.clone(),
                                 dn.clone(),
@@ -2136,7 +2142,8 @@ fn elab_header_in_binders(
             ty
         }
         None => {
-            let hole = lean_calls::init::meta::defs::mk_hole(&ref_for_elab_fun_type, false);
+            let hole =
+                slean_init::core_data::init::meta::defs::mk_hole(&ref_for_elab_fun_type, false);
             let ty = crate::term::term_elab_m::elab_type(
                 m,
                 lean_types::init::prelude::Syntax::from_obj(hole.into_obj()),
@@ -2157,7 +2164,7 @@ fn elab_header_in_binders(
     let binder_ids: Vec<lean_types::init::prelude::Syntax> =
         xs.iter().map(|p| p.fst().clone()).collect();
     let fvars: LArray<Expr> = LArray::from_vec(xs.iter().map(|p| p.snd().clone()).collect());
-    let tail = lean_calls::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true);
+    let tail = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true);
     let fvars = crate::term::term_elab_m::add_auto_bound_implicits(m, &fvars, tail)?;
     ty = slean_meta::for_each_expr::exports::mk_forall_fvars_prime(
         m.inner_mut(),
@@ -2221,15 +2228,19 @@ pub fn expand_where_struct_inst(
         return unsupported(st);
     }
     // `$[$structInstFields];*`: every other argument
-    let fields: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&fields_stx, 0))
-        .iter()
-        .step_by(2)
-        .cloned()
-        .collect();
+    let fields: Vec<Syntax> =
+        slean_init::core_data::init::prelude::syntax_get_args(&arg(&fields_stx, 0))
+            .iter()
+            .step_by(2)
+            .cloned()
+            .collect();
     let wd = arg(&where_stx, 2);
     let where_decls_q = if crate::port_util::is_none(&wd) {
         None
-    } else if lean_calls::init::prelude::matches_null(wd.clone(), &Nat::from_u64(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        wd.clone(),
+        &Nat::from_u64(1),
+    ) {
         let d = arg(&wd, 0);
         if !is_of_kind(&d, &term("whereDecls")) {
             return unsupported(st);
@@ -2239,19 +2250,21 @@ pub fn expand_where_struct_inst(
         return unsupported(st);
     };
     let where_tk = arg(&where_stx, 0);
-    let start_info = match lean_calls::init::prelude::syntax_get_pos_q(&where_tk, false).get() {
-        Some(pos) => {
-            let end = PosRaw::mk(Nat::from_u64(pos.byte_idx().to_u64().unwrap_or(0) + 1));
-            SourceInfo::synthetic(pos.clone(), end, true)
-        }
-        None => SourceInfo::none(),
-    };
-    let tail = match lean_calls::init::meta::defs::get_tail_info_q(&fields_stx).get() {
-        Some(i) => Some(i.clone()),
-        None => lean_calls::init::meta::defs::get_tail_info_q(&where_tk)
-            .get()
-            .cloned(),
-    };
+    let start_info =
+        match slean_init::core_data::init::prelude::syntax_get_pos_q(&where_tk, false).get() {
+            Some(pos) => {
+                let end = PosRaw::mk(Nat::from_u64(pos.byte_idx().to_u64().unwrap_or(0) + 1));
+                SourceInfo::synthetic(pos.clone(), end, true)
+            }
+            None => SourceInfo::none(),
+        };
+    let tail =
+        match slean_init::core_data::init::meta::defs::syntax_get_tail_info_q(&fields_stx).get() {
+            Some(i) => Some(i.clone()),
+            None => slean_init::core_data::init::meta::defs::syntax_get_tail_info_q(&where_tk)
+                .get()
+                .cloned(),
+        };
     let end_info = match tail.as_ref().map(|i| i.view()) {
         Some(SourceInfoView::Original { trailing, .. }) => {
             let token_pos = lean_calls::init::data::string::basic::raw_prev(
@@ -2263,13 +2276,13 @@ pub fn expand_where_struct_inst(
         _ => SourceInfo::none(),
     };
     // `(structInst| { $structInstFields,* })`
-    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false);
     let null_kind = name_of(&["null"]);
     let node = |k: &lean_types::init::prelude::Name, args: Vec<Syntax>| {
         Syntax::node(info.clone(), k.clone(), LArray::from_vec(args))
     };
     let null0 = node(&null_kind, vec![]);
-    let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+    let sep = slean_init::core_data::init::meta::defs::sep_array_of_elems(
         LString::new(","),
         &LArray::from_vec(fields),
     );
@@ -2290,13 +2303,13 @@ pub fn expand_where_struct_inst(
         ],
     );
     let body_info = match (
-        lean_calls::init::prelude::source_info_get_pos_q(&start_info, false).get(),
-        lean_calls::init::prelude::source_info_get_tail_pos_q(&end_info, false).get(),
+        slean_init::core_data::init::prelude::source_info_get_pos_q(&start_info, false).get(),
+        slean_init::core_data::init::prelude::source_info_get_tail_pos_q(&end_info, false).get(),
     ) {
         (Some(s), Some(e)) => SourceInfo::synthetic(s.clone(), e.clone(), true),
         _ => SourceInfo::none(),
     };
-    let body = lean_calls::init::meta::defs::set_info(body_info, body);
+    let body = slean_init::core_data::init::meta::defs::syntax_set_info(body_info, body);
     match where_decls_q {
         Some(d) => crate::binders::expand_where_decls(d, body, ctx, st),
         None => <Out as EResultApi<_, _, _>>::ok(body, st),
@@ -2422,7 +2435,7 @@ pub fn command_elab_mutual_def(
             let matches_rfl = is_of_kind(
                 &value,
                 &name_of(&["Lean", "Parser", "Command", "declValSimple"]),
-            ) && lean_calls::init::prelude::matches_ident(
+            ) && slean_init::core_data::init::prelude::syntax_matches_ident(
                 &arg(&value, 1),
                 &name_of(&["rfl"]),
             ) && {
@@ -2430,9 +2443,14 @@ pub fn command_elab_mutual_def(
                 is_of_kind(
                     &suffix,
                     &name_of(&["Lean", "Parser", "Termination", "suffix"]),
-                ) && lean_calls::init::prelude::matches_null(arg(&suffix, 0), &Nat::from_u64(0))
-                    && lean_calls::init::prelude::matches_null(arg(&suffix, 1), &Nat::from_u64(0))
-            } && lean_calls::init::prelude::matches_null(
+                ) && slean_init::core_data::init::prelude::syntax_matches_null(
+                    arg(&suffix, 0),
+                    &Nat::from_u64(0),
+                ) && slean_init::core_data::init::prelude::syntax_matches_null(
+                    arg(&suffix, 1),
+                    &Nat::from_u64(0),
+                )
+            } && slean_init::core_data::init::prelude::syntax_matches_null(
                 arg(&value, 3),
                 &Nat::from_u64(0),
             );
@@ -2440,10 +2458,11 @@ pub fn command_elab_mutual_def(
                 view = crate::def_view::def_view_mark_def_eq(view);
             }
         }
-        let full_header_ref = lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
-            arg(&d, 0),
-            view.header_ref().clone(),
-        ]));
+        let full_header_ref =
+            slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+                arg(&d, 0),
+                view.header_ref().clone(),
+            ]));
         if let Some(snap) = snap_q.get() {
             // `old?`: the previous version's header snapshot when this and all previous headers are unchanged
             let old_q: LOption<SyntaxGuarded<SnapshotTask<LOption<HeaderProcessedSnapshot>>>> =
@@ -2502,7 +2521,7 @@ pub fn command_elab_mutual_def(
     }
     // `{ defs, diagnostics := .empty : DefsParsedSnapshot }` (`desc := decl_name%.toString`)
     let snapshot = Snapshot::mk(
-        lean_calls::init::data::to_string::name::to_string(
+        slean_init::core_data::init::data::to_string::name::name_to_string(
             name_of(&["Lean", "Elab", "Command", "elabMutualDef"]),
             true,
         ),
@@ -2530,7 +2549,7 @@ pub fn command_elab_mutual_def(
     let sc = crate::command::get_scope(m)?;
     // `hash (views.map (·.declId[0].getId))`: `Array`'s `Hashable` folds `mixHash` from 7
     let h = views.iter().fold(7u64, |h, v| {
-        let id = lean_calls::init::prelude::get_id(&arg(v.decl_id(), 0));
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&arg(v.decl_id(), 0));
         mix_hash(h, slean_data::data::name::hash_ex(id))
     });
     let views = LArray::from_vec(views);
@@ -2606,7 +2625,7 @@ pub fn log_goals_accomplished_snapshot_task(
     snaps.extend(core_tasks.iter().cloned());
     // `{ diagnostics := .empty }` (`desc := decl_name%.toString`)
     let element = Snapshot::mk(
-        lean_calls::init::data::to_string::name::to_string(
+        slean_init::core_data::init::data::to_string::name::name_to_string(
             slean_core::private_name::mk_private_name_core(
                 name_of(&["Lean", "Elab", "MutualDef"]),
                 name_of(&["Lean", "Elab", "Term", "logGoalsAccomplishedSnapshotTask"]),
@@ -2716,7 +2735,7 @@ pub fn log_goals_accomplished_snapshot_task(
         m,
         act.into_obj(),
         LOption::none(),
-        lean_calls::init::data::to_string::name::to_string(
+        slean_init::core_data::init::data::to_string::name::name_to_string(
             slean_core::private_name::mk_private_name_core(
                 name_of(&["Lean", "Elab", "MutualDef"]),
                 name_of(&["Lean", "Elab", "Term", "logGoalsAccomplishedSnapshotTask"]),
@@ -3159,10 +3178,19 @@ fn finish_elab_in_funs(
                 &arg(&a, 0),
                 &name_of(&["Lean", "Parser", "Term", "attrKind"]),
             )
-            && lean_calls::init::prelude::matches_null(arg(&arg(&a, 0), 0), &Nat::from_u64(0))
+            && slean_init::core_data::init::prelude::syntax_matches_null(
+                arg(&arg(&a, 0), 0),
+                &Nat::from_u64(0),
+            )
             && is_of_kind(&arg(&a, 1), &name_of(&["Lean", "Parser", "Attr", "simple"]))
-            && lean_calls::init::prelude::matches_ident(&arg(&arg(&a, 1), 0), &name_of(&["expose"]))
-            && lean_calls::init::prelude::matches_null(arg(&arg(&a, 1), 1), &Nat::from_u64(0))
+            && slean_init::core_data::init::prelude::syntax_matches_ident(
+                &arg(&arg(&a, 1), 0),
+                &name_of(&["expose"]),
+            )
+            && slean_init::core_data::init::prelude::syntax_matches_null(
+                arg(&arg(&a, 1), 1),
+                &Nat::from_u64(0),
+            )
     });
     let mut would_be_exposed: Vec<bool> = Vec::with_capacity(headers.len());
     for header in headers.iter() {
@@ -3222,7 +3250,7 @@ fn finish_elab_in_funs(
         for attr in header.to_def_view().modifiers().attrs().iter() {
             // skip macro-generated attributes
             if !matches!(
-                lean_calls::init::prelude::get_head_info(attr.stx()).view(),
+                slean_init::core_data::init::prelude::syntax_get_head_info(attr.stx()).view(),
                 lean_types::init::prelude::SourceInfoView::Original { .. }
             ) {
                 continue;
@@ -3831,7 +3859,8 @@ pub fn elab_mutual_def_elab_async(
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let desc = lean_obj::LString::new(&format!(
         "elaborating proof of {}",
-        lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(decl_name.clone(), true)
+            .as_str()
     ));
     // the body runs on another thread: what it captures is shared (PORTING.md)
     let (h2, ar2, vars2, sc2, views2, ip) = (

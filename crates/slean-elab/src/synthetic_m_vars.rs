@@ -153,7 +153,7 @@ pub fn get_some_synthetic_mvars_ref(m: &mut TermM<'_>) -> TermResult<Syntax> {
     for mvar_id in pending.iter() {
         let decl = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, mvar_id)?;
         if let Some(d) = decl.get() {
-            if lean_calls::init::prelude::syntax_get_pos_q(d.stx(), false)
+            if slean_init::core_data::init::prelude::syntax_get_pos_q(d.stx(), false)
                 .get()
                 .is_some()
             {
@@ -1939,7 +1939,7 @@ fn run_tactic_exporting(
                             });
                             lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
                                 t,
-                                lean_calls::init::prelude::get_arg(
+                                slean_init::core_data::init::prelude::syntax_get_arg(
                                     &code2,
                                     &lean_obj::Nat::small(0),
                                 ),

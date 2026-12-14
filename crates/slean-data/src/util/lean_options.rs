@@ -57,7 +57,8 @@ pub fn as_cli_flag_value(v: LeanOptionValue) -> LString {
 }
 /// `LeanOption.asCliArg o`: `-D<name>=<value>`.
 pub fn as_cli_arg(o: LeanOption) -> LString {
-    let name = lean_calls::init::data::to_string::name::to_string(o.name().clone(), true);
+    let name =
+        slean_init::core_data::init::data::to_string::name::name_to_string(o.name().clone(), true);
     LString::new(&format!(
         "-D{}={}",
         name.as_str(),

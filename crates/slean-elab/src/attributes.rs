@@ -18,7 +18,10 @@ pub fn inst_to_format_attribute_format(attr: Obj) -> Obj {
         1 => "local ",
         _ => "scoped ",
     };
-    let name = lean_calls::init::data::to_string::name::to_string(attr.name().clone(), true);
+    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+        attr.name().clone(),
+        true,
+    );
     let stx = lean_calls::init::data::format::basic::pretty(
         lean_calls::init::data::format::syntax::format_stx(
             attr.stx().clone(),
@@ -57,7 +60,7 @@ pub fn to_attribute_kind(
     use lean_types::lean::attributes::AttributeKind;
     let kind = |k: AttributeKind| lean_types::Boxed::new(k);
     let k0 = crate::quot::arg(attr_kind_stx, 0);
-    if lean_calls::init::meta::defs::is_none(&k0) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&k0) {
         return MacroResult::ok(kind(AttributeKind::Global), st);
     }
     let scoped = crate::quot::name(&["Lean", "Parser", "Term", "scoped"]);
@@ -139,11 +142,11 @@ pub fn elab_attr<H: crate::util::MacroLiftM>(
         .into_obj()
     });
     let attr = Syntax::from_obj(crate::util::lift_macro_m(m, &expand.into_obj())?);
-    let k = lean_calls::init::prelude::get_kind(attr.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(attr.clone());
     let attr_name = if k == crate::quot::name(&["Lean", "Parser", "Attr", "simple"]) {
-        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(
-            &crate::quot::arg(&attr, 0),
-        ))
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(
+            &slean_init::core_data::init::prelude::syntax_get_id(&crate::quot::arg(&attr, 0)),
+        )
     } else {
         match k.view() {
             NameView::Str { str: s, .. } => Name::str(Name::anonymous(), s.clone()),
@@ -218,7 +221,7 @@ pub fn elab_attrs_cmd(
     use lean_types::lean::elab::command::ContextApi as _;
     let mut attrs = Vec::new();
     for attr in attr_instances {
-        let r = lean_calls::init::prelude::replace_ref(attr, m.ctx().r#ref());
+        let r = slean_init::core_data::init::prelude::replace_ref(attr, m.ctx().r#ref());
         let ctx = m.ctx().clone().with_ref(r);
         let a = m.with_ctx(&ctx, |m| {
             crate::mutual_def::with_exporting_cmd(m, false, |m| elab_attr(m, attr))
@@ -264,10 +267,11 @@ pub fn elab_decl_attrs_cmd(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: &Syntax,
 ) -> core::result::Result<lean_obj::LArray<Attribute>, Exception> {
-    let insts: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&crate::quot::arg(stx, 1))
-        .iter()
-        .cloned()
-        .collect();
+    let insts: Vec<Syntax> =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&crate::quot::arg(stx, 1))
+            .iter()
+            .cloned()
+            .collect();
     elab_attrs_cmd(m, &insts).map(|attrs| with_decl_attrs_stx(attrs, stx))
 }
 
@@ -276,10 +280,11 @@ pub fn elab_decl_attrs_term(
     m: &mut lean_types::monad::TermM<'_>,
     stx: &Syntax,
 ) -> core::result::Result<lean_obj::LArray<Attribute>, Exception> {
-    let insts: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&crate::quot::arg(stx, 1))
-        .iter()
-        .cloned()
-        .collect();
+    let insts: Vec<Syntax> =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&crate::quot::arg(stx, 1))
+            .iter()
+            .cloned()
+            .collect();
     elab_attrs_term(m, &insts).map(|attrs| with_decl_attrs_stx(attrs, stx))
 }
 

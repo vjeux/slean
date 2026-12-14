@@ -148,9 +148,9 @@ pub fn apply_edit_to_hint_q(
     if invalidated {
         return LOption::none();
     }
-    let new_size = lean_calls::init::prelude::bsize(&lean_calls::init::prelude::to_raw_substring(
-        new_text.clone(),
-    ));
+    let new_size = slean_init::core_data::init::prelude::substring_raw_bsize(
+        &slean_init::core_data::init::prelude::string_to_raw_substring(new_text.clone()),
+    );
     let byte_offset = Int::of_nat(&new_size).sub(&Int::of_nat(
         &slean_data::vocab::syntax::range_bsize(&range),
     ));
@@ -542,7 +542,7 @@ pub mod consts {
 /// type's name, `Lean.Server.FileWorker.InlayHintState`, built once (a `TypeName` is its name).
 static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| {
-        lean_calls::init::prelude::mk_str4(
+        slean_init::core_data::init::prelude::name_mk_str4(
             lean_obj::LString::new("Lean"),
             lean_obj::LString::new("Server"),
             lean_obj::LString::new("FileWorker"),

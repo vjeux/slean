@@ -68,7 +68,7 @@ pub fn string_to_legal_or_simple_name(s: LString) -> Name {
 /// is a name literal when every part can be escaped, else `quoteNameMk n`.
 pub fn quote_from(r: Syntax, n: Name, canonical: bool) -> TSyntax {
     use lean_calls::init::meta::defs as d;
-    let info = lean_calls::init::prelude::from_ref(&r, canonical);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, canonical);
     let r = d::set_head_info(r, info);
     let parts = d::get_escaped_name_parts_q(List::nil(), n.clone());
     let q: Syntax = match parts.get() {

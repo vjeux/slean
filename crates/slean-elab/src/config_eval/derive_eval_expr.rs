@@ -283,7 +283,7 @@ fn instance_cmd(
     expected_type: Syntax,
 ) -> Syntax {
     let instance_tk = Syntax::atom(
-        lean_calls::init::prelude::from_ref(cmd_ref, true),
+        slean_init::core_data::init::prelude::source_info_from_ref(cmd_ref, true),
         LString::new("instance"),
     );
     let decl_id = id.map(|id| q.node(ck("declId"), vec![id, q.null(vec![])]));
@@ -590,9 +590,9 @@ fn eval_expr_cmds(
         LArray::new(),
         class_app,
     )?;
-    let eval_expr_name = lean_calls::init::prelude::name_append(
+    let eval_expr_name = slean_init::core_data::init::prelude::name_append(
         inst_name.clone(),
-        lean_calls::init::prelude::mk_simple(LString::new("evalExpr")),
+        slean_init::core_data::init::prelude::name_mk_simple(LString::new("evalExpr")),
     );
     let eval_expr_def =
         Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(eval_expr_name).into_obj());

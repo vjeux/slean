@@ -415,7 +415,10 @@ pub fn run_linters(
                     let n = linter.name().clone();
                     // built only when a trace option is set: the node reads it only then
                     let tag = options(m)?.has_trace().then(|| {
-                        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            n.clone(),
+                            true,
+                        )
                     });
                     with_trace_node(
                         m,
@@ -494,7 +497,10 @@ pub fn run_module_linters(
                     let n = linter.name().clone();
                     // built only when a trace option is set: the node reads it only then
                     let tag = options(m)?.has_trace().then(|| {
-                        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            n.clone(),
+                            true,
+                        )
                     });
                     with_trace_node(
                         m,
@@ -843,9 +849,10 @@ fn fresh_mvar_id(m: &mut CommandM<'_>) -> R<lean_types::lean::expr::MVarId> {
     crate::command::lift_core_m_with(m, |core| {
         // `mkFreshId`: the generator's current name, the generator advanced.
         let g = core.with_state(|s| s.ngen().clone());
-        let n = lean_calls::init::meta::defs::curr(g.clone());
-        core.state()
-            .update(|s| s.with_ngen(lean_calls::init::meta::defs::next(g)));
+        let n = slean_init::core_data::init::meta::defs::name_generator_curr(g.clone());
+        core.state().update(|s| {
+            s.with_ngen(slean_init::core_data::init::meta::defs::name_generator_next(g))
+        });
         Ok(lean_types::lean::expr::MVarId::mk(n))
     })
 }

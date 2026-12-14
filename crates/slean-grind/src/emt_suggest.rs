@@ -49,7 +49,7 @@ fn patterns_eq(a: &List<Expr>, b: &List<Expr>) -> bool {
 
 fn ref_info(m: &mut MetaM<'_>) -> SourceInfo {
     let r = m.inner().ref_();
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn node(info: &SourceInfo, kind: &Name, args: Vec<Syntax>) -> Syntax {

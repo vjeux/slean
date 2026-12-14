@@ -825,7 +825,7 @@ fn cls() -> Name {
 
 /// `toString n` for a name (`Name.toString`, escaped).
 fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -855,7 +855,7 @@ fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String
         for (x, v) in entries {
             let name = crate::lcnf::compiler_m_ports::entries::get_binder_name(m, x)?;
             let s = LString::new(&name_to_string(&name));
-            let quoted = Format::text(lean_calls::init::data::repr::string_quote(s));
+            let quoted = Format::text(slean_init::core_data::init::data::repr::string_quote(s));
             let pair = join(vec![quoted, entries::value_to_format(v)]);
             items.push(fmt::bracket(LString::new("("), pair, LString::new(")")));
         }
@@ -1016,7 +1016,7 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
                 }
                 DeclValueView::Extern { .. } => 0,
             };
-            let name = lean_calls::init::data::to_string::name::to_string(
+            let name = slean_init::core_data::init::data::to_string::name::name_to_string(
                 d.to_signature().name().clone(),
                 true,
             );

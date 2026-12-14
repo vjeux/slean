@@ -280,7 +280,7 @@ pub fn solver_action(
 fn mbtc_syntax(m: &mut GrindM<'_>) -> TSyntax {
     let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
     let r = slean_core::rt::core_m::CoreOps::ref_(core);
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let atom = Syntax::atom(info.clone(), lean_obj::LString::new("mbtc"));
     TSyntax::from_obj(
         Syntax::node(
@@ -423,7 +423,7 @@ pub fn mk_grind_seq(s: &List<TSyntax>) -> Syntax {
 
 fn core_ref_info(m: &mut lean_types::monad::CoreM<'_>) -> lean_types::init::prelude::SourceInfo {
     let r = slean_core::rt::core_m::CoreOps::ref_(m);
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn quoted(
@@ -522,15 +522,15 @@ slean_sym::name! {
 }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::small(i))
 }
 
 fn of_kind(s: &Syntax, k: &lean_types::init::prelude::Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(s.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
 }
 
 fn null_n(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &lean_obj::Nat::small(n))
 }
 
 /// `TGrindStep.getTactic step`: the step's tactic (`$tac:grind $[| $_]?`), else an empty null
@@ -542,7 +542,7 @@ pub fn grind_step_get_tactic(step: &Syntax) -> TSyntax {
     }
     let tac = TSyntax::from_obj(arg(step, 0).into_obj());
     let opt = arg(step, 1);
-    if lean_calls::init::meta::defs::is_none(&opt) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         return tac;
     }
     if !null_n(&opt, 2) || !null_n(&arg(&opt, 1), 1) {
@@ -561,7 +561,7 @@ fn grouped_steps(seq_stx: &Syntax) -> Option<Vec<TSyntax>> {
     if !of_kind(&inner, K_GRIND_SEQ1.get()) {
         return None;
     }
-    let args = lean_calls::init::prelude::get_args(&arg(&inner, 0));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(&inner, 0));
     Some(args.iter().step_by(2).map(grind_step_get_tactic).collect())
 }
 

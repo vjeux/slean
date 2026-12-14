@@ -27,7 +27,7 @@ impl Quote {
     pub fn new(ctx: &lean_types::lean::core_m::Context) -> Quote {
         let cold = ctx.to_cold();
         Quote {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             quot_context: cold.quot_context().clone(),
             scope: cold.curr_macro_scope().clone(),
         }
@@ -54,7 +54,7 @@ impl Quote {
             PosRaw::mk(Nat::small(0)),
             PosRaw::mk(Nat::small(raw.len())),
         );
-        let val = lean_calls::init::prelude::lean_add_macro_scope(
+        let val = slean_init::core_data::init::prelude::add_macro_scope(
             self.quot_context.clone(),
             val.clone(),
             self.scope.clone(),

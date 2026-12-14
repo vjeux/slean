@@ -404,7 +404,7 @@ pub fn find_cmd_parsed_snap_is_after_hover_pos(
     hover_pos: &PosRaw,
     cmd_parsed: &CommandParsedSnapshot,
 ) -> bool {
-    match lean_calls::init::prelude::syntax_get_pos_q(cmd_parsed.stx(), true).get() {
+    match slean_init::core_data::init::prelude::syntax_get_pos_q(cmd_parsed.stx(), true).get() {
         Some(start_pos) => hover_pos.byte_idx() < start_pos.byte_idx(),
         None => false,
     }

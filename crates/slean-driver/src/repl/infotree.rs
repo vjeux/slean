@@ -36,11 +36,11 @@ pub fn is_sorry_term(stx: &Syntax) -> bool {
 /// `stxRange fileMap stx`: where `stx` starts and ends, as lines and columns (its start, else 0;
 /// its end, else its start).
 pub fn stx_range(file_map: &FileMap, stx: &Syntax) -> (Position, Position) {
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned()
         .unwrap_or_else(|| <PosRaw as lean_types::init::prelude::PosRawApi>::mk(Nat::small(0)));
-    let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+    let end_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .cloned()
         .unwrap_or_else(|| pos.clone());
@@ -120,9 +120,11 @@ pub fn sorries(t: &InfoTree) -> Vec<FoundSorry> {
     for (info, ctx) in tactics {
         if let (InfoView::OfTacticInfo { i }, Some(ctx)) = (info.view(), ctx) {
             let cci = ctx.to_command_context_info().clone();
-            let ngen = lean_calls::init::meta::defs::mk_child(cci.ngen().clone())
-                .fst()
-                .clone();
+            let ngen = slean_init::core_data::init::meta::defs::name_generator_mk_child(
+                cci.ngen().clone(),
+            )
+            .fst()
+            .clone();
             let range = stx_range(cci.file_map(), i.to_elab_info().stx());
             let cci = cci.with_mctx(i.mctx_before().clone()).with_ngen(ngen);
             let goal = i
@@ -173,7 +175,7 @@ pub fn sorries(t: &InfoTree) -> Vec<FoundSorry> {
 /// `toString mvarId` (`instToStringMVarId`: its name).
 pub fn mvar_string(g: &MVarId) -> String {
     use lean_types::lean::expr::MVarIdApi as _;
-    lean_calls::init::data::to_string::name::to_string(g.name().clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(g.name().clone(), true)
         .as_str()
         .to_string()
 }
@@ -185,7 +187,7 @@ pub fn info_is_original(i: &Info) -> bool {
     }
     let stx = slean_elab::info_tree::basic::info_stx(i);
     matches!(
-        lean_calls::init::prelude::get_head_info(&stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
     )
 }
@@ -203,7 +205,7 @@ pub fn is_substantive(stx: &Syntax) -> bool {
     match tactic_name(stx) {
         None => false,
         Some(n) => !matches!(
-            lean_calls::init::data::to_string::name::to_string(n, false).as_str(),
+            slean_init::core_data::init::data::to_string::name::name_to_string(n, false).as_str(),
             "null"
                 | "Lean.cdot"
                 | "Lean.cdotTk"
@@ -272,7 +274,7 @@ fn ctx_before(
     i: &lean_types::lean::elab::info_tree::types::TacticInfo,
 ) -> ContextInfo {
     let cci = ctx.to_command_context_info().clone();
-    let ngen = lean_calls::init::meta::defs::mk_child(cci.ngen().clone())
+    let ngen = slean_init::core_data::init::meta::defs::name_generator_mk_child(cci.ngen().clone())
         .fst()
         .clone();
     let cci = cci.with_mctx(i.mctx_before().clone()).with_ngen(ngen);

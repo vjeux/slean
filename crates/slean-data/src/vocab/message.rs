@@ -348,7 +348,7 @@ pub fn message_of_format(fmt: Format) -> MessageData {
 /// `MessageData.ofName n`: `format n`.
 pub fn message_of_name(n: Name) -> MessageData {
     of_format(Format::text(
-        lean_calls::init::data::to_string::name::to_string(n, true),
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true),
     ))
 }
 /// `MessageData.bracket l f r`: `group (nest l.length (l ++ f ++ r))`.
@@ -542,7 +542,10 @@ pub mod closed_terms {
     }
     /// `instTypeNameMessageData`: the type's name, `Lean.MessageData` (a `TypeName` is its name).
     static TYPE_NAME_MESSAGE_DATA: LeanLazy<Name> = LeanLazy::new(|| {
-        lean_calls::init::prelude::mk_str2(LString::new("Lean"), LString::new("MessageData"))
+        slean_init::core_data::init::prelude::name_mk_str2(
+            LString::new("Lean"),
+            LString::new("MessageData"),
+        )
     });
     /// `instTypeNameMessageData`.
     pub fn inst_type_name_message_data() -> Name {

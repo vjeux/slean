@@ -43,7 +43,7 @@ fn add_config_item(stx: &Syntax, item: Syntax) -> Syntax {
 
 /// `(Lean.Parser.Tactic.configItem| +$name)`, hygiene off.
 fn pos_config_item(c: &CoreM<'_>, name: &Name, text: &str) -> Syntax {
-    let info = lean_calls::init::prelude::from_ref(&c.ref_(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&c.ref_(), false);
     let id = Syntax::ident(
         info.clone(),
         slean_tactic::quote::raw_substring(text),
@@ -73,7 +73,7 @@ fn add_decide(c: &CoreM<'_>, stx: &Syntax) -> Syntax {
 
 /// `setKind stx str kind`: `stx` as a `kind` node whose first atom reads `str`.
 fn set_kind(stx: &Syntax, s: &str, kind: &Name) -> Syntax {
-    let stx = lean_calls::init::prelude::set_kind(stx.clone(), kind.clone());
+    let stx = slean_init::core_data::init::prelude::syntax_set_kind(stx.clone(), kind.clone());
     syntax::set_arg(stx, 0, syntax::atom(s))
 }
 
@@ -81,7 +81,7 @@ fn set_kind(stx: &Syntax, s: &str, kind: &Name) -> Syntax {
 /// `tokenNew +arith +decide ...`.
 fn add_suggestions(m: &mut MetaM<'_>, stx: &Syntax, token_new: &str, kind_new: &Name) -> Res<()> {
     let stx2 = set_kind(stx, token_new, kind_new);
-    let stx2 = lean_calls::init::meta::defs::unset_trailing(stx2);
+    let stx2 = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx2);
     let s1 = TSyntax::from_obj(add_arith(m.inner(), &stx2).into_obj());
     let s2 = TSyntax::from_obj(add_arith(m.inner(), &add_decide(m.inner(), &stx2)).into_obj());
     let sugg = |s: TSyntax| {

@@ -444,7 +444,7 @@ pub fn should_propagate_expected_type_for(next_arg: lean_types::lean::elab::arg:
     match next_arg.view() {
         ArgView::Expr { .. } => false,
         ArgView::Stx { val } => {
-            let k = lean_calls::init::prelude::get_kind(val.clone());
+            let k = slean_init::core_data::init::prelude::syntax_get_kind(val.clone());
             !name_beq(&k, TERM_HOLE.get())
                 && !name_beq(&k, TERM_SYNTHETIC_HOLE.get())
                 && !name_beq(&k, TERM_BY_TACTIC.get())
@@ -683,7 +683,7 @@ pub fn add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Expr) -> Resul
     let param_idx = st(m, |s| s.f_args().len() as u64);
     let (n2, a2) = (arg_name.clone(), arg.clone());
     slean_core::rt::trace::trace(m, ELAB_APP_ARGS.get(), move || {
-        let name_part = if lean_calls::init::prelude::has_macro_scopes(&n2) {
+        let name_part = if slean_init::core_data::init::prelude::name_has_macro_scopes(&n2) {
             text("")
         } else {
             MessageData::compose(
@@ -1024,7 +1024,7 @@ pub fn elab_app_args_main(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
                 elab_and_add_new_arg(m, binder_name, named_arg.val().clone())?;
                 continue;
             }
-            if !lean_calls::init::prelude::has_macro_scopes(&binder_name) {
+            if !slean_init::core_data::init::prelude::name_has_macro_scopes(&binder_name) {
                 push_found_named_arg(m, binder_name.clone())?;
             }
             let bi = get_param_info(m)?;
@@ -1438,16 +1438,16 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
             };
             // `(by $(⟨tacticSyntax⟩))`, then every node's info replaced (`rewriteBottomUp`).
             let r#ref = m.inner().inner().inner().ctx().r#ref().clone();
-            let info0 = lean_calls::init::prelude::from_ref(&r#ref, false);
+            let info0 = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
             let by_atom = Syntax::atom(info0.clone(), LString::new("by"));
-            let tactic_block = lean_calls::init::prelude::node2(
+            let tactic_block = slean_init::core_data::init::prelude::syntax_node2(
                 info0,
                 TERM_BY_TACTIC.get().clone(),
                 by_atom,
                 tactic_syntax,
             );
             let info = slean_data::vocab::syntax::non_canonical_synthetic(
-                lean_calls::init::prelude::get_head_info(&r#ref),
+                slean_init::core_data::init::prelude::syntax_get_head_info(&r#ref),
             );
             let tactic_block = rewrite_bottom_up_set_info(&info, &tactic_block);
             let arg_expected_type = get_arg_expected_type(m)?;
@@ -1972,7 +1972,7 @@ fn elab_as_elim_q(
                     match first.view() {
                         ArgView::Expr { .. } => return none(),
                         ArgView::Stx { val } => {
-                            return if lean_calls::init::prelude::is_of_kind(
+                            return if slean_init::core_data::init::prelude::syntax_is_of_kind(
                                 val.clone(),
                                 TERM_HOLE.get(),
                             ) {
@@ -2969,7 +2969,7 @@ pub fn elab_app_fn_resolutions(
                     List::from_vec(vec![])
                 };
                 let name = slean_data::data::name::get_string_bang(
-                    &lean_calls::init::prelude::get_id(field),
+                    &slean_init::core_data::init::prelude::syntax_get_id(field),
                 );
                 lvals2.push(LVal::field_name(
                     field.clone(),
@@ -3571,11 +3571,11 @@ pub fn elab_app_fn_resolutions_to_name_go(
 ) -> Name {
     let mut out = <Name as lean_types::init::prelude::NameApi>::anonymous();
     for field in fields.iter().collect::<Vec<_>>().into_iter().rev() {
-        let s = lean_calls::init::data::to_string::name::to_string(
-            lean_calls::init::prelude::get_id(field),
+        let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+            slean_init::core_data::init::prelude::syntax_get_id(field),
             true,
         );
-        out = lean_calls::init::prelude::mk_str(out, s);
+        out = slean_init::core_data::init::prelude::name_mk_str(out, s);
     }
     out
 }
@@ -3626,7 +3626,7 @@ pub fn add_lval_arg_throw_unusable_parameter(
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let fmsg = add_lval_arg_fun_msg(f_pre_coercion_q, f);
     let user_name = x_decl.user_name().clone();
-    let hygienic = lean_calls::init::prelude::has_macro_scopes(&user_name);
+    let hygienic = slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name);
     let note_msg = if !allow_named && !hygienic {
         slean_data::vocab::message::message_note(MessageData::compose(
             MessageData::compose(
@@ -3911,7 +3911,7 @@ fn find_method_in(
 ) -> Result<Option<lean_types::Prod<Name, Name>>> {
     use lean_types::ProdApi as _;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let full = lean_calls::init::prelude::name_append(
+    let full = slean_init::core_data::init::prelude::name_append(
         slean_core::private_name::private_to_user_name(struct_name.clone()),
         field_name.clone(),
     );
@@ -4043,7 +4043,10 @@ pub fn elab_app_args_elab_as_elim_q(
             ) {
                 (true, Some(ArgView::Expr { .. })) => Ok(LOption::none()),
                 (true, Some(ArgView::Stx { val })) => {
-                    if lean_calls::init::prelude::is_of_kind(val.clone(), TERM_HOLE.get()) {
+                    if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                        val.clone(),
+                        TERM_HOLE.get(),
+                    ) {
                         Ok(LOption::some(elim_info.clone()))
                     } else {
                         Ok(LOption::none())
@@ -4394,7 +4397,10 @@ pub fn resolve_lval_aux(
                 suffix_q.get(),
             ) {
                 (ExprView::Const { decl_name: c, .. }, Some(suffix)) => {
-                    let c = lean_calls::init::prelude::name_append(c.clone(), suffix.clone());
+                    let c = slean_init::core_data::init::prelude::name_append(
+                        c.clone(),
+                        suffix.clone(),
+                    );
                     throw_unknown(m, c, full_ref)
                 }
                 _ => throw_invalid_field_at(
@@ -4489,7 +4495,7 @@ pub fn resolve_lval_aux(
                     suffix_q, full_ref, ..
                 },
             ) if suffix_q.get().is_some() => {
-                let c = lean_calls::init::prelude::name_append(
+                let c = slean_init::core_data::init::prelude::name_append(
                     c.clone(),
                     suffix_q.get().cloned().expect("checked"),
                 );
@@ -4645,7 +4651,7 @@ pub fn elab_pipe_proj(
             let (args_v, ellipsis) = (rest.fst().clone(), rest.snd().get());
             let q = crate::syntax::term_quot(m);
             let tk_atom = Syntax::atom(
-                lean_calls::init::prelude::from_ref(&tk, true),
+                slean_init::core_data::init::prelude::source_info_from_ref(&tk, true),
                 LString::new("|>."),
             );
             let univs = match &us_q {
@@ -4657,14 +4663,14 @@ pub fn elab_pipe_proj(
                 vec![e.clone(), tk_atom, f.clone(), univs, q.null(vec![])],
             );
             if let (Some(start), Some(stop)) = (
-                lean_calls::init::prelude::syntax_get_pos_q(&e, false)
+                slean_init::core_data::init::prelude::syntax_get_pos_q(&e, false)
                     .get()
                     .cloned(),
-                lean_calls::init::prelude::syntax_get_tail_pos_q(&f, false)
+                slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&f, false)
                     .get()
                     .cloned(),
             ) {
-                new_stx = lean_calls::init::meta::defs::set_info(
+                new_stx = slean_init::core_data::init::meta::defs::syntax_set_info(
                     SourceInfo::synthetic(start, stop, true),
                     new_stx,
                 );
@@ -4969,7 +4975,7 @@ pub fn throw_invalid_named_arg(
         slean_data::lean_globals::lean::message::NIL.get().clone()
     } else {
         let span = crate::quot::arg(&r#ref, 1);
-        let head = lean_calls::init::prelude::get_head_info(&span);
+        let head = slean_init::core_data::init::prelude::syntax_get_head_info(&span);
         if matches!(head.view(), SourceInfoView::Original { .. }) {
             let suggestions = named_arg_hint_suggestions(&named_arg, &span, &valid_names);
             let header = slean_data::vocab::message::message_of_format(
@@ -5277,7 +5283,7 @@ fn mk_tuple_hint_core(
     let num_comps = arity.saturating_add(1);
     let idx_n = idx.to_u64().unwrap_or(u64::MAX);
     let original = matches!(
-        lean_calls::init::prelude::get_head_info(&r#ref).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(&r#ref).view(),
         SourceInfoView::Original { .. }
     );
     if !(idx_n <= num_comps && original) {
@@ -5751,7 +5757,7 @@ pub fn resolve_dotted_ident_fn_go(
                     crate::term::term_elab_m::throw_error_spec(m, msg)?;
                 }
                 let core_ctx = m.inner().inner().ctx().clone();
-                let full_name = lean_calls::init::prelude::name_append(
+                let full_name = slean_init::core_data::init::prelude::name_append(
                     slean_core::private_name::private_to_user_name(decl_name),
                     id.clone(),
                 );
@@ -5997,7 +6003,10 @@ pub fn mk_fresh_binder_name_core_spec(
     let next = fresh.add(&Nat::from_u64(1));
     m.state().update(|s| s.with_next_macro_scope(next));
     let ctx = m.ctx().to_cold().quot_context().clone();
-    Ok(lean_calls::init::prelude::lean_add_macro_scope(ctx, name_of(&["x"]), fresh).into_obj())
+    Ok(
+        slean_init::core_data::init::prelude::add_macro_scope(ctx, name_of(&["x"]), fresh)
+            .into_obj(),
+    )
 }
 
 /// `withLocalDeclD n type k` in `ElabAppArgs.M` (`map1MetaM` over `withLocalDeclImp` through the
@@ -6678,7 +6687,8 @@ pub fn forall_telescope_reducing_at_elab_as_elim(
 pub fn invalid_named_arg_title(named_arg: Obj, escape: u8, tick: &Obj, s: &Obj) -> Obj {
     use lean_types::lean::elab::arg::NamedArgApi as _;
     let name = NamedArg::from_obj(named_arg).name().clone();
-    let name = lean_calls::init::data::to_string::name::to_string(name, escape != 0);
+    let name =
+        slean_init::core_data::init::data::to_string::name::name_to_string(name, escape != 0);
     let t = format!(
         "Change argument name `{}` to `{}{}",
         name.as_str(),
@@ -6701,8 +6711,10 @@ pub fn change_to_field_title(s: &Obj) -> Obj {
 /// `findDeprecatedBinderName?`'s code-action title (its loop's `_lam_0`):
 /// `` s!"Rename argument `{entry.oldArg}` to `{s}`" ``.
 pub fn rename_argument_title(old_arg: Obj, escape: u8, s: &Obj) -> Obj {
-    let old =
-        lean_calls::init::data::to_string::name::to_string(Name::from_obj(old_arg), escape != 0);
+    let old = slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::from_obj(old_arg),
+        escape != 0,
+    );
     let t = format!(
         "Rename argument `{}` to `{}`",
         old.as_str(),
@@ -6714,8 +6726,10 @@ pub fn rename_argument_title(old_arg: Obj, escape: u8, s: &Obj) -> Obj {
 /// `synthesizePendingAndNormalizeFunType`'s code-action title (its loop's `_lam_0`):
 /// `` s!"Delete deprecated argument `{entry.oldArg}`" ``.
 pub fn delete_argument_title(old_arg: Obj, escape: u8, _s: &Obj) -> Obj {
-    let old =
-        lean_calls::init::data::to_string::name::to_string(Name::from_obj(old_arg), escape != 0);
+    let old = slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::from_obj(old_arg),
+        escape != 0,
+    );
     LString::new(&format!("Delete deprecated argument `{}`", old.as_str())).into_obj()
 }
 
@@ -6763,7 +6777,9 @@ fn named_arg_hint_suggestions(
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
     };
-    let to_s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    let to_s = |n: &Name| {
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+    };
     let title = title_paps::invalid_named_arg(
         named_arg.clone().into_obj(),
         Obj::boxed(1),
@@ -6902,7 +6918,7 @@ fn named_args_not_applicable(
                     let msg = crate::deprecated_arg::format_deprecated_arg_msg(entry.clone());
                     let r = na.r#ref().clone();
                     let original = matches!(
-                        lean_calls::init::prelude::get_head_info(&r).view(),
+                        slean_init::core_data::init::prelude::syntax_get_head_info(&r).view(),
                         lean_types::init::prelude::SourceInfoView::Original { .. }
                     );
                     let hint = if original {
@@ -6988,12 +7004,13 @@ fn deprecated_binder_name_loop(
         let msg = crate::deprecated_arg::format_deprecated_arg_msg(entry.clone());
         let span = crate::quot::arg(na.r#ref(), 1);
         let original = matches!(
-            lean_calls::init::prelude::get_head_info(&span).view(),
+            slean_init::core_data::init::prelude::syntax_get_head_info(&span).view(),
             lean_types::init::prelude::SourceInfoView::Original { .. }
         );
         let hint = if original {
-            let to_s =
-                |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+            let to_s = |n: &Name| {
+                slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+            };
             let title =
                 title_paps::rename_argument(entry.old_arg().clone().into_obj(), Obj::boxed(1));
             let s = hint_suggestion(

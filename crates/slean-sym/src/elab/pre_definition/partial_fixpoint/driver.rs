@@ -210,7 +210,7 @@ fn panic_term<T>(line: u64, col: u64, msg: &str) -> R<T> {
 fn with_ref_meta<T>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> T) -> T {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), f)
 }
@@ -780,7 +780,10 @@ fn partial_fixpoint_body(
     let decl_name = if pre_defs.len() == 1 && fp::fixed_are_prefix(fixed_param_perms.clone()) {
         pre_def0.decl_name().clone()
     } else {
-        lean_calls::init::prelude::name_append(pre_def0.decl_name().clone(), nm("mutual"))
+        slean_init::core_data::init::prelude::name_append(
+            pre_def0.decl_name().clone(),
+            nm("mutual"),
+        )
     };
     let packed_type2 = mk_forall_fvars_default(m.inner_mut(), &fixed_args, packed_type.clone())?;
     let packed_value2 = mk_lambda_fvars_default(m.inner_mut(), &fixed_args, packed_value)?;

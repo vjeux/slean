@@ -38,7 +38,7 @@ name! {
 /// position).
 fn with_ref_term<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
     let core_ctx = m.inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx)), f)
 }
@@ -67,7 +67,7 @@ pub fn elab_triple(
     stx: &Syntax,
     _expected_type_q: Option<&Expr>,
 ) -> Result<Expr, Exception> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), KIND_TRIPLE.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), KIND_TRIPLE.get()) {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let p = arg(stx, 1);
@@ -129,8 +129,8 @@ pub fn elab_triple(
         })
     })?;
     let core_ctx = m.inner().inner().ctx().clone();
-    let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
-    let spred = lean_calls::init::prelude::node3(
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
+    let spred = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         KIND_SPRED.get().clone(),
         Syntax::atom(info.clone(), LString::new("spred(")),
@@ -168,10 +168,10 @@ fn unexpand_post_cond(
     use lean_types::init::prelude::{TSyntax, TSyntaxApi};
     let t = slean_pp::delab_basic::with_app_arg(m, slean_pp::delab_basic::delab)?;
     let ts = t.raw().clone();
-    let fun_parts = if lean_calls::init::prelude::is_of_kind(ts.clone(), KIND_FUN.get()) {
+    let fun_parts = if slean_init::core_data::init::prelude::syntax_is_of_kind(ts.clone(), KIND_FUN.get()) {
         let b = arg(&ts, 1);
-        if lean_calls::init::prelude::is_of_kind(b.clone(), KIND_BASIC_FUN.get())
-            && lean_calls::init::prelude::matches_null(arg(&b, 1), &lean_obj::Nat::small(0))
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(b.clone(), KIND_BASIC_FUN.get())
+            && slean_init::core_data::init::prelude::syntax_matches_null(arg(&b, 1), &lean_obj::Nat::small(0))
         {
             Some((arg(&b, 0), arg(&b, 3)))
         } else {
@@ -181,10 +181,10 @@ fn unexpand_post_cond(
         None
     };
     let core_ctx = m.inner().inner().ctx().clone();
-    let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
     match fun_parts {
         Some((xs, e)) => {
-            let xs: Vec<Syntax> = lean_calls::init::prelude::get_args(&xs)
+            let xs: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&xs)
                 .iter()
                 .cloned()
                 .collect();
@@ -192,7 +192,7 @@ fn unexpand_post_cond(
             let node = |k: &lean_types::init::prelude::Name, args: Vec<Syntax>| {
                 Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
             };
-            let stx = lean_calls::init::prelude::node5(
+            let stx = slean_init::core_data::init::prelude::syntax_node5(
                 info.clone(),
                 kind.clone(),
                 node(KIND_GROUP.get(), vec![]),
@@ -205,8 +205,8 @@ fn unexpand_post_cond(
         }
         None => {
             let ident = lean_calls::init::meta::defs::lean_mk_ident(konst_name.clone());
-            let args = lean_calls::init::prelude::node1(info.clone(), KIND_NULL.get().clone(), ts);
-            Ok(TSyntax::mk(lean_calls::init::prelude::node2(
+            let args = slean_init::core_data::init::prelude::syntax_node1(info.clone(), KIND_NULL.get().clone(), ts);
+            Ok(TSyntax::mk(slean_init::core_data::init::prelude::syntax_node2(
                 info,
                 KIND_APP.get().clone(),
                 ident.raw().clone(),
@@ -327,8 +327,8 @@ impl UnpackQuot {
         .collect();
         let ident = Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new("")),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 lean_types::init::prelude::Name::anonymous(),
                 self.scope.clone(),
@@ -350,7 +350,7 @@ fn is_hygienic_lparen(stx: &Syntax) -> bool {
     }
     let hyg = arg(&lp, 1);
     is_of_kind(hyg.clone(), UNPACK_HYGIENE_INFO.get())
-        && lean_calls::init::prelude::matches_ident(
+        && slean_init::core_data::init::prelude::syntax_matches_ident(
             &arg(&hyg, 0),
             &lean_types::init::prelude::Name::anonymous(),
         )
@@ -437,7 +437,7 @@ pub fn spred_unpack(
     let ctx = m.inner().inner().ctx();
     let cold = ctx.to_cold();
     let q = UnpackQuot {
-        info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+        info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
         main_module: cold.quot_context().clone(),
         scope: cold.curr_macro_scope().clone(),
     };

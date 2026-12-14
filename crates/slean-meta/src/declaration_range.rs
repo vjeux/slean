@@ -159,19 +159,19 @@ pub fn add_declaration_ranges_for_builtin<M: DeclRangeM>(
     mods_stx: lean_types::init::prelude::Syntax,
     decl_stx: lean_types::init::prelude::Syntax,
 ) {
-    let example = lean_calls::init::prelude::mk_str4(
+    let example = slean_init::core_data::init::prelude::name_mk_str4(
         lean_obj::LString::new("Lean"),
         lean_obj::LString::new("Parser"),
         lean_obj::LString::new("Command"),
         lean_obj::LString::new("example"),
     );
     if lean_calls::init::prelude::name_beq(
-        &lean_calls::init::prelude::get_kind(decl_stx.clone()),
+        &slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()),
         &example,
     ) {
         return;
     }
-    let stx = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
+    let stx = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
         mods_stx,
         decl_stx.clone(),
     ]));

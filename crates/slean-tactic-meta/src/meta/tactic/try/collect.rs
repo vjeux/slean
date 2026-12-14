@@ -188,7 +188,8 @@ fn save_eqn_candidate(m: &mut MetaM<'_>, st: &mut St, decl_name: &Name) -> MetaR
 
 /// `getEqDefDecl? declName`: `declName.eq_def`, realized, unless it is an E-matching theorem.
 pub fn get_eq_def_decl_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Option<Name>> {
-    let decl_name = lean_calls::init::prelude::name_append(decl_name.clone(), EQ_DEF.get().clone());
+    let decl_name =
+        slean_init::core_data::init::prelude::name_append(decl_name.clone(), EQ_DEF.get().clone());
     if is_e_match_theorem(m, &decl_name)? {
         return Ok(None);
     }

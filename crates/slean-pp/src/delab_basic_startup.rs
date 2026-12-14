@@ -186,17 +186,20 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
         CompletionInfo, CompletionInfoApi as _, Info, InfoApi as _, InfoStateApi as _,
     };
     let stx = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
-    let kind = lean_calls::init::prelude::get_id(&stx);
+    let kind = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let app = name(&["app"]);
     let enabled = m.with_state(|s| s.info_state().enabled());
     if enabled && !is_atomic(&kind) && get_root(&kind) == app {
-        let c =
-            lean_calls::init::meta::defs::replace_prefix(kind.clone(), &app, &Name::anonymous());
+        let c = slean_init::core_data::init::meta::defs::name_replace_prefix(
+            kind.clone(),
+            &app,
+            &Name::anonymous(),
+        );
         // `mkIdentFrom (mkNullNode (Syntax.identComponents stx).tail.toArray) c (canonical := true)`
         let comps =
             slean_data::vocab::syntax::ident_components(stx.clone(), &lean_types::Option::none());
         let tail: Vec<Syntax> = comps.iter().skip(1).cloned().collect();
-        let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(tail));
+        let null = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(tail));
         let stx2: Syntax = lean_calls::init::meta::defs::mk_ident_from(&null, c.clone(), true)
             .raw()
             .clone();

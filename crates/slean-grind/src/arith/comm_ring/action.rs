@@ -23,7 +23,7 @@ slean_sym::name! {
 pub fn ring_lam_0(g: &mut GrindM<'_>) -> Res<TSyntax> {
     use lean_types::lean::core_m::ContextApi;
     let r = g.inner().inner().inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let atom = Syntax::atom(info.clone(), lean_obj::LString::new("ring"));
     let stx = Syntax::node(info, K_RING.get().clone(), LArray::from_vec(vec![atom]));
     Ok(TSyntax::from_obj(stx.into_obj()))

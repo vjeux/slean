@@ -52,15 +52,15 @@ slean_sym::name! {
 }
 
 fn of_kind(s: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(s.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
 }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(s, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
 }
 
 fn null_n(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `throwError msg` at the current reference.
@@ -200,13 +200,13 @@ pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
     }
     if of_kind(&x, K_SYM.get()) {
         let prio = arg(&x, 1);
-        return match lean_calls::init::meta::defs::is_nat_lit_q(&prio).get() {
+        return match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&prio).get() {
             Some(n) => Ok(AttrKind::symbol(n.clone())),
             None => {
                 // `throwErrorAt prio "priority expected"`.
                 use slean_core::rt::trace::TraceM;
                 let old = slean_core::rt::core_m::CoreOps::ref_(m);
-                let r = lean_calls::init::prelude::replace_ref(&prio, &old);
+                let r = slean_init::core_data::init::prelude::replace_ref(&prio, &old);
                 let msg = m.add_message_context(m!("priority expected"))?;
                 Err(Exception::error(r, msg))
             }
@@ -218,7 +218,7 @@ pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
 /// `getAttrKindFromOpt stx`: `infer` without a modifier, else the modifier's kind.
 pub fn get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
     let opt = arg(stx, 1);
-    if lean_calls::init::meta::defs::is_none(&opt) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         Ok(AttrKind::infer())
     } else {
         get_attr_kind_core(m, &arg(&opt, 0))
@@ -921,20 +921,20 @@ pub fn mk_grind_attr(
     );
     let name = match (min_indexable, show_info) {
         (false, false) => attr_name.clone(),
-        (false, true) => lean_calls::init::meta::defs::append_after(
+        (false, true) => slean_init::core_data::init::meta::defs::name_append_after(
             attr_name.clone(),
             lean_obj::LString::new("?"),
         ),
-        (true, false) => lean_calls::init::meta::defs::append_after(
+        (true, false) => slean_init::core_data::init::meta::defs::name_append_after(
             attr_name.clone(),
             lean_obj::LString::new("!"),
         ),
-        (true, true) => lean_calls::init::meta::defs::append_after(
+        (true, true) => slean_init::core_data::init::meta::defs::name_append_after(
             attr_name.clone(),
             lean_obj::LString::new("!?"),
         ),
     };
-    let s = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string(attr_name, true);
     let s = s.as_str();
     let header = match (min_indexable, show_info) {
         (false, false) => format!("The `[{s}]` attribute is used to annotate declarations."),

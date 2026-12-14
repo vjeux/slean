@@ -419,7 +419,11 @@ pub fn maybe_prepend_expr_sizes_native(
     let n2 = expr_num_objs(&share_common_quick(e.clone())).map_err(|err| io_err(m, err))?;
     let size = slean_data::vocab::expr3::size_without_sharing(&e);
     let t = |s: &str| Format::text(lean_obj::LString::new(s));
-    let n = |k: &lean_obj::Nat| Format::text(lean_calls::init::data::repr::repr_fast(k.clone()));
+    let n = |k: &lean_obj::Nat| {
+        Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(
+            k.clone(),
+        ))
+    };
     let out = Format::append(t("[size "), n(&size));
     let out = Format::append(out, t("/"));
     let out = Format::append(out, n(&n1));

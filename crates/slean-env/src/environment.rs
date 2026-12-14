@@ -1883,7 +1883,7 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
 // ----- AsyncContext and AsyncConsts (the asynchronous constants of an environment branch) -----
 
 fn name_str_of(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -1894,7 +1894,7 @@ pub fn async_context_may_contain(
     n: &Name,
 ) -> bool {
     use lean_types::lean::environment::AsyncContextApi;
-    let erased = lean_calls::init::prelude::erase_macro_scopes(n);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
     slean_data::data::name::is_prefix_of(ctx.decl_prefix(), &private_to_user_name(&erased))
 }
 /// `AsyncContext.descr ctx`.
@@ -2315,7 +2315,7 @@ fn with_async_ctx(
 /// `Environment.enterAsync declName env`: an asynchronous branch for `declName`'s user name.
 pub fn enter_async(decl_name: &Name, env: LeanEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{AsyncContext, AsyncContextApi};
-    let erased = lean_calls::init::prelude::erase_macro_scopes(decl_name);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(decl_name);
     let ctx = AsyncContext::mk(private_to_user_name(&erased), realizing_stack(&env));
     with_async_ctx(env, Some(ctx))
 }
@@ -2627,7 +2627,10 @@ pub fn register_persistent_env_extension_unsafe(
         .iter()
         .any(|ext| lean_calls::init::prelude::name_beq(ext.name(), core.name()))
     {
-        let n = lean_calls::init::data::to_string::name::to_string(core.name().clone(), true);
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
+            core.name().clone(),
+            true,
+        );
         return Err(ext_io_user_error(&format!(
             "invalid environment extension, '{}' has already been used",
             n.as_str()
@@ -2916,7 +2919,7 @@ pub fn eval_const(
 }
 
 fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -3306,9 +3309,12 @@ pub fn add_const_async(
                 let msg = format!(
                     "{}{} to environment as it is restricted to the prefix {}",
                     M_CANNOT_ADD_DECL.get().as_str(),
-                    lean_calls::init::data::to_string::name::to_string(const_name.clone(), true)
-                        .as_str(),
-                    lean_calls::init::data::to_string::name::to_string(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        const_name.clone(),
+                        true
+                    )
+                    .as_str(),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
                         ctx.decl_prefix().clone(),
                         true
                     )
@@ -3432,7 +3438,7 @@ pub fn add_const_async(
 // ----- AddConstAsyncResult commits (Lean source: src/Lean/Environment.lean) -----
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -4073,8 +4079,14 @@ pub fn realize_value(
                 return Err(ext_io_user_error(&format!(
                     "trying to realize `{}` value but `enableRealizationsForConst` must be called \
                      for `{}` first",
-                    lean_calls::init::data::to_string::name::to_string(type_name, true).as_str(),
-                    lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        type_name, true
+                    )
+                    .as_str(),
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        for_const, true
+                    )
+                    .as_str()
                 )));
             }
         }
@@ -4497,8 +4509,10 @@ pub fn realize_const(
     if !are_realizations_enabled_for_const(&env, &for_const) {
         return Err(ext_io_user_error(&format!(
             "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
-            lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
-            lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(const_name, true)
+                .as_str(),
+            slean_init::core_data::init::data::to_string::name::name_to_string(for_const, true)
+                .as_str()
         )));
     }
     let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
@@ -4722,7 +4736,8 @@ pub fn replay_kernel_port(
                 let msg = format!(
                     "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
                      Lean.Environment:2968:17: {} must be definition/theorem",
-                    lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
+                        .as_str()
                 );
                 let inh_k = lean_types::init::prelude::Inhabited::<KernelEnvironment>::from_obj(
                     kenv.clone().into_obj(),
@@ -5453,7 +5468,7 @@ pub fn kernel_is_def_eq_guarded(
 
 /// `toString n` of an extension's name, for the panic messages below.
 pub(crate) fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
-    lean_calls::init::data::to_string::name::to_string(env_ext_name(ext), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(env_ext_name(ext), true)
         .as_str()
         .to_string()
 }
@@ -5568,7 +5583,10 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
         if i > 0 {
             s.push_str(", ");
         }
-        s.push_str(lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str());
+        s.push_str(
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+                .as_str(),
+        );
     }
     s.push(']');
     lean_obj::LString::new(&s)
@@ -5619,8 +5637,11 @@ pub fn display_stats(
                 if i.is_exported() { "public " } else { "" },
                 if i.is_meta() { "meta " } else { "" },
                 if i.import_all() { "all " } else { "" },
-                lean_calls::init::data::to_string::name::to_string(i.module().clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    i.module().clone(),
+                    true
+                )
+                .as_str()
             )
         })
         .collect();
@@ -5673,7 +5694,7 @@ pub fn display_stats(
         let name = Name::from_obj(field(descr, 1));
         println(format!(
             "extension '{}'",
-            lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
         ))?;
         // `.async _` read as `.sync`
         let mode = field(ext.as_obj(), 2);

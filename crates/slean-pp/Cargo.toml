@@ -10,6 +10,8 @@ repository.workspace = true
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../slean-init" }
 slean-config = { path = "../slean-config" }
+# Init and Std in Rust (spec 002 FR29): their ports called directly.
+slean-init = { path = "../slean-init" }
 slean-version = { path = "../slean-version" }
 # The direct formatters' registry (`direct.rs`).
 rustc-hash = { workspace = true }

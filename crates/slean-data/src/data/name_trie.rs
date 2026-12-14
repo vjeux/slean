@@ -395,7 +395,7 @@ pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
     if c.tag() == 0 {
         c.field(0).clone()
     } else {
-        lean_obj::Value::into_obj(lean_calls::init::data::repr::repr_fast(
+        lean_obj::Value::into_obj(slean_init::core_data::init::data::repr::nat_repr_fast(
             lean_obj::Nat::from_obj(c.field(0).clone()),
         ))
     }

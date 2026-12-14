@@ -22,7 +22,7 @@ fn name(o: &Obj) -> Name {
 }
 
 fn name_str(n: &Obj) -> String {
-    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true)
         .as_str()
         .to_string()
 }
@@ -257,12 +257,12 @@ pub fn kconfig_decl_get(monad: impl Value, err: impl Value, lake: impl Value, th
             None => {
                 let msg = format!(
                     "package of target '{}/{}' not found in workspace",
-                    lean_calls::init::data::to_string::name::to_string(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
                         Name::cast_ref(pk.get()).clone(),
                         true
                     )
                     .as_str(),
-                    lean_calls::init::data::to_string::name::to_string(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
                         Name::cast_ref(n.get()).clone(),
                         true
                     )

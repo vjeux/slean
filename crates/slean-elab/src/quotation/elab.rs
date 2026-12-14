@@ -125,7 +125,7 @@ pub fn get_sep_from_splice(splice: &Syntax) -> LString {
 /// `resolveSectionVariable sectionVars id`: the section variable `id` (or a prefix of it, the
 /// rest as projections) names, with `id`'s macro scopes.
 pub fn resolve_section_variable(section_vars: &Obj, id: Name) -> List<Prod<Name, List<LString>>> {
-    let view = lean_calls::init::prelude::extract_macro_scopes(id);
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(id);
     let vars = TreeMap::<Name, Name>::cast_ref(section_vars);
     let mut cur = view.name().clone();
     let mut projs: Vec<LString> = Vec::new();
@@ -134,7 +134,9 @@ pub fn resolve_section_variable(section_vars: &Obj, id: Name) -> List<Prod<Name,
             return List::nil();
         };
         let (pre, s) = (pre.clone(), s.clone());
-        let id = lean_calls::init::prelude::review(view.clone().with_name(cur.clone()));
+        let id = slean_init::core_data::init::prelude::macro_scopes_view_review(
+            view.clone().with_name(cur.clone()),
+        );
         if let Some(new_id) = vars.get(lean_containers::name::quick_cmp, &id) {
             let projs = List::from_vec(projs.into_iter().rev().collect());
             return List::from_vec(vec![Prod::new(new_id.clone(), projs)]);
@@ -195,7 +197,10 @@ pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) ->
     let k = if slean_env::environment::contains(env.clone(), k.clone(), true) {
         k
     } else {
-        let k = lean_calls::init::prelude::name_append(name(&["Lean", "Parser", "Category"]), k);
+        let k = slean_init::core_data::init::prelude::name_append(
+            name(&["Lean", "Parser", "Category"]),
+            k,
+        );
         if !slean_env::environment::contains(env, k.clone(), true) {
             return Ok(());
         }
@@ -217,12 +222,12 @@ pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) ->
 
 /// `addNamedQuotInfo stx k`: the name of a `` `(k| … ) `` quotation recorded as `k`.
 pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> {
-    if num_args(stx) == 3 && lean_calls::init::meta::defs::is_atom(&arg(stx, 0)) {
+    if num_args(stx) == 3 && slean_init::core_data::init::meta::defs::syntax_is_atom(&arg(stx, 0)) {
         let a = arg(stx, 0);
         let s = slean_data::vocab::syntax::get_atom_val(&a);
         if s.as_str().chars().count() > 3 {
-            let l = lean_calls::init::prelude::syntax_get_pos_q(&a, true);
-            let r = lean_calls::init::prelude::syntax_get_tail_pos_q(&a, true);
+            let l = slean_init::core_data::init::prelude::syntax_get_pos_q(&a, true);
+            let r = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&a, true);
             if let (Some(l), Some(r)) = (l.get(), r.get()) {
                 use lean_types::init::prelude::{PosRawApi as _, SourceInfoApi as _};
                 let info = SourceInfo::synthetic(
@@ -230,7 +235,7 @@ pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> 
                     lean_types::init::prelude::PosRaw::mk(r.byte_idx().sub(&Nat::small(1))),
                     true,
                 );
-                let n = lean_calls::init::meta::defs::set_info(info, a);
+                let n = slean_init::core_data::init::meta::defs::syntax_set_info(info, a);
                 try_add_syntax_node_kind_info(m, n, k.clone())?;
             }
         }
@@ -261,7 +266,7 @@ fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T
 /// in the info tree).
 pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
     use lean_types::lean::parser::extension::ParserResolutionView;
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let is = |parts: &[&str]| kind == name(parts);
     if is(&["Lean", "Parser", "Command", "quot"]) {
         return add_named_quot_info(m, stx, name(&["command"]));
@@ -287,8 +292,8 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
             ParserResolutionView::Parser { decl, .. } => Ok(decl.clone()),
             ParserResolutionView::Category { cat } => Ok(cat.clone()),
             ParserResolutionView::Alias { .. } => {
-                let n = lean_calls::init::prelude::erase_macro_scopes(
-                    &lean_calls::init::prelude::get_id(&id),
+                let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                    &slean_init::core_data::init::prelude::syntax_get_id(&id),
                 );
                 let k = match slean_parser::safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q(
                     &n,
@@ -405,7 +410,7 @@ pub fn mark_rhss(
         });
         alt_idx_map = alt_idx_map.insert(
             lean_containers::name::quick_cmp,
-            lean_calls::init::prelude::get_id(&idx),
+            slean_init::core_data::init::prelude::syntax_get_id(&idx),
             Nat::from_u64(rhss_new.len() as u64),
         );
         rhss_new.push(tsyntax(rhs));
@@ -432,7 +437,7 @@ fn find_used_alts_go(map: &TreeMap<Name, Nat>, stx: Syntax, used: &mut HashSet<N
             let args = arg(&stx, 1);
             if crate::quot::matches_null(&args, 1) {
                 let rhs = arg(&args, 0);
-                let idv = lean_calls::init::prelude::get_id(&id);
+                let idv = slean_init::core_data::init::prelude::syntax_get_id(&id);
                 if let Some(idx) = map.get(lean_containers::name::quick_cmp, &idv) {
                     *used = std::mem::replace(used, HashSet::empty()).insert(idx.clone());
                     return rhs;
@@ -474,7 +479,10 @@ pub fn check_unused_alts(
                 use lean_types::init::data::format::basic::{Format, FormatApi as _};
                 let text = format!(
                     "redundant alternative #{}",
-                    lean_calls::init::data::repr::repr_fast(Nat::from_u64(i as u64 + 1)).as_str()
+                    slean_init::core_data::init::data::repr::nat_repr_fast(Nat::from_u64(
+                        i as u64 + 1
+                    ))
+                    .as_str()
                 );
                 slean_data::vocab::message::message_of_format(Format::text(LString::new(&text)))
             };
@@ -656,8 +664,9 @@ pub mod entries {
                 return List::nil();
             };
             let (pre, s) = (pre.clone(), s.clone());
-            let id =
-                lean_calls::init::prelude::review(extraction_result.clone().with_name(cur.clone()));
+            let id = slean_init::core_data::init::prelude::macro_scopes_view_review(
+                extraction_result.clone().with_name(cur.clone()),
+            );
             if let Some(new_id) = vars.get(lean_containers::name::quick_cmp, &id) {
                 return List::from_vec(vec![Prod::new(new_id.clone(), List::from_vec(projs))]);
             }
@@ -1010,7 +1019,9 @@ pub fn float_out_antiquot_terms(
             &slean_data::vocab::syntax::get_canonical_antiquot(stx.clone()),
         );
         let atomic_ident = matches!(e.view(), SyntaxView::Ident { .. })
-            && slean_data::data::name::is_atomic(&lean_calls::init::prelude::get_id(&e));
+            && slean_data::data::name::is_atomic(
+                &slean_init::core_data::init::prelude::syntax_get_id(&e),
+            );
         if atomic_ident {
             return Ok(stx);
         }
@@ -1449,7 +1460,9 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
                                 q.node(
                                     term_kind("hole"),
                                     vec![Syntax::atom(
-                                        lean_calls::init::prelude::from_ref(id, true),
+                                        slean_init::core_data::init::prelude::source_info_from_ref(
+                                            id, true,
+                                        ),
                                         LString::new("_"),
                                     )],
                                 )

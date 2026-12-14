@@ -483,7 +483,7 @@ pub fn declare_builtin(
     crate::compiler::implemented_by_attr::without_exporting(m, |m| {
         // `mkAuxDeclName (kind := `_regBuiltin ++ forDecl)` at `CoreM`: the auxiliary-declaration
         // name generator's unique name, the generator advanced.
-        let kind = lean_calls::init::prelude::name_append(
+        let kind = slean_init::core_data::init::prelude::name_append(
             slean_core::rt::names::name(&["_regBuiltin"]),
             for_decl,
         );

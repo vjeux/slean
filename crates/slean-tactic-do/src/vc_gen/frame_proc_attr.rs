@@ -29,7 +29,7 @@ pub fn get_frame_proc_from_decl_impl(decl_name: &Name, ctx: &ImportContext) -> I
     let env = ctx.env().clone();
     let info = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
     let Some(info) = info.get().cloned() else {
-        let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true);
+        let s = slean_init::core_data::init::data::to_string::name::name_to_string(decl_name.clone(), true);
         return Err(IoError::user_error(LString::new(&format!(
             "unknown constant '{}'",
             s.as_str()
@@ -39,7 +39,7 @@ pub fn get_frame_proc_from_decl_impl(decl_name: &Name, ctx: &ImportContext) -> I
         &slean_data::vocab::declaration::ci_type(&info),
         FRAME_PROC_TYPE.get(),
     ) {
-        let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true);
+        let s = slean_init::core_data::init::data::to_string::name::name_to_string(decl_name.clone(), true);
         return Err(IoError::user_error(LString::new(&format!(
             "`{}` is not a `FrameProc`",
             s.as_str()

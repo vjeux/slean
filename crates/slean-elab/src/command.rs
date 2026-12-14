@@ -262,9 +262,9 @@ pub fn get_var_decls(
 /// `addUnivLevel idStx`: `universe u`: the level name added to the current scope (an error when
 /// already declared).
 pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()> {
-    let id = lean_calls::init::prelude::get_id(id_stx);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(id_stx);
     let ctx = m.ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(id_stx, ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(id_stx, ctx.r#ref());
     let ref_ctx = ctx.with_ref(new_ref);
     let level_names = get_level_names(m)?;
     if level_names
@@ -321,8 +321,9 @@ pub fn get_bracketed_binder_ids(
     let ids = |s: &Syntax| -> lean_obj::LArray<Name> {
         lean_obj::LArray::from_vec(get_args(&get_arg(s, &n(1))).iter().map(get_id).collect())
     };
-    let opt_ok =
-        |a: &Syntax| lean_calls::init::meta::defs::is_none(a) || matches_null(a.clone(), &n(2));
+    let opt_ok = |a: &Syntax| {
+        slean_init::core_data::init::meta::defs::syntax_is_none(a) || matches_null(a.clone(), &n(2))
+    };
     if is_of_kind(stx.clone(), K_EXPLICIT_BINDER.get())
         || is_of_kind(stx.clone(), K_IMPLICIT_BINDER.get())
     {
@@ -371,7 +372,7 @@ pub fn visibility_of_bool(is_public: bool) -> lean_types::init::prelude::TSyntax
     };
     // `SourceInfo.fromRef Syntax.missing` is `.none`.
     let info = SourceInfo::none();
-    let stx = lean_calls::init::prelude::node1(
+    let stx = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         kind,
         Syntax::atom(info, lean_obj::LString::new(atom)),
@@ -385,14 +386,14 @@ pub fn visibility_of_attr_kind(
 ) -> lean_types::init::prelude::TSyntax {
     let attr_kind = Syntax::from_obj(attr_kind.into_obj());
     let n = |i: u64| Nat::from_u64(i);
-    let is_local = lean_calls::init::prelude::is_of_kind(
+    let is_local = slean_init::core_data::init::prelude::syntax_is_of_kind(
         attr_kind.clone(),
         &crate::options::name_of(&["Lean", "Parser", "Term", "attrKind"]),
     ) && {
-        let a0 = lean_calls::init::prelude::get_arg(&attr_kind, &n(0));
-        lean_calls::init::prelude::matches_null(a0.clone(), &n(1))
-            && lean_calls::init::prelude::is_of_kind(
-                lean_calls::init::prelude::get_arg(&a0, &n(0)),
+        let a0 = slean_init::core_data::init::prelude::syntax_get_arg(&attr_kind, &n(0));
+        slean_init::core_data::init::prelude::syntax_matches_null(a0.clone(), &n(1))
+            && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                slean_init::core_data::init::prelude::syntax_get_arg(&a0, &n(0)),
                 &crate::options::name_of(&["Lean", "Parser", "Term", "local"]),
             )
     };
@@ -603,8 +604,8 @@ pub fn with_init_quot_context(
     };
     let main = get_main_module(m)?;
     let ctx_name = |idx: u64| {
-        lean_calls::init::prelude::mk_str(
-            lean_calls::init::prelude::mk_num(main.clone(), Nat::from_u64(idx)),
+        slean_init::core_data::init::prelude::name_mk_str(
+            slean_init::core_data::init::prelude::name_mk_num(main.clone(), Nat::from_u64(idx)),
             lean_obj::LString::new("_hygCtx"),
         )
     };
@@ -2181,7 +2182,7 @@ pub fn with_trace_node_cmd<T>(
     }
     let node =
         crate::syntax::command_add_message_context(m, MessageData::trace(data, message, msgs))?;
-    let r2 = lean_calls::init::prelude::replace_ref(&r, &get_ref(m)?);
+    let r2 = slean_init::core_data::init::prelude::replace_ref(&r, &get_ref(m)?);
     set_traces(
         m,
         slean_core::rt::imports::persistent_array_push(old, TraceElem::mk(r2, node)),
@@ -2282,7 +2283,7 @@ pub fn wrap_async_as_snapshot_run(f: Obj, desc: Obj, ctx: &Obj, a: Obj) -> Obj {
         let mut msgs = st.messages().clone();
         if !output.as_str().is_empty() {
             let ctx = Context::cast_ref(ctx);
-            let pos = lean_calls::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
+            let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
                 .get()
                 .cloned()
                 .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
@@ -2451,9 +2452,10 @@ fn contains_kind(stx: &Syntax, kind: &Name) -> bool {
 fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64>> {
     use lean_types::init::prelude::{PosRawApi as _, SubstringRawApi as _};
     use lean_types::{BoxedApi as _, OptionApi as _};
-    let Some(ss) = lean_calls::init::meta::defs::get_substring_q(stx, false, false)
-        .get()
-        .cloned()
+    let Some(ss) =
+        slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false)
+            .get()
+            .cloned()
     else {
         return lean_types::Option::none();
     };
@@ -2478,7 +2480,7 @@ pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
     let ctx = m.ctx().clone();
-    let r = lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&stx, ctx.r#ref());
     let ctx = ctx.with_ref(r);
     m.with_ctx(&ctx, |m| {
         let opts = get_scope(m)?.opts().clone();
@@ -2730,7 +2732,7 @@ impl crate::util::MacroLiftM for lean_types::monad::CommandM<'_> {
     ) -> lean_types::lean::exception::Exception {
         use lean_types::lean::elab::command::ContextApi as _;
         // `withRef r (throwError msg)`
-        let r = lean_calls::init::prelude::replace_ref(&r, self.ctx().r#ref());
+        let r = slean_init::core_data::init::prelude::replace_ref(&r, self.ctx().r#ref());
         let ctx = self.ctx().clone().with_ref(r);
         match self.with_ctx(&ctx, |m| crate::command::throw_error::<()>(m, msg)) {
             Err(e) => e,

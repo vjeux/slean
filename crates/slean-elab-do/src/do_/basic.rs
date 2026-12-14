@@ -47,7 +47,7 @@ pub(crate) fn mk_const(parts: &[&str], us: Vec<Level>) -> Expr {
 
 /// `ident.getId` (`Syntax.getId`).
 pub(crate) fn get_id<T: Value>(s: &T) -> Name {
-    lean_calls::init::prelude::get_id(Syntax::cast_ref(s.as_obj()))
+    slean_init::core_data::init::prelude::syntax_get_id(Syntax::cast_ref(s.as_obj()))
 }
 
 /// `decl.type`.
@@ -1741,17 +1741,17 @@ static K_TERM_IF_THEN_ELSE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["termIfT
 
 /// `stx[i]` (`Syntax.getArg`).
 pub(crate) fn arg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 /// `stx.getKind`.
 pub(crate) fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 /// `stx.getNumArgs`.
 pub(crate) fn num_args(stx: &Syntax) -> u64 {
-    lean_calls::init::prelude::get_num_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_num_args(stx)
         .to_u64()
         .unwrap_or(u64::MAX)
 }
@@ -2271,7 +2271,7 @@ pub fn elab_do_seq(
 
 /// `elabNestedAction`: a nested action outside of a `do` block is an error.
 pub fn elab_nested_action(m: &mut TermM<'_>, stx: Syntax, _ty_q: &LOption<Expr>) -> R<Expr> {
-    if !(lean_calls::init::prelude::is_of_kind(stx.clone(), K_NESTED_ACTION.get())
+    if !(slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_NESTED_ACTION.get())
         && num_args(&stx) == 2)
     {
         return throw_unsupported_syntax();
@@ -2319,7 +2319,7 @@ static K_DO_BLOCK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser",
 
 /// `elabDo`: a `do` block with the default `pure` and `bind`.
 pub fn elab_do(m: &mut TermM<'_>, e: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
-    if !(lean_calls::init::prelude::is_of_kind(e.clone(), K_DO_BLOCK.get()) && num_args(&e) == 2) {
+    if !(slean_init::core_data::init::prelude::syntax_is_of_kind(e.clone(), K_DO_BLOCK.get()) && num_args(&e) == 2) {
         return term_throw_error(
             m,
             msg(vec![
@@ -2401,7 +2401,7 @@ fn expand_nested_actions_aux_r(
             a.len() == lifts.len()
                 && a.iter()
                     .zip(lifts.iter())
-                    .all(|(x, y)| lean_calls::init::meta::defs::struct_eq(x, y))
+                    .all(|(x, y)| slean_init::core_data::init::meta::defs::syntax_struct_eq(x, y))
         };
         if !alts.iter().all(|a| same(&a.1)) {
             let msg = msg(vec![
@@ -2459,7 +2459,7 @@ fn expand_nested_actions_aux_r(
             let env = dm::env(m);
             let is_do_elem = {
                 use lean_types::lean::parser::basic::ParserCategoryApi;
-                let ak = lean_calls::init::prelude::get_kind(a.clone());
+                let ak = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
                 slean_parser::safe::entries2::get_parser_category(env, K_DO_ELEM_CAT.get())
                     .get()
                     .map(|c| kinds_contains(c.kinds().as_obj(), &ak))
@@ -2854,11 +2854,11 @@ fn of_user_name(m: &mut DoElabM<'_>, user_name: Name) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::expr::ExprApi as _;
     let lctx = dm::lctx(m);
-    let display = lean_calls::init::prelude::simp_macro_scopes(user_name.clone());
+    let display = slean_init::core_data::init::prelude::name_simp_macro_scopes(user_name.clone());
     match slean_data::vocab::local_context::find_from_user_name_q(&lctx, &user_name).get() {
         None => slean_data::vocab::message::message_of_name(display),
         Some(decl) => {
-            let fmt = Format::text(lean_calls::init::data::to_string::name::to_string(
+            let fmt = Format::text(slean_init::core_data::init::data::to_string::name::name_to_string(
                 display, true,
             ));
             let e = Expr::fvar(slean_data::vocab::local_context::fvar_id(decl));
@@ -2937,8 +2937,8 @@ pub fn inst_to_message_data_mut_var_lam_0(
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::elab::r#do::basic::MutVarApi as _;
     use lean_types::lean::expr::ExprApi as _;
-    let display = lean_calls::init::prelude::simp_macro_scopes(mut_var_get_id(&mut_var));
-    let fmt = Format::text(lean_calls::init::data::to_string::name::to_string(
+    let display = slean_init::core_data::init::prelude::name_simp_macro_scopes(mut_var_get_id(&mut_var));
+    let fmt = Format::text(slean_init::core_data::init::data::to_string::name::name_to_string(
         display, true,
     ));
     let e = Expr::fvar(mut_var.base_id().clone());

@@ -787,7 +787,7 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
             let nat_msg = |k: Nat| {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 slean_data::vocab::message::message_of_format(Format::text(
-                    lean_calls::init::data::repr::repr_fast(k),
+                    slean_init::core_data::init::data::repr::nat_repr_fast(k),
                 ))
             };
             blocked.push(compose(

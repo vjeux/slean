@@ -28,13 +28,13 @@ slean_sym::name! {
 }
 
 fn get_pos_q(stx: &Syntax) -> Option<PosRaw> {
-    lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned()
 }
 
 fn get_tail_pos_q(stx: &Syntax) -> Option<PosRaw> {
-    lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+    slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .cloned()
 }
@@ -68,7 +68,7 @@ pub fn compute_append_sep(tactic_seq: &Syntax, file_map: &FileMap) -> LString {
 
 /// `"".toRawSubstring`.
 fn empty_substring() -> lean_types::init::prelude::SubstringRaw {
-    lean_calls::init::prelude::to_raw_substring(LString::new(""))
+    slean_init::core_data::init::prelude::string_to_raw_substring(LString::new(""))
 }
 
 /// `mkEmptyRangeStx p`: an atom with no text whose range is `[p, p)`.

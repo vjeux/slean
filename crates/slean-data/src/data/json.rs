@@ -476,7 +476,7 @@ pub fn to_float(n: JsonNumber) -> f64 {
 /// not decode panics (the default `0`).
 pub fn from_positive_float_bang(x: f64) -> JsonNumber {
     let s = float_to_string(x);
-    match lean_calls::init::meta::defs::decode_scientific_lit_val_q(&s)
+    match slean_init::core_data::init::meta::defs::decode_scientific_lit_val_q(&s)
         .get()
         .cloned()
     {

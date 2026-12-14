@@ -62,7 +62,7 @@ pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<()
     if !is_of_kind(&notation, K_STR.get()) {
         return malformed(m);
     }
-    let decls = lean_calls::init::meta::defs::get_sep_args(&arg(&stx, 7));
+    let decls = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&stx, 7));
     if !decls.iter().all(|d| is_of_kind(d, K_IDENT.get())) {
         return malformed(m);
     }
@@ -93,10 +93,16 @@ pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<()
         record_extra_mod_use_from_decl(m, n.clone(), false)?;
     }
     let rs = RecommendedSpelling::mk(
-        lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(notation.into_obj())),
-        lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(spelling.into_obj())),
+        slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(
+            notation.into_obj(),
+        )),
+        slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(
+            spelling.into_obj(),
+        )),
         lean_types::Option::from_option(docs.map(|d| {
-            lean_calls::init::meta::defs::get_doc_string(&TSyntax::from_obj(d.into_obj()))
+            slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(&TSyntax::from_obj(
+                d.into_obj(),
+            ))
         })),
     );
     m.state().update(|s| {

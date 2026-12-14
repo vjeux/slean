@@ -1194,12 +1194,12 @@ pub fn gen_v_cs(
             }
             for (idx, mv) in st.vcs().iter().enumerate() {
                 let t = slean_tactic::meta::tactic::util::get_tag(m, mv)?;
-                let n = lean_calls::init::prelude::name_append(
+                let n = slean_init::core_data::init::prelude::name_append(
                     Name::str(
                         Name::anonymous(),
                         lean_obj::LString::new(&format!("vc{}", idx + 1)),
                     ),
-                    lean_calls::init::prelude::erase_macro_scopes(&t),
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(&t),
                 );
                 slean_tactic::meta::tactic::util::set_tag(m, mv, n);
             }
@@ -1406,7 +1406,7 @@ fn token_invariants_q_kind() -> Name {
 fn quot_info(t: &lean_types::monad::TacticM<'_>) -> lean_types::init::prelude::SourceInfo {
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let r = t.inner().inner().inner().ctx().r#ref().clone();
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 /// `elabMVCGenHint`: `mvcgen?` suggests the `mvcgen … invariants?` call.
@@ -1490,7 +1490,7 @@ fn patch_vc_alt_into_case_tactic(
     alt: &lean_types::init::prelude::Syntax,
 ) -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{Syntax, SyntaxApi};
-    let s = lean_calls::init::prelude::set_kind(alt.clone(), KIND_CASE.get().clone());
+    let s = slean_init::core_data::init::prelude::syntax_set_kind(alt.clone(), KIND_CASE.get().clone());
     crate::util::set_arg(
         &s,
         0,
@@ -1756,7 +1756,7 @@ pub fn elab_invariants(
                 let n_q: Option<usize> = if crate::util::is_of_kind(&tag, KIND_BINDER_IDENT.get())
                     && crate::util::is_of_kind(&crate::util::arg(&tag, 0), KIND_IDENT.get())
                 {
-                    let id = lean_calls::init::prelude::get_id(&crate::util::arg(&tag, 0));
+                    let id = slean_init::core_data::init::prelude::syntax_get_id(&crate::util::arg(&tag, 0));
                     match name_str_of_anonymous(&id) {
                         Some(s) => inv_label_index(&s),
                         None => None,

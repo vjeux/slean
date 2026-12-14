@@ -39,7 +39,7 @@ impl MacroCtx<'_> {
     }
     /// `withRef r`: the context with `replaceRef r ref` as its reference.
     pub fn with_ref(&self, r: &Syntax) -> Obj {
-        let new_ref = lean_calls::init::prelude::replace_ref(r, &self.r#ref());
+        let new_ref = slean_init::core_data::init::prelude::replace_ref(r, &self.r#ref());
         let mut c = self.0.clone();
         c.make_mut()
             .expect("a Macro.Context")
@@ -63,7 +63,7 @@ pub(crate) fn macro_ok(a: Syntax, s: Obj) -> Obj {
 
 /// An optional child: `none` for none, `Some(child)` for one, `None` for anything else.
 pub(crate) fn opt_child(stx: &Syntax) -> Option<Option<Syntax>> {
-    if lean_calls::init::meta::defs::is_none(stx) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         Some(None)
     } else if matches_null(stx, 1) {
         Some(Some(quote::arg(stx, 0)))
@@ -199,7 +199,7 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         let q = mctx.quot();
         // `script%$kw`: the keyword with the canonical info of `kw`.
         let script_kw = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&kw, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&kw, true),
             LString::new("script"),
         );
         let body = q.node(&name("Lean.Parser.Term.do"), vec![q.atom("do"), seq]);

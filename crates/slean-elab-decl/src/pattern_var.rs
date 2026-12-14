@@ -162,7 +162,9 @@ pub fn process_var(m: &mut M<'_>, id_stx: Syntax) -> R<Syntax> {
         return throw_error_at(m, &id_stx, msg);
     }
     let id = get_id(&id_stx);
-    if !slean_data::data::name::is_atomic(&lean_calls::init::prelude::erase_macro_scopes(&id)) {
+    if !slean_data::data::name::is_atomic(
+        &slean_init::core_data::init::prelude::name_erase_macro_scopes(&id),
+    ) {
         let msg = slean_core::m!(
             "Invalid pattern variable: Variable name must be atomic, but `",
             id,
@@ -196,7 +198,7 @@ pub fn same_patterns_variables(starting_at: Nat, s1: &State, s2: &State) -> bool
     }
     let start = nat_usize(&starting_at);
     (start..v1.len()).all(|i| {
-        lean_calls::init::meta::defs::struct_eq(
+        slean_init::core_data::init::meta::defs::syntax_struct_eq(
             v1.get(i).expect("in bounds"),
             v2.get(i).expect("in bounds"),
         )
@@ -523,7 +525,7 @@ fn cur_ref(m: &M<'_>) -> Syntax {
 
 /// `SourceInfo.fromRef (← getRef)`: the info of a quotation's nodes and atoms.
 fn quote_info(m: &M<'_>) -> lean_types::init::prelude::SourceInfo {
-    lean_calls::init::prelude::from_ref(&cur_ref(m), false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&cur_ref(m), false)
 }
 
 /// A hygienic identifier as a quotation builds it: `name` with the current macro scope.
@@ -537,14 +539,14 @@ fn quote_ident(
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     let cold = CoreContextApi::to_cold(m.inner().inner().inner().ctx());
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         name.clone(),
         cold.curr_macro_scope().clone(),
     );
     <Syntax as SyntaxApi>::ident(
         info,
-        lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(raw)),
         val,
         preresolved,
     )
@@ -566,7 +568,7 @@ fn quote_hole(m: &M<'_>) -> Syntax {
 }
 
 fn set_arg(stx: Syntax, i: u64, a: Syntax) -> Syntax {
-    lean_calls::init::syntax::set_arg(stx, &Nat::from_u64(i), a)
+    slean_init::core_data::init::syntax::syntax_set_arg(stx, &Nat::from_u64(i), a)
 }
 
 /// `collect stx`: the pattern variables of `stx` recorded, and `stx` rewritten into the form the
@@ -621,7 +623,7 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     if is(K_HOLE.get()) || is(K_SYNTHETIC_HOLE.get()) {
         // `(.( $stx ))
         let info = quote_info(m);
-        return Ok(lean_calls::init::prelude::node3(
+        return Ok(slean_init::core_data::init::prelude::syntax_node3(
             info.clone(),
             K_INACCESSIBLE.get().clone(),
             atom_of(&info, ".("),
@@ -671,8 +673,14 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             N_ROOT_NAMED_PATTERN.get(),
             lean_types::ListApi::from_vec(vec![pre]),
         );
-        let args = lean_calls::init::prelude::node3(info.clone(), K_NULL.get().clone(), id, pat, h);
-        return Ok(lean_calls::init::prelude::node2(
+        let args = slean_init::core_data::init::prelude::syntax_node3(
+            info.clone(),
+            K_NULL.get().clone(),
+            id,
+            pat,
+            h,
+        );
+        return Ok(slean_init::core_data::init::prelude::syntax_node2(
             info,
             K_APP.get().clone(),
             f,
@@ -838,8 +846,9 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         lean_types::init::prelude::SourceInfo::none(),
         LString::new(","),
     );
-    let fields_sep = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(new_fields), sep);
-    let fields_node = lean_calls::init::prelude::node1(
+    let fields_sep =
+        slean_init::core_data::init::meta::defs::mk_sep_array(&LArray::from_vec(new_fields), sep);
+    let fields_node = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         K_STRUCT_INST_FIELDS.get().clone(),
         node_of(
@@ -850,12 +859,12 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     );
     let ell_args = match ell {
         Some(e) => vec![Syntax::atom(
-            lean_calls::init::prelude::from_ref(&e, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&e, true),
             LString::new(".."),
         )],
         None => Vec::new(),
     };
-    let ell_node = lean_calls::init::prelude::node1(
+    let ell_node = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         K_OPT_ELLIPSIS.get().clone(),
         node_of(info.clone(), K_NULL.get(), ell_args),
@@ -865,7 +874,7 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         None => Vec::new(),
     };
     let ty_node = node_of(info.clone(), K_NULL.get(), ty_args);
-    Ok(lean_calls::init::prelude::node6(
+    Ok(slean_init::core_data::init::prelude::syntax_node6(
         info.clone(),
         K_STRUCT_INST.get().clone(),
         atom_of(&info, "{"),
@@ -901,21 +910,21 @@ fn collect_struct_inst_field(m: &mut M<'_>, field: Syntax) -> R<Syntax> {
     // `(Parser.Term.structInstField| $lval:structInstLVal := $newVal)
     let info = quote_info(m);
     let empty = node_of(info.clone(), K_NULL.get(), Vec::new());
-    let def = lean_calls::init::prelude::node3(
+    let def = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         K_STRUCT_INST_FIELD_DEF.get().clone(),
         atom_of(&info, ":="),
         empty.clone(),
         new_val,
     );
-    let rest = lean_calls::init::prelude::node3(
+    let rest = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         K_NULL.get().clone(),
         empty.clone(),
         empty,
         def,
     );
-    Ok(lean_calls::init::prelude::node2(
+    Ok(slean_init::core_data::init::prelude::syntax_node2(
         info,
         K_STRUCT_INST_FIELD.get().clone(),
         lval,
@@ -951,7 +960,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
                 let s = with_core_ctx(m, &ctx, |m| {
                     let v = collect(m, a)?;
                     let info = quote_info(m);
-                    Ok(lean_calls::init::prelude::node5(
+                    Ok(slean_init::core_data::init::prelude::syntax_node5(
                         info.clone(),
                         K_NAMED_ARGUMENT.get().clone(),
                         atom_of(&info, "("),
@@ -981,7 +990,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     }
     if ellipsis {
         let atom = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&stx, false),
+            slean_init::core_data::init::prelude::source_info_from_ref(&stx, false),
             LString::new(".."),
         );
         args_new.push(node_of(
@@ -1036,7 +1045,7 @@ pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     }
     // `(@$(ctx.funId):ident)
     let info = quote_info(m);
-    let f = lean_calls::init::prelude::node2(
+    let f = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         K_EXPLICIT.get().clone(),
         atom_of(&info, "@"),
@@ -1209,7 +1218,7 @@ pub(crate) fn throw_invalid_named_args_t<T>(
     let valid_names: Vec<Name> = ctx
         .param_decls()
         .iter()
-        .filter(|d| !lean_calls::init::prelude::has_macro_scopes(d.fst()))
+        .filter(|d| !slean_init::core_data::init::prelude::name_has_macro_scopes(d.fst()))
         .map(|d| d.fst().clone())
         .collect();
     let first = ctx.named_args().get(0).cloned().expect("a named argument");
@@ -1219,14 +1228,16 @@ pub(crate) fn throw_invalid_named_args_t<T>(
         .filter(|n| !ctx.used_names().contains(n))
         .collect();
     let hint = if matches!(
-        lean_calls::init::prelude::get_head_info(&replacement_span).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(&replacement_span).view(),
         SourceInfoView::Original { .. }
     ) {
         let suggestions: Vec<Suggestion> = unused
             .iter()
             .map(|valid_name| {
-                let first_name =
-                    lean_calls::init::data::to_string::name::to_string(first.name().clone(), true);
+                let first_name = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    first.name().clone(),
+                    true,
+                );
                 // kept in the suggestion, run when a client asks: the name is a capture (spec 003 FR13)
                 let title = lean_obj::closure::Closure::from_fn_with(
                     vec![first_name.into_obj()],
@@ -1242,8 +1253,10 @@ pub(crate) fn throw_invalid_named_args_t<T>(
                         .into_obj()
                     },
                 );
-                let vn =
-                    lean_calls::init::data::to_string::name::to_string(valid_name.clone(), true);
+                let vn = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    valid_name.clone(),
+                    true,
+                );
                 let s = TrySuggestion::mk(
                     SuggestionText::string(vn.clone()),
                     LOption::some(LString::new(&format!("`{}`: ", vn.as_str()))),

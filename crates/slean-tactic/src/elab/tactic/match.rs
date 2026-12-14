@@ -21,11 +21,11 @@ fn quote(m: &MetaM<'_>) -> Q {
 }
 
 fn is_of_kind(stx: &Syntax, k: &LeanStatic<Name>) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k.get())
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k.get())
 }
 
 fn set_kind(stx: Syntax, k: &LeanStatic<Name>) -> Syntax {
-    lean_calls::init::prelude::set_kind(stx, k.get().clone())
+    slean_init::core_data::init::prelude::syntax_set_kind(stx, k.get().clone())
 }
 
 /// `mkAuxiliaryMatchTerm parentTag matchTac` (run by `liftMacroM`): the `match` term, each
@@ -53,11 +53,11 @@ fn mk_auxiliary_match_term(
             if is_of_kind(&hole_or_tactic_seq, &K_SYNTHETIC_HOLE) {
             } else if is_of_kind(&hole_or_tactic_seq, &K_HOLE) {
                 let tag = if alts.len() > 1 {
-                    let m = lean_calls::init::meta::defs::append_index_after(
+                    let m = slean_init::core_data::init::meta::defs::name_append_index_after(
                         N_MATCH.get().clone(),
                         lean_obj::Nat::small(next_idx),
                     );
-                    lean_calls::init::prelude::name_append(parent_tag.clone(), m)
+                    slean_init::core_data::init::prelude::name_append(parent_tag.clone(), m)
                 } else {
                     parent_tag.clone()
                 };
@@ -124,7 +124,7 @@ fn mk_auxiliary_match_term(
         }
     }
     let result = set_kind(match_tac.clone(), &K_MATCH);
-    let alts_node = lean_calls::init::prelude::mk_node(
+    let alts_node = slean_init::core_data::init::prelude::mk_node(
         K_MATCH_ALTS.get().clone(),
         lean_obj::LArray::from_vec(vec![syntax::mk_null_node(new_alts)]),
     );

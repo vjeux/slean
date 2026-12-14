@@ -40,7 +40,7 @@ pub fn inst_coe_out_name() -> Obj {
 pub fn inst_to_string() -> Obj {
     lean_obj::closure::Closure::from_fn(1, |args| {
         let n = lean_types::init::prelude::Name::cast_ref(&args[0]).clone();
-        lean_calls::init::data::to_string::name::to_string(n, true).into_obj()
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true).into_obj()
     })
     .into_obj()
 }
