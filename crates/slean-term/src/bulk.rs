@@ -196,36 +196,10 @@ impl Store {
                 self.build_ids(at..hi, hi, block)?;
                 return Ok(Vec::new());
             }
-            // A block at a time: find the expressions to leave (a child before the range
-            // and not built, or left), then build the runs between them.
+            // A block at a time, in one pass: an expression with a child before the range and
+            // not built, or left, is left; the others are built.
             let end = (at + 4096).min(hi);
-            let first = left.rest.len();
-            for id in at..end {
-                let Some(raw) = self.data.exprs.try_get(id) else {
-                    continue;
-                };
-                let Ok((kids, n)) = kids_of(raw, id) else {
-                    continue;
-                };
-                // Children in the range wait only once some expression of it is left.
-                let wait = if left.rest.is_empty() {
-                    kids[..n]
-                        .iter()
-                        .fold(false, |w, &k| w | (k < lo && k >= ready))
-                } else {
-                    kids[..n].iter().any(|&k| left.waits(k, ready))
-                };
-                if wait {
-                    left.leave(id);
-                }
-            }
-            let mut run = at;
-            for i in first..left.rest.len() {
-                let id = left.rest[i];
-                self.build_ids(run..id, hi, block)?;
-                run = id + 1;
-            }
-            self.build_ids(run..end, hi, block)?;
+            self.build_ids_with::<true>(at..end, hi, block, ready, &mut left)?;
             at = end;
         }
         Ok(left.rest)
@@ -280,6 +254,25 @@ impl Store {
         hi: u32,
         block: Option<(*const ExprNode, usize)>,
     ) -> Result<(), String> {
+        let mut none = Left {
+            lo: 0,
+            pending: Vec::new(),
+            rest: Vec::new(),
+        };
+        self.build_ids_with::<false>(ids, hi, block, 0, &mut none)
+    }
+
+    /// [`Store::build_ids`]; with `READY` (the first pass of a concurrent build), an
+    /// expression with a child that is not built (`left.waits`, `ready` the built bound) is
+    /// left (`left.leave`) rather than built.
+    fn build_ids_with<const READY: bool>(
+        &self,
+        ids: impl Iterator<Item = u32>,
+        hi: u32,
+        block: Option<(*const ExprNode, usize)>,
+        ready: u32,
+        left: &mut Left,
+    ) -> Result<(), String> {
         let env = Env(&self.data);
         if let Some((base, _)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
@@ -307,9 +300,17 @@ impl Store {
                     if raw.a >= id || raw.b >= id {
                         return Err(format!("expression {id} refers to a later expression"));
                     }
+                    if READY && (left.waits_now(raw.a, ready) || left.waits_now(raw.b, ready)) {
+                        left.leave(id);
+                        continue;
+                    }
                     ExprNode::build_app(ExprId(raw.a), ExprId(raw.b), &flat)
                 } else {
-                    kids_of(&raw, id)?;
+                    let (kids, n) = kids_of(&raw, id)?;
+                    if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
+                        left.leave(id);
+                        continue;
+                    }
                     ExprNode::build(raw.view(), &flat)
                 };
                 // SAFETY: as above.
@@ -320,7 +321,11 @@ impl Store {
                 let Some(&raw) = self.data.exprs.try_get(id) else {
                     return Err(format!("expression {id} is missing"));
                 };
-                kids_of(&raw, id)?;
+                let (kids, n) = kids_of(&raw, id)?;
+                if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
+                    left.leave(id);
+                    continue;
+                }
                 let node = ExprNode::build(raw.view(), &env);
                 self.data.exprs.write(id, node);
             }
@@ -771,6 +776,16 @@ impl Left {
         self.pending
             .get(i / 64)
             .is_some_and(|w| w >> (i % 64) & 1 != 0)
+    }
+
+    /// [`Left::waits`], without reading the bits of the range while none is left.
+    #[inline(always)]
+    fn waits_now(&self, k: u32, ready: u32) -> bool {
+        if self.rest.is_empty() {
+            k < self.lo && k >= ready
+        } else {
+            self.waits(k, ready)
+        }
     }
 
     fn leave(&mut self, id: u32) {
