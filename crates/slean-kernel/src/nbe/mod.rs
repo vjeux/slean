@@ -87,6 +87,10 @@ const STACK_MARGIN: usize = 32 << 20;
 /// ([`Vk::reset_session`]).
 const LEVEL_KEEP: usize = 1 << 20;
 
+/// The store terms' support masks and the constants' argument masks a worker keeps across
+/// sessions ([`Vk::give_back`]): past this many entries each, a session starts without them.
+const KEPT_MASKS: usize = 1 << 20;
+
 /// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
 const POLL_EVERY: u32 = 4096;
 
@@ -915,8 +919,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.sessions);
         self.epoch += 1;
         // A session's terms go; its universe levels (and their substitution caches) are mostly
-        // the next session's, and stay until the overlay holds `LEVEL_KEEP` of them.
-        if self.st.num_local_levels() < LEVEL_KEEP {
+        // the next session's, and stay until the overlay holds `LEVEL_KEEP` of them. An overlay
+        // a session grew past four normal sessions' terms gives its room back (spec 014 FR17).
+        let values = self.session.max(INITIAL_VALUES);
+        if self.st.num_local_exprs() > 4 * values {
+            self.st.clear_and_shrink(values);
+        } else if self.st.num_local_levels() < LEVEL_KEEP {
             self.st.clear_terms();
             self.keep_levels = true;
         } else {
@@ -991,6 +999,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.sub_levels.clear();
             self.level_eq.clear();
         }
+        self.give_back(keep_levels);
         self.envs.push(EnvNode {
             head: V::NONE,
             tail: EnvId::EMPTY,
@@ -1015,6 +1024,71 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.w.sort0 = self.mk_sort(LevelId::ZERO);
         let one = self.st.mk_succ(LevelId::ZERO);
         self.w.sort1 = self.mk_sort(one);
+    }
+
+    /// Gives back what a session grew past a normal one's size (spec 014 FR17): the arrays and
+    /// maps a session clears keep their capacity, so a worker that once checked a heavy
+    /// declaration held its memory for the rest of the run (gruszka-verify, FLT at 32 workers:
+    /// 75 of slean-kcheck's 101.5 GiB), and the caches kept across sessions (the store terms'
+    /// support masks, the constants' argument masks, universe substitutions) grew without
+    /// bound. Called once the session's contents are cleared.
+    fn give_back(&mut self, keep_levels: bool) {
+        fn vec<T>(v: &mut Vec<T>, n: usize) {
+            if v.capacity() > 4 * n {
+                v.shrink_to(n);
+            }
+        }
+        fn map<K: Eq + std::hash::Hash, T>(m: &mut FxHashMap<K, T>, n: usize) {
+            if m.capacity() > 4 * n {
+                m.shrink_to(n);
+            }
+        }
+        let values = self.session.max(INITIAL_VALUES);
+        vec(&mut self.vals, values);
+        vec(&mut self.memo, values);
+        vec(&mut self.spine, values);
+        vec(&mut self.frame_vals, values);
+        vec(&mut self.envs, values / 2);
+        vec(&mut self.big_nats, 1 << 10);
+        vec(&mut self.big_hashes, 1 << 10);
+        vec(&mut self.lctx, 1 << 10);
+        vec(&mut self.in_scope, 1 << 10);
+        vec(&mut self.scope, 1 << 10);
+        if self.big_index.capacity() > 1 << 18 {
+            self.big_index = HashTable::with_capacity(1 << 16);
+        }
+        let entries = self.session / 4;
+        map(&mut self.collapsed, entries);
+        map(&mut self.canon, entries);
+        map(&mut self.const_ty, entries);
+        map(&mut self.pi_typed_ty, entries);
+        map(&mut self.delta, entries);
+        map(&mut self.rules, entries);
+        map(&mut self.loaded, entries);
+        map(&mut self.support_local, entries);
+        map(&mut self.loaded_consts, entries);
+        map(&mut self.own_consts, entries);
+        if self.related_done.capacity() > 4 * entries {
+            self.related_done.shrink_to(entries);
+        }
+        // Kept across sessions: dropped past a bound, as an evaluation recomputes them.
+        if self.support_memo.len() > KEPT_MASKS {
+            self.support_memo = FxHashMap::default();
+        }
+        if self.arg_masks.len() > KEPT_MASKS {
+            self.arg_masks = FxHashMap::default();
+        }
+        if self.sub_level.len() + self.sub_levels.len() + self.level_eq.len() > LEVEL_KEEP {
+            self.sub_level = FxHashMap::default();
+            self.sub_levels = FxHashMap::default();
+            self.level_eq = FxHashMap::default();
+        }
+        if !keep_levels {
+            map(&mut self.sub_index, entries);
+            map(&mut self.lparams, entries);
+            vec(&mut self.sub_args, entries);
+        }
+        self.derived.give_back(entries);
     }
 
     /// The worker's large allocations, for the next worker ([`Vk::with_buffers`]).
@@ -2304,5 +2378,30 @@ mod buffers_tests {
         assert!(b.vals.capacity() <= 4 * SMALL_VALUES);
         assert!(b.memo.capacity() <= 4 * SMALL_VALUES);
         assert!(b.spine.capacity() <= 4 * SMALL_VALUES);
+    }
+
+    /// spec 014 FR17: a session gives back what it grew past a normal one's size, and the
+    /// caches a worker keeps across sessions are bounded: a worker that checked a heavy
+    /// declaration held its arrays for the rest of the run (FLT at 32 workers: 75 of 101.5 GiB).
+    #[test]
+    fn a_session_gives_back_what_it_grew() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let values = w.session.max(INITIAL_VALUES);
+        w.vals.reserve(16 * values);
+        w.memo.reserve(16 * values);
+        w.envs.reserve(16 * values);
+        w.const_ty.reserve(16 * w.session);
+        w.support_memo
+            .extend((0..=KEPT_MASKS as u32).map(|i| (i, u64::from(i))));
+        w.arg_masks.insert((0, 0), 1);
+        w.reset_session();
+        assert!(w.vals.capacity() <= 4 * values, "{}", w.vals.capacity());
+        assert!(w.memo.capacity() <= 4 * values);
+        assert!(w.envs.capacity() <= 4 * values);
+        assert!(w.const_ty.capacity() <= w.session);
+        assert!(w.support_memo.is_empty(), "past the bound: dropped");
+        assert_eq!(w.arg_masks.len(), 1, "under it: kept");
     }
 }

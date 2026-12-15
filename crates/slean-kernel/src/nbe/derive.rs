@@ -145,6 +145,25 @@ impl Derived {
         self.derivations = 0;
         self.exploring = false;
     }
+
+    /// Gives back what a session grew these (cleared) past four times `n` entries each (spec
+    /// 014 FR17).
+    pub(super) fn give_back(&mut self, n: usize) {
+        fn vec<T>(v: &mut Vec<T>, n: usize) {
+            if v.capacity() > 4 * n {
+                v.shrink_to(n);
+            }
+        }
+        if self.hot.capacity() > 4 * n {
+            self.hot.shrink_to(n);
+        }
+        vec(&mut self.rules, n);
+        vec(&mut self.nodes, n);
+        vec(&mut self.branches, n);
+        vec(&mut self.templates, n);
+        vec(&mut self.ops, n);
+        vec(&mut self.refs, n);
+    }
 }
 
 /// A free variable of an exploration, and the constructor application it was split into.
