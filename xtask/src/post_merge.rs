@@ -527,6 +527,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// the other versions unnoticed for hours).
 pub const OTHER_VERSIONS: &[(&str, &str)] = &[("4.35.0", "lean_4_35"), ("4.37.0", "lean_4_37")];
 
+/// The xtask runs that generate `version`'s glue: every `abi-gen` generator of gen-check, in its
+/// order, with `--lean-version`.
+pub fn version_steps(gens: &[crate::gen_check::Generator], version: &str) -> Vec<Vec<String>> {
+    gens.iter()
+        .filter(|g| g.args.first().map(String::as_str) == Some("abi-gen"))
+        .map(|g| {
+            let mut s = vec!["xtask".to_string()];
+            s.extend(g.args.iter().cloned());
+            s.push("--lean-version".into());
+            s.push(version.into());
+            s
+        })
+        .collect()
+}
+
 /// Whether `version` compiles: `None`, or the first errors. LEAN_SYSROOT is unset so that the
 /// generators read that version's own toolchain (elan's); the check builds into its own
 /// target directory.
@@ -547,19 +562,11 @@ fn version_check(root: &Path, version: &str, feature: &str) -> Option<String> {
         );
         Err(first_errors(&text, 4))
     };
-    let steps: [Vec<&str>; 2] = [
-        vec![
-            "xtask",
-            "abi-gen",
-            "--safe",
-            "--calls",
-            "--lean-version",
-            version,
-        ],
-        vec!["xtask", "abi-gen", "--exports", "--lean-version", version],
-    ];
-    for s in &steps {
-        if let Err(e) = run(Command::new("cargo").args(s)) {
+    // Every abi-gen generator gen-check knows (calls, safe views, closed constants, Lake's
+    // encoders and decoders, exports), in its order, for this version (Dec 15: exports alone left
+    // the version's closed constants missing).
+    for s in version_steps(&crate::gen_check::generators(root), version) {
+        if let Err(e) = run(Command::new("cargo").args(&s)) {
             return Some(format!("`cargo {}` fails: {e}", s.join(" ")));
         }
     }
@@ -1567,6 +1574,27 @@ mod tests {
                 "crates/slean-tests/lean/heartbeat_simp.lean"
             ]
         );
+    }
+
+    /// spec 004 FR6, spec 036 FR5: the versions check runs every abi-gen generator gen-check
+    /// knows for the version, closed constants included (positive control: gen-apply, which is
+    /// no abi-gen generator, is left out).
+    #[test]
+    fn every_abi_generator_runs_for_another_version() {
+        let gens = crate::gen_check::generators(&crate::util::repo_root());
+        let steps = version_steps(&gens, "4.35.0");
+        let has = |args: &[&str]| {
+            steps.iter().any(|s| {
+                s.len() == args.len() + 3
+                    && s[1..s.len() - 2] == *args
+                    && s[s.len() - 2..] == ["--lean-version", "4.35.0"]
+            })
+        };
+        assert!(has(&["abi-gen", "--exports", "--constants"]), "{steps:?}");
+        assert!(has(&["abi-gen", "--safe"]), "{steps:?}");
+        assert!(has(&["abi-gen", "--calls"]), "{steps:?}");
+        assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");
+        assert!(!steps.iter().any(|s| s.iter().any(|a| a == "gen-apply")));
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
