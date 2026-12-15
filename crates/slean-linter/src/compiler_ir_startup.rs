@@ -359,7 +359,8 @@ pub fn missing_docs_handler_attr_add(
             slean_data::vocab::to_expr::name_to_expr_aux(key),
             h,
         );
-        return lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name, v);
+        return slean_compiler_ir::compiler::init_attr::declare_builtin(m, decl_name, v)
+            .map(|()| lean_obj::Obj::boxed(0));
     }
     let ctx = {
         use lean_types::lean::environment::{Context, ContextApi as _};
