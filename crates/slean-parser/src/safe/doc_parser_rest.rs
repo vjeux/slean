@@ -128,11 +128,11 @@ pub fn metadata_contents() -> Parser {
 static ADD_PERCENTS: LeanLazy<Obj> = LeanLazy::new(|| {
     Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
         let core = ParserContextCore::from_obj(args.pop().expect("the parser context"));
-        let tokens = lean_calls::lean::data::trie::insert(
-            core.tokens().clone(),
+        let tokens = lean_obj::retype(slean_data::data::trie::insert(
+            lean_obj::retype(core.tokens().clone()),
             &LString::new("%%%"),
-            LString::new("%%%"),
-        );
+            lean_obj::Value::into_obj(LString::new("%%%")),
+        ));
         core.with_tokens(tokens).into_obj()
     })
     .into_obj()

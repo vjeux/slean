@@ -54,8 +54,12 @@ pub fn bullet(spelling: &RecommendedSpelling) -> String {
 /// `getRecommendedSpellingString env declName`: the docstring appendix listing the declaration's
 /// recommended spellings, or "".
 pub fn get_recommended_spelling_string(env: LeanEnvironment, decl_name: Name) -> String {
-    let spellings =
-        lean_calls::lean::parser::term::doc::get_recommended_spellings_for_name(env, decl_name);
+    let spellings = lean_obj::retype::<
+        _,
+        lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>,
+    >(crate::safe::term_doc::get_recommended_spellings_for_name(
+        env, decl_name,
+    ));
     if spellings.is_empty() {
         return String::new();
     }

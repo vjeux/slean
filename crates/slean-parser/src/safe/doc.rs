@@ -4743,8 +4743,11 @@ pub fn metadata_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
         let f = Closure::from_fn(1, |args| {
             use lean_types::lean::parser::types::ParserContextCore;
             let core = ParserContextCore::from_obj(args[0].clone());
-            let tokens =
-                lean_calls::lean::data::trie::insert(core.tokens().clone(), &ls("%%%"), ls("%%%"));
+            let tokens = lean_obj::retype(slean_data::data::trie::insert(
+                lean_obj::retype(core.tokens().clone()),
+                &ls("%%%"),
+                lean_obj::Value::into_obj(ls("%%%")),
+            ));
             core.with_tokens(tokens).into_obj()
         });
         adapt_uncacheable_context_fn(f, &contents, c, s)

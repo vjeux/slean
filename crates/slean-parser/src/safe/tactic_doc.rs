@@ -125,8 +125,14 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
     {
         Some(mod_idx) => {
             // `level := .exported`
-            let entries =
-                lean_calls::lean::environment::get_module_entries(inst(), ext, &env, &mod_idx, 0);
+            let entries: lean_obj::LArray<Prod<Name, Name>> =
+                lean_obj::retype(slean_env::environment::get_module_entries(
+                    lean_obj::retype(inst()),
+                    lean_obj::retype_ref(ext),
+                    &env,
+                    &mod_idx,
+                    lean_types::lean::environment::OLeanLevel::from_repr(0),
+                ));
             // `Array.binSearch (tac, .anonymous) (Name.quickLt ·.1 ·.1)`
             let (mut lo, mut hi) = (0usize, entries.len());
             while lo < hi {
@@ -278,8 +284,14 @@ fn name_map_ext_find(
     {
         Some(mod_idx) => {
             // `level := .exported`
-            let entries =
-                lean_calls::lean::environment::get_module_entries(inst(), ext, &env, &mod_idx, 0);
+            let entries: lean_obj::LArray<Prod<Name, lean_obj::Obj>> =
+                lean_obj::retype(slean_env::environment::get_module_entries(
+                    lean_obj::retype(inst()),
+                    lean_obj::retype_ref(ext),
+                    &env,
+                    &mod_idx,
+                    lean_types::lean::environment::OLeanLevel::from_repr(0),
+                ));
             let (mut lo, mut hi) = (0usize, entries.len());
             while lo < hi {
                 let mid = lo + (hi - lo) / 2;
