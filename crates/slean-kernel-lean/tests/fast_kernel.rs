@@ -20,6 +20,7 @@ const MUTUAL_BLOCK: &str = "fast_kernel_mutual_block.lean";
 const OTHER_IMPORTS: &str = "fast_kernel_other_imports.lean";
 const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
 const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
+const HEARTBEATS: &str = "fast_kernel_heartbeats.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
 const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
@@ -778,5 +779,35 @@ fn the_fast_kernel_forgets_freed_regions() {
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
+    }
+}
+
+/// spec 014 FR31: a rejection whose report runs past the scope's heartbeat limit, counted as Lean's
+/// kernel counts its heartbeats, is a deterministic timeout, and one within it a type mismatch,
+/// both reported as the reference reports them (none left to it).
+#[test]
+fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-heartbeats-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        HEARTBEATS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(&lean, HEARTBEATS, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("(kernel) deterministic timeout"), "{nbe}");
+    assert!(nbe.contains("'fib_small' has type"), "{nbe}");
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(!l.contains("fib_"), "{census}");
     }
 }

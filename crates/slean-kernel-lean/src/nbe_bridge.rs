@@ -1527,6 +1527,7 @@ fn check_with(
                     if kind == DeclKind::Inductive || quot {
                         let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
                         tc.set_stack_room(room);
+                        heartbeats_from_here(&mut tc);
                         let r = if quot {
                             tc.add_quot()
                         } else {
@@ -1536,6 +1537,8 @@ fn check_with(
                                     .expect("an inductive block")
                             })
                         };
+                        // Past the limit, the reference stops at once (the count is past it).
+                        let _ = heartbeats_back(&tc);
                         // A block with a type of the anonymous name: its generated constants are
                         // named after the fast kernel's name for it (FR20), the reference's after
                         // the anonymous name, the same once given back; not compared.
@@ -2842,6 +2845,7 @@ pub(crate) fn kernel_query(
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
+            heartbeats_from_here(&mut tc);
             tc.begin_declaration(None, td::DefinitionSafety::Safe);
             // The reference's terms: its order of reduction where the fast kernel's differs.
             tc.v4_36_rec_order = true;
@@ -2901,6 +2905,9 @@ pub(crate) fn kernel_query(
                 Query::Check => tc.check_ignore_undefined_universes(ids[0]).map(Ok),
                 Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).map(Err),
             };
+            if let Some(timeout) = heartbeats_back(&tc) {
+                return Ok(Err(timeout));
+            }
             match answer {
                 Ok(Ok(e)) => {
                     let mut enc = Enc::new(&tc.st);
@@ -3154,6 +3161,22 @@ fn lean_rejection_or_why(
     port_reject(env, d, kind, None)
 }
 
+/// Lean's kernel's heartbeats for slean-kernel's reference port (spec 014 FR31): counted from
+/// where this thread's are, to the scope's limit, past which the port stops with a deterministic
+/// timeout ([`heartbeats_back`]).
+fn heartbeats_from_here(tc: &mut slean_kernel::Checker<'_>) {
+    tc.ticks = crate::interrupt::ticks() as u64;
+    tc.max_ticks = crate::interrupt::heartbeat_budget().unwrap_or(0) as u64;
+}
+
+/// The port's heartbeats back to this thread's count, as Lean's kernel leaves it after the check;
+/// with a deterministic timeout if the port stopped there.
+fn heartbeats_back(tc: &slean_kernel::Checker<'_>) -> Option<Box<crate::exception::KernelError>> {
+    crate::interrupt::set_ticks(tc.ticks as usize);
+    tc.timed_out
+        .then(|| Box::new(crate::exception::KernelError::DeterministicTimeout))
+}
+
 /// Why [`port_reject`] has no report: the port accepts the declaration.
 const PORT_ACCEPTS: &str = "the reference port accepts";
 
@@ -3193,6 +3216,7 @@ fn port_reject(
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
+            heartbeats_from_here(&mut tc);
             // The declaration's terms, their objects and metadata kept for the report.
             let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
             let mut kvs: Vec<Obj> = Vec::new();
@@ -3232,6 +3256,9 @@ fn port_reject(
             };
             if let Some(why) = unsupported {
                 return Err(format!("unsupported ({why})"));
+            }
+            if let Some(timeout) = heartbeats_back(&tc) {
+                return Ok(timeout);
             }
             let e = match r {
                 Ok(()) => return Err(PORT_ACCEPTS.into()),

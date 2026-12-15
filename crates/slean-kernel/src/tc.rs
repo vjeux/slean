@@ -265,6 +265,14 @@ pub struct Checker<'a, C = Kernel> {
     /// Lean v4.36.0's order in `inductive_reduce_rec`, the major premise reduced before structure
     /// eta, for the terms a query returns (spec 014 FR29); otherwise eta first, as Lean's master.
     pub v4_36_rec_order: bool,
+    /// Lean's kernel's heartbeats (`check_system`'s ticks: one per `whnf_core`, `infer_type_core`
+    /// and `is_def_eq_core`), the count so far and the limit past which the check stops with a
+    /// deterministic timeout (0: none), as Lean's kernel counts them (spec 014 FR31).
+    pub ticks: u64,
+    /// The heartbeat limit (0: none).
+    pub max_ticks: u64,
+    /// The check stopped past `max_ticks`.
+    pub timed_out: bool,
     eager_reduce: bool,
     infer_cache: [FxHashMap<u32, ExprId>; 2],
     whnf_core_cache: FxHashMap<u32, ExprId>,
@@ -415,6 +423,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             lparams: None,
             safety: DefinitionSafety::Safe,
             v4_36_rec_order: false,
+            ticks: 0,
+            max_ticks: 0,
+            timed_out: false,
             eager_reduce: false,
             infer_cache: [FxHashMap::default(), FxHashMap::default()],
             whnf_core_cache: FxHashMap::default(),
@@ -1215,6 +1226,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(())
     }
 
+    /// One of Lean's kernel's heartbeats (`check_system`): past `max_ticks`, a deterministic
+    /// timeout, the check declined ([`Checker::timed_out`]).
+    #[inline]
+    fn tick(&mut self) -> R<()> {
+        self.ticks += 1;
+        if self.max_ticks > 0 && self.ticks > self.max_ticks {
+            self.timed_out = true;
+            return decline("deterministic timeout");
+        }
+        Ok(())
+    }
+
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {
@@ -1336,6 +1359,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 "type checker does not support loose bound variables, replace them with free variables before invoking it",
             );
         }
+        self.tick()?;
         let cacheable = self.cacheable(e);
         if cacheable && let Some(&r) = self.infer_cache[infer_only as usize].get(&e.raw()) {
             return Ok(r);
@@ -1676,6 +1700,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
+        self.tick()?;
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
@@ -3120,6 +3145,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn is_def_eq_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        self.tick()?;
         if let Some(r) = self.quick_is_def_eq(t, s)? {
             return Ok(r);
         }
