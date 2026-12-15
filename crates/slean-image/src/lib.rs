@@ -1874,18 +1874,28 @@ pub unsafe extern "C" fn slean_import_image_save(
                 }
                 let t = std::time::Instant::now();
                 // spec 011 FR19: an initializers' state the image cannot take costs the state only,
-                // never the image: saved again without it
+                // never the image: saved again without its `[init]` values holding an external
+                // object (their declarations run again on a hit), else without the state
                 let saved = save_image(&path, &fp, env, state_raw, dep_regions(regions))
-                    .or_else(|e| match state_raw {
-                        Some(_) => {
-                            if slean_config::log("image-stats").is_some() {
-                                let names = state
-                                    .as_ref()
-                                    .map(|s| init_state::refused_entries(s, 1 << 20))
-                                    .unwrap_or_default();
+                    .or_else(|e| match &state {
+                        Some(s) => {
+                            let stats = slean_config::log("image-stats").is_some();
+                            let reduced = init_state::without_refused(s);
+                            if let Ok((r, n)) = &reduced {
+                                let raw = lean_obj::ffi::as_raw(r);
+                                if save_image(&path, &fp, env, Some(raw), dep_regions(regions)).is_ok() {
+                                    if stats {
+                                        stats!("slean-image: kept the initializers' state without {n} [init] values holding an external object (run again on a hit)");
+                                    }
+                                    return Ok(());
+                                }
+                            }
+                            if stats {
+                                let names = init_state::refused_entries(s, 1 << 20);
                                 stats!(
-                                    "slean-image: saved without the initializers' state: {e} (entries holding an external object: {})",
-                                    names.join(", ")
+                                    "slean-image: saved without the initializers' state: {e} (entries holding an external object: {}; {})",
+                                    names.join(", "),
+                                    reduced.err().unwrap_or_else(|| "its reduction failed too".into())
                                 );
                             }
                             save_image(&path, &fp, env, None, dep_regions(regions))

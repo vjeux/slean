@@ -11,9 +11,12 @@
 //! - every `[init]` value stored since [`begin`] (slean-ir's `init_global_entries`), by name; the
 //!   cells those values create are saved with them, values included.
 //!
-//! A cell nothing names, a write by another thread, or a value an image cannot hold (an external
-//! object, such as a `Std.Mutex`) refuses the state: nothing is kept, and a hit runs the
-//! initializers as before. The image keeps the state as the third field of its root, beside the
+//! A cell nothing names or a write by another thread refuses the state: nothing is kept, and a hit
+//! runs the initializers as before. A value an image cannot hold (an external object, such as
+//! Mathlib's one `Std.Mutex`) fails the image's save: an `[init]` value holding one is then left
+//! out, its declaration recorded to run again on a hit ([`take_rerun`]), unless it also wrote a cell
+//! (`init_snapshot::producing` tags each write with its initializer) or a cell holds one, which
+//! refuse the state. The image keeps the state as the third field of its root, beside the
 //! environment; [`restore`] on a hit stores the `[init]` values, then writes each cell.
 
 use lean_obj::monad::LeanRef;
@@ -27,6 +30,12 @@ use std::sync::Mutex;
 static BEFORE: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 /// The state the next save keeps (from the last recording that succeeded).
 static PENDING: Mutex<Option<Shared<Obj>>> = Mutex::new(None);
+/// The initializers that wrote a cell during the last recording (`init_snapshot::producing`): an
+/// `[init]` value of one of them cannot be left out of the state and run again on a hit.
+static CELL_WRITERS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+/// The `[init]` declarations the last restored state left out, to run again ([`take_rerun`]), as
+/// names in the state's form.
+static RERUN: Mutex<Vec<Shared<Obj>>> = Mutex::new(Vec::new());
 /// The state the last import image loaded holds, until [`restore`] takes it.
 static LOADED: Mutex<Option<Shared<Obj>>> = Mutex::new(None);
 
@@ -39,6 +48,8 @@ pub struct Summary {
     pub named_cells: usize,
     /// `[init]` values stored during the recording.
     pub named: usize,
+    /// `[init]` values left out (an external object), whose declarations run again on a hit.
+    pub rerun: usize,
 }
 
 fn key(n: &Name) -> String {
@@ -121,6 +132,8 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         ));
     }
     let values = init_values();
+    // the initializers that wrote any cell (running one of them again would write it twice)
+    let cell_writers: HashSet<String> = rec.writers.iter().flatten().cloned().collect();
     // the cells whose value changed (a `modify` that put the same value back changed nothing)
     let changed: Vec<(Obj, Obj)> = rec
         .written
@@ -168,6 +181,7 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         globals: cell_globals.len(),
         named_cells: cell_named.len(),
         named: named.len(),
+        rerun: 0,
     };
     let state = Obj::new_ctor(
         0,
@@ -175,11 +189,14 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
             LArray::from_vec(cell_globals).into_obj(),
             LArray::from_vec(cell_named).into_obj(),
             LArray::from_vec(named).into_obj(),
+            // the `[init]` declarations left out, to run again on a hit ([`without_refused`])
+            LArray::<Obj>::from_vec(Vec::new()).into_obj(),
         ],
         0,
     )
     .finish();
     *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Shared::new(state));
+    *CELL_WRITERS.lock().unwrap_or_else(|e| e.into_inner()) = Some(cell_writers);
     Ok(summary)
 }
 
@@ -199,61 +216,149 @@ impl std::hash::Hasher for AddrHasher {
     }
 }
 
-/// The entries of `state` (as [`end_with`] made it) whose values hold an external object (a
-/// `Std.Mutex`, a Rust closure), by name, at most 8: what made an image fail to take the state.
-/// One walk for all the entries, the objects an earlier entry reached not visited again, and at
-/// most `budget` objects visited (the values reach the whole environment).
-pub(crate) fn refused_entries(state: &Obj, budget: usize) -> Vec<String> {
+/// Which entries of `state` (as [`end_with`] made it: kind 0 the globals' cells, 1 the named cells,
+/// 2 the `[init]` values) have a value reaching an external object (a `Std.Mutex`, a Rust closure),
+/// as (kind, index): what makes an image fail to take the state. One walk for all the entries,
+/// each object visited once (whether it reaches one is remembered), at most `budget` objects
+/// (the values reach the whole environment): `None` when the budget ran out first.
+fn reaching_externals(state: &Obj, budget: usize) -> Option<Vec<(usize, usize)>> {
     use lean_obj::graph::Node;
     use slean_rt::lean::LeanExternal;
-    let mut seen: HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>> = HashSet::default();
-    let mut refused = Vec::new();
-    let Some(c) = state.ctor() else {
-        return refused;
+    let c = state.ctor()?;
+    // whether an object reaches an external object (false while its children are under way: a
+    // cycle through a reference cell is not followed twice)
+    let mut memo: HashMap<usize, bool, std::hash::BuildHasherDefault<AddrHasher>> =
+        HashMap::default();
+    let children = |o: &Obj| -> Vec<Obj> {
+        match lean_obj::graph::node(o) {
+            Node::Ctor { fields, .. } => fields.to_vec(),
+            Node::Array(xs) => xs.to_vec(),
+            Node::Closure { fixed, .. } => fixed.to_vec(),
+            Node::Thunk(Some(v)) | Node::Ref(v) => vec![v.clone()],
+            _ => Vec::new(),
+        }
     };
-    let entries = (0..3).flat_map(|i| {
-        LArray::<Obj>::cast_ref(c.field(i))
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>()
-    });
-    for entry in entries {
-        let Some(p) = entry.ctor() else {
-            continue;
-        };
-        let (label, value) = (p.field(0).clone(), p.field(1).clone());
-        let mut todo = vec![value];
-        let mut found = false;
-        while let Some(o) = todo.pop() {
-            if seen.len() >= budget {
-                return refused;
-            }
-            if o.unbox().is_some() || !seen.insert(o.addr()) {
+    let mut hits = Vec::new();
+    for kind in 0..3 {
+        for (i, entry) in LArray::<Obj>::cast_ref(c.field(kind)).iter().enumerate() {
+            let value = entry.ctor()?.field(1).clone();
+            if value.unbox().is_some() {
                 continue;
             }
-            match lean_obj::graph::node(&o) {
-                Node::Ctor { fields, .. } => todo.extend(fields.iter().cloned()),
-                Node::Array(xs) => todo.extend(xs.iter().cloned()),
-                Node::Closure { fixed, .. } => todo.extend(fixed.iter().cloned()),
-                Node::Thunk(Some(v)) | Node::Ref(v) => todo.push(v.clone()),
-                Node::Opaque(t) if t == LeanExternal as u8 => {
-                    found = true;
-                    break;
+            let mut stack = vec![(value.clone(), false)];
+            while let Some((o, expanded)) = stack.pop() {
+                let a = o.addr();
+                if expanded {
+                    let reaches = children(&o)
+                        .iter()
+                        .any(|k| k.unbox().is_none() && memo.get(&k.addr()) == Some(&true));
+                    memo.insert(a, reaches);
+                    continue;
                 }
-                _ => {}
+                if memo.contains_key(&a) {
+                    continue;
+                }
+                if memo.len() >= budget {
+                    return None;
+                }
+                if matches!(lean_obj::graph::node(&o), Node::Opaque(t) if t == LeanExternal as u8) {
+                    memo.insert(a, true);
+                    continue;
+                }
+                memo.insert(a, false);
+                stack.push((o.clone(), true));
+                for k in children(&o) {
+                    if k.unbox().is_none() && !memo.contains_key(&k.addr()) {
+                        stack.push((k, false));
+                    }
+                }
             }
-        }
-        if found {
-            refused.push(match label.is_string() {
-                true => LString::from_obj(label).as_str().to_string(),
-                false => obj_name(&label).map_or_else(|| "?".into(), |n| n.display_cpp()),
-            });
-            if refused.len() == 8 {
-                break;
+            if memo.get(&value.addr()) == Some(&true) {
+                hits.push((kind, i));
             }
         }
     }
-    refused
+    Some(hits)
+}
+
+/// The name of an entry of `state`: its global's symbol (kind 0), else its `[init]` name.
+fn entry_label(state: &Obj, kind: usize, i: usize) -> String {
+    let label = state
+        .ctor()
+        .map(|c| LArray::<Obj>::cast_ref(c.field(kind)).as_slice()[i].clone())
+        .and_then(|e| e.ctor().map(|p| p.field(0).clone()));
+    match label {
+        Some(l) if l.is_string() => LString::cast_ref(&l).as_str().to_string(),
+        Some(l) => obj_name(&l).map_or_else(|| "?".into(), |n| key(&n)),
+        None => "?".into(),
+    }
+}
+
+/// The entries of `state` whose values hold an external object, by name, at most 8, within a walk
+/// of at most `budget` objects (for the log of a save that failed on the state).
+pub(crate) fn refused_entries(state: &Obj, budget: usize) -> Vec<String> {
+    let hits = reaching_externals(state, budget).unwrap_or_default();
+    hits.iter()
+        .take(8)
+        .map(|&(k, i)| entry_label(state, k, i))
+        .collect()
+}
+
+/// spec 011 FR19: `state` without its `[init]` values that hold an external object (Mathlib's
+/// `Std.Mutex.new` in Mathlib.Tactic.Linter.Header), their declarations recorded to run again on a
+/// hit ([`take_rerun`]), and how many. Refused (why) when a cell reaches an external object (a
+/// registry holding it), when such a declaration also wrote a cell during the recording (running
+/// it again would write it twice), or when the walk cannot tell.
+pub(crate) fn without_refused(state: &Obj) -> Result<(Obj, usize), String> {
+    let hits = reaching_externals(state, 1 << 22)
+        .ok_or("the values reach too many objects to find the external ones")?;
+    if hits.is_empty() {
+        return Err("no value holds an external object".into());
+    }
+    let writers = CELL_WRITERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_default();
+    let mut drop = HashSet::new();
+    for &(kind, i) in &hits {
+        let label = entry_label(state, kind, i);
+        if kind != 2 {
+            return Err(format!("the cell {label} holds an external object"));
+        }
+        if writers.contains(&label) {
+            return Err(format!(
+                "{label} holds an external object and wrote reference cells: running it again would write them twice"
+            ));
+        }
+        drop.insert(i);
+    }
+    let c = state.ctor().ok_or("a malformed initializers' state")?;
+    let (mut kept, mut rerun) = (Vec::new(), Vec::new());
+    for (i, entry) in LArray::<Obj>::cast_ref(c.field(2)).iter().enumerate() {
+        if drop.contains(&i) {
+            let name = entry
+                .ctor()
+                .ok_or("a malformed initializers' state")?
+                .field(0);
+            rerun.push(name.clone());
+        } else {
+            kept.push(entry.clone());
+        }
+    }
+    let n = rerun.len();
+    let reduced = Obj::new_ctor(
+        0,
+        [
+            c.field(0).clone(),
+            c.field(1).clone(),
+            LArray::from_vec(kept).into_obj(),
+            LArray::from_vec(rerun).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    Ok((reduced, n))
 }
 
 /// The state the next save keeps, taken (none when the last recording kept nothing).
@@ -275,6 +380,16 @@ pub(crate) fn set_loaded(state: Option<Obj>) {
 /// restored). Everything is checked before anything is written: a refusal changes nothing.
 pub fn restore() -> Result<Summary, String> {
     restore_with(&|sym| lean_obj::dynsym::lookup(sym.as_bytes()))
+}
+
+/// spec 011 FR19: the `[init]` declarations whose values the restored state left out (they held an
+/// external object), in their original order, taken: the importer runs each again (slean-ir's
+/// `run_init_decl`) after [`restore`].
+pub fn take_rerun() -> Vec<Name> {
+    std::mem::take(&mut *RERUN.lock().unwrap_or_else(|e| e.into_inner()))
+        .into_iter()
+        .filter_map(|o| obj_name(&o.into_inner()))
+        .collect()
 }
 
 /// [`restore`], an exported slot's address looked up by `slot`.
@@ -334,12 +449,22 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
             .ok_or_else(|| format!("{}: no [init] reference cell", n.display_cpp()))?;
         cells.push((cell, v.clone()));
     }
+    // the declarations whose values were left out (an external object), run again by the caller
+    let rerun: Vec<Obj> = match c.fields().get(3) {
+        Some(r) => LArray::<Obj>::cast_ref(r).as_slice().to_vec(),
+        None => Vec::new(),
+    };
+    for r in &rerun {
+        name(r)?;
+    }
     // write
     let summary = Summary {
         globals: cells.len() - named_cells.len(),
         named_cells: named_cells.len(),
         named: named.len(),
+        rerun: rerun.len(),
     };
+    *RERUN.lock().unwrap_or_else(|e| e.into_inner()) = rerun.into_iter().map(Shared::new).collect();
     for (n, v) in named {
         slean_ir::interp::set_init_global(&n, lean_obj::ffi::into_raw(v).cast())?;
     }
@@ -387,7 +512,8 @@ mod tests {
             Summary {
                 globals: 1,
                 named_cells: 0,
-                named: 1
+                named: 1,
+                rerun: 0
             }
         );
         let state = take_pending().expect("a state kept");
@@ -438,5 +564,58 @@ mod tests {
         );
         // within a visit budget too small to reach the external object: nothing named
         assert!(refused_entries(&state, 2).is_empty());
+        // a cell holding one cannot be left out
+        let why = without_refused(&state).unwrap_err();
+        assert!(why.contains("the cell l_test_initRef"), "{why}");
+
+        // the initializers that wrote cells are known to the save (a recording's producers)
+        assert!(begin());
+        lean_obj::init_snapshot::producing("Test.registrar", || cell.set(Obj::boxed(8)));
+        end_with(&slots).unwrap();
+        let writers = CELL_WRITERS.lock().unwrap().clone().unwrap();
+        assert_eq!(writers, HashSet::from(["Test.registrar".to_string()]));
+        take_pending().unwrap();
+
+        // an `[init]` value holding an external object (Mathlib's `Std.Mutex.new`), whose declaration
+        // wrote no cell: left out of the state, its declaration run again on a hit
+        let external = || {
+            let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+            Obj::new_ctor(0, [rust], 0).finish()
+        };
+        let state_of = |named: Vec<Obj>| {
+            let global = pair(LString::new("l_test_initRef").into_obj(), Obj::boxed(8));
+            Obj::new_ctor(
+                0,
+                [
+                    LArray::from_vec(vec![global]).into_obj(),
+                    LArray::<Obj>::from_vec(Vec::new()).into_obj(),
+                    LArray::from_vec(named).into_obj(),
+                    LArray::<Obj>::from_vec(Vec::new()).into_obj(),
+                ],
+                0,
+            )
+            .finish()
+        };
+        let held = Name::from_dotted("Test.mutexValue");
+        let state = state_of(vec![pair(name_obj(&held), external())]);
+        assert_eq!(
+            refused_entries(&state, 1 << 20),
+            vec!["Test.mutexValue".to_string()]
+        );
+        let (reduced, n) = without_refused(&state).unwrap();
+        assert_eq!(n, 1);
+        cell.set(Obj::boxed(1));
+        set_loaded(Some(reduced));
+        let s = restore_with(&lookup).unwrap();
+        assert_eq!((s.globals, s.named, s.rerun), (1, 0, 1));
+        assert_eq!(cell_value(&cell), Some(8));
+        let rerun: Vec<String> = take_rerun().iter().map(key).collect();
+        assert_eq!(rerun, vec!["Test.mutexValue".to_string()]);
+        assert!(take_rerun().is_empty(), "taken once");
+
+        // such a declaration that also wrote a cell: refused (running it again would write twice)
+        *CELL_WRITERS.lock().unwrap() = Some(HashSet::from(["Test.mutexValue".to_string()]));
+        let why = without_refused(&state).unwrap_err();
+        assert!(why.contains("wrote reference cells"), "{why}");
     }
 }
