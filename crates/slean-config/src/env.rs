@@ -243,7 +243,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "region-stats",
-        "How much of the region cache's mappings the run read, one line as it exits: `regions <mapped> <resident>` bytes (spec 038 FR4; where `/proc` is).",
+        "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked>` (spec 038 FR4).",
     ),
 ];
 

@@ -546,6 +546,24 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
         let _ = std::fs::remove_file(&stats);
         let out = lean_run(lean, dir, &[file], &env)?;
         let line = std::fs::read_to_string(&stats).map_err(|e| format!("{stats_s}: {e}"))?;
+        // spec 038 FR4: the regions it read, at their base addresses on Linux but for a few (R.lean's
+        // warm import relocates one of its 3,342), and vouched for by the record its first run
+        // filled (none walked).
+        let reads: Vec<u64> = line
+            .lines()
+            .find_map(|l| l.strip_prefix("region-reads "))
+            .map(|l| {
+                l.split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if reads.len() != 3 || reads[0] == 0 || reads[1] * 100 > reads[0] || reads[2] != 0 {
+            return Err(format!(
+                "{file}: a warm import read its regions as {reads:?} (read, relocated, walked): \
+                 expected some, at most one in a hundred relocated, none walked"
+            ));
+        }
         let mut w = line.split_whitespace().skip(1).map(|v| v.parse::<u64>());
         match (w.next(), w.next()) {
             (Some(Ok(m)), Some(Ok(r))) => Ok((m, r, out)),

@@ -673,16 +673,17 @@ unsafe fn finish(
         base: base_addr + data_off,
         deps,
     };
+    // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): where it sits, and how it was vouched for.
+    let in_place = r.begin as usize == r.base
+        && r.deps.iter().all(|d| d.begin == d.base_addr)
+        && lib_relocs.iter().all(|l| l.1 == 0);
+    note_read(in_place, matches!(starts, StartsOf::Walked(_)));
     // A region file walked here, mapped from its file at its base address with each dependency at
     // its own (the reader's fast path: nothing in it is written), gives back the pages the walk
     // touched: the walk reads every one, Lean only those it needs, which fault in again from the
     // page cache (a cold import counted every region of its closure in its resident memory).
-    let release_pages = is_mmap
-        && id.is_some()
-        && matches!(starts, StartsOf::Walked(_))
-        && r.begin as usize == r.base
-        && r.deps.iter().all(|d| d.begin == d.base_addr)
-        && lib_relocs.iter().all(|l| l.1 == 0);
+    let release_pages =
+        is_mmap && id.is_some() && matches!(starts, StartsOf::Walked(_)) && in_place;
     // SAFETY: the reader stays inside the data section; `madvise` drops only pages of the file's
     // private mapping that nothing wrote (`release_pages`), which read the file again when touched.
     match unsafe {
@@ -716,6 +717,35 @@ unsafe fn finish(
         }
         Err(m) => fail(m),
     }
+}
+
+/// Regions this process read: all of them, those away from their base address (or with a
+/// dependency away from its), whose every pointer the reader fixed, and those walked to validate
+/// them (spec 017 FR22), the others vouched for by the record of validated files or by their reader.
+static READS: [std::sync::atomic::AtomicU64; 3] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 3];
+
+fn note_read(in_place: bool, walked: bool) {
+    use std::sync::atomic::Ordering::Relaxed;
+    READS[0].fetch_add(1, Relaxed);
+    if !in_place {
+        READS[1].fetch_add(1, Relaxed);
+    }
+    if walked {
+        READS[2].fetch_add(1, Relaxed);
+    }
+}
+
+/// What this process's region reads were (spec 038 FR4's `SLEAN_LOG=region-stats`): how many
+/// regions it read, how many of them it relocated (mapped or read away from their base address),
+/// and how many it walked to validate.
+pub fn read_counts() -> (u64, u64, u64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    (
+        READS[0].load(Relaxed),
+        READS[1].load(Relaxed),
+        READS[2].load(Relaxed),
+    )
 }
 
 /// `region_reader` over one data section.

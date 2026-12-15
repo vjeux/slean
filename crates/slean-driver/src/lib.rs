@@ -369,13 +369,13 @@ pub fn main(ported: &'static str) {
     // spec 038 FR4: how much of the region cache's mappings the run read (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_config::log("region-stats").is_some() {
-        slean_rt::io::at_exit(slean_db::native::write_region_stats);
+        slean_rt::io::at_exit(write_region_stats);
     }
     slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
     match slean_frontend::lean_main_with(&args) {
         Some(code) => {
             // The shell returned without `IO.Process.exit` (a failure before the frontend ran).
-            slean_db::native::write_region_stats();
+            write_region_stats();
             std::process::exit(code)
         }
         None => unsupported(&format!(
@@ -585,4 +585,14 @@ mod repl_name_tests {
         assert!(!super::started_as_repl(&args("repl-old")));
         assert!(!super::started_as_repl(&[]));
     }
+}
+
+/// spec 038 FR4 (`SLEAN_LOG=region-stats`), as the process exits: the region cache's mappings
+/// (`regions <mapped> <resident>`, where `/proc` is) and the regions read
+/// (`region-reads <read> <relocated> <walked>`: those away from their base address, whose every
+/// pointer the reader fixed, and those walked to validate them), on every system.
+fn write_region_stats() {
+    slean_db::native::write_region_stats();
+    let (read, relocated, walked) = slean_olean_abi::reader::read_counts();
+    slean_config::logln!("region-stats", "region-reads {read} {relocated} {walked}");
 }
