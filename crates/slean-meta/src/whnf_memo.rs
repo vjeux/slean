@@ -633,25 +633,25 @@ fn unlimited(m: &MetaM<'_>) -> bool {
     max.saturating_sub(used) >= max / 8
 }
 
-/// `key`'s entry in `Meta.Cache` field `field` of `c`.
-fn cache_find(c: &lean_types::lean::meta::basic::Cache, field: usize, key: &Obj) -> Option<Obj> {
+/// `key`'s entry in `Meta.Cache` field `field` of `c`; `Err` for a field this version's cache
+/// shape cannot be read here (v4.37's `BudgetedCache` inferType and `SynthInstanceCache`, whose
+/// ported paths are held there and log nothing): a lookup there is never verified.
+fn cache_find(
+    c: &lean_types::lean::meta::basic::Cache,
+    field: usize,
+    key: &Obj,
+) -> Result<Option<Obj>, ()> {
     use crate::imports::*;
     use lean_types::lean::meta::basic::{
-        CacheApi as _, DefEqCacheKey, ExprConfigCacheKey, InfoCacheKey, SynthInstanceCacheKey,
+        CacheApi as _, DefEqCacheKey, ExprConfigCacheKey, InfoCacheKey,
     };
-    match field {
-        CACHE_INFER_TYPE => c
-            .infer_type()
-            .find(ExprConfigCacheKey::cast_ref(key))
-            .map(|v| v.as_obj().clone()),
+    Ok(match field {
+        CACHE_INFER_TYPE => return find_infer_type(c, key),
         CACHE_FUN_INFO => c
             .fun_info()
             .find(InfoCacheKey::cast_ref(key))
             .map(|v| v.as_obj().clone()),
-        CACHE_SYNTH_INSTANCE => c
-            .synth_instance()
-            .find(SynthInstanceCacheKey::cast_ref(key))
-            .map(|v| v.as_obj().clone()),
+        CACHE_SYNTH_INSTANCE => return find_synth_instance(c, key),
         CACHE_WHNF => c
             .whnf()
             .find(ExprConfigCacheKey::cast_ref(key))
@@ -664,8 +664,37 @@ fn cache_find(c: &lean_types::lean::meta::basic::Cache, field: usize, key: &Obj)
             .def_eq_perm()
             .find(DefEqCacheKey::cast_ref(key))
             .map(|v| v.as_obj().clone()),
-        _ => None,
-    }
+        _ => return Err(()),
+    })
+}
+
+/// The inferType cache's entry for `key` (up to v4.36: a `PersistentHashMap`).
+fn find_infer_type(c: &lean_types::lean::meta::basic::Cache, key: &Obj) -> Result<Option<Obj>, ()> {
+    slean_version::if_else_ge_4_37!({{
+        let _ = (c, key);
+        Err(())
+    }} else {{
+        use lean_types::lean::meta::basic::{CacheApi as _, ExprConfigCacheKey};
+        Ok(c.infer_type()
+            .find(ExprConfigCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()))
+    }})
+}
+
+/// The synthInstance cache's transient entry for `key` (up to v4.36: a `PersistentHashMap`).
+fn find_synth_instance(
+    c: &lean_types::lean::meta::basic::Cache,
+    key: &Obj,
+) -> Result<Option<Obj>, ()> {
+    slean_version::if_else_ge_4_37!({{
+        let _ = (c, key);
+        Err(())
+    }} else {{
+        use lean_types::lean::meta::basic::{CacheApi as _, SynthInstanceCacheKey};
+        Ok(c.synth_instance()
+            .find(SynthInstanceCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()))
+    }})
 }
 
 /// `c` with `value` inserted at `key` in its field `field` (a replayed one).
@@ -678,13 +707,17 @@ fn cache_insert(
     use crate::imports::*;
     use lean_types::lean::meta::basic::{CacheApi as _, DefEqCacheKey, ExprConfigCacheKey};
     match field {
-        CACHE_INFER_TYPE => {
+        CACHE_INFER_TYPE => slean_version::if_else_ge_4_37!({{
+            // Held there: no insert is logged.
+            let _ = (key, value);
+            c
+        }} else {{
             let map = c.infer_type().clone().insert(
                 ExprConfigCacheKey::from_obj(key.clone()),
                 Expr::from_obj(value.clone()),
             );
             c.with_infer_type(map)
-        }
+        }}),
         CACHE_WHNF => {
             let map = c.whnf().clone().insert(
                 ExprConfigCacheKey::from_obj(key.clone()),
@@ -734,7 +767,9 @@ fn replay_events(m: &mut MetaM<'_>, events: &[Event]) -> bool {
     for ev in events {
         match ev {
             Event::Lookup { field, key, found } => {
-                let now = cache_find(&c, *field, key);
+                let Ok(now) = cache_find(&c, *field, key) else {
+                    return false;
+                };
                 let same = match (&now, found) {
                     (None, None) => true,
                     (Some(x), Some(y)) => x.addr() == y.addr(),
