@@ -39,7 +39,7 @@ slean grew one environment variable per experiment, one cache directory per subs
 | FR6 | slean-config `tune_reads_the_last_value_of_a_key` | unit |
 | FR7 | slean-config `the_registry_names_each_variable_once` | unit |
 | FR8 | xtask `unlisted_names_are_refused`; `xtask env-check` (pre-push) | unit, integration |
-| FR9 | slean-config `the_oldest_entries_go_first_down_to_nine_tenths`, `the_default_budgets_add_up_to_the_total`, `evict_lru_removes_whole_old_entries_only`, `stale_entries_are_the_dead_ones_only` | unit |
+| FR9 | slean-config `the_oldest_entries_go_first_down_to_nine_tenths`, `the_default_budgets_add_up_to_the_total`, `evict_lru_removes_whole_old_entries_only`, `stale_entries_are_the_dead_ones_only`; `xtask ide-smoke` (its gc steps: lean gc on a cache root over a 1 MiB budget brings images, plugin shims and databases under theirs and removes three dead entries) | unit |
 | FR10 | xtask `retired_names_are_refused`; `xtask env-check` (pre-push) | unit, integration |
 
 ## Decision log

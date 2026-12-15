@@ -461,6 +461,120 @@ fn repl_answers(bin: &Path, dir: &Path, env: &[(String, String)]) -> Result<Stri
     Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
+/// spec 007 FR9: `slean gc` (the toolchain's `lean gc`) on a cache root holding more than its
+/// budget and entries no version reads: every cache under its budget, the dead entries gone, the
+/// sizes printed. A cache root of its own (`XDG_CACHE_HOME`), with a total budget of 1 MiB.
+fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let root = dir.join("slean");
+    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
+    // `name` under the root, `bytes` long, last used an hour ago (FR9 keeps what is younger than
+    // ten minutes)
+    let file = |name: &str, bytes: usize| -> Result<(), String> {
+        let p = root.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&p, vec![0u8; bytes]).map_err(|e| format!("{}: {e}", p.display()))?;
+        let f = std::fs::File::options()
+            .write(true)
+            .open(&p)
+            .map_err(|e| e.to_string())?;
+        let times = std::fs::FileTimes::new()
+            .set_accessed(old)
+            .set_modified(old);
+        f.set_times(times).map_err(|e| e.to_string())?;
+        // the directories between the file and its cache's directory (a plugin shim's entry) were
+        // last changed when it was written
+        let parts: Vec<_> = Path::new(name).components().collect();
+        for k in 2..parts.len() {
+            let d = parts[..k].iter().fold(root.clone(), |acc, c| acc.join(c));
+            std::fs::File::open(&d)
+                .and_then(|f| f.set_times(times))
+                .map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        Ok(())
+    };
+    let ok = step(&mut steps, "gc: a cache root over its budget", || {
+        for i in 0..4 {
+            file(&format!("images/{i:032x}.img"), 1 << 20)?;
+        }
+        file("plugin-shims/a/libshim.so", 1 << 20)?;
+        file("unpacked-db/a.db", 1 << 20)?;
+        // entries no version reads
+        file("lean-version-1-2-3-4.5-6.7", 10)?;
+        file("olean-validated-v1/x", 10)?;
+        file("olean-validated-v1.idx", 10)?;
+        Ok("4 images, a plugin shim and a database of 1 MiB, 3 dead entries".into())
+    });
+    if !ok {
+        return steps;
+    }
+    step(&mut steps, "gc: every cache under its budget", || {
+        let out = Command::new(bin)
+            .arg("gc")
+            .env("XDG_CACHE_HOME", dir)
+            .env("SLEAN_TUNE", "cache-max-gb=0.001")
+            .env_remove("SLEAN_INTERNAL_IMAGE_DIR")
+            .output()
+            .map_err(|e| format!("{}: {e}", bin.display()))?;
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if !out.status.success() {
+            return Err(format!("lean gc: {}\n{text}", out.status));
+        }
+        if !text.contains("before") || !text.contains("images") {
+            return Err(format!("no size table:\n{text}"));
+        }
+        let size = |d: &str| -> u64 {
+            std::fs::read_dir(root.join(d))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| {
+                    let p = e.path();
+                    if p.is_dir() {
+                        std::fs::read_dir(&p)
+                            .into_iter()
+                            .flatten()
+                            .flatten()
+                            .filter_map(|f| f.metadata().ok())
+                            .map(|m| m.len())
+                            .sum()
+                    } else {
+                        e.metadata().map_or(0, |m| m.len())
+                    }
+                })
+                .sum()
+        };
+        // budgets of 1 MiB in total: 6/50 for images, 1/50 for plugin shims, 2/50 for databases
+        for (d, share) in [("images", 6u64), ("plugin-shims", 1), ("unpacked-db", 2)] {
+            let budget = (1u64 << 20) / 50 * share;
+            if size(d) > budget {
+                return Err(format!(
+                    "{d}: {} bytes left, budget {budget}\n{text}",
+                    size(d)
+                ));
+            }
+        }
+        for dead in [
+            "lean-version-1-2-3-4.5-6.7",
+            "olean-validated-v1",
+            "olean-validated-v1.idx",
+        ] {
+            if root.join(dead).exists() {
+                return Err(format!("{dead} left\n{text}"));
+            }
+        }
+        Ok(format!(
+            "images, plugin shims and databases under budget, 3 dead entries removed ({} lines)",
+            text.lines().count()
+        ))
+    });
+    steps
+}
+
 /// spec 038 FR6 in the language server: a file whose proofs a batch build stored opens with them
 /// served from the cache, and the goal and hover inside them are what the uncached session
 /// answers (the bodies elaborated again on demand).
@@ -717,15 +831,18 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("slean-ide-smoke-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     let started = Instant::now();
-    let (lsp_dir, lake_dir, cache_dir) = (
+    let (lsp_dir, lake_dir, cache_dir, gc_dir) = (
         scratch.join("lsp"),
         scratch.join("lake"),
         scratch.join("cache"),
+        scratch.join("gc"),
     );
     let lsp_bin = bin.clone();
     let lsp = std::thread::spawn(move || lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
     let cache_bin = bin.clone();
     let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
+    let gc_bin = bin.clone();
+    let gc = std::thread::spawn(move || gc_session(&gc_bin, &gc_dir));
     let lake_steps = lake_workflow(&lake, &lake_dir, timeout);
     let mut lsp_steps = lsp
         .join()
@@ -735,6 +852,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .join()
             .map_err(|_| "the proof-term cache part panicked")?,
     );
+    lsp_steps.extend(gc.join().map_err(|_| "the cache budget part panicked")?);
     let mut failed = 0;
     for s in lsp_steps.iter().chain(&lake_steps) {
         let (mark, what) = match &s.outcome {

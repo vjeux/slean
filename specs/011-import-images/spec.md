@@ -37,6 +37,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 - **FR20 — A key evicted unused is not saved again soon.** When eviction removes an image no process loaded since it was saved (its `.ok` marker no later than a moment after the image), it MUST leave `<key>.evicted`, and a save of a key marked less than `SLEAN_TUNE=image-evicted-days` days ago (default 7; 0 saves again at once) MUST NOT run (logged `evicted <key>`): the directory's budget cannot hold that image with the others in use, and saving it again would evict it again before any load. Repeated `lake build`s of one project saved about 76 keys a round and kept about 28 under a 3 GB budget, so every round saved again: 2.1 to 2.6 T instructions against 1.51 T without images (perf-daemon, aeneas). An image that was loaded before its eviction leaves no mark.
 - **FR21 — An image over a quarter of the budget is not kept.** A saved image larger than a quarter of the directory's budget MUST be removed at once and its size recorded in `<key>.toobig`, and a later save of the key MUST NOT run while that size is still over a quarter of the budget (logged `too-big <key>`): keeping it would evict most of what the directory holds.
 - **FR22 — A Lake build saves no key covering its own outputs.** When the parent process is Lake, a save of a key covering a file modified after the Lake build started (a module this build compiled) MUST NOT run (logged `fresh-outputs <key>`): the next build of the project writes those files again, so the key is never seen again. FR12's `same-build` rule keeps such a save out of the build that wrote them; this one keeps it out of the next.
+- **FR23 — Markers expire.** Eviction MUST remove a key's marker (`.seen`, `.evicted`, `.toobig`, `.unsaveable`) unchanged for 30 days, and an image's record (`.files`) whose image is gone and that is older than ten minutes: a marker only shapes its key's next save, and a directory of builds' keys kept one per import set ever seen (5,884 after industry20's 20 projects).
 
 ## Verification plan
 
@@ -63,6 +64,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 | FR20 | `evicting_an_unused_image_marks_its_key` (slean-image's unit tests: an image evicted unused marks its key, a loaded one does not; the mark holds for its window) | unit |
 | FR21 | `images_over_a_quarter_of_the_budget_are_too_big` (slean-image's unit tests) | unit |
 | FR22 | `keys_covering_files_newer_than_the_build_cover_its_outputs` (slean-image's unit tests) | unit |
+| FR23 | `old_markers_and_orphan_records_expire` (slean-image's unit tests) | unit |
 
 ## Decision log
 

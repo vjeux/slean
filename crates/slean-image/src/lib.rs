@@ -1435,6 +1435,7 @@ fn write_marker(path: &Path, m: &[u8; 32]) {
 /// Evicts the least recently used images of `dir` until they total at most `max_bytes`, never
 /// `keep`.
 pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
+    expire_markers(dir, MARKER_DAYS);
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -1474,6 +1475,45 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
                 let _ = std::fs::write(p.with_extension("evicted"), b"");
             }
             total -= len;
+        }
+    }
+}
+
+/// spec 011 FR23: how long a key's marker (`.seen`, `.evicted`, `.toobig`, `.unsaveable`) is kept
+/// unchanged before eviction removes it.
+const MARKER_DAYS: u64 = 30;
+
+/// spec 011 FR23: removes the markers of keys none changed in `days` days, and the records of
+/// images no longer there (`.files` without its `.img`, older than ten minutes: a save writes its
+/// record first). A key's marker only shapes its next save, and a directory of builds' keys kept
+/// one per import set ever seen (5,884 after industry20's 20 projects).
+pub fn expire_markers(dir: &Path, days: u64) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let now = std::time::SystemTime::now();
+    let age = |p: &Path| {
+        std::fs::metadata(p)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| now.duration_since(t).ok())
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        let Some(ext) = p.extension().and_then(|x| x.to_str()) else {
+            continue;
+        };
+        let old = match ext {
+            "seen" | "evicted" | "toobig" | "unsaveable" => {
+                age(&p).is_some_and(|a| a.as_secs() > days * 24 * 3600)
+            }
+            "files" => {
+                !p.with_extension("img").exists() && age(&p).is_some_and(|a| a.as_secs() > 600)
+            }
+            _ => false,
+        };
+        if old {
+            let _ = std::fs::remove_file(&p);
         }
     }
 }
@@ -2340,6 +2380,40 @@ mod save_policy_tests {
             "window 0: saved again"
         );
         assert!(!recently_evicted(&dir.join("other.evicted"), week));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR23: markers unchanged for the window and records without their image go;
+    /// younger ones and records with their image stay.
+    #[test]
+    fn old_markers_and_orphan_records_expire() {
+        let dir = temp_dir("policy-expire");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(40 * 24 * 3600);
+        let set = |name: &str, t: Option<std::time::SystemTime>| {
+            let p = dir.join(name);
+            std::fs::write(&p, b"").unwrap();
+            if let Some(t) = t {
+                std::fs::File::options()
+                    .write(true)
+                    .open(&p)
+                    .unwrap()
+                    .set_modified(t)
+                    .unwrap();
+            }
+        };
+        set("a.seen", Some(old));
+        set("b.seen", None);
+        set("c.evicted", Some(old));
+        set("d.files", Some(old));
+        set("e.files", Some(old));
+        set("e.img", Some(old));
+        expire_markers(&dir, 30);
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["b.seen", "e.files", "e.img"]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
