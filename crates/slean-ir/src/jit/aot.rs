@@ -1164,10 +1164,7 @@ fn init_fn(
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
-    let func = jit
-        .m()
-        .declare_function(&def_sym, Linkage::Export, &sig)
-        .map_err(|e| format!("{sym}: {e}"))?;
+    let func = declare_init(jit, &def_sym, &sig)?;
     // Imports of this phase, by their initializers' names, and whether they are a package's
     // (in the library: called through lazy slots, spec 015 FR13).
     let imports: Vec<(String, bool)> = info
@@ -1331,6 +1328,7 @@ fn init_fn(
     jit.ctx = ctx;
     jit.fctx = fctx;
     let _ = env;
+    traced_init_wrapper(jit, &def_sym, func, &info.name.to_string())?;
     Ok(())
 }
 
@@ -1355,10 +1353,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
-    let func = jit
-        .m()
-        .declare_function(&def_sym, Linkage::Export, &sig)
-        .map_err(|e| format!("{sym}: {e}"))?;
+    let func = declare_init(jit, &def_sym, &sig)?;
     // Imports' initializers (a package's through lazy slots, spec 015 FR13), then the module's
     // own phases (this object's).
     let mut calls: Vec<(String, bool)> = info
@@ -1434,6 +1429,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
+    traced_init_wrapper(jit, &def_sym, func, &info.name.to_string())?;
     Ok(())
 }
 
@@ -1450,10 +1446,7 @@ fn static_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     );
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
-    let func = jit
-        .m()
-        .declare_function(&sym, Linkage::Export, &sig)
-        .map_err(|e| format!("{sym}: {e}"))?;
+    let func = declare_init(jit, &sym, &sig)?;
     let builtin_init: std::collections::HashSet<&Name> =
         info.inits.iter().map(|(d, _, _)| d).collect();
     let mut consts: Vec<(Name, LocalConst)> = info
@@ -1537,6 +1530,7 @@ fn static_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
+    traced_init_wrapper(jit, &sym, func, &info.name.to_string())?;
     Ok(())
 }
 
@@ -2959,4 +2953,88 @@ mod tests {
         assert!(r.is_empty(), "{r:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
+}
+
+/// Declares the module initializer `sym` (signature `sig`): under the archive trace
+/// (`set_trace_entries`) its body is a local function that [`traced_init_wrapper`] wraps.
+fn declare_init(jit: &mut Jit, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
+    let (name, linkage) = if TRACE_ENTRIES.load(std::sync::atomic::Ordering::Relaxed) {
+        (format!("{sym}$traced"), Linkage::Local)
+    } else {
+        (sym.to_string(), Linkage::Export)
+    };
+    jit.m()
+        .declare_function(&name, linkage, sig)
+        .map_err(|e| format!("{sym}: {e}"))
+}
+
+/// spec 002 FR30: under the archive trace, the module initializer `outer` runs its body `inner`
+/// between `slean_cold_tail_init_enter(module)` and `slean_cold_tail_init_exit()`, so a function's
+/// first run inside an archive initializer names that module (elaborator core's bootstrap set:
+/// a stage0-free build initializes no unported module at startup).
+fn traced_init_wrapper(
+    jit: &mut Jit,
+    outer: &str,
+    inner: FuncId,
+    module: &str,
+) -> Result<(), String> {
+    if !TRACE_ENTRIES.load(std::sync::atomic::Ordering::Relaxed) {
+        return Ok(());
+    }
+    let sig = jit
+        .m()
+        .declarations()
+        .get_function_decl(inner)
+        .signature
+        .clone();
+    let func = jit
+        .m()
+        .declare_function(outer, Linkage::Export, &sig)
+        .map_err(|e| format!("{outer}: {e}"))?;
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let params = b.block_params(entry).to_vec();
+        let mut t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(&Name::from_dotted(module)),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+        };
+        let name = t.jit.cstring(module)?;
+        let p = t.data_addr(name);
+        t.c_call(
+            "slean_cold_tail_init_enter",
+            &[types::I64],
+            types::INVALID,
+            &[p],
+        );
+        let fr = t.jit.m().declare_func_in_func(inner, t.b.func);
+        let call = t.b.ins().call(fr, &params);
+        let results = t.b.inst_results(call).to_vec();
+        t.c_call("slean_cold_tail_init_exit", &[], types::INVALID, &[]);
+        t.b.ins().return_(&results);
+        let Translator { mut b, .. } = t;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{outer}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    Ok(())
 }
