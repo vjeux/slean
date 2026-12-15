@@ -649,7 +649,7 @@ struct ThreadDecoder {
     memo: FxHashMap<u64, slean_term::ExprId>,
     ar: crate::Arenas,
     /// A declaration's own lines, read in order.
-    buf: Vec<u8>,
+    lines: ReadBuf,
     /// Their terms, by id from the declaration's first.
     own: Vec<slean_term::ExprId>,
     /// Lines around an expression read on its own, and the file offset of the first.
@@ -669,9 +669,12 @@ thread_local! {
     });
 }
 
-/// How much of a declaration's lines a read takes at a time, and of the lines around an
-/// expression read on its own.
+/// How much of a declaration's lines a read takes at a time.
 const WINDOW: usize = 1 << 16;
+/// How much of the lines around an expression read on its own a read takes (most of them before
+/// it, where its subterms are): a few dozen lines, as one expression of an earlier
+/// declaration's needs those of few others.
+const ONE_WINDOW: usize = 1 << 13;
 
 impl ColdProofs {
     pub(super) fn new(
@@ -793,13 +796,14 @@ impl ColdProofs {
             if let Some(&e) = st.memo.get(&root) {
                 return Ok(e);
             }
-            let mut buf = std::mem::take(&mut st.buf);
-            let r = self.decode_lines(self.block_of(root)?, root, b, st, &mut buf);
-            buf.clear();
-            if buf.capacity() > 4 * WINDOW {
-                buf.shrink_to(WINDOW);
+            let mut rb = std::mem::take(&mut st.lines);
+            let r = self.decode_lines(self.block_of(root)?, root, b, st, &mut rb);
+            rb.len = 0;
+            if rb.data.len() > 4 * WINDOW {
+                rb.data.truncate(WINDOW);
+                rb.data.shrink_to_fit();
             }
-            st.buf = buf;
+            st.lines = rb;
             r
         })
     }
@@ -813,23 +817,6 @@ impl ColdProofs {
         Ok(k)
     }
 
-    /// Reads `len` bytes of the file at `at` onto the end of `buf`; the bytes read.
-    fn read_onto(&self, buf: &mut Vec<u8>, at: u64, len: usize) -> Result<usize, String> {
-        let from = buf.len();
-        buf.resize(from + len, 0);
-        let mut got = 0;
-        while got < len {
-            let r = super::Source::read_at(&self.src, &mut buf[from + got..], at + got as u64)
-                .map_err(|e| format!("reading a theorem's value back: {e}"))?;
-            if r == 0 {
-                break;
-            }
-            got += r;
-        }
-        buf.truncate(from + got);
-        Ok(got)
-    }
-
     /// Declaration `k`'s own lines read in order up to expression `root`, each expression the
     /// store does not hold decoded after its subterms.
     fn decode_lines<B: slean_term::TermsMut>(
@@ -838,7 +825,7 @@ impl ColdProofs {
         root: u64,
         b: &mut B,
         st: &mut ThreadDecoder,
-        buf: &mut Vec<u8>,
+        rb: &mut ReadBuf,
     ) -> Result<slean_term::ExprId, String> {
         use slean_term::ExprId;
         let end = self.decl_at[k];
@@ -849,27 +836,29 @@ impl ColdProofs {
         let mut own = std::mem::take(&mut st.own);
         own.clear();
         own.resize(len, ExprId::NONE);
-        buf.clear();
+        rb.len = 0;
         let (mut pos, mut complete) = (0usize, 0usize);
         let r = loop {
             if pos >= complete {
-                // Drop what was read, keep the line begun, read on.
-                buf.drain(..pos);
+                // Drop what was read, keep the line begun, read on (into the same buffer: no
+                // zeroing but for a buffer that grows).
+                rb.data.copy_within(pos..rb.len, 0);
+                rb.len -= pos;
                 base += pos as u64;
                 pos = 0;
-                let have = base + buf.len() as u64;
+                let have = base + rb.len as u64;
                 let want = (end.saturating_sub(have)).min(WINDOW as u64) as usize;
-                if want == 0 || self.read_onto(buf, have, want)? == 0 {
+                if want == 0 || read_range(&self.src, rb, have, want)? == 0 {
                     break Err(format!(
                         "expression {root} not among its declaration's lines"
                     ));
                 }
-                complete = memchr::memrchr(b'\n', buf).map_or(0, |i| i + 1);
+                complete = memchr::memrchr(b'\n', rb.bytes()).map_or(0, |i| i + 1);
                 continue;
             }
             st.ar.text.clear();
             st.ar.nums.clear();
-            let Ok((rec, nl)) = line_record(buf, pos, &mut st.ar) else {
+            let Ok((rec, nl)) = line_record(rb.bytes(), pos, &mut st.ar) else {
                 break Err("a line of a theorem's value does not parse".to_string());
             };
             pos = nl + 1;
@@ -996,9 +985,9 @@ impl ColdProofs {
         let mut pos = if st.at != u64::MAX && start >= st.at && start < st.at + st.rb.len as u64 {
             (start - st.at) as usize
         } else {
-            let from = start.saturating_sub((WINDOW as u64) * 3 / 4);
+            let from = start.saturating_sub((ONE_WINDOW as u64) * 3 / 4);
             st.rb.len = 0;
-            read_range(&self.src, &mut st.rb, from, WINDOW).ok()?;
+            read_range(&self.src, &mut st.rb, from, ONE_WINDOW).ok()?;
             st.at = from;
             (start - from) as usize
         };
@@ -1007,13 +996,13 @@ impl ColdProofs {
             {
                 if pos == 0 {
                     // A line longer than the window: read more of it.
-                    let (have, more) = (st.at + st.rb.len as u64, st.rb.len.max(WINDOW));
+                    let (have, more) = (st.at + st.rb.len as u64, st.rb.len.max(ONE_WINDOW));
                     read_range(&self.src, &mut st.rb, have, more).ok()?;
                     continue;
                 }
                 let from = st.at + pos as u64;
                 st.rb.len = 0;
-                read_range(&self.src, &mut st.rb, from, WINDOW).ok()?;
+                read_range(&self.src, &mut st.rb, from, ONE_WINDOW).ok()?;
                 st.at = from;
                 pos = 0;
                 continue;
