@@ -29,7 +29,8 @@ pub struct IdMemo<V> {
     ways: [Option<IdMemoWay<V>>; 2],
     last: usize,
 }
-const ID_MEMO_SLOTS: usize = 256;
+const ID_MEMO_SLOT_BITS: u32 = 8;
+const ID_MEMO_SLOTS: usize = 1 << ID_MEMO_SLOT_BITS;
 
 impl<V> IdMemo<V> {
     pub const fn new() -> Self {
@@ -76,7 +77,8 @@ pub fn id_memoized_read<V: 'static, R>(
     lookup: impl FnOnce() -> V,
     read: impl Fn(&V) -> R,
 ) -> R {
-    let slot = (key.addr() >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) % ID_MEMO_SLOTS;
+    let slot = ((key.addr() as u64 >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        >> (64 - ID_MEMO_SLOT_BITS)) as usize;
     let memo_key = memo;
     let hit = memo
         .try_with(|memo| {
