@@ -216,6 +216,9 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if inv.command.as_deref() == Some("setup-file") {
         return setup_file(&mut inv, args);
     }
+    if matches!(inv.command.as_deref(), Some("exe" | "exec")) {
+        return lake_exe(&inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -245,10 +248,18 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
 
 /// Builds `plan` as `lake build` does: its exit code.
 fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
+    run_build_as(plan, inv, false)
+}
+
+/// [`run_build`], or, for `exe`, as `lake exe` builds its executable: `mkBuildConfig`'s defaults,
+/// the monitor on standard error (Lake's `AnsiMode` then follows standard error) and no success
+/// summary (`showSuccess := false`).
+fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
     // `lake build` with no targets where the root package has no default targets: Lake warns
     // (unless `--allow-empty`), fails when warnings fail (`failLv`), else builds nothing
     // ("Nothing to build.", the empty plan's summary).
-    if inv.args.is_empty()
+    if !exe
+        && inv.args.is_empty()
         && plan.ws.root().config.default_targets.is_empty()
         && !inv.opts.allow_empty
     {
@@ -290,19 +301,95 @@ fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
         quiet: inv.opts.quiet,
         dry_run: false,
         lake_output: true,
-        lake_stderr: false,
+        lake_stderr: exe,
         // spec 031 FR23: Lake's `AnsiMode`: forced by `--ansi`/`--no-ansi`, else on for a
         // terminal.
         ansi: inv.opts.ansi.unwrap_or_else(|| {
             use std::io::IsTerminal;
-            std::io::stdout().is_terminal()
+            if exe {
+                std::io::stderr().is_terminal()
+            } else {
+                std::io::stdout().is_terminal()
+            }
         }),
         fail_lv: inv.opts.fail_level.unwrap_or(3),
         out_lv: inv.opts.log_level,
         runner: None,
     };
     let report = plan.build(&opts);
+    if exe && report.ok() {
+        return 0;
+    }
     crate::cli::lake_summary(plan, &opts, &report)
+}
+
+/// `lake exe <exe> [args...]` (spec 031 FR27, Lake/CLI/Main.lean `exe`): the executable built
+/// as `lake build` builds it (`run_build_as`), then run with the arguments after it, verbatim,
+/// under the workspace's augmented environment (`Lake.env`); Lake's exit code is its. A
+/// `lakefile.lean` workspace is planned from its recorded description (FR26) only: Lake's `exe`
+/// does not describe its workspace, so without a record Lake runs the whole command.
+fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // Lake reports a missing target its way.
+    let Some((spec, exe_args)) = inv.args.split_first() else {
+        return Err("exe: no executable target".into());
+    };
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    let (ws, toolchain, manifest_missing) = if needs_lake_loader(&dir) {
+        // `-K`/`-R` change what the elaboration makes: not the recorded load's.
+        if !inv.opts.other.is_empty() {
+            return Err("exe: lakefile.lean with -K/-R".into());
+        }
+        let sysroot = lake_sysroot().ok_or("exe: no sysroot")?;
+        let key = super::describe_cache::key(&dir, &sysroot).ok_or("exe: no description key")?;
+        let text = super::describe_cache::lookup(&key).ok_or("exe: no recorded description")?;
+        let d =
+            super::offer::parse_description(&text).map_err(|e| format!("exe: description: {e}"))?;
+        let (ws, toolchain) = described_workspace(&d)?;
+        (ws, toolchain, false)
+    } else {
+        load_toml_workspace(&dir)?
+    };
+    // `parseExeTargetSpec`: `exe` or `pkg/exe`, an executable target (Lake reports anything else).
+    let is_exe = match spec.split_once('/') {
+        Some((pkg, e)) => ws.packages.iter().any(|p| {
+            p.base_name.to_string() == pkg
+                && p.config.lean_exes.iter().any(|x| x.name.to_string() == e)
+        }),
+        None => ws.packages.iter().any(|p| {
+            p.config
+                .lean_exes
+                .iter()
+                .any(|x| x.name.to_string() == *spec)
+        }),
+    };
+    if !is_exe {
+        return Err(format!("exe: {spec} is not an executable target").into());
+    }
+    let vars = augmented_env(Some(&ws)).ok_or("exe: environment")?;
+    if !inv.opts.no_build {
+        super::cdn::fill_workspace(&ws, &toolchain);
+    }
+    let plan =
+        Plan::new(ws, toolchain, std::slice::from_ref(spec)).map_err(|e| format!("plan: {e}"))?;
+    let [exe] = plan.exes.as_slice() else {
+        return Err("exe: not one executable planned".into());
+    };
+    let file = path_str(&exe.file);
+    if manifest_missing {
+        create_manifest(&dir, plan.ws.root())?;
+    }
+    log_native(args);
+    let code = run_build_as(&plan, inv, true);
+    if code != 0 {
+        return Ok(code);
+    }
+    Ok(spawn_with_env(&file, exe_args, &vars))
 }
 
 /// The toolchain of slean's `lake`: the Lean installed next to it (Lake's co-located install),
@@ -928,17 +1015,6 @@ fn path_str(p: &std::path::Path) -> String {
 fn lake_env(inv: &Invocation) -> Option<i32> {
     let exe = std::env::current_exe().ok()?;
     let bin = exe.parent()?;
-    if !bin.join("lean").exists()
-        || env_var("LAKE_OVERRIDE_LEAN")
-            .as_deref()
-            .and_then(env_to_bool)
-            .unwrap_or(false)
-        // Lake parses it (and reports invalid JSON its way).
-        || env_var("LAKE_PKG_URL_MAP").is_some()
-    {
-        return None;
-    }
-    let sys = path_str(bin.parent()?);
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     let ws = if dir.join("lakefile.toml").exists() || dir.join("lakefile.lean").exists() {
         if dir.join("lakefile.lean").exists()
@@ -951,8 +1027,67 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
     } else {
         None
     };
+    let vars = augmented_env(ws.as_ref())?;
+    let mut args = vec!["env".to_string()];
+    args.extend(inv.args.iter().cloned());
+    log_native(&args);
+    if let Some((cmd, rest)) = inv.args.split_first() {
+        return Some(spawn_with_env(cmd, rest, &vars));
+    }
+    let mut out = String::new();
+    for (k, v) in &vars {
+        out.push_str(&format!("{k}={}\n", v.as_deref().unwrap_or("")));
+    }
+    use std::io::Write;
+    let _ = std::io::stdout().lock().write_all(out.as_bytes());
+    Some(0)
+}
+
+/// Runs `cmd` with `rest` under Lake's augmented environment `vars` (`Lake.env`: each variable set,
+/// or unset for `None`): its exit code (128 plus the signal that ended it).
+fn spawn_with_env(cmd: &str, rest: &[String], vars: &[(&str, Option<String>)]) -> i32 {
+    let mut c = std::process::Command::new(cmd);
+    c.args(rest);
+    for (k, v) in vars {
+        match v {
+            Some(v) => c.env(k, v),
+            None => c.env_remove(k),
+        };
+    }
+    match c.status() {
+        Ok(st) => {
+            use std::os::unix::process::ExitStatusExt;
+            st.code()
+                .or_else(|| st.signal().map(|s| 128 + s))
+                .unwrap_or(1)
+        }
+        // What Lean's runtime prints when `IO.Process.spawn` cannot execute the command.
+        Err(_) => {
+            eprintln!("could not execute external process '{cmd}'");
+            255
+        }
+    }
+}
+
+/// Lake's augmented environment for `ws` (none outside a workspace): `Lake.Env.vars`, what
+/// `lake env` prints and every command Lake runs gets; `None` when Lake must compute it (an
+/// overridden `lean`, a package URL map, a bootstrap root, no `lean` beside this `lake`).
+fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<String>)>> {
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?;
+    if !bin.join("lean").exists()
+        || env_var("LAKE_OVERRIDE_LEAN")
+            .as_deref()
+            .and_then(env_to_bool)
+            .unwrap_or(false)
+        // Lake parses it (and reports invalid JSON its way).
+        || env_var("LAKE_PKG_URL_MAP").is_some()
+    {
+        return None;
+    }
+    let sys = path_str(bin.parent()?);
     // A bootstrap root (Lean's own) takes its cache from elsewhere; Lake reports it.
-    if ws.as_ref().is_some_and(|w| w.root().config.bootstrap) {
+    if ws.is_some_and(|w| w.root().config.bootstrap) {
         return None;
     }
     // `findElanInstall?`.
@@ -1005,7 +1140,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
     let trim_url = |u: String| u.strip_suffix('/').map(str::to_string).unwrap_or(u);
     let lean_lib_dir = join_rel(&join_rel(&sys, "lib"), "lean");
     // `Env.baseVars`.
-    let mut vars: Vec<(&str, Option<String>)> = vec![
+    let mut vars: Vec<(&'static str, Option<String>)> = vec![
         ("ELAN", elan.as_ref().map(|e| e.0.clone())),
         ("ELAN_HOME", elan.as_ref().map(|e| e.1.clone())),
         (
@@ -1062,7 +1197,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
     // The workspace's directories (`Workspace.binPath`, `leanPath`, `leanSrcPath`,
     // `sharedLibPath`): Lake's folds put the last package first except for shared libraries.
     let (mut ws_bin, mut ws_lib, mut ws_src, mut ws_shared) = (vec![], vec![], vec![], vec![]);
-    if let Some(ws) = &ws {
+    if let Some(ws) = ws {
         for p in ws.packages.iter().rev() {
             let dir = path_str(&p.dir);
             let build = join_rel(&dir, &path_str(&p.config.build_dir));
@@ -1078,7 +1213,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
             ws_shared.push(join_rel(&build, &path_str(&p.config.native_lib_dir)));
         }
     }
-    let root = ws.as_ref().map(|w| w.root());
+    let root = ws.map(|w| w.root());
     let (cache_dir, artifact_cache, restore_artifacts) = match root {
         // `Workspace.lakeCache` and the root package's settings under the environment's.
         Some(r) => (
@@ -1119,39 +1254,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
     vars.push(("LEAN_GITHASH", if bootstrap { None } else { Some(githash) }));
     vars.push(("PATH", Some(path.join(":"))));
     vars.push(("LD_LIBRARY_PATH", Some(shared.join(":"))));
-    let mut args = vec!["env".to_string()];
-    args.extend(inv.args.iter().cloned());
-    log_native(&args);
-    if let Some((cmd, rest)) = inv.args.split_first() {
-        let mut c = std::process::Command::new(cmd);
-        c.args(rest);
-        for (k, v) in &vars {
-            match v {
-                Some(v) => c.env(k, v),
-                None => c.env_remove(k),
-            };
-        }
-        return Some(match c.status() {
-            Ok(st) => {
-                use std::os::unix::process::ExitStatusExt;
-                st.code()
-                    .or_else(|| st.signal().map(|s| 128 + s))
-                    .unwrap_or(1)
-            }
-            // What Lean's runtime prints when `IO.Process.spawn` cannot execute the command.
-            Err(_) => {
-                eprintln!("could not execute external process '{cmd}'");
-                255
-            }
-        });
-    }
-    let mut out = String::new();
-    for (k, v) in &vars {
-        out.push_str(&format!("{k}={}\n", v.as_deref().unwrap_or("")));
-    }
-    use std::io::Write;
-    let _ = std::io::stdout().lock().write_all(out.as_bytes());
-    Some(0)
+    Some(vars)
 }
 
 #[cfg(test)]

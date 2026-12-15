@@ -37,7 +37,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       Lake's own build does, a replay included; and a bare build with no default targets must
       print Lake's warning and summary natively; and Lake's artifact cache holding only another
       project's entries must leave a build native; `-K`/`-R` builds must run natively; and a
-      described library's default facets must come from Lake's description. BIN is a
+      described library's default facets must come from Lake's description; and `lake exe` must
+      build and run the executable natively as Lake does. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -1007,6 +1008,100 @@ pub fn run(args: &Args) -> Result<(), String> {
             && !bf_path.contains("expected name")
             && format!("{}{}", b1.out, b1.err).contains("unknown facet 'shared'"),
         format!("exit {}: {bf_path}{}{}", b1.code, b1.out, b1.err),
+    );
+    // 24. `lake exe` natively (spec 031 FR27): the executable built as Lake's own build builds it
+    // (its monitor on standard error, no success summary), then run with the arguments after it
+    // verbatim, under Lake's augmented environment, its exit code Lake's; the same cold, as a
+    // no-op, and for a lakefile.lean workspace from its recorded description.
+    let exe_ws = |name: &str, lean: bool| -> Result<PathBuf, String> {
+        let d = scratch.join(name);
+        let config = if lean {
+            (
+                "lakefile.lean",
+                "import Lake\nopen Lake DSL\n\npackage exews\n\nlean_lib Foo\n\n@[default_target]\nlean_exe app where\n  root := `Main\n",
+            )
+        } else {
+            (
+                "lakefile.toml",
+                "name = \"exews\"\ndefaultTargets = [\"main\"]\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
+            )
+        };
+        self::write(&d.join(config.0), config.1)?;
+        self::write(&d.join("Foo.lean"), "def greeting := \"hi\"\n")?;
+        self::write(
+            &d.join("Main.lean"),
+            "import Foo\ndef main (args : List String) : IO UInt32 := do\n  IO.println s!\"{greeting} {args} {(← IO.getEnv \"LAKE\").isSome}\"\n  return if args.contains \"fail\" then 3 else 0\n",
+        )?;
+        run_in(&d, &lake, &["update"], &native_env)?;
+        Ok(d)
+    };
+    let own_ws = exe_ws("exe-own", false)?;
+    let nat_ws = exe_ws("exe-native", false)?;
+    let ex_log = scratch.join("exe.log");
+    let ex_log_arg = format!("lake-native={}", ex_log.to_string_lossy());
+    let ex_native = [native_env[0], ("SLEAN_LOG", ex_log_arg.as_str())];
+    let ex_own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+    let mut ex_wrong = Vec::new();
+    for args in [
+        vec!["exe", "main", "a", "-v", "b"],
+        vec!["exe", "main", "x"],
+        vec!["exec", "main", "fail"],
+    ] {
+        let own = run_in(&own_ws, &lake, &args, &ex_own)?;
+        let _ = std::fs::remove_file(&ex_log);
+        let native = run_in(&nat_ws, &lake, &args, &ex_native)?;
+        let ran_native = std::fs::read_to_string(&ex_log)
+            .unwrap_or_default()
+            .lines()
+            .any(|l| l.starts_with("native:"));
+        // The executable's output exactly; the build's monitor (standard error) as `comparable`
+        // compares builds (durations and finishing order aside).
+        let monitor = |o: &Outcome, ws: &Path| {
+            comparable(
+                &Outcome {
+                    code: o.code,
+                    out: String::new(),
+                    err: o.err.clone(),
+                },
+                ws,
+            )
+        };
+        if (own.code, &own.out) != (native.code, &native.out)
+            || monitor(&own, &own_ws) != monitor(&native, &nat_ws)
+            || !ran_native
+        {
+            ex_wrong.push(format!(
+                "lake {} (native: {ran_native}): Lake's own build exit {}:\n{}{}\nnative exit {}:\n{}{}",
+                args.join(" "),
+                own.code,
+                own.out,
+                own.err,
+                native.code,
+                native.out,
+                native.err
+            ));
+        }
+    }
+    let lean_ws = exe_ws("exe-lean", true)?;
+    run_in(&lean_ws, &lake, &["build"], &native_env)?;
+    let _ = std::fs::remove_file(&ex_log);
+    // (A `lakefile.lean` cannot name a target `main`: its declaration would be the lakefile's.)
+    let rec = run_in(&lean_ws, &lake, &["exe", "app", "q"], &ex_native)?;
+    let rec_path = std::fs::read_to_string(&ex_log).unwrap_or_default();
+    if rec.code != 0
+        || rec.out != "hi [q] true\n"
+        || !rec_path.lines().any(|l| l.starts_with("native:"))
+    {
+        ex_wrong.push(format!(
+            "lakefile.lean, recorded description: exit {}: {rec_path}{}{}",
+            rec.code, rec.out, rec.err
+        ));
+    }
+    step(
+        24,
+        "lake exe natively, as Lake runs it",
+        ex_wrong.is_empty(),
+        ex_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())
