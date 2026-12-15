@@ -1632,6 +1632,7 @@ dependencies = [
  "slean-kernel",
  "slean-ndjson",
  "slean-olean",
+ "slean-rt-core",
  "slean-term",
  "zstd",
 ]

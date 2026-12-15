@@ -12,8 +12,16 @@
 #![forbid(unsafe_code)]
 
 /// The plain `slean` build's allocator (transparent huge pages on large blocks).
+#[cfg(not(feature = "rt-heap"))]
 #[global_allocator]
 static GLOBAL: slean_kernel::alloc::HugePageAlloc = slean_kernel::alloc::HugePageAlloc;
+
+/// With the feature `rt-heap`, slean-rt's heap (a pure-Rust small-object allocator after mimalloc),
+/// for comparing allocators (the `macbench` workflow's `features` input). Not the default: on
+/// Apple Silicon it ran as fast as the system allocator, with 1-3% more memory (Dec 15).
+#[cfg(feature = "rt-heap")]
+#[global_allocator]
+static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
 
 fn main() {
     slean_kcheck::main()

@@ -24,5 +24,12 @@ rustc-hash = { workspace = true }
 serde_json = { workspace = true }
 num-bigint = { workspace = true }
 
+# The feature `rt-heap`'s global allocator (`main.rs`).
+slean-rt-core = { path = "../slean-rt-core", optional = true }
+
+[features]
+# slean-rt's heap as the global allocator instead of the system's, for comparing the two.
+rt-heap = ["dep:slean-rt-core"]
+
 [dev-dependencies]
 zstd = { workspace = true }
