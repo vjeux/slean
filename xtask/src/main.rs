@@ -60,6 +60,7 @@ mod module_ab;
 mod nightly;
 mod oracle;
 mod originals;
+mod pantograph;
 #[cfg(test)]
 mod pap_check;
 mod perf;
@@ -177,6 +178,7 @@ fn usage() -> String {
         lsp_replay::OPEN_USAGE,
         record_report::USAGE,
         kimina::USAGE,
+        pantograph::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_precompile_check::USAGE,
@@ -289,6 +291,7 @@ fn main() {
         Some("ide-mem") => ide_mem::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("kimina") => kimina::run_cmd(args),
+        Some("pantograph") => pantograph::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),

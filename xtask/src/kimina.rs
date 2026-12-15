@@ -16,7 +16,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub const USAGE: &str =
-    "  kimina fetch [--dataset NAME] [--split S] [--id-col C] [--code-col C] --n N --out FILE
+    "  kimina files --dir DIR --out FILE
+      The `.lean` files under DIR (a prover's published solutions, one theorem a file), sorted by
+      path, as JSON lines {id, code} (id: the path under DIR without `.lean`).
+  kimina cold --lean BIN --project DIR --problems FILE [--lean-path PATH] [--jobs N]
+               [--timeout SECS] [--out FILE] [--compare FILE] [--env K=V]...
+      Each proof of FILE checked in a fresh process, as the simplest evaluation pipelines check
+      them: `BIN <file>` in DIR (a Mathlib checkout; LEAN_PATH from --lean-path, else `lake env`'s),
+      N at once (default 8),
+      each stopped after SECS (default 300), SLEAN_PROOF_CACHE=0 (slean's import images stay
+      on unless --env SLEAN_IMAGES=0: their header is shared by every file). Verdicts: valid (exit 0, no `sorry`), sorry,
+      lean_error, timeout; prints the wall time and proofs a second; --out writes {id, status,
+      time} a line, --compare fails unless every verdict equals FILE's.
+  kimina fetch [--dataset NAME] [--split S] [--id-col C] [--code-col C] --n N --out FILE
       A Hugging Face dataset's first N rows (default Goedel-LM/Lean-workbook-proofs, columns
       problem_id and full_proof, as Kimina's own benchmark reads it) as JSON lines {id, code},
       through the datasets server's rows API (curl, $https_proxy).
@@ -47,6 +59,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut args = args.peekable();
     match args.next().as_deref() {
         Some("fetch") => fetch(args),
+        Some("files") => files(args),
+        Some("cold") => cold(args),
         Some("bench") => bench(args),
         _ => Err(format!("usage:\n{USAGE}")),
     }
@@ -99,6 +113,213 @@ fn fetch(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     std::fs::write(out, lines).map_err(|e| format!("{out}: {e}"))?;
     eprintln!("kimina fetch: {got} proofs of {dataset} in {out}");
+    Ok(())
+}
+
+/// `kimina files` (spec 034 FR14): the `.lean` files under `--dir` as JSON lines {id, code}.
+fn files(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["dir", "out"])?;
+    args.check(&["dir", "out"])?;
+    let dir = std::path::PathBuf::from(args.value("dir").ok_or("--dir is required")?);
+    let out = args.value("out").ok_or("--out is required")?;
+    fn walk(d: &std::path::Path, acc: &mut Vec<std::path::PathBuf>) -> Result<(), String> {
+        for e in std::fs::read_dir(d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.is_dir() {
+                walk(&p, acc)?;
+            } else if p.extension().is_some_and(|x| x == "lean") {
+                acc.push(p);
+            }
+        }
+        Ok(())
+    }
+    let mut paths = Vec::new();
+    walk(&dir, &mut paths)?;
+    paths.sort();
+    let mut lines = String::new();
+    for p in &paths {
+        let code = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let id = p
+            .strip_prefix(&dir)
+            .unwrap_or(p)
+            .with_extension("")
+            .to_string_lossy()
+            .into_owned();
+        lines.push_str(&json!({"id": id, "code": code}).to_string());
+        lines.push('\n');
+    }
+    std::fs::write(out, lines).map_err(|e| format!("{out}: {e}"))?;
+    eprintln!(
+        "kimina files: {} files of {} in {out}",
+        paths.len(),
+        dir.display()
+    );
+    Ok(())
+}
+
+/// A cold check's verdict from `lean`'s exit status and output: `lean_error` on a nonzero exit,
+/// `sorry` when a declaration uses `sorry`, else `valid`.
+fn cold_status(exit_ok: bool, output: &str) -> &'static str {
+    if !exit_ok {
+        "lean_error"
+    } else if output.contains("declaration uses `sorry`")
+        || output.contains("declaration uses 'sorry'")
+    {
+        "sorry"
+    } else {
+        "valid"
+    }
+}
+
+/// `kimina cold` (spec 034 FR14): each proof in a fresh `lean` process.
+fn cold(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let keys = [
+        "lean",
+        "project",
+        "problems",
+        "lean-path",
+        "jobs",
+        "timeout",
+        "out",
+        "compare",
+        "env",
+    ];
+    let args = Args::parse(args, &keys)?;
+    args.check(&keys)?;
+    let lean = std::path::PathBuf::from(args.value("lean").ok_or("--lean is required")?);
+    let project = std::path::PathBuf::from(args.value("project").ok_or("--project is required")?);
+    let problems = args.value("problems").ok_or("--problems is required")?;
+    let jobs: usize = args
+        .value("jobs")
+        .map_or(Ok(8), |v| v.parse().map_err(|_| "--jobs"))?;
+    let timeout: u64 = args
+        .value("timeout")
+        .map_or(Ok(300), |v| v.parse().map_err(|_| "--timeout"))?;
+    let env: Vec<(String, String)> = args
+        .flags
+        .iter()
+        .filter(|(k, _)| k == "env")
+        .filter_map(|(_, v)| v.as_deref())
+        .filter_map(|v| {
+            v.split_once('=')
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+        })
+        .collect();
+    let lean_path = match args.value("lean-path") {
+        Some(p) => p.to_string(),
+        None => {
+            let o = std::process::Command::new("lake")
+                .args(["env", "printenv", "LEAN_PATH"])
+                .current_dir(&project)
+                .output()
+                .map_err(|e| format!("lake env: {e}"))?;
+            String::from_utf8_lossy(&o.stdout).trim().to_string()
+        }
+    };
+    let text = std::fs::read_to_string(problems).map_err(|e| format!("{problems}: {e}"))?;
+    let items: Vec<(String, String)> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            let v: Value = serde_json::from_str(l).map_err(|e| format!("{problems}: {e}"))?;
+            Ok((
+                v["id"]
+                    .as_str()
+                    .map(str::to_string)
+                    .unwrap_or_else(|| v["id"].to_string()),
+                v["code"].as_str().unwrap_or("").to_string(),
+            ))
+        })
+        .collect::<Result<_, String>>()?;
+    let scratch = std::env::temp_dir().join(format!("kimina-cold-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+    let started = Instant::now();
+    let results: Vec<(String, &'static str, f64)> =
+        crate::util::par_map(&items, jobs, |(id, code)| {
+            let file = scratch.join(format!("{}.lean", id.replace(['/', '\\'], "__")));
+            if let Err(e) = std::fs::write(&file, code) {
+                eprintln!("kimina cold: {}: {e}", file.display());
+                return (id.clone(), "server_error", 0.0);
+            }
+            let t = Instant::now();
+            let mut cmd = std::process::Command::new("timeout");
+            cmd.arg(timeout.to_string())
+                .arg(&lean)
+                .arg(&file)
+                .current_dir(&project)
+                .env("LEAN_PATH", &lean_path)
+                .env("SLEAN_PROOF_CACHE", "0")
+                .env_remove("LEAN_SYSROOT");
+            for (k, v) in &env {
+                cmd.env(k, v);
+            }
+            let out = cmd.output();
+            let took = t.elapsed().as_secs_f64();
+            let _ = std::fs::remove_file(&file);
+            let st = match out {
+                Ok(o) if o.status.code() == Some(124) => "timeout",
+                Ok(o) => {
+                    let text = format!(
+                        "{}{}",
+                        String::from_utf8_lossy(&o.stdout),
+                        String::from_utf8_lossy(&o.stderr)
+                    );
+                    cold_status(o.status.success(), &text)
+                }
+                Err(_) => "server_error",
+            };
+            (id.clone(), st, took)
+        });
+    let wall = started.elapsed().as_secs_f64();
+    let _ = std::fs::remove_dir_all(&scratch);
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, st, _) in &results {
+        *counts.entry(st).or_default() += 1;
+    }
+    println!(
+        "kimina cold: {} proofs in {wall:.1} s ({:.2} proofs/s, {jobs} at once): {counts:?}",
+        results.len(),
+        results.len() as f64 / wall
+    );
+    if let Some(out) = args.value("out") {
+        let mut s = String::new();
+        for (id, st, t) in &results {
+            s.push_str(&json!({"id": id, "status": st, "time": t}).to_string());
+            s.push('\n');
+        }
+        std::fs::write(out, s).map_err(|e| format!("{out}: {e}"))?;
+    }
+    if let Some(other) = args.value("compare") {
+        let text = std::fs::read_to_string(other).map_err(|e| format!("{other}: {e}"))?;
+        let theirs: BTreeMap<String, String> = text
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .map(|v| {
+                (
+                    v["id"].as_str().unwrap_or("").to_string(),
+                    v["status"].as_str().unwrap_or("").to_string(),
+                )
+            })
+            .collect();
+        let differ: Vec<_> = results
+            .iter()
+            .filter(|(id, st, _)| theirs.get(id).map(String::as_str) != Some(*st))
+            .collect();
+        for (id, st, _) in differ.iter().take(20) {
+            println!(
+                "DIFFERENT VERDICT: {id}: {st}, {other} has {:?}",
+                theirs.get(id)
+            );
+        }
+        println!(
+            "kimina cold: {} of {} verdicts differ from {other}",
+            differ.len(),
+            results.len()
+        );
+        if !differ.is_empty() {
+            return Err("kimina cold: different verdicts".into());
+        }
+    }
     Ok(())
 }
 
@@ -711,6 +932,15 @@ mod tests {
             "sorry"
         );
         assert_eq!(r(json!({"response": {"env": 3}})), "valid");
+        assert_eq!(cold_status(true, ""), "valid");
+        assert_eq!(
+            cold_status(true, "f.lean:3:8: warning: declaration uses `sorry`"),
+            "sorry"
+        );
+        assert_eq!(
+            cold_status(false, "f.lean:3:8: error: unsolved goals"),
+            "lean_error"
+        );
         assert_eq!(
             dechunk(b"3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n").unwrap(),
             b"abcde"
