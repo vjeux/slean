@@ -308,15 +308,20 @@ fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
 /// The toolchain of slean's `lake`: the Lean installed next to it (Lake's co-located install),
 /// unless `LEAN_SYSROOT` names one.
 fn lake_toolchain(dir: &std::path::Path) -> Result<Toolchain, String> {
-    let next_to_lake = std::env::current_exe()
+    match lake_sysroot() {
+        Some(sysroot) => toolchain_at(sysroot).map_err(|e| format!("toolchain: {e}")),
+        None => Toolchain::detect(dir).map_err(|e| format!("toolchain: {e}")),
+    }
+}
+
+/// The sysroot of [`lake_toolchain`]: `LEAN_SYSROOT`, else the directory above this executable's.
+fn lake_sysroot() -> Option<PathBuf> {
+    if let Some(s) = std::env::var_os("LEAN_SYSROOT") {
+        return Some(PathBuf::from(s));
+    }
+    std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().and_then(|b| b.parent()).map(PathBuf::from));
-    let sysroot = match (std::env::var_os("LEAN_SYSROOT"), next_to_lake) {
-        (Some(s), _) => PathBuf::from(s),
-        (None, Some(sysroot)) => sysroot,
-        (None, None) => return Toolchain::detect(dir).map_err(|e| format!("toolchain: {e}")),
-    };
-    toolchain_at(sysroot).map_err(|e| format!("toolchain: {e}"))
+        .and_then(|exe| exe.parent().and_then(|b| b.parent()).map(PathBuf::from))
 }
 
 /// The stamp of a file: size, modification time and inode.
@@ -724,10 +729,18 @@ fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delega
 }
 
 /// `lake build` of a workspace that needs Lake's loader (spec 031 FR14): Lake loads it in a child
-/// and describes it; slean builds when it plans the described workspace, else Lake runs the
-/// command it already loaded.
+/// and describes it, unless its description is recorded and up to date (FR26); slean builds when
+/// it plans the described workspace, else Lake runs the command (the one it already loaded).
 fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
-    let mut pending = match super::offer::offer(args)? {
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    // The record holds what a plain load reads (FR26): an option that changes what Lake loads
+    // (`-K`, `-R`, `--packages`, `-f`, ...) always loads through the child.
+    let plain_load = inv.opts.other.is_empty() && inv.opts.config_file.is_none();
+    let offered = match lake_sysroot().filter(|_| plain_load) {
+        Some(sysroot) => super::offer::offer_cached(args, &dir, &sysroot),
+        None => super::offer::offer(args),
+    };
+    let mut pending = match offered? {
         super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
         super::offer::Offer::Described(p) => p,
     };

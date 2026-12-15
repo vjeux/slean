@@ -1673,6 +1673,7 @@ dependencies = [
  "slean-env",
  "slean-init",
  "slean-ir",
+ "slean-lake-runner",
  "slean-leanexport",
  "slean-leanobj",
  "slean-linter",
@@ -1685,6 +1686,18 @@ dependencies = [
  "slean-rt-core",
  "slean-rt-std",
  "slean-version",
+]
+
+[[package]]
+name = "slean-lake-runner"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
+ "serde_json",
+ "slean-data",
+ "slean-env",
 ]
 
 [[package]]

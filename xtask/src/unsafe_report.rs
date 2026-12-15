@@ -401,6 +401,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-elab-do",
     "slean-grind",
     "slean-lake",
+    // spec 031 FR25: Lake's exported functions through lean_obj::import! only.
+    "slean-lake-runner",
     "slean-meta",
     "slean-version",
     // spec 003 DEC-4 (Dec 12): every crate is on a list. These already said

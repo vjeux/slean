@@ -63,3 +63,46 @@ fn undescribed_workspaces_are_lakes_run() {
         Offer::Described(_) => panic!("described"),
     }
 }
+
+/// The runs of the stand-in in `root`, in order.
+fn runs(root: &Path) -> Vec<String> {
+    std::fs::read_to_string(root.join("runs"))
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+/// spec 031 FR26: a recorded description whose inputs are unchanged is offered with no child: the
+/// native verdict starts nothing, and Lake's own run starts the describing child (never a plain
+/// `lake`, which would be the same native path again, offered the same record, without end); a
+/// changed configuration file starts the describing child again.
+#[test]
+fn recorded_descriptions_need_no_child() {
+    use slean_build::lake::offer::offer_cached_with;
+    let root = workspace("cached");
+    std::fs::write(root.join("lakefile.lean"), "package offered").unwrap();
+    std::fs::create_dir_all(root.join(".lake")).unwrap();
+    std::fs::write(root.join(".lake/lakefile.olean"), "olean").unwrap();
+    std::fs::write(root.join(".lake/lakefile.olean.trace"), "trace").unwrap();
+    let sysroot = root.join("sysroot");
+    std::fs::create_dir_all(sysroot.join("bin")).unwrap();
+    std::fs::write(sysroot.join("bin/lean"), "lean").unwrap();
+    let a = args(&["describe", root.to_str().unwrap()]);
+    let offer = || match offer_cached_with(&fake(), &a, &root, &sysroot).unwrap() {
+        Offer::Described(p) => p,
+        Offer::Ran(code) => panic!("not described (exit {code})"),
+    };
+    assert_eq!(offer().native(), Ok(()));
+    assert_eq!(runs(&root), ["describe"]);
+    let p = offer();
+    assert!(p.description.configs[&root].contains("name = \"offered\""));
+    assert_eq!(p.native(), Ok(()));
+    assert_eq!(runs(&root), ["describe"]);
+    assert_eq!(offer().lake_runs(), 7);
+    assert_eq!(runs(&root), ["describe", "describe"]);
+    std::fs::write(root.join("lakefile.lean"), "package offered2").unwrap();
+    assert_eq!(offer().native(), Ok(()));
+    assert_eq!(runs(&root), ["describe", "describe", "describe"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
