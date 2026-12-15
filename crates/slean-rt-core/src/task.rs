@@ -64,6 +64,15 @@ struct State {
     /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
     /// end).
     any_waiters: u32,
+    /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last.
+    idle_stack: Vec<std::sync::Arc<Park>>,
+}
+
+/// spec 010 FR37: an idle standard worker's own wait: the task that wakes it sets `woken` (under
+/// the manager's lock) and signals `cv`.
+struct Park {
+    cv: Condvar,
+    woken: AtomicBool,
 }
 
 pub(crate) struct TaskManager {
@@ -131,8 +140,8 @@ pub fn collect_all() {
     crate::alloc::collect();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
-        let _lock = Lock::new(&m.mutex);
-        m.queue_cv.notify_all();
+        let mut lock = Lock::new(&m.mutex);
+        TaskManager::wake_all(m.locked(&mut lock), &m.queue_cv);
     }
     crate::alloc::trim_system_heap();
 }
@@ -149,10 +158,9 @@ pub fn with_workers_parked<R>(f: impl FnOnce(usize) -> R) -> Option<R> {
     let Some(m) = tm() else {
         return Some(f(0));
     };
-    let _lock = Lock::new(&m.mutex);
-    // SAFETY: T1: the state is read with the lock held.
-    let (holding_nothing, quiet) = unsafe {
-        let st = m.st();
+    let mut lock = Lock::new(&m.mutex);
+    let (holding_nothing, quiet) = {
+        let st = m.locked(&mut lock);
         let idle = st.idle_std_workers as usize;
         let busy = st.std_workers.len() - idle + st.num_dedicated_workers as usize;
         (
@@ -330,7 +338,7 @@ impl TaskManager {
             if st.idle_std_workers == 0 && (st.std_workers.len() as u32) < st.max_std_workers {
                 self.spawn_worker();
             } else {
-                self.queue_cv.notify_one();
+                Self::wake_one(st, &self.queue_cv);
             }
         }
     }
@@ -375,6 +383,77 @@ impl TaskManager {
         st.num_dedicated_workers = 0;
         st.waiters.clear();
         st.any_waiters = 0;
+        st.idle_stack.clear();
+    }
+
+    /// The state, the lock `lock` holds standing for T1 (checked: held, and this manager's).
+    fn locked<'a>(&'a self, lock: &'a mut Lock<'_>) -> &'a mut State {
+        assert!(lock.g.is_some() && core::ptr::eq(lock.m, &self.mutex));
+        // SAFETY: T1: the manager's lock is held (checked above) and borrowed mutably for as long as
+        // the state is.
+        unsafe { &mut *self.state.get() }
+    }
+
+    /// spec 010 FR37: wakes the most recently idle standard worker for a queued task (last in, first
+    /// out): a burst of tasks goes to the workers that just ran tasks, whose heaps are warm, while
+    /// the others stay idle long enough to give their memory back (FR16, FR18). Waking the
+    /// longest idle one instead spread each LSP edit's temporaries over every worker's heap
+    /// (perf-snapshot, Dec 15: 16 MiB live across 85 MiB of assigned pages). With no idle worker
+    /// waiting, a worker held back by the limit (on `queue_cv`) is signalled. `st` is borrowed
+    /// under the lock.
+    fn wake_one(st: &mut State, queue_cv: &Condvar) {
+        match st.idle_stack.pop() {
+            Some(p) => {
+                p.woken.store(true, Ordering::Relaxed);
+                p.cv.notify_one();
+            }
+            None => queue_cv.notify_one(),
+        }
+    }
+
+    /// spec 010 FR37: wakes every idle standard worker (shutdown, `collect_all`); `st` is borrowed
+    /// under the lock.
+    fn wake_all(st: &mut State, queue_cv: &Condvar) {
+        for p in st.idle_stack.drain(..) {
+            p.woken.store(true, Ordering::Relaxed);
+            p.cv.notify_one();
+        }
+        queue_cv.notify_all();
+    }
+
+    /// spec 010 FR37: an idle standard worker waits on its own `park` until a task wakes it or `timeout`
+    /// passes: whether it timed out without being woken. It waits on top of the idle stack when it
+    /// has just run a task (`warm`), at the bottom otherwise (back from giving its memory back after a
+    /// timeout, its heap is the coldest). Taken off the stack when it wakes for another reason.
+    fn park_idle(
+        &self,
+        lock: &mut Lock,
+        park: &std::sync::Arc<Park>,
+        timeout: Option<std::time::Duration>,
+        warm: bool,
+    ) -> bool {
+        park.woken.store(false, Ordering::Relaxed);
+        let stack = &mut self.locked(lock).idle_stack;
+        if warm {
+            stack.push(park.clone());
+        } else {
+            stack.insert(0, park.clone());
+        }
+        let timed_out = match timeout {
+            Some(d) => lock.wait_timeout(&park.cv, d),
+            None => {
+                lock.wait(&park.cv);
+                false
+            }
+        };
+        if park.woken.load(Ordering::Relaxed) {
+            return false;
+        }
+        let stack = &mut self.locked(lock).idle_stack;
+        if let Some(i) = stack.iter().rposition(|p| std::sync::Arc::ptr_eq(p, park)) {
+            stack.remove(i);
+        }
+        timed_out
     }
 
     unsafe fn spawn_worker(&'static self) {
@@ -390,6 +469,10 @@ impl TaskManager {
     fn worker_main(&'static self) {
         let _guard = crate::stack_overflow::StackGuard::new();
         let mut lock = Lock::new(&self.mutex);
+        let park = std::sync::Arc::new(Park {
+            cv: Condvar::new(),
+            woken: AtomicBool::new(false),
+        });
         // SAFETY: T1: the state is read and written with `lock` held (`wait` releases and takes
         // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
         unsafe {
@@ -407,6 +490,8 @@ impl TaskManager {
             let mut collect_in: Option<std::time::Duration> = None;
             // and on `collect_all`: once per request, between tasks
             let mut collect_epoch = COLLECT_EPOCH.load(Ordering::Acquire);
+            // spec 010 FR37: whether it ran a task since it last waited (it then waits on top)
+            let mut ran_task = false;
             loop {
                 let epoch = COLLECT_EPOCH.load(Ordering::Acquire);
                 if epoch != collect_epoch {
@@ -424,7 +509,10 @@ impl TaskManager {
                         break;
                     }
                     if let Some(after) = collect_in {
-                        if lock.wait_timeout(&self.queue_cv, after) && self.st().queues_size == 0 {
+                        let warm = core::mem::take(&mut ran_task);
+                        if self.park_idle(&mut lock, &park, Some(after), warm)
+                            && self.st().queues_size == 0
+                        {
                             lock.unlock();
                             run_idle_hooks();
                             let pending = crate::alloc::collect();
@@ -433,7 +521,8 @@ impl TaskManager {
                         }
                         continue;
                     }
-                    lock.wait(&self.queue_cv);
+                    let warm = core::mem::take(&mut ran_task);
+                    self.park_idle(&mut lock, &park, None, warm);
                     continue;
                 }
                 // Throttle when the maximum was decreased by `task_get` (not during shutdown).
@@ -448,6 +537,7 @@ impl TaskManager {
                 self.run_task(&mut lock, t);
                 self.st().idle_std_workers += 1;
                 collect_in = Some(COLLECT_AFTER);
+                ran_task = true;
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
@@ -677,7 +767,7 @@ impl TaskManager {
                 if st.idle_std_workers == 0 {
                     self.spawn_worker();
                 } else {
-                    self.queue_cv.notify_one();
+                    Self::wake_one(st, &self.queue_cv);
                 }
             }
             // Registered under the lock and parked without it: the resolution (under the lock, after
@@ -783,14 +873,13 @@ impl TaskManager {
     fn shutdown(&self) {
         {
             // under the lock: a worker checks the flag with the lock held before it waits
-            let _lock = Lock::new(&self.mutex);
+            let mut lock = Lock::new(&self.mutex);
             self.shutting_down.store(true, Ordering::Relaxed);
+            Self::wake_all(self.locked(&mut lock), &self.queue_cv);
         }
-        self.queue_cv.notify_all();
         let workers = {
-            let _lock = Lock::new(&self.mutex);
-            // SAFETY: T1: with the lock held.
-            unsafe { core::mem::take(&mut self.st().std_workers) }
+            let mut lock = Lock::new(&self.mutex);
+            core::mem::take(&mut self.locked(&mut lock).std_workers)
         };
         for w in workers {
             let _ = w.join();
@@ -820,6 +909,7 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             max_prio: 0,
             waiters: Vec::new(),
             any_waiters: 0,
+            idle_stack: Vec::new(),
         }),
         shutting_down: AtomicBool::new(false),
         queue_cv: Condvar::new(),
@@ -840,15 +930,12 @@ pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
         return false;
     };
     if num_workers > 0 {
-        let _lock = Lock::new(&m.mutex);
-        // SAFETY: T1: the state is read and written with the lock held.
-        unsafe {
-            let st = m.st();
-            let busy = st.std_workers.len() - st.idle_std_workers as usize
-                + st.num_dedicated_workers as usize;
-            if busy == 0 {
-                st.max_std_workers = num_workers;
-            }
+        let mut lock = Lock::new(&m.mutex);
+        let st = m.locked(&mut lock);
+        let busy =
+            st.std_workers.len() - st.idle_std_workers as usize + st.num_dedicated_workers as usize;
+        if busy == 0 {
+            st.max_std_workers = num_workers;
         }
     }
     true

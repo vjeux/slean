@@ -374,7 +374,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // (dladdr, twice), and its test's object.
     // +2 (runtime, spec 011 FR19): the reference-cell write barrier's references to the cells and
     // values it notes, and its test's cells.
-    ("slean-rt-core", 1040),
+    // -2 (runtime, spec 010 FR37): the task manager's state behind its lock as proof
+    // (TaskManager::locked, one block) instead of three blocks of their own.
+    ("slean-rt-core", 1038),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
