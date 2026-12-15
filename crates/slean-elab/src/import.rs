@@ -38,6 +38,15 @@ lean_obj::import! {
     /// `importImageNativeInits` (private): whether shared libraries holding compiled modules were
     /// loaded, so that a hit runs every module's native initializer.
     fn import_image_native_inits() -> core::result::Result<bool, IoError> = "slean_import_image_native_inits";
+    /// spec 011 FR19: starts recording what the modules' initializers change (on a miss, right before
+    /// they run), for the image the import saves.
+    fn import_image_init_begin() -> bool = "slean_import_image_init_begin";
+    /// spec 011 FR19: stops the recording and keeps what the initializers changed for the image saved
+    /// next, when an image can hold it.
+    fn import_image_init_end() -> bool = "slean_import_image_init_end";
+    /// spec 011 FR19: on a hit, restores what the image's initializers changed: false when the image
+    /// holds no such state or it cannot be restored (the importer then runs the initializers).
+    fn import_image_init_restore() -> bool = "slean_import_image_init_restore";
 }
 
 /// `ImportState.imageKey s` (src/Lean/Environment.lean, lean-patches 0040): the import closure's
@@ -172,18 +181,34 @@ fn import_modules_with_image(
                     .get()
                     .cloned()
             {
-                let mods = if import_image_native_inits()? {
-                    use lean_types::lean::environment::EnvironmentHeaderApi as _;
-                    let n = slean_env::environment::header(&env).modules().len();
-                    LArray::from_vec((0..n).map(Nat::small).collect())
-                } else {
-                    slean_compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env)
+                let native = import_image_native_inits()?;
+                // spec 011 FR19: the image keeps what the initializers changed (builtin references,
+                // `[init]` values), restored instead of running them, unless compiled modules'
+                // native initializers must run. The builtin tables' parked entries go in first
+                // (spec 017 FR24), as they did before the saving run recorded.
+                slean_env::keyed_decls_attribute::flush_all_pending();
+                // Not with plugins or `--load-dynlib` libraries loaded: they may register extensions or
+                // attributes before the import, so that the builtin tables are not the saving run's.
+                let restored = !native && !slean_env::load_dynlib::any_loaded() && {
+                    // The restore sets the interpreter's globals and the restored closures call into
+                    // it: bound to the runtime first, which no initializer run has done.
+                    slean_compiler_ir::compiler::init_attr::ensure_interpreter_ready();
+                    import_image_init_restore()
                 };
-                slean_compiler_ir::compiler::init_attr::run_init_attrs_for_modules(
-                    env.clone(),
-                    &mods,
-                    &opts,
-                )?;
+                if !restored {
+                    let mods = if native {
+                        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+                        let n = slean_env::environment::header(&env).modules().len();
+                        LArray::from_vec((0..n).map(Nat::small).collect())
+                    } else {
+                        slean_compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env)
+                    };
+                    slean_compiler_ir::compiler::init_attr::run_init_attrs_for_modules(
+                        env.clone(),
+                        &mods,
+                        &opts,
+                    )?;
+                }
                 // spec 017 FR27: the import state is leaked with the environment (`leakEnv`): freeing
                 // it would read the root of every module part, mapped from its file, and each first read
                 // of a file page makes the 64 KiB around it resident (olean/db, a small interface fix).
@@ -194,6 +219,11 @@ fn import_modules_with_image(
                 }
                 return Ok(env);
             }
+            // spec 011 FR19: what the modules' initializers change (they run in `finalize_import`) is
+            // recorded for the image saved below; the builtin tables' parked entries (spec 017 FR24)
+            // go in before and after, so that the window's table writes go through their references.
+            let recording = !slean_env::load_dynlib::any_loaded() && import_image_init_begin();
+            slean_env::keyed_decls_attribute::flush_all_pending();
             let env = slean_env::module_data::finalize_import(
                 &s,
                 imports.clone(),
@@ -204,7 +234,12 @@ fn import_modules_with_image(
                 lean_types::lean::environment::OLeanLevel::from_repr(level),
                 level != 2,
                 false,
-            )?;
+            );
+            slean_env::keyed_decls_attribute::flush_all_pending();
+            if recording {
+                import_image_init_end();
+            }
+            let env = env?;
             import_image_save(
                 &imports,
                 &opts,

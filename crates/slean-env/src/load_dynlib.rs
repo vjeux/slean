@@ -10,9 +10,20 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::prelude::*;
 
+/// Whether a library other than slean's own was loaded (`loadDynlib`, or a plugin): its code may
+/// change the builtin tables before an import, so that an import image does not restore its
+/// initializers' state over them (spec 011 FR19).
+static FOREIGN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether [`load_dynlib`] or [`load_plugin`] loaded a library other than slean's own.
+pub fn any_loaded() -> bool {
+    FOREIGN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// `loadDynlib path`: `Dynlib.load path`, the handle then marked persistent (Lean never unloads a
 /// library).
 pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
+    FOREIGN.store(true, std::sync::atomic::Ordering::Relaxed);
     let dynlib = load(&path)?;
     let _ = mark_persistent(dynlib);
     Ok(())
@@ -64,6 +75,9 @@ pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Resu
     let given = path.clone();
     let path = lean_calls::init::system::io::real_path(path)?;
     let own = is_own_library(&path);
+    if !own {
+        FOREIGN.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let name = match (own, init_fn.get()) {
         (true, _) => None,
         (false, Some(n)) => Some(n.clone()),
