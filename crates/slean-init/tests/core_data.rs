@@ -2423,3 +2423,36 @@ fn repr_list_and_name_basics_match_lean() {
         "a::«b c»"
     );
 }
+
+/// spec 002 FR29: `String.Slice.isNat` (underscores only between digits), `toNat!` and
+/// `trimAscii` as Lean's docstring examples say.
+#[test]
+fn slice_numbers_and_trim_match_lean() {
+    use lean_types::init::data::string::defs::SliceApi;
+    use slean_init::core_data::init::data::string::{defs::string_to_slice, slice as sl};
+    let sl_of = |t: &str| string_to_slice(s(t));
+    assert!(sl::slice_is_nat(&sl_of("1_000")));
+    assert!(
+        !sl::slice_is_nat(&sl_of("_1"))
+            && !sl::slice_is_nat(&sl_of("1_"))
+            && !sl::slice_is_nat(&sl_of(""))
+    );
+    assert!(!sl::slice_is_nat(&sl_of("-587")) && !sl::slice_is_nat(&sl_of("0xff")));
+    assert_eq!(
+        sl::slice_to_nat_bang(&sl_of("100_000_000")).to_string(),
+        "100000000"
+    );
+    let t = sl::slice_trim_ascii(sl_of("  ab \n"));
+    assert_eq!(
+        (
+            nat_of(t.start_inclusive().as_obj()),
+            nat_of(t.end_exclusive().as_obj())
+        ),
+        (2, 4)
+    );
+    let e = sl::slice_trim_ascii(sl_of("   "));
+    assert_eq!(
+        nat_of(e.start_inclusive().as_obj()),
+        nat_of(e.end_exclusive().as_obj())
+    );
+}
