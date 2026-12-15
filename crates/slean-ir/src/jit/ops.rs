@@ -21,6 +21,9 @@ const MAX_SMALL_NAT: i64 = i64::MAX;
 
 /// Whether the C function `name` has an inline lowering.
 pub(super) fn has_inline(name: &str) -> bool {
+    if name.starts_with("lean_int_") && slean_config::env::off("int-inline") {
+        return false;
+    }
     uint_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
 }
 
@@ -33,6 +36,11 @@ const NAT_AND_ARRAY: &[&str] = &[
     "lean_nat_dec_eq",
     "lean_nat_dec_lt",
     "lean_nat_dec_le",
+    "lean_int_add",
+    "lean_int_sub",
+    "lean_int_dec_eq",
+    "lean_int_dec_lt",
+    "lean_int_dec_le",
     "lean_array_get_size",
     "lean_array_size",
     "lean_array_uget",
@@ -128,6 +136,18 @@ impl Translator<'_, '_> {
                 args[1],
                 IntCC::UnsignedLessThanOrEqual,
                 "lean_nat_big_le",
+            ),
+            "lean_int_add" => self.int_add_sub(args[0], args[1], true),
+            "lean_int_sub" => self.int_add_sub(args[0], args[1], false),
+            "lean_int_dec_eq" => self.int_cmp(args[0], args[1], IntCC::Equal, "lean_int_big_eq"),
+            "lean_int_dec_lt" => {
+                self.int_cmp(args[0], args[1], IntCC::SignedLessThan, "lean_int_big_lt")
+            }
+            "lean_int_dec_le" => self.int_cmp(
+                args[0],
+                args[1],
+                IntCC::SignedLessThanOrEqual,
+                "lean_int_big_le",
             ),
             "lean_array_get_size" => {
                 let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
@@ -389,6 +409,64 @@ impl Translator<'_, '_> {
                 let br = t.box_usize_small(r);
                 t.b.ins().select(zero, a, br)
             }
+        })
+    }
+
+    /// `lean_scalar_to_int64`: a small `Int`'s value (32 bits on 64-bit platforms, as in `lean.h`).
+    fn int_unbox(&mut self, a: ir::Value) -> ir::Value {
+        let x = self.b.ins().ushr_imm_u(a, 1);
+        let x = self.b.ins().ireduce(types::I32, x);
+        self.b.ins().sextend(types::I64, x)
+    }
+
+    /// spec 015 FR27: `lean_int_add` / `lean_int_sub` as `lean.h` inlines them: two small integers
+    /// give a small result when it fits `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`
+    /// (`lean_int64_to_int`), else a big one; any big operand takes `lean_int_big_*`.
+    fn int_add_sub(&mut self, a: ir::Value, b: ir::Value, add: bool) -> ir::Value {
+        let slow = if add {
+            "lean_int_big_add"
+        } else {
+            "lean_int_big_sub"
+        };
+        self.nat_binop(a, b, types::I64, slow, |t, a, b| {
+            let x = t.int_unbox(a);
+            let y = t.int_unbox(b);
+            let v = if add {
+                t.b.ins().iadd(x, y)
+            } else {
+                t.b.ins().isub(x, y)
+            };
+            let lo =
+                t.b.ins()
+                    .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, v, i32::MIN as i64);
+            let hi =
+                t.b.ins()
+                    .icmp_imm_s(IntCC::SignedLessThanOrEqual, v, i32::MAX as i64);
+            let small = t.b.ins().band(lo, hi);
+            let fast = t.b.create_block();
+            let big = t.b.create_block();
+            let join = t.b.create_block();
+            let r = t.b.append_block_param(join, types::I64);
+            t.b.set_cold_block(big);
+            t.b.ins().brif(small, fast, &[], big, &[]);
+            t.b.switch_to_block(fast);
+            let s = t.b.ins().ishl_imm_u(v, 1);
+            let boxed = t.b.ins().bor_imm_u(s, 1);
+            t.b.ins().jump(join, &[boxed.into()]);
+            t.b.switch_to_block(big);
+            let o = t.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
+            t.b.ins().jump(join, &[o.into()]);
+            t.b.switch_to_block(join);
+            r
+        })
+    }
+
+    /// spec 015 FR27: `lean_int_dec_eq` / `_lt` / `_le` on two small integers compare their values.
+    fn int_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: &str) -> ir::Value {
+        self.nat_binop(a, b, types::I8, slow, |t, a, b| {
+            let x = t.int_unbox(a);
+            let y = t.int_unbox(b);
+            t.b.ins().icmp(cc, x, y)
         })
     }
 
