@@ -8,6 +8,7 @@
 <=4.35 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp = compat_entries::check_prop
 <=4.33 _private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go = wrap_instance::exports::go_v433
 <=4.33 Lean.Meta.wrapInstance = wrap_instance::exports::wrap_instance_v433
+<=4.35 _private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError = compat_entries::throw_apply_error
 
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Environment.setSynthCache = pending
@@ -136,3 +137,7 @@
 # getMatchLiberal's getAllValuesForKey reads v4.37's lazy and suffix trie nodes, which the Rust traversal sees through compat::discr_trie_force (the merged root; a suffix with its first key unfolded): the same values in the same order. cleanupNatOffsetMajor is the same code (its docstring names reduceRec).
 >=4.37 Lean.Meta.DiscrTree.getMatchLiberal = discr_tree::main::exports::get_match_liberal
 >=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.cleanupNatOffsetMajor = whnf::exports::cleanup_nat_offset_major
+# MVarId.clear redone for v4.37 (`localInsts.erase fvarId`: the Rust port already erases the first
+# local instance that is that free variable, the array itself when none is); moved from slean-tactic
+# with Lean.Meta.Tactic.Clear.
+>=4.37 Lean.MVarId.clear = meta_tactic::clear::exports::clear

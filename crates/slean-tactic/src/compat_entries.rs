@@ -6,13 +6,10 @@
 
 slean_version::if_lt_4_36! {
     use crate::runtime::TacticResult;
-    use lean_obj::{LArray, Nat, Obj};
-    use lean_types::Option as LOption;
+    use lean_obj::{LArray, Nat};
     use lean_types::init::prelude::{Name, NameApi as _, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
-    use lean_types::lean::expr::{Expr, MVarId};
-    use lean_types::lean::message::MessageData;
-    use lean_types::monad::{MetaM, TacticM};
-    use slean_meta::imports::MetaResult;
+    use lean_types::lean::expr::MVarId;
+    use lean_types::monad::TacticM;
 
     // v4.35's bvCheck (BVDecide on SymM); v4.33/v4.34 hold the bv_decide frontend.
     slean_version::if_ge_4_35! {
@@ -38,24 +35,5 @@ slean_version::if_lt_4_36! {
 
     pub fn eval_choice(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::elab::tactic::builtin_tactic::exports::eval_choice(t, stx.clone())
-    }
-
-    pub fn throw_apply_error(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        e_type: Expr,
-        conclusion: LOption<Expr>,
-        target: Expr,
-        term: LOption<MessageData>,
-    ) -> MetaResult<Obj> {
-        crate::meta::tactic::apply::exports::throw_apply_error(
-            m,
-            mvar_id,
-            e_type,
-            conclusion,
-            target,
-            term,
-            false,
-        )
     }
 }

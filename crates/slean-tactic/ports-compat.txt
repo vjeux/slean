@@ -3,7 +3,6 @@
 <=4.35 Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck = compat_entries::bv_check
 <=4.35 Lean.Elab.Tactic.evalChoiceAux = compat_entries::eval_choice_aux
 <=4.35 Lean.Elab.Tactic.evalChoice = compat_entries::eval_choice
-<=4.35 _private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError = compat_entries::throw_apply_error
 # tactics: v4.33.1 (spec 036): ports whose source differs on <= v4.34 (port-drift 4.36 → 4.33: 61 changed, 18 removed), and the
 # families around them held whole (BVDecide and Cbv frontends, Decide, Rewrite, Doc, Lets, Change/Show, Conv congr/pattern/rewrite/lets/change,
 # Rfl, Constructor, falseOrByContra, Omega.Frontend, Deriving Ord/Repr). Held ports that live Rust calls route to the compiled originals there.
@@ -162,7 +161,7 @@
 # tactics: v4.33.1: these differ on <= v4.34 only in messages, pretty-printing configuration, constant names or info trees; their
 # Rust follows v4.33 under version gates instead of being held: evalTactic, closeMainGoal(Using), MVarId.apply/rewrite, mkSimpContext,
 # elabSimpArg, SplitIf.getSimpContext/reduceIte'/reduceDIte', evalSepTactics(.goEven), evalChoice, elabFunTarget(Call), evalSpecialize;
-# evalChoiceAux and throwApplyError take v4.35's compatibility entries above (v4.33 has their v4.35 forms).
+# evalChoiceAux takes its v4.35 compatibility entry above, throwApplyError slean-meta's (v4.33 has their v4.35 forms).
 # tactics: v4.35.0 (spec 036): the bv_decide front end runs on Lean.Meta.Tactic.BVDecide, which slean-sym holds whole on <= v4.35, so its
 # ports are held there too (this also overrides the v4.35 compat entry of bvCheck).
 <=4.35 Lean.Elab.Tactic.BVDecide.ensureBvDecide = hold
@@ -321,7 +320,6 @@
 >=4.37 Lean.Elab.Term.processDefDeriving = pending
 >=4.37 Lean.Elab.applyDerivingHandlers = pending
 >=4.37 Lean.Elab.elabDeriving = pending
->=4.37 Lean.MVarId.clear = pending
 >=4.37 Lean.MVarId.rewrite = pending
 >=4.37 Lean.Meta.Split.applyMatchSplitter = pending
 >=4.37 _private.Lean.Elab.Deriving.BEq.0.Lean.Elab.Deriving.BEq.mkBEqInstance = pending
@@ -338,6 +336,3 @@
 >=4.37 _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.resolveSimpIdTheorem? = pending
 >=4.37 _private.Lean.Elab.Tactic.Unfold.0.Lean.Elab.Tactic.evalUnfold.go = pending
 # ---- end of port-drift 4.37 ----
-# tactics: MVarId.clear redone for v4.37 (`localInsts.erase fvarId`: the Rust port already erases the
-# first local instance that is that free variable, the array itself when none is).
->=4.37 Lean.MVarId.clear = meta::tactic::clear::exports::clear
