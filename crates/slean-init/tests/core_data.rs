@@ -2170,3 +2170,50 @@ fn bootstrap_prelude_helpers_match_lean() {
     let c = r.ctor().expect("a result");
     assert_eq!((c.tag(), nat_of(c.field(0))), (0, 1000));
 }
+
+/// spec 002 FR29: the public literal-decoder helpers agree with stock Lean v4.36.0
+/// (`decodeQuotedChar "\\n" ⟨1⟩ = some ('\n', ⟨2⟩)`, `decodeStringGap "\\\n  x" ⟨1⟩ = some ⟨4⟩`, ...),
+/// and `setHeadInfoAux`/`setTailInfoAux` find no token in an empty node.
+#[test]
+fn literal_decoder_helpers_match_lean() {
+    use lean_types::BoxedApi;
+    use lean_types::init::prelude::{PosRaw, PosRawApi};
+    let pos = |i: usize| PosRaw::mk(Nat::small(i));
+    let qc = |src: &str| {
+        d::syntax_decode_quoted_char(&s(src), &pos(1))
+            .get()
+            .map(|p| {
+                (
+                    char::from_u32(p.fst().get()).unwrap(),
+                    nat_of(p.snd().byte_idx().as_obj()),
+                )
+            })
+    };
+    assert_eq!(qc("\\n"), Some(('\n', 2)));
+    assert_eq!(qc("\\x41"), Some(('A', 4)));
+    assert_eq!(qc("\\q"), None);
+    let cl = |src: &str| {
+        d::syntax_decode_char_lit(&s(src))
+            .get()
+            .map(|c| char::from_u32(c.get()).unwrap())
+    };
+    assert_eq!((cl("'a'"), cl("'\\t'")), (Some('a'), Some('\t')));
+    let lit = d::syntax_decode_str_lit_aux(s("\"ab\\n\""), pos(1), s(""));
+    assert_eq!(
+        lit.get().map(|x| x.as_str().to_string()),
+        Some("ab\n".to_string())
+    );
+    let gap = d::syntax_decode_string_gap(s("\\\n  x"), &pos(1));
+    assert_eq!(gap.get().map(|p| nat_of(p.byte_idx().as_obj())), Some(4));
+    let empty = Syntax::node(SourceInfo::none(), name(&["k"]), LArray::from_vec(vec![]));
+    assert!(
+        d::syntax_set_head_info_aux(SourceInfo::none(), empty.clone())
+            .get()
+            .is_none()
+    );
+    assert!(
+        d::syntax_set_tail_info_aux(SourceInfo::none(), empty)
+            .get()
+            .is_none()
+    );
+}

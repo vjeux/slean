@@ -1906,3 +1906,65 @@ pub fn eval_opt_prio(p: LOption<TSyntax>, ctx: &MacroContext, s: MacroState) -> 
         Some(stx) => eval_prio(stx.raw().clone(), ctx, s),
     }
 }
+
+// ----- Public forms of the literal decoders' and info setters' helpers -----
+
+/// A byte position of a `String.Pos.Raw` (positions past `usize` are past every string).
+fn pos_idx(p: &PosRaw) -> usize {
+    p.byte_idx().to_small().unwrap_or(usize::MAX)
+}
+
+/// `Lean.Syntax.decodeQuotedChar s i`: the escape sequence at `i` (after the backslash) and the
+/// position after it.
+pub fn syntax_decode_quoted_char(
+    s: &LString,
+    i: &PosRaw,
+) -> LOption<lean_types::Prod<lean_types::Boxed<u32>, PosRaw>> {
+    match decode_quoted_char(s, pos_idx(i)) {
+        Some((c, j)) => LOption::some(lean_types::Prod::new(
+            lean_types::Boxed::new(c as u32),
+            PosRaw::mk(Nat::small(j)),
+        )),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.decodeStringGap s i`: the position after a string gap at `i`.
+pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
+    match decode_string_gap(&s, pos_idx(i)) {
+        Some(j) => LOption::some(PosRaw::mk(Nat::small(j))),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.decodeStrLitAux s i acc`: the rest of a string literal from `i`, after `acc`.
+pub fn syntax_decode_str_lit_aux(s: LString, i: PosRaw, acc: LString) -> LOption<LString> {
+    match decode_str_lit_aux(&s, pos_idx(&i), acc) {
+        Some(r) => LOption::some(r),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.decodeCharLit s`: the character of a character literal's source.
+pub fn syntax_decode_char_lit(s: &LString) -> LOption<lean_types::Boxed<u32>> {
+    match decode_char_lit(s) {
+        Some(c) => LOption::some(lean_types::Boxed::new(c as u32)),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.setHeadInfoAux info stx`: `stx` with its first token's info replaced, if any.
+pub fn syntax_set_head_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax> {
+    match set_head_info_aux(&info, &stx) {
+        Some(s) => LOption::some(s),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Syntax.setTailInfoAux info stx`: `stx` with its last token's info replaced, if any.
+pub fn syntax_set_tail_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax> {
+    match set_tail_info_aux(&info, &stx) {
+        Some(s) => LOption::some(s),
+        None => LOption::none(),
+    }
+}
