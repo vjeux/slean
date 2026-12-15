@@ -749,7 +749,9 @@ fn fetch_build_archive_original(
         state,
     );
     let unpacked = dir.exists() && (!dir_before || modified(&trace) != trace_before);
-    if let Some(log) = slean_config::log("lake-native") {
+    // Not `lake-native`, whose lines say which path each command took (`native: …`,
+    // `delegated (…)`): tools read its last line as the build's path.
+    if let Some(log) = slean_config::log("lake-archive") {
         log.write(&format!(
             "lake: Package.fetchBuildArchive ran as Lake's own{}\n",
             if unpacked { ", its archive stripped and marked (spec 031 FR18)" } else { "" }
