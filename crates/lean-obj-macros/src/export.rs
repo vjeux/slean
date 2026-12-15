@@ -1854,10 +1854,35 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         .map(|(_, c, _)| c.tokens())
         .collect();
     let sgp_paths: Vec<&Path> = m.scalar_global_ports.iter().map(|(_, _, p)| p).collect();
+    // spec 002 FR30: a global whose compiled original the binary lacks (B0, the stage0-free
+    // bootstrap's slean linked without Init/Std C) is not computed at start-up but at its first
+    // read (`Global::get`: its filler, registered as a forcer; the interpreter and compiled code
+    // compute a null constant from its IR themselves), so that only what runs needs it.
+    let b0_fillers: Vec<Ident> = globals
+        .iter()
+        .map(|g| format_ident!("b0_fill_{}", g.to_string().to_lowercase()))
+        .collect();
+    let b0_fillers_def = quote! {
+        #(
+            fn #b0_fillers() {
+                // SAFETY: the global's first read where no compiled original computed it: the
+                // value from the original's IR, persistent; a racing read stores the same value.
+                unsafe {
+                    if #globals.is_null() {
+                        #globals = ::slean_leanobj::port::original_global(#global_names);
+                    }
+                }
+            }
+        )*
+    };
     let copy = quote! {
         #(
             if #globals.is_null() {
-                #globals = ::slean_leanobj::port::original_global(#global_names);
+                if ::slean_leanobj::port::original_addr_if_linked(#global_names).is_some() {
+                    #globals = ::slean_leanobj::port::original_global(#global_names);
+                } else {
+                    ::lean_obj::ffi::register_global_forcer(&raw const #globals, #b0_fillers);
+                }
             }
         )*
         if !__GLOBAL_PORTS_SET.swap(true, ::core::sync::atomic::Ordering::Relaxed) {
@@ -2212,6 +2237,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 pub static mut #gp_syms: O = ::std::ptr::null_mut();
             )*
             #forcers_def
+            #b0_fillers_def
             #(
                 #[unsafe(no_mangle)]
                 pub static mut #sgp_syms: #sgp_types = 0 as #sgp_types;
@@ -2470,6 +2496,40 @@ mod tests {
             .expect("aliases taken after");
         assert!(stat < alias, "{after}");
         assert!(alias < after.find("None").unwrap(), "{after}");
+    }
+
+    /// spec 002 FR30: a global copied from the original is copied only where the original is
+    /// linked; in a binary without it (B0) the glue registers a filler for the global's first
+    /// read instead, which computes it from the original's IR then (start-up computes nothing).
+    #[test]
+    fn globals_without_an_original_are_filled_at_their_first_read() {
+        let src = r#"module std_t = "Std.T";
+            initializers runtime_initialize_Std_T, meta_initialize_Std_T, initialize_Std_T;
+            imports [];
+            phases runtime [] meta [];
+            forward [];
+            aliases [];
+            globals [l_Std_T_inst];
+            scalar_globals [];"#;
+        let Export::Module(m) = syn::parse_str::<Export>(src).expect("a module") else {
+            panic!("not a module");
+        };
+        let s = expand_module(&m).expect("expands").to_string();
+        let linked = s
+            .find("original_addr_if_linked (\"l_Std_T_inst\") . is_some ()")
+            .unwrap_or_else(|| panic!("no linked check: {s}"));
+        let after = &s[linked..];
+        assert!(
+            after.find("original_global (\"l_Std_T_inst\")").is_some(),
+            "{after}"
+        );
+        assert!(
+            after
+                .find("register_global_forcer (& raw const l_Std_T_inst , b0_fill_l_std_t_inst)")
+                .is_some(),
+            "{after}"
+        );
+        assert!(s.contains("fn b0_fill_l_std_t_inst ()"), "{s}");
     }
 
     /// spec 016 FR35: two `@[extern]` declarations over one C symbol (`String.get?` and
