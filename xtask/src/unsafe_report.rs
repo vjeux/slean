@@ -330,7 +330,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // the background, Linux-only, with every other thread known to hold nothing.
     // +2 (runtime, spec 011 FR19): the initializers' state: slean-ir's `[init]` values as objects, and
     // a saved global's cell on restore.
-    ("slean-image", 15),
+    // +2 (perf-snapshot, Dec 15, runtime-reviewed, spec 011 FR10, FR22): the `flock` of a key's
+    // `.saving` lock, and `sysconf(_SC_CLK_TCK)` for the Lake build's start time.
+    ("slean-image", 17),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
     // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
     // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt

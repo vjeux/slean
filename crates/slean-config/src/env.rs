@@ -442,6 +442,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The size the import-image directory is kept under (default 20 GiB).",
     ),
     e(
+        "image-evicted-days",
+        "How long, in days, a key whose import image was evicted before any load is not saved again (spec 011 FR20; default 7, 0 saves again at once).",
+    ),
+    e(
         "image-threads",
         "The threads that authenticate and validate an import image (default: the cores, up to 8).",
     ),
