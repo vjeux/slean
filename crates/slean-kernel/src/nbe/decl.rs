@@ -770,6 +770,14 @@ fn check_nbe_impl<
                             let r = w.check(decls, k);
                             current.store(0, Ordering::Relaxed);
                             checked.fetch_add(1, Ordering::Relaxed);
+                            // A session past its size is dropped now rather than at the next
+                            // check, its grown room given back (spec 014 FR17): a worker that
+                            // checked a heavy declaration may take no other for long (the last
+                            // of a run), and held its memory meanwhile (gruszka-verify, FLT at
+                            // 32 workers, Dec 14).
+                            if w.vk.session_full() {
+                                w.vk.reset_session();
+                            }
                             if let Some(t) = t {
                                 mine.push((t.elapsed().as_secs_f64(), k));
                                 if mine.len() >= 4 * opts.slowest + 64 {
