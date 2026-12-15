@@ -354,6 +354,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let nonpic = binary_rustflags(
         toolchain_profile(
             args.has("lto") || pgo != Pgo::Off,
+            pgo == Pgo::Generate,
             coverage,
             memcheck || asan,
             args.has("debuginfo"),
@@ -404,6 +405,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // tables) with --debuginfo, and for memcheck and asan, whose reports name source lines.
     let profile = toolchain_profile(
         args.has("lto") || pgo != Pgo::Off,
+        pgo == Pgo::Generate,
         coverage,
         memcheck || asan,
         args.has("debuginfo"),
@@ -896,8 +898,26 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     } else {
         root.join(format!("target/lean4-{}/tests/elab", minor.minor_str()))
     };
-    let files = pgo_training_files(&tests)?;
-    let jobs = util::jobs(args);
+    let mut files = pgo_training_files(&tests)?;
+    // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
+    let import_lean = dir.join("ImportLean.lean");
+    std::fs::write(
+        &import_lean,
+        "import Lean\n#check Lean.Elab.Term.elabTerm\n",
+    )
+    .map_err(|e| format!("{}: {e}", import_lean.display()))?;
+    files.push(import_lean.display().to_string());
+    // Lightweight `lean` training runs use ~200 MB each (unlike Cargo's thin-LTO link that caps
+    // CI at `--jobs 3`), so fan them out across all available cores unless a higher `--jobs` is
+    // already given.
+    let avail = std::thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(4);
+    let jobs = if args.value("jobs").is_some() {
+        util::jobs(args).max(avail.min(16))
+    } else {
+        util::jobs(args)
+    };
     eprintln!(
         "pgo: training on {} files of {} ({jobs} jobs)",
         files.len(),
@@ -908,11 +928,15 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     // process would take hundreds of MB each)
     let pattern = raw_dir.join("slean-%4m.profraw");
     let outcomes = util::par_map(&files, jobs, |name| {
+        let log_name = Path::new(name)
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_else(|| name.clone());
         let spec = slean_oracle::process::Spec::new(&lean, &tests)
             .arg(name)
             .env("LLVM_PROFILE_FILE", &pattern)
             .timeout(std::time::Duration::from_secs(300));
-        slean_oracle::process::run(&spec, &logs.join(format!("{name}.log")))
+        slean_oracle::process::run(&spec, &logs.join(format!("{log_name}.log")))
     });
     let errors = outcomes.iter().filter(|o| o.is_err()).count();
     eprintln!(
@@ -960,8 +984,10 @@ fn prune_pgo_gen_dirs(root: &Path, minor: slean_version::LeanMinor, raw_dir: &Pa
     }
 }
 
-/// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's tests/elab) by
-/// name, without the ones that need a setup script.
+/// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's `tests/elab`) by
+/// name, skipping any with a `.init.sh`/`.before.sh` hook. Keeping all ~424 files (fanned out
+/// across all cores) avoids the up to +4.0% instructions:u regressions a 66-file subset showed on
+/// same-commit lean-bench A/B (spec 035 DEC-7).
 fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
     let mut names: Vec<String> = std::fs::read_dir(tests)
         .map_err(|e| format!("{}: {e} (run `cargo xtask lean-build`)", tests.display()))?
@@ -1434,12 +1460,14 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
 /// static relocation model makes those calls, and accesses to statics, direct.
-/// The cargo profile of a toolchain build (spec 004 FR18, FR25, DEC-3, DEC-5): `gate` by default;
-/// `release` (thin LTO, no debug info) for the thin-LTO builds (`release`: --lto or PGO) and
-/// coverage; `release-debug` (`release` with line tables) for them with --debuginfo, and for the
-/// memcheck and asan builds (`checked`), whose reports name source lines.
+/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-3, DEC-5, spec 035
+/// DEC-7): `gate` by default; `pgo-gen` (opt-level 2, no cross-crate LTO, panic=abort) for the
+/// throwaway instrumented `--pgo-generate` build; `release` (thin LTO, no debug info) for `--lto`,
+/// final `--pgo-use`, and coverage; `release-debug` (`release` with line tables) for them with
+/// `--debuginfo`, and for the memcheck and asan builds (`checked`), whose reports name source lines.
 fn toolchain_profile(
     release: bool,
+    pgo_generate: bool,
     coverage: bool,
     checked: bool,
     debuginfo: bool,
@@ -1449,6 +1477,8 @@ fn toolchain_profile(
     }
     Ok(if checked || debuginfo {
         "release-debug"
+    } else if pgo_generate {
+        "pgo-gen"
     } else if release || coverage {
         "release"
     } else {
@@ -1501,7 +1531,12 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 fn pgo_cflags(pgo: &Pgo) -> Result<(Vec<String>, String), String> {
     Ok(match pgo {
         Pgo::Off => (Vec::new(), String::new()),
-        Pgo::Generate => (vec!["-fprofile-generate".into()], String::new()),
+        // Throwaway instrumented C compile uses `-O2` (overriding CFLAGS's `-O3`); final `--pgo-use`
+        // keeps `-O3 -fprofile-use=...` (spec 035 DEC-7).
+        Pgo::Generate => (
+            vec!["-O2".into(), "-fprofile-generate".into()],
+            String::new(),
+        ),
         Pgo::Use(p) => {
             let data = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
             (
@@ -3555,13 +3590,14 @@ mod tests {
     #[test]
     fn release_builds_have_no_debug_info_unless_asked() {
         use super::toolchain_profile as p;
-        assert_eq!(p(false, false, false, false), Ok("gate"));
-        assert_eq!(p(true, false, false, false), Ok("release"));
-        assert_eq!(p(false, true, false, false), Ok("release"));
-        assert_eq!(p(true, false, false, true), Ok("release-debug"));
-        assert_eq!(p(true, false, true, false), Ok("release-debug"));
-        assert_eq!(p(false, false, true, false), Ok("release-debug"));
-        assert!(p(false, false, false, true).is_err());
+        assert_eq!(p(false, false, false, false, false), Ok("gate"));
+        assert_eq!(p(true, true, false, false, false), Ok("pgo-gen"));
+        assert_eq!(p(true, false, false, false, false), Ok("release"));
+        assert_eq!(p(false, false, true, false, false), Ok("release"));
+        assert_eq!(p(true, false, false, false, true), Ok("release-debug"));
+        assert_eq!(p(true, false, false, true, false), Ok("release-debug"));
+        assert_eq!(p(false, false, false, true, false), Ok("release-debug"));
+        assert!(p(false, false, false, false, true).is_err());
         let toml = std::fs::read_to_string(crate::util::repo_root().join("Cargo.toml")).unwrap();
         let section = |name: &str| -> String {
             let start = toml
@@ -3905,8 +3941,34 @@ mod tests {
         assert!(out_dir(&args(&[])).ends_with("target/slean"));
         assert_eq!(
             pgo_cflags(&Pgo::Generate).unwrap(),
-            (vec!["-fprofile-generate".to_string()], String::new())
+            (
+                vec!["-O2".to_string(), "-fprofile-generate".to_string()],
+                String::new()
+            )
         );
+        // spec 035 DEC-7: throwaway pgo-gen uses `[profile.pgo-gen]` (lto = false, opt-level = 2,
+        // codegen-units = 16, panic = "abort"), while final pgo-use stays on `[profile.release]`.
+        assert_eq!(
+            super::toolchain_profile(true, true, false, false, false).unwrap(),
+            "pgo-gen"
+        );
+        assert_eq!(
+            super::toolchain_profile(true, false, false, false, false).unwrap(),
+            "release"
+        );
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let toml = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let head = "[profile.pgo-gen]";
+        let at = toml
+            .find(head)
+            .expect("Cargo.toml defines [profile.pgo-gen]")
+            + head.len();
+        let body = &toml[at..];
+        let body = &body[..body.find("\n[").unwrap_or(body.len())];
+        assert!(body.contains("lto = false"), "{body}");
+        assert!(body.contains("opt-level = 2"), "{body}");
+        assert!(body.contains("codegen-units = 16"), "{body}");
+        assert!(body.contains("panic = \"abort\""), "{body}");
         let dir = std::env::temp_dir().join(format!("slean-pgo-flags-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("slean.profdata");

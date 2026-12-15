@@ -21,9 +21,9 @@ on:
         required: false
         default: ""
       platforms:
-        description: "The platforms to build, as a JSON list (supported: linux, linux_aarch64, darwin_aarch64, darwin, windows)"
+        description: "The platforms to build, as a JSON list (Wave 1 default: linux, linux_aarch64, darwin_aarch64, windows; Wave 2 non-blocking: darwin)"
         required: false
-        default: '["linux", "darwin_aarch64"]'
+        default: '["linux", "linux_aarch64", "darwin_aarch64", "windows"]'
       core_store:
         description: "Hold the Lean core as a value store (lib/lean/.store.slean)"
         type: boolean
@@ -45,7 +45,7 @@ jobs:
     # UCRT, x86_64-pc-windows-gnullvm).
     runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-24.04-arm' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-24.04' }}
     # GitHub's limit is 6 hours: slean's optimized build on a runner's few cores takes most of it,
-    # and a Lean version other than 4.36.0 first builds Lean itself.
+    # and a Lean version other than 4.36.0 first builds Lean itself (cached per version/compiler).
     timeout-minutes: 355
     env:
       CARGO_INCREMENTAL: 0
@@ -94,6 +94,15 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnullvm
+      # Cache Cargo's registry and third-party dependency builds (`cranelift`, `cadical-sys`,
+      # `zstd-sys`, `syn`, ...) only (`cache-all-crates: false`). Never caches `target/pgo*`,
+      # `target/slean-release`, or toolchain directories (spec 035 DEC-7).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "release-${{ matrix.platform }}-${{ env.PROFILE }}"
+          workspaces: ". -> target"
+          cache-all-crates: false
+          cache-on-failure: false
       # macOS: llvm-objcopy (Mach-O symbol renames) + llvm-profdata (PGO profile merge).
       # Linux: llvm-profdata (PGO profile merge).
       - if: runner.os != 'Windows'
@@ -157,16 +166,41 @@ jobs:
           llvm-strip --version
           zstd --version
           lean --version
-      # PGO trains on every eighth file of Lean's tests/elab (`xtask slean --pgo`): for 4.36.0, whose
+      # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): for 4.36.0, whose
       # Lean is the stock one, Lean's sources at its tag; another version's come with its build.
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
         run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
       # Another Lean version than 4.36.0 links Lean's compiled modules (not all of them are ported):
-      # Lean built from its sources, and that version's interface generated (spec 036 FR2).
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+      # cache its upstream stage-1 build strictly (all-or-nothing, keyed by OS, arch, exact v$LEAN,
+      # clang/clang++ versions, lean-deps versions, and lean_build.rs content hash; stamp verified
+      # by `lean-build --check-cache` after restore, spec 035 DEC-7).
+      - if: inputs.lean_version != '4.36.0'
+        id: lean-cache-key
+        shell: bash
+        run: |
+          echo "minor=$(echo "$LEAN" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')" >> "$GITHUB_OUTPUT"
+          echo "key=$(cargo xtask lean-build --print-cache-key --lean-version "$LEAN")" >> "$GITHUB_OUTPUT"
+      - if: inputs.lean_version != '4.36.0'
+        id: lean-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/lean4-${{ steps.lean-cache-key.outputs.minor }}/build/release/stage1
+            target/lean4-${{ steps.lean-cache-key.outputs.minor }}/tests/elab
+          key: ${{ steps.lean-cache-key.outputs.key }}
+      - if: inputs.lean_version != '4.36.0'
+        id: lean-cache-check
+        shell: bash
+        run: |
+          if cargo xtask lean-build --check-cache --lean-version "$LEAN"; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0' && steps.lean-cache-check.outputs.valid != 'true'
         run: cargo xtask lean-deps --lean-version "$LEAN"
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask lean-build --lean-version "$LEAN"
+        run: cargo xtask lean-build --prune-stage1-objs --lean-version "$LEAN"
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
         run: cargo xtask abi-gen --safe --calls --lean-version "$LEAN"
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
@@ -177,12 +211,15 @@ jobs:
         run: cargo xtask abi-gen --exports --decoders --lean-version "$LEAN"
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
         run: cargo xtask abi-gen --exports --lean-version "$LEAN"
+      - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0' && steps.lean-cache-check.outputs.valid != 'true'
+        name: Build non-4.36.0 Lean deps (Windows)
+        shell: pwsh
+        run: cargo xtask lean-deps --lean-version $env:LEAN
       - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0'
         name: Build non-4.36.0 Lean & generate ABI (Windows)
         shell: pwsh
         run: |
-          cargo xtask lean-deps --lean-version $env:LEAN
-          cargo xtask lean-build --lean-version $env:LEAN
+          cargo xtask lean-build --prune-stage1-objs --lean-version $env:LEAN
           cargo xtask abi-gen --safe --calls --lean-version $env:LEAN
           cargo xtask abi-gen --exports --constants --lean-version $env:LEAN
           cargo xtask abi-gen --exports --encoders --lean-version $env:LEAN

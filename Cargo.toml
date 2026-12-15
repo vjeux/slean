@@ -99,6 +99,17 @@ codegen-units = 256
 incremental = true
 panic = "unwind"
 
+# Throwaway instrumented PGO training build (`cargo xtask slean --pgo-generate`, spec 004 FR21,
+# spec 035 DEC-7): no cross-crate LTO and opt-level 2 so CI spends its budget on the final
+# `pgo-use` binary (`[profile.release]`, thin LTO + PGO) instead of optimizing the throwaway
+# instrumented trainer. Keeps `codegen-units = 16` and `panic = "abort"` matching `release`.
+[profile.pgo-gen]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+panic = "abort"
+
 # The build benchmarks measure (`cargo xtask kbench-build`): one codegen unit and fat LTO,
 # slower to build than `release`.
 [profile.dist]

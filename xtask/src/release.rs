@@ -1404,6 +1404,19 @@ fn held_string(data: &[u8], at: usize) -> &[u8] {
     &data[at..end]
 }
 
+/// Whether `s` is one of the stock toolchain's paths (`lean_paths`), allowing a trailing non-path
+/// message jammed directly against a stock path in `.rodata` (aarch64 Linux packed
+/// `.../src/library/llvm.cpp'unreachable' code was reached` without a separating NUL).
+fn is_stock_path(s: &[u8], lean_paths: &BTreeSet<Vec<u8>>) -> bool {
+    lean_paths.contains(s)
+        || lean_paths.iter().any(|p| {
+            s.starts_with(p)
+                && s.get(p.len()).is_some_and(|b| {
+                    !b.is_ascii_alphanumeric() && !matches!(b, b'/' | b'_' | b'-' | b'.')
+                })
+        })
+}
+
 /// spec 035 FR4: the first path into one of `needles` (this machine's directories) that `data`
 /// holds, with the directory it names, other than the paths the stock toolchain's own binaries hold
 /// (`lean_paths`, [`stock_paths`]).
@@ -1415,7 +1428,7 @@ fn machine_path<'a>(
     for n in needles {
         for at in memchr::memmem::find_iter(data, n.as_bytes()) {
             let s = held_string(data, at);
-            if !lean_paths.contains(s) {
+            if !is_stock_path(s, lean_paths) {
                 return Some((n.as_str(), String::from_utf8_lossy(s).into_owned()));
             }
         }
@@ -3239,6 +3252,12 @@ mod tests {
         assert_eq!(paths.into_iter().collect::<Vec<_>>(), vec![lean.clone()]);
         let paths = stock_paths(Some(&stock), &needles);
         assert_eq!(machine_path(&held, &needles, &paths), None);
+        // Adjacent non-NUL message packed in .rodata after a stock path (aarch64 Linux llvm.cpp):
+        let jammed = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cpp'unreachable'\0";
+        assert_eq!(machine_path(jammed, &needles, &paths), None);
+        // Positive control: a longer path extending a stock path is still rejected.
+        let extended = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cpp/extra\0";
+        assert!(machine_path(extended, &needles, &paths).is_some());
         let mut ours = held.clone();
         ours.extend_from_slice(b"/u/runner/work/slean/slean/crates/a.rs\0");
         let (n, s) = machine_path(&ours, &needles, &paths).unwrap();
@@ -3536,7 +3555,9 @@ mod tests {
     #[test]
     fn release_workflow_routes_all_five_platforms() {
         let yml = include_str!("../../.github/workflows/release.yml");
-        assert!(yml.contains("default: '[\"linux\", \"darwin_aarch64\"]'"));
+        assert!(yml.contains(
+            "default: '[\"linux\", \"linux_aarch64\", \"darwin_aarch64\", \"windows\"]'"
+        ));
         assert!(yml.contains("ubuntu-24.04-arm"));
         assert!(yml.contains("ubuntu-24.04"));
         assert!(yml.contains("macos-15-intel"));
@@ -3556,6 +3577,14 @@ mod tests {
         ));
         assert!(yml.contains("mountpoint -q /mnt"));
         assert!(yml.contains("target/slean-release/slean-install-*"));
+        assert!(yml.contains("Swatinem/rust-cache@v2"));
+        assert!(yml.contains("workspaces: \". -> target\""));
+        assert!(yml.contains("cache-all-crates: false"));
+        assert!(!yml.contains("-> target/pgo"));
+        assert!(yml.contains("actions/cache@v4"));
+        assert!(yml.contains("--print-cache-key"));
+        assert!(yml.contains("--check-cache"));
+        assert!(!yml.contains("restore-keys:"));
         assert!(yml.contains("contents: read"));
         assert!(
             !crate::util::repo_root()
