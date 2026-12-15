@@ -1654,6 +1654,10 @@ fn run_script_once(
         ScriptKind::Dir { dir } | ScriptKind::Lake { dir } => (side.tree.join(dir), String::new()),
     };
     let o = process::run(&spec, &log)?;
+    // spec 040 FR62: a timed-out run's process stacks go with its log.
+    let stacks_file = spec.cwd.join(process::TIMEOUT_STACKS_FILE);
+    let stacks = std::fs::read_to_string(&stacks_file).ok();
+    let _ = std::fs::remove_file(&stacks_file);
     // The slean tree's path in its outputs reads as the reference tree's (same length).
     let tree_paths = (side.is_slean && side.tree.file_name().is_some_and(|n| n == SLEAN_TREE))
         .then(|| {
@@ -1688,11 +1692,17 @@ fn run_script_once(
     } else {
         None
     };
+    let log_tail = read_tail(&log, 6000);
     let r = ScriptRun {
         exit: o.exit,
         usage: o.usage,
         produced,
-        log: read_tail(&log, 6000),
+        log: match stacks {
+            Some(s) if o.exit == Exit::Timeout => {
+                format!("{log_tail}\n--- the stacks of its processes at the timeout ---\n{s}")
+            }
+            _ => log_tail,
+        },
         exercised,
         declined,
         artifacts,

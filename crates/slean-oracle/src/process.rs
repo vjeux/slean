@@ -578,11 +578,23 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     // [`max_rss_kb`] (Linux, read from `/proc` twice a second).
     let (mem_tx, mem_rx) = mpsc::channel::<u64>();
     let cap = spec.max_rss_kb;
+    let what = spec.display().to_string();
+    let stacks_dir = spec.cwd.clone();
     let watchdog = std::thread::spawn(move || {
         let started = Instant::now();
         loop {
             let left = timeout.saturating_sub(started.elapsed());
             if left.is_zero() {
+                // spec 040 FR62: where its processes are, before they go.
+                let stacks = group_stacks(pid);
+                if !stacks.is_empty() {
+                    eprintln!(
+                        "oracle: {} timed out after {} s; the stacks of its processes:\n{stacks}",
+                        what,
+                        timeout.as_secs()
+                    );
+                    let _ = std::fs::write(stacks_dir.join(TIMEOUT_STACKS_FILE), &stacks);
+                }
                 let _ = fired_tx.send(());
                 kill_group(pid);
                 return;
@@ -758,6 +770,34 @@ mod tests {
     /// spec 040 FR57: a program past the memory limit has its group killed and reports so
     /// (positive control: the same program under a generous limit exits normally).
     #[cfg(target_os = "linux")]
+    /// spec 040 FR62: a program killed at its timeout leaves the stacks of its processes in its
+    /// working directory, naming where it was (positive control: a program that ends in time
+    /// leaves none). Skipped without eu-stack.
+    #[test]
+    fn a_timed_out_program_leaves_its_stacks() {
+        if Command::new("eu-stack").arg("--version").output().is_err() || !cfg!(target_os = "linux")
+        {
+            return;
+        }
+        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("slean-oracle-stacks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let stacks = dir.join(TIMEOUT_STACKS_FILE);
+        let _ = std::fs::remove_file(&stacks);
+        let spec = Spec::new("sleep", &dir)
+            .arg("1")
+            .timeout(Duration::from_secs(30));
+        assert_eq!(run(&spec, &dir.join("log")).unwrap().exit, Exit::Code(0));
+        assert!(!stacks.exists());
+        let spec = Spec::new("sleep", &dir)
+            .arg("60")
+            .timeout(Duration::from_secs(2));
+        assert_eq!(run(&spec, &dir.join("log")).unwrap().exit, Exit::Timeout);
+        let text = std::fs::read_to_string(&stacks).unwrap_or_default();
+        assert!(text.contains("TID") && text.contains("sleep"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_program_past_the_memory_limit_is_killed() {
         let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -872,4 +912,57 @@ mod tests {
         assert_eq!(o.exit, Exit::Code(0));
         let _ = std::fs::remove_file(&log);
     }
+}
+
+/// spec 040 FR62: the file a timed-out program's process stacks are written to, in its working
+/// directory (the oracle reports them with the timeout).
+pub const TIMEOUT_STACKS_FILE: &str = ".oracle-timeout-stacks";
+
+/// spec 040 FR62: the stacks of the processes of group `pgid` (`eu-stack -p`, at most four
+/// processes, shells last, 80 lines each; empty without eu-stack or off Linux), so that a hang
+/// names its spinning frame (runtime, Dec 15: a rare 99%-CPU hang of a test could not be
+/// reproduced afterwards).
+pub fn group_stacks(pgid: i32) -> String {
+    if !cfg!(target_os = "linux") {
+        return String::new();
+    }
+    let mut procs: Vec<(bool, i32)> = std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let pid: i32 = e.file_name().to_str()?.parse().ok()?;
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+            let (head, rest) = stat.rsplit_once(')')?;
+            let comm = head.split_once('(')?.1;
+            let pgrp: i32 = rest.split_whitespace().nth(2)?.parse().ok()?;
+            (pgrp == pgid).then_some((matches!(comm, "bash" | "sh" | "dash"), pid))
+        })
+        .collect();
+    procs.sort();
+    let mut out = String::new();
+    for (_, pid) in procs.into_iter().take(4) {
+        let Ok(mut child) = Command::new("eu-stack")
+            .args(["-p", &pid.to_string()])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        else {
+            return out;
+        };
+        let started = Instant::now();
+        while child.try_wait().ok().flatten().is_none()
+            && started.elapsed() < Duration::from_secs(20)
+        {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = child.kill();
+        let Ok(o) = child.wait_with_output() else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&o.stdout);
+        out.push_str(&text.lines().take(80).collect::<Vec<_>>().join("\n"));
+        out.push('\n');
+    }
+    out
 }

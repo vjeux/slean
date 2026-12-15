@@ -76,6 +76,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR59 — The slean under test is of the run's Lean version.** With `--lean-version V` for another version than the default, the oracle tests `target/slean-toolchain-<minor>` and fails, naming how to build it, when that toolchain is missing, never falling back to the default version's slean; and any run refuses a slean whose `--version` names another Lean minor version than the one it compares against.
 - **FR60 — Test toolchains cannot write the reference.** The reference files a test toolchain's `bin` hard-links (they share their inode with the installed toolchain every run uses) are made read-only, so a test or tool writing its toolchain's `bin/lean` fails, naming itself, instead of truncating the original for every run on the machine; slean's own binary is left as it is.
 - **FR61 — slean's time is bounded by the reference's.** A script test's slean run gets the test's own limit, but no more than 20 times the reference's time for it and no less than five minutes, so a hang costs minutes, not the test's full limit.
+- **FR62 — A timed-out program leaves its stacks.** Before the oracle kills a program at its timeout, it records the stacks of the program's processes (`eu-stack`, at most four processes): printed with the timeout and appended to the test's log, so a rare hang names its spinning frame.
 - **FR30 — Ports off for performance.** `cargo xtask perf-ports` MUST count, per crate, the ports.txt entries off only for performance (commented with a measured reason: `# compiled (hot accessor ...): `, `# pending (net loss while callers are compiled ...): `, or a pending reason quoting a measured cost such as `+19.6 G instructions`; a regression is not one) beside the pending entries not gated yet and the drafts, and `--on` MUST switch the performance ones on in place: the all-Rust finish-line build has no compiled caller left whose C-export calls they would slow. With `--on --all-held` it also switches every pending entry on, one entry per declaration (the all-Rust finish line links no originals, so a held entry's original is a stub anyway).
 
 ## Verification plan
@@ -139,6 +140,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR58 | `differing_olean_parts_are_compared_as_modules`; `module_olean_parts_compare_as_modules`; `kept_parts_open_as_a_module` | unit |
 | FR59 | `a_slean_of_another_version_is_refused` | unit |
 | FR60 | `hard_linked_reference_files_are_read_only` | unit |
+| FR62 | `a_timed_out_program_leaves_its_stacks` | unit |
 | FR61 | `slean_time_is_bounded_by_the_references` | unit |
 | FR30 | `all_held_switches_entries_of_marked_declarations`; `compiled_markers_are_classified`; `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
 | FR36 | `a_clean_link_still_reports_the_run_time_lookups`; `delegations_to_originals_are_found`; `modules_without_init_steps_are_found`; `registry_entries_come_from_the_attributes`; `shared_globals_skip_a_missing_original` (slean-leanobj); `startup_gap_reads_aliases_and_shared_globals`; `xtask link-check --startup-gap` | unit |
