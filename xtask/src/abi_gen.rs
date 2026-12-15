@@ -105,6 +105,21 @@ fn init_std_package(module: &str) -> Option<&'static str> {
         .find(|p| module == *p || module.strip_prefix(p).is_some_and(|r| r.starts_with('.')))
 }
 
+/// spec 016 FR62, spec 002 FR30: whether a default build links `module`'s compiled original
+/// beside its ports: Init's and Std's, and Lake's, compiled from its IR (the cold tail's
+/// `libLakeIR.a`). Code of the original calls a ported declaration of its own module by its C
+/// symbol, so every port of such a module keeps its export, private ones included: pruned, the
+/// original's caller runs the original's own copy and the port's behaviour is lost (Step 2B's
+/// keep list: `Module.importInfoFacetConfig`'s fetch lambda ran Lake's `fetchImportInfo`, not
+/// the port's in-place one).
+fn ir_original_linked(module: &str) -> bool {
+    init_std_package(module).is_some()
+        || module == "Lake"
+        || module
+            .strip_prefix("Lake")
+            .is_some_and(|r| r.starts_with('.'))
+}
+
 /// The release's compiled objects of Init and Std (spec 002 FR29): one directory per package
 /// holding each module's member of `lib/lean/lib<Package>.a` at its module path, and every symbol
 /// the release's compiled modules (Lean's, Lake's and LeanExport's too, which `xtask stdlib`'s
@@ -2186,7 +2201,7 @@ fn write_exports(
                         p.pending
                             || is_extern
                             || has_explicit_export
-                            || init_std_package(module).is_some()
+                            || ir_original_linked(module)
                             || sched_decls.contains(&p.lean),
                         c_sym.as_deref(),
                         &sched_syms,
@@ -7421,6 +7436,24 @@ mod tests {
             None
         );
         assert_eq!(super::module_of_entry("Nope._lam_0", module_of), None);
+    }
+
+    /// spec 016 FR62, spec 002 FR30: a module whose compiled original a default build links
+    /// (Init's, Std's, Lake's from its IR) keeps every port's export, private ones included, so
+    /// that the original's own callers reach the port; another package's module does not.
+    #[test]
+    fn modules_with_a_linked_original_keep_every_port_export() {
+        for m in [
+            "Init",
+            "Std.Data.HashMap.Basic",
+            "Lake",
+            "Lake.Build.Module",
+        ] {
+            assert!(super::ir_original_linked(m), "{m}");
+        }
+        for m in ["Lean.Meta.Basic", "Lakefile", "LakeX.Y", "Mathlib.Init"] {
+            assert!(!super::ir_original_linked(m), "{m}");
+        }
     }
 
     /// spec 002 FR29: Init's and Std's modules, whose originals stay linked, take the forwarding

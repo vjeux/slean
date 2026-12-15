@@ -362,7 +362,9 @@ package_inst_config_field! {
 /// closed term is `instInhabitedPackageConfig.default`'s value: the parent `LeanConfig`'s `{}` is
 /// `LeanConfig`'s `Inhabited` default, and the other fields' closed terms are equal.
 pub fn inst_empty_collection(_p: &Name, _n: &Name) -> lean_types::init::core::EmptyCollection<Obj> {
-    lean_types::init::core::EmptyCollection::from_obj(
-        crate::derived::lake_inst_inhabited_package_config_default_red_arg(),
-    )
+    lean_obj::import! {
+        /// `Lake.instInhabitedPackageConfig.default._redArg`, Lake's own.
+        fn inst_inhabited_default() -> Obj = "l_Lake_instInhabitedPackageConfig_default___redArg";
+    }
+    lean_types::init::core::EmptyCollection::from_obj(inst_inhabited_default())
 }

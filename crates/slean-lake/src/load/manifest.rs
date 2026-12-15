@@ -185,9 +185,12 @@ fn get_packages(ver: &Obj, obj: &Obj) -> Decoded<LArray<Obj>> {
     let mut entries = Vec::with_capacity(elems.len());
     for e in elems.iter() {
         let entry = if v6 {
-            let r = crate::derived::_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json(
-                Json::from_obj(e.clone()),
-            );
+            lean_obj::import! {
+                /// `instFromJsonPackageEntryV6.fromJson` (private), Lake's own.
+                fn package_entry_v6_from_json(j: Json) -> lean_types::init::prelude::Except<LString, Obj> =
+                    "l___private_Lake_Load_Manifest_0__Lake_instFromJsonPackageEntryV6_fromJson";
+            }
+            let r = package_entry_v6_from_json(Json::from_obj(e.clone()));
             match r.view() {
                 ExceptView::Ok { a0 } => a0.clone(),
                 ExceptView::Error { a0 } => return Err(format!("packages: {}", a0.as_str())),

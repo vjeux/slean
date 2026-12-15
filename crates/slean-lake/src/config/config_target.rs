@@ -996,9 +996,13 @@ exe_name_free_inst! {
     exe_inst_config_fields = exe_inst_config_fields_red_arg;
 }
 
-/// `Lake.LeanExeConfig.instConfigFields._redArg`: `LeanExeConfig._fields`.
+/// `Lake.LeanExeConfig.instConfigFields._redArg`: `LeanExeConfig._fields`, Lake's own constant.
 pub fn exe_inst_config_fields_red_arg() -> Obj {
-    crate::gen_constants::c_l_lake_leanexeconfig_fields()
+    lean_obj::global! {
+        /// `Lake.LeanExeConfig._fields`.
+        pub static LEAN_EXE_CONFIG_FIELDS: Obj = "l_Lake_LeanExeConfig___fields";
+    }
+    LEAN_EXE_CONFIG_FIELDS.get().clone()
 }
 
 /// `Lake.LeanExeConfig.instEmptyCollection name`: the configuration of default values, named
