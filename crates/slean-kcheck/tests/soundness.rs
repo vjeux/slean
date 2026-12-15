@@ -79,6 +79,33 @@ fn the_audits_proofs_of_false_are_rejected() {
     }
 }
 
+/// A partial definition whose `all` names an axiom: `all` is not the kernel's (Lean's replay
+/// adds each definition alone), so its other names are not of the definition's block.
+/// Mathlib's `compile_inductive` gives its partial definitions their inductive types' `all`
+/// (`PSum.rec._@.Mathlib.Util.CompileInductive…`), which made `leanchecker` replay all of
+/// a Mathlib closure on the reference.
+const ALL_NAMES_AN_AXIOM: &str = concat!(
+    "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"A\"}}\n",
+    "{\"in\":2,\"str\":{\"pre\":0,\"str\":\"f\"}}\n",
+    "{\"ie\":0,\"sort\":0}\n",
+    "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n",
+    "{\"const\":{\"name\":1,\"us\":[]},\"ie\":1}\n",
+    "{\"def\":{\"all\":[1],\"hints\":{\"regular\":1},\"levelParams\":[],\"name\":2,\"safety\":\"partial\",\"type\":0,\"value\":1}}\n",
+);
+
+/// spec 014 FR20: an unsafe or partial definition's block is the definitions of its `all` of
+/// its safety, universe parameters and `all`; a name of `all` that is not one is no member,
+/// and the definition is checked alone, as Lean's replay checks it.
+#[test]
+fn a_name_of_all_that_is_no_definition_is_not_of_the_block() {
+    for nbe in [true, false] {
+        for threads in [1, 4] {
+            let r = verdict(ALL_NAMES_AN_AXIOM, nbe, threads);
+            assert!(r.is_ok(), "nbe = {nbe}, -j {threads}: {r:?}");
+        }
+    }
+}
+
 /// spec 014 FR20 (C2b): a literal names its type for a worker that jumps back across
 /// declarations: a term holding a `Nat` literal names `Nat` (one past its order), so a
 /// declaration before `Nat` does not reuse what was learnt about it after.
