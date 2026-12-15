@@ -55,6 +55,9 @@ pub struct IndType {
     pub ty: ExprId,
     /// Constructors.
     pub ctors: Vec<IndCtor>,
+    /// Lean 4.38's flags (spec 014 FR27), which a Lean 4.38 export declares: the type is then
+    /// checked as Lean 4.38 checks it. None from Lean v4.36.
+    pub flags: Option<IndFlags>,
 }
 
 /// Lean's `inductive_decl`.
@@ -609,6 +612,14 @@ struct AddInductive<'d, 'n> {
     k_target: bool,
     rec_infos: Vec<RecInfo>,
     out: Vec<ConstantInfo>,
+    /// Lean 4.38's flags of the block's types (spec 014 FR27), when its export declares them:
+    /// the block is then checked as Lean 4.38 checks it.
+    flags: Option<Vec<IndFlags>>,
+    /// Lean 4.38's `m_is_impredicative`, `m_has_large_elim`, `m_has_projs` and `m_has_eta`.
+    is_impredicative: bool,
+    has_large_elim: bool,
+    has_projs: Vec<bool>,
+    has_eta: Vec<bool>,
 }
 
 impl<'d, 'n> AddInductive<'d, 'n> {
@@ -618,10 +629,13 @@ impl<'d, 'n> AddInductive<'d, 'n> {
         orig: &'d IndDecl,
         nbe: Option<&'n mut dyn BlockChecker>,
     ) -> Self {
+        let flags: Option<Vec<IndFlags>> = d.types.iter().map(|t| t.flags).collect();
         AddInductive {
             d,
             orig,
-            nbe,
+            // Lean 4.38 checks the constructors with the block's types as axioms: the reference
+            // port checks a block with flags whole.
+            nbe: nbe.filter(|_| flags.is_none()),
             nparams: d.nparams as usize,
             nnested,
             levels: Vec::new(),
@@ -637,10 +651,27 @@ impl<'d, 'n> AddInductive<'d, 'n> {
             k_target: false,
             rec_infos: Vec::new(),
             out: Vec::new(),
+            flags,
+            is_impredicative: false,
+            has_large_elim: false,
+            has_projs: Vec::new(),
+            has_eta: Vec::new(),
         }
     }
 
     fn run(mut self, tc: &mut Checker<'_>) -> R<Vec<ConstantInfo>> {
+        if let Some(flags) = &self.flags {
+            tc.block_flags = self
+                .d
+                .types
+                .iter()
+                .map(|t| t.name)
+                .zip(flags.iter().copied())
+                .collect();
+            let r = self.run_renovated(tc);
+            tc.block_flags.clear();
+            return r;
+        }
         tc.check_duplicated_univ_params(&self.d.lparams)?;
         self.check_inductive_types(tc)?;
         self.declare_inductive_types(tc)?;
@@ -652,6 +683,134 @@ impl<'d, 'n> AddInductive<'d, 'n> {
         self.declare_recursors(tc)?;
         self.check_recursors(tc)?;
         Ok(self.out)
+    }
+
+    /// Lean 4.38's `add_inductive_fn::operator()` (src/kernel/inductive.cpp, Lean 4.38.0), for a
+    /// block whose types declare its flags (spec 014 FR27): the flags are checked against the
+    /// declaration, the constructors with the block's types as axioms, large elimination and
+    /// computation rules only for a type declaring large elimination.
+    fn run_renovated(&mut self, tc: &mut Checker<'_>) -> R<Vec<ConstantInfo>> {
+        tc.check_duplicated_univ_params(&self.d.lparams)?;
+        self.check_inductive_types(tc)?;
+        self.init_projs_eta(tc)?;
+        self.init_k_target_renovated(tc)?;
+        self.check_large_elim()?;
+        self.init_elim_level(tc)?;
+        // `check_constructors` in an environment where the block's types are axioms (Lean's
+        // issue #16649): nothing may use that they are inductive.
+        for it in &self.d.types {
+            tc.check_name(it.name)?;
+            tc.add_to_overlay(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: it.name,
+                    level_params: self.d.lparams.clone(),
+                    ty: it.ty,
+                },
+                is_unsafe: self.d.is_unsafe,
+            }))?;
+        }
+        let r = self.check_constructors(tc);
+        for it in &self.d.types {
+            tc.overlay.remove(&it.name);
+        }
+        tc.clear_caches();
+        r?;
+        self.declare_inductive_types(tc)?;
+        self.declare_constructors(tc)?;
+        self.mk_rec_infos(tc)?;
+        self.declare_recursors(tc)?;
+        self.check_recursors(tc)?;
+        Ok(std::mem::take(&mut self.out))
+    }
+
+    /// Lean 4.38's `init_projs_eta`.
+    fn init_projs_eta(&mut self, tc: &Checker<'_>) -> R<()> {
+        let flags = self.flags.clone().expect("a block with flags");
+        let rec = self.is_rec(tc);
+        for (idx, it) in self.d.types.iter().enumerate() {
+            let f = flags[idx];
+            if !f.has_projections {
+                if f.has_eta {
+                    return reject("Type cannot have eta with no projections");
+                }
+                self.has_projs.push(false);
+                self.has_eta.push(false);
+                continue;
+            }
+            if it.ctors.len() != 1 {
+                return reject(
+                    "Type cannot have projections: it doesn't have exactly one constructor",
+                );
+            }
+            if self.nindices[idx] != 0 {
+                return reject("Types cannot have projections: it has indices");
+            }
+            if self.is_impredicative {
+                return reject("Impredicative types cannot have projections");
+            }
+            self.has_projs.push(true);
+            if f.has_eta {
+                if rec {
+                    return reject("Recursive types cannot be eta-expandable");
+                }
+                self.has_eta.push(true);
+            } else {
+                self.has_eta.push(false);
+            }
+        }
+        Ok(())
+    }
+
+    /// Lean 4.38's `init_K_target`: the declared `isK` holds only for a type K allows.
+    fn init_k_target_renovated(&mut self, tc: &mut Checker<'_>) -> R<()> {
+        let flags = self.flags.clone().expect("a block with flags");
+        self.k_target = flags[0].is_k;
+        if !self.k_target {
+            if flags[1..].iter().any(|f| f.is_k) {
+                return reject("Type is incorrectly marked as K-like");
+            }
+            return Ok(());
+        }
+        if !(self.d.types.len() == 1
+            && tc.st.normalizes_to_zero(self.result_level)
+            && self.d.types[0].ctors.len() == 1)
+        {
+            return reject("Type is incorrectly marked as K-like");
+        }
+        let mut it = self.d.types[0].ctors[0].ty;
+        let mut i = 0;
+        while let Some((_, b)) = Self::pi_parts(tc, it) {
+            if i < self.nparams {
+                it = b;
+            } else {
+                return reject("Type is incorrectly marked as K-like");
+            }
+            i += 1;
+        }
+        Ok(())
+    }
+
+    /// Lean 4.38's `check_large_elim`: a type declaring large elimination never lives in `Prop`,
+    /// or is a single, predicative inductive predicate with no constructor, or one with eta or K.
+    fn check_large_elim(&self) -> R<()> {
+        if !self.has_large_elim {
+            return Ok(());
+        }
+        let wrong = || reject("Type is incorrectly marked as having large elimination");
+        if self.is_impredicative {
+            return wrong();
+        }
+        if self.is_not_zero {
+            return Ok(());
+        }
+        if self.d.types.len() > 1 {
+            return wrong();
+        }
+        let n = self.d.types[0].ctors.len();
+        if n == 0 || (n == 1 && (self.has_eta[0] || self.k_target)) {
+            return Ok(());
+        }
+        wrong()
     }
 
     fn mk_local_decl(&self, tc: &mut Checker<'_>, n: NameId, t: ExprId, bi: BinderInfo) -> ExprId {
@@ -732,8 +891,33 @@ impl<'d, 'n> AddInductive<'d, 'n> {
             if first {
                 self.result_level = l;
                 self.is_not_zero = tc.st.is_not_zero(l);
-            } else if !tc.st.level_equiv(l, self.result_level) {
-                return reject("mutually inductive types must live in the same universe");
+                // Lean 4.38 (spec 014 FR27): the block declares its impredicativity and large
+                // elimination on its first type.
+                if let Some(f) = it.flags {
+                    self.has_large_elim = f.has_large_elim;
+                    self.is_impredicative = f.is_impredicative;
+                    if self.is_impredicative && !tc.st.normalizes_to_zero(l) {
+                        return reject(
+                            "inductive datatype marked as impredicative must always live in Prop",
+                        );
+                    }
+                }
+            } else {
+                if !tc.st.level_equiv(l, self.result_level) {
+                    return reject("mutually inductive types must live in the same universe");
+                }
+                if let Some(f) = it.flags {
+                    if f.is_impredicative != self.is_impredicative {
+                        return reject(
+                            "mutually defined inductive types must all have the same impredicativity tag",
+                        );
+                    }
+                    if f.has_large_elim != self.has_large_elim {
+                        return reject(
+                            "mutually defined inductive types must all have the same large elimination tag",
+                        );
+                    }
+                }
             }
             let c = tc.st.mk_const(it.name, self.levels_id);
             self.ind_consts.push(c);
@@ -916,9 +1100,14 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                         let ExprView::Sort(sl) = tc.st.expr_view(s) else {
                             unreachable!()
                         };
-                        if !(tc.st.level_geq(self.result_level, sl)
-                            || tc.st.normalizes_to_zero(self.result_level))
-                        {
+                        // Lean 4.38 (spec 014 FR27): a field may be larger than the type only in an
+                        // impredicative type, which declares it; Lean v4.36: in one in `Prop`.
+                        let impredicative = if self.flags.is_some() {
+                            self.is_impredicative
+                        } else {
+                            tc.st.normalizes_to_zero(self.result_level)
+                        };
+                        if !(tc.st.level_geq(self.result_level, sl) || impredicative) {
                             return reject(format!(
                                 "universe level of type_of(arg #{}) of '{}' is too big for the corresponding inductive datatype",
                                 i + 1,
@@ -1009,7 +1198,13 @@ impl<'d, 'n> AddInductive<'d, 'n> {
     }
 
     fn init_elim_level(&mut self, tc: &mut Checker<'_>) -> R<()> {
-        if self.elim_only_at_universe_zero(tc)? {
+        // Lean 4.38 (spec 014 FR27): as the block declares it (`check_large_elim` checked it).
+        let small = if self.flags.is_some() {
+            !self.has_large_elim
+        } else {
+            self.elim_only_at_universe_zero(tc)?
+        };
+        if small {
             self.elim_level = LevelId::ZERO;
         } else {
             let base = tc.names.u_;
@@ -1204,6 +1399,10 @@ impl<'d, 'n> AddInductive<'d, 'n> {
     ) -> R<Vec<RecursorRule>> {
         let lvls = self.rec_levels(tc);
         let mut rules = Vec::new();
+        // Lean 4.38 (spec 014 FR27): a type without large elimination has no computation rules.
+        if self.flags.is_some() && !self.has_large_elim {
+            return Ok(rules);
+        }
         for c in &self.d.types[d_idx].ctors {
             let (b_u, u, _) = self.ctor_fields(tc, c.ty, true)?;
             let mut v = Vec::new();
@@ -1667,6 +1866,18 @@ impl ElimState<'_> {
                 name: aux_j_name,
                 ty: aux_j_type,
                 ctors: aux_ctors,
+                // Lean 4.38 (`elim_nested_inductive_fn`): the block's impredicativity and large
+                // elimination, the nested type's K and projections, no eta.
+                flags: self.d.types[0]
+                    .flags
+                    .zip(tc.flags_of(j_name))
+                    .map(|(b, j)| IndFlags {
+                        is_impredicative: b.is_impredicative,
+                        is_k: j.is_k,
+                        has_projections: j.has_projections,
+                        has_eta: false,
+                        has_large_elim: b.has_large_elim,
+                    }),
             });
         }
         match result {

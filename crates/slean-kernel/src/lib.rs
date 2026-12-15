@@ -202,6 +202,9 @@ pub struct CheckOptions {
     pub keep_going: bool,
     /// Where the values of theorems left out of the store (`ExprId::NONE`) come from.
     pub theorem_values: Option<TheoremSource>,
+    /// Lean 4.38's flags of the export's inductive types (spec 014 FR27): with them, the
+    /// declarations are checked as Lean 4.38 checks them.
+    pub renovation: Option<std::sync::Arc<env::Renovation>>,
 }
 
 /// Theorem values kept outside the store the declarations' terms are in (a slean-db database
@@ -232,6 +235,7 @@ impl Default for CheckOptions {
             progress: None,
             keep_going: false,
             theorem_values: None,
+            renovation: None,
         }
     }
 }
@@ -272,7 +276,7 @@ pub fn check_export(
 pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    let env = match build_env(store, decls) {
+    let mut env = match build_env(store, decls) {
         Ok(env) => env,
         Err(e) => {
             return CheckReport {
@@ -282,6 +286,7 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
             };
         }
     };
+    env.set_renovation(opts.renovation.clone());
     let todo: Vec<usize> = match &opts.only {
         Some(v) => {
             let mut v = v.clone();

@@ -105,6 +105,24 @@ pub struct QuotVal {
     pub kind: QuotKind,
 }
 
+/// Lean 4.38's flags of an inductive type (`InductiveType` and `InductiveVal`'s
+/// `isImpredicative`, `isK`, `hasProjections`, `hasEta` and `hasLargeElim`): declared, and checked
+/// and obeyed by its kernel. Lean v4.36's declarations have none (spec 014 FR27).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct IndFlags {
+    /// The type lives in `Prop` at every universe instantiation, and its constructors' fields
+    /// may live in any universe.
+    pub is_impredicative: bool,
+    /// Its recursor reduces K-like.
+    pub is_k: bool,
+    /// Projections of it are allowed.
+    pub has_projections: bool,
+    /// Structure eta holds for it.
+    pub has_eta: bool,
+    /// Its recursor eliminates into any universe.
+    pub has_large_elim: bool,
+}
+
 /// `Lean.InductiveVal`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct InductiveVal {

@@ -1544,6 +1544,8 @@ fn decode_own<B: TermsMut>(
                     name: dec.name(ind_type_name(t)),
                     ty: dec.expr(ind_type_type(t)),
                     ctors,
+                    // Lean v4.36's declarations have no flags (spec 014 FR27).
+                    flags: None,
                 });
             }
             ind = Some(slean_kernel::inductive::IndDecl {

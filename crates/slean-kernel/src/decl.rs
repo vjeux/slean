@@ -418,6 +418,7 @@ impl Checker<'_> {
                 name: t.cval.name,
                 ty: t.cval.ty,
                 ctors: ics,
+                flags: self.env.ind_flags(t.cval.name),
             });
         }
         if used.iter().any(|u| !u) {
@@ -486,7 +487,8 @@ impl Checker<'_> {
                     && a.num_nested == b.num_nested
                     && a.is_rec == b.is_rec
                     && a.is_unsafe == b.is_unsafe
-                    && a.is_reflexive == b.is_reflexive
+                    // lean4export 3.1's records (Lean 4.38) have no `isReflexive` (spec 014 FR27).
+                    && (a.is_reflexive == b.is_reflexive || !self.env.reflexive_written(a.cval.name))
             }
             (ConstantInfo::Ctor(a), ConstantInfo::Ctor(b)) => {
                 self.same_cval(&a.cval, &b.cval)

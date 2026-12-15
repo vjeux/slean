@@ -338,6 +338,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// come from the worker's loader, [`Worker::with_loader`]).
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
         crate::decline_if_too_deep(&self.tc.st, &decls[k])?;
+        // An export with Lean 4.38's flags (spec 014 FR27): the reference port checks it as
+        // Lean 4.38 does.
+        if self.tc.env.renovated() {
+            self.tc.limit = k as u32;
+            return crate::check_decl(&mut self.tc, decls, k);
+        }
         if let ExportDecl::Inductive { types, ctors, recs } = &decls[k] {
             // The reference port checks the block; the evaluation-based checker type-checks
             // the block's own terms for it, with its session's caches.
@@ -548,7 +554,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 /// constant declared at or after it (after it, for an inductive block, whose
 /// constructors name its types).
 pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
-    let env = match crate::build_env(store, decls) {
+    let mut env = match crate::build_env(store, decls) {
         Ok(env) => env,
         Err(e) => {
             return CheckReport {
@@ -558,6 +564,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
             };
         }
     };
+    env.set_renovation(opts.renovation.clone());
     check_nbe_with_env(store, &env, decls, opts)
 }
 

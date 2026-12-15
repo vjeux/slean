@@ -73,6 +73,7 @@ fn check(wrong: Option<&str>, source: bool) -> (slean_kernel::CheckReport, usize
     let opts = CheckOptions {
         threads: 2,
         theorem_values: source.then(|| TheoremSource(values.clone())),
+        renovation: None,
         ..CheckOptions::default()
     };
     let report = check_export_nbe(&ex.store, &decls, &opts);
