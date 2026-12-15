@@ -12,8 +12,15 @@
 #![forbid(unsafe_code)]
 
 /// The plain `slean` build's allocator (transparent huge pages on large blocks).
+#[cfg(any(not(target_os = "macos"), feature = "system-alloc"))]
 #[global_allocator]
 static GLOBAL: slean_kernel::alloc::HugePageAlloc = slean_kernel::alloc::HugePageAlloc;
+
+/// On macOS, slean-rt's heap (a pure-Rust small-object allocator after mimalloc) instead of the
+/// system allocator, which has no huge pages to ask for (feature `system-alloc`: the system's).
+#[cfg(all(target_os = "macos", not(feature = "system-alloc")))]
+#[global_allocator]
+static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
 
 fn main() {
     slean_kcheck::main()

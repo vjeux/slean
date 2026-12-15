@@ -24,5 +24,14 @@ rustc-hash = { workspace = true }
 serde_json = { workspace = true }
 num-bigint = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The macOS build's global allocator (`main.rs`).
+slean-rt-core = { path = "../slean-rt-core" }
+
+[features]
+# macOS: the system allocator (through `HugePageAlloc`, as on Linux) instead of slean-rt's heap,
+# for comparing the two.
+system-alloc = []
+
 [dev-dependencies]
 zstd = { workspace = true }
