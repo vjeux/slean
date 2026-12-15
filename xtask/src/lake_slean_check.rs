@@ -1046,7 +1046,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     // 24. `lake exe` natively (spec 031 FR27): the executable built as Lake's own build builds it
     // (its monitor on standard error, no success summary), then run with the arguments after it
     // verbatim, under Lake's augmented environment, its exit code Lake's; the same cold, as a
-    // no-op, and for a lakefile.lean workspace from its recorded description.
+    // no-op, and for a lakefile.lean workspace from its recorded description, whose `lake env`
+    // runs natively too (FR10).
     let exe_ws = |name: &str, lean: bool| -> Result<PathBuf, String> {
         let d = scratch.join(name);
         let config = if lean {
@@ -1129,6 +1130,24 @@ pub fn run(args: &Args) -> Result<(), String> {
         ex_wrong.push(format!(
             "lakefile.lean, recorded description: exit {}: {rec_path}{}{}",
             rec.code, rec.out, rec.err
+        ));
+    }
+    // spec 031 FR10: `lake env` of the same recorded workspace natively, as Lake's own prints it.
+    let _ = std::fs::remove_file(&ex_log);
+    let env_native = run_in(
+        &lean_ws,
+        &lake,
+        &["env", "printenv", "LEAN_PATH"],
+        &ex_native,
+    )?;
+    let env_path = std::fs::read_to_string(&ex_log).unwrap_or_default();
+    let env_own = run_in(&lean_ws, &lake, &["env", "printenv", "LEAN_PATH"], &ex_own)?;
+    if (env_native.code, &env_native.out) != (env_own.code, &env_own.out)
+        || !env_path.lines().any(|l| l.starts_with("native: lake env"))
+    {
+        ex_wrong.push(format!(
+            "lakefile.lean, recorded description, lake env: {env_path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+            env_native.code, env_native.out, env_native.err, env_own.code, env_own.out, env_own.err
         ));
     }
     step(

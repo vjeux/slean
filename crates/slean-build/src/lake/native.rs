@@ -996,17 +996,22 @@ fn path_str(p: &std::path::Path) -> String {
 /// `lake env` (`Lake.CLI.Main`'s `lake.env`, `Lake.Env.vars` without a configuration and
 /// `Workspace.augmentedEnvVars` with one): the variables printed as `VAR=value`, or the command
 /// run with them (an unset value removes the variable). Covered: slean's `lake` collocated with
-/// its `lean` (Lake's joint home), in a directory without a configuration or a `lakefile.toml`
-/// workspace with a manifest whose packages all use `lakefile.toml`.
+/// its `lean` (Lake's joint home), in a directory without a configuration, a `lakefile.toml`
+/// workspace with a manifest whose packages all use `lakefile.toml`, or a workspace that needs
+/// Lake's loader whose plain load is recorded (spec 031 FR26: the description a build recorded,
+/// as `lake exe` reads it).
 fn lake_env(inv: &Invocation) -> Option<i32> {
     let exe = std::env::current_exe().ok()?;
     let bin = exe.parent()?;
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    let ws = if dir.join("lakefile.toml").exists() || dir.join("lakefile.lean").exists() {
-        if dir.join("lakefile.lean").exists()
-            || !dir.join("lake-manifest.json").is_file()
-            || !all_packages_toml(&dir)
-        {
+    let ws = if needs_lake_loader(&dir) {
+        let sysroot = lake_sysroot()?;
+        let key = super::describe_cache::key(&dir, &sysroot)?;
+        let text = super::describe_cache::lookup(&key)?;
+        let d = super::offer::parse_description(&text).ok()?;
+        Some(described_workspace(&d).ok()?.0)
+    } else if dir.join("lakefile.toml").exists() {
+        if !dir.join("lake-manifest.json").is_file() || !all_packages_toml(&dir) {
             return None;
         }
         Some(Workspace::load(&dir, &bin.join("lake")).ok()?)
