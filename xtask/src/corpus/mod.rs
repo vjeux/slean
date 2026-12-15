@@ -843,9 +843,15 @@ fn run_package(
             if let Some(cached) = std::fs::read_to_string(&ref_cache)
                 .ok()
                 .and_then(|t| serde_json::from_str::<SideRun>(&t).ok())
-                // FR19: a cached result without instruction counts does not serve a run that
-                // counts them.
-                .filter(|c| !a.instructions || c.usage.instructions.is_some())
+                // FR19, FR2: whether the cached result serves this run.
+                .filter(|c| {
+                    prepare::reference_reusable(
+                        c,
+                        a.out_of_the_box,
+                        a.instructions,
+                        prepare::resolved_work(cache, &pkg.key()).as_deref(),
+                    )
+                })
             {
                 res.reference.push(cached);
                 res.reference_cached = true;

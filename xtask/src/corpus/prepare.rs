@@ -40,6 +40,26 @@ pub fn remove(p: &Path) -> Result<(), String> {
     slean_oracle::fetch::remove_tree(p)
 }
 
+/// A package's work directory, resolved through symbolic links (FR2): where its builds' outputs
+/// say their sources are.
+pub fn resolved_work(cache: &Path, key: &str) -> Option<String> {
+    let c = cache.canonicalize().ok()?;
+    Some(c.join("work").join(key).to_string_lossy().to_string())
+}
+
+/// Whether a cached reference result serves this run: one without instruction counts does not
+/// serve a run that counts them (FR19), and a byte comparison takes one only from a build at the
+/// same resolved work path (FR2; out of the box, Lean's results are compared with paths masked).
+pub fn reference_reusable(
+    cached: &SideRun,
+    out_of_the_box: bool,
+    instructions: bool,
+    resolved: Option<&str>,
+) -> bool {
+    (!instructions || cached.usage.instructions.is_some())
+        && (out_of_the_box || (resolved.is_some() && cached.work_resolved.as_deref() == resolved))
+}
+
 /// FR21: reads every regular file under `dir` once and returns the bytes read, so that a fresh
 /// copy's files (new inodes, whose page cache starts cold even when their blocks are shared with
 /// the original) are in the page cache before a timed build: each side's toolchain copy is warmed
@@ -476,6 +496,11 @@ pub struct SideRun {
     /// Where the build's tree was kept, if it was.
     #[serde(default)]
     pub tree: Option<PathBuf>,
+    /// Where the build ran, resolved (FR2): outputs that record their source's absolute path
+    /// match only a build at the same resolved path, so a byte comparison reuses a cached
+    /// reference result only from there.
+    #[serde(default)]
+    pub work_resolved: Option<String>,
     /// Where its stdout and stderr are.
     pub stdout: PathBuf,
     pub stderr: PathBuf,
@@ -658,6 +683,7 @@ pub fn build_side(
         lake_path,
         noop,
         tree: Some(tree),
+        work_resolved: resolved_work(b.cache, &key),
         stdout,
         stderr,
         started_unix,
@@ -914,5 +940,51 @@ mod replacement_tests {
             "error: <work>/A.lean: no such file"
         );
         std::fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod reuse_tests {
+    use super::*;
+
+    /// spec 041 FR2, FR19: a byte comparison reuses a cached reference result only from a build
+    /// at the same resolved work path (its outputs may record their sources' absolute paths);
+    /// out of the box any serves, and a run that counts instructions needs counted ones.
+    #[test]
+    fn cached_references_serve_byte_comparisons_only_from_the_same_path() {
+        let cached = |resolved: Option<&str>, instructions: Option<u64>| SideRun {
+            exit: Exit::Code(0),
+            usage: Usage {
+                wall_s: 0.0,
+                user_s: 0.0,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions,
+                cycles: None,
+                load1: None,
+            },
+            log: NormalizedLog::default(),
+            outputs: BTreeMap::new(),
+            lake_path: vec![],
+            noop: None,
+            tree: None,
+            work_resolved: resolved.map(str::to_string),
+            stdout: PathBuf::new(),
+            stderr: PathBuf::new(),
+            started_unix: 0,
+        };
+        let here = Some("/x/c/work/p");
+        assert!(reference_reusable(&cached(here, None), false, false, here));
+        assert!(!reference_reusable(
+            &cached(Some("/y/c/work/p"), None),
+            false,
+            false,
+            here
+        ));
+        assert!(!reference_reusable(&cached(None, None), false, false, here));
+        assert!(reference_reusable(&cached(None, None), true, false, here));
+        assert!(!reference_reusable(&cached(here, None), true, true, here));
+        assert!(reference_reusable(&cached(here, Some(1)), true, true, here));
     }
 }
