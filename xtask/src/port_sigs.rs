@@ -507,6 +507,64 @@ pub(crate) fn runtime_lean_h_exports() -> &'static BTreeSet<String> {
     })
 }
 
+/// spec 016 FR46, spec 002 FR30: the C symbols slean's runtime crates define: slean-rt-core's
+/// `lean.h` exports ([`runtime_lean_h_exports`]), its `extern "C"` functions and `export_name`s, and
+/// slean-rt-std's `native fn` exports. A generated constant may call any of them.
+pub(crate) fn runtime_c_symbols() -> BTreeSet<String> {
+    let root = crate::util::repo_root();
+    let mut out: BTreeSet<String> = runtime_lean_h_exports().clone();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(root.join("crates/slean-rt-core/src"))
+        .map(|d| d.filter_map(|e| e.ok().map(|e| e.path())).collect())
+        .unwrap_or_default();
+    files.retain(|p| p.extension().is_some_and(|e| e == "rs"));
+    files.sort();
+    for f in &files {
+        out.extend(runtime_defined_symbols(
+            &std::fs::read_to_string(f).unwrap_or_default(),
+        ));
+    }
+    let std_exports = root.join("crates/slean-rt-std/src/exports.rs");
+    for line in std::fs::read_to_string(std_exports)
+        .unwrap_or_default()
+        .lines()
+    {
+        if let Some(rest) = line.trim_start().strip_prefix("native fn ")
+            && let Some(name) = rest.split('(').next()
+            && name.starts_with("lean_")
+        {
+            out.insert(name.trim().to_string());
+        }
+    }
+    out
+}
+
+/// The `lean_` symbols a runtime source file defines: `extern "C"` (or `"C-unwind"`) functions and
+/// `export_name = "lean_..."` attributes (an `extern` block's imports are not definitions).
+fn runtime_defined_symbols(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for line in text.lines() {
+        let line = line.trim_start();
+        if let Some(i) = line.find("export_name = \"lean_") {
+            let rest = &line[i + "export_name = \"".len()..];
+            if let Some(end) = rest.find('"') {
+                out.insert(rest[..end].to_string());
+            }
+        }
+        for abi in ["extern \"C\" fn ", "extern \"C-unwind\" fn "] {
+            if let Some(i) = line.find(abi) {
+                let rest = &line[i + abi.len()..];
+                let end = rest
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(rest.len());
+                if rest[..end].starts_with("lean_") && rest[end..].starts_with('(') {
+                    out.insert(rest[..end].to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The `fn lean_<name>(` items of `lean_h_exports.rs`'s text (its definitions and its
 /// `twin_exports!` list).
 fn lean_h_export_names(text: &str) -> BTreeSet<String> {
@@ -1087,6 +1145,19 @@ pub(crate) fn defined_symbols(lib: &Path) -> BTreeSet<String> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 016 FR46: the runtime's `extern "C"` functions and `export_name`s count, its imports
+    /// do not.
+    #[test]
+    fn the_runtime_s_defined_symbols_are_read() {
+        let text = "#[unsafe(no_mangle)]\n\
+                    pub extern \"C-unwind\" fn lean_version_get_major(u: lean_obj_arg) -> lean_obj_res {\n\
+                    #[unsafe(export_name = \"lean_nat_to_int\")]\n\
+                    unsafe extern \"C\" {\n    fn lean_imported(x: u8) -> u8;\n}\n";
+        let names = super::runtime_defined_symbols(text);
+        assert!(names.contains("lean_version_get_major") && names.contains("lean_nat_to_int"));
+        assert!(!names.contains("lean_imported"));
+    }
+
     /// spec 016 FR35: the runtime's exported lean.h functions are read from both forms
     /// `lean_h_exports.rs` writes them in.
     #[test]

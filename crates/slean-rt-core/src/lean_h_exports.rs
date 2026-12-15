@@ -778,6 +778,7 @@ twin_exports! {
     fn lean_nat_lor(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res;
     fn lean_nat_lxor(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res;
     fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res;
+    fn lean_nat_sub(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res;
     fn lean_nat_to_int(a: lean_obj_arg) -> lean_obj_res;
     fn lean_obj_tag_nat(o: b_lean_obj_arg) -> lean_obj_res;
     fn lean_sarray_mark_linear(a: lean_obj_arg) -> lean_obj_res;

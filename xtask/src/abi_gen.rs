@@ -1532,6 +1532,8 @@ fn write_exports(
     };
     let obj = flag("--obj").unwrap_or_else(|| PathBuf::from("target/slean/obj"));
     let lean_build = flag("--lean-build").unwrap_or_else(|| sysroot.to_path_buf());
+    // spec 016 FR46: a generated constant may call the runtime's own C symbols.
+    lean_abi_gen::calls::constants::set_runtime_symbols(crate::port_sigs::runtime_c_symbols());
     let only: Vec<std::ffi::OsString> = args
         .windows(2)
         .filter(|w| w[0] == "--crate")

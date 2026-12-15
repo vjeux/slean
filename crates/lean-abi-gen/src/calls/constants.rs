@@ -644,6 +644,23 @@ struct Tr<'a> {
     fr53: bool,
 }
 
+/// spec 016 FR46, spec 002 FR30: the C symbols slean's runtime defines (its `lean.h` exports and
+/// its runtime functions: `lean_nat_to_int`, `lean_version_get_major`, ...), which every slean
+/// binary links whatever else it links, so a generated constant may call one as an extern callee.
+/// Set once by the generator's driver (`set_runtime_symbols`); empty until then.
+static RUNTIME_SYMBOLS: std::sync::OnceLock<std::collections::BTreeSet<String>> =
+    std::sync::OnceLock::new();
+
+/// Records the runtime's C symbols (see [`RUNTIME_SYMBOLS`]); a second call keeps the first set.
+pub fn set_runtime_symbols(symbols: std::collections::BTreeSet<String>) {
+    let _ = RUNTIME_SYMBOLS.set(symbols);
+}
+
+fn runtime_symbols() -> &'static std::collections::BTreeSet<String> {
+    static EMPTY: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    RUNTIME_SYMBOLS.get().unwrap_or(&EMPTY)
+}
+
 /// spec 016 FR53: the function a body belongs to. Its parameters are rebound as owned locals, and
 /// its tail calls of itself (`let r := f args; ret r`) become a `loop` (Lean's C does the same
 /// with a `goto`; a recursion would grow the stack).
@@ -1208,6 +1225,7 @@ impl Tr<'_> {
                         // module's compiled object links against.
                         if !csym.starts_with("lean_internal_")
                             && !self.linkable.is_some_and(|l| l.contains(csym))
+                            && !runtime_symbols().contains(csym)
                         {
                             return Err(format!("{f}: an extern callee ({csym})"));
                         }
