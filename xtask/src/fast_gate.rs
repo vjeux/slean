@@ -257,6 +257,20 @@ pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[];
 
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).
+/// spec 004 FR2: the touched crates' unit tests, one `cargo test --lib` per crate, in the default
+/// test profile (the one agents' own `cargo test -p` runs keep built: a gate-profile test build
+/// shares nothing with the toolchain's, 315 s cold). One invocation per crate, because cargo
+/// unifies the features of the crates one invocation names (IR, Dec 15: slean-driver with
+/// slean-ir turned on slean-ir's capi feature, whose lib tests then failed to link
+/// `lean_decl_get_sorry_dep`); the crates whose lib tests don't link on main are left out.
+pub fn lib_test_runs(crates: &[&String]) -> Vec<Vec<String>> {
+    crates
+        .iter()
+        .filter(|c| !UNIT_TESTS_UNLINKED.iter().any(|(n, _)| *n == c.as_str()))
+        .map(|c| vec!["test".into(), "--lib".into(), "-p".into(), c.to_string()])
+        .collect()
+}
+
 pub fn crate_tests(crates: &[String]) -> Result<(), String> {
     let root = crate::util::repo_root();
     let (tool, rest): (Vec<&String>, Vec<&String>) = crates.iter().partition(|c| *c == "xtask");
@@ -270,22 +284,12 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
             "xtask".into(),
         ]);
     }
-    if !rest.is_empty() {
-        // The default test profile: the one agents' own `cargo test -p` runs (AGENTS.md) keep
-        // built (a gate-profile test build shares nothing with the toolchain's: 315 s cold).
-        let mut a: Vec<String> = vec!["test".into(), "--lib".into()];
-        for c in &rest {
-            if let Some((_, why)) = UNIT_TESTS_UNLINKED.iter().find(|(n, _)| n == c) {
-                println!("gate unit tests: {c} skipped: its lib tests don't link on main ({why})");
-                continue;
-            }
-            a.push("-p".into());
-            a.push(c.to_string());
-        }
-        if a.len() > 2 {
-            runs.push(a);
+    for c in &rest {
+        if let Some((_, why)) = UNIT_TESTS_UNLINKED.iter().find(|(n, _)| n == c) {
+            println!("gate unit tests: {c} skipped: its lib tests don't link on main ({why})");
         }
     }
+    runs.extend(lib_test_runs(&rest));
     runs.extend(soundness_runs(crates));
     for a in runs {
         let t = std::time::Instant::now();
@@ -471,6 +475,24 @@ mod tests {
             ]
         );
         assert!(soundness_runs(&v(&["slean-grind"])).is_empty());
+    }
+
+    /// spec 004 FR2: the touched crates' unit tests run one crate per cargo invocation, so no
+    /// crate's features change another's build (positive control: one crate is one run).
+    #[test]
+    fn each_crates_unit_tests_run_alone() {
+        let (a, b) = ("slean-driver".to_string(), "slean-ir".to_string());
+        assert_eq!(
+            lib_test_runs(&[&a, &b]),
+            [
+                v(&["test", "--lib", "-p", "slean-driver"]),
+                v(&["test", "--lib", "-p", "slean-ir"])
+            ]
+        );
+        assert_eq!(
+            lib_test_runs(&[&a]),
+            [v(&["test", "--lib", "-p", "slean-driver"])]
+        );
     }
 
     /// spec 004 FR2: generated glue (`<crate>/src/gen/…`) and its generator (abi_gen.rs) take the
