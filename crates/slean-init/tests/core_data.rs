@@ -2804,3 +2804,35 @@ fn instance_builders_match_lean() {
     );
     assert_eq!(a.iter().map(nat_of).collect::<Vec<_>>(), vec![1, 2, 3]);
 }
+
+/// spec 002 FR29: `Task.mapList` maps `f` over its tasks' results in order: through
+/// `Task.pure` for no tasks, `Task.map` for one and `Task.bind`s before it for more.
+#[test]
+fn task_map_list_maps_the_results_in_order() {
+    use lean_obj::Obj;
+    use slean_init::core_data::init::task as t;
+    lean_obj::import! {
+        fn task_pure(a: Obj) -> Obj = "lean_task_pure";
+        fn task_get_own(t: Obj) -> Obj = "lean_task_get_own";
+    }
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    // f xs = the digits of xs read as a number (order-sensitive).
+    let f = Closure::from_fn(1, |a| {
+        let xs: Vec<u64> = List::<Obj>::from_obj(a[0].clone())
+            .iter()
+            .map(nat_of)
+            .collect();
+        Nat::from_u64(xs.iter().fold(0, |acc, d| acc * 10 + d)).into_obj()
+    })
+    .into_obj();
+    let run = |tasks: Vec<Obj>| {
+        let r = t::task_map_list(f.clone(), List::from_vec(tasks).into_obj(), n(0), 1);
+        nat_of(&task_get_own(r))
+    };
+    assert_eq!(run(vec![]), 0);
+    assert_eq!(run(vec![task_pure(n(7))]), 7);
+    assert_eq!(
+        run(vec![task_pure(n(1)), task_pure(n(2)), task_pure(n(3))]),
+        123
+    );
+}

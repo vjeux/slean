@@ -781,6 +781,11 @@ EStateM.pure = core_data::init::prelude::e_state_m_pure
 EStateM.map = core_data::init::prelude::e_state_m_map
 EStateM.seqRight = core_data::init::prelude::e_state_m_seq_right
 EStateM.bind = core_data::init::prelude::e_state_m_bind
+Task.mapList._redArg = core_data::init::task::task_map_list
+_private.Init.Task.0.Task.mapList.go._redArg = core_data::init::task::task_map_list_go
+_private.Init.Task.0.Task.mapList.go._redArg._lam_0 = core_data::init::task::task_map_list_go_lam_0
+_private.Init.Task.0.Task.mapList.go._redArg._lam_1 = core_data::init::task::task_map_list_go_lam_1
+_private.Init.Task.0.Task.mapList.go._redArg._lam_2 = core_data::init::task::task_map_list_go_lam_2
 # Restored (frontend): port lines the rebases' conflict resolution dropped (their Rust functions and tests landed)
 Array.append = core_data::init::data::array::basic::array_append
 Array.eraseIdxIfInBounds = core_data::init::data::array::basic::array_erase_idx_if_in_bounds
