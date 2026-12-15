@@ -41,6 +41,15 @@ pub(crate) struct MemoMap<K, V> {
     len: usize,
 }
 
+/// The most slots a map grows to: one that would grow past them empties instead (its entries
+/// are a cache's). One declaration of the RH export grew its worker's inference memo to 3 GiB
+/// (128 M slots) over 1.3 M values, from a term inferred in many environments that agree on
+/// the slots it reads (spec 014 FR17).
+#[cfg(not(test))]
+const MAX_SLOTS: usize = 1 << 24;
+#[cfg(test)]
+const MAX_SLOTS: usize = 1 << 13;
+
 /// Slots for `n` entries: twice as many, a power of two.
 fn size_for(n: usize) -> usize {
     (n.max(8) * 2).next_power_of_two()
@@ -90,7 +99,11 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     #[inline(always)]
     pub(crate) fn insert(&mut self, k: K, v: V) {
         if (self.len + 1) * 2 > self.slots.len() {
-            self.grow();
+            if self.slots.len() >= MAX_SLOTS {
+                self.empty();
+            } else {
+                self.grow();
+            }
         }
         let h = k.hash32();
         let mut i = self.home(h);
@@ -107,6 +120,14 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
             }
             i = (i + 1) & self.mask;
         }
+    }
+
+    /// Drops every entry, keeping the slots: a map at [`MAX_SLOTS`] that would grow.
+    #[cold]
+    #[inline(never)]
+    fn empty(&mut self) {
+        self.slots.fill((0, K::default(), V::default()));
+        self.len = 0;
     }
 
     #[cold]
@@ -180,5 +201,24 @@ mod tests {
         s.insert((u32::MAX, 0), ());
         assert!(s.contains_key(&(u32::MAX, 0)));
         assert!(!s.contains_key(&(0, u32::MAX)));
+    }
+
+    /// spec 014 FR17: a map stops growing at its bound and empties instead, its entries a cache's:
+    /// what it answers is still the last value set, and its slots stay at the bound.
+    #[test]
+    fn a_memo_map_at_its_bound_empties_instead_of_growing() {
+        let mut m: MemoMap<(u32, u32, u32), u32> = MemoMap::with_capacity(4);
+        for i in 0..(4 * super::MAX_SLOTS as u32) {
+            m.insert((i, 1, 2), i);
+            assert!(m.slots.len() <= super::MAX_SLOTS);
+        }
+        assert!(m.len() <= super::MAX_SLOTS / 2);
+        for i in 0..(4 * super::MAX_SLOTS as u32) {
+            if let Some(&v) = m.get(&(i, 1, 2)) {
+                assert_eq!(v, i);
+            }
+        }
+        let last = 4 * super::MAX_SLOTS as u32 - 1;
+        assert_eq!(m.get(&(last, 1, 2)), Some(&last));
     }
 }
