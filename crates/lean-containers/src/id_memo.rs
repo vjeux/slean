@@ -29,7 +29,18 @@ pub struct IdMemo<V> {
     ways: [Option<IdMemoWay<V>>; 2],
     last: usize,
 }
-const ID_MEMO_SLOTS: usize = 256;
+/// A key's slot: the top bits of its address times the golden ratio (Fibonacci hashing). The
+/// product's low bits depend only on the address's low bits, so a slot taken from them kept only
+/// address bits 4 to 11: keys at the same offset of different 4 KiB spans collided, and 32-byte
+/// names used half the slots (lean-bench core/simp missed 1.6% to 8.4% of its environment lookups
+/// by run, against 0.2% now).
+const ID_MEMO_SLOT_BITS: u32 = 8;
+const ID_MEMO_SLOTS: usize = 1 << ID_MEMO_SLOT_BITS;
+
+fn slot_of(key: &Obj) -> usize {
+    ((key.addr() as u64 >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - ID_MEMO_SLOT_BITS))
+        as usize
+}
 
 impl<V> IdMemo<V> {
     pub const fn new() -> Self {
@@ -76,7 +87,7 @@ pub fn id_memoized_read<V: 'static, R>(
     lookup: impl FnOnce() -> V,
     read: impl Fn(&V) -> R,
 ) -> R {
-    let slot = (key.addr() >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) % ID_MEMO_SLOTS;
+    let slot = slot_of(key);
     let memo_key = memo;
     let hit = memo
         .try_with(|memo| {

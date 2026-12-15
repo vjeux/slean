@@ -962,6 +962,33 @@ pub fn find_info_with<R>(
     }
 }
 
+/// `env.find? (skipRealize := true) (mkSmartUnfoldingNameFor f)` lending the constant (see "Lending
+/// lookups"), `sunfold` building that name: slean-meta's `unfoldDefinition?` asks it at every
+/// unfolding under smart unfolding, each time with a new name object, which no identity memo knew, so
+/// each lookup ran every stage (the imported constants' hash map, the file's constants, the nested
+/// constants' trie, the kernel's map) and refilled the memos above with a key never asked again:
+/// ~490 K lookups in a Mathlib module, nearly all finding nothing. The answer depends only on the
+/// environment and `f`, so it is memoized by their identities (spec 017 FR26). While a frame
+/// records, the lookup runs as [`find_info_with`], recording its read.
+pub fn find_smart_unfolding_with<R>(
+    env: &LeanEnvironment,
+    f: &Name,
+    sunfold: impl FnOnce() -> Name,
+    read: impl FnOnce(Option<&ConstantInfo>) -> R,
+) -> R {
+    if slean_record::active() {
+        return find_info_with(env, &sunfold(), true, read);
+    }
+    let read = Once::new(read);
+    id_memoized_read(
+        &SUNFOLD_FIND_MEMO,
+        env.as_obj(),
+        f.obj(),
+        || find_info_with(env, &sunfold(), true, |c| c.cloned()),
+        |c| read.call(c.as_ref()),
+    )
+}
+
 /// `env.findAsync? n skipRealize` lending the constant (see "Lending lookups"); records the read
 /// [`find_async_info`] records, by what it finds. An imported constant is lent as the
 /// `AsyncConstantInfo.ofConstantInfo` the cloning form builds.
@@ -1201,6 +1228,9 @@ thread_local! {
     static ENV_ASYNC_FIND_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConst>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
     static ENV_MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    // `find_smart_unfolding_with`: keyed by the environment and the unfolded constant's name.
+    static SUNFOLD_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
 }
 

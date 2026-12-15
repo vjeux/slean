@@ -93,3 +93,25 @@ fn released_memos_hold_nothing() {
         assert!(map.is_exclusive() && key.is_exclusive() && value.is_exclusive());
     }
 }
+
+/// spec 017 FR29: a key's slot depends on all of its address, not only on bits 4 to 11 (the
+/// low bits of `(addr >> 4) * φ`, which the slot used to be): keys 4 KiB apart all used one slot
+/// and evicted each other; now nearly all of them stay memoized.
+#[test]
+fn keys_4_kib_apart_stay_memoized() {
+    thread_local! {
+        static SPREAD: RefCell<IdMemo<usize>> = const { RefCell::new(IdMemo::new()) };
+    }
+    let map = Obj::boxed(1);
+    // A boxed scalar's address is `n << 1 | 1`: these are 4 KiB apart, bits 4 to 11 alike.
+    let keys: Vec<Obj> = (1..=64).map(|i| Obj::boxed(i * 2048)).collect();
+    for (i, k) in keys.iter().enumerate() {
+        id_memoized(&SPREAD, &map, k, || i);
+    }
+    let hits = keys
+        .iter()
+        .enumerate()
+        .filter(|(i, k)| id_memoized(&SPREAD, &map, k, || usize::MAX) == *i)
+        .count();
+    assert!(hits >= 48, "{hits} of 64 keys 4 KiB apart stayed memoized");
+}
