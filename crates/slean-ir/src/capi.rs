@@ -836,8 +836,9 @@ mod version_abi_tests {
 }
 
 /// spec 002 FR30: called by a function of the IR archive compiled for `xtask slean
-/// --cold-tail-trace` at its first run: appends `symbol<TAB>CLOCK_REALTIME nanoseconds` to the file
-/// `SLEAN_LOG=cold-tail-trace=<file>` names (one write per line, so processes can share it), for
+/// --cold-tail-trace` at its first run: appends `symbol<TAB>CLOCK_REALTIME nanoseconds<TAB>pid` to the file
+/// `SLEAN_LOG=cold-tail-trace=<file>` names (one write per line, so processes can share it; a
+/// process's first hit first writes `#<pid><TAB><argv joined by spaces>`), for
 /// the set of Init/Std functions a run executes.
 ///
 /// # Safety
@@ -846,7 +847,15 @@ mod version_abi_tests {
 pub unsafe extern "C" fn slean_cold_tail_hit(symbol: *const std::ffi::c_char) {
     static LOG: std::sync::OnceLock<Option<slean_config::env::LogTarget>> =
         std::sync::OnceLock::new();
-    let Some(log) = LOG.get_or_init(|| slean_config::env::log("cold-tail-trace")) else {
+    let Some(log) = LOG.get_or_init(|| {
+        let log = slean_config::env::log("cold-tail-trace");
+        // The process's header: its pid and command line (which module a `lean` elaborates).
+        if let Some(l) = &log {
+            let argv: Vec<String> = std::env::args().collect();
+            l.write(&format!("#{}\t{}\n", std::process::id(), argv.join(" ")));
+        }
+        log
+    }) else {
         return;
     };
     // SAFETY: the object code passes its own NUL-terminated constant.
@@ -854,5 +863,9 @@ pub unsafe extern "C" fn slean_cold_tail_hit(symbol: *const std::ffi::c_char) {
     let ns = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    log.write(&format!("{}\t{ns}\n", s.to_string_lossy()));
+    log.write(&format!(
+        "{}\t{ns}\t{}\n",
+        s.to_string_lossy(),
+        std::process::id()
+    ));
 }

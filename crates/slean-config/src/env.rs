@@ -219,7 +219,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "cold-tail-trace",
-        "Each function of the IR archive (`xtask slean --cold-tail-trace`) at its first run: symbol, then CLOCK_REALTIME ns.",
+        "Each function of the IR archive (`xtask slean --cold-tail-trace`) at its first run: symbol, CLOCK_REALTIME ns, pid; each process first writes `#pid argv`.",
     ),
     e(
         "cdn",
