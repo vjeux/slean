@@ -407,12 +407,12 @@ pub fn build_norm_proof(
             .collect();
         let vars: Vec<Expr> = vars_data.iter().map(|(v, _)| v.clone()).collect();
         let info_ctx = lean_types::Prod::new(pc2.clone(), LArray::from_vec(is_neutrals));
-        let normed_list = lean_calls::init::data::ac::norm(
+        let normed_list = slean_init::tactics::init::data::ac::norm(
             AC_CONTEXT_INFORMATION.get().clone(),
             info_ctx,
             &ac_expr,
         );
-        let normed: AcExpr = lean_calls::init::data::ac::eval_list(
+        let normed: AcExpr = slean_init::tactics::init::data::ac::eval_list(
             AC_EVAL_INFORMATION.get().clone(),
             pc2.clone(),
             normed_list,

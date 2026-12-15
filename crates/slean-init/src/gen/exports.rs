@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4eccbddd7afa3449
+//! ports.txt fingerprint: 1a822ca4ca24f1d6
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -285,6 +285,84 @@ lean_obj::export! {
     }
     port "StateRefT'.instMonadExceptOf._redArg._lam_1" = crate::gen_constants::d_l_statereft_x27_instmonadexceptof_redarg_lam_1 {
         fn l_StateRefT_x27_instMonadExceptOf___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    module init_data_ac = "Init.Data.AC";
+    initializers runtime_initialize_Init_Data_AC, meta_initialize_Init_Data_AC, initialize_Init_Data_AC;
+    imports [
+        Init_GetElem: runtime_initialize_Init_GetElem, initialize_Init_GetElem;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_PropLemmas: runtime_initialize_Init_PropLemmas, initialize_Init_PropLemmas;
+    ];
+    phases runtime [runtime_initialize_Init_GetElem, runtime_initialize_Init_ByCases, runtime_initialize_Init_PropLemmas] meta [];
+    forward [
+        l_Lean_Data_AC_Context_var(O, O, O) -> O; // Lean.Data.AC.Context.var def (Erased, @& Object, TObject) : Object
+        l_Lean_Data_AC_Context_var___boxed(O, O, O) -> O; // Lean.Data.AC.Context.var (boxed)
+        l_Lean_Data_AC_Context_var___redArg(O, O) -> O; // Lean.Data.AC.Context.var._redArg def (@& Object, TObject) : Object
+        l_Lean_Data_AC_Context_var___redArg___boxed(O, O) -> O; // Lean.Data.AC.Context.var._redArg (boxed)
+        l_Lean_Data_AC_Expr_ctorElim(O, O, O, O, O) -> O; // Lean.Data.AC.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Data_AC_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Data.AC.Expr.ctorElim (boxed)
+        l_Lean_Data_AC_Expr_ctorElim___redArg(O, O) -> O; // Lean.Data.AC.Expr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Data_AC_Expr_op_elim(O, O, O, O) -> O; // Lean.Data.AC.Expr.op.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Data_AC_Expr_op_elim___redArg(O, O) -> O; // Lean.Data.AC.Expr.op.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Data_AC_Expr_var_elim(O, O, O, O) -> O; // Lean.Data.AC.Expr.var.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Data_AC_Expr_var_elim___redArg(O, O) -> O; // Lean.Data.AC.Expr.var.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Data_AC_instBEqExpr_beq(O, O) -> u8; // Lean.Data.AC.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Data_AC_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Data.AC.instBEqExpr.beq (boxed)
+        l_Lean_Data_AC_instContextInformationContext(O) -> O; // Lean.Data.AC.instContextInformationContext def (Erased) : Object
+        l_Lean_Data_AC_instContextInformationContext___redArg() -> O; // Lean.Data.AC.instContextInformationContext._redArg def (Void) : Object
+        l_Lean_Data_AC_instContextInformationContext___redArg___boxed(O) -> O; // Lean.Data.AC.instContextInformationContext._redArg (boxed)
+        l_Lean_Data_AC_instEvalInformationContext(O) -> O; // Lean.Data.AC.instEvalInformationContext def (Erased) : Object
+        l_Lean_Data_AC_instEvalInformationContext___redArg() -> O; // Lean.Data.AC.instEvalInformationContext._redArg def (Void) : Object
+        l_Lean_Data_AC_instEvalInformationContext___redArg___boxed(O) -> O; // Lean.Data.AC.instEvalInformationContext._redArg (boxed)
+        l_Lean_Data_AC_instReprExpr_repr(O, O) -> O; // Lean.Data.AC.instReprExpr.repr def (Object, @& TObject) : TObject
+        l_Lean_Data_AC_instReprExpr_repr___boxed(O, O) -> O; // Lean.Data.AC.instReprExpr.repr (boxed)
+    ];
+    aliases [l_Lean_Data_AC_instBEqExpr, l_Lean_Data_AC_instInhabitedExpr, l_Lean_Data_AC_instInhabitedExpr_default, l_Lean_Data_AC_instReprExpr];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Data.AC.Expr.toList" = crate::tactics::init::data::ac::expr_to_list {
+        fn l_Lean_Data_AC_Expr_toList(x0: &lean_types::init::data::ac::Expr) -> lean_types::List<lean_obj::Nat>;
+        boxed l_Lean_Data_AC_Expr_toList___boxed;
+    }
+    port "Lean.Data.AC.evalList" = crate::tactics::init::data::ac::eval_list {
+        fn l_Lean_Data_AC_evalList(x0: _ O, x1: _ O, x2: lean_types::init::data::ac::EvalInformation<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::List<lean_obj::Nat>) -> lean_obj::Obj;
+        red_arg l_Lean_Data_AC_evalList___redArg(x2, x3, x4);
+    }
+    port "Lean.Data.AC.eval" = crate::tactics::init::data::ac::eval {
+        fn l_Lean_Data_AC_eval(x0: _ O, x1: _ O, x2: lean_types::init::data::ac::EvalInformation<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::init::data::ac::Expr) -> lean_obj::Obj;
+        red_arg l_Lean_Data_AC_eval___redArg(x2, x3, x4);
+    }
+    port "Lean.Data.AC.insert" = crate::tactics::init::data::ac::insert {
+        fn l_Lean_Data_AC_insert(x0: lean_obj::Nat, x1: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "Lean.Data.AC.sort.loop" = crate::tactics::init::data::ac::sort_loop {
+        fn l_Lean_Data_AC_sort_loop(x0: lean_types::List<lean_obj::Nat>, x1: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "Lean.Data.AC.sort" = crate::tactics::init::data::ac::sort {
+        fn l_Lean_Data_AC_sort(x0: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "Lean.Data.AC.mergeIdem.loop" = crate::tactics::init::data::ac::merge_idem_loop {
+        fn l_Lean_Data_AC_mergeIdem_loop(x0: lean_obj::Nat, x1: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "Lean.Data.AC.mergeIdem" = crate::tactics::init::data::ac::merge_idem {
+        fn l_Lean_Data_AC_mergeIdem(x0: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "Lean.Data.AC.removeNeutrals.loop" = crate::tactics::init::data::ac::remove_neutrals_loop {
+        fn l_Lean_Data_AC_removeNeutrals_loop(x0: _ O, x1: lean_types::init::data::ac::ContextInformation<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+        red_arg l_Lean_Data_AC_removeNeutrals_loop___redArg(x1, x2, x3);
+    }
+    port "Lean.Data.AC.removeNeutrals" = crate::tactics::init::data::ac::remove_neutrals {
+        fn l_Lean_Data_AC_removeNeutrals(x0: _ O, x1: lean_types::init::data::ac::ContextInformation<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+        red_arg l_Lean_Data_AC_removeNeutrals___redArg(x1, x2, x3);
+    }
+    port "Lean.Data.AC.norm" = crate::tactics::init::data::ac::norm {
+        fn l_Lean_Data_AC_norm(x0: _ O, x1: lean_types::init::data::ac::ContextInformation<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_types::init::data::ac::Expr) -> lean_types::List<lean_obj::Nat>;
+        boxed l_Lean_Data_AC_norm___boxed;
+        red_arg l_Lean_Data_AC_norm___redArg(x1, x2, x3 borrowed) boxed l_Lean_Data_AC_norm___redArg___boxed;
     }
 }
 
@@ -1730,6 +1808,1048 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_grind_ac = "Init.Grind.AC";
+    initializers runtime_initialize_Init_Grind_AC, meta_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+    imports [
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_LawfulBEqTactics: runtime_initialize_Init_LawfulBEqTactics, initialize_Init_LawfulBEqTactics;
+        Init_Data_RArray: runtime_initialize_Init_Data_RArray, initialize_Init_Data_RArray;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Bool, runtime_initialize_Init_LawfulBEqTactics, runtime_initialize_Init_Data_RArray, runtime_initialize_Init_Classical] meta [];
+    forward [
+        l_Lean_Grind_AC_Expr_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.AC.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Grind_AC_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.AC.Expr.ctorElim (boxed)
+        l_Lean_Grind_AC_Expr_ctorElim___redArg(O, O) -> O; // Lean.Grind.AC.Expr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_AC_Expr_op_elim(O, O, O, O) -> O; // Lean.Grind.AC.Expr.op.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_AC_Expr_op_elim___redArg(O, O) -> O; // Lean.Grind.AC.Expr.op.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_AC_Expr_var_elim(O, O, O, O) -> O; // Lean.Grind.AC.Expr.var.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_AC_Expr_var_elim___redArg(O, O) -> O; // Lean.Grind.AC.Expr.var.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_AC_Seq_cons_elim(O, O, O, O) -> O; // Lean.Grind.AC.Seq.cons.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_AC_Seq_cons_elim___redArg(O, O) -> O; // Lean.Grind.AC.Seq.cons.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_AC_Seq_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.AC.Seq.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Grind_AC_Seq_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.AC.Seq.ctorElim (boxed)
+        l_Lean_Grind_AC_Seq_ctorElim___redArg(O, O) -> O; // Lean.Grind.AC.Seq.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_AC_Seq_var_elim(O, O, O, O) -> O; // Lean.Grind.AC.Seq.var.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_AC_Seq_var_elim___redArg(O, O) -> O; // Lean.Grind.AC.Seq.var.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_AC_instBEqExpr_beq(O, O) -> u8; // Lean.Grind.AC.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_AC_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Grind.AC.instBEqExpr.beq (boxed)
+        l_Lean_Grind_AC_instBEqSeq_beq(O, O) -> u8; // Lean.Grind.AC.instBEqSeq.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_AC_instBEqSeq_beq___boxed(O, O) -> O; // Lean.Grind.AC.instBEqSeq.beq (boxed)
+        l_Lean_Grind_AC_instReprExpr_repr(O, O) -> O; // Lean.Grind.AC.instReprExpr.repr def (Object, @& TObject) : TObject
+        l_Lean_Grind_AC_instReprExpr_repr___boxed(O, O) -> O; // Lean.Grind.AC.instReprExpr.repr (boxed)
+        l_Lean_Grind_AC_instReprSeq_repr(O, O) -> O; // Lean.Grind.AC.instReprSeq.repr def (Object, @& TObject) : TObject
+        l_Lean_Grind_AC_instReprSeq_repr___boxed(O, O) -> O; // Lean.Grind.AC.instReprSeq.repr (boxed)
+    ];
+    aliases [l_Lean_Grind_AC_instBEqExpr, l_Lean_Grind_AC_instBEqSeq, l_Lean_Grind_AC_instInhabitedExpr, l_Lean_Grind_AC_instInhabitedExpr_default, l_Lean_Grind_AC_instInhabitedSeq, l_Lean_Grind_AC_instInhabitedSeq_default, l_Lean_Grind_AC_instReprExpr, l_Lean_Grind_AC_instReprSeq];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Grind_AC_hugeFuel "Lean.Grind.AC.hugeFuel"] meta [];
+    port "Lean.Grind.AC.Expr.toSeq'" = crate::tactics::init::grind::ac::expr_to_seq_prime {
+        fn l_Lean_Grind_AC_Expr_toSeq_x27(x0: &lean_types::init::grind::ac::Expr, x1: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+        boxed l_Lean_Grind_AC_Expr_toSeq_x27___boxed;
+    }
+    port "Lean.Grind.AC.Expr.toSeq" = crate::tactics::init::grind::ac::to_seq {
+        fn l_Lean_Grind_AC_Expr_toSeq(x0: lean_types::init::grind::ac::Expr) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.erase0" = crate::tactics::init::grind::ac::erase0 {
+        fn l_Lean_Grind_AC_Seq_erase0(x0: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.insert" = crate::tactics::init::grind::ac::insert {
+        fn l_Lean_Grind_AC_Seq_insert(x0: lean_obj::Nat, x1: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.sort'" = crate::tactics::init::grind::ac::sort_prime {
+        fn l_Lean_Grind_AC_Seq_sort_x27(x0: lean_types::init::grind::ac::Seq, x1: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.sort" = crate::tactics::init::grind::ac::sort {
+        fn l_Lean_Grind_AC_Seq_sort(x0: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.eraseDup" = crate::tactics::init::grind::ac::erase_dup {
+        fn l_Lean_Grind_AC_Seq_eraseDup(x0: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.concat" = crate::tactics::init::grind::ac::concat {
+        fn l_Lean_Grind_AC_Seq_concat(x0: lean_types::init::grind::ac::Seq, x1: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    port "Lean.Grind.AC.Seq.unionFuel" = crate::tactics::init::grind::ac::union_fuel_entry {
+        fn l_Lean_Grind_AC_Seq_unionFuel(x0: &lean_obj::Nat, x1: lean_types::init::grind::ac::Seq, x2: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+        boxed l_Lean_Grind_AC_Seq_unionFuel___boxed;
+    }
+    port "Lean.Grind.AC.Seq.union" = crate::tactics::init::grind::ac::union {
+        fn l_Lean_Grind_AC_Seq_union(x0: lean_types::init::grind::ac::Seq, x1: lean_types::init::grind::ac::Seq) -> lean_types::init::grind::ac::Seq;
+    }
+    global l_Lean_Grind_AC_hugeFuel = crate::gen_constants::c_l_lean_grind_ac_hugefuel;
+}
+
+lean_obj::export! {
+    module init_grind_module_natmodulenorm = "Init.Grind.Module.NatModuleNorm";
+    initializers runtime_initialize_Init_Grind_Module_NatModuleNorm, meta_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+    imports [
+        Init_Grind_Ordered_Linarith: runtime_initialize_Init_Grind_Ordered_Linarith, initialize_Init_Grind_Ordered_Linarith;
+        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Linarith, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Grind_Linarith_Expr_denoteN(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.denoteN def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_denoteN___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.denoteN (boxed)
+        l_Lean_Grind_Linarith_Expr_denoteN___redArg(O, O, O) -> O; // Lean.Grind.Linarith.Expr.denoteN._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_denoteN___redArg___boxed(O, O, O) -> O; // Lean.Grind.Linarith.Expr.denoteN._redArg (boxed)
+        l_Lean_Grind_Linarith_Poly_denoteN(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denoteN def (Erased, Object, @& Object, @& TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denoteN___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denoteN (boxed)
+        l_Lean_Grind_Linarith_Poly_denoteN___redArg(O, O, O) -> O; // Lean.Grind.Linarith.Poly.denoteN._redArg def (Object, @& Object, @& TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denoteN___redArg___boxed(O, O, O) -> O; // Lean.Grind.Linarith.Poly.denoteN._redArg (boxed)
+        l_Lean_Grind_Linarith_eq__normN__cert(O, O) -> u8; // Lean.Grind.Linarith.eq_normN_cert def (TObject, TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__normN__cert___boxed(O, O) -> O; // Lean.Grind.Linarith.eq_normN_cert (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Grind.Linarith.Expr.toPolyN" = crate::tactics::init::grind::module::nat_module_norm::to_poly_n {
+        fn l_Lean_Grind_Linarith_Expr_toPolyN(x0: lean_types::init::grind::ordered::linarith::Expr) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+}
+
+lean_obj::export! {
+    module init_grind_ordered_linarith = "Init.Grind.Ordered.Linarith";
+    initializers runtime_initialize_Init_Grind_Ordered_Linarith, meta_initialize_Init_Grind_Ordered_Linarith, initialize_Init_Grind_Ordered_Linarith;
+    imports [
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_LawfulBEqTactics: runtime_initialize_Init_LawfulBEqTactics, initialize_Init_LawfulBEqTactics;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_Data_RArray: runtime_initialize_Init_Data_RArray, initialize_Init_Data_RArray;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Grind_Ordered_Order: runtime_initialize_Init_Grind_Ordered_Order, initialize_Init_Grind_Ordered_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+        Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Init_LawfulBEqTactics, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_RArray, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Grind_Ordered_Order, runtime_initialize_Init_Omega, runtime_initialize_Init_WFTactics, runtime_initialize_Init_Data_Int_Repr] meta [];
+    forward [
+        l_Lean_Grind_Linarith_Expr_add_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.add.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_add_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.add.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.ctorElim (boxed)
+        l_Lean_Grind_Linarith_Expr_ctorElim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_denote(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.denote def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_denote___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.denote (boxed)
+        l_Lean_Grind_Linarith_Expr_denote___redArg(O, O, O) -> O; // Lean.Grind.Linarith.Expr.denote._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_denote___redArg___boxed(O, O, O) -> O; // Lean.Grind.Linarith.Expr.denote._redArg (boxed)
+        l_Lean_Grind_Linarith_Expr_intMul_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.intMul.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_intMul_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.intMul.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_natMul_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.natMul.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_natMul_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.natMul.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_neg_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.neg.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_neg_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.neg.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_sub_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.sub.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_sub_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.sub.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_var_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.var.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_var_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.var.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_zero_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.zero.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Expr_zero_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.zero.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_add_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.add.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_add_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Poly.add.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.ctorElim (boxed)
+        l_Lean_Grind_Linarith_Poly_ctorElim___redArg(O, O) -> O; // Lean.Grind.Linarith.Poly.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote (boxed)
+        l_Lean_Grind_Linarith_Poly_denote___redArg(O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote___redArg___boxed(O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote._redArg (boxed)
+        l_Lean_Grind_Linarith_Poly_denote_x27(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote' def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote_x27___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote' (boxed)
+        l_Lean_Grind_Linarith_Poly_denote_x27___redArg(O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote'._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote_x27___redArg___boxed(O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote'._redArg (boxed)
+        l_Lean_Grind_Linarith_Poly_denote_x27_go(O, O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote'.go def (Erased, Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote_x27_go___boxed(O, O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote'.go (boxed)
+        l_Lean_Grind_Linarith_Poly_denote_x27_go___redArg(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote'.go._redArg def (Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_denote_x27_go___redArg___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.denote'.go._redArg (boxed)
+        l_Lean_Grind_Linarith_Poly_nil_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Poly.nil.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_Linarith_Poly_nil_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Poly.nil.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_Linarith_Var_denote(O, O, O) -> O; // Lean.Grind.Linarith.Var.denote def (Erased, @& Object, @& TObject) : TObject
+        l_Lean_Grind_Linarith_Var_denote___boxed(O, O, O) -> O; // Lean.Grind.Linarith.Var.denote (boxed)
+        l_Lean_Grind_Linarith_Var_denote___redArg(O, O) -> O; // Lean.Grind.Linarith.Var.denote._redArg def (@& Object, @& TObject) : TObject
+        l_Lean_Grind_Linarith_Var_denote___redArg___boxed(O, O) -> O; // Lean.Grind.Linarith.Var.denote._redArg (boxed)
+        l_Lean_Grind_Linarith_coeff__cert(O, O, O) -> u8; // Lean.Grind.Linarith.coeff_cert def (@& TObject, TObject, TObject) : UInt8
+        l_Lean_Grind_Linarith_coeff__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.coeff_cert (boxed)
+        l_Lean_Grind_Linarith_diseq__split__cert(O, O) -> u8; // Lean.Grind.Linarith.diseq_split_cert def (TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_diseq__split__cert___boxed(O, O) -> O; // Lean.Grind.Linarith.diseq_split_cert (boxed)
+        l_Lean_Grind_Linarith_eq__coeff__cert(O, O, O) -> u8; // Lean.Grind.Linarith.eq_coeff_cert def (@& TObject, TObject, TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__coeff__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.eq_coeff_cert (boxed)
+        l_Lean_Grind_Linarith_eq__diseq__subst1__cert(O, O, O, O) -> u8; // Lean.Grind.Linarith.eq_diseq_subst1_cert def (@& TObject, TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__diseq__subst1__cert___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.eq_diseq_subst1_cert (boxed)
+        l_Lean_Grind_Linarith_eq__diseq__subst__cert(O, O, O, O, O) -> u8; // Lean.Grind.Linarith.eq_diseq_subst_cert def (@& TObject, @& TObject, TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__diseq__subst__cert___boxed(O, O, O, O, O) -> O; // Lean.Grind.Linarith.eq_diseq_subst_cert (boxed)
+        l_Lean_Grind_Linarith_eq__eq__subst__cert(O, O, O, O) -> u8; // Lean.Grind.Linarith.eq_eq_subst_cert def (@& TObject, TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__eq__subst__cert___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.eq_eq_subst_cert (boxed)
+        l_Lean_Grind_Linarith_eq__le__subst__cert(O, O, O, O) -> u8; // Lean.Grind.Linarith.eq_le_subst_cert def (@& TObject, TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__le__subst__cert___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.eq_le_subst_cert (boxed)
+        l_Lean_Grind_Linarith_eq__lt__subst__cert(O, O, O, O) -> u8; // Lean.Grind.Linarith.eq_lt_subst_cert def (@& TObject, TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__lt__subst__cert___boxed(O, O, O, O) -> O; // Lean.Grind.Linarith.eq_lt_subst_cert (boxed)
+        l_Lean_Grind_Linarith_eq__neg__cert(O, O) -> u8; // Lean.Grind.Linarith.eq_neg_cert def (TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__neg__cert___boxed(O, O) -> O; // Lean.Grind.Linarith.eq_neg_cert (boxed)
+        l_Lean_Grind_Linarith_eq__of__le__ge__cert(O, O) -> u8; // Lean.Grind.Linarith.eq_of_le_ge_cert def (TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_eq__of__le__ge__cert___boxed(O, O) -> O; // Lean.Grind.Linarith.eq_of_le_ge_cert (boxed)
+        l_Lean_Grind_Linarith_imp__eq__cert(O, O, O) -> u8; // Lean.Grind.Linarith.imp_eq_cert def (@& TObject, TObject, TObject) : UInt8
+        l_Lean_Grind_Linarith_imp__eq__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.imp_eq_cert (boxed)
+        l_Lean_Grind_Linarith_instBEqExpr_beq(O, O) -> u8; // Lean.Grind.Linarith.instBEqExpr.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Grind.Linarith.instBEqExpr.beq (boxed)
+        l_Lean_Grind_Linarith_instBEqPoly_beq(O, O) -> u8; // Lean.Grind.Linarith.instBEqPoly.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_instBEqPoly_beq___boxed(O, O) -> O; // Lean.Grind.Linarith.instBEqPoly.beq (boxed)
+        l_Lean_Grind_Linarith_instReprExpr_repr(O, O) -> O; // Lean.Grind.Linarith.instReprExpr.repr def (TObject, @& TObject) : TObject
+        l_Lean_Grind_Linarith_instReprExpr_repr___boxed(O, O) -> O; // Lean.Grind.Linarith.instReprExpr.repr (boxed)
+        l_Lean_Grind_Linarith_instReprPoly_repr(O, O) -> O; // Lean.Grind.Linarith.instReprPoly.repr def (TObject, @& TObject) : TObject
+        l_Lean_Grind_Linarith_instReprPoly_repr___boxed(O, O) -> O; // Lean.Grind.Linarith.instReprPoly.repr (boxed)
+        l_Lean_Grind_Linarith_le__le__combine__cert(O, O, O) -> u8; // Lean.Grind.Linarith.le_le_combine_cert def (TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_le__le__combine__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.le_le_combine_cert (boxed)
+        l_Lean_Grind_Linarith_le__lt__combine__cert(O, O, O) -> u8; // Lean.Grind.Linarith.le_lt_combine_cert def (TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_le__lt__combine__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.le_lt_combine_cert (boxed)
+        l_Lean_Grind_Linarith_lt__lt__combine__cert(O, O, O) -> u8; // Lean.Grind.Linarith.lt_lt_combine_cert def (TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_lt__lt__combine__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.lt_lt_combine_cert (boxed)
+        l_Lean_Grind_Linarith_norm__cert(O, O, O) -> u8; // Lean.Grind.Linarith.norm_cert def (TObject, TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_norm__cert___boxed(O, O, O) -> O; // Lean.Grind.Linarith.norm_cert (boxed)
+        l_Lean_Grind_Linarith_zero__lt__one__cert(O) -> u8; // Lean.Grind.Linarith.zero_lt_one_cert def (@& TObject) : UInt8
+        l_Lean_Grind_Linarith_zero__lt__one__cert___boxed(O) -> O; // Lean.Grind.Linarith.zero_lt_one_cert (boxed)
+        l_Lean_Grind_Linarith_zero__ne__one__cert(O) -> u8; // Lean.Grind.Linarith.zero_ne_one_cert def (@& TObject) : UInt8
+        l_Lean_Grind_Linarith_zero__ne__one__cert___boxed(O) -> O; // Lean.Grind.Linarith.zero_ne_one_cert (boxed)
+        l_Lean_Grind_Linarith_zero__ne__one__of__charC__cert(O, O) -> u8; // Lean.Grind.Linarith.zero_ne_one_of_charC_cert def (TObject, @& TObject) : UInt8
+        l_Lean_Grind_Linarith_zero__ne__one__of__charC__cert___boxed(O, O) -> O; // Lean.Grind.Linarith.zero_ne_one_of_charC_cert (boxed)
+    ];
+    aliases [l_Lean_Grind_Linarith_instBEqExpr, l_Lean_Grind_Linarith_instBEqPoly, l_Lean_Grind_Linarith_instReprExpr, l_Lean_Grind_Linarith_instReprPoly];
+    globals [l_Lean_Grind_Linarith_instInhabitedExpr, l_Lean_Grind_Linarith_instInhabitedExpr_default];
+    scalar_globals [];
+    port "Lean.Grind.Linarith.Poly.coeff" = crate::tactics::init::grind::ordered::linarith::coeff {
+        fn l_Lean_Grind_Linarith_Poly_coeff(x0: &lean_types::init::grind::ordered::linarith::Poly, x1: &lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Lean_Grind_Linarith_Poly_coeff___boxed;
+    }
+    port "Lean.Grind.Linarith.Poly.insert" = crate::tactics::init::grind::ordered::linarith::insert {
+        fn l_Lean_Grind_Linarith_Poly_insert(x0: lean_obj::Int, x1: lean_obj::Nat, x2: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+    port "Lean.Grind.Linarith.Poly.norm" = crate::tactics::init::grind::ordered::linarith::norm {
+        fn l_Lean_Grind_Linarith_Poly_norm(x0: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+    port "Lean.Grind.Linarith.Poly.append" = crate::tactics::init::grind::ordered::linarith::append {
+        fn l_Lean_Grind_Linarith_Poly_append(x0: lean_types::init::grind::ordered::linarith::Poly, x1: &lean_types::init::grind::ordered::linarith::Poly) -> lean_types::init::grind::ordered::linarith::Poly;
+        boxed l_Lean_Grind_Linarith_Poly_append___boxed;
+    }
+    port "Lean.Grind.Linarith.Poly.combine" = crate::tactics::init::grind::ordered::linarith::combine {
+        fn l_Lean_Grind_Linarith_Poly_combine(x0: lean_types::init::grind::ordered::linarith::Poly, x1: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+    port "Lean.Grind.Linarith.Expr.toPoly'.go" = crate::tactics::init::grind::ordered::linarith::to_poly_prime_go {
+        fn l_Lean_Grind_Linarith_Expr_toPoly_x27_go(x0: lean_obj::Int, x1: lean_types::init::grind::ordered::linarith::Expr, x2: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+    port "Lean.Grind.Linarith.Expr.toPoly'" = crate::tactics::init::grind::ordered::linarith::to_poly_prime {
+        fn l_Lean_Grind_Linarith_Expr_toPoly_x27(x0: lean_types::init::grind::ordered::linarith::Expr) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+    port "Lean.Grind.Linarith.Expr.norm" = crate::tactics::init::grind::ordered::linarith::expr_norm {
+        fn l_Lean_Grind_Linarith_Expr_norm(x0: lean_types::init::grind::ordered::linarith::Expr) -> lean_types::init::grind::ordered::linarith::Poly;
+    }
+    port "Lean.Grind.Linarith.Poly.mul'" = crate::tactics::init::grind::ordered::linarith::mul_prime {
+        fn l_Lean_Grind_Linarith_Poly_mul_x27(x0: lean_types::init::grind::ordered::linarith::Poly, x1: &lean_obj::Int) -> lean_types::init::grind::ordered::linarith::Poly;
+        boxed l_Lean_Grind_Linarith_Poly_mul_x27___boxed;
+    }
+    port "Lean.Grind.Linarith.Poly.mul" = crate::tactics::init::grind::ordered::linarith::mul {
+        fn l_Lean_Grind_Linarith_Poly_mul(x0: lean_types::init::grind::ordered::linarith::Poly, x1: &lean_obj::Int) -> lean_types::init::grind::ordered::linarith::Poly;
+        boxed l_Lean_Grind_Linarith_Poly_mul___boxed;
+    }
+    port "Lean.Grind.Linarith.Poly.leadCoeff" = crate::tactics::init::grind::ordered::linarith::lead_coeff {
+        fn l_Lean_Grind_Linarith_Poly_leadCoeff(x0: &lean_types::init::grind::ordered::linarith::Poly) -> lean_obj::Int;
+        boxed l_Lean_Grind_Linarith_Poly_leadCoeff___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_grind_ring_commsemiringadapter = "Init.Grind.Ring.CommSemiringAdapter";
+    initializers runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, meta_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+    imports [
+        Init_Grind_Ring_Envelope: runtime_initialize_Init_Grind_Ring_Envelope, initialize_Init_Grind_Ring_Envelope;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Envelope, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Grind_CommRing_Expr_denoteS(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteS def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Expr_denoteSAsRing(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteSAsRing def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Expr_denoteSAsRing___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteSAsRing (boxed)
+        l_Lean_Grind_CommRing_Expr_denoteSAsRing___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteSAsRing._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Expr_denoteSAsRing___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteSAsRing._redArg (boxed)
+        l_Lean_Grind_CommRing_Expr_denoteS___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteS (boxed)
+        l_Lean_Grind_CommRing_Expr_denoteS___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteS._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Expr_denoteS___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteS._redArg (boxed)
+        l_Lean_Grind_CommRing_Expr_toPolyS(O) -> O; // Lean.Grind.CommRing.Expr.toPolyS def (Object) : Object
+        l_Lean_Grind_CommRing_Poly_denoteS(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteS def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denoteS___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteS (boxed)
+        l_Lean_Grind_CommRing_Poly_denoteS___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteS._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denoteS___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteS._redArg (boxed)
+        l_Lean_Grind_CommRing_denoteSInt(O, O, O) -> O; // Lean.Grind.CommRing.denoteSInt def (Erased, Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_denoteSInt___boxed(O, O, O) -> O; // Lean.Grind.CommRing.denoteSInt (boxed)
+        l_Lean_Grind_CommRing_denoteSInt___redArg(O, O) -> O; // Lean.Grind.CommRing.denoteSInt._redArg def (Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_denoteSInt___redArg___boxed(O, O) -> O; // Lean.Grind.CommRing.denoteSInt._redArg (boxed)
+        l_Lean_Grind_CommRing_eq__normS__cert(O, O) -> u8; // Lean.Grind.CommRing.eq_normS_cert def (Object, Object) : UInt8
+        l_Lean_Grind_CommRing_eq__normS__cert___boxed(O, O) -> O; // Lean.Grind.CommRing.eq_normS_cert (boxed)
+        l_Lean_Grind_CommRing_eq__normS__nc__cert(O, O) -> u8; // Lean.Grind.CommRing.eq_normS_nc_cert def (Object, Object) : UInt8
+        l_Lean_Grind_CommRing_eq__normS__nc__cert___boxed(O, O) -> O; // Lean.Grind.CommRing.eq_normS_nc_cert (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Grind.CommRing.Expr.toPolyS_nc" = crate::tactics::init::grind::ring::comm_semiring_adapter::to_poly_s_nc {
+        fn l_Lean_Grind_CommRing_Expr_toPolyS__nc(x0: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+}
+
+lean_obj::export! {
+    module init_grind_ring_commsolver = "Init.Grind.Ring.CommSolver";
+    initializers runtime_initialize_Init_Grind_Ring_CommSolver, meta_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+    imports [
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
+        Init_GrindInstances_Ring_Int: runtime_initialize_Init_GrindInstances_Ring_Int, initialize_Init_GrindInstances_Ring_Int;
+        Init_LawfulBEqTactics: runtime_initialize_Init_LawfulBEqTactics, initialize_Init_LawfulBEqTactics;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_RArray: runtime_initialize_Init_Data_RArray, initialize_Init_Data_RArray;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Grind_Ordered_Order: runtime_initialize_Init_Grind_Ordered_Order, initialize_Init_Grind_Ordered_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+        Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
+        Init_Data_Nat_Gcd: runtime_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_GrindInstances_Ring_Int, runtime_initialize_Init_LawfulBEqTactics, runtime_initialize_Init_Classical, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_RArray, runtime_initialize_Init_Ext, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Grind_Ordered_Order, runtime_initialize_Init_Omega, runtime_initialize_Init_WFTactics, runtime_initialize_Init_Data_Int_Repr, runtime_initialize_Init_Data_Nat_Gcd] meta [];
+    forward [
+        l_Lean_Grind_CommRing_Expr_add_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.add.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_add_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.add.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.ctorElim (boxed)
+        l_Lean_Grind_CommRing_Expr_ctorElim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_intCast_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.intCast.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_intCast_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.intCast.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_mul_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.mul.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_mul_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.mul.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_natCast_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.natCast.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_natCast_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.natCast.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_neg_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.neg.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_neg_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.neg.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_num_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_num_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.num.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_pow_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.pow.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_pow_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.pow.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_sub_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.sub.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_sub_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.sub.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_var_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.var.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Expr_var_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.var.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.ctorElim (boxed)
+        l_Lean_Grind_CommRing_Mon_ctorElim___redArg(O, O) -> O; // Lean.Grind.CommRing.Mon.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denote(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule (boxed)
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule._redArg (boxed)
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule_go(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule.go def (Erased, Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule_go___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule.go (boxed)
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule_go___redArg(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule.go._redArg def (Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denoteAsIntModule_go___redArg___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denoteAsIntModule.go._redArg (boxed)
+        l_Lean_Grind_CommRing_Mon_denote___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote (boxed)
+        l_Lean_Grind_CommRing_Mon_denote___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denote___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote._redArg (boxed)
+        l_Lean_Grind_CommRing_Mon_denote_x27(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote' def (Erased, Object, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denote_x27___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote' (boxed)
+        l_Lean_Grind_CommRing_Mon_denote_x27___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote'._redArg def (Object, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denote_x27___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote'._redArg (boxed)
+        l_Lean_Grind_CommRing_Mon_denote_x27_go(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote'.go def (Erased, Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denote_x27_go___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote'.go (boxed)
+        l_Lean_Grind_CommRing_Mon_denote_x27_go___redArg(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote'.go._redArg def (Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_denote_x27_go___redArg___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.denote'.go._redArg (boxed)
+        l_Lean_Grind_CommRing_Mon_mult_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.mult.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_mult_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Mon.mult.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_unit_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Mon.unit.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Mon_unit_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Mon.unit.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_add_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.add.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_add_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Poly.add.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_ctorElim(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.ctorElim (boxed)
+        l_Lean_Grind_CommRing_Poly_ctorElim___redArg(O, O) -> O; // Lean.Grind.CommRing.Poly.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_denote(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denoteAsIntModule(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteAsIntModule def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denoteAsIntModule___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteAsIntModule (boxed)
+        l_Lean_Grind_CommRing_Poly_denoteAsIntModule___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteAsIntModule._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denoteAsIntModule___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denoteAsIntModule._redArg (boxed)
+        l_Lean_Grind_CommRing_Poly_denote___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote (boxed)
+        l_Lean_Grind_CommRing_Poly_denote___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denote___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote._redArg (boxed)
+        l_Lean_Grind_CommRing_Poly_denote_x27(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote' def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denote_x27___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote' (boxed)
+        l_Lean_Grind_CommRing_Poly_denote_x27___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote'._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Poly_denote_x27___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote'._redArg (boxed)
+        l_Lean_Grind_CommRing_Poly_denote_x27_go(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote'.go def (Erased, Object, @& Object, Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_denote_x27_go___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote'.go (boxed)
+        l_Lean_Grind_CommRing_Poly_denote_x27_go___redArg(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote'.go._redArg def (Object, @& Object, Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_denote_x27_go___redArg___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.denote'.go._redArg (boxed)
+        l_Lean_Grind_CommRing_Poly_num_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Poly.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Grind_CommRing_Poly_num_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Poly.num.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_Power_denote(O, O, O, O) -> O; // Lean.Grind.CommRing.Power.denote def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Power_denote___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Power.denote (boxed)
+        l_Lean_Grind_CommRing_Power_denote___redArg(O, O, O) -> O; // Lean.Grind.CommRing.Power.denote._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_Power_denote___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Power.denote._redArg (boxed)
+        l_Lean_Grind_CommRing_Var_denote(O, O, O) -> O; // Lean.Grind.CommRing.Var.denote def (Erased, @& Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_Var_denote___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Var.denote (boxed)
+        l_Lean_Grind_CommRing_Var_denote___redArg(O, O) -> O; // Lean.Grind.CommRing.Var.denote._redArg def (@& Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_Var_denote___redArg___boxed(O, O) -> O; // Lean.Grind.CommRing.Var.denote._redArg (boxed)
+        l_Lean_Grind_CommRing_denoteTerm(O, O, O, O, O) -> O; // Lean.Grind.CommRing.denoteTerm def (Erased, Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_denoteTerm___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.denoteTerm (boxed)
+        l_Lean_Grind_CommRing_denoteTerm___redArg(O, O, O, O) -> O; // Lean.Grind.CommRing.denoteTerm._redArg def (Object, @& Object, TObject, TObject) : TObject
+        l_Lean_Grind_CommRing_denoteTerm___redArg___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.denoteTerm._redArg (boxed)
+        l_Lean_Grind_CommRing_eq__gcd__cert(O, O, O, O, O) -> u8; // Lean.Grind.CommRing.eq_gcd_cert def (@& TObject, @& TObject, @& Object, @& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_eq__gcd__cert___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.eq_gcd_cert (boxed)
+        l_Lean_Grind_CommRing_instBEqExpr_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqExpr.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_instBEqExpr_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqExpr.beq (boxed)
+        l_Lean_Grind_CommRing_instBEqMon_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqMon.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_Grind_CommRing_instBEqMon_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqMon.beq (boxed)
+        l_Lean_Grind_CommRing_instBEqPoly_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqPoly.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_instBEqPoly_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqPoly.beq (boxed)
+        l_Lean_Grind_CommRing_instBEqPower_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqPower.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_instBEqPower_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqPower.beq (boxed)
+        l_Lean_Grind_CommRing_instHashableExpr_hash(O) -> u64; // Lean.Grind.CommRing.instHashableExpr.hash def (@& Object) : UInt64
+        l_Lean_Grind_CommRing_instHashableExpr_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashableExpr.hash (boxed)
+        l_Lean_Grind_CommRing_instHashableMon_hash(O) -> u64; // Lean.Grind.CommRing.instHashableMon.hash def (@& TObject) : UInt64
+        l_Lean_Grind_CommRing_instHashableMon_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashableMon.hash (boxed)
+        l_Lean_Grind_CommRing_instHashablePoly_hash(O) -> u64; // Lean.Grind.CommRing.instHashablePoly.hash def (@& Object) : UInt64
+        l_Lean_Grind_CommRing_instHashablePoly_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashablePoly.hash (boxed)
+        l_Lean_Grind_CommRing_instHashablePower_hash(O) -> u64; // Lean.Grind.CommRing.instHashablePower.hash def (@& Object) : UInt64
+        l_Lean_Grind_CommRing_instHashablePower_hash___boxed(O) -> O; // Lean.Grind.CommRing.instHashablePower.hash (boxed)
+        l_Lean_Grind_CommRing_instReprExpr_repr(O, O) -> O; // Lean.Grind.CommRing.instReprExpr.repr def (Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_instReprExpr_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprExpr.repr (boxed)
+        l_Lean_Grind_CommRing_instReprMon_repr(O, O) -> O; // Lean.Grind.CommRing.instReprMon.repr def (TObject, @& TObject) : TObject
+        l_Lean_Grind_CommRing_instReprMon_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprMon.repr (boxed)
+        l_Lean_Grind_CommRing_instReprPoly_repr(O, O) -> O; // Lean.Grind.CommRing.instReprPoly.repr def (Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_instReprPoly_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprPoly.repr (boxed)
+        l_Lean_Grind_CommRing_instReprPower_repr(O, O) -> O; // Lean.Grind.CommRing.instReprPower.repr def (Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_instReprPower_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprPower.repr (boxed)
+        l_Lean_Grind_CommRing_instReprPower_repr___redArg(O) -> O; // Lean.Grind.CommRing.instReprPower.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Lean_Grind_CommRing_instBEqExpr, l_Lean_Grind_CommRing_instBEqMon, l_Lean_Grind_CommRing_instBEqPoly, l_Lean_Grind_CommRing_instBEqPower, l_Lean_Grind_CommRing_instHashableExpr, l_Lean_Grind_CommRing_instHashableMon, l_Lean_Grind_CommRing_instHashablePoly, l_Lean_Grind_CommRing_instHashablePower, l_Lean_Grind_CommRing_instInhabitedPower, l_Lean_Grind_CommRing_instInhabitedPower_default, l_Lean_Grind_CommRing_instReprExpr, l_Lean_Grind_CommRing_instReprMon, l_Lean_Grind_CommRing_instReprPoly, l_Lean_Grind_CommRing_instReprPower];
+    globals [l_Lean_Grind_CommRing_hugeFuel, l_Lean_Grind_CommRing_instInhabitedExpr, l_Lean_Grind_CommRing_instInhabitedExpr_default, l_Lean_Grind_CommRing_instInhabitedMon, l_Lean_Grind_CommRing_instInhabitedMon_default, l_Lean_Grind_CommRing_instInhabitedPoly, l_Lean_Grind_CommRing_instInhabitedPoly_default];
+    scalar_globals [];
+    port "Lean.Grind.CommRing.Power.varLt" = crate::tactics::init::grind::ring::comm_solver::power_var_lt {
+        fn l_Lean_Grind_CommRing_Power_varLt(x0: &lean_types::init::grind::ring::comm_solver::Power, x1: &lean_types::init::grind::ring::comm_solver::Power) -> bool;
+        boxed l_Lean_Grind_CommRing_Power_varLt___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.ofVar" = crate::tactics::init::grind::ring::comm_solver::mon_of_var {
+        fn l_Lean_Grind_CommRing_Mon_ofVar(x0: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Mon;
+    }
+    port "Lean.Grind.CommRing.Mon.concat" = crate::tactics::init::grind::ring::comm_solver::mon_concat {
+        fn l_Lean_Grind_CommRing_Mon_concat(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+        boxed l_Lean_Grind_CommRing_Mon_concat___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.mulPow" = crate::tactics::init::grind::ring::comm_solver::mon_mul_pow {
+        fn l_Lean_Grind_CommRing_Mon_mulPow(x0: lean_types::init::grind::ring::comm_solver::Power, x1: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+    }
+    port "Lean.Grind.CommRing.Mon.mulPow_nc" = crate::tactics::init::grind::ring::comm_solver::mon_mul_pow_nc {
+        fn l_Lean_Grind_CommRing_Mon_mulPow__nc(x0: lean_types::init::grind::ring::comm_solver::Power, x1: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+    }
+    port "Lean.Grind.CommRing.Mon.length" = crate::tactics::init::grind::ring::comm_solver::mon_length {
+        fn l_Lean_Grind_CommRing_Mon_length(x0: &lean_types::init::grind::ring::comm_solver::Mon) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Mon_length___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.mul" = crate::tactics::init::grind::ring::comm_solver::mon_mul {
+        fn l_Lean_Grind_CommRing_Mon_mul(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+    }
+    port "Lean.Grind.CommRing.Mon.mul.go" = crate::tactics::init::grind::ring::comm_solver::mon_mul_go_entry {
+        fn l_Lean_Grind_CommRing_Mon_mul_go(x0: &lean_obj::Nat, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+        boxed l_Lean_Grind_CommRing_Mon_mul_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.mul_nc" = crate::tactics::init::grind::ring::comm_solver::mon_mul_nc {
+        fn l_Lean_Grind_CommRing_Mon_mul__nc(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+    }
+    port "Lean.Grind.CommRing.Mon.degree" = crate::tactics::init::grind::ring::comm_solver::degree {
+        fn l_Lean_Grind_CommRing_Mon_degree(x0: &lean_types::init::grind::ring::comm_solver::Mon) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Mon_degree___boxed;
+    }
+    port "Lean.Grind.CommRing.Var.revlex" = crate::tactics::init::grind::ring::comm_solver::var_revlex {
+        fn l_Lean_Grind_CommRing_Var_revlex(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_Var_revlex___boxed;
+    }
+    port "Lean.Grind.CommRing.powerRevlex" = crate::tactics::init::grind::ring::comm_solver::power_revlex {
+        fn l_Lean_Grind_CommRing_powerRevlex(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_powerRevlex___boxed;
+    }
+    port "Lean.Grind.CommRing.Power.revlex" = crate::tactics::init::grind::ring::comm_solver::power_revlex_p {
+        fn l_Lean_Grind_CommRing_Power_revlex(x0: &lean_types::init::grind::ring::comm_solver::Power, x1: &lean_types::init::grind::ring::comm_solver::Power) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_Power_revlex___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.revlexWF" = crate::tactics::init::grind::ring::comm_solver::mon_revlex_wf {
+        fn l_Lean_Grind_CommRing_Mon_revlexWF(x0: &lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_Mon_revlexWF___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.revlexFuel" = crate::tactics::init::grind::ring::comm_solver::mon_revlex_fuel {
+        fn l_Lean_Grind_CommRing_Mon_revlexFuel(x0: &lean_obj::Nat, x1: &lean_types::init::grind::ring::comm_solver::Mon, x2: &lean_types::init::grind::ring::comm_solver::Mon) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_Mon_revlexFuel___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.revlex" = crate::tactics::init::grind::ring::comm_solver::mon_revlex {
+        fn l_Lean_Grind_CommRing_Mon_revlex(x0: &lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_Mon_revlex___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.grevlex" = crate::tactics::init::grind::ring::comm_solver::grevlex {
+        fn l_Lean_Grind_CommRing_Mon_grevlex(x0: &lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_Grind_CommRing_Mon_grevlex___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.degreeOf" = crate::tactics::init::grind::ring::comm_solver::degree_of {
+        fn l_Lean_Grind_CommRing_Mon_degreeOf(x0: &lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Mon_degreeOf___boxed;
+    }
+    port "Lean.Grind.CommRing.Mon.cancelVar" = crate::tactics::init::grind::ring::comm_solver::mon_cancel_var {
+        fn l_Lean_Grind_CommRing_Mon_cancelVar(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Mon;
+        boxed l_Lean_Grind_CommRing_Mon_cancelVar___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.ofMon" = crate::tactics::init::grind::ring::comm_solver::of_mon {
+        fn l_Lean_Grind_CommRing_Poly_ofMon(x0: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.ofVar" = crate::tactics::init::grind::ring::comm_solver::poly_of_var {
+        fn l_Lean_Grind_CommRing_Poly_ofVar(x0: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.isSorted" = crate::tactics::init::grind::ring::comm_solver::is_sorted {
+        fn l_Lean_Grind_CommRing_Poly_isSorted(x0: &lean_types::init::grind::ring::comm_solver::Poly) -> bool;
+        boxed l_Lean_Grind_CommRing_Poly_isSorted___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.addConst" = crate::tactics::init::grind::ring::comm_solver::add_const {
+        fn l_Lean_Grind_CommRing_Poly_addConst(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Int) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_addConst___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.addConst.go" = crate::tactics::init::grind::ring::comm_solver::poly_add_const_go {
+        fn l_Lean_Grind_CommRing_Poly_addConst_go(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_addConst_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.insert" = crate::tactics::init::grind::ring::comm_solver::poly_insert {
+        fn l_Lean_Grind_CommRing_Poly_insert(x0: lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.insert.go" = crate::tactics::init::grind::ring::comm_solver::poly_insert_go {
+        fn l_Lean_Grind_CommRing_Poly_insert_go(x0: lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.concat" = crate::tactics::init::grind::ring::comm_solver::poly_concat {
+        fn l_Lean_Grind_CommRing_Poly_concat(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mulConst" = crate::tactics::init::grind::ring::comm_solver::mul_const {
+        fn l_Lean_Grind_CommRing_Poly_mulConst(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulConst___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulConst.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_const_go {
+        fn l_Lean_Grind_CommRing_Poly_mulConst_go(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulConst_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMon" = crate::tactics::init::grind::ring::comm_solver::mul_mon {
+        fn l_Lean_Grind_CommRing_Poly_mulMon(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMon___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMon.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_mon_go {
+        fn l_Lean_Grind_CommRing_Poly_mulMon_go(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMon_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMon_nc" = crate::tactics::init::grind::ring::comm_solver::mul_mon_nc {
+        fn l_Lean_Grind_CommRing_Poly_mulMon__nc(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMon__nc___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMon_nc.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_mon_nc_go {
+        fn l_Lean_Grind_CommRing_Poly_mulMon__nc_go(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMon__nc_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.combine" = crate::tactics::init::grind::ring::comm_solver::combine {
+        fn l_Lean_Grind_CommRing_Poly_combine(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.combine.go" = crate::tactics::init::grind::ring::comm_solver::poly_combine_go {
+        fn l_Lean_Grind_CommRing_Poly_combine_go(x0: lean_obj::Nat, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mul" = crate::tactics::init::grind::ring::comm_solver::poly_mul {
+        fn l_Lean_Grind_CommRing_Poly_mul(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mul.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_go {
+        fn l_Lean_Grind_CommRing_Poly_mul_go(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mul_nc" = crate::tactics::init::grind::ring::comm_solver::poly_mul_nc {
+        fn l_Lean_Grind_CommRing_Poly_mul__nc(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mul_nc.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_nc_go {
+        fn l_Lean_Grind_CommRing_Poly_mul__nc_go(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.pow" = crate::tactics::init::grind::ring::comm_solver::poly_pow {
+        fn l_Lean_Grind_CommRing_Poly_pow(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_pow___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.pow_nc" = crate::tactics::init::grind::ring::comm_solver::poly_pow_nc {
+        fn l_Lean_Grind_CommRing_Poly_pow__nc(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_pow__nc___boxed;
+    }
+    port "Lean.Grind.CommRing.Expr.toPoly" = crate::tactics::init::grind::ring::comm_solver::to_poly {
+        fn l_Lean_Grind_CommRing_Expr_toPoly(x0: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Expr.toPoly_nc" = crate::tactics::init::grind::ring::comm_solver::to_poly_nc {
+        fn l_Lean_Grind_CommRing_Expr_toPoly__nc(x0: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.cancelVar'" = crate::tactics::init::grind::ring::comm_solver::cancel_var_prime {
+        fn l_Lean_Grind_CommRing_Poly_cancelVar_x27(x0: &lean_obj::Int, x1: &lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_cancelVar_x27___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.cancelVar" = crate::tactics::init::grind::ring::comm_solver::poly_cancel_var {
+        fn l_Lean_Grind_CommRing_Poly_cancelVar(x0: &lean_obj::Int, x1: &lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_cancelVar___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.gcdCoeffs" = crate::tactics::init::grind::ring::comm_solver::gcd_coeffs {
+        fn l_Lean_Grind_CommRing_Poly_gcdCoeffs(x0: &lean_types::init::grind::ring::comm_solver::Poly) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Poly_gcdCoeffs___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.gcdCoeffs.go" = crate::tactics::init::grind::ring::comm_solver::poly_gcd_coeffs_go {
+        fn l_Lean_Grind_CommRing_Poly_gcdCoeffs_go(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Poly_gcdCoeffs_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.divConst" = crate::tactics::init::grind::ring::comm_solver::div_const {
+        fn l_Lean_Grind_CommRing_Poly_divConst(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Int) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_divConst___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.maxDegreeOf" = crate::tactics::init::grind::ring::comm_solver::max_degree_of {
+        fn l_Lean_Grind_CommRing_Poly_maxDegreeOf(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Poly_maxDegreeOf___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.maxDegreeOf.go" = crate::tactics::init::grind::ring::comm_solver::poly_max_degree_of_go {
+        fn l_Lean_Grind_CommRing_Poly_maxDegreeOf_go(x0: &lean_obj::Nat, x1: &lean_types::init::grind::ring::comm_solver::Poly, x2: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_Grind_CommRing_Poly_maxDegreeOf_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.normEq0" = crate::tactics::init::grind::ring::comm_solver::norm_eq0 {
+        fn l_Lean_Grind_CommRing_Poly_normEq0(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.addConstC" = crate::tactics::init::grind::ring::comm_solver::add_const_c {
+        fn l_Lean_Grind_CommRing_Poly_addConstC(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Int, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_addConstC___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.insertC" = crate::tactics::init::grind::ring::comm_solver::poly_insert_c {
+        fn l_Lean_Grind_CommRing_Poly_insertC(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_insertC___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.insertC.go" = crate::tactics::init::grind::ring::comm_solver::poly_insert_c_go {
+        fn l_Lean_Grind_CommRing_Poly_insertC_go(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: lean_obj::Nat, x2: lean_obj::Int, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mulConstC" = crate::tactics::init::grind::ring::comm_solver::mul_const_c {
+        fn l_Lean_Grind_CommRing_Poly_mulConstC(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulConstC___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulConstC.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_const_c_go {
+        fn l_Lean_Grind_CommRing_Poly_mulConstC_go(x0: &lean_obj::Int, x1: lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulConstC_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMonC" = crate::tactics::init::grind::ring::comm_solver::mul_mon_c {
+        fn l_Lean_Grind_CommRing_Poly_mulMonC(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMonC___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMonC.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_mon_c_go {
+        fn l_Lean_Grind_CommRing_Poly_mulMonC_go(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_obj::Nat, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMonC_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMonC_nc" = crate::tactics::init::grind::ring::comm_solver::mul_mon_c_nc {
+        fn l_Lean_Grind_CommRing_Poly_mulMonC__nc(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMonC__nc___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.mulMonC_nc.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_mon_c_nc_go {
+        fn l_Lean_Grind_CommRing_Poly_mulMonC__nc_go(x0: &lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon, x2: lean_obj::Nat, x3: lean_types::init::grind::ring::comm_solver::Poly, x4: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_mulMonC__nc_go___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.combineC" = crate::tactics::init::grind::ring::comm_solver::combine_c {
+        fn l_Lean_Grind_CommRing_Poly_combineC(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mulC" = crate::tactics::init::grind::ring::comm_solver::poly_mul_c {
+        fn l_Lean_Grind_CommRing_Poly_mulC(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mulC.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_c_go {
+        fn l_Lean_Grind_CommRing_Poly_mulC_go(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mulC_nc" = crate::tactics::init::grind::ring::comm_solver::poly_mul_c_nc {
+        fn l_Lean_Grind_CommRing_Poly_mulC__nc(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Poly, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.mulC_nc.go" = crate::tactics::init::grind::ring::comm_solver::poly_mul_c_nc_go {
+        fn l_Lean_Grind_CommRing_Poly_mulC__nc_go(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.powC" = crate::tactics::init::grind::ring::comm_solver::poly_pow_c {
+        fn l_Lean_Grind_CommRing_Poly_powC(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_powC___boxed;
+    }
+    port "Lean.Grind.CommRing.Poly.powC_nc" = crate::tactics::init::grind::ring::comm_solver::poly_pow_c_nc {
+        fn l_Lean_Grind_CommRing_Poly_powC__nc(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+        boxed l_Lean_Grind_CommRing_Poly_powC__nc___boxed;
+    }
+    port "Lean.Grind.CommRing.Expr.toPolyC" = crate::tactics::init::grind::ring::comm_solver::expr_to_poly_c {
+        fn l_Lean_Grind_CommRing_Expr_toPolyC(x0: lean_types::init::grind::ring::comm_solver::Expr, x1: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Expr.toPolyC.go" = crate::tactics::init::grind::ring::comm_solver::expr_to_poly_c_go {
+        fn l_Lean_Grind_CommRing_Expr_toPolyC_go(x0: lean_obj::Nat, x1: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Expr.toPolyC_nc" = crate::tactics::init::grind::ring::comm_solver::to_poly_c_nc {
+        fn l_Lean_Grind_CommRing_Expr_toPolyC__nc(x0: lean_types::init::grind::ring::comm_solver::Expr, x1: lean_obj::Nat) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Expr.toPolyC_nc.go" = crate::tactics::init::grind::ring::comm_solver::expr_to_poly_c_nc_go {
+        fn l_Lean_Grind_CommRing_Expr_toPolyC__nc_go(x0: lean_obj::Nat, x1: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+}
+
+lean_obj::export! {
+    module init_grind_ring_fieldsolver = "Init.Grind.Ring.FieldSolver";
+    initializers runtime_initialize_Init_Grind_Ring_FieldSolver, meta_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+    imports [
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ordered_Field: runtime_initialize_Init_Grind_Ordered_Field, initialize_Init_Grind_Ordered_Field;
+        Init_Data_Nat_Gcd: runtime_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd;
+        Init_LawfulBEqTactics: runtime_initialize_Init_LawfulBEqTactics, initialize_Init_LawfulBEqTactics;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ordered_Field, runtime_initialize_Init_Data_Nat_Gcd, runtime_initialize_Init_LawfulBEqTactics, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Grind_CommRing_Expr_cancelInvs__cert(O, O, O) -> u8; // Lean.Grind.CommRing.Expr.cancelInvs_cert def (TObject, Object, Object) : UInt8
+        l_Lean_Grind_CommRing_Expr_cancelInvs__cert___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Expr.cancelInvs_cert (boxed)
+        l_Lean_Grind_CommRing_Expr_toPolyQ(O, O, O) -> O; // Lean.Grind.CommRing.Expr.toPolyQ def (Object, TObject, TObject) : Object
+        l_Lean_Grind_CommRing_Expr_toPolyQ__cert(O, O, O, O) -> u8; // Lean.Grind.CommRing.Expr.toPolyQ_cert def (TObject, TObject, Object, Object) : UInt8
+        l_Lean_Grind_CommRing_Expr_toPolyQ__cert___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.toPolyQ_cert (boxed)
+        l_Lean_Grind_CommRing_InvVars_denoteInvs(O, O, O) -> O; // Lean.Grind.CommRing.InvVars.denoteInvs def (Erased, Object, TObject) : TObject
+        l_Lean_Grind_CommRing_InvVars_denoteInvs___redArg(O, O) -> O; // Lean.Grind.CommRing.InvVars.denoteInvs._redArg def (Object, TObject) : TObject
+        l_Lean_Grind_CommRing_InvVars_denoteVars(O, O, O) -> O; // Lean.Grind.CommRing.InvVars.denoteVars def (Erased, @& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_InvVars_denoteVars___boxed(O, O, O) -> O; // Lean.Grind.CommRing.InvVars.denoteVars (boxed)
+        l_Lean_Grind_CommRing_InvVars_denoteVars___redArg(O, O) -> O; // Lean.Grind.CommRing.InvVars.denoteVars._redArg def (@& Object, TObject) : TObject
+        l_Lean_Grind_CommRing_InvVars_denoteVars___redArg___boxed(O, O) -> O; // Lean.Grind.CommRing.InvVars.denoteVars._redArg (boxed)
+        l_Lean_Grind_CommRing_PolyQ_denote(O, O, O, O) -> O; // Lean.Grind.CommRing.PolyQ.denote def (Erased, Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_PolyQ_denote___boxed(O, O, O, O) -> O; // Lean.Grind.CommRing.PolyQ.denote (boxed)
+        l_Lean_Grind_CommRing_PolyQ_denote___redArg(O, O, O) -> O; // Lean.Grind.CommRing.PolyQ.denote._redArg def (Object, @& Object, Object) : TObject
+        l_Lean_Grind_CommRing_PolyQ_denote___redArg___boxed(O, O, O) -> O; // Lean.Grind.CommRing.PolyQ.denote._redArg (boxed)
+        l_Lean_Grind_CommRing_instBEqPolyQ_beq(O, O) -> u8; // Lean.Grind.CommRing.instBEqPolyQ.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Grind_CommRing_instBEqPolyQ_beq___boxed(O, O) -> O; // Lean.Grind.CommRing.instBEqPolyQ.beq (boxed)
+        l_Lean_Grind_CommRing_instReprPolyQ_repr(O, O) -> O; // Lean.Grind.CommRing.instReprPolyQ.repr def (Object, @& TObject) : TObject
+        l_Lean_Grind_CommRing_instReprPolyQ_repr___boxed(O, O) -> O; // Lean.Grind.CommRing.instReprPolyQ.repr (boxed)
+        l_Lean_Grind_CommRing_instReprPolyQ_repr___redArg(O) -> O; // Lean.Grind.CommRing.instReprPolyQ.repr._redArg def (Object) : TObject
+        l_Lean_Grind_CommRing_normA__cert(O, O, O, O, O) -> u8; // Lean.Grind.CommRing.normA_cert def (TObject, Object, Object, Object, Object) : UInt8
+        l_Lean_Grind_CommRing_normA__cert___boxed(O, O, O, O, O) -> O; // Lean.Grind.CommRing.normA_cert (boxed)
+        l_Lean_Grind_CommRing_normQ__cert(O, O, O, O, O, O) -> u8; // Lean.Grind.CommRing.normQ_cert def (TObject, TObject, Object, Object, Object, Object) : UInt8
+        l_Lean_Grind_CommRing_normQ__cert___boxed(O, O, O, O, O, O) -> O; // Lean.Grind.CommRing.normQ_cert (boxed)
+        l_List_foldl___at___00Lean_Grind_CommRing_Poly_cancelInvs_spec__0(O, O) -> O; // List.foldl._at_.Lean.Grind.CommRing.Poly.cancelInvs.spec_0 def (Object, TObject) : Object
+    ];
+    aliases [l_Lean_Grind_CommRing_instBEqPolyQ, l_Lean_Grind_CommRing_instReprPolyQ];
+    globals [l_Lean_Grind_CommRing_instInhabitedPolyQ, l_Lean_Grind_CommRing_instInhabitedPolyQ_default];
+    scalar_globals [];
+    port "Lean.Grind.CommRing.Mon.cancelInv" = crate::tactics::init::grind::ring::field_solver::mon_cancel_inv {
+        fn l_Lean_Grind_CommRing_Mon_cancelInv(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Mon;
+    }
+    port "Lean.Grind.CommRing.Poly.cancelInv" = crate::tactics::init::grind::ring::field_solver::poly_cancel_inv {
+        fn l_Lean_Grind_CommRing_Poly_cancelInv(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.cancelInv.go" = crate::tactics::init::grind::ring::field_solver::poly_cancel_inv_go {
+        fn l_Lean_Grind_CommRing_Poly_cancelInv_go(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::init::grind::ring::comm_solver::Poly, x3: lean_types::init::grind::ring::comm_solver::Poly) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.cancelInvs" = crate::tactics::init::grind::ring::field_solver::cancel_invs {
+        fn l_Lean_Grind_CommRing_Poly_cancelInvs(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>) -> lean_types::init::grind::ring::comm_solver::Poly;
+    }
+    port "Lean.Grind.CommRing.Poly.substInv" = crate::tactics::init::grind::ring::field_solver::poly_subst_inv {
+        fn l_Lean_Grind_CommRing_Poly_substInv(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::init::grind::ring::field_solver::PolyQ;
+        boxed l_Lean_Grind_CommRing_Poly_substInv___boxed;
+    }
+    port "Lean.Grind.CommRing.PolyQ.substInv" = crate::tactics::init::grind::ring::field_solver::poly_q_subst_inv {
+        fn l_Lean_Grind_CommRing_PolyQ_substInv(x0: lean_types::init::grind::ring::field_solver::PolyQ, x1: &lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::init::grind::ring::field_solver::PolyQ;
+        boxed l_Lean_Grind_CommRing_PolyQ_substInv___boxed;
+    }
+    port "Lean.Grind.CommRing.PolyQ.reduce" = crate::tactics::init::grind::ring::field_solver::poly_q_reduce {
+        fn l_Lean_Grind_CommRing_PolyQ_reduce(x0: lean_types::init::grind::ring::field_solver::PolyQ) -> lean_types::init::grind::ring::field_solver::PolyQ;
+    }
+    port "Lean.Grind.CommRing.Poly.toPolyQ" = crate::tactics::init::grind::ring::field_solver::poly_to_poly_q {
+        fn l_Lean_Grind_CommRing_Poly_toPolyQ(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>, x2: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>) -> lean_types::init::grind::ring::field_solver::PolyQ;
+    }
+}
+
+lean_obj::export! {
+    module init_omega_coeffs = "Init.Omega.Coeffs";
+    initializers runtime_initialize_Init_Omega_Coeffs, meta_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
+    imports [
+        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
+    ];
+    phases runtime [runtime_initialize_Init_Omega_IntList] meta [];
+    forward [
+        l_Lean_Omega_Coeffs_bmod__dot__sub__dot__bmod(O, O, O) -> O; // Lean.Omega.Coeffs.bmod_dot_sub_dot_bmod def (TObject, TObject, TObject) : TObject
+        l_Lean_Omega_Coeffs_findIdx_x3f(O, O) -> O; // Lean.Omega.Coeffs.findIdx? def (Object, TObject) : TObject
+        l_Lean_Omega_Coeffs_map(O, O) -> O; // Lean.Omega.Coeffs.map def (Object, TObject) : TObject
+        l_Lean_Omega_Coeffs_ofList(O) -> O; // Lean.Omega.Coeffs.ofList def (@& TObject) : TObject
+        l_Lean_Omega_Coeffs_ofList___boxed(O) -> O; // Lean.Omega.Coeffs.ofList (boxed)
+        l_Lean_Omega_Coeffs_toList(O) -> O; // Lean.Omega.Coeffs.toList def (@& TObject) : TObject
+        l_Lean_Omega_Coeffs_toList___boxed(O) -> O; // Lean.Omega.Coeffs.toList (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Omega.Coeffs.get" = crate::tactics::init::omega::coeffs::get {
+        fn l_Lean_Omega_Coeffs_get(x0: &lean_types::List<lean_obj::Int>, x1: lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Lean_Omega_Coeffs_get___boxed;
+    }
+    port "Lean.Omega.Coeffs.set" = crate::tactics::init::omega::coeffs::set {
+        fn l_Lean_Omega_Coeffs_set(x0: lean_types::List<lean_obj::Int>, x1: &lean_obj::Nat, x2: lean_obj::Int) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_Coeffs_set___boxed;
+    }
+    port "Lean.Omega.Coeffs.gcd" = crate::tactics::init::omega::coeffs::gcd {
+        fn l_Lean_Omega_Coeffs_gcd(x0: &lean_types::List<lean_obj::Int>) -> lean_obj::Nat;
+        boxed l_Lean_Omega_Coeffs_gcd___boxed;
+    }
+    port "Lean.Omega.Coeffs.smul" = crate::tactics::init::omega::coeffs::smul {
+        fn l_Lean_Omega_Coeffs_smul(x0: lean_types::List<lean_obj::Int>, x1: &lean_obj::Int) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_Coeffs_smul___boxed;
+    }
+    port "Lean.Omega.Coeffs.sdiv" = crate::tactics::init::omega::coeffs::sdiv {
+        fn l_Lean_Omega_Coeffs_sdiv(x0: lean_types::List<lean_obj::Int>, x1: &lean_obj::Int) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_Coeffs_sdiv___boxed;
+    }
+    port "Lean.Omega.Coeffs.dot" = crate::tactics::init::omega::coeffs::dot {
+        fn l_Lean_Omega_Coeffs_dot(x0: &lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_obj::Int;
+        boxed l_Lean_Omega_Coeffs_dot___boxed;
+    }
+    port "Lean.Omega.Coeffs.add" = crate::tactics::init::omega::coeffs::add {
+        fn l_Lean_Omega_Coeffs_add(x0: lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.Coeffs.sub" = crate::tactics::init::omega::coeffs::sub {
+        fn l_Lean_Omega_Coeffs_sub(x0: lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.Coeffs.neg" = crate::tactics::init::omega::coeffs::neg {
+        fn l_Lean_Omega_Coeffs_neg(x0: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.Coeffs.combo" = crate::tactics::init::omega::coeffs::combo {
+        fn l_Lean_Omega_Coeffs_combo(x0: &lean_obj::Int, x1: lean_types::List<lean_obj::Int>, x2: &lean_obj::Int, x3: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_Coeffs_combo___boxed;
+    }
+    port "Lean.Omega.Coeffs.length" = crate::tactics::init::omega::coeffs::length {
+        fn l_Lean_Omega_Coeffs_length(x0: &lean_types::List<lean_obj::Int>) -> lean_obj::Nat;
+        boxed l_Lean_Omega_Coeffs_length___boxed;
+    }
+    port "Lean.Omega.Coeffs.leading" = crate::tactics::init::omega::coeffs::leading {
+        fn l_Lean_Omega_Coeffs_leading(x0: &lean_types::List<lean_obj::Int>) -> lean_obj::Int;
+        boxed l_Lean_Omega_Coeffs_leading___boxed;
+    }
+    port "Lean.Omega.Coeffs.bmod" = crate::tactics::init::omega::coeffs::bmod {
+        fn l_Lean_Omega_Coeffs_bmod(x0: lean_types::List<lean_obj::Int>, x1: lean_obj::Nat) -> lean_types::List<lean_obj::Int>;
+    }
+}
+
+lean_obj::export! {
+    module init_omega_constraint = "Init.Omega.Constraint";
+    initializers runtime_initialize_Init_Omega_Constraint, meta_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
+    imports [
+        Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_Omega_Int: runtime_initialize_Init_Omega_Int, initialize_Init_Omega_Int;
+        Init_PropLemmas: runtime_initialize_Init_PropLemmas, initialize_Init_PropLemmas;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega_Int, runtime_initialize_Init_PropLemmas, runtime_initialize_Init_RCases] meta [];
+    forward [
+        l_Lean_Omega_Constraint_add(O, O) -> O; // Lean.Omega.Constraint.add def (Object, Object) : Object
+        l_Lean_Omega_Constraint_div(O, O) -> O; // Lean.Omega.Constraint.div def (Object, TObject) : Object
+        l_Lean_Omega_Constraint_exact(O) -> O; // Lean.Omega.Constraint.exact def (TObject) : Object
+        l_Lean_Omega_Constraint_flip(O) -> O; // Lean.Omega.Constraint.flip def (Object) : Object
+        l_Lean_Omega_Constraint_map(O, O) -> O; // Lean.Omega.Constraint.map def (Object, Object) : Object
+        l_Lean_Omega_Constraint_neg(O) -> O; // Lean.Omega.Constraint.neg def (Object) : Object
+        l_Lean_Omega_Constraint_sat(O, O) -> u8; // Lean.Omega.Constraint.sat def (@& Object, @& TObject) : UInt8
+        l_Lean_Omega_Constraint_sat___boxed(O, O) -> O; // Lean.Omega.Constraint.sat (boxed)
+        l_Lean_Omega_Constraint_sat_x27(O, O, O) -> u8; // Lean.Omega.Constraint.sat' def (@& Object, @& TObject, TObject) : UInt8
+        l_Lean_Omega_Constraint_sat_x27___boxed(O, O, O) -> O; // Lean.Omega.Constraint.sat' (boxed)
+        l_Lean_Omega_Constraint_translate(O, O) -> O; // Lean.Omega.Constraint.translate def (Object, TObject) : Object
+        l_Lean_Omega_LowerBound_sat(O, O) -> u8; // Lean.Omega.LowerBound.sat def (@& TObject, @& TObject) : UInt8
+        l_Lean_Omega_LowerBound_sat___boxed(O, O) -> O; // Lean.Omega.LowerBound.sat (boxed)
+        l_Lean_Omega_UpperBound_sat(O, O) -> u8; // Lean.Omega.UpperBound.sat def (@& TObject, @& TObject) : UInt8
+        l_Lean_Omega_UpperBound_sat___boxed(O, O) -> O; // Lean.Omega.UpperBound.sat (boxed)
+        l_Lean_Omega_bmod__div__term(O, O, O) -> O; // Lean.Omega.bmod_div_term def (TObject, TObject, TObject) : TObject
+        l_Lean_Omega_instBEqConstraint_beq(O, O) -> u8; // Lean.Omega.instBEqConstraint.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Omega_instBEqConstraint_beq___boxed(O, O) -> O; // Lean.Omega.instBEqConstraint.beq (boxed)
+        l_Lean_Omega_instDecidableEqConstraint(O, O) -> u8; // Lean.Omega.instDecidableEqConstraint def (Object, Object) : UInt8
+        l_Lean_Omega_instDecidableEqConstraint___boxed(O, O) -> O; // Lean.Omega.instDecidableEqConstraint (boxed)
+        l_Lean_Omega_instDecidableEqConstraint_decEq(O, O) -> u8; // Lean.Omega.instDecidableEqConstraint.decEq def (Object, Object) : UInt8
+        l_Lean_Omega_instDecidableEqConstraint_decEq___boxed(O, O) -> O; // Lean.Omega.instDecidableEqConstraint.decEq (boxed)
+        l_Lean_Omega_instReprConstraint_repr(O, O) -> O; // Lean.Omega.instReprConstraint.repr def (Object, @& TObject) : TObject
+        l_Lean_Omega_instReprConstraint_repr___boxed(O, O) -> O; // Lean.Omega.instReprConstraint.repr (boxed)
+        l_Lean_Omega_instReprConstraint_repr___redArg(O) -> O; // Lean.Omega.instReprConstraint.repr._redArg def (Object) : TObject
+        l_Lean_Omega_normalize(O) -> O; // Lean.Omega.normalize def (Object) : Object
+        l_Lean_Omega_normalize_x3f(O) -> O; // Lean.Omega.normalize? def (Object) : TObject
+        l_Lean_Omega_positivize_x3f(O) -> O; // Lean.Omega.positivize? def (Object) : TObject
+        l_Lean_Omega_tidy(O) -> O; // Lean.Omega.tidy def (Object) : Object
+    ];
+    aliases [l_Lean_Omega_Constraint_instToString, l_Lean_Omega_Constraint_trivial, l_Lean_Omega_instBEqConstraint, l_Lean_Omega_instReprConstraint];
+    globals [l_Lean_Omega_Constraint_impossible];
+    scalar_globals [];
+    port "Lean.Omega.Constraint.isImpossible" = crate::tactics::init::omega::constraint::is_impossible {
+        fn l_Lean_Omega_Constraint_isImpossible(x0: &lean_types::init::omega::constraint::Constraint) -> bool;
+        boxed l_Lean_Omega_Constraint_isImpossible___boxed;
+    }
+    port "Lean.Omega.Constraint.isExact" = crate::tactics::init::omega::constraint::is_exact {
+        fn l_Lean_Omega_Constraint_isExact(x0: &lean_types::init::omega::constraint::Constraint) -> bool;
+        boxed l_Lean_Omega_Constraint_isExact___boxed;
+    }
+    port "Lean.Omega.Constraint.scale" = crate::tactics::init::omega::constraint::scale {
+        fn l_Lean_Omega_Constraint_scale(x0: lean_obj::Int, x1: lean_types::init::omega::constraint::Constraint) -> lean_types::init::omega::constraint::Constraint;
+    }
+    port "Lean.Omega.Constraint.combo" = crate::tactics::init::omega::constraint::combo {
+        fn l_Lean_Omega_Constraint_combo(x0: lean_obj::Int, x1: lean_types::init::omega::constraint::Constraint, x2: lean_obj::Int, x3: lean_types::init::omega::constraint::Constraint) -> lean_types::init::omega::constraint::Constraint;
+    }
+    port "Lean.Omega.Constraint.combine" = crate::tactics::init::omega::constraint::combine {
+        fn l_Lean_Omega_Constraint_combine(x0: lean_types::init::omega::constraint::Constraint, x1: lean_types::init::omega::constraint::Constraint) -> lean_types::init::omega::constraint::Constraint;
+    }
+    port "Lean.Omega.tidy?" = crate::tactics::init::omega::constraint::tidy_q {
+        fn l_Lean_Omega_tidy_x3f(x0: lean_types::Prod<lean_types::init::omega::constraint::Constraint, lean_types::List<lean_obj::Int>>) -> lean_types::Option<lean_types::Prod<lean_types::init::omega::constraint::Constraint, lean_types::List<lean_obj::Int>>>;
+    }
+    port "Lean.Omega.tidyConstraint" = crate::tactics::init::omega::constraint::tidy_constraint {
+        fn l_Lean_Omega_tidyConstraint(x0: lean_types::init::omega::constraint::Constraint, x1: lean_types::List<lean_obj::Int>) -> lean_types::init::omega::constraint::Constraint;
+    }
+    port "Lean.Omega.tidyCoeffs" = crate::tactics::init::omega::constraint::tidy_coeffs {
+        fn l_Lean_Omega_tidyCoeffs(x0: lean_types::init::omega::constraint::Constraint, x1: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.bmod_coeffs" = crate::tactics::init::omega::constraint::bmod_coeffs {
+        fn l_Lean_Omega_bmod__coeffs(x0: lean_obj::Nat, x1: &lean_obj::Nat, x2: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_bmod__coeffs___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_omega_intlist = "Init.Omega.IntList";
+    initializers runtime_initialize_Init_Omega_IntList, meta_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
+    imports [
+        Init_Data_Int_DivMod_Bootstrap: runtime_initialize_Init_Data_Int_DivMod_Bootstrap, initialize_Init_Data_Int_DivMod_Bootstrap;
+        Init_Data_Nat_Gcd: runtime_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd;
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
+        Init_PropLemmas: runtime_initialize_Init_PropLemmas, initialize_Init_PropLemmas;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Bootstrap, runtime_initialize_Init_Data_Nat_Gcd, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Data_Nat_Dvd, runtime_initialize_Init_PropLemmas, runtime_initialize_Init_RCases] meta [];
+    forward [
+        l_Lean_Omega_IntList_bmod__dot__sub__dot__bmod(O, O, O) -> O; // Lean.Omega.IntList.bmod_dot_sub_dot_bmod def (TObject, TObject, TObject) : TObject
+        l_List_zipWithAll___at___00Lean_Omega_IntList_add_spec__0(O, O) -> O; // List.zipWithAll._at_.Lean.Omega.IntList.add.spec_0 def (TObject, TObject) : TObject
+        l_List_zipWithAll___at___00Lean_Omega_IntList_combo_spec__0(O, O, O, O) -> O; // List.zipWithAll._at_.Lean.Omega.IntList.combo.spec_0 def (@& TObject, @& TObject, TObject, TObject) : TObject
+        l_List_zipWithAll___at___00Lean_Omega_IntList_combo_spec__0___boxed(O, O, O, O) -> O; // List.zipWithAll._at_.Lean.Omega.IntList.combo.spec_0 (boxed)
+        l_List_zipWithAll___at___00Lean_Omega_IntList_sub_spec__0(O, O) -> O; // List.zipWithAll._at_.Lean.Omega.IntList.sub.spec_0 def (TObject, TObject) : TObject
+    ];
+    aliases [l_Lean_Omega_IntList_instAdd, l_Lean_Omega_IntList_instHMulInt, l_Lean_Omega_IntList_instMul, l_Lean_Omega_IntList_instNeg, l_Lean_Omega_IntList_instSub];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Omega.IntList.get" = crate::tactics::init::omega::int_list::get {
+        fn l_Lean_Omega_IntList_get(x0: &lean_types::List<lean_obj::Int>, x1: lean_obj::Nat) -> lean_obj::Int;
+        boxed l_Lean_Omega_IntList_get___boxed;
+    }
+    port "Lean.Omega.IntList.set" = crate::tactics::init::omega::int_list::set {
+        fn l_Lean_Omega_IntList_set(x0: lean_types::List<lean_obj::Int>, x1: &lean_obj::Nat, x2: lean_obj::Int) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_IntList_set___boxed;
+    }
+    port "Lean.Omega.IntList.leading" = crate::tactics::init::omega::int_list::leading {
+        fn l_Lean_Omega_IntList_leading(x0: &lean_types::List<lean_obj::Int>) -> lean_obj::Int;
+        boxed l_Lean_Omega_IntList_leading___boxed;
+    }
+    port "Lean.Omega.IntList.add" = crate::tactics::init::omega::int_list::add {
+        fn l_Lean_Omega_IntList_add(x0: lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.IntList.mul" = crate::tactics::init::omega::int_list::mul {
+        fn l_Lean_Omega_IntList_mul(x0: &lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_IntList_mul___boxed;
+    }
+    port "Lean.Omega.IntList.neg" = crate::tactics::init::omega::int_list::neg {
+        fn l_Lean_Omega_IntList_neg(x0: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.IntList.sub" = crate::tactics::init::omega::int_list::sub {
+        fn l_Lean_Omega_IntList_sub(x0: lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+    }
+    port "Lean.Omega.IntList.smul" = crate::tactics::init::omega::int_list::smul {
+        fn l_Lean_Omega_IntList_smul(x0: lean_types::List<lean_obj::Int>, x1: &lean_obj::Int) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_IntList_smul___boxed;
+    }
+    port "Lean.Omega.IntList.combo" = crate::tactics::init::omega::int_list::combo {
+        fn l_Lean_Omega_IntList_combo(x0: &lean_obj::Int, x1: lean_types::List<lean_obj::Int>, x2: &lean_obj::Int, x3: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_IntList_combo___boxed;
+    }
+    port "Lean.Omega.IntList.sum" = crate::tactics::init::omega::int_list::sum {
+        fn l_Lean_Omega_IntList_sum(x0: &lean_types::List<lean_obj::Int>) -> lean_obj::Int;
+        boxed l_Lean_Omega_IntList_sum___boxed;
+    }
+    port "Lean.Omega.IntList.dot" = crate::tactics::init::omega::int_list::dot {
+        fn l_Lean_Omega_IntList_dot(x0: &lean_types::List<lean_obj::Int>, x1: lean_types::List<lean_obj::Int>) -> lean_obj::Int;
+        boxed l_Lean_Omega_IntList_dot___boxed;
+    }
+    port "Lean.Omega.IntList.sdiv" = crate::tactics::init::omega::int_list::sdiv {
+        fn l_Lean_Omega_IntList_sdiv(x0: lean_types::List<lean_obj::Int>, x1: &lean_obj::Int) -> lean_types::List<lean_obj::Int>;
+        boxed l_Lean_Omega_IntList_sdiv___boxed;
+    }
+    port "Lean.Omega.IntList.gcd" = crate::tactics::init::omega::int_list::gcd {
+        fn l_Lean_Omega_IntList_gcd(x0: &lean_types::List<lean_obj::Int>) -> lean_obj::Nat;
+        boxed l_Lean_Omega_IntList_gcd___boxed;
+    }
+    port "Lean.Omega.IntList.bmod" = crate::tactics::init::omega::int_list::bmod {
+        fn l_Lean_Omega_IntList_bmod(x0: lean_types::List<lean_obj::Int>, x1: lean_obj::Nat) -> lean_types::List<lean_obj::Int>;
+    }
+}
+
+lean_obj::export! {
+    module init_omega_linearcombo = "Init.Omega.LinearCombo";
+    initializers runtime_initialize_Init_Omega_LinearCombo, meta_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
+    imports [
+        Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_RCases] meta [];
+    forward [
+        l_Lean_Omega_LinearCombo_eval(O, O) -> O; // Lean.Omega.LinearCombo.eval def (@& Object, TObject) : TObject
+        l_Lean_Omega_LinearCombo_eval___boxed(O, O) -> O; // Lean.Omega.LinearCombo.eval (boxed)
+        l_Lean_Omega_LinearCombo_isAtom(O) -> u8; // Lean.Omega.LinearCombo.isAtom def (Object) : UInt8
+        l_Lean_Omega_LinearCombo_isAtom___boxed(O) -> O; // Lean.Omega.LinearCombo.isAtom (boxed)
+        l_Lean_Omega_instDecidableEqLinearCombo(O, O) -> u8; // Lean.Omega.instDecidableEqLinearCombo def (Object, Object) : UInt8
+        l_Lean_Omega_instDecidableEqLinearCombo___boxed(O, O) -> O; // Lean.Omega.instDecidableEqLinearCombo (boxed)
+        l_Lean_Omega_instDecidableEqLinearCombo_decEq(O, O) -> u8; // Lean.Omega.instDecidableEqLinearCombo.decEq def (Object, Object) : UInt8
+        l_Lean_Omega_instDecidableEqLinearCombo_decEq___boxed(O, O) -> O; // Lean.Omega.instDecidableEqLinearCombo.decEq (boxed)
+        l_Lean_Omega_instReprLinearCombo_repr(O, O) -> O; // Lean.Omega.instReprLinearCombo.repr def (Object, @& TObject) : TObject
+        l_Lean_Omega_instReprLinearCombo_repr___boxed(O, O) -> O; // Lean.Omega.instReprLinearCombo.repr (boxed)
+        l_Lean_Omega_instReprLinearCombo_repr___redArg(O) -> O; // Lean.Omega.instReprLinearCombo.repr._redArg def (Object) : TObject
+        l___private_Init_Omega_LinearCombo_0__Lean_Omega_LinearCombo_join(O) -> O; // _private.Init.Omega.LinearCombo.0.Lean.Omega.LinearCombo.join def (@& TObject) : Object
+        l___private_Init_Omega_LinearCombo_0__Lean_Omega_LinearCombo_join___boxed(O) -> O; // _private.Init.Omega.LinearCombo.0.Lean.Omega.LinearCombo.join (boxed)
+    ];
+    aliases [l_Lean_Omega_LinearCombo_instAdd, l_Lean_Omega_LinearCombo_instHMulInt, l_Lean_Omega_LinearCombo_instNeg, l_Lean_Omega_LinearCombo_instSub, l_Lean_Omega_LinearCombo_instToString, l_Lean_Omega_instReprLinearCombo];
+    globals [l_Lean_Omega_LinearCombo_instInhabited];
+    scalar_globals [];
+    port "Lean.Omega.LinearCombo.coordinate" = crate::tactics::init::omega::linear_combo::coordinate {
+        fn l_Lean_Omega_LinearCombo_coordinate(x0: &lean_obj::Nat) -> lean_types::init::omega::linear_combo::LinearCombo;
+        boxed l_Lean_Omega_LinearCombo_coordinate___boxed;
+    }
+    port "Lean.Omega.LinearCombo.add" = crate::tactics::init::omega::linear_combo::add {
+        fn l_Lean_Omega_LinearCombo_add(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
+    }
+    port "Lean.Omega.LinearCombo.sub" = crate::tactics::init::omega::linear_combo::sub {
+        fn l_Lean_Omega_LinearCombo_sub(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
+    }
+    port "Lean.Omega.LinearCombo.neg" = crate::tactics::init::omega::linear_combo::neg {
+        fn l_Lean_Omega_LinearCombo_neg(x0: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
+    }
+    port "Lean.Omega.LinearCombo.smul" = crate::tactics::init::omega::linear_combo::smul {
+        fn l_Lean_Omega_LinearCombo_smul(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: &lean_obj::Int) -> lean_types::init::omega::linear_combo::LinearCombo;
+        boxed l_Lean_Omega_LinearCombo_smul___boxed;
+    }
+    port "Lean.Omega.LinearCombo.mul" = crate::tactics::init::omega::linear_combo::mul {
+        fn l_Lean_Omega_LinearCombo_mul(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
+    }
+}
+
+lean_obj::export! {
     module init_sharecommon = "Init.ShareCommon";
     initializers runtime_initialize_Init_ShareCommon, meta_initialize_Init_ShareCommon, initialize_Init_ShareCommon;
     imports [
@@ -2961,6 +4081,22 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_data_ac_pending;
+    port "Lean.Data.AC.instBEqExpr.beq" = crate::derived::lean_data_ac_inst_beq_expr_beq {
+        fn l_Lean_Data_AC_instBEqExpr_beq(x0: &lean_types::init::data::ac::Expr, x1: &lean_types::init::data::ac::Expr) -> bool;
+        boxed l_Lean_Data_AC_instBEqExpr_beq___boxed;
+    }
+    global l_Lean_Data_AC_instBEqExpr = crate::derived::lean_data_ac_inst_beq_expr;
+    global l_Lean_Data_AC_instInhabitedExpr = crate::derived::lean_data_ac_inst_inhabited_expr;
+    global l_Lean_Data_AC_instInhabitedExpr_default = crate::derived::lean_data_ac_inst_inhabited_expr_default;
+    port "Lean.Data.AC.instReprExpr.repr" = crate::derived::lean_data_ac_inst_repr_expr_repr {
+        fn l_Lean_Data_AC_instReprExpr_repr(x0: lean_types::init::data::ac::Expr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Data_AC_instReprExpr_repr___boxed;
+    }
+    global l_Lean_Data_AC_instReprExpr = crate::derived::lean_data_ac_inst_repr_expr;
+}
+
+lean_obj::export! {
     pending init_data_int_bitwise_basic_pending;
     global l_Int_instComplement = crate::gen_constants::c_l_int_instcomplement;
     global l_Int_instHShiftLeftNat = crate::gen_constants::c_l_int_insthshiftleftnat;
@@ -3240,6 +4376,200 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_grind_ac_pending;
+    port "Lean.Grind.AC.instBEqExpr.beq" = crate::derived::lean_grind_ac_inst_beq_expr_beq {
+        fn l_Lean_Grind_AC_instBEqExpr_beq(x0: &lean_types::init::grind::ac::Expr, x1: &lean_types::init::grind::ac::Expr) -> bool;
+        boxed l_Lean_Grind_AC_instBEqExpr_beq___boxed;
+    }
+    global l_Lean_Grind_AC_instBEqExpr = crate::derived::lean_grind_ac_inst_beq_expr;
+    global l_Lean_Grind_AC_instInhabitedExpr = crate::derived::lean_grind_ac_inst_inhabited_expr;
+    global l_Lean_Grind_AC_instInhabitedExpr_default = crate::derived::lean_grind_ac_inst_inhabited_expr_default;
+    port "Lean.Grind.AC.instReprExpr.repr" = crate::derived::lean_grind_ac_inst_repr_expr_repr {
+        fn l_Lean_Grind_AC_instReprExpr_repr(x0: lean_types::init::grind::ac::Expr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_AC_instReprExpr_repr___boxed;
+    }
+    global l_Lean_Grind_AC_instReprExpr = crate::derived::lean_grind_ac_inst_repr_expr;
+    port "Lean.Grind.AC.instBEqSeq.beq" = crate::derived::lean_grind_ac_inst_beq_seq_beq {
+        fn l_Lean_Grind_AC_instBEqSeq_beq(x0: &lean_types::init::grind::ac::Seq, x1: &lean_types::init::grind::ac::Seq) -> bool;
+        boxed l_Lean_Grind_AC_instBEqSeq_beq___boxed;
+    }
+    global l_Lean_Grind_AC_instBEqSeq = crate::derived::lean_grind_ac_inst_beq_seq;
+    global l_Lean_Grind_AC_instInhabitedSeq = crate::derived::lean_grind_ac_inst_inhabited_seq;
+    global l_Lean_Grind_AC_instInhabitedSeq_default = crate::derived::lean_grind_ac_inst_inhabited_seq_default;
+    port "Lean.Grind.AC.instReprSeq.repr" = crate::derived::lean_grind_ac_inst_repr_seq_repr {
+        fn l_Lean_Grind_AC_instReprSeq_repr(x0: lean_types::init::grind::ac::Seq, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_AC_instReprSeq_repr___boxed;
+    }
+    global l_Lean_Grind_AC_instReprSeq = crate::derived::lean_grind_ac_inst_repr_seq;
+}
+
+lean_obj::export! {
+    pending init_grind_ordered_linarith_pending;
+    port "Lean.Grind.Linarith.instBEqExpr.beq" = crate::derived::lean_grind_linarith_inst_beq_expr_beq {
+        fn l_Lean_Grind_Linarith_instBEqExpr_beq(x0: &lean_types::init::grind::ordered::linarith::Expr, x1: &lean_types::init::grind::ordered::linarith::Expr) -> bool;
+        boxed l_Lean_Grind_Linarith_instBEqExpr_beq___boxed;
+    }
+    global l_Lean_Grind_Linarith_instBEqExpr = crate::derived::lean_grind_linarith_inst_beq_expr;
+    global l_Lean_Grind_Linarith_instInhabitedExpr = crate::derived::lean_grind_linarith_inst_inhabited_expr;
+    global l_Lean_Grind_Linarith_instInhabitedExpr_default = crate::derived::lean_grind_linarith_inst_inhabited_expr_default;
+    port "Lean.Grind.Linarith.instReprExpr.repr" = crate::derived::lean_grind_linarith_inst_repr_expr_repr {
+        fn l_Lean_Grind_Linarith_instReprExpr_repr(x0: lean_types::init::grind::ordered::linarith::Expr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_Linarith_instReprExpr_repr___boxed;
+    }
+    global l_Lean_Grind_Linarith_instReprExpr = crate::derived::lean_grind_linarith_inst_repr_expr;
+    port "Lean.Grind.Linarith.instBEqPoly.beq" = crate::derived::lean_grind_linarith_inst_beq_poly_beq {
+        fn l_Lean_Grind_Linarith_instBEqPoly_beq(x0: &lean_types::init::grind::ordered::linarith::Poly, x1: &lean_types::init::grind::ordered::linarith::Poly) -> bool;
+        boxed l_Lean_Grind_Linarith_instBEqPoly_beq___boxed;
+    }
+    global l_Lean_Grind_Linarith_instBEqPoly = crate::derived::lean_grind_linarith_inst_beq_poly;
+    port "Lean.Grind.Linarith.instReprPoly.repr" = crate::derived::lean_grind_linarith_inst_repr_poly_repr {
+        fn l_Lean_Grind_Linarith_instReprPoly_repr(x0: lean_types::init::grind::ordered::linarith::Poly, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_Linarith_instReprPoly_repr___boxed;
+    }
+    global l_Lean_Grind_Linarith_instReprPoly = crate::derived::lean_grind_linarith_inst_repr_poly;
+}
+
+lean_obj::export! {
+    pending init_grind_ring_commsolver_pending;
+    port "Lean.Grind.CommRing.instBEqExpr.beq" = crate::derived::lean_grind_comm_ring_inst_beq_expr_beq {
+        fn l_Lean_Grind_CommRing_instBEqExpr_beq(x0: &lean_types::init::grind::ring::comm_solver::Expr, x1: &lean_types::init::grind::ring::comm_solver::Expr) -> bool;
+        boxed l_Lean_Grind_CommRing_instBEqExpr_beq___boxed;
+    }
+    global l_Lean_Grind_CommRing_instBEqExpr = crate::derived::lean_grind_comm_ring_inst_beq_expr;
+    port "Lean.Grind.CommRing.instHashableExpr.hash" = crate::derived::lean_grind_comm_ring_inst_hashable_expr_hash {
+        fn l_Lean_Grind_CommRing_instHashableExpr_hash(x0: &lean_types::init::grind::ring::comm_solver::Expr) -> u64;
+        boxed l_Lean_Grind_CommRing_instHashableExpr_hash___boxed;
+    }
+    global l_Lean_Grind_CommRing_instHashableExpr = crate::derived::lean_grind_comm_ring_inst_hashable_expr;
+    global l_Lean_Grind_CommRing_instInhabitedExpr = crate::derived::lean_grind_comm_ring_inst_inhabited_expr;
+    global l_Lean_Grind_CommRing_instInhabitedExpr_default = crate::derived::lean_grind_comm_ring_inst_inhabited_expr_default;
+    port "Lean.Grind.CommRing.instReprExpr.repr" = crate::derived::lean_grind_comm_ring_inst_repr_expr_repr {
+        fn l_Lean_Grind_CommRing_instReprExpr_repr(x0: lean_types::init::grind::ring::comm_solver::Expr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_CommRing_instReprExpr_repr___boxed;
+    }
+    global l_Lean_Grind_CommRing_instReprExpr = crate::derived::lean_grind_comm_ring_inst_repr_expr;
+    port "Lean.Grind.CommRing.instBEqMon.beq" = crate::derived::lean_grind_comm_ring_inst_beq_mon_beq {
+        fn l_Lean_Grind_CommRing_instBEqMon_beq(x0: &lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> bool;
+        boxed l_Lean_Grind_CommRing_instBEqMon_beq___boxed;
+    }
+    global l_Lean_Grind_CommRing_instBEqMon = crate::derived::lean_grind_comm_ring_inst_beq_mon;
+    port "Lean.Grind.CommRing.instHashableMon.hash" = crate::derived::lean_grind_comm_ring_inst_hashable_mon_hash {
+        fn l_Lean_Grind_CommRing_instHashableMon_hash(x0: &lean_types::init::grind::ring::comm_solver::Mon) -> u64;
+        boxed l_Lean_Grind_CommRing_instHashableMon_hash___boxed;
+    }
+    global l_Lean_Grind_CommRing_instHashableMon = crate::derived::lean_grind_comm_ring_inst_hashable_mon;
+    global l_Lean_Grind_CommRing_instInhabitedMon = crate::derived::lean_grind_comm_ring_inst_inhabited_mon;
+    global l_Lean_Grind_CommRing_instInhabitedMon_default = crate::derived::lean_grind_comm_ring_inst_inhabited_mon_default;
+    port "Lean.Grind.CommRing.instReprMon.repr" = crate::derived::lean_grind_comm_ring_inst_repr_mon_repr {
+        fn l_Lean_Grind_CommRing_instReprMon_repr(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_CommRing_instReprMon_repr___boxed;
+    }
+    global l_Lean_Grind_CommRing_instReprMon = crate::derived::lean_grind_comm_ring_inst_repr_mon;
+    port "Lean.Grind.CommRing.instBEqPoly.beq" = crate::derived::lean_grind_comm_ring_inst_beq_poly_beq {
+        fn l_Lean_Grind_CommRing_instBEqPoly_beq(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_types::init::grind::ring::comm_solver::Poly) -> bool;
+        boxed l_Lean_Grind_CommRing_instBEqPoly_beq___boxed;
+    }
+    global l_Lean_Grind_CommRing_instBEqPoly = crate::derived::lean_grind_comm_ring_inst_beq_poly;
+    port "Lean.Grind.CommRing.instHashablePoly.hash" = crate::derived::lean_grind_comm_ring_inst_hashable_poly_hash {
+        fn l_Lean_Grind_CommRing_instHashablePoly_hash(x0: &lean_types::init::grind::ring::comm_solver::Poly) -> u64;
+        boxed l_Lean_Grind_CommRing_instHashablePoly_hash___boxed;
+    }
+    global l_Lean_Grind_CommRing_instHashablePoly = crate::derived::lean_grind_comm_ring_inst_hashable_poly;
+    global l_Lean_Grind_CommRing_instInhabitedPoly = crate::derived::lean_grind_comm_ring_inst_inhabited_poly;
+    global l_Lean_Grind_CommRing_instInhabitedPoly_default = crate::derived::lean_grind_comm_ring_inst_inhabited_poly_default;
+    port "Lean.Grind.CommRing.instReprPoly.repr" = crate::derived::lean_grind_comm_ring_inst_repr_poly_repr {
+        fn l_Lean_Grind_CommRing_instReprPoly_repr(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_CommRing_instReprPoly_repr___boxed;
+    }
+    global l_Lean_Grind_CommRing_instReprPoly = crate::derived::lean_grind_comm_ring_inst_repr_poly;
+    port "Lean.Grind.CommRing.instBEqPower.beq" = crate::derived::lean_grind_comm_ring_inst_beq_power_beq {
+        fn l_Lean_Grind_CommRing_instBEqPower_beq(x0: &lean_types::init::grind::ring::comm_solver::Power, x1: &lean_types::init::grind::ring::comm_solver::Power) -> bool;
+        boxed l_Lean_Grind_CommRing_instBEqPower_beq___boxed;
+    }
+    global l_Lean_Grind_CommRing_instBEqPower = crate::derived::lean_grind_comm_ring_inst_beq_power;
+    port "Lean.Grind.CommRing.instHashablePower.hash" = crate::derived::lean_grind_comm_ring_inst_hashable_power_hash {
+        fn l_Lean_Grind_CommRing_instHashablePower_hash(x0: &lean_types::init::grind::ring::comm_solver::Power) -> u64;
+        boxed l_Lean_Grind_CommRing_instHashablePower_hash___boxed;
+    }
+    global l_Lean_Grind_CommRing_instHashablePower = crate::derived::lean_grind_comm_ring_inst_hashable_power;
+    global l_Lean_Grind_CommRing_instInhabitedPower = crate::derived::lean_grind_comm_ring_inst_inhabited_power;
+    global l_Lean_Grind_CommRing_instInhabitedPower_default = crate::derived::lean_grind_comm_ring_inst_inhabited_power_default;
+    port "Lean.Grind.CommRing.instReprPower.repr" = crate::derived::lean_grind_comm_ring_inst_repr_power_repr {
+        fn l_Lean_Grind_CommRing_instReprPower_repr(x0: lean_types::init::grind::ring::comm_solver::Power, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_CommRing_instReprPower_repr___boxed;
+        red_arg l_Lean_Grind_CommRing_instReprPower_repr___redArg(x0);
+    }
+    global l_Lean_Grind_CommRing_instReprPower = crate::derived::lean_grind_comm_ring_inst_repr_power;
+    global l_Lean_Grind_CommRing_hugeFuel = crate::gen_constants::c_l_lean_grind_commring_hugefuel;
+}
+
+lean_obj::export! {
+    pending init_grind_ring_fieldsolver_pending;
+    port "Lean.Grind.CommRing.instBEqPolyQ.beq" = crate::derived::lean_grind_comm_ring_inst_beq_poly_q_beq {
+        fn l_Lean_Grind_CommRing_instBEqPolyQ_beq(x0: &lean_types::init::grind::ring::field_solver::PolyQ, x1: &lean_types::init::grind::ring::field_solver::PolyQ) -> bool;
+        boxed l_Lean_Grind_CommRing_instBEqPolyQ_beq___boxed;
+    }
+    global l_Lean_Grind_CommRing_instBEqPolyQ = crate::derived::lean_grind_comm_ring_inst_beq_poly_q;
+    global l_Lean_Grind_CommRing_instInhabitedPolyQ = crate::derived::lean_grind_comm_ring_inst_inhabited_poly_q;
+    global l_Lean_Grind_CommRing_instInhabitedPolyQ_default = crate::derived::lean_grind_comm_ring_inst_inhabited_poly_q_default;
+    port "Lean.Grind.CommRing.instReprPolyQ.repr" = crate::derived::lean_grind_comm_ring_inst_repr_poly_q_repr {
+        fn l_Lean_Grind_CommRing_instReprPolyQ_repr(x0: lean_types::init::grind::ring::field_solver::PolyQ, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Grind_CommRing_instReprPolyQ_repr___boxed;
+        red_arg l_Lean_Grind_CommRing_instReprPolyQ_repr___redArg(x0);
+    }
+    global l_Lean_Grind_CommRing_instReprPolyQ = crate::derived::lean_grind_comm_ring_inst_repr_poly_q;
+}
+
+lean_obj::export! {
+    pending init_omega_constraint_pending;
+    port "Lean.Omega.instBEqConstraint.beq" = crate::derived::lean_omega_inst_beq_constraint_beq {
+        fn l_Lean_Omega_instBEqConstraint_beq(x0: &lean_types::init::omega::constraint::Constraint, x1: &lean_types::init::omega::constraint::Constraint) -> bool;
+        boxed l_Lean_Omega_instBEqConstraint_beq___boxed;
+    }
+    global l_Lean_Omega_instBEqConstraint = crate::derived::lean_omega_inst_beq_constraint;
+    port "Lean.Omega.instDecidableEqConstraint.decEq" = crate::derived::lean_omega_inst_decidable_eq_constraint_dec_eq {
+        fn l_Lean_Omega_instDecidableEqConstraint_decEq(x0: lean_types::init::omega::constraint::Constraint, x1: lean_types::init::omega::constraint::Constraint) -> bool;
+        boxed l_Lean_Omega_instDecidableEqConstraint_decEq___boxed;
+    }
+    port "Lean.Omega.instReprConstraint.repr" = crate::derived::lean_omega_inst_repr_constraint_repr {
+        fn l_Lean_Omega_instReprConstraint_repr(x0: lean_types::init::omega::constraint::Constraint, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Omega_instReprConstraint_repr___boxed;
+        red_arg l_Lean_Omega_instReprConstraint_repr___redArg(x0);
+    }
+    global l_Lean_Omega_instReprConstraint = crate::derived::lean_omega_inst_repr_constraint;
+    global l_Lean_Omega_Constraint_instToString = crate::gen_constants::c_l_lean_omega_constraint_insttostring;
+    global l_Lean_Omega_Constraint_trivial = crate::gen_constants::c_l_lean_omega_constraint_trivial;
+}
+
+lean_obj::export! {
+    pending init_omega_intlist_pending;
+    global l_Lean_Omega_IntList_instAdd = crate::gen_constants::c_l_lean_omega_intlist_instadd;
+    global l_Lean_Omega_IntList_instHMulInt = crate::gen_constants::c_l_lean_omega_intlist_insthmulint;
+    global l_Lean_Omega_IntList_instMul = crate::gen_constants::c_l_lean_omega_intlist_instmul;
+    global l_Lean_Omega_IntList_instNeg = crate::gen_constants::c_l_lean_omega_intlist_instneg;
+    global l_Lean_Omega_IntList_instSub = crate::gen_constants::c_l_lean_omega_intlist_instsub;
+}
+
+lean_obj::export! {
+    pending init_omega_linearcombo_pending;
+    port "Lean.Omega.instDecidableEqLinearCombo.decEq" = crate::derived::lean_omega_inst_decidable_eq_linear_combo_dec_eq {
+        fn l_Lean_Omega_instDecidableEqLinearCombo_decEq(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> bool;
+        boxed l_Lean_Omega_instDecidableEqLinearCombo_decEq___boxed;
+    }
+    port "Lean.Omega.instReprLinearCombo.repr" = crate::derived::lean_omega_inst_repr_linear_combo_repr {
+        fn l_Lean_Omega_instReprLinearCombo_repr(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Omega_instReprLinearCombo_repr___boxed;
+        red_arg l_Lean_Omega_instReprLinearCombo_repr___redArg(x0);
+    }
+    global l_Lean_Omega_instReprLinearCombo = crate::derived::lean_omega_inst_repr_linear_combo;
+    global l_Lean_Omega_LinearCombo_instAdd = crate::gen_constants::c_l_lean_omega_linearcombo_instadd;
+    global l_Lean_Omega_LinearCombo_instHMulInt = crate::gen_constants::c_l_lean_omega_linearcombo_insthmulint;
+    global l_Lean_Omega_LinearCombo_instNeg = crate::gen_constants::c_l_lean_omega_linearcombo_instneg;
+    global l_Lean_Omega_LinearCombo_instSub = crate::gen_constants::c_l_lean_omega_linearcombo_instsub;
+    global l_Lean_Omega_LinearCombo_instToString = crate::gen_constants::c_l_lean_omega_linearcombo_insttostring;
+}
+
+lean_obj::export! {
     pending init_system_filepath_pending;
     port "System.instDecidableEqFilePath.decEq" = crate::derived::system_inst_decidable_eq_file_path_dec_eq {
         fn l_System_instDecidableEqFilePath_decEq(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_types::init::system::file_path::FilePath) -> bool;
@@ -3340,5 +4670,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_dynamic, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sync_mutex];
+    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_dynamic, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sync_mutex];
 }

@@ -2,6 +2,18 @@
 //! the globals this crate's generated glue defines (`crate::exports`) that the workspace reads,
 //! under the module paths of lean-calls: each reads the crate's own storage in place.
 pub mod init {
+    pub mod grind {
+        pub mod ring {
+            pub mod comm_solver {
+                lean_obj::own_global! {
+                    /// `Lean.Grind.CommRing.instInhabitedPoly.default`
+                    pub static INST_INHABITED_POLY_DEFAULT: lean_types::init::grind::ring::comm_solver::Poly = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instInhabitedPoly_default;
+                    /// `Lean.Grind.CommRing.instInhabitedExpr.default`
+                    pub static INST_INHABITED_EXPR_DEFAULT: lean_types::init::grind::ring::comm_solver::Expr = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instInhabitedExpr_default;
+                }
+            }
+        }
+    }
     pub mod system {
         pub mod file_path {
             lean_obj::own_global! {
