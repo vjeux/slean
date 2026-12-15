@@ -131,13 +131,23 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
+    let plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(&inv).as_ref())
+        .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&plan)?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
     }
     log_native(args);
     Ok(run_build(&plan, &inv))
+}
+
+/// spec 031 FR29: the build caches a build fetches first (Lake's `extraDep` jobs), unless it is
+/// a `--no-build` run, which fetches nothing.
+fn fetch_opts(inv: &Invocation) -> Option<super::build::FetchOpts> {
+    (!inv.opts.no_build).then(|| super::build::FetchOpts {
+        lean_toolchain: lean_toolchain(),
+        wfail: inv.opts.fail_level.unwrap_or(3) <= 2,
+    })
 }
 
 /// Builds `plan` as `lake build` does: its exit code.
@@ -278,8 +288,13 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan =
-        Plan::new(ws, toolchain, std::slice::from_ref(spec)).map_err(|e| format!("plan: {e}"))?;
+    let plan = Plan::new_with(
+        ws,
+        toolchain,
+        std::slice::from_ref(spec),
+        fetch_opts(inv).as_ref(),
+    )
+    .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&plan)?;
     let [exe] = plan.exes.as_slice() else {
         return Err("exe: not one executable planned".into());
@@ -842,7 +857,8 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
             if !inv.opts.no_build {
                 super::cdn::fill_workspace(&ws, &tc);
             }
-            Plan::new(ws, tc, &inv.args).map_err(|e| format!("plan: {e}"))
+            Plan::new_with(ws, tc, &inv.args, fetch_opts(inv).as_ref())
+                .map_err(|e| format!("plan: {e}"))
         })
         .and_then(|mut plan| {
             probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;

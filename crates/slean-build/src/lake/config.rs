@@ -308,6 +308,10 @@ pub struct PackageConfig {
     pub precompile_modules: bool,
     /// `preferReleaseBuild`: the package's `extraDep` job fetches its cloud release.
     pub prefer_release_build: bool,
+    /// `releaseRepo` and `buildArchive` (spec 031 FR29): where the cloud release is, and the
+    /// archive's file name (default `Lake.defaultBuildArchive`).
+    pub release_repo: Option<String>,
+    pub build_archive: Option<String>,
     pub allow_import_all: bool,
     pub bootstrap: bool,
     pub enable_artifact_cache: Option<bool>,

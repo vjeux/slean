@@ -1571,10 +1571,11 @@ pub fn run(args: &Args) -> Result<(), String> {
         setup_wrong.is_empty(),
         setup_wrong.join("\n\n"),
     );
-    // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched in a build
-    // (the native build leaves the fetch to Lake's own): the archive's native binary removed, its
-    // other files kept, the build directory marked. On stock Lake compiled from its IR (a cold-tail
-    // toolchain) Lake's own `Package.fetchBuildArchive` runs, then FR18's strip and mark.
+    // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched by Lake's
+    // own build (`SLEAN_OFF=lake-native`; the native path's fetch is step 35's): the archive's
+    // native binary removed, its other files kept, the build directory marked. On stock Lake
+    // compiled from its IR (the default toolchain) Lake's own `Package.fetchBuildArchive` runs,
+    // then FR18's strip and mark.
     let fr = scratch.join("fr18");
     let fr_dep = fr.join("dep");
     self::write(
@@ -1630,7 +1631,12 @@ pub fn run(args: &Args) -> Result<(), String> {
     )?;
     self::write(&fr_root.join("R.lean"), "import Dep\ndef r := d\n")?;
     run_in(&fr_root, &lake, &["update"], &native_env)?;
-    let fr_run = run_in(&fr_root, &lake, &["build"], &native_env)?;
+    let fr_run = run_in(
+        &fr_root,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
     let fr_build = fr_root.join(".lake/packages/dep/.lake/build");
     step(
         33,
@@ -1713,6 +1719,128 @@ pub fn run(args: &Args) -> Result<(), String> {
             && dep_stale == 0
             && root_stale_log.contains("delegated (artifact cache: root has modules to build)"),
         format!("{dep_mapped_log}\n{dep_stale_log}\n{root_stale_log}"),
+    );
+    // 35. A dependency's build cache fetched natively (spec 031 FR29): a dependency without a
+    // build directory that prefers its GitHub release has it fetched (`dep:optRelease`, then
+    // unpacked, stripped and marked, FR18) or, at a revision no tag names, fails to (`extraDep`
+    // warns, the dependency is built from source), natively and with Lake's own build's output.
+    let bc = scratch.join("fetch");
+    let bc_dep = bc.join("dep");
+    self::write(
+        &bc_dep.join("lakefile.toml"),
+        &format!(
+            "name = \"dep\"\ndefaultTargets = [\"Dep\"]\npreferReleaseBuild = true\nreleaseRepo = \"file://{}\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+            bc.join("repo").display()
+        ),
+    )?;
+    self::write(&bc_dep.join("Dep.lean"), "def d := 1\n")?;
+    let commit = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-qm",
+        "c",
+    ];
+    for args in [&["init", "-q"][..], &["add", "-A"], &commit, &["tag", "v1"]] {
+        git(&bc_dep, args)?;
+    }
+    self::write(&bc_dep.join("Extra.lean"), "def e := 2\n")?;
+    git(&bc_dep, &["add", "-A"])?;
+    git(&bc_dep, &commit)?;
+    let untagged = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(&bc_dep)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    let untagged = String::from_utf8_lossy(&untagged.stdout).trim().to_string();
+    let bc_staged = bc.join("staged");
+    self::write(&bc_staged.join("lib/lean/fake.so"), "not code\n")?;
+    self::write(&bc_staged.join("lib/lean/note.txt"), "kept\n")?;
+    let bc_release = bc
+        .join("repo/releases/download/v1")
+        .join(format!("dep-{}.tar.gz", lean_target()));
+    std::fs::create_dir_all(bc_release.parent().unwrap()).map_err(|e| e.to_string())?;
+    let tar = Command::new("tar")
+        .arg("-czf")
+        .arg(&bc_release)
+        .arg("-C")
+        .arg(&bc_staged)
+        .arg(".")
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !tar.success() {
+        return Err(format!("tar: {tar}"));
+    }
+    let bc_root = |side: &str, rev: &str| -> Result<PathBuf, String> {
+        let d = bc.join(side).join("root");
+        self::write(
+            &d.join("lakefile.toml"),
+            &format!(
+                "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n\n[[lean_lib]]\nname = \"R\"\n",
+                bc_dep.display()
+            ),
+        )?;
+        self::write(&d.join("R.lean"), "import Dep\ndef r := d\n")?;
+        run_in(&d, &lake, &["update"], &native_env)?;
+        Ok(d)
+    };
+    let bc_log = bc.join("native.log");
+    let bc_log_arg = format!("lake-native={}", bc_log.to_string_lossy());
+    let mut bc_wrong = Vec::new();
+    for (case, rev, args) in [
+        ("tagged", "v1", &["build", "-v"][..]),
+        ("untagged", untagged.as_str(), &["build"][..]),
+        ("untagged-v", untagged.as_str(), &["build", "-v"][..]),
+    ] {
+        let native_ws = bc_root(&format!("{case}-native"), rev)?;
+        let own_ws = bc_root(&format!("{case}-own"), rev)?;
+        let _ = std::fs::remove_file(&bc_log);
+        let native = run_in(
+            &native_ws,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_LOG", bc_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&bc_log).unwrap_or_default();
+        let own = run_in(
+            &own_ws,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let build = native_ws.join(".lake/packages/dep/.lake/build");
+        let fetched = case == "tagged";
+        let files_ok = !fetched
+            || (build.join(".slean-archive").is_file()
+                && build.join("lib/lean/note.txt").is_file()
+                && !build.join("lib/lean/fake.so").exists());
+        if comparable(&native, &native_ws) != comparable(&own, &own_ws)
+            || native.code != 0
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+            || !files_ok
+        {
+            bc_wrong.push(format!(
+                "{case} (lake {}): {path}files {files_ok}\nnative exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                args.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        35,
+        "a dependency's build cache fetched natively, as Lake's own build fetches it (FR29)",
+        bc_wrong.is_empty(),
+        bc_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

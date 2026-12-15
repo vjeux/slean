@@ -2,7 +2,7 @@
 //! its native binaries. The module is std only and included here on its own, so this test needs no
 //! Lean runtime.
 
-#[path = "../src/build/archive.rs"]
+#[path = "../src/lake/archive.rs"]
 mod archive;
 use archive::*;
 

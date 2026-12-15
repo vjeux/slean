@@ -49,6 +49,12 @@ pub struct Package {
     /// `Package.scope`: the scope of the `require` that brought the package in (empty for the
     /// root), which decides whether Lake fetches its Reservoir build.
     pub scope: String,
+    /// `Package.remoteUrl`: the URL a git dependency was cloned from (its manifest entry's; empty
+    /// otherwise), where its GitHub release is unless `releaseRepo` says.
+    pub remote_url: String,
+    /// spec 031 FR29: the build cache the native path fetched for it (as Lake's `extraDep` job
+    /// would), when it had no build directory.
+    pub build_cache: Option<super::build_cache::Fetched>,
 }
 
 impl Package {
@@ -169,6 +175,8 @@ pub struct ManifestEntry {
     pub name: Name,
     pub dir: PathBuf,
     pub config_file: Option<PathBuf>,
+    /// A git entry's `url` (empty for a path entry).
+    pub url: String,
 }
 
 /// `lake-manifest.json`.
@@ -230,10 +238,19 @@ impl Manifest {
                     d
                 }
             };
+            let url = match e.get("type").and_then(|v| v.as_str()) {
+                Some("git") => e
+                    .get("url")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                _ => String::new(),
+            };
             entries.push(ManifestEntry {
                 name,
                 dir,
                 config_file,
+                url,
             });
         }
         Ok(Manifest {
@@ -310,6 +327,8 @@ impl Workspace {
             base_name: root_cfg.orig_name.clone(),
             config: root_cfg,
             scope: String::new(),
+            remote_url: String::new(),
+            build_cache: None,
         }];
         // Breadth-first, each package's requirements in reverse order, as in `resolveDepsCore`.
         let mut i = 0;
@@ -349,6 +368,8 @@ impl Workspace {
                     base_name: dep.name.clone(),
                     config: cfg,
                     scope: dep.scope.clone(),
+                    remote_url: entry.map(|e| e.url.clone()).unwrap_or_default(),
+                    build_cache: None,
                 });
             }
             i += 1;

@@ -4,21 +4,6 @@ pub mod actions;
 
 slean_version::if_lt_4_37! {
     pub mod archive;
-
-    // spec 031 FR18: slean-build's planner looks for the marker unpacking writes (it leaves a
-    // workspace with an archive's precompiled library to Lake's own build).
-    const _: () = {
-        let (a, b) = (
-            archive::ARCHIVE_MARKER.as_bytes(),
-            slean_build::lake::ARCHIVE_MARKER.as_bytes(),
-        );
-        assert!(a.len() == b.len());
-        let mut i = 0;
-        while i < a.len() {
-            assert!(a[i] == b[i]);
-            i += 1;
-        }
-    };
     pub mod common;
     pub mod consts;
     pub mod context;

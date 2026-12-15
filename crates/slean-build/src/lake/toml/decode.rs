@@ -683,8 +683,17 @@ impl D {
                 | "keywords" => {
                     let _ = self.strings(v);
                 }
-                "releaseRepo" | "releaseRepo?" | "buildArchive" | "buildArchive?"
-                | "testDriver" | "testRunner" | "lintDriver" | "description" | "homepage"
+                "releaseRepo" | "releaseRepo?" => {
+                    if let Ok(s) = self.string(v) {
+                        p.release_repo = Some(s);
+                    }
+                }
+                "buildArchive" | "buildArchive?" => {
+                    if let Ok(s) = self.string(v) {
+                        p.build_archive = Some(s);
+                    }
+                }
+                "testDriver" | "testRunner" | "lintDriver" | "description" | "homepage"
                 | "license" => {
                     let _ = self.string(v);
                 }
@@ -1159,6 +1168,8 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         extra_dep_targets: Vec::new(),
         precompile_modules: false,
         prefer_release_build: false,
+        release_repo: None,
+        build_archive: None,
         allow_import_all: false,
         bootstrap: false,
         enable_artifact_cache: None,

@@ -169,6 +169,16 @@ pub fn cmd_log(cmd: &Path, args: &[String]) -> String {
 /// trimmed) at info level; a nonzero exit adds Lake's error. Returns the log and whether the
 /// command succeeded.
 pub fn run_proc(cmd: &Path, args: &[String]) -> (Vec<LogEntry>, bool) {
+    run_proc_as(cmd, args, false)
+}
+
+/// `proc (quiet := true)` (spec 031 FR29: `download`, `untar`): as [`run_proc`], the output of a
+/// command that succeeds logged at trace level.
+pub fn run_proc_quiet(cmd: &Path, args: &[String]) -> (Vec<LogEntry>, bool) {
+    run_proc_as(cmd, args, true)
+}
+
+fn run_proc_as(cmd: &Path, args: &[String], quiet: bool) -> (Vec<LogEntry>, bool) {
     let mut log = vec![LogEntry {
         level: "trace".into(),
         message: cmd_log(cmd, args),
@@ -184,12 +194,17 @@ pub fn run_proc(cmd: &Path, args: &[String]) -> (Vec<LogEntry>, bool) {
             return (log, false);
         }
     };
+    let level = if quiet && out.status.success() {
+        "trace"
+    } else {
+        "info"
+    };
     for (name, bytes) in [("stdout", &out.stdout), ("stderr", &out.stderr)] {
         let text = String::from_utf8_lossy(bytes);
         let text = text.trim_matches(|c: char| c.is_ascii_whitespace());
         if !bytes.is_empty() {
             log.push(LogEntry {
-                level: "info".into(),
+                level: level.into(),
                 message: format!("{name}:\n{text}"),
             });
         }

@@ -440,6 +440,15 @@ struct Done {
     c: Option<Hash>,
 }
 
+/// spec 031 FR29: how [`Plan::new_with`] fetches the build caches Lake's `extraDep` jobs would.
+#[derive(Clone, Debug)]
+pub struct FetchOpts {
+    /// `Lean.toolchain` of the Lean slean implements (Lake's toolchain unless `ELAN_TOOLCHAIN`).
+    pub lean_toolchain: String,
+    /// `--wfail` (or a lower fail level): a failed GitHub release's warning fails the build.
+    pub wfail: bool,
+}
+
 /// Options of `slean build`.
 #[derive(Clone, Debug)]
 pub struct BuildOptions {
@@ -1119,6 +1128,18 @@ impl Plan {
     /// The modules of the given targets (library names, or `pkg/lib`), or of the root package's
     /// default targets when `targets` is empty, with all their workspace imports.
     pub fn new(ws: Workspace, toolchain: Toolchain, targets: &[String]) -> Result<Plan, String> {
+        Plan::new_with(ws, toolchain, targets, None)
+    }
+
+    /// [`Plan::new`], first fetching the build caches of the plan's dependencies without a build
+    /// directory as Lake's `extraDep` jobs would (spec 031 FR29) when `fetch` is given: a build
+    /// that builds (not `--no-build`).
+    pub fn new_with(
+        ws: Workspace,
+        toolchain: Toolchain,
+        targets: &[String],
+        fetch: Option<&FetchOpts>,
+    ) -> Result<Plan, String> {
         let mut roots: Vec<(usize, usize, Name)> = Vec::new();
         let mut exes: Vec<(usize, usize)> = Vec::new();
         if targets.is_empty() {
@@ -1198,7 +1219,7 @@ impl Plan {
         for r in roots.iter_mut().filter(|r| r.1 >= EXE_LIB) {
             r.1 = exe_libs[r.1 - EXE_LIB].1;
         }
-        let mut plan = Plan::from_roots(ws, toolchain, roots)?;
+        let mut plan = Plan::from_roots_with(ws, toolchain, roots, fetch)?;
         plan.lake_targets = lib_jobs.len();
         plan.lake_default_jobs = lib_jobs;
         plan.add_exes(exe_libs)?;
@@ -1390,6 +1411,17 @@ impl Plan {
         toolchain: Toolchain,
         roots: Vec<(usize, usize, Name)>,
     ) -> Result<Plan, String> {
+        Plan::from_roots_with(ws, toolchain, roots, None)
+    }
+
+    /// [`Plan::from_roots`], fetching build caches first when `fetch` says how (spec 031 FR29,
+    /// [`Plan::new_with`]).
+    fn from_roots_with(
+        ws: Workspace,
+        toolchain: Toolchain,
+        roots: Vec<(usize, usize, Name)>,
+        fetch: Option<&FetchOpts>,
+    ) -> Result<Plan, String> {
         let mut modules: Vec<Module> = Vec::new();
         let mut by_name: HashMap<Name, usize> = HashMap::new();
         let mut frontier = Vec::new();
@@ -1495,10 +1527,71 @@ impl Plan {
             fork_server: Default::default(),
             fork_jobs: AtomicUsize::new(0),
         };
+        if let Some(f) = fetch {
+            plan.fetch_build_caches(f)?;
+        }
         plan.check_supported()?;
         plan.check_acyclic()?;
         plan.compute_extra_deps()?;
         Ok(plan)
+    }
+
+    /// spec 031 FR29: the build caches Lake's `extraDep` job of each package the plan reaches would
+    /// fetch first (`Package.maybeFetchBuildCache`: a dependency without a build directory that
+    /// prefers its GitHub release or has a Reservoir scope), fetched at once, each in a thread of
+    /// its own as Lake's jobs run; a package left to Lake (an archive of precompiled libraries)
+    /// keeps the plan Lake's. A GitHub release that fails to fetch warns in `extraDep`, which
+    /// `--wfail` makes a failure: Lake's build reports it.
+    fn fetch_build_caches(&mut self, f: &FetchOpts) -> Result<(), String> {
+        let no_cache = std::env::var("LAKE_NO_CACHE")
+            .ok()
+            .and_then(|v| super::native::env_to_bool(&v))
+            .unwrap_or(false);
+        let toolchain = super::build_cache::lake_toolchain(&f.lean_toolchain);
+        let mut reached: Vec<usize> = self.modules.iter().map(|m| m.pkg).collect();
+        reached.sort_unstable();
+        reached.dedup();
+        let wanted: Vec<usize> = reached
+            .into_iter()
+            .filter(|&p| {
+                super::build_cache::should_fetch(&self.ws.packages[p], no_cache, &toolchain)
+            })
+            .collect();
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        let target = self.toolchain.target.clone();
+        let fetched: Vec<(usize, Option<super::build_cache::Fetched>)> = std::thread::scope(|s| {
+            let handles: Vec<_> = wanted
+                .iter()
+                .map(|&p| {
+                    let pkg = &self.ws.packages[p];
+                    let (target, toolchain) = (&target, &toolchain);
+                    (
+                        p,
+                        s.spawn(move || super::build_cache::fetch(pkg, target, toolchain)),
+                    )
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|(p, h)| (p, h.join().unwrap_or(None)))
+                .collect()
+        });
+        for (p, ft) in fetched {
+            if let Some(ft) = &ft
+                && !ft.ok
+                && ft.release
+                && f.wfail
+            {
+                return Err(format!(
+                    "{}: a GitHub release that failed to fetch, with --wfail",
+                    self.ws.packages[p].pretty_name()
+                ));
+            }
+            self.ws.packages[p].build_cache = ft;
+        }
+        Ok(())
     }
 
     /// Refuses a plan whose imports form a cycle (a module importing itself included): Lake
@@ -1557,7 +1650,17 @@ impl Plan {
     /// The jobs Lake numbers before any module's: each package's `extraDep`, then the jobs of the
     /// targets only Lake evaluates (spec 031 FR20).
     fn lake_pkg_count(&self) -> usize {
-        self.lake_pkgs + self.lake_custom.len()
+        self.lake_pkgs + self.lake_fetch_jobs() + self.lake_custom.len()
+    }
+
+    /// spec 031 FR29: the optional jobs of the build caches the plan fetched (each before its
+    /// package's `extraDep`).
+    fn lake_fetch_jobs(&self) -> usize {
+        self.ws
+            .packages
+            .iter()
+            .filter(|p| p.build_cache.is_some())
+            .count()
     }
 
     /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log,
@@ -1806,16 +1909,17 @@ impl Plan {
 
     /// The jobs Lake's verbose monitor shows before any module's: the job computation (`[0/N]`)
     /// and each package's `extraDep`, in the order Lake registers them (a package when the walk
-    /// from the targets first reaches one of its modules, before their imports).
+    /// from the targets first reaches one of its modules, before their imports), each preceded by
+    /// its package's build cache fetch (spec 031 FR29: optional, shown when verbose); an `extraDep`
+    /// whose fetch failed shows its warning without `-v` too.
     fn lake_report_start(&self, opts: &BuildOptions) {
         if !opts.lake_output {
             return;
         }
-        if !opts.verbose {
-            self.lake_report_custom(opts);
-            return;
+        let mut out = String::new();
+        if opts.verbose {
+            out.push_str(&self.lake_ran(0, "job computation"));
         }
-        let mut out = self.lake_ran(0, "job computation");
         let mut seen = vec![false; self.modules.len()];
         let mut pkgs: Vec<usize> = Vec::new();
         let mut stack: Vec<usize> = self.root_order.iter().rev().copied().collect();
@@ -1828,12 +1932,60 @@ impl Plan {
             }
             stack.extend(self.deps[i].iter().rev());
         }
-        for (j, p) in pkgs.iter().enumerate() {
-            let name = &self.ws.packages[*p].config.orig_name;
-            out.push_str(&self.lake_ran(j + 1, &format!("{name}:extraDep")));
+        let mut k = 1;
+        for p in pkgs {
+            let pkg = &self.ws.packages[p];
+            let caption = format!("{}:extraDep", pkg.config.orig_name);
+            let mut entry = None;
+            if let Some(f) = &pkg.build_cache {
+                if opts.verbose {
+                    out.push_str(&self.lake_optional_job(k, f));
+                }
+                k += 1;
+                entry = f.extra_dep_entry(opts.verbose);
+            }
+            match entry {
+                Some(e) => {
+                    if !out.is_empty() {
+                        lake_write(opts, &out);
+                        out.clear();
+                    }
+                    self.lake_report_job(k, "Ran", &caption, None, &[e], opts);
+                }
+                None if opts.verbose => out.push_str(&self.lake_ran(k, &caption)),
+                None => {}
+            }
+            k += 1;
         }
-        lake_write(opts, &out);
+        if !out.is_empty() {
+            lake_write(opts, &out);
+        }
         self.lake_report_custom(opts);
+    }
+
+    /// spec 031 FR29: a build cache fetch's optional job as Lake's verbose monitor shows it
+    /// (`(Optional) Fetched dep:optRelease`, `✖ … (Optional) Fetching …` when it failed), its time
+    /// the download's, then its whole log.
+    fn lake_optional_job(&self, index: usize, f: &super::build_cache::Fetched) -> String {
+        let (icon, verb) = if f.ok {
+            (if f.log.is_empty() { '✔' } else { 'ℹ' }, f.verb)
+        } else {
+            ('✖', "Fetching")
+        };
+        let time = if f.ms > 0 {
+            format!(" ({})", lake_format_time(f.ms))
+        } else {
+            String::new()
+        };
+        let mut s = format!(
+            "{icon} [{index}/{}] (Optional) {verb} {}{time}\n",
+            self.lake_job_count(),
+            f.caption
+        );
+        for e in &f.log {
+            s.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        s
     }
 
     /// The jobs of the targets only Lake evaluates that the plan's libraries need, as Lake reported
@@ -1841,7 +1993,7 @@ impl Plan {
     fn lake_report_custom(&self, opts: &BuildOptions) {
         for (j, c) in self.lake_custom.iter().enumerate() {
             self.lake_report_job(
-                self.lake_pkgs + j + 1,
+                self.lake_pkgs + self.lake_fetch_jobs() + j + 1,
                 &c.verb,
                 &c.caption,
                 None,
@@ -1968,10 +2120,12 @@ impl Plan {
                 .ok()
                 .and_then(|v| super::native::env_to_bool(&v))
                 .unwrap_or(false);
+            // (spec 031 FR29: unless the native path fetched it, `fetch_build_caches`.)
             if p.config.prefer_release_build
                 && p.ws_idx != 0
                 && !no_cache
                 && !p.build_dir().exists()
+                && p.build_cache.is_none()
             {
                 bad.push("preferReleaseBuild (a release Lake fetches first)".into());
             }
@@ -1982,6 +2136,7 @@ impl Plan {
                 && (p.scope == "leanprover" || p.scope == "leanprover-community")
                 && !no_cache
                 && !p.build_dir().exists()
+                && p.build_cache.is_none()
             {
                 bad.push("a Reservoir build Lake fetches first".into());
             }
