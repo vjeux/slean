@@ -22,6 +22,7 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-meta.rs";);
 
+pub mod arena_bridge;
 pub mod abstract_mvars;
 pub mod abstract_nested_proofs;
 pub mod ac_lt;

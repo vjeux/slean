@@ -1111,6 +1111,7 @@ slean_version::if_ge_4_37! {
 
 /// `whnfCore e`.
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let _bridge = crate::arena_bridge::enter(m, &[&e]);
     // Held on v4.37 (its `reduceRec` and `toCtorWhenStructure` changed there): Rust callers reach
     // the compiled original.
     slean_version::if_else_ge_4_37!({ whnf_core_v437(m, e) } else { whnf_core_go(m, e) })
@@ -1923,6 +1924,7 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 
 /// `whnfImp e` (`@[export lean_whnf]`).
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let _bridge = crate::arena_bridge::enter(m, &[&e]);
     slean_version::if_else_ge_4_37!({
         lc::meta::basic::whnf(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
