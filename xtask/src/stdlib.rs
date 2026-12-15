@@ -2555,6 +2555,31 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     driver_specs.push(("leanchecker", leanchecker_main_o.as_path()));
     let drivers = multicall_drivers(&out, &driver_specs)?;
     let mut link: Vec<String> = drivers.iter().map(|p| p.display().to_string()).collect();
+    // spec 031 Step 2B (P3): on the default Lean version Lake is linked compiled from its IR by
+    // slean's AOT backend, as the cold tail compiles Init's and Std's (`cold_tail::build`), its
+    // ported declarations renamed `slean_lean_<symbol>`: slean-lake's ports override it, an
+    // override calls the original where it needs Lake's own (lean-obj-macros `keeps_originals`),
+    // and what slean-lake no longer ports is Lake's. With `--cold-tail-packages …,Lake` Lake is in
+    // that archive already.
+    let lake_in_cold_tail = args.has("cold-tail")
+        && crate::cold_tail::packages(args.value("cold-tail-packages"))
+            .iter()
+            .any(|p| p == "Lake");
+    if minor.is_default() && !lake_in_cold_tail {
+        let pkgs = vec!["Lake".to_string()];
+        archives.push(crate::cold_tail::build(
+            &out,
+            &crate::cold_tail::ir_source(
+                args.value("cold-tail-ir-from").map(std::path::Path::new),
+                &pkgs,
+            )?,
+            &pkgs,
+            Some(&ported),
+            args.has("cold-tail-trace"),
+            &ar,
+            jobs,
+        )?);
+    }
     // spec 035 FR11: PE32+ caps export ordinals at 65,535 (`u16::MAX`), whereas slean defines
     // ~117k Lean/C ABI symbols. On Windows, generate an in-process sorted symbol table exporting a
     // single PE function `slean_win_symtab_lookup(const char *)`, queried first by slean-rt-core
