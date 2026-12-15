@@ -86,6 +86,8 @@ pub fn is_private_prefix_go(n: &Name) -> bool {
 
 /// `privateToUserNameAux` (private in Lean).
 pub fn private_to_user_name_aux(n: Name) -> Name {
+    // version-diff 4.36..4.37 (V4_37): v4.37 only threads an erased `isPrivateName` proof through
+    // the same computation (its C ABI changed, so ports-compat holds the export there).
     match n.view() {
         NameView::Str { pre, str } => Name::str(private_to_user_name_aux(pre.clone()), str.clone()),
         NameView::Num { pre, i } => {
@@ -101,6 +103,8 @@ pub fn private_to_user_name_aux(n: Name) -> Name {
 
 /// `privateToUserName? n`
 pub fn private_to_user_name_q(n: Name) -> LOption<Name> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 only threads an erased `isPrivateName` proof through
+    // the same computation (its C ABI changed, so ports-compat holds the export there).
     if is_private_name(&n) {
         LOption::some(private_to_user_name_aux(n))
     } else {
@@ -110,6 +114,8 @@ pub fn private_to_user_name_q(n: Name) -> LOption<Name> {
 
 /// `privateToUserName n`
 pub fn private_to_user_name(n: Name) -> Name {
+    // version-diff 4.36..4.37 (V4_37): v4.37 only threads an erased `isPrivateName` proof through
+    // the same computation (its C ABI changed, so ports-compat holds the export there).
     if is_private_name(&n) {
         private_to_user_name_aux(n)
     } else {

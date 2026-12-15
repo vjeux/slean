@@ -574,6 +574,8 @@ fn set_arg(stx: Syntax, i: u64, a: Syntax) -> Syntax {
 /// `collect stx`: the pattern variables of `stx` recorded, and `stx` rewritten into the form the
 /// pattern elaborator expects (holes as inaccessible terms, constructor applications completed).
 pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
+    // version-diff 4.35..4.36 (V4_36): a `choice` node with a `structInst` alternative, see
+    // collect_choice (`if_else_ge_4_36!`).
     use lean_types::lean::core_m::{
         ColdApi, ContextApi as CoreContextApi, StateApi as CoreStateApi,
     };
@@ -749,7 +751,20 @@ fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
                 s.with_choice_resolutions(crs)
             });
         }
-        return collect(m, args[idx].clone());
+        // version-diff 4.35..4.36 (V4_36): before v4.36 the `choice` node keeps only its
+        // `structInst` alternative, collected as the one alternative of a `choice` node.
+        return slean_version::if_else_ge_4_36!({
+            collect(m, args[idx].clone())
+        } else {
+            {
+                let alt = collect(m, args[idx].clone())?;
+                Ok(node_of(
+                    lean_types::init::prelude::SourceInfo::none(),
+                    K_CHOICE.get(),
+                    vec![alt],
+                ))
+            }
+        });
     }
     let state_saved = m.get_state();
     let first = args.first().cloned().unwrap_or_else(Syntax::missing);

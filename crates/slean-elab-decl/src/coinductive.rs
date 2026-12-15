@@ -789,6 +789,8 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
 /// members, defined through `partialFixpoint` from their flat inductives (already in the
 /// environment), then their unfolding lemmas, constructors and `casesOn`.
 pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) -> R<()> {
+    // version-diff 4.34..4.35 (V4_35): the `monotonicity_by` term (from v4.35) is passed by its partial
+    // fixpoint hint (`if_else_ge_4_35!`).
     use lean_types::lean::elab::pre_definition::basic::PreDefinition;
     {
         let d = data.clone();

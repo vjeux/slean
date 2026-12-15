@@ -4149,6 +4149,8 @@ pub fn with_fields(
     k: Obj,
     s: StructState,
 ) -> StructR<Obj> {
+    // version-diff 4.34..4.35 (V4_35): the field binder term info and the auto-param message typo are gated
+    // (`if_ge_4_35!`, `if_else_ge_4_35!`) where they occur below.
     let kk: StructK<Obj> =
         std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
             let r = Closure::from_obj(k.clone())
@@ -4893,6 +4895,8 @@ lean_obj::import! {
     lean_src = "Lean/Elab/Structure.lean:1520"
 )]
 pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
+    // version-diff 4.34..4.35 (V4_35): the fields docstrings and term info leave `withoutExporting` out
+    // before v4.35 (`if_else_ge_4_35!` in the field loops).
     use lean_types::lean::elab::mutual_inductive::{InductiveElabDescr, InductiveElabDescrApi};
     InductiveElabDescr::mk(struct_descr_mk_inductive_view_pap().into_obj())
 }

@@ -2868,6 +2868,11 @@ pub fn handle_did_change_watched_files(
 
 /// `Lean.Server.Watchdog.startLoadingReferences referenceData` (IO): the .ileans of the search
 /// path loaded in a task (load errors ignored), the task recorded as the loading task.
+///
+/// version-diff 4.36..4.37 (V4_37): from v4.37 an .ilean reached twice through the search path
+/// (the same real path) is loaded once. v4.37's experimental memory-backed .ileans
+/// (`LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS`) are not read: the .ilean itself is, with the
+/// same references (DIFFERENCES.md).
 pub fn start_loading_references(
     reference_data: lean_types::lean_std::sync::mutex::Mutex<
         lean_types::lean::server::watchdog::ReferenceData,
@@ -2886,6 +2891,8 @@ pub fn start_loading_references(
                     .expect("searchPathRef is an IO.Ref")
                     .get(),
                 );
+            use lean_types::init::system::file_path::FilePathApi as _;
+            let mut visited_paths = std::collections::HashSet::<std::path::PathBuf>::new();
             for path in slean_data::util::path::find_all_with_ext(
                 &olean_search_path,
                 LString::new("ilean"),
@@ -2893,6 +2900,15 @@ pub fn start_loading_references(
             .iter()
             {
                 let loaded: Result<(), IoError> = (|| {
+                    if slean_version::if_else_ge_4_37!({ true } else { false }) {
+                        // `FS.realPath` failing is a load error like any other: skipped.
+                        let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
+                            return Ok(());
+                        };
+                        if !visited_paths.insert(real) {
+                            return Ok(());
+                        }
+                    }
                     let ilean = crate::server::references::ilean_load(path)?;
                     atomically(rd_mutex.get(), |r| {
                         let rd = r.get();

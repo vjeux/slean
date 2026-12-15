@@ -136,6 +136,8 @@ pub fn init_fn_protected_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize auxRecExt : TagDeclarationExtension ← mkTagDeclarationExtension (asyncMode
 /// := .async .mainEnv) (logWrites := true)` (Lean/AuxRecursor.lean): its `initFn`.
 pub fn init_fn_aux_rec_ext() -> Result<Obj, IoError> {
+    // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
+    // pass it (`if_else_ge_4_36!`).
     tag_ext(
         lean_name("auxRecExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
@@ -146,6 +148,8 @@ pub fn init_fn_aux_rec_ext() -> Result<Obj, IoError> {
 /// `private builtin_initialize sparseCasesOnExt : TagDeclarationExtension ←
 /// mkTagDeclarationExtension (asyncMode := .async .mainEnv) (logWrites := true)`: its `initFn`.
 pub fn init_fn_sparse_cases_on_ext() -> Result<Obj, IoError> {
+    // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
+    // pass it (`if_else_ge_4_36!`).
     tag_ext(
         private_lean_name("AuxRecursor", "sparseCasesOnExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
@@ -156,6 +160,8 @@ pub fn init_fn_sparse_cases_on_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize noConfusionExt : MapDeclarationExtension NoConfusionInfo ←
 /// mkMapDeclarationExtension (asyncMode := .mainOnly) (logWrites := true)`: its `initFn`.
 pub fn init_fn_no_confusion_ext() -> Result<Obj, IoError> {
+    // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
+    // pass it (`if_else_ge_4_36!`).
     map_ext(
         lean_name("noConfusionExt"),
         AsyncMode::main_only(),
@@ -191,6 +197,8 @@ pub fn private_const_kinds_ext_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj
 /// mkMapDeclarationExtension (logWrites := true)` (Lean/ProjFns.lean): its `initFn`, the default
 /// `asyncMode := .async .mainEnv`.
 pub fn init_fn_projection_fn_info_ext() -> Result<Obj, IoError> {
+    // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
+    // pass it (`if_else_ge_4_36!`).
     map_ext(
         lean_name("projectionFnInfoExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
@@ -207,6 +215,8 @@ pub fn projection_fn_info_ext_export(env: Obj, s: &Obj) -> Obj {
 /// `builtin_initialize auxParentProjInfoExt : MapDeclarationExtension AuxParentProjectionInfo ←
 /// mkMapDeclarationExtension (logWrites := true)`: its `initFn`.
 pub fn init_fn_aux_parent_proj_info_ext() -> Result<Obj, IoError> {
+    // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
+    // pass it (`if_else_ge_4_36!`).
     map_ext(
         lean_name("auxParentProjInfoExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),

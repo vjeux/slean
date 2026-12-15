@@ -39,6 +39,7 @@ fn msg(s: &str) -> MessageData {
 /// is a constant with `@[extern]` or `@[implemented_by]`, decides `t = t'` (`t'` the head
 /// unfolded) by evaluation, and fails when the two disagree.
 pub fn elab_test_extern(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    // version-diff 4.34..4.35 (V4_35): v4.34 wraps the decision in `Lean.reduceBool` (`if_lt_4_35!` below).
     // `(test_extern $t:term)`.
     if !(is_of_kind(&stx, K_TEST_EXTERN_CMD.get()) && num_args(&stx) == 2) {
         return Err(slean_elab::exception::unsupported_syntax_exception());

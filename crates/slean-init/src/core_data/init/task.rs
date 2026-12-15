@@ -6,7 +6,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
 use lean_types::containers::ListView;
-use lean_types::prelude::*;
+
 use lean_types::{List, ListApi};
 
 lean_obj::import! {

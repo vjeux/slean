@@ -320,6 +320,9 @@ pub fn handle_folding_range(
     _p: &lean_types::lean::data::lsp::language_features::FoldingRangeParams,
     rc: &RequestContext,
 ) -> Result<Obj, RequestError> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 adds proof folding ranges. ports-compat holds this
+    // port there, and the request table registers the C symbol (`rh_handlers::handle_folding_range`
+    // in server_startup.rs), so v4.37 runs its own compiled code.
     let doc = rc.doc().clone();
     let t = crate::server::async_list::wait_all(lean_types::lean::server::async_list::AsyncList::<
         Obj,
