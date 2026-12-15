@@ -20,10 +20,20 @@ const MAX_GROWTH: usize = 400;
 
 /// `decl` with its calls to small functions inlined, if any qualifies. `callee` gives the IR of a
 /// function that may be inlined (`None`: never, e.g. another module's or a ported one).
+#[cfg(test)]
 pub(super) fn inline_calls(
     decl: &Decl,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> Option<Decl> {
+    inline_calls_charging(decl, callee).map(|(d, _)| d)
+}
+
+/// [`inline_calls`], with the variables of the constructors scalar replacement removed: each is a
+/// placeholder (`let p := 0`) where compiled code still charges the allocation's heartbeat.
+pub(super) fn inline_calls_charging(
+    decl: &Decl,
+    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+) -> Option<(Decl, std::collections::HashSet<VarId>)> {
     let Decl::Fdecl {
         name,
         params,
@@ -49,23 +59,30 @@ pub(super) fn inline_calls(
     // spec 015 FR23: what inlining exposed: a join point now jumped to once runs at its jump, and
     // a constructor that no longer escapes (an `EStateM.Result`, an `Option`, a pair built by the
     // callee and taken apart by the caller) is not allocated.
+    let mut removed = Vec::new();
     let body = if slean_config::env::off("aot-scalar-replace") {
         body
     } else {
         let mut jumps = HashMap::new();
         count_jumps(&body, &mut jumps);
-        scalar_replace(thread_jumps(body, &jumps, &mut HashMap::new()))
+        scalar_replace(
+            thread_jumps(body, &jumps, &mut HashMap::new()),
+            &mut removed,
+        )
     };
     let mut info = info.clone();
     info.max_var = cx.next_var;
     info.max_jp = cx.next_jp;
-    Some(Decl::Fdecl {
-        name: name.clone(),
-        params: params.clone(),
-        ty: ty.clone(),
-        body,
-        info,
-    })
+    Some((
+        Decl::Fdecl {
+            name: name.clone(),
+            params: params.clone(),
+            ty: ty.clone(),
+            body,
+            info,
+        },
+        removed.into_iter().collect(),
+    ))
 }
 
 /// The size of a body in instructions and terminals, nested bodies included.
@@ -573,7 +590,7 @@ fn sr_rewrite(
 }
 
 /// `b` without the heap constructors (object fields only) that do not escape their scope.
-fn scalar_replace(b: FnBody) -> FnBody {
+fn scalar_replace(b: FnBody, removed: &mut Vec<VarId>) -> FnBody {
     let mut instrs: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     let mut it = b.instrs.into_iter();
     while let Some(i) = it.next() {
@@ -587,9 +604,20 @@ fn scalar_replace(b: FnBody) -> FnBody {
                 term: b.term.clone(),
             };
             if sr_use_ok(&rest, *p, fields) {
+                // The allocation Lean would make still counts its heartbeat (one per small
+                // object, `lean_alloc_small`): a placeholder the compiler charges it for.
+                removed.push(*p);
+                instrs.push(Instr::Vdecl(
+                    *p,
+                    crate::types::IrType::Object,
+                    Expr::Lit(
+                        crate::types::LitVal::Num(crate::types::Nat::Small(0)),
+                        Default::default(),
+                    ),
+                ));
                 let mut map = HashMap::new();
                 let rest = sr_rewrite(rest, *p, c.cidx, fields, &mut map);
-                let rest = scalar_replace(subst(&rest, &map));
+                let rest = scalar_replace(subst(&rest, &map), removed);
                 instrs.extend(rest.instrs);
                 return FnBody {
                     instrs,
@@ -598,7 +626,7 @@ fn scalar_replace(b: FnBody) -> FnBody {
             }
         }
         instrs.push(match i {
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, scalar_replace(jb)),
+            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, scalar_replace(jb, removed)),
             i => i,
         });
     }
@@ -610,8 +638,8 @@ fn scalar_replace(b: FnBody) -> FnBody {
             alts: alts
                 .into_iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c, scalar_replace(ab)),
-                    Alt::Default(ab) => Alt::Default(scalar_replace(ab)),
+                    Alt::Ctor(c, ab) => Alt::Ctor(c, scalar_replace(ab, removed)),
+                    Alt::Default(ab) => Alt::Default(scalar_replace(ab, removed)),
                 })
                 .collect(),
         },
@@ -820,7 +848,8 @@ mod sr_tests {
             },
         };
         let lookup = |f: &Name| (f == pair.name()).then(|| pair.clone());
-        let Some(Decl::Fdecl { body, .. }) = inline_calls(&main, &lookup) else {
+        let Some((Decl::Fdecl { body, .. }, charged)) = inline_calls_charging(&main, &lookup)
+        else {
             panic!("not inlined");
         };
         let dec = |x| Instr::Dec {
@@ -835,7 +864,12 @@ mod sr_tests {
             check: true,
             persistent: false,
         };
-        assert_eq!(body.instrs, vec![inc, dec(1), dec(2)], "{body:?}");
+        // The pair's placeholder, where its allocation's heartbeat is still charged.
+        let Instr::Vdecl(p, _, Expr::Lit(..)) = &body.instrs[0] else {
+            panic!("{body:?}");
+        };
+        assert_eq!(charged, std::collections::HashSet::from([*p]));
+        assert_eq!(body.instrs[1..], [inc, dec(1), dec(2)], "{body:?}");
         assert_eq!(body.term, Terminal::Ret(Arg::Var(1)));
     }
 }
