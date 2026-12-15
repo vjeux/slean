@@ -577,12 +577,9 @@ pub fn build_side(
     std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
     cow_copy(b.toolchain, &tc)?;
     warm_page_cache(&tc)?;
-    let cache_home = cache_home_for(
-        b.cache,
-        &run,
-        b.side.strip_suffix("-ab").unwrap_or(b.side),
-        b.persistent_cache,
-    );
+    // FR23: with `--persistent-cache` each A/B mode keeps its own cache home, so each warms its
+    // own (run 1 of each mode is the colder one).
+    let cache_home = cache_home_for(b.cache, &run, b.side, b.persistent_cache);
     if !b.persistent_cache {
         remove(&cache_home)?;
     }
@@ -991,5 +988,22 @@ mod reuse_tests {
         assert!(reference_reusable(&cached(None, None), true, false, here));
         assert!(!reference_reusable(&cached(here, None), true, true, here));
         assert!(reference_reusable(&cached(here, Some(1)), true, true, here));
+    }
+}
+
+#[cfg(test)]
+mod ab_cache_tests {
+    /// spec 041 FR23: with `--persistent-cache` an A/B run's two modes keep separate cache homes.
+    #[test]
+    fn ab_modes_keep_their_own_persistent_caches() {
+        let c = std::path::Path::new("/c");
+        assert_ne!(
+            super::cache_home_for(c, "1", "slean", true),
+            super::cache_home_for(c, "1", "slean-ab", true)
+        );
+        assert_eq!(
+            super::cache_home_for(c, "1", "slean-ab", true),
+            super::cache_home_for(c, "2", "slean-ab", true)
+        );
     }
 }
