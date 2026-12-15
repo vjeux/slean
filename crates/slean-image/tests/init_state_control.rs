@@ -97,15 +97,11 @@ fn an_image_hit_restores_what_the_initializers_made() {
             );
         }
         // CtlA's extension and attribute registries hold the startup's builtin entries, external
-        // objects among them, which an image keeps by reference to the hit's own once runtime's
-        // baseline references land; until then its image runs the initializers (the same output).
+        // objects among them, which its image keeps as references to the hit's own (runtime's
+        // baseline references).
         let hit = &outs[2].1;
         assert!(
-            !ext || hit.contains("initializers"),
-            "{name}: the hit logged nothing of the initializers' state: {hit}"
-        );
-        assert!(
-            ext || hit.contains("initializers' state restored"),
+            hit.contains("initializers' state restored"),
             "{name}: the hit did not restore the initializers' state: {hit}"
         );
         let _ = std::fs::remove_dir_all(&dir);

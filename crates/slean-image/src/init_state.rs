@@ -66,7 +66,7 @@ fn key(n: &Name) -> String {
 }
 
 /// A name as an array of its components: strings, and natural numbers (boxed).
-fn name_obj(n: &Name) -> Obj {
+pub(crate) fn name_obj(n: &Name) -> Obj {
     let comps = n
         .comps()
         .iter()

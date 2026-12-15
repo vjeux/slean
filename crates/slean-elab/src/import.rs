@@ -44,9 +44,15 @@ lean_obj::import! {
     /// spec 011 FR19: stops the recording and keeps what the initializers changed for the image saved
     /// next, when an image can hold it.
     fn import_image_init_end() -> bool = "slean_import_image_init_end";
+    /// spec 011 FR19: [`import_image_init_end`], the environment the import made (the image's root)
+    /// left as it is rather than walked for objects older than the recording.
+    fn import_image_init_end_skipping(env: &LeanEnvironment) -> bool = "slean_import_image_init_end_skipping";
     /// spec 011 FR19: on a hit, restores what the image's initializers changed: false when the image
     /// holds no such state or it cannot be restored (the importer then runs the initializers).
     fn import_image_init_restore() -> bool = "slean_import_image_init_restore";
+    /// spec 011 FR19: after a restore, the `[init]` declarations whose values the image left out (they
+    /// held an external object), in their original order: the importer runs each again.
+    fn import_image_init_take_rerun() -> LArray<Name> = "slean_import_image_init_take_rerun";
 }
 
 /// `ImportState.imageKey s` (src/Lean/Environment.lean, lean-patches 0040): the import closure's
@@ -208,6 +214,17 @@ fn import_modules_with_image(
                         &mods,
                         &opts,
                     )?;
+                } else {
+                    // The `[init]` values the image left out (they held an external object, as
+                    // `Std.Mutex.new`'s does), run again in their order.
+                    for decl in import_image_init_take_rerun().iter() {
+                        slean_compiler_ir::compiler::init_attr::run_init_decl(&env, &opts, decl)
+                            .map_err(|e| {
+                                slean_init::system::init::system::io_error::user_error(
+                                    LString::new(&e),
+                                )
+                            })?;
+                    }
                 }
                 // spec 017 FR27: the import state is leaked with the environment (`leakEnv`): freeing
                 // it would read the root of every module part, mapped from its file, and each first read
@@ -237,7 +254,17 @@ fn import_modules_with_image(
             );
             slean_env::keyed_decls_attribute::flush_all_pending();
             if recording {
-                import_image_init_end();
+                // The environment the image keeps as its root is left as it is: the state's values
+                // reach it (the stub closures hold it), and walking it for older objects would visit
+                // every one of its objects (runtime's skip).
+                match &env {
+                    Ok(e) => {
+                        import_image_init_end_skipping(e);
+                    }
+                    Err(_) => {
+                        import_image_init_end();
+                    }
+                }
             }
             let env = env?;
             import_image_save(
