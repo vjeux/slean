@@ -7,7 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::pretty_printer::formatter as orig;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi, FormatView};
@@ -529,7 +528,7 @@ pub fn parser_of_stack_formatter(m: &mut FormatterM<'_>, offset: &Nat) -> FResul
             .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
         slean_init::core_data::init::prelude::syntax_get_arg(&parent, &Nat::small(i))
     };
-    orig::formatter_for_kind_unsafe(m, kind(&stx))
+    crate::for_kind::entries::formatter_for_kind_unsafe(m, kind(&stx)).map(|()| Obj::boxed(0))
 }
 
 /// The formatters that do nothing (`error.formatter`, `lookahead.formatter`, `checkPrec.formatter`,
@@ -1121,7 +1120,7 @@ fn category_formatter_core_body(m: &mut FormatterM<'_>, cat: &Name) -> FResult<O
         // only the last choice is formatted
         visit_args_with(m, |m| {
             let k = kind(&get_cur(m));
-            orig::formatter_for_kind_unsafe(m, k)
+            crate::for_kind::entries::formatter_for_kind_unsafe(m, k).map(|()| Obj::boxed(0))
         })?;
     } else {
         let s =

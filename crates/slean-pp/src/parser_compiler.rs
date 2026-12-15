@@ -500,7 +500,7 @@ pub fn register_parser_compiler(ctx: Ctx) -> Result<(), IoError> {
     let hook = lean_types::lean::parser::extension::ParserAttributeHook::from_obj(
         parser_compiler_hook(Obj::boxed(1), ctx.into_obj()).into_obj(),
     );
-    lean_calls::lean::parser::extension::register_parser_attribute_hook(hook).map(|_| ())
+    slean_parser::safe::extension::alias_entries::register_parser_attribute_hook(hook)
 }
 
 /// `registerCombinatorAttribute name descr ref : IO CombinatorAttribute`
@@ -534,10 +534,11 @@ pub fn register_combinator_attribute(
         lean_types::Option::none(),
         false,
     );
-    let ext = lean_calls::lean::env_extension::register_simple_persistent_env_extension(
-        &Inhabited::mk(empty),
-        ext_descr,
-    )?;
+    let ext = slean_env::env_extension::register_simple_persistent_env_extension(
+        &lean_obj::retype(Inhabited::mk(empty)),
+        lean_obj::retype(ext_descr),
+    )
+    .map(lean_obj::Value::into_obj)?;
     let core = AttributeImplCore::mk(
         r#ref,
         name.clone(),
@@ -550,7 +551,7 @@ pub fn register_combinator_attribute(
         combinator_attr_add(Obj::boxed(0), ext.clone()).into_obj(),
         combinator_attr_erase(name).into_obj(),
     );
-    lean_calls::lean::attributes::register_builtin_attribute(attr.clone())?;
+    slean_env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(CombinatorAttribute::mk(attr, ext))
 }
 
