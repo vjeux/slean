@@ -1556,7 +1556,7 @@ fn to_p_array<T: Value>(
 ) -> lean_types::lean::data::persistent_array::PersistentArray<T> {
     xs.into_iter().fold(
         ::lean_obj::retype(slean_data::data::persistent_array::empty()),
-        lean_calls::lean::data::persistent_array::push,
+        slean_data::data::persistent_array::push,
     )
 }
 
@@ -1987,7 +1987,7 @@ pub fn process_parse_header(
                 lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::small(0)),
             )
         } else {
-            lean_calls::lean::parser::module::parse_header(ictx.clone())
+            slean_parser::safe::module::parse_header(ictx.clone()).map(lean_obj::retype::<_, lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>>)
         })?;
         let stx = r.fst().clone();
         let parser_state = r.snd().fst().clone();

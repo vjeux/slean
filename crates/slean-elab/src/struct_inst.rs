@@ -365,14 +365,17 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 text("` : "),
                 slean_data::vocab::message_format::of_expr_port(t2),
                 text("\ninferred value:"),
-                lean_calls::lean::message::inline_expr_trailing(v2, lean_obj::Nat::from_u64(30)),
+                slean_data::vocab::message_inline::inline_expr_trailing(
+                    v2,
+                    lean_obj::Nat::from_u64(30),
+                ),
             ];
             parts
                 .into_iter()
                 .reduce(MessageData::compose)
                 .expect("nonempty")
         })?;
-        let value_type = lean_calls::lean::meta::basic::infer_type(
+        let value_type = slean_meta::infer_type::exports::infer_type_imp(
             m.inner_mut().inner_mut(),
             field_value.clone(),
         )?;
@@ -446,7 +449,7 @@ pub fn get_parent_struct_type(
     let meta = m.inner_mut().inner_mut();
     let c =
         slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(meta, parent_struct_name)?;
-    let ty = lean_calls::lean::meta::basic::infer_type(meta, c.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(meta, c.clone())?;
     let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
         meta,
         ty,

@@ -3863,7 +3863,9 @@ fn ambiguous_candidate_info(
                 lctx,
                 expected_type_q.clone(),
             )),
-            lean_calls::lean::data::persistent_array::list_to_p_array_prime(List::from_vec(kept)),
+            lean_obj::retype(slean_data::data::persistent_array::list_to_p_array(
+                lean_obj::retype(List::from_vec(kept)),
+            )),
         );
         Ok((
             Some(InfoTree::context(
@@ -4803,9 +4805,11 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                             .map_err(|e| e.into_obj())
                         },
                     );
-                    let ok = lean_calls::lean::meta::basic::full_approx_def_eq_imp::<
-                        lean_types::Boxed<bool>,
-                    >(m.inner_mut().inner_mut(), def_eq.into_obj())?;
+                    let ok = slean_meta::scoped::exports::full_approx_def_eq_imp(
+                        m.inner_mut().inner_mut(),
+                        def_eq.into_obj(),
+                    )
+                    .map(lean_types::Boxed::<bool>::from_obj)?;
                     let ok = {
                         use lean_types::BoxedApi as _;
                         ok.get()
@@ -7082,10 +7086,13 @@ fn get_suggestions(
     );
     let ext = PersistentEnvExtension::<Entry, Entry, St>::cast_ref(pair.snd());
     let mode = ext.to_env_extension().async_mode().clone();
-    let inst =
-        lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Entry, St>(
+    let inst: lean_types::init::prelude::Inhabited<
+        lean_types::lean::environment::PersistentEnvExtensionState<Entry, St>,
+    > = lean_obj::retype(
+        slean_env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
             lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
-        );
+        )),
+    );
     let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),

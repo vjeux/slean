@@ -133,10 +133,13 @@ pub fn all_recommended_spellings(
     let ext = slean_parser::lean_globals::lean::parser::term::doc::RECOMMENDED_SPELLING_EXT.get();
     let mode = ext.to_env_extension().async_mode().clone();
     let dflt = || lean_types::init::prelude::Inhabited::<Arr>::from_obj(Arr::new().into_obj());
-    let inst = lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<
-        RecommendedSpelling,
-        Arr,
-    >(dflt());
+    let inst: lean_types::init::prelude::Inhabited<
+        lean_types::lean::environment::PersistentEnvExtensionState<RecommendedSpelling, Arr>,
+    > = lean_obj::retype(
+        slean_env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
+            dflt(),
+        )),
+    );
     let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),

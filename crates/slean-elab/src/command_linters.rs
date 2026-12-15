@@ -900,15 +900,22 @@ fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()
             )
             .into_obj()
         });
-        let trees = lean_calls::lean::data::persistent_array::modify(
-            lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE.get(),
-            info.trees().clone(),
+        let trees = lean_obj::retype(slean_data::data::persistent_array::modify_(
+            lean_obj::retype_ref(
+                slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
+                    .get(),
+            ),
+            lean_obj::retype(info.trees().clone()),
             &Nat::from_u64(0),
             f.into_obj(),
-        );
-        let lazy_assignment = lean_calls::lean::data::persistent_hash_map::insert(
-            lean_calls::lean::expr::INST_B_EQ_M_VAR_ID.get().clone(),
-            lean_calls::lean::expr::INST_HASHABLE_M_VAR_ID.get().clone(),
+        ));
+        let lazy_assignment = slean_data::data::persistent_hash_map::insert(
+            slean_data::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID
+                .get()
+                .clone(),
+            slean_data::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID
+                .get()
+                .clone(),
             info.lazy_assignment().clone(),
             hole,
             lazy,

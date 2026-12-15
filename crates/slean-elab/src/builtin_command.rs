@@ -500,12 +500,16 @@ pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> 
     let depth = {
         use lean_types::lean::data::options::OptionApi as _;
         let o = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-        lean_calls::lean::data::options::options_get(
-            lean_calls::lean::data::kv_map::INST_VALUE_NAT.get().clone(),
+        lean_obj::Value::from_obj(slean_data::data::options::options_get(
+            lean_obj::retype(
+                slean_data::lean_globals::lean::data::kv_map::INST_VALUE_NAT
+                    .get()
+                    .clone(),
+            ),
             &options,
             o.name(),
-            o.def_value(),
-        )
+            lean_obj::Value::as_obj(o.def_value()),
+        ))
     };
     m.state().update(|s| s.with_max_rec_depth(depth));
     modify_scope_r(m, move |scope| scope.with_opts(options));

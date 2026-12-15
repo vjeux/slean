@@ -1054,7 +1054,7 @@ fn add_pre_definitions_core(
             slean_data::vocab::message::message_of_list(List::from_vec(
                 names
                     .into_iter()
-                    .map(lean_calls::lean::message::of_name)
+                    .map(slean_data::vocab::message::message_of_name)
                     .collect(),
             ))
         })?;

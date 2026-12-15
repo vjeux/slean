@@ -337,7 +337,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
                 .collect();
             let xs = slean_data::vocab::message::message_of_list(List::from_vec(
                 xs.into_iter()
-                    .map(lean_calls::lean::message::of_expr)
+                    .map(slean_data::vocab::message_format::of_expr_port)
                     .collect(),
             ));
             slean_core::m!(
@@ -817,7 +817,7 @@ pub fn main(
     let let_recs: Vec<LetRecToLift> = let_recs_to_lift.iter().cloned().collect();
     let main_fvar_ids: Vec<FVarId> = main_fvars
         .iter()
-        .map(lean_calls::lean::expr::fvar_id_bang)
+        .map(slean_data::vocab::expr::fvar_id_bang)
         .collect();
     let mut rec_fvar_ids: Vec<FVarId> = let_recs.iter().map(|t| t.fvar_id().clone()).collect();
     rec_fvar_ids.extend(main_fvar_ids.iter().cloned());

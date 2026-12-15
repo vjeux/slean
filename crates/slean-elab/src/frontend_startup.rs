@@ -88,7 +88,7 @@ pub fn builtin_incremental_add(
         ),
         slean_data::vocab::to_expr::name_to_expr_aux(decl.clone()),
     );
-    lean_calls::lean::compiler::init_attr::declare_builtin(m, decl, f)
+    slean_compiler_ir::compiler::init_attr::declare_builtin(m, decl, f).map(|()| Obj::boxed(0))
 }
 
 /// `builtin_incremental`'s default `erase` (the `initFn`'s `_lam_1`).
@@ -98,12 +98,13 @@ pub fn builtin_incremental_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> C
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring (`incrementalAttr`'s, inherited).
 pub fn init_fn_builtin_incremental_doc_string() -> Result<Obj, IoError> {
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    slean_parser::safe::doc_extension::rest::add_builtin_doc_string(
         builtin_incremental_init_fn_name(),
         LString::new(
             "Marks an elaborator (tactic or command, currently) as supporting incremental elaboration.\n\nFor unmarked elaborators, the corresponding snapshot bundle field in the elaboration context is\nunset so as to prevent accidental, incorrect reuse.",
         ),
     )
+    .map(|()| Obj::boxed(0))
 }
 
 // ---------------------------------------------------------------------------------------------

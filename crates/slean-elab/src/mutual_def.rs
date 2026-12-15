@@ -1046,8 +1046,8 @@ pub fn with_header_sec_vars(
         // `getFVars ldecl.type` (hoisted out of the condition, as the compiled code evaluates it)
         let ty = slean_data::vocab::local_context::ty(&ldecl);
         let used = collect(m, slean_meta::imports::collect_fvars_state_default(), ty)?;
-        let bi = lean_calls::lean::local_context::binder_info(&ldecl);
-        if bi == lean_types::lean::expr::BinderInfo::InstImplicit as u8 {
+        let bi = slean_data::vocab::local_context::binder_info(&ldecl);
+        if bi == lean_types::lean::expr::BinderInfo::InstImplicit {
             let all = used
                 .fvar_ids()
                 .iter()
@@ -1581,7 +1581,7 @@ fn elab_fun_value_telescope(
         // of `letI`/`haveI` chains (lean4#16928). Same variables, same messages.
         let ids: Vec<lean_types::lean::expr::FVarId> = vars
             .iter()
-            .map(lean_calls::lean::expr::fvar_id_bang)
+            .map(slean_data::vocab::expr::fvar_id_bang)
             .collect();
         let mut decls = Vec::with_capacity(ids.len());
         for id in &ids {
@@ -1599,7 +1599,7 @@ fn elab_fun_value_telescope(
             .collect();
         let types: Vec<Expr> = decls
             .iter()
-            .map(lean_calls::lean::local_context::r_type)
+            .map(slean_data::vocab::local_context::ty)
             .collect();
         let mut seen = slean_leanobj::fx::FxHashSet::default();
         mark_occurring_fvars(data.r#type(), &ids, &mut used, &mut seen);
@@ -1614,10 +1614,10 @@ fn elab_fun_value_telescope(
             if *used {
                 continue;
             }
-            let user_name = lean_calls::lean::local_context::user_name(var_decl);
-            let bi = lean_calls::lean::local_context::binder_info(var_decl);
+            let user_name = slean_data::vocab::local_context::user_name(var_decl);
+            let bi = slean_data::vocab::local_context::binder_info(var_decl);
             if lean_calls::init::prelude::has_macro_scopes(&user_name)
-                && bi == lean_types::lean::expr::BinderInfo::InstImplicit as u8
+                && bi == lean_types::lean::expr::BinderInfo::InstImplicit
             {
                 unused.push(slean_core::m!(
                     "[",
@@ -3026,15 +3026,15 @@ fn elab_mutual_def_go_body(
         let decl_name = header.to_def_view_elab_header_data().decl_name().clone();
         let status = {
             use slean_core::rt::core_m::CoreOps;
-            lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
+            slean_env::reducibility_attrs::get_reducibility_status_core_ex(
                 m.inner().inner().env(),
                 decl_name.clone(),
             )
         };
-        if status == lean_types::lean::reducibility_attrs::ReducibilityStatus::Semireducible as u8 {
+        if status == lean_types::lean::reducibility_attrs::ReducibilityStatus::Semireducible {
             let msg = slean_core::m!(
                 "Definition `",
-                lean_calls::lean::message::of_name(decl_name),
+                slean_data::vocab::message::message_of_name(decl_name),
                 "` of class type is semireducible. Most type class instances should be instance-reducible, so consider marking this\ndefinition with `@[instance_reducible]`. If it is intentionally semireducible, this warning can be disabled with `set_option warn.classDefReducibility false`."
             );
             slean_core::rt::log::log_warning(m, msg)?;

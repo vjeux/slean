@@ -527,7 +527,7 @@ fn run_term_elab_m_body(
         slean_env::core_m_ops::reset_message_log(m.inner_mut().inner_mut())?;
         let xs =
             crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, lean_types::Option::none())?;
-        if xs.iter().all(lean_calls::lean::expr::is_f_var) {
+        if xs.iter().all(slean_data::vocab::expr::is_fvar) {
             let k = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                 vec![elab_fn.clone(), xs.clone().into_obj()],
                 0,

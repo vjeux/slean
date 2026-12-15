@@ -363,10 +363,12 @@ pub fn add(
 fn lookup(env: &LeanEnvironment, ext: &Obj, key: &Name) -> NameSet {
     let ext = PersistentEnvExtension::<Entry, Entry, Table>::cast_ref(ext);
     let mode = ext.to_env_extension().async_mode().clone();
-    let inst = lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<
-        Entry,
-        Table,
-    >(Inhabited::<Table>::from_obj(Table::empty().into_obj()));
+    let inst: Inhabited<lean_types::lean::environment::PersistentEnvExtensionState<Entry, Table>> =
+        lean_obj::retype(
+            slean_env::environment::inst_inhabited_persistent_env_extension_state(
+                lean_obj::retype(Inhabited::<Table>::from_obj(Table::empty().into_obj())),
+            ),
+        );
     let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),

@@ -12,7 +12,6 @@ use lean_calls::init::prelude::{
 };
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::parser::module::parse_header;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -140,7 +139,7 @@ fn import_modules_with_image(
         // runInitializersRef.set false`
         let flag =
             |g: &Obj| lean_obj::monad::LeanRef::<Obj>::new(g.clone()).expect("an IO.Ref Bool");
-        let importing = flag(lean_calls::lean::importing_flag::IMPORTING_REF.get());
+        let importing = flag(slean_data::lean_globals::lean::importing_flag::IMPORTING_REF.get());
         let run_init =
             flag(slean_data::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF.get());
         importing.set(Obj::boxed(1));
@@ -239,7 +238,7 @@ fn import_modules_with_image(
             .expect("the import body, run once");
         lean_obj::closure::est_out(f().map(Value::into_obj).map_err(Value::into_obj))
     });
-    let r = lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, LeanEnvironment>(
+    let r = slean_data::util::profile::profileit_io_unsafe_as::<IoError, LeanEnvironment>(
         &LString::new("import"),
         &prof_opts,
         act.into_obj(),
@@ -823,9 +822,9 @@ pub fn parse_imports(
     );
     // v4.37's `parseHeader` takes a start position (`0` by default).
     let r = slean_version::if_else_ge_4_37!({
-        parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: v4.37's parseHeader takes a start position, the Rust port does not
+        lean_calls::lean::parser::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: v4.37's parseHeader takes a start position, the Rust port does not
     } else {
-        parse_header(input_ctx.clone())
+        slean_parser::safe::module::parse_header(input_ctx.clone()).map(lean_obj::retype::<_, lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Prod<lean_types::lean::parser::module::ModuleParserState, lean_types::lean::message::MessageLog>>>)
     })?;
     let (header, rest) = (r.fst(), r.snd());
     let (parser_state, messages) = (rest.fst(), rest.snd());

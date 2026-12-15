@@ -170,7 +170,7 @@ pub fn mk_header(
         let found = slean_env::environment::find_q(exported, id.clone(), false);
         if found
             .get()
-            .is_some_and(lean_calls::lean::declaration::is_definition)
+            .is_some_and(slean_data::vocab::declaration::is_definition)
         {
             attrs.push(s("expose"));
         }
