@@ -549,7 +549,7 @@ pub fn mk_instance_name(
                 .map(|n| n.into_obj())
                 .map_err(|e| e.into_obj())
         });
-    let r = lean_calls::lean::elab::command::run_term_elab_m::<Name>(m, k.into_obj());
+    let r = crate::command::run_term_elab_m_as::<Name>(m, k.into_obj());
     m.state().set(saved);
     r
 }

@@ -3106,3 +3106,13 @@ impl crate::util::MacroLiftM for lean_types::monad::PrecheckM<'_> {
         self.inner_mut().macro_trace(cls, msg)
     }
 }
+
+/// [`elab_binders_ex`] at the result's view, as lean-calls' `elabBindersEx` is generic (spec 016
+/// FR54: Rust callers call it directly; the export keeps the `Obj` signature).
+pub fn elab_binders_ex_as<T: Value>(
+    m: &mut TermM<'_>,
+    binders: LArray<Syntax>,
+    k: Obj,
+) -> TermResult<T> {
+    elab_binders_ex(m, binders, k).map(T::from_obj)
+}

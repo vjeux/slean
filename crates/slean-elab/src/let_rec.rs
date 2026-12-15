@@ -304,7 +304,7 @@ pub fn mk_let_rec_decl_view(
             .map(Value::into_obj)
             .map_err(|e| e.into_obj())
         });
-        let r = lean_calls::lean::elab::binders::elab_binders_ex::<Prod<Expr, LArray<Syntax>>>(
+        let r = crate::binders::elab_binders_ex_as::<Prod<Expr, LArray<Syntax>>>(
             m,
             binders,
             k.into_obj(),

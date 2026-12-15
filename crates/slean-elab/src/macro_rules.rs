@@ -492,7 +492,8 @@ pub mod entries {
             vec![stx2.clone().into_obj()],
             0,
             |m, caps, _| {
-                lean_calls::lean::elab::command::elab_command(m, Syntax::from_obj(caps[0].clone()))
+                crate::command::elab_command(m, Syntax::from_obj(caps[0].clone()))
+                    .map(|()| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             },
         );

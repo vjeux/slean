@@ -2773,3 +2773,15 @@ impl crate::util::MacroLiftM for lean_types::monad::CommandM<'_> {
         Ok(())
     }
 }
+
+/// [`lift_core_m`] at the result's view, as lean-calls' `liftCoreM` is generic (spec 016 FR54:
+/// Rust callers call it directly; the export keeps the `Obj` signature).
+pub fn lift_core_m_as<T: Value>(m: &mut CommandM<'_>, x: Obj) -> CommandResult<T> {
+    lift_core_m(m, x).map(T::from_obj)
+}
+
+/// [`run_term_elab_m`] at the result's view, as lean-calls' `runTermElabM` is generic (spec 016
+/// FR54).
+pub fn run_term_elab_m_as<T: Value>(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<T> {
+    run_term_elab_m(m, elab_fn).map(T::from_obj)
+}

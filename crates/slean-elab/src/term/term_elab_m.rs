@@ -7137,3 +7137,18 @@ pub fn level_names_elem(n: &Obj, level_names: &Obj) -> u8 {
     let n = Name::cast_ref(n);
     List::<Name>::cast_ref(level_names).iter().any(|m| m == n) as u8
 }
+
+/// [`with_auto_bound_implicit`] at the result's view, as lean-calls' `withAutoBoundImplicit` is
+/// generic (spec 016 FR54: Rust callers call it directly; the export keeps the `Obj` signature).
+pub fn with_auto_bound_implicit_as<T: Value>(m: &mut TermM<'_>, k: Obj) -> TermResult<T> {
+    with_auto_bound_implicit(m, k).map(T::from_obj)
+}
+
+/// [`with_auto_bound_implicit_forbidden_pred`] at the result's view (spec 016 FR54).
+pub fn with_auto_bound_implicit_forbidden_pred_as<T: Value>(
+    m: &mut TermM<'_>,
+    p: Obj,
+    x: Obj,
+) -> TermResult<T> {
+    with_auto_bound_implicit_forbidden_pred(m, p, x).map(T::from_obj)
+}

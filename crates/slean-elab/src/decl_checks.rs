@@ -121,10 +121,7 @@ fn check_not_already_declared_body(
 pub fn apply_visibility(m: &mut MetaM<'_>, modifiers: &Modifiers, decl_name: Name) -> Result<Name> {
     let env = env_of(m);
     let mut decl_name = decl_name;
-    if !lean_calls::lean::elab::decl_modifiers::visibility_is_inferred_public(
-        &env,
-        modifiers.visibility() as u8,
-    ) {
+    if !crate::decl_modifiers::visibility_is_inferred_public(&env, modifiers.visibility()) {
         decl_name = slean_core::modifiers::mk_private_name(&env, decl_name);
     }
     check_not_already_declared(m, &decl_name)?;
