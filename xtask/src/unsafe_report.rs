@@ -380,7 +380,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // big_to_int, alloc_mpz, io_result_mk_error_str, the uv results), so their callers need no
     // block of their own.
     // +1 (runtime, spec 010 FR38): glibc's heap tuned with mallopt.
-    ("slean-rt-core", 1008),
+    // -3 (runtime): get_stream is safe.
+    ("slean-rt-core", 1005),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

@@ -499,7 +499,7 @@ thread_local! {
     static CUR_STREAMS: RefCell<[Option<usize>; 3]> = const { RefCell::new([None, None, None]) };
 }
 
-unsafe fn get_stream(i: usize) -> lean_obj_res {
+fn get_stream(i: usize) -> lean_obj_res {
     // SAFETY: IO1: the defaults are read-only after initialization (null before it: then the
     // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
     // reference its slot owns; the caller gets a new one.
@@ -543,18 +543,15 @@ unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_stdin() -> lean_obj_res {
-    // SAFETY: as `get_stream`.
-    unsafe { get_stream(0) }
+    get_stream(0)
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_stdout() -> lean_obj_res {
-    // SAFETY: as `get_stream`.
-    unsafe { get_stream(1) }
+    get_stream(1)
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_stderr() -> lean_obj_res {
-    // SAFETY: as `get_stream`.
-    unsafe { get_stream(2) }
+    get_stream(2)
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stdin(h: lean_obj_arg) -> lean_obj_res {
