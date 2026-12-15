@@ -1017,7 +1017,13 @@ impl Literals {
 /// spec 024 FR13: `text` with every line longer than `width` broken after a `; ` or `, ` outside
 /// string and character literals, its continuation lines indented by eight spaces (the macro
 /// invocations' items: whitespace between tokens is free, and rustfmt leaves them as written).
-fn wrap_long_lines(text: &str, width: usize) -> String {
+pub(crate) fn wrap_long_lines(text: &str, width: usize) -> String {
+    wrap_long_lines_with(text, width, false)
+}
+
+/// [`wrap_long_lines`], breaking after an opening `(` too when `parens` (spec 016 FR65: a
+/// derived file's long qualified paths reach their first `,` late).
+pub(crate) fn wrap_long_lines_with(text: &str, width: usize, parens: bool) -> String {
     let mut out = String::with_capacity(text.len() + text.len() / 16);
     for line in text.lines() {
         // a comment (`/// doc`) stays whole: its continuation would be code
@@ -1047,11 +1053,14 @@ fn wrap_long_lines(text: &str, width: usize) -> String {
                 // a character literal (`'x'`): skip it
                 i += 2;
             } else if (c == b';' || c == b',') && bytes.get(i + 1) == Some(&b' ') {
-                last_break = Some(i + 1);
+                // the separator ends the line; its space goes
+                last_break = Some((i + 1, i + 2));
+            } else if parens && c == b'(' && !matches!(bytes.get(i + 1), Some(b')') | None) {
+                last_break = Some((i + 1, i + 1));
             }
             let taken = if start == 0 { 0 } else { indent.len() };
             if i - start + taken > width
-                && let Some(b) = last_break.take()
+                && let Some((b, next)) = last_break.take()
                 && b > start
             {
                 if start > 0 {
@@ -1059,7 +1068,7 @@ fn wrap_long_lines(text: &str, width: usize) -> String {
                 }
                 out.push_str(line[start..b].trim_end());
                 out.push('\n');
-                start = b + 1;
+                start = next;
             }
             i += 1;
         }
@@ -1260,5 +1269,14 @@ mod wrap_tests {
         let joined: String = out.split_whitespace().collect();
         let orig: String = text.split_whitespace().collect();
         assert_eq!(joined, orig, "only whitespace changes");
+        // spec 016 FR65: after an opening parenthesis too, when asked.
+        let call = format!("    {}f(a, b);", "x".repeat(70));
+        let out = super::wrap_long_lines_with(&call, 60, true);
+        assert!(
+            out.starts_with(&format!("    {}f(\n", "x".repeat(70))),
+            "{out}"
+        );
+        let joined: String = out.split_whitespace().collect();
+        assert_eq!(joined, call.split_whitespace().collect::<String>());
     }
 }
