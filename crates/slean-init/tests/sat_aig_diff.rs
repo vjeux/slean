@@ -6,6 +6,8 @@
 //! (`toCNF'` from a state that already holds the first), and the same Graphviz text (the visited
 //! set's order included). Stock Lean (`$LEAN_SYSROOT`, skipped without it) builds every AIG and
 //! prints its nodes and its answers in one `lean --run`; `SLEAN_INIT_CASES=N` builds N AIGs.
+// spec 036 FR4: the sat ports are built for Lean v4.36 only (src/sat/mod.rs).
+#![cfg(not(slean_non_default_abi))]
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LByteArray, LString, Nat, Obj, Value};

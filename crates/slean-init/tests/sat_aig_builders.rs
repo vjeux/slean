@@ -10,6 +10,8 @@
 //! The AIG's cache map hashes and compares nodes through `Decl`'s derived instances, which stay
 //! compiled (spec 002 FR17) and are not linked into this test: it defines them over `Decl Nat`
 //! (a hash of its own: hash-consing finds the same nodes under any hash).
+// spec 036 FR4: the sat ports are built for Lean v4.36 only (src/sat/mod.rs).
+#![cfg(not(slean_non_default_abi))]
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;

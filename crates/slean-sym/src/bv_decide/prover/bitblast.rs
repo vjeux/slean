@@ -331,9 +331,23 @@ fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<
             )
         }
     } else {
-        slean_init::sat::lean_std::sat::aig::cnf::to_cnf(lean_obj::Value::from_obj(
+        lean_calls::lean_std::sat::aig::cnf::to_cnf(lean_obj::Value::from_obj( // lean-calls: spec 036 FR4 (v4.35 held)
             entry.clone().into_obj(),
         ))
+    })
+}
+
+/// `BVLogicalExpr.bitblast bvExpr` by Std's code: slean-init's port on v4.36, the compiled original
+/// where slean-init's ports-compat holds it (spec 036 FR4).
+fn std_bitblast(bv_expr: &BVLogicalExpr) -> LeanEntry {
+    slean_version::if_else_ge_4_36!({
+        slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
+            bv_expr.clone(),
+        )
+    } else {
+        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast( // lean-calls: spec 036 FR4 (v4.35 held)
+            bv_expr.clone(),
+        )
     })
 }
 
@@ -376,9 +390,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     if let Some((p, root)) = flat {
         let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
         if let Some(log) = slean_config::log("sat-bitblast") {
-            let entry = slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
-                bv_expr.clone(),
-            );
+            let entry = std_bitblast(bv_expr);
             let lean_cnf = lean_to_cnf(&entry);
             let lean_dimacs = crate::bv_decide::lrat::cert::dimacs_bytes(lean_cnf.as_obj());
             let ours = flat_dimacs(&aig, out);
@@ -393,11 +405,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
         }
         return Blasted::Flat(aig, out);
     }
-    Blasted::Lean(
-        slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
-            bv_expr.clone(),
-        ),
-    )
+    Blasted::Lean(std_bitblast(bv_expr))
 }
 
 impl Blasted {

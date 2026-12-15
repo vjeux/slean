@@ -4,6 +4,8 @@
 //! (offset included), and `lratProofToString` and `lratProofToBinary` print the actions it gives
 //! the same way. Stock Lean (`$LEAN_SYSROOT`, the test skipped without it) reads every input in one
 //! `lean --run`; `SLEAN_INIT_CASES=N` compares N generated inputs instead of the default.
+// spec 036 FR4: the sat ports are built for Lean v4.36 only (src/sat/mod.rs).
+#![cfg(not(slean_non_default_abi))]
 
 use lean_obj::{Int, LArray, LByteArray, Nat, Obj, Value};
 use lean_types::init::prelude::ExceptView;
