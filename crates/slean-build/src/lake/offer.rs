@@ -210,8 +210,22 @@ pub fn offer_cached_with(
     root: &Path,
     sysroot: &Path,
 ) -> Result<Offer, String> {
+    offer_cached_in(exe, args, root, sysroot, None)
+}
+
+/// [`offer_cached_with`], its records in `records` rather than slean's cache.
+pub fn offer_cached_in(
+    exe: &Path,
+    args: &[String],
+    root: &Path,
+    sysroot: &Path,
+    records: Option<&Path>,
+) -> Result<Offer, String> {
     use super::describe_cache;
-    let key = describe_cache::key(root, sysroot);
+    let key = match records {
+        Some(r) => describe_cache::key_in(root, sysroot, r),
+        None => describe_cache::key(root, sysroot),
+    };
     let recorded = key.as_ref().and_then(describe_cache::lookup);
     if let Some(description) = recorded.and_then(|t| parse_description(&t).ok())
         && description.header.is_none()

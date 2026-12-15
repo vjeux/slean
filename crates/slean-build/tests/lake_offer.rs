@@ -79,7 +79,7 @@ fn runs(root: &Path) -> Vec<String> {
 /// changed configuration file starts the describing child again.
 #[test]
 fn recorded_descriptions_need_no_child() {
-    use slean_build::lake::offer::offer_cached_with;
+    use slean_build::lake::offer::offer_cached_in;
     let root = workspace("cached");
     std::fs::write(root.join("lakefile.lean"), "package offered").unwrap();
     std::fs::create_dir_all(root.join(".lake")).unwrap();
@@ -89,7 +89,8 @@ fn recorded_descriptions_need_no_child() {
     std::fs::create_dir_all(sysroot.join("bin")).unwrap();
     std::fs::write(sysroot.join("bin/lean"), "lean").unwrap();
     let a = args(&["describe", root.to_str().unwrap()]);
-    let offer = || match offer_cached_with(&fake(), &a, &root, &sysroot).unwrap() {
+    let records = root.join("records");
+    let offer = || match offer_cached_in(&fake(), &a, &root, &sysroot, Some(&records)).unwrap() {
         Offer::Described(p) => p,
         Offer::Ran(code) => panic!("not described (exit {code})"),
     };

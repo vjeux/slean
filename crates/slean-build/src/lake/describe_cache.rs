@@ -2,28 +2,34 @@
 //! workspace whose description (FR14, FR25) was recorded and whose inputs have not changed since
 //! plans from the recorded description, without running Lake's loader in a child.
 //!
-//! The record (`<root>/.lake/slean-description.json`) holds the description and what Lake's load
+//! The record holds the description and what Lake's load
 //! of the workspace read that can change it: the toolchain (the sysroot, its `lean`, whether it
 //! is slean's) and the running executable; the root's manifest; every package's configuration
 //! file; for a `lakefile.lean`, Lake's elaborated configuration (its `.olean` and trace, which
 //! Lake re-elaborates, printing what the elaboration prints, when they are missing or stale); and
 //! each dependency's checked-out revision. Any difference, and any file that cannot be read, is a
 //! miss: the child runs as before and its description is recorded again.
+//!
+//! Records live in slean's cache (spec 007 FR1: `lake-descriptions/`, one file per workspace
+//! root), not in the workspace: a build writes nothing of its own there, so a no-op build writes
+//! nothing at all, as Lake's does (FR9's parity; perf-corpus-lake's compfiles run caught a record
+//! written in `.lake` by the no-op build whose load was the first quiet one).
 
 use std::path::{Path, PathBuf};
 
-/// The record's file name, in the root's `.lake`.
-pub const FILE: &str = "slean-description.json";
+/// The cache (a directory of slean's, spec 007 FR1) holding the records.
+pub const CACHE: &str = "lake-descriptions";
 
 /// The record's format: a record of another format is a miss.
-const FORMAT: &str = "slean-description 1";
+const FORMAT: &str = "slean-description 2";
 
 /// What a record is checked against: the workspace's root and the hash of the toolchain and the
-/// running executable.
+/// running executable; and where records are kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Key {
     root: PathBuf,
     fixed: String,
+    records: PathBuf,
 }
 
 /// A file's identity for the key: its size, modification time and inode.
@@ -43,14 +49,30 @@ fn stamp(p: &Path) -> Option<String> {
 /// it has no key, so it never plans from a record.
 pub const NO_RECORD: &str = "SLEAN_INTERNAL_LAKE_NO_RECORD";
 
-/// The key of a `lake build` in `root` with the toolchain at `sysroot`; `None` when one of its
-/// parts cannot be read, or under [`NO_RECORD`] (no caching then).
+/// The key of a `lake build` in `root` with the toolchain at `sysroot`, its records in slean's
+/// cache; `None` when one of its parts cannot be read, without a cache directory, or under
+/// [`NO_RECORD`] (no caching then).
 pub fn key(root: &Path, sysroot: &Path) -> Option<Key> {
-    key_with(root, sysroot, std::env::var_os(NO_RECORD).is_some())
+    key_with(
+        root,
+        sysroot,
+        std::env::var_os(NO_RECORD).is_some(),
+        slean_config::cache_dir(CACHE)?,
+    )
 }
 
-/// [`key`], under [`NO_RECORD`] when `no_record`.
-fn key_with(root: &Path, sysroot: &Path, no_record: bool) -> Option<Key> {
+/// [`key`] with its records in `records`.
+pub fn key_in(root: &Path, sysroot: &Path, records: &Path) -> Option<Key> {
+    key_with(
+        root,
+        sysroot,
+        std::env::var_os(NO_RECORD).is_some(),
+        records.to_path_buf(),
+    )
+}
+
+/// [`key`], under [`NO_RECORD`] when `no_record`, its records in `records`.
+fn key_with(root: &Path, sysroot: &Path, no_record: bool, records: PathBuf) -> Option<Key> {
     if no_record {
         return None;
     }
@@ -80,6 +102,7 @@ fn key_with(root: &Path, sysroot: &Path, no_record: bool) -> Option<Key> {
     Some(Key {
         root,
         fixed: blake3::hash(fixed.as_bytes()).to_hex().to_string(),
+        records,
     })
 }
 
@@ -202,9 +225,10 @@ fn walk_tree(root: &Path, dir: &Path, out: &mut Vec<String>) -> Option<()> {
     Some(())
 }
 
-/// The record's path for `key`.
+/// The record's path for `key`: in its records' directory, named by the workspace's root.
 fn record_path(key: &Key) -> PathBuf {
-    key.root.join(".lake").join(FILE)
+    let name = blake3::hash(key.root.as_os_str().as_encoded_bytes()).to_hex();
+    key.records.join(format!("{}.json", &name[..32]))
 }
 
 /// The recorded description of `key`'s workspace, when the record is `key`'s and none of its
@@ -212,7 +236,7 @@ fn record_path(key: &Key) -> PathBuf {
 pub fn lookup(key: &Key) -> Option<String> {
     let text = std::fs::read_to_string(record_path(key)).ok()?;
     let r: serde_json::Value = serde_json::from_str(&text).ok()?;
-    if r["key"].as_str()? != key.fixed {
+    if r["key"].as_str()? != key.fixed || r["root"].as_str()? != key.root.to_str()? {
         return None;
     }
     let description = r["description"].as_str()?;
@@ -226,7 +250,8 @@ pub fn lookup(key: &Key) -> Option<String> {
 
 /// Records `description` (a child's `workspace.json`, without a `setup-file` header) for `key`,
 /// through a temporary file renamed into place, when its load logged nothing (its `quiet`: a
-/// planned record prints nothing, as Lake's load must then have); a failure only loses the record.
+/// planned record prints nothing, as Lake's load must then have) and the record holds something
+/// else; a failure only loses the record.
 pub fn store(key: &Key, description: &str) {
     let quiet = serde_json::from_str::<serde_json::Value>(description)
         .is_ok_and(|v| v["quiet"] == serde_json::Value::Bool(true));
@@ -238,12 +263,18 @@ pub fn store(key: &Key, description: &str) {
     };
     let record = serde_json::json!({
         "key": key.fixed,
+        "root": key.root,
         "inputs": inputs.iter().map(|(n, h)| serde_json::json!([n, h])).collect::<Vec<_>>(),
         "description": description,
-    });
+    })
+    .to_string();
     let path = record_path(key);
+    if std::fs::read(&path).is_ok_and(|old| old == record.as_bytes()) {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&key.records);
     let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
-    if std::fs::write(&tmp, record.to_string()).is_err() || std::fs::rename(&tmp, &path).is_err() {
+    if std::fs::write(&tmp, &record).is_err() || std::fs::rename(&tmp, &path).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
 }
@@ -260,8 +291,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("sysroot/bin")).unwrap();
         std::fs::write(d.join("sysroot/bin/lean"), "lean").unwrap();
-        assert!(key_with(&d, &d.join("sysroot"), false).is_some());
-        assert_eq!(key_with(&d, &d.join("sysroot"), true), None);
+        assert!(key_with(&d, &d.join("sysroot"), false, d.join("records")).is_some());
+        assert_eq!(
+            key_with(&d, &d.join("sysroot"), true, d.join("records")),
+            None
+        );
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -282,7 +316,8 @@ mod tests {
     /// not after a configuration file, Lake's elaborated configuration, the manifest, a
     /// dependency's revision, working tree (Lake warns about its local changes on every load) or
     /// remote configuration changed, nor under another key; a description whose load logged
-    /// something is not recorded.
+    /// something is not recorded; records are kept outside the workspace and an unchanged one is
+    /// not written again (FR9: a no-op build writes nothing).
     #[test]
     fn a_description_is_reused_until_an_input_changes() {
         let d = std::env::temp_dir().join(format!("slean-describe-cache-{}", std::process::id()));
@@ -302,6 +337,7 @@ mod tests {
         let key = Key {
             root: std::fs::canonicalize(&root).unwrap(),
             fixed: "k".into(),
+            records: d.join("records"),
         };
         let text = description(&key.root, &std::fs::canonicalize(&dep).unwrap());
         assert_eq!(lookup(&key), None);
@@ -309,6 +345,25 @@ mod tests {
         assert_eq!(lookup(&key), None);
         store(&key, &text);
         assert_eq!(lookup(&key).as_deref(), Some(text.as_str()));
+        // FR9: the record is kept outside the workspace, and recording an unchanged description
+        // writes nothing.
+        let mut lake: Vec<_> = std::fs::read_dir(root.join(".lake"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        lake.sort();
+        assert_eq!(lake, ["lakefile.olean", "lakefile.olean.trace", "packages"]);
+        let written = std::fs::metadata(record_path(&key))
+            .unwrap()
+            .modified()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        store(&key, &text);
+        let again = std::fs::metadata(record_path(&key))
+            .unwrap()
+            .modified()
+            .unwrap();
+        assert_eq!(written, again);
         let other = Key {
             fixed: "other".into(),
             ..key.clone()
