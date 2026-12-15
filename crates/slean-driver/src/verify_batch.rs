@@ -670,7 +670,18 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
     let r = slean_version::if_else_ge_4_37!({
         lean_calls::lean::parser::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: spec 036 FR4 (v4.37 arity)
     } else {
-        lean_calls::lean::parser::module::parse_header(input_ctx.clone())
+        slean_parser::safe::module::parse_header(input_ctx.clone()).map(
+            lean_obj::retype::<
+                _,
+                lean_types::Prod<
+                    lean_types::init::prelude::TSyntax,
+                    lean_types::Prod<
+                        lean_types::lean::parser::module::ModuleParserState,
+                        lean_types::lean::message::MessageLog,
+                    >,
+                >,
+            >,
+        )
     })
     .map_err(|e| {
         slean_init::system::init::system::io_error::to_string(e)
