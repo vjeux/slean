@@ -787,7 +787,7 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
 
 /// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's tests/elab) by
 /// name, without the ones that need a setup script.
-fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
+pub(crate) fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
     let mut names: Vec<String> = std::fs::read_dir(tests)
         .map_err(|e| format!("{}: {e} (run `cargo xtask lean-build`)", tests.display()))?
         .flatten()

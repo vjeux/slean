@@ -3,6 +3,7 @@
 mod abi_gen;
 mod batch_check;
 mod bench_summary;
+mod bolt;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
@@ -272,6 +273,7 @@ fn main() {
         Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
+        Some("bolt") => bolt::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
