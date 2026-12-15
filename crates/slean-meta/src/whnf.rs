@@ -1725,7 +1725,15 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     else {
                         return Ok(None);
                     };
-                    let Some(r) = smart_unfolding_reduce_q(m, &e1)? else {
+                    // Held on v4.37, whose `smartUnfoldingReduce?.go` also selects the branch of a
+                    // `Bool.and`/`or`/`cond`/`ite`/`dite` whose condition reduces
+                    // (`reduceSmartUnfoldingCond?`): the compiled original runs there.
+                    let r = slean_version::if_else_ge_4_37!({
+                        lc::meta::whnf::smart_unfolding_reduce_q(m, e1.clone())?.get().cloned() // lean-calls: spec 036 FR4 (v4.37 held)
+                    } else {
+                        smart_unfolding_reduce_q(m, &e1)?
+                    });
+                    let Some(r) = r else {
                         return Ok(None);
                     };
                     let Some(rec_arg_pos) = lc::meta::whnf::get_structural_rec_arg_pos_q(

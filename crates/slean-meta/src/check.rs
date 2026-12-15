@@ -592,15 +592,24 @@ pub fn add_pp_explicit_to_expose_diff(
     }
     let saved = crate::basic_state::save_state(m)?;
     let r = (|| {
-        let trace_state = m
-            .inner()
-            .with_state(|s: &lean_types::lean::core_m::State| s.trace_state().clone());
+        // From v4.36 the traces `visit` adds are dropped (`traceState` saved and set back); v4.35
+        // and earlier keep them (spec 036 FR5).
+        let trace_state = slean_version::if_else_ge_4_36!({
+            Some(
+                m.inner()
+                    .with_state(|s: &lean_types::lean::core_m::State| s.trace_state().clone()),
+            )
+        } else {
+            None
+        });
         let a = m.instantiate_mvars(a);
         let b = m.instantiate_mvars(b);
         let r = expose_diff_visit(m, a, b)?;
-        m.inner_mut()
-            .state()
-            .update(|s| s.with_trace_state(trace_state));
+        if let Some(trace_state) = trace_state {
+            m.inner_mut()
+                .state()
+                .update(|s| s.with_trace_state(trace_state));
+        }
         Ok(r)
     })();
     crate::basic_state::saved_state_restore(m, &saved)?;
