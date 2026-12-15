@@ -564,6 +564,12 @@ pub(crate) struct Vk<
     support_memo: FxHashMap<u32, u64>,
     support_local: FxHashMap<u32, u64>,
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
+    /// The loose bound variables of terms a 64-bit mask does not hold (a variable past 63 in
+    /// them or in a subterm: [`Vk::support_wide`]), as bit sets interned for the session
+    /// (`wide_sets[i]`, with no trailing zero word), by term (`wide_of`).
+    wide_sets: Vec<Box<[u64]>>,
+    wide_index: FxHashMap<Box<[u64]>, u32>,
+    wide_of: FxHashMap<u32, u32>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
@@ -869,6 +875,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             deq_memo: MemoMap::with_capacity(1 << 10),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
+            wide_sets: Vec::new(),
+            wide_index: FxHashMap::default(),
+            wide_of: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: MemoMap::with_capacity(1 << 8),
@@ -986,6 +995,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.loaded.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
+        self.wide_sets.clear();
+        self.wide_index.clear();
+        self.wide_of.clear();
         for c in self.support_cache.iter_mut() {
             if c.0 & LOCAL_BIT != 0 && c.0 != u32::MAX {
                 *c = (u32::MAX, 0);
@@ -1081,6 +1093,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.rules, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
+        map(&mut self.wide_index, entries);
+        map(&mut self.wide_of, entries);
+        vec(&mut self.wide_sets, entries);
         map(&mut self.loaded_consts, entries);
         map(&mut self.own_consts, entries);
         if self.related_done.capacity() > 4 * entries {
@@ -2019,6 +2034,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ExprView::Proj(_, _, x) | ExprView::MData(_, x) => self.support(x),
             _ => 0,
         };
+        // A subterm past 63 variables (under binders) made it unknown: its exact set fits a
+        // mask (spec 014 FR23).
+        let m = if m == UNKNOWN {
+            let s = self.support_wide(e);
+            self.wide_sets[s as usize].first().copied().unwrap_or(0)
+        } else {
+            m
+        };
         stat!(self.support_computed);
         if local {
             self.support_local.insert(e.0, m);
@@ -2039,7 +2062,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let mask = self.support(e);
         if mask == u64::MAX {
-            return env;
+            return self.trim_wide(env, e, k);
         }
         let full = (1u64 << k) - 1;
         let n0 = self.envs[env.0 as usize];
@@ -2076,6 +2099,127 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let out = self.frame_at(start);
         self.trim_cache[slot] = (env.0, mask, out.0);
         out
+    }
+
+    /// [`Vk::trim`] of a term a 64-bit mask does not hold the support of (spec 014 FR23): from
+    /// its bit set ([`Vk::support_wide`]). Kept whole, such a closure's environment made the
+    /// closures of a term in a context of many binders (64 to 200 in the RH and FLT exports)
+    /// distinct values over every slot they do not read, and their values grew tenfold and more.
+    #[inline(never)]
+    fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> EnvId {
+        let s = self.support_wide(e);
+        let set: SmallVec<[u64; 4]> = SmallVec::from_slice(&self.wide_sets[s as usize]);
+        let has = |i: u32| {
+            set.get((i / 64) as usize)
+                .is_some_and(|w| w >> (i % 64) & 1 == 1)
+        };
+        let n0 = self.envs[env.0 as usize];
+        if n0.len == k && (0..k).all(has) {
+            return env;
+        }
+        // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots).
+        let key = (1u64 << 63) | u64::from(s);
+        let slot = (mix2(u64::from(env.0), key) as usize) & (TRIM_CACHE - 1);
+        let (ce, cm, cr) = self.trim_cache[slot];
+        if ce == env.0 && cm == key {
+            return EnvId(cr);
+        }
+        let start = self.frame_vals.len();
+        let mut c = (env, 0);
+        for i in 0..k {
+            let Some((v, next)) = self.env_next(c) else {
+                self.frame_vals.truncate(start);
+                return env;
+            };
+            let x = if has(i) { v } else { self.w.dummy };
+            self.frame_vals.push(x);
+            c = next;
+        }
+        stat!(self.trim_builds);
+        stat!(self.trim_pushes += k as usize);
+        let out = self.frame_at(start);
+        self.trim_cache[slot] = (env.0, key, out.0);
+        out
+    }
+
+    /// The loose bound variables of `e` as a bit set of any width, interned for the session
+    /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold.
+    fn support_wide(&mut self, e: ExprId) -> u32 {
+        if let Some(&s) = self.wide_of.get(&e.0) {
+            return s;
+        }
+        let n = self.ex(e);
+        let k = n.loose_bvar_range();
+        let words: SmallVec<[u64; 4]> = if k == 0 {
+            SmallVec::new()
+        } else if let Some(m) = n.support_mask() {
+            SmallVec::from_slice(&[u64::from(m)])
+        } else {
+            match n.view() {
+                ExprView::BVar(i) => {
+                    let mut w: SmallVec<[u64; 4]> = SmallVec::from_elem(0, (i / 64 + 1) as usize);
+                    w[(i / 64) as usize] = 1 << (i % 64);
+                    w
+                }
+                ExprView::App(f, a) => {
+                    let (x, y) = (self.support_wide(f), self.support_wide(a));
+                    self.wide_union(x, y, false)
+                }
+                ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                    let (x, y) = (self.support_wide(t), self.support_wide(b));
+                    self.wide_union(x, y, true)
+                }
+                ExprView::Let(_, t, v, b, _) => {
+                    let (x, y) = (self.support_wide(t), self.support_wide(v));
+                    let w = self.wide_union(x, y, false);
+                    let xy = self.intern_wide(w);
+                    let z = self.support_wide(b);
+                    self.wide_union(xy, z, true)
+                }
+                ExprView::Proj(_, _, x) | ExprView::MData(_, x) => {
+                    let s = self.support_wide(x);
+                    SmallVec::from_slice(&self.wide_sets[s as usize])
+                }
+                _ => SmallVec::new(),
+            }
+        };
+        let s = self.intern_wide(words);
+        self.wide_of.insert(e.0, s);
+        s
+    }
+
+    /// The union of sets `a` and `b`, `b` seen from outside a binder (`under`: its variable 0
+    /// is the binder's, and the others one less).
+    fn wide_union(&self, a: u32, b: u32, under: bool) -> SmallVec<[u64; 4]> {
+        let (a, b) = (&self.wide_sets[a as usize], &self.wide_sets[b as usize]);
+        let mut out: SmallVec<[u64; 4]> = SmallVec::from_slice(a);
+        if out.len() < b.len() {
+            out.resize(b.len(), 0);
+        }
+        for (i, &w) in b.iter().enumerate() {
+            let w = if under {
+                (w >> 1) | b.get(i + 1).map_or(0, |&n| n << 63)
+            } else {
+                w
+            };
+            out[i] |= w;
+        }
+        out
+    }
+
+    /// Set `w` interned (its trailing zero words dropped).
+    fn intern_wide(&mut self, mut w: SmallVec<[u64; 4]>) -> u32 {
+        while w.last() == Some(&0) {
+            w.pop();
+        }
+        if let Some(&s) = self.wide_index.get(&w[..]) {
+            return s;
+        }
+        let s = self.wide_sets.len() as u32;
+        let b: Box<[u64]> = w.into_vec().into_boxed_slice();
+        self.wide_sets.push(b.clone());
+        self.wide_index.insert(b, s);
+        s
     }
 
     // -------------------------------------------------------------------------------------
@@ -2353,6 +2497,35 @@ impl std::ops::Deref for ExprRef<'_> {
 #[cfg(test)]
 mod buffers_tests {
     use super::*;
+
+    /// spec 014 FR23: a closure's environment keeps only the slots its term reads, past 64 slots
+    /// too: closures of one term over environments that differ only in slots it does not read
+    /// have one environment, and those that differ in a slot it reads do not.
+    #[test]
+    fn environments_past_sixty_four_slots_are_trimmed() {
+        let store = slean_term::Store::new();
+        let body = {
+            let mut b = store.builder();
+            let x0 = b.intern_expr(ExprView::BVar(0));
+            let x69 = b.intern_expr(ExprView::BVar(69));
+            b.intern_expr(ExprView::App(x69, x0))
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let (a, b) = (w.w.sort0, w.w.sort1);
+        // Slot `i` of 70: the last pushed is slot 0.
+        let mut envs = [EnvId::EMPTY; 3];
+        for i in (0..70u32).rev() {
+            envs[0] = w.push(envs[0], a);
+            envs[1] = w.push(envs[1], if i == 5 { b } else { a });
+            envs[2] = w.push(envs[2], if i == 69 { b } else { a });
+        }
+        let [t0, t1, t2] = envs.map(|e| w.trim(e, body));
+        assert_eq!(t0, t1, "slot 5 is not read");
+        assert_ne!(t0, t2, "slot 69 is read");
+        assert_ne!(t0, envs[0], "a trimmed environment");
+    }
 
     /// spec 014 FR17: a worker's session is its share of the budget: 2^18 values alone and for up
     /// to 16 workers (the arena's four), 2^16 for 40, 2^14 from 256 down to the floor, and its
