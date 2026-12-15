@@ -1898,3 +1898,11 @@ pub fn ident_to_decl_id_lam(id: lean_obj::Obj) -> lean_obj::Obj {
     )
     .into_obj()
 }
+
+/// `Lean.evalOptPrio p`: `evalPrio p`, or the default priority 1000 without one.
+pub fn eval_opt_prio(p: LOption<TSyntax>, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
+    match p.get() {
+        None => MacroResult::ok(Nat::small(1000), s),
+        Some(stx) => eval_prio(stx.raw().clone(), ctx, s),
+    }
+}

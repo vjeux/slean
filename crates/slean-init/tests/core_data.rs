@@ -2119,3 +2119,54 @@ fn list_control_and_small_lambdas_match_lean() {
         42
     );
 }
+
+/// spec 002 FR29: `Name.mkStr5`…`mkStr8`, `SourceInfo.getTrailing?`, `withTheReader` (the
+/// instance's `withReader`) and `evalOptPrio` (1000 without a priority).
+#[test]
+fn bootstrap_prelude_helpers_match_lean() {
+    use lean_types::init::prelude::{PosRaw, State, StateApi, SubstringRaw};
+    let a = || s("a");
+    assert_eq!(
+        show(&p::name_mk_str5(a(), s("b"), s("c"), s("d"), s("e"))),
+        "a.b.c.d.e"
+    );
+    assert_eq!(
+        show(&p::name_mk_str8(
+            a(),
+            s("b"),
+            s("c"),
+            s("d"),
+            s("e"),
+            s("f"),
+            s("g"),
+            s("h")
+        )),
+        "a.b.c.d.e.f.g.h"
+    );
+    let pos = |i: usize| PosRaw::mk(Nat::small(i));
+    let src = s("ab  ");
+    let sub = |b: usize, e: usize| SubstringRaw::mk(src.clone(), pos(b), pos(e));
+    let orig = SourceInfo::original(sub(0, 0), pos(0), sub(2, 4), pos(2));
+    assert!(p::source_info_get_trailing_q(&orig).get().is_some());
+    assert!(
+        p::source_info_get_trailing_q(&SourceInfo::none())
+            .get()
+            .is_none()
+    );
+    // withReader applies the function to the context: here `x` is the context itself.
+    let with_reader = Closure::from_fn(3, |a| {
+        let (f, x) = (a[1].clone(), a[2].clone());
+        Closure::cast_ref(&f).apply1(x)
+    });
+    let inc = Closure::from_fn(1, |a| Nat::from_u64(nat_of(&a[0]) + 1).into_obj());
+    let r = p::with_the_reader(
+        lean_types::init::prelude::MonadWithReaderOf::from_obj(with_reader.into_obj()),
+        inc.into_obj(),
+        Nat::small(4).into_obj(),
+    );
+    assert_eq!(nat_of(&r), 5);
+    let st = || State::mk(Nat::small(0), List::nil(), List::nil());
+    let r = d::eval_opt_prio(lean_types::Option::none(), &macro_ctx(0, 64), st()).into_obj();
+    let c = r.ctor().expect("a result");
+    assert_eq!((c.tag(), nat_of(c.field(0))), (0, 1000));
+}

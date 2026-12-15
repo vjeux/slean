@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 87a5346ad5ef57f7
+//! ports.txt fingerprint: e18d403083891275
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -4897,8 +4897,6 @@ lean_obj::export! {
         l_Lean_TSyntax_instCoeConsSyntaxNodeKind___redArg___boxed(O) -> O; // Lean.TSyntax.instCoeConsSyntaxNodeKind._redArg (boxed)
         l_Lean_TSyntax_instCoeDepTermMkIdentIdent(O, O, O, O) -> O; // Lean.TSyntax.instCoeDepTermMkIdentIdent def (TObject, Object, TObject, TObject) : TObject
         l_Lean_TSyntax_instCoeIdentTerm___lam__0___boxed(O) -> O; // Lean.TSyntax.instCoeIdentTerm._lam_0 (boxed)
-        l_Lean_evalOptPrio(O, O, O) -> O; // Lean.evalOptPrio def (TObject, @& Object, Object) : Object
-        l_Lean_evalOptPrio___boxed(O, O, O) -> O; // Lean.evalOptPrio (boxed)
         l_Lean_instQuoteArrayMkStr1(O, O) -> O; // Lean.instQuoteArrayMkStr1 def (Erased, Object) : Object
         l_Lean_instQuoteArrayMkStr1___redArg(O) -> O; // Lean.instQuoteArrayMkStr1._redArg def (Object) : Object
         l_Lean_instQuoteListMkStr1(O, O) -> O; // Lean.instQuoteListMkStr1 def (Erased, Object) : Object
@@ -5247,6 +5245,10 @@ lean_obj::export! {
     port "Lean.evalPrio" = crate::core_data::init::meta::defs::eval_prio {
         fn l_Lean_evalPrio(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat>;
         boxed l_Lean_evalPrio___boxed;
+    }
+    port "Lean.evalOptPrio" = crate::core_data::init::meta::defs::eval_opt_prio {
+        fn l_Lean_evalOptPrio(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat>;
+        boxed l_Lean_evalOptPrio___boxed;
     }
     port "Lean.Parser.Tactic.appendConfig" = crate::core_data::init::meta::defs::tactic_append_config {
         fn l_Lean_Parser_Tactic_appendConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::TSyntax;
@@ -5792,10 +5794,6 @@ lean_obj::export! {
         l_Lean_Name_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Name.ctorElim (boxed)
         l_Lean_Name_ctorElim___redArg(O, O) -> O; // Lean.Name.ctorElim._redArg def (TObject, TObject) : TObject
         l_Lean_Name_hash___override___boxed(O) -> O; // Lean.Name.hash._override (boxed)
-        l_Lean_Name_mkStr5(O, O, O, O, O) -> O; // Lean.Name.mkStr5 def (Object, Object, Object, Object, Object) : TObject
-        l_Lean_Name_mkStr6(O, O, O, O, O, O) -> O; // Lean.Name.mkStr6 def (Object, Object, Object, Object, Object, Object) : TObject
-        l_Lean_Name_mkStr7(O, O, O, O, O, O, O) -> O; // Lean.Name.mkStr7 def (Object, Object, Object, Object, Object, Object, Object) : TObject
-        l_Lean_Name_mkStr8(O, O, O, O, O, O, O, O) -> O; // Lean.Name.mkStr8 def (Object, Object, Object, Object, Object, Object, Object, Object) : TObject
         l_Lean_Name_num___override(O, O) -> O; // Lean.Name.num._override def (TObject, TObject) : TObject
         l_Lean_Name_num_elim(O, O, O, O) -> O; // Lean.Name.num.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Name_num_elim___redArg(O, O) -> O; // Lean.Name.num.elim._redArg def (TObject, TObject) : TObject
@@ -5836,8 +5834,6 @@ lean_obj::export! {
         l_Lean_SourceInfo_ctorElim___redArg(O, O) -> O; // Lean.SourceInfo.ctorElim._redArg def (TObject, TObject) : TObject
         l_Lean_SourceInfo_getTrailingTailPos_x3f(O, u8) -> O; // Lean.SourceInfo.getTrailingTailPos? def (@& TObject, UInt8) : TObject
         l_Lean_SourceInfo_getTrailingTailPos_x3f___boxed(O, O) -> O; // Lean.SourceInfo.getTrailingTailPos? (boxed)
-        l_Lean_SourceInfo_getTrailing_x3f(O) -> O; // Lean.SourceInfo.getTrailing? def (@& TObject) : TObject
-        l_Lean_SourceInfo_getTrailing_x3f___boxed(O) -> O; // Lean.SourceInfo.getTrailing? (boxed)
         l_Lean_SourceInfo_none_elim(O, O, O, O) -> O; // Lean.SourceInfo.none.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_SourceInfo_none_elim___redArg(O, O) -> O; // Lean.SourceInfo.none.elim._redArg def (TObject, TObject) : TObject
         l_Lean_SourceInfo_original_elim(O, O, O, O) -> O; // Lean.SourceInfo.original.elim def (Erased, TObject, Erased, TObject) : TObject
@@ -6274,8 +6270,6 @@ lean_obj::export! {
         l_unsafeCast___boxed(O, O, O) -> O; // unsafeCast (boxed)
         l_unsafeCast___redArg(O) -> O; // unsafeCast._redArg def (@& TObject) : TObject
         l_unsafeCast___redArg___boxed(O) -> O; // unsafeCast._redArg (boxed)
-        l_withTheReader(O, O, O, O, O, O) -> O; // withTheReader def (Erased, Erased, TObject, Erased, TObject, TObject) : TObject
-        l_withTheReader___redArg(O, O, O) -> O; // withTheReader._redArg def (TObject, TObject, TObject) : TObject
     ];
     extern_boxed [
         l_Array_mk___boxed = lean_array_mk(void, O) -> O; // Array.mk (boxed, over its extern symbol)
@@ -6360,6 +6354,18 @@ lean_obj::export! {
     }
     port "Lean.Name.mkStr4" = crate::core_data::init::prelude::name_mk_str4 {
         fn l_Lean_Name_mkStr4(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr5" = crate::core_data::init::prelude::name_mk_str5 {
+        fn l_Lean_Name_mkStr5(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString, x4: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr6" = crate::core_data::init::prelude::name_mk_str6 {
+        fn l_Lean_Name_mkStr6(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString, x4: lean_obj::LString, x5: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr7" = crate::core_data::init::prelude::name_mk_str7 {
+        fn l_Lean_Name_mkStr7(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString, x4: lean_obj::LString, x5: lean_obj::LString, x6: lean_obj::LString) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Name.mkStr8" = crate::core_data::init::prelude::name_mk_str8 {
+        fn l_Lean_Name_mkStr8(x0: lean_obj::LString, x1: lean_obj::LString, x2: lean_obj::LString, x3: lean_obj::LString, x4: lean_obj::LString, x5: lean_obj::LString, x6: lean_obj::LString, x7: lean_obj::LString) -> lean_types::init::prelude::Name;
     }
     port "Lean.Name.appendCore" = crate::core_data::init::prelude::name_append_core {
         fn l_Lean_Name_appendCore(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
@@ -6514,6 +6520,14 @@ lean_obj::export! {
         fn l_List_lengthTRAux(x0: _ O, x1: &lean_types::List<lean_obj::Obj>, x2: lean_obj::Nat) -> lean_obj::Nat;
         boxed l_List_lengthTRAux___boxed;
         red_arg l_List_lengthTRAux___redArg(x1 borrowed, x2) boxed l_List_lengthTRAux___redArg___boxed;
+    }
+    port "Lean.SourceInfo.getTrailing?" = crate::core_data::init::prelude::source_info_get_trailing_q {
+        fn l_Lean_SourceInfo_getTrailing_x3f(x0: &lean_types::init::prelude::SourceInfo) -> lean_types::Option<lean_types::init::prelude::SubstringRaw>;
+        boxed l_Lean_SourceInfo_getTrailing_x3f___boxed;
+    }
+    port "withTheReader" = crate::core_data::init::prelude::with_the_reader {
+        fn l_withTheReader(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_withTheReader___redArg(x2, x4, x5);
     }
     port "Lean.Macro.instInhabitedMethods.default._lam_0" = crate::core_data::init::prelude::macro_default_expand_macro_q_lam {
         fn l_Lean_Macro_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;

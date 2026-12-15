@@ -181,6 +181,52 @@ pub fn name_mk_str4(s1: LString, s2: LString, s3: LString, s4: LString) -> Name 
     Name::str(name_mk_str3(s1, s2, s3), s4)
 }
 
+/// `Lean.Name.mkStr5`.
+pub fn name_mk_str5(s1: LString, s2: LString, s3: LString, s4: LString, s5: LString) -> Name {
+    Name::str(name_mk_str4(s1, s2, s3, s4), s5)
+}
+
+/// `Lean.Name.mkStr6`.
+pub fn name_mk_str6(
+    s1: LString,
+    s2: LString,
+    s3: LString,
+    s4: LString,
+    s5: LString,
+    s6: LString,
+) -> Name {
+    Name::str(name_mk_str5(s1, s2, s3, s4, s5), s6)
+}
+
+/// `Lean.Name.mkStr7`.
+#[allow(clippy::too_many_arguments)]
+pub fn name_mk_str7(
+    s1: LString,
+    s2: LString,
+    s3: LString,
+    s4: LString,
+    s5: LString,
+    s6: LString,
+    s7: LString,
+) -> Name {
+    Name::str(name_mk_str6(s1, s2, s3, s4, s5, s6), s7)
+}
+
+/// `Lean.Name.mkStr8`.
+#[allow(clippy::too_many_arguments)]
+pub fn name_mk_str8(
+    s1: LString,
+    s2: LString,
+    s3: LString,
+    s4: LString,
+    s5: LString,
+    s6: LString,
+    s7: LString,
+    s8: LString,
+) -> Name {
+    Name::str(name_mk_str7(s1, s2, s3, s4, s5, s6, s7), s8)
+}
+
 /// `Lean.Name.appendCore n m`: `m`'s components after `n`'s, macro scopes ignored.
 pub fn name_append_core(n: &Name, m: Name) -> Name {
     match m.view() {
@@ -1032,4 +1078,21 @@ pub fn inst_min_nat_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> lean_obj::Obj {
     } else {
         b.clone()
     }
+}
+
+/// `Lean.SourceInfo.getTrailing? info`: an original's trailing whitespace.
+pub fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
+    match info.view() {
+        SourceInfoView::Original { trailing, .. } => LOption::some(trailing.clone()),
+        _ => LOption::none(),
+    }
+}
+
+/// `withTheReader ρ f x`: the instance's `withReader f x` (a `MonadWithReaderOf` is its function).
+pub fn with_the_reader(
+    inst: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>,
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply3(lean_obj::Obj::boxed(0), f, x)
 }
