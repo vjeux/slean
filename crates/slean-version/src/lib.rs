@@ -126,21 +126,15 @@ impl LeanMinor {
     }
 
     /// `Lean.version.specialDesc` of the release slean targets for this minor (`LEAN_SPECIAL_VERSION_DESC`):
-    /// `"rc2"` for v4.37 until v4.37.0 is out, else empty.
+    /// empty for all final releases (`v4.33.1`–`v4.37.0`).
     pub const fn special_desc(self) -> &'static str {
-        match self {
-            LeanMinor::V4_37 => "rc2",
-            _ => "",
-        }
+        ""
     }
 
     /// The release string of this minor's target (`LEAN_VERSION_STRING`): the version, then `-` and the
-    /// special description when there is one (`4.37.0-rc2`).
+    /// special description when there is one.
     pub const fn release_str(self) -> &'static str {
-        match self {
-            LeanMinor::V4_37 => "4.37.0-rc2",
-            m => m.default_version_str(),
-        }
+        self.default_version_str()
     }
 
     pub const fn feature_name(self) -> &'static str {
@@ -195,9 +189,9 @@ impl LeanMinor {
                 sha256: "9057b59c21958c68b2052fb0411e575f8ed5479b7f931a219b86be7833602eaf",
             },
             LeanMinor::V4_37 => SourceTarball {
-                version: "4.37.0-rc2",
-                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.0-rc2.tar.gz",
-                sha256: "0f3211d32d75766ab673ac22076ac16ab1d8fae3351914746436bdeb33af4ebd",
+                version: "4.37.0",
+                url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.0.tar.gz",
+                sha256: "6d5a6f42f3d58eefe280f51ce5364fcca54c2f677b10a37fd189606804302a9b",
             },
         }
     }
@@ -246,17 +240,15 @@ pub const LEAN_GITHASH: &str = match TARGET {
     LeanMinor::V4_34 => "5045d0056413266e57c625dcd7c365b10e377c52",
     LeanMinor::V4_35 => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
     LeanMinor::V4_36 => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
-    // v4.37.0-rc2, the v4.37 release slean targets until v4.37.0
-    LeanMinor::V4_37 => "97c12b4b3a30da846df0acb6ea9bedffa21428ea",
+    LeanMinor::V4_37 => "8ace68f13a4e75a6379035dc8cb6366221ca8c1d",
 };
 
 /// The exact release string of the Lean slean targets, as its binaries report it and write it in
-/// `.olean` headers (`get_short_version_string`): v4.37.0-rc2 for v4.37 until v4.37.0 is out.
+/// `.olean` headers (`get_short_version_string`).
 pub const LEAN_RELEASE_STR: &str = TARGET.release_str();
 
-/// `Lean.version.specialDesc` of the Lean slean targets (`LEAN_SPECIAL_VERSION_DESC`): `"rc2"` for
-/// v4.37 until v4.37.0 is out, else empty. `Lean.versionString` appends it after a `-`, so `lean
-/// --version`, `lake --version` and everything printing the version read `4.37.0-rc2` as stock does.
+/// `Lean.version.specialDesc` of the Lean slean targets (`LEAN_SPECIAL_VERSION_DESC`): empty for
+/// final releases (`v4.33.1`–`v4.37.0`). `Lean.versionString` appends it after a `-` when nonempty.
 pub const LEAN_SPECIAL_DESC: &str = TARGET.special_desc();
 
 /// `Lean.toolchain` gained the `"v"` prefix (`"leanprover/lean4:v4.36.0"`) in v4.36.0.
@@ -800,6 +792,7 @@ mod tests {
             LeanMinor::parse("leanprover/lean4:v4.36.0").unwrap(),
             LeanMinor::V4_36
         );
+        assert_eq!(LeanMinor::parse("v4.37.0").unwrap(), LeanMinor::V4_37);
         assert_eq!(LeanMinor::parse("v4.37.0-rc2").unwrap(), LeanMinor::V4_37);
         assert!(LeanMinor::parse("4.32.0").is_err());
         assert!(LeanMinor::parse("4.38.0").is_err());

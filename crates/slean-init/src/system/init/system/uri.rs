@@ -182,6 +182,21 @@ pub fn file_uri_to_path_q(uri: LString) -> Option<FilePath> {
     Option::some(FilePath::mk(LString::new(&path)))
 }
 
+/// `<= v4.35` borrowed-`uri` adapter for `System.Uri.UriEscape.decodeUri` (spec 036 FR2).
+pub fn decode_uri_v435(uri: &LString) -> LString {
+    decode_uri(uri.clone())
+}
+
+/// `<= v4.35` borrowed-`s` adapter for `System.Uri.unescapeUri` (spec 036 FR2).
+pub fn unescape_uri_v435(s: &LString) -> LString {
+    unescape_uri(s.clone())
+}
+
+/// `<= v4.35` borrowed-`uri` adapter for `System.Uri.fileUriToPath?` (spec 036 FR2).
+pub fn file_uri_to_path_q_v435(uri: &LString) -> Option<FilePath> {
+    file_uri_to_path_q(uri.clone())
+}
+
 /// spec 036 FR2: `System.Uri.UriEscape.decodeUri` for Lean 4.35 and earlier, whose compiled code
 /// passes the string borrowed (`@&`); ports-compat.txt maps it there.
 pub fn decode_uri_borrowed(uri: &LString) -> LString {

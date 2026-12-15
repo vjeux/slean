@@ -2088,6 +2088,7 @@ fn write_exports(
                         || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
                         || m.as_str()
                             == "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure"
+                        || m.as_str() == "Std.Time.Format.Basic"
                 })
                 .cloned()
                 .collect();
