@@ -1826,6 +1826,7 @@ dependencies = [
  "slean-init",
  "slean-ir",
  "slean-leanobj",
+ "slean-ndjson",
  "slean-rt",
  "slean-version",
  "smallvec",

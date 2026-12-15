@@ -20,6 +20,8 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-env = { path = "../slean-env" }
 # The Step 3 census (local measurement only): whether an interpreter is active.
 slean-ir = { path = "../slean-ir" }
+# The Step 3 call corpus (local measurement only): lean4export's NDJSON lines.
+slean-ndjson = { path = "../slean-ndjson" }
 slean-core = { path = "../slean-core" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }

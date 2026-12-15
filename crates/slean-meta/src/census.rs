@@ -177,17 +177,31 @@ struct Decls {
 /// A result's fingerprint for shadow mode: `None` for an exception (never memoized).
 pub trait Fingerprint {
     fn fingerprint(&self) -> Option<u64>;
+    /// The result as the call corpus records it (`Err` for an exception or another kind).
+    fn corpus(&self) -> Result<crate::corpus::CorpusResult<'_>, ()> {
+        Err(())
+    }
 }
 
 impl Fingerprint for crate::imports::MetaResult<Expr> {
     fn fingerprint(&self) -> Option<u64> {
         self.as_ref().ok().map(|e| e.data())
     }
+    fn corpus(&self) -> Result<crate::corpus::CorpusResult<'_>, ()> {
+        self.as_ref()
+            .map(crate::corpus::CorpusResult::Expr)
+            .map_err(|_| ())
+    }
 }
 
 impl Fingerprint for crate::imports::MetaResult<bool> {
     fn fingerprint(&self) -> Option<u64> {
         self.as_ref().ok().map(|b| u64::from(*b))
+    }
+    fn corpus(&self) -> Result<crate::corpus::CorpusResult<'_>, ()> {
+        self.as_ref()
+            .map(|b| crate::corpus::CorpusResult::Bool(*b))
+            .map_err(|_| ())
     }
 }
 
@@ -281,8 +295,17 @@ pub fn track<R: Fingerprint>(
     s: Option<&Expr>,
     f: impl FnOnce(&mut MetaM<'_>) -> R,
 ) -> R {
+    let corpus = if crate::corpus::enabled() {
+        crate::corpus::begin(m, kind as usize, e, s)
+    } else {
+        None
+    };
     if file().is_none() {
-        return f(m);
+        let r = f(m);
+        if let Some(h) = corpus {
+            crate::corpus::end(h, r.corpus());
+        }
+        return r;
     }
     let has_mvar = |x: &Expr| x.has_expr_mvar() || x.has_level_mvar();
     let mvar = has_mvar(e) || s.is_some_and(has_mvar);
@@ -361,6 +384,9 @@ pub fn track<R: Fingerprint>(
     let writes = CACHE_WRITES.with(|w| *w.borrow());
     let roots = state_roots(m);
     let r = f(m);
+    if let Some(h) = corpus {
+        crate::corpus::end(h, r.corpus());
+    }
     let summary = r.fingerprint().map(|result| {
         let after = CACHE_WRITES.with(|w| *w.borrow());
         let mut delta = [0u32; 8];

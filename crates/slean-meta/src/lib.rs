@@ -49,6 +49,7 @@ pub mod collect_mvars;
 pub mod compat_entries;
 pub mod completion_name;
 pub mod congr_theorems;
+pub mod corpus;
 pub mod ctor_idx_hinj;
 pub mod dec_level;
 pub mod declaration_range;
