@@ -1646,7 +1646,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
             let f_name = const_info_name(&f_info);
             // `(← getEnv).find? (skipRealize := true) (mkSmartUnfoldingNameFor fInfo.name)` lent by
             // slean-env (no environment handle, no `Option` object), memoized by `fInfo.name` rather
-            // than asked with a new name each time (spec 017 FR26); only a definition is cloned.
+            // than asked with a new name each time (spec 017 FR29); only a definition is cloned.
             let aux = m.with_env_ref(|env| {
                 slean_env::environment::find_smart_unfolding_with(
                     env,

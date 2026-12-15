@@ -897,27 +897,6 @@ fn constant_val_ref(c: &ConstantInfo) -> &ConstantVal {
     }
 }
 
-/// [`map1_find_memo`] reading the imported constant where the memo holds it (`None` when
-/// `env.constants.map₁` has no `n`).
-fn map1_find_read<R>(
-    env: &LeanEnvironment,
-    n: &Name,
-    read: impl Fn(&ConstantInfo) -> R,
-) -> Option<R> {
-    id_memoized_read(
-        &ENV_MAP1_FIND_MEMO,
-        env.as_obj(),
-        n.obj(),
-        || {
-            let consts = base_get(env).constants();
-            id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
-                consts.imported_get(n).cloned()
-            })
-        },
-        |c| c.as_ref().map(&read),
-    )
-}
-
 /// `f` as a `Fn` that calls it once (the lookups above take a reader each stage may call; one
 /// stage finds the constant, or none does).
 struct Once<F>(std::cell::Cell<Option<F>>);
@@ -936,6 +915,43 @@ impl<F> Once<F> {
     }
 }
 
+/// What the first two stages of a constant lookup find: the imported constants' map
+/// (`env.constants.map₁`), then the environment's current `AsyncConsts` (the file's constants).
+/// `Neither` leaves the answer to the remaining stages, which depend on `skipRealize`.
+enum Stage {
+    Imported(ConstantInfo),
+    Local(AsyncConst),
+    Neither,
+}
+
+/// `read` of what the first two stages find for `n` (`None` when `read` gives none), memoized by
+/// the environment and the name in one probe (spec 017 FR29): the file's own constants took two,
+/// the imported map's (which answered nothing) then the file's, and 97% of lean-bench core/simp's
+/// lookups are of the file's constants. On a miss, the imported map is still asked through its
+/// map-keyed memo (the same object for a whole file, where an environment lasts one declaration),
+/// then the file's constants through theirs.
+fn stage_read<R>(env: &LeanEnvironment, n: &Name, read: impl Fn(&Stage) -> Option<R>) -> Option<R> {
+    id_memoized_read(
+        &ENV_STAGE_MEMO,
+        env.as_obj(),
+        n.obj(),
+        || {
+            let consts = base_get(env).constants();
+            let imported = id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
+                consts.imported_get(n).cloned()
+            });
+            match imported {
+                Some(c) => Stage::Imported(c),
+                None => match async_consts_find_memo(async_consts(env), n) {
+                    Some(c) => Stage::Local(c),
+                    None => Stage::Neither,
+                },
+            }
+        },
+        read,
+    )
+}
+
 /// `env.find? n skipRealize` lending the constant (see "Lending lookups"); records the read
 /// [`find`] records.
 pub fn find_info_with<R>(
@@ -946,12 +962,11 @@ pub fn find_info_with<R>(
 ) -> R {
     record_local(env, n, ConstPart::Body);
     let f = Once::new(f);
-    if let Some(r) = map1_find_read(env, n, |c| f.call(Some(c))) {
-        return r;
-    }
-    if let Some(r) =
-        env_async_find_read(env, n, |c| f.call(Some(c.const_info().const_info().get())))
-    {
+    if let Some(r) = stage_read(env, n, |s| match s {
+        Stage::Imported(c) => Some(f.call(Some(c))),
+        Stage::Local(c) => Some(f.call(Some(c.const_info().const_info().get()))),
+        Stage::Neither => None,
+    }) {
         return r;
     }
     match find_found_rest(env, n, skip_realize) {
@@ -968,7 +983,7 @@ pub fn find_info_with<R>(
 /// each lookup ran every stage (the imported constants' hash map, the file's constants, the nested
 /// constants' trie, the kernel's map) and refilled the memos above with a key never asked again:
 /// ~490 K lookups in a Mathlib module, nearly all finding nothing. The answer depends only on the
-/// environment and `f`, so it is memoized by their identities (spec 017 FR26). While a frame
+/// environment and `f`, so it is memoized by their identities (spec 017 FR29). While a frame
 /// records, the lookup runs as [`find_info_with`], recording its read.
 pub fn find_smart_unfolding_with<R>(
     env: &LeanEnvironment,
@@ -1003,10 +1018,11 @@ pub fn find_async_with<R>(
         record_local(env, n, async_read_part(c));
         f.call(c)
     };
-    if let Some(r) = map1_find_read(env, n, |c| call(Some(&aci_of(c.clone())))) {
-        return r;
-    }
-    if let Some(r) = env_async_find_read(env, n, |c| call(Some(c.const_info()))) {
+    if let Some(r) = stage_read(env, n, |s| match s {
+        Stage::Imported(c) => Some(call(Some(&aci_of(c.clone())))),
+        Stage::Local(c) => Some(call(Some(c.const_info()))),
+        Stage::Neither => None,
+    }) {
         return r;
     }
     match find_found_rest(env, n, skip_realize) {
@@ -1050,11 +1066,11 @@ pub fn find_async_either_with<R>(
         record_local(env, n, kind_read_part(c.as_ref().map(AsyncOrInfo::kind)));
         f.call(c)
     };
-    if let Some(r) = map1_find_read(env, n, |c| call(Some(AsyncOrInfo::Info(c)))) {
-        return r;
-    }
-    if let Some(r) = env_async_find_read(env, n, |c| call(Some(AsyncOrInfo::Async(c.const_info()))))
-    {
+    if let Some(r) = stage_read(env, n, |s| match s {
+        Stage::Imported(c) => Some(call(Some(AsyncOrInfo::Info(c)))),
+        Stage::Local(c) => Some(call(Some(AsyncOrInfo::Async(c.const_info())))),
+        Stage::Neither => None,
+    }) {
         return r;
     }
     match find_found_rest(env, n, skip_realize) {
@@ -1074,10 +1090,11 @@ pub fn find_const_val_with<R>(
 ) -> R {
     record_local(env, n, ConstPart::Interface);
     let f = Once::new(f);
-    if let Some(r) = map1_find_read(env, n, |c| f.call(Some(constant_val_ref(c)))) {
-        return r;
-    }
-    if let Some(r) = env_async_find_read(env, n, |c| f.call(Some(c.const_info().sig().get()))) {
+    if let Some(r) = stage_read(env, n, |s| match s {
+        Stage::Imported(c) => Some(f.call(Some(constant_val_ref(c)))),
+        Stage::Local(c) => Some(f.call(Some(c.const_info().sig().get()))),
+        Stage::Neither => None,
+    }) {
         return r;
     }
     match find_found_rest(env, n, skip_realize) {
@@ -1231,6 +1248,9 @@ thread_local! {
         const { std::cell::RefCell::new(IdMemo::new()) };
     // `find_smart_unfolding_with`: keyed by the environment and the unfolded constant's name.
     static SUNFOLD_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    // `stage_read`: the first two stages of the lending lookups, keyed by the environment.
+    static ENV_STAGE_MEMO: std::cell::RefCell<IdMemo<Stage>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
 }
 
