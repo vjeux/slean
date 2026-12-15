@@ -2456,3 +2456,34 @@ fn slice_numbers_and_trim_match_lean() {
         nat_of(e.end_exclusive().as_obj())
     );
 }
+
+/// spec 002 FR29: `List.forIn'.loop` runs `f` on each element through the monad until a `done`
+/// step, and its continuation lambda goes on after `yield`.
+#[test]
+fn list_for_in_loop_stops_at_done() {
+    use lean_types::init::core::{ForInStep, ForInStepApi};
+    use slean_init::core_data::init::data::list::control as lc;
+    let l = List::from_vec(
+        [3u64, 1, 4, 1]
+            .map(|x| Nat::from_u64(x).into_obj())
+            .to_vec(),
+    );
+    // f a _ b: log a; done (b + 100) at 4, else yield (b + a).
+    let f = Closure::from_fn(3, |a| {
+        let (x, b) = (nat_of(&a[0]), nat_of(&a[2]));
+        let step: ForInStep<lean_obj::Obj> = if x == 4 {
+            ForInStep::done(Nat::from_u64(b + 100).into_obj())
+        } else {
+            ForInStep::r#yield(Nat::from_u64(b + x).into_obj())
+        };
+        tell(x, step.into_obj())
+    });
+    let (v, log) = run(lc::list_for_in_prime_loop(
+        writer(),
+        &l,
+        f.into_obj(),
+        &l,
+        Nat::small(0).into_obj(),
+    ));
+    assert_eq!((nat_of(&v), log), (104, vec![3, 1, 4]));
+}
