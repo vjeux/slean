@@ -33,8 +33,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "extra",
         "mathlib",
         "bolt-args",
+        "a",
+        "b",
+        "runs",
+        "suite",
+        "elab-bench",
     ];
     let args = Args::parse(args, &with_values)?;
+    if args.positional.first().is_some_and(|p| p == "measure") {
+        return measure_cmd(&args);
+    }
     let mut known = with_values.to_vec();
     known.push("reuse-profile");
     args.check(&known).map_err(|e| format!("{e}\n{USAGE}"))?;
@@ -247,4 +255,191 @@ fn same_inode(dir: &Path, ino: u64, out: &mut Vec<PathBuf>) -> Result<(), String
         }
     }
     Ok(())
+}
+
+const MEASURE_USAGE: &str =
+    "usage: cargo xtask bolt measure --a DIR --b DIR [--runs N] [--suite DIR]
+      [--elab-bench DIR] [--out FILE] BENCH...
+  A/B of two toolchains (`--a`, `--b`: their directories) on single-file benchmarks: a lean-bench
+  benchmark of kind `lean` by name (its bench.toml's `path`, run in its directory under
+  --suite, default ~/slean-psat/lean-bench/benchmarks) or `elab_bench/FILE` (lean4's
+  tests/elab_bench, --elab-bench). One warm-up run each, then the toolchains alternate, N runs
+  each (default 3); the run with the lowest wall time is reported, with its perf counters
+  (cycles:u, instructions:u, L1-icache-load-misses, iTLB-load-misses). The proof cache is off
+  (SLEAN_PROOF_CACHE=0), so that no run answers from an earlier one.";
+
+const COUNTERS: [&str; 4] = [
+    "cycles:u",
+    "instructions:u",
+    "L1-icache-load-misses",
+    "iTLB-load-misses",
+];
+
+/// One run: wall seconds and the counters, in `COUNTERS` order.
+#[derive(Clone, Debug)]
+struct Run {
+    wall: f64,
+    counts: [f64; 4],
+    ok: bool,
+}
+
+fn measure_one(lean: &Path, dir: &Path, file: &str, scratch: &Path) -> Result<Run, String> {
+    let stat = scratch.join("perf-stat.csv");
+    let started = Instant::now();
+    let o = Command::new("perf")
+        .args(["stat", "-x,", "-o"])
+        .arg(&stat)
+        .arg("-e")
+        .arg(COUNTERS.join(","))
+        .arg("--")
+        .arg(lean)
+        .arg(file)
+        .current_dir(dir)
+        .env("SLEAN_PROOF_CACHE", "0")
+        .env_remove("LEAN_PATH")
+        .env_remove("LEAN_SYSROOT")
+        .output()
+        .map_err(|e| format!("perf: {e}"))?;
+    let wall = started.elapsed().as_secs_f64();
+    let text = std::fs::read_to_string(&stat).map_err(|e| format!("{}: {e}", stat.display()))?;
+    let mut counts = [f64::NAN; 4];
+    for line in text.lines() {
+        let cols: Vec<&str> = line.split(',').collect();
+        if cols.len() < 3 {
+            continue;
+        }
+        if let Some(i) = COUNTERS.iter().position(|c| *c == cols[2]) {
+            counts[i] = cols[0].parse().unwrap_or(f64::NAN);
+        }
+    }
+    Ok(Run {
+        wall,
+        counts,
+        ok: o.status.success(),
+    })
+}
+
+fn measure_cmd(args: &Args) -> Result<(), String> {
+    let a = args
+        .value("a")
+        .map(PathBuf::from)
+        .ok_or_else(|| MEASURE_USAGE.to_string())?;
+    let b = args
+        .value("b")
+        .map(PathBuf::from)
+        .ok_or_else(|| MEASURE_USAGE.to_string())?;
+    let runs: usize = args
+        .value("runs")
+        .map_or(Ok(3), |v| v.parse().map_err(|_| format!("--runs: {v}")))?;
+    let home = std::env::var("HOME").unwrap_or_default();
+    let suite = args.value("suite").map_or_else(
+        || Path::new(&home).join("slean-psat/lean-bench/benchmarks"),
+        PathBuf::from,
+    );
+    let elab_bench = args.value("elab-bench").map_or_else(
+        || repo_root().join("target/lean4/tests/elab_bench"),
+        PathBuf::from,
+    );
+    let scratch = std::env::temp_dir().join(format!("slean-bolt-measure-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+    let mut rows = Vec::new();
+    for name in args.positional.iter().skip(1) {
+        let (dir, file) = match name.strip_prefix("elab_bench/") {
+            Some(f) => (elab_bench.clone(), f.to_string()),
+            None => {
+                let dir = suite.join(name);
+                let toml = std::fs::read_to_string(dir.join("bench.toml"))
+                    .map_err(|e| format!("{}: {e}", dir.join("bench.toml").display()))?;
+                let path = toml
+                    .lines()
+                    .find_map(|l| {
+                        let l = l.trim();
+                        l.strip_prefix("path").map(|r| {
+                            r.trim_start_matches([' ', '='])
+                                .trim_matches('"')
+                                .to_string()
+                        })
+                    })
+                    .ok_or_else(|| format!("{name}: no path in bench.toml"))?;
+                (dir, path)
+            }
+        };
+        let (la, lb) = (a.join("bin/lean"), b.join("bin/lean"));
+        // Warm-up: each toolchain's import images, the page cache.
+        measure_one(&la, &dir, &file, &scratch)?;
+        measure_one(&lb, &dir, &file, &scratch)?;
+        let (mut ra, mut rb) = (Vec::new(), Vec::new());
+        for _ in 0..runs {
+            ra.push(measure_one(&la, &dir, &file, &scratch)?);
+            rb.push(measure_one(&lb, &dir, &file, &scratch)?);
+        }
+        let best = |rs: &[Run]| {
+            rs.iter()
+                .min_by(|x, y| x.wall.total_cmp(&y.wall))
+                .cloned()
+                .expect("a run")
+        };
+        let (ba, bb) = (best(&ra), best(&rb));
+        eprintln!(
+            "{name}: a {:.2}s b {:.2}s ({:+.1}%), cycles {:+.1}%, instructions {:+.1}%, icache {:+.1}%, itlb {:+.1}%{}",
+            ba.wall,
+            bb.wall,
+            pct(ba.wall, bb.wall),
+            pct(ba.counts[0], bb.counts[0]),
+            pct(ba.counts[1], bb.counts[1]),
+            pct(ba.counts[2], bb.counts[2]),
+            pct(ba.counts[3], bb.counts[3]),
+            if ra.iter().chain(&rb).all(|r| r.ok) {
+                ""
+            } else {
+                " (a run failed)"
+            }
+        );
+        rows.push((name.clone(), ba, bb));
+    }
+    let mut out = String::from(
+        "| benchmark | wall a | wall b | Δ wall | cycles:u a | Δ cycles | instructions:u a | Δ instr | L1-icache misses a | Δ icache | iTLB misses a | Δ iTLB |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n",
+    );
+    let mut logs = [0.0f64; 5];
+    for (name, ba, bb) in &rows {
+        out.push_str(&format!(
+            "| {name} | {:.2} s | {:.2} s | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% |\n",
+            ba.wall,
+            bb.wall,
+            pct(ba.wall, bb.wall),
+            ba.counts[0],
+            pct(ba.counts[0], bb.counts[0]),
+            ba.counts[1],
+            pct(ba.counts[1], bb.counts[1]),
+            ba.counts[2],
+            pct(ba.counts[2], bb.counts[2]),
+            ba.counts[3],
+            pct(ba.counts[3], bb.counts[3]),
+        ));
+        logs[0] += (bb.wall / ba.wall).ln();
+        for i in 0..4 {
+            logs[i + 1] += (bb.counts[i] / ba.counts[i]).ln();
+        }
+    }
+    let n = rows.len().max(1) as f64;
+    let g = |l: f64| ((l / n).exp() - 1.0) * 100.0;
+    out.push_str(&format!(
+        "| geomean | | | {:+.1}% | | {:+.1}% | | {:+.1}% | | {:+.1}% | | {:+.1}% |\n",
+        g(logs[0]),
+        g(logs[1]),
+        g(logs[2]),
+        g(logs[3]),
+        g(logs[4])
+    ));
+    println!("{out}");
+    if let Some(f) = args.value("out") {
+        std::fs::write(f, &out).map_err(|e| format!("{f}: {e}"))?;
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+    Ok(())
+}
+
+/// `b` relative to `a`, in percent.
+fn pct(a: f64, b: f64) -> f64 {
+    (b / a - 1.0) * 100.0
 }
