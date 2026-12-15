@@ -47,8 +47,10 @@ pub fn get_frame_proc_from_decl_impl(decl_name: &Name, ctx: &ImportContext) -> I
     }
     // `IO.ofExcept (ctx.env.evalConst FrameProc ctx.opts declName)`.
     use lean_types::init::prelude::ExceptView;
-    match lean_calls::lean::environment::eval_const::<FrameProc>(&env, ctx.opts(), decl_name, true)
-        .view()
+    let r: lean_types::init::prelude::Except<lean_obj::LString, FrameProc> = lean_obj::retype(
+        slean_env::environment::eval_const(&env, ctx.opts(), decl_name, true),
+    );
+    match r.view()
     {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(IoError::user_error(a0.clone())),

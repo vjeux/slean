@@ -1428,12 +1428,12 @@ pub fn do_spec_theorems_insert(
         DO_INST_BEQ_SPEC_THEOREM_V.get().clone(),
     );
     let keys = e.keys().clone();
-    let specs = lean_calls::lean::meta::discr_tree::basic::insert_key_value(
-        beq,
-        d.specs().clone(),
+    let specs = lean_obj::retype(slean_meta::discr_tree::basic::exports::insert_key_value(
+        lean_obj::retype(beq),
+        lean_obj::retype(d.specs().clone()),
         keys,
-        e,
-    );
+        lean_obj::Value::into_obj(e),
+    ));
     d.with_specs(specs)
 }
 

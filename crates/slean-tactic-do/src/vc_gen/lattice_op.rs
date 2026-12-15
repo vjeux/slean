@@ -217,12 +217,13 @@ pub fn saturate_lattice_op(
             );
         }
         fuel -= 1;
-        let r = lean_calls::lean::meta::sym::simp::simp_m::run_prime::<SResult>(
+        let r = slean_sym::simp::simp_m::entry_simp_m_run_prime(
             s,
             step(cur.clone()).into_obj(),
             methods.clone(),
             config.clone(),
-        )?;
+        )
+        .map(SResult::from_obj)?;
         match r.view() {
             ResultView::Step { e_prime, proof, .. } => {
                 let (next, h) = (e_prime.clone(), proof.clone());

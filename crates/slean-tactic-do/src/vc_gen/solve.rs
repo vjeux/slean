@@ -1401,7 +1401,11 @@ pub fn match_frame_q(
     let prog = super::wp_app::prog(info);
     let mctx = meta_v(v).mctx().clone();
     let idxs =
-        lean_calls::lean::meta::sym::simp::discr_tree::get_match::<Nat>(&mctx, db.tree(), &prog);
+        lean_obj::retype::<_, LArray<Nat>>(slean_sym::simp::discr_tree::get_match(
+            &mctx,
+            lean_obj::retype_ref(db.tree()),
+            &prog,
+        ));
     let mut best: Option<(
         FrameEntry,
         lean_types::lean::meta::sym::pattern::MatchUnifyResult,
@@ -1509,14 +1513,20 @@ pub fn wp_simp_state_args_q(
             },
         );
         let simp_state = v.state().simp_state().clone();
-        let p = lean_calls::lean::meta::sym::simp::simp_m::run::<SResult>(
+        let p = slean_sym::simp::simp_m::entry_simp_m_run(
             sym_v(v),
             x.into_obj(),
             methods,
-            lean_calls::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
+            slean_sym::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
                 .get()
                 .clone(),
             simp_state,
+        )
+        .map(
+            lean_obj::retype::<
+                _,
+                lean_types::Prod<SResult, lean_types::lean::meta::sym::simp::simp_m::State>,
+            >,
         )?;
         let (result, simp_state2) = (p.fst().clone(), p.snd().clone());
         v.state().update(|st| st.with_simp_state(simp_state2));
