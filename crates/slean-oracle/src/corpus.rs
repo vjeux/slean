@@ -1271,7 +1271,14 @@ fn link_test_bin(
         // Hard links (or copies): a program that finds its siblings from its own path must
         // find this directory's, and tests that copy `bin` elsewhere (pkg/lean-beam) must get
         // files, not links back to the reference toolchain.
-        if std::fs::hard_link(&from, &to).is_err() {
+        if std::fs::hard_link(&from, &to).is_ok() {
+            // spec 040 FR60: a reference file shares its inode with the installed toolchain
+            // every run uses, so it is read-only: a test writing it fails instead of truncating
+            // the original for everyone (Dec 15: the stock `lean` went to 0 bytes).
+            if from == e.path() {
+                make_read_only(&to);
+            }
+        } else {
             std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
@@ -1282,6 +1289,17 @@ fn link_test_bin(
         }
     }
     Ok(())
+}
+
+/// Clears every write bit of `p` (and of every hard link to it).
+fn make_read_only(p: &Path) {
+    if let Ok(m) = std::fs::metadata(p) {
+        let mut perm = m.permissions();
+        if !perm.readonly() {
+            perm.set_readonly(true);
+            let _ = std::fs::set_permissions(p, perm);
+        }
+    }
 }
 
 /// The names in the `bin` directory of slean's binary `slean_bin` that are symbolic links to it
@@ -2641,6 +2659,73 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR60: the reference files a test toolchain hard-links become read-only, so a test
+    /// writing its toolchain's `bin/lean` fails instead of truncating the installed original;
+    /// slean's own binary stays writable (positive control: the links hold the same bytes).
+    #[test]
+    fn hard_linked_reference_files_are_read_only() {
+        let root = std::env::temp_dir().join(format!("slean-ro-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (rb, sb, out_s, out_r) = (
+            root.join("ref/bin"),
+            root.join("slean/bin"),
+            root.join("out-s/bin"),
+            root.join("out-r/bin"),
+        );
+        for d in [&rb, &sb, &out_s, &out_r] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(rb.join("lean"), "stock lean").unwrap();
+        std::fs::write(rb.join("clang"), "stock clang").unwrap();
+        std::fs::write(sb.join("lean"), "slean").unwrap();
+        link_test_bin(&rb, Some(&sb.join("lean")), None, &out_s).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(out_s.join("clang")).unwrap(),
+            "stock clang"
+        );
+        assert_eq!(
+            std::fs::read_to_string(out_s.join("lean")).unwrap(),
+            "slean"
+        );
+        assert!(
+            std::fs::metadata(rb.join("clang"))
+                .unwrap()
+                .permissions()
+                .readonly()
+        );
+        assert!(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(out_s.join("clang"))
+                .is_err()
+        );
+        assert!(
+            !std::fs::metadata(sb.join("lean"))
+                .unwrap()
+                .permissions()
+                .readonly()
+        );
+        link_test_bin(&rb, None, None, &out_r).unwrap();
+        assert!(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(out_r.join("lean"))
+                .is_err()
+        );
+        assert_eq!(
+            std::fs::read_to_string(rb.join("lean")).unwrap(),
+            "stock lean"
+        );
+        for p in [rb.join("lean"), rb.join("clang")] {
+            let mut perm = std::fs::metadata(&p).unwrap().permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            perm.set_readonly(false);
+            std::fs::set_permissions(&p, perm).unwrap();
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     /// spec 004 FR26, spec 040 FR53: when slean's `lake` is a link to its multi-call binary, the
     /// test toolchain's `bin/lake` is the same relative link to `lean` as in the shipped toolchain
