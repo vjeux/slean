@@ -384,7 +384,7 @@ fn check(ctx: &Ctx, cold: &Path, served: &Path, n: usize, runs: usize) -> Result
 const CUSTOM_LAKEFILE: &str = "import Lake\nopen Lake DSL System\n\npackage custom\n\ninput_file data where\n  path := \"data.txt\"\n  text := true\n\n/-- A file made from `data.txt`, as ProofWidgets' `widgetJsAll` makes its JavaScript. -/\ntarget stamp pkg : FilePath := do\n  let src ← data.fetch\n  let out := pkg.dir / \"stamp.txt\"\n  buildFileAfterDep (text := true) out src fun srcFile => do\n    logInfo \"stamping\"\n    IO.FS.writeFile out (← IO.FS.readFile srcFile)\n\n/-- A target that writes on every fetch (as Lake's `targets` test's `caw`), for a library no build here\nneeds: probing it would write `mark.txt`. -/\ntarget mark pkg : Unit := do\n  IO.FS.writeFile (pkg.dir / \"mark.txt\") \"marked\"\n  return .nil\n\n@[default_target]\nlean_lib Custom where\n  needs := #[stamp]\n\nlean_lib Other where\n  needs := #[mark]\n";
 
 /// The `--custom` workspace in `dir`: `Custom` (two modules) needs `stamp`, made from `data.txt`.
-fn generate_custom(dir: &Path) -> Result<(), String> {
+pub(crate) fn generate_custom(dir: &Path) -> Result<(), String> {
     write(&dir.join("lakefile.lean"), CUSTOM_LAKEFILE)?;
     write(&dir.join("data.txt"), "one\n")?;
     write(

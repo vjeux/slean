@@ -12,3 +12,4 @@
 pub mod describe;
 pub mod entry;
 pub mod offer;
+pub mod probe;

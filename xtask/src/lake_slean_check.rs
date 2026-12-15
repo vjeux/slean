@@ -40,7 +40,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       described library's default facets must come from Lake's description; `lake exe` must
       build and run the executable natively as Lake does; a library's static facet must build
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
-      code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does.
+      code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does, and
+      answer slean's probes.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -1249,6 +1250,45 @@ pub fn run(args: &Args) -> Result<(), String> {
         format!(
             "plain library (exit {}): {entry_plain}{}{}\nprecompiled library (exit {}, step 26's {}): {entry_pre}{}{}",
             r1.code, r1.out, r1.err, r2.code, e2.code, r2.out, r2.err
+        ),
+    );
+    // 29. The entry answers slean's probes (spec 031 FR20, FR25): a library that needs a custom
+    // target, built once, then a no-op through the entry is native (the probe found its target
+    // fresh), with the output of the same no-op through slean-lake's CLI.
+    let pr_entry = scratch.join("probe-entry");
+    let pr_cli = scratch.join("probe-cli");
+    crate::daemon_check_lake::generate_custom(&pr_entry)?;
+    crate::daemon_check_lake::generate_custom(&pr_cli)?;
+    let pr_log = scratch.join("probe-entry.log");
+    let pr_log_arg = format!("lake-native={}", pr_log.to_string_lossy());
+    let with_entry = [
+        native_env[0],
+        ("SLEAN_LOG", pr_log_arg.as_str()),
+        ("SLEAN_DEBUG", "lake-runner-entry"),
+    ];
+    let p1 = run_in(&pr_entry, &lake, &["build"], &with_entry)?;
+    let _ = std::fs::remove_file(&pr_log);
+    let p2 = run_in(&pr_entry, &lake, &["build"], &with_entry)?;
+    let entry_noop = std::fs::read_to_string(&pr_log).unwrap_or_default();
+    run_in(&pr_cli, &lake, &["build"], &[native_env[0]])?;
+    let c2 = run_in(&pr_cli, &lake, &["build"], &[native_env[0]])?;
+    let same = |o: &Outcome, dir: &Path| {
+        let d = dir.to_string_lossy();
+        (
+            o.code,
+            o.out.replace(&*d, "<ws>"),
+            o.err.replace(&*d, "<ws>"),
+        )
+    };
+    step(
+        29,
+        "the runner's entry answers slean's probes: a no-op with a custom target is native",
+        p1.code == 0
+            && entry_noop.lines().any(|l| l.starts_with("native:"))
+            && same(&p2, &pr_entry) == same(&c2, &pr_cli),
+        format!(
+            "first build (exit {}): {}{}\nno-op through the entry (exit {}): {entry_noop}{}{}\nno-op through slean-lake's CLI (exit {}): {}{}",
+            p1.code, p1.out, p1.err, p2.code, p2.out, p2.err, c2.code, c2.out, c2.err
         ),
     );
     if failures.is_empty() {

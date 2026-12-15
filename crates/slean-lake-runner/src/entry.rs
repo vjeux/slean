@@ -2,7 +2,8 @@
 //! coordinator's Step 2B): the workspace loaded with Lake's own exported loader
 //! (`Lake.loadWorkspace`, whichever code Lake's is: slean-lake's ports or Lake compiled from its
 //! IR, spec 002 FR30), described ([`crate::describe`]) and offered to slean's native build
-//! ([`crate::offer`]). Lake's stock CLI knows no `--slean-describe`, so this entry is what lets it
+//! ([`crate::offer`]), slean's probe requests answered from Lake's exported functions too
+//! ([`crate::probe`]). Lake's stock CLI knows no `--slean-describe`, so this entry is what lets it
 //! run Lake's own code everywhere else.
 //!
 //! The load is silent: what it logs is kept. When slean builds (`native`), the entries are printed
@@ -303,7 +304,8 @@ fn run(list: &[String], args: Obj) -> u32 {
     };
     let quiet = KEPT.lock().expect("the kept log").is_empty();
     let dir = path(&inv.dir);
-    match crate::offer::slean_describe(&ws, &dir, None, quiet, |_| None) {
+    let probes = |req: &str| Some(crate::probe::probes(&ws, req));
+    match crate::offer::slean_describe(&ws, &dir, None, quiet, probes) {
         Ok(crate::offer::Verdict::Native) => {
             print_kept(&inv);
             254
