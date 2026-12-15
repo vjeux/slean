@@ -887,9 +887,11 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
         };
         let ty = val.to_constant_val().r#type().clone();
         let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
-        let is_pred = run_meta(m, |mm| {
-            slean_meta::infer_type::exports::is_prop_former_type(mm, ty)
-        })?;
+        // v4.36 gives a predicate's constructors no layout; before, every constructor had one.
+        let is_pred = slean_version::LEAN_MINOR >= 36
+            && run_meta(m, |mm| {
+                slean_meta::infer_type::exports::is_prop_former_type(mm, ty)
+            })?;
         for c in ctors {
             crate::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;
             if !is_pred {

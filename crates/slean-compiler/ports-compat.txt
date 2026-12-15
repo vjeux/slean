@@ -16,6 +16,50 @@
 <=4.34 _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compat_entries::quote_string_entry_v433
 <=4.34 Lean.Compiler.LCNF.toDecl = hold
 
+# v4.34 -> v4.35 rewrote toLCNF's cases, alternatives, applications and constructors (and
+# checkComputable): on v4.33 and v4.34 toDecl is held (above), and these with it, so that its
+# compiled original calls theirs (spec 036 FR5).
+<=4.34 Lean.Compiler.LCNF.ToLCNF.toLCNF = hold
+<=4.34 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCases = hold
+<=4.34 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAlt = hold
+<=4.34 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp = hold
+<=4.34 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppDefaultConst = hold
+<=4.34 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCtor = hold
+<=4.34 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.checkComputable = hold
+# v4.35 -> v4.36 rewrote ExplicitRC (its derived-value analysis left it): before, the pass, its
+# runner and Decl.explicitRc are the compiled originals (the runner calls Decl.explicitRc directly).
+<=4.35 _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = hold
+<=4.35 Lean.Compiler.LCNF.runExplicitRc = hold
+<=4.35 Lean.Compiler.LCNF.explicitRc = hold
+# v4.35 -> v4.36 changed the constant folders (Char literals, the USize check, the annihilators'
+# types, new folders; v4.34 added the ofNatLT conversions): before, the folder tables and the
+# extension their initializer registers are the compiled originals.
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._lam_0 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_0 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_1 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_2 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_3 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_4 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_5 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_6 = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders = hold
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_0._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_1._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_2._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_3._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_4._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_5._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+<=4.35 _private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_6._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2 = hold
+
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders = pending
 >=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1 = pending
