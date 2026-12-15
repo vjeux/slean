@@ -2528,6 +2528,27 @@ pub extern "C" fn slean_import_image_init_end() -> u8 {
     u8::from(r.is_ok())
 }
 
+/// spec 011 FR19: [`slean_import_image_init_end`], `env` (the import's environment, borrowed: the
+/// image's root, which the initializers' interpreted closures hold) kept as it is without being
+/// walked by the state's rewrite ([`init_state::end_skipping`]).
+///
+/// # Safety
+/// `env` is a live object (borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_init_end_skipping(env: b_lean_obj_arg) -> u8 {
+    let slot: *mut slean_rt::lean::lean_object = env.cast();
+    // SAFETY: a live object the caller lends: the slot borrows it for this call.
+    let env: &lean_obj::Obj = unsafe { lean_obj::ffi::borrow(&slot) };
+    let r = init_state::end_skipping(std::slice::from_ref(env));
+    if slean_config::log("image-stats").is_some() {
+        match &r {
+            Ok(s) => stats!("slean-image: initializers' state kept: {s:?}"),
+            Err(why) => stats!("slean-image: no initializers' state: {why}"),
+        }
+    }
+    u8::from(r.is_ok())
+}
+
 /// spec 011 FR19: `slean_import_image_init_restore` (on a hit, instead of running the modules'
 /// initializers): restores what the image's initializers changed. False when the image holds no
 /// state or it cannot be restored: the importer then runs the initializers.

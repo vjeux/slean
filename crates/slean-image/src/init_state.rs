@@ -123,11 +123,20 @@ pub fn begin() -> bool {
 /// Ends the recording, right after the initializers ran, and keeps what they changed for the
 /// image the import saves next: its summary, or why nothing is kept.
 pub fn end() -> Result<Summary, String> {
-    end_with(&lean_obj::dynsym::object_slots())
+    end_skipping(&[])
 }
 
-/// [`end`], the exported 8-byte slots given (name, address).
-fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
+/// [`end`], the objects `skip` (the import's environment: the image's root, which the initializers'
+/// interpreted closures hold) kept as they are without being walked: the rewrite against the
+/// older objects ([`Rewrite`]) would otherwise walk the whole environment for nothing (the
+/// environment, built by the import, holds no object older than the recording an image could not
+/// hold: the image saves it anyway, as its root).
+pub fn end_skipping(skip: &[Obj]) -> Result<Summary, String> {
+    end_with(&lean_obj::dynsym::object_slots(), skip)
+}
+
+/// [`end_skipping`], the exported 8-byte slots given (name, address).
+fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, String> {
     let rec = lean_obj::init_snapshot::stop();
     let before = BEFORE
         .lock()
@@ -188,7 +197,7 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         .collect();
     let t = std::time::Instant::now();
     let base = Baseline::build(&roots)?;
-    let mut rw = Rewrite::new(&base);
+    let mut rw = Rewrite::new(&base, skip);
     // No walk for external objects here: through the initializers' interpreted closures the values
     // reach the whole environment (tens of millions of objects for Mathlib), which the image's
     // compactor walks once anyway. A value it cannot hold fails that save, which is then made
@@ -271,6 +280,8 @@ struct Baseline {
 
 /// The most objects a baseline indexes.
 const BASELINE_BUDGET: usize = 1 << 22;
+/// The most objects the rewrite of the kept values walks.
+const REWRITE_BUDGET: usize = 1 << 22;
 
 impl Baseline {
     fn build(roots: &[(u32, Obj)]) -> Result<Baseline, String> {
@@ -308,6 +319,8 @@ impl Baseline {
 /// one copied (each copy `dirty`: a hit rebuilds it), every other object kept as it is.
 struct Rewrite<'a> {
     base: &'a Baseline,
+    /// Objects kept as they are without being walked ([`end_skipping`]).
+    skip: HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>>,
     /// Each object visited: its copy, or none when it needs none.
     memo: HashMap<usize, Option<Obj>, std::hash::BuildHasherDefault<AddrHasher>>,
     patches: Vec<Obj>,
@@ -319,9 +332,10 @@ fn nat(n: usize) -> Obj {
 }
 
 impl<'a> Rewrite<'a> {
-    fn new(base: &'a Baseline) -> Rewrite<'a> {
+    fn new(base: &'a Baseline, skip: &[Obj]) -> Rewrite<'a> {
         Rewrite {
             base,
+            skip: skip.iter().map(|o| o.addr()).collect(),
             memo: HashMap::default(),
             patches: Vec::new(),
             dirty: Vec::new(),
@@ -360,6 +374,11 @@ impl<'a> Rewrite<'a> {
                 }
                 // provisional (a cycle through a reference cell is not followed twice)
                 self.memo.insert(o.addr(), None);
+                // an object to skip, or past the walk's budget: kept as it is (an older object it
+                // reaches is then saved with it, or fails the save: never a wrong state)
+                if self.skip.contains(&o.addr()) || self.memo.len() > REWRITE_BUDGET {
+                    continue;
+                }
                 stack.push((o.clone(), true));
                 for k in path_children(&o) {
                     if k.unbox().is_none() && !self.memo.contains_key(&k.addr()) {
@@ -862,7 +881,7 @@ mod tests {
         let named = Name::from_dotted("Test.initValue");
         slean_ir::interp::set_init_global(&named, lean_obj::ffi::into_raw(Obj::boxed(5)).cast())
             .unwrap();
-        let summary = end_with(&slots).unwrap();
+        let summary = end_with(&slots, &[]).unwrap();
         assert_eq!(
             summary,
             Summary {
@@ -884,7 +903,7 @@ mod tests {
         // a recording with no new value: restored in full
         assert!(begin());
         cell.set(Obj::boxed(3));
-        assert_eq!(end_with(&slots).unwrap().named, 0);
+        assert_eq!(end_with(&slots, &[]).unwrap().named, 0);
         let state = take_pending().unwrap();
         cell.set(Obj::boxed(1));
         set_loaded(Some(state));
@@ -896,7 +915,7 @@ mod tests {
         let stray = LeanRef::<Obj>::alloc(Obj::boxed(0));
         assert!(begin());
         stray.set(Obj::boxed(1));
-        assert!(end_with(&slots).unwrap_err().contains("names"));
+        assert!(end_with(&slots, &[]).unwrap_err().contains("names"));
         assert!(take_pending().is_none());
 
         // a value holding a finished task (as an interpreted closure holds the environment it ran
@@ -904,7 +923,7 @@ mod tests {
         assert!(begin());
         let task = lean_obj::LTask::pure(Obj::boxed(4)).into_obj();
         cell.set(Obj::new_ctor(0, [task], 0).finish());
-        assert!(end_with(&slots).is_ok());
+        assert!(end_with(&slots, &[]).is_ok());
         assert!(take_pending().is_some());
 
         // a value holding an external object: kept by the recording (no walk of the values, which
@@ -912,7 +931,7 @@ mod tests {
         assert!(begin());
         let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
         cell.set(Obj::new_ctor(0, [Obj::boxed(7), rust], 0).finish());
-        assert!(end_with(&slots).is_ok());
+        assert!(end_with(&slots, &[]).is_ok());
         let state = take_pending().unwrap();
         assert_eq!(
             refused_entries(&state, 1 << 20),
@@ -927,7 +946,7 @@ mod tests {
         // the initializers that wrote cells are known to the save (a recording's producers)
         assert!(begin());
         lean_obj::init_snapshot::producing("Test.registrar", || cell.set(Obj::boxed(8)));
-        end_with(&slots).unwrap();
+        end_with(&slots, &[]).unwrap();
         let writers = CELL_WRITERS.lock().unwrap().clone().unwrap();
         assert_eq!(writers, HashSet::from(["Test.registrar".to_string()]));
         take_pending().unwrap();
@@ -990,7 +1009,7 @@ mod tests {
             xs.push(ext.clone());
             LArray::from_vec(xs).into_obj()
         });
-        end_with(&slots).unwrap();
+        end_with(&slots, &[]).unwrap();
         let state = take_pending().unwrap();
         assert!(
             refused_entries(&state, 1 << 20).is_empty(),
@@ -1035,7 +1054,7 @@ mod tests {
             let fresh = Obj::new_ctor(1, [Obj::boxed(7), bs[1].clone()], 0).finish();
             map(bs[0].clone(), fresh)
         });
-        end_with(&slots).unwrap();
+        end_with(&slots, &[]).unwrap();
         let state = take_pending().unwrap();
         assert!(
             refused_entries(&state, 1 << 20).is_empty(),
@@ -1053,5 +1072,29 @@ mod tests {
         let fresh = bs[1].ctor().unwrap();
         assert_eq!(fresh.field(0).unbox(), Some(7));
         assert!(fresh.field(1).ptr_eq(&o1));
+
+        // an object the importer names to skip (its environment, which the interpreted closures hold)
+        // is kept as it is, not walked: an older object behind it is not referred to
+        let patches = |state: &Obj| LArray::<Obj>::cast_ref(state.ctor().unwrap().field(4)).len();
+        let older = registry(1);
+        cell.set(older.clone());
+        let env_like = Obj::new_ctor(
+            0,
+            [LArray::<Obj>::from_obj(older.clone()).as_slice()[0].clone()],
+            0,
+        )
+        .finish();
+        for (skip, refs) in [(vec![], 1), (vec![env_like.clone()], 0)] {
+            assert!(begin());
+            cell.set(Obj::new_ctor(0, [env_like.clone(), Obj::boxed(3)], 0).finish());
+            end_with(&slots, &skip).unwrap();
+            assert_eq!(
+                patches(&take_pending().unwrap()),
+                refs,
+                "skipping {}",
+                skip.len()
+            );
+            cell.set(older.clone());
+        }
     }
 }
