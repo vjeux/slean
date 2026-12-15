@@ -1041,6 +1041,8 @@ fn run_package(
             let _ = prepare::remove(t);
         }
     }
+    // Each side's parked toolchain copy (kept only so that its rounds share one binary) goes.
+    let _ = prepare::remove(&cache.join("toolchain-parked").join(pkg.key()));
     if a.prune {
         let _ = prepare::remove(&prepared.base);
         let _ = prepare::remove(

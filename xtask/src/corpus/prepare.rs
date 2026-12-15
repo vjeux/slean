@@ -566,6 +566,81 @@ pub fn cache_home_for(cache: &Path, run: &str, side: &str, persistent: bool) -> 
     cache.join("cache-home").join(name)
 }
 
+/// The marker in an installed toolchain naming where its own copy is parked, and the marker in a
+/// parked copy naming the toolchain it was copied from.
+const SLOT_MARKER: &str = ".corpus-slot";
+const SOURCE_MARKER: &str = ".corpus-source";
+
+/// Parks the toolchain installed at `<cache>/toolchain/<key>` back in its own slot under
+/// `<cache>/toolchain-parked/<key>` (removing one that names no free slot), after its build or
+/// before another side's is installed.
+fn park_toolchain(cache: &Path, key: &str) -> Result<(), String> {
+    let tc = cache.join("toolchain").join(key);
+    if !tc.exists() {
+        return Ok(());
+    }
+    let parked_dir = cache.join("toolchain-parked").join(key);
+    std::fs::create_dir_all(&parked_dir).map_err(|e| format!("{}: {e}", parked_dir.display()))?;
+    let slot = std::fs::read_to_string(tc.join(SLOT_MARKER)).ok();
+    match slot.map(|s| parked_dir.join(s.trim())) {
+        Some(home) if !home.exists() => std::fs::rename(&tc, &home)
+            .map_err(|e| format!("{} -> {}: {e}", tc.display(), home.display())),
+        _ => remove(&tc),
+    }
+}
+
+/// Installs `side`'s toolchain at `<cache>/toolchain/<key>` (DEC-1: the same path on both sides)
+/// by renaming that side's own copy in, made once from `source` and parked under
+/// `<cache>/toolchain-parked/<key>/<side>` while another side's is installed. A rename keeps the
+/// copy's identity (inode, mtime), so a side's binary is the same file in every round, as an
+/// installed toolchain is to a user: caches keyed by the binary's identity (spec 011's import
+/// images) can hit across rounds. A copy whose source changed is made again.
+fn install_toolchain(
+    cache: &Path,
+    key: &str,
+    side: &str,
+    source: &Path,
+) -> Result<PathBuf, String> {
+    let tc = cache.join("toolchain").join(key);
+    let parked_dir = cache.join("toolchain-parked").join(key);
+    std::fs::create_dir_all(&parked_dir).map_err(|e| format!("{}: {e}", parked_dir.display()))?;
+    std::fs::create_dir_all(cache.join("toolchain")).map_err(|e| e.to_string())?;
+    park_toolchain(cache, key)?;
+    // The source's path and its `lean` binary's size and modification time: a toolchain rebuilt
+    // in place is copied again.
+    let lean = source.join("bin").join("lean");
+    let stamp = std::fs::metadata(&lean)
+        .ok()
+        .map(|m| {
+            let t = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            format!("{} {t}", m.len())
+        })
+        .unwrap_or_default();
+    let source_id = format!(
+        "{} {stamp}",
+        source
+            .canonicalize()
+            .unwrap_or_else(|_| source.to_path_buf())
+            .display()
+    );
+    let slot = side.to_string();
+    let parked = parked_dir.join(&slot);
+    let current = std::fs::read_to_string(parked.join(SOURCE_MARKER)).ok();
+    if current.as_deref().map(str::trim) != Some(source_id.as_str()) {
+        remove(&parked)?;
+        cow_copy(source, &parked)?;
+        std::fs::write(parked.join(SOURCE_MARKER), &source_id).map_err(|e| e.to_string())?;
+        std::fs::write(parked.join(SLOT_MARKER), &slot).map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(&parked, &tc)
+        .map_err(|e| format!("{} -> {}: {e}", parked.display(), tc.display()))?;
+    Ok(tc)
+}
+
 /// Builds `pkg` from its prepared tree on one side, in `<cache>/work/<key>` (the same path for
 /// both sides), and moves the tree to `<cache>/trees/<key>/<side>-<round>` afterwards.
 pub fn build_side(
@@ -584,10 +659,7 @@ pub fn build_side(
     // a later slean build), so what a build embeds of the toolchain's path is the same on both
     // sides: lean.h's assertion strings in C objects, response files, traces.
     let run = std::process::id().to_string();
-    let tc = b.cache.join("toolchain").join(&key);
-    remove(&tc)?;
-    std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
-    cow_copy(b.toolchain, &tc)?;
+    let tc = install_toolchain(b.cache, &key, b.side, b.toolchain)?;
     warm_page_cache(&tc)?;
     // FR23: with `--persistent-cache` each A/B mode keeps its own cache home, so each warms its
     // own (run 1 of each mode is the colder one).
@@ -688,7 +760,8 @@ pub fn build_side(
     if !b.persistent_cache {
         remove(&cache_home)?;
     }
-    remove(&tc)?;
+    // The toolchain goes back to its slot, so the side's next build gets the same binary.
+    park_toolchain(b.cache, &key)?;
     Ok(SideRun {
         exit: o.exit,
         usage: o.usage,
@@ -1060,5 +1133,49 @@ mod source_lock_tests {
         let c = super::source_lock("org--other@0123456789ab");
         assert!(std::sync::Arc::ptr_eq(&a, &b));
         assert!(!std::sync::Arc::ptr_eq(&a, &c));
+    }
+}
+
+#[cfg(test)]
+mod toolchain_install_tests {
+    use std::os::unix::fs::MetadataExt;
+
+    /// spec 041 FR2 (DEC-1): each side's toolchain is installed at the one shared path by renaming
+    /// its own copy in, so a side's binary keeps its identity (inode) from round to round, as an
+    /// installed toolchain does for a user, while the other side's copy is parked; a source that
+    /// changed is copied again.
+    #[test]
+    fn each_side_keeps_its_toolchain_binary_across_rounds() {
+        let root = std::env::temp_dir().join(format!("corpus-tc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (name, body) in [("ref", "stock"), ("sl", "slean")] {
+            std::fs::create_dir_all(root.join(name).join("bin")).unwrap();
+            std::fs::write(root.join(name).join("bin/lean"), body).unwrap();
+        }
+        let cache = root.join("cache");
+        let ino = |p: &std::path::Path| std::fs::metadata(p.join("bin/lean")).unwrap().ino();
+        // As a build does: install, build (read the binary), park.
+        let install = |side: &str, src: &str| {
+            let t = super::install_toolchain(&cache, "k", side, &root.join(src)).unwrap();
+            assert_eq!(t, cache.join("toolchain/k"));
+            let i = ino(&t);
+            let body = std::fs::read_to_string(t.join("bin/lean")).unwrap();
+            super::park_toolchain(&cache, "k").unwrap();
+            assert!(!t.exists());
+            (i, body)
+        };
+        let (r0, body) = install("reference", "ref");
+        assert_eq!(body, "stock");
+        let (s0, body) = install("slean", "sl");
+        assert_eq!(body, "slean");
+        // Round 2: the same files come back.
+        assert_eq!(install("reference", "ref").0, r0);
+        assert_eq!(install("slean", "sl").0, s0);
+        assert_eq!(install("slean", "sl").0, s0);
+        // A rebuilt source is copied again.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(root.join("sl/bin/lean"), "slean, rebuilt").unwrap();
+        assert_eq!(install("slean", "sl").1, "slean, rebuilt");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
