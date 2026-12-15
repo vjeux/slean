@@ -943,7 +943,8 @@ fn with_eqn_options<T: lean_obj::Value>(
         0,
         move |m, caps, _| x(m, caps).map(|v| v.into_obj()).map_err(|e| e.into_obj()),
     );
-    lean_calls::lean::meta::eqns::with_eqn_options::<T>(m, decl_name.clone(), k.into_obj())
+    slean_meta::eqns::exports::with_eqn_options_e(m, decl_name.clone(), k.into_obj())
+        .map(T::from_obj)
 }
 
 /// `mkThmOrUnsafeDef thm`.
@@ -991,7 +992,7 @@ fn compute_eqn_types(
                 m.with_new_mctx_depth(false, |m| {
                     m.forall_telescope(target, true, |m, _, target| {
                         let goal =
-                            lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                            slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
                                 m,
                                 target,
                                 Name::anonymous(),
@@ -1047,7 +1048,7 @@ pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> 
             );
             let decl = mk_thm_or_unsafe_def(&m.env(), thm);
             slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
-            lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name.clone())
+            slean_meta::def_eq_attrib::infer_def_eq_attr(m, name.clone()).map(|()| lean_obj::Obj::boxed(0))
         })
     })
     .map(|_| ())

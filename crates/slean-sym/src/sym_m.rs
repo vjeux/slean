@@ -651,7 +651,7 @@ pub fn profileit_sym<T: lean_obj::Value>(
     let eio = bind
         .call(s, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    lean_calls::lean::util::profile::profileit_io_unsafe(
+    slean_data::util::profile::profileit_io_unsafe_as(
         &lean_obj::LString::new(category),
         opts,
         eio,

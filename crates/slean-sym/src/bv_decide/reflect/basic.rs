@@ -597,7 +597,9 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
             ),
         );
     }
-    let ras = lean_calls::lean::data::r_array::of_array(LArray::from_vec(atoms));
+    let ras: lean_types::init::data::r_array::RArray<lean_types::Prod<Nat, Expr>> = lean_obj::retype(
+        slean_data::data::rarray::of_array(lean_obj::retype(LArray::from_vec(atoms))),
+    );
     let packed_type = c(PACKED_BIT_VEC.get());
     // `fun (width, expr) => mkApp2 (mkConst ``BVExpr.PackedBitVec.mk) (toExpr width) expr`
     let pack = lean_obj::closure::Closure::from_fn(1, |args| {

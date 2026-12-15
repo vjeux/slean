@@ -936,12 +936,13 @@ pub fn report_term_measure(m: &mut MetaM<'_>, pre_def: PreDefinition, rec_arg_po
     })?;
     let measure = TerminationMeasure::mk(lean_types::init::prelude::Syntax::missing(), true, f);
     let arity = super::b_rec_on::lambda_telescope(m, value, |_, xs, _| Ok(xs.len()))?;
-    let stx = lean_calls::lean::elab::pre_definition::termination_measure::delab(
+    let stx = crate::elab::pre_definition::termination_measure::entry_delab(
         m,
         &Nat::from_u64(arity as u64),
         term.extra_params().clone(),
         measure,
-    )?;
+    )
+    .map(lean_obj::retype::<_, lean_types::init::prelude::TSyntax>)?;
     let s = Suggestion::mk(
         SuggestionText::tsyntax(TERMINATION_BY_KIND.get().clone(), stx),
         lean_types::Option::none(),

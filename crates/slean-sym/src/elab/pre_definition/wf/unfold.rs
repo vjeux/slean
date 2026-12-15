@@ -75,12 +75,13 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
                 of_str("expected saturated fixed-point application in "),
                 of_expr(&lhs2),
             );
-            return lean_calls::lean::meta::tactic::util::throw_tactic_ex(
+            return slean_meta::tactic_util::exports::throw_tactic_ex(
                 m,
                 RW_FIX_EQ.get().clone(),
                 mvar_id.clone(),
                 lean_types::Option::some(msg),
-            );
+            )
+            .map(lean_obj::Value::from_obj);
         };
         let f = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&lhs2));
         let x = slean_data::vocab::expr::app_arg_bang(&lhs2);

@@ -61,7 +61,7 @@ pub fn check_codomains(
                 }
                 let fvars: Vec<lean_types::lean::expr::FVarId> = xs
                     .iter()
-                    .map(lean_calls::lean::expr::fvar_id_bang)
+                    .map(slean_data::vocab::expr::fvar_id_bang)
                     .collect();
                 let p = crate::elab::pre_definition::util::fvar_set_pred(fvars, false);
                 if slean_data::vocab::expr2::has_any_fvar(codomain.clone(), p.into_obj()) {

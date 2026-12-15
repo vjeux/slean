@@ -1896,7 +1896,7 @@ fn derive_induction_body(
         c(of_str("eTyp last: "), of_expr(&et))
     })?;
     let e_typ = slean_meta::injective::exports::elim_opt_param(m.inner_mut(), e_typ)?;
-    let empty = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+    let empty = slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
