@@ -1,0 +1,306 @@
+{
+  "date": "2026-12-09T19:39:35Z",
+  "commit": "4cb71514ab9c-dirty",
+  "slean": "01850336c0a0",
+  "reference": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "runs": 1,
+  "items": [
+    {
+      "corpus": "lean-bench",
+      "id": "core/simp",
+      "mode": "elab",
+      "reference": null,
+      "slean": {
+        "instructions": 115789311341,
+        "wall_s": 15.354015131,
+        "user_s": 14.720019,
+        "sys_s": 0.280611,
+        "max_rss_kb": 1043756,
+        "major_faults": 35
+      },
+      "slean_instructions": 115789311341,
+      "notes": [
+        "reference not measured: --slean-only"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/grind",
+      "mode": "elab",
+      "reference": null,
+      "slean": {
+        "instructions": 52677624631,
+        "wall_s": 10.883335118,
+        "user_s": 10.633956,
+        "sys_s": 0.30982,
+        "max_rss_kb": 909752,
+        "major_faults": 0
+      },
+      "slean_instructions": 52677624631,
+      "notes": [
+        "reference not measured: --slean-only"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/typeclass-grh",
+      "mode": "elab",
+      "reference": null,
+      "slean": {
+        "instructions": 403391539571,
+        "wall_s": 55.037359876,
+        "user_s": 55.030917,
+        "sys_s": 1.877147,
+        "max_rss_kb": 7391968,
+        "major_faults": 0
+      },
+      "slean_instructions": 403391539571,
+      "notes": [
+        "reference not measured: --slean-only"
+      ]
+    }
+  ],
+  "port": {
+    "modules": 1424,
+    "ported_modules": 420,
+    "lines": 210446,
+    "ported_lines": 73701,
+    "areas": [
+      [
+        "Lake",
+        165,
+        49,
+        20692,
+        7064
+      ],
+      [
+        "LakeMain",
+        1,
+        0,
+        7,
+        0
+      ],
+      [
+        "Lean",
+        51,
+        29,
+        11228,
+        9136
+      ],
+      [
+        "Lean.Cadical",
+        3,
+        1,
+        281,
+        161
+      ],
+      [
+        "Lean.Compiler",
+        119,
+        22,
+        18527,
+        4503
+      ],
+      [
+        "Lean.Data",
+        67,
+        30,
+        7388,
+        3546
+      ],
+      [
+        "Lean.DocString",
+        11,
+        7,
+        4492,
+        4094
+      ],
+      [
+        "Lean.Elab",
+        323,
+        59,
+        52131,
+        9847
+      ],
+      [
+        "Lean.Language",
+        5,
+        1,
+        934,
+        246
+      ],
+      [
+        "Lean.LibrarySuggestions",
+        6,
+        0,
+        560,
+        0
+      ],
+      [
+        "Lean.Linter",
+        34,
+        1,
+        2434,
+        87
+      ],
+      [
+        "Lean.Meta",
+        494,
+        180,
+        68274,
+        26389
+      ],
+      [
+        "Lean.Parser",
+        18,
+        15,
+        4774,
+        4351
+      ],
+      [
+        "Lean.ParserCompiler",
+        2,
+        0,
+        166,
+        0
+      ],
+      [
+        "Lean.PostprocessTraces",
+        5,
+        0,
+        316,
+        0
+      ],
+      [
+        "Lean.PrettyPrinter",
+        14,
+        10,
+        3548,
+        3498
+      ],
+      [
+        "Lean.Server",
+        45,
+        1,
+        9985,
+        121
+      ],
+      [
+        "Lean.Util",
+        45,
+        15,
+        2622,
+        658
+      ],
+      [
+        "Lean.Widget",
+        10,
+        0,
+        962,
+        0
+      ],
+      [
+        "LeanChecker",
+        1,
+        0,
+        114,
+        0
+      ],
+      [
+        "LeanExport",
+        3,
+        0,
+        835,
+        0
+      ],
+      [
+        "LeanIR",
+        1,
+        0,
+        130,
+        0
+      ],
+      [
+        "Leanc",
+        1,
+        0,
+        46,
+        0
+      ]
+    ],
+    "rates": [
+      {
+        "owner": "olean/db",
+        "modules": 74,
+        "lines": 13340.0,
+        "lines_since": 10783.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "runtime",
+        "modules": 33,
+        "lines": 12030.0,
+        "lines_since": 9489.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "kernel perf",
+        "modules": 68,
+        "lines": 9345.0,
+        "lines_since": 8445.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "kernel",
+        "modules": 77,
+        "lines": 9216.0,
+        "lines_since": 8376.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "tactics",
+        "modules": 55,
+        "lines": 7296.0,
+        "lines_since": 7261.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "build",
+        "modules": 50,
+        "lines": 7185.0,
+        "lines_since": 6409.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "frontend",
+        "modules": 30,
+        "lines": 6615.0,
+        "lines_since": 5172.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "IR",
+        "modules": 22,
+        "lines": 4503.0,
+        "lines_since": 3631.0,
+        "hours": 24.0
+      },
+      {
+        "owner": "elaborator core",
+        "modules": 11,
+        "lines": 4171.0,
+        "lines_since": 1734.0,
+        "hours": 24.0
+      }
+    ],
+    "rate_hours": 24.0
+  }
+}

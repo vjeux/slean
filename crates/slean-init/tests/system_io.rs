@@ -1,0 +1,237 @@
+//! `Init.System.IO` and `Init.System.FilePath`'s ports (slean-init's system lane) on slean-rt
+//! alone: files written, read back, split into lines and removed through the ported functions.
+
+use lean_obj::{LByteArray, LString, Value as _};
+use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::{ByteArray, OptionApi as _};
+use slean_init::system::init::system::{file_path, io, io_error};
+
+// Init is not linked: the runtime's panic path needs this symbol.
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_io_eprintln(
+    _s: *mut slean_rt::lean::lean_object,
+) -> *mut slean_rt::lean::lean_object {
+    slean_rt::lean::lean_box(0)
+}
+
+/// The runtime initialized once (its handles' class, its standard streams through the ported
+/// `IO.FS.Stream.ofHandle`).
+fn init() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    // SAFETY: initializes slean-rt once for the test process, before any test uses it.
+    INIT.call_once(|| unsafe { slean_rt::lean::lean_initialize_runtime_module() });
+}
+
+fn path(p: &std::path::Path) -> FilePath {
+    init();
+    FilePath::mk(LString::new(p.to_str().expect("a UTF-8 path")))
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("slean-init-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    d
+}
+
+/// spec 002 FR29: `IO.FS.writeFile`/`readFile`/`readBinFile`, `Handle.readToEnd` and
+/// `Stream.lines` (over `Stream.ofHandle`) as Init/System/IO.lean defines them: lines lose their
+/// `\n` or `\r\n`, a last line without one is kept, and a file that is not UTF-8 is a user error
+/// naming it.
+#[test]
+fn files_read_and_write_as_lean_reads_and_writes_them() {
+    let d = scratch("files");
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("a.txt");
+    io::write_file(&path(&f), &LString::new("one\ntwo\r\nthree")).unwrap();
+    assert_eq!(
+        io::read_file(&path(&f)).unwrap().as_str(),
+        "one\ntwo\r\nthree"
+    );
+    let bytes = io::read_bin_file(&path(&f)).unwrap();
+    assert_eq!(
+        LByteArray::cast_ref(bytes.as_obj()).as_slice(),
+        b"one\ntwo\r\nthree"
+    );
+
+    let h = lean_calls::init::system::io::mk(&path(&f), 0).unwrap();
+    let lines = io::stream_lines(io::of_handle(h)).unwrap();
+    let lines: Vec<&str> = lines.iter().map(|l| l.as_str()).collect();
+    assert_eq!(lines, ["one", "two", "three"]);
+
+    let h = lean_calls::init::system::io::mk(&path(&f), 0).unwrap();
+    assert_eq!(
+        io::handle_read_to_end(&h).unwrap().as_str(),
+        "one\ntwo\r\nthree"
+    );
+
+    // through the stream's `read`, whose `USize` argument arrives boxed (`lean_box_usize`)
+    let h = lean_calls::init::system::io::mk(&path(&f), 0).unwrap();
+    let all = io::stream_read_bin_to_end(io::of_handle(h)).unwrap();
+    assert_eq!(
+        LByteArray::cast_ref(all.as_obj()).as_slice(),
+        b"one\ntwo\r\nthree"
+    );
+
+    let bad = d.join("bad.bin");
+    let invalid = ByteArray::from_obj(LByteArray::from_slice(&[0xff, 0xfe]).into_obj());
+    io::write_bin_file(&path(&bad), &invalid).unwrap();
+    let e = io::read_file(&path(&bad)).unwrap_err();
+    assert_eq!(
+        io_error::to_string(e).as_str(),
+        format!(
+            "Tried to read file '{}' containing non UTF-8 data.",
+            bad.display()
+        )
+    );
+    let e = io::read_file(&path(&d.join("missing"))).unwrap_err();
+    assert_eq!(
+        io_error::to_string(e).as_str(),
+        format!(
+            "no such file or directory (error code: 2)\n  file: {}",
+            d.join("missing").display()
+        )
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// spec 002 FR29: `IO.FS.createDirAll` makes the missing parents, `removeDirAll` removes a tree
+/// (its symlinks not followed), and `isDir`/`pathExists` see the result.
+#[test]
+fn directory_trees_are_made_and_removed() {
+    let d = scratch("dirs");
+    let deep = d.join("x").join("y").join("z");
+    io::create_dir_all(path(&deep)).unwrap();
+    assert!(io::is_dir(&path(&deep)));
+    // again: an existing directory is no error
+    io::create_dir_all(path(&deep)).unwrap();
+    std::fs::write(deep.join("f"), "f").unwrap();
+    let outside = scratch("dirs-outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("kept"), "kept").unwrap();
+    std::os::unix::fs::symlink(&outside, d.join("x").join("link")).unwrap();
+    io::remove_dir_all(&path(&d)).unwrap();
+    assert!(!io::path_exists(&path(&d)));
+    assert!(
+        outside.join("kept").exists(),
+        "a symlink's target is not followed"
+    );
+    std::fs::remove_dir_all(&outside).unwrap();
+}
+
+/// spec 002 FR29: the path functions on Lean objects (`System.FilePath.parent`, `fileName`,
+/// `withExtension`, `join`).
+#[test]
+fn paths_split_and_join_as_lean_objects() {
+    let p = FilePath::mk(LString::new("/a/b/file.tar.gz"));
+    let parent = file_path::parent(p.clone()).get().cloned().unwrap();
+    assert_eq!(parent.to_string().as_str(), "/a/b");
+    assert_eq!(
+        file_path::file_name(p.clone()).get().unwrap().as_str(),
+        "file.tar.gz"
+    );
+    assert_eq!(
+        file_path::with_extension(p.clone(), &LString::new("xz"))
+            .to_string()
+            .as_str(),
+        "/a/b/file.tar.xz"
+    );
+    let abs = FilePath::mk(LString::new("/c"));
+    assert_eq!(file_path::join(p, abs).to_string().as_str(), "/c");
+}
+
+/// spec 002 FR29: `IO.FS.Stream.ofBuffer`: writes land at the position and move it, `getLine`
+/// keeps its `\n` but stops before a `\0`, and `read` takes at most what is left.
+#[test]
+fn buffer_streams_read_and_write_at_their_position() {
+    use lean_obj::closure::{Closure, decode_est_out};
+    use lean_obj::{Nat, Obj};
+    use lean_types::init::system::io::{Buffer, BufferApi as _, Stream, StreamApi as _};
+    init();
+    let call = |s: &Stream, f: &Obj, args: Vec<Obj>| -> Obj {
+        let _ = s;
+        decode_est_out(Closure::cast_ref(f).apply(args)).unwrap_or_else(|_| panic!("an IO error"))
+    };
+    let empty = ByteArray::from_obj(LByteArray::new().into_obj());
+    let r = io::mk_ref(Buffer::mk(empty, Nat::small(0)).into_obj());
+    let s = io::of_buffer(r.clone());
+    call(
+        &s,
+        s.put_str(),
+        vec![LString::new("ab\n").into_obj(), Obj::boxed(0)],
+    );
+    let bytes = ByteArray::from_obj(LByteArray::from_slice(b"c\0d").into_obj());
+    call(&s, s.write(), vec![bytes.into_obj(), Obj::boxed(0)]);
+    let b = lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+        Obj,
+        Buffer,
+    >::cast_ref(&r));
+    assert_eq!(
+        LByteArray::cast_ref(b.data().as_obj()).as_slice(),
+        b"ab\nc\0d"
+    );
+    assert_eq!(b.pos().to_u64(), Some(6));
+
+    // the same bytes read back from the start
+    let r = io::mk_ref(b.with_pos(Nat::small(0)).into_obj());
+    let s = io::of_buffer(r);
+    let line = call(&s, s.get_line(), vec![Obj::boxed(0)]);
+    assert_eq!(LString::cast_ref(&line).as_str(), "ab\n");
+    let line = call(&s, s.get_line(), vec![Obj::boxed(0)]);
+    assert_eq!(LString::cast_ref(&line).as_str(), "c");
+    use lean_obj::ffi::IntoBoxed as _;
+    let rest = call(&s, s.read(), vec![10usize.into_boxed(), Obj::boxed(0)]);
+    assert_eq!(LByteArray::cast_ref(&rest).as_slice(), b"\0d");
+    let is_tty = Closure::cast_ref(s.is_tty()).apply1(Obj::boxed(0));
+    assert_eq!(is_tty.unbox(), Some(0));
+}
+
+/// spec 002 FR29: `System.FilePath.walkDir`: every entry under the root, a directory's entries
+/// when `enter` accepts it, and a symlinked directory entered through its link (its metadata
+/// follows the link).
+#[test]
+fn walks_visit_the_directories_enter_accepts() {
+    use lean_obj::Obj;
+    use lean_obj::closure::{Closure, est_out};
+    let d = scratch("walk");
+    std::fs::create_dir_all(d.join("a/b")).unwrap();
+    std::fs::write(d.join("a/b/c.txt"), "").unwrap();
+    std::fs::write(d.join("d.txt"), "").unwrap();
+    std::os::unix::fs::symlink(d.join("a"), d.join("link")).unwrap();
+    let walk = |enter: Obj| -> Vec<String> {
+        let ps = io::walk_dir(path(&d), enter).unwrap();
+        let mut got: Vec<String> = ps
+            .iter()
+            .map(|p| p.to_string().as_str().to_string())
+            .collect();
+        got.sort();
+        got
+    };
+    let all = Closure::from_fn_with(vec![], 2, |_, _| est_out(Ok(Obj::boxed(1)))).into_obj();
+    let want: Vec<String> = [
+        "a",
+        "a/b",
+        "a/b/c.txt",
+        "d.txt",
+        "link",
+        "link/b",
+        "link/b/c.txt",
+    ]
+    .iter()
+    .map(|s| d.join(s).display().to_string())
+    .collect();
+    assert_eq!(walk(all), want);
+    // `enter` refusing `a/b` (under either name) keeps `b` but not its entries
+    let not_b = Closure::from_fn_with(vec![], 2, |_, a| {
+        let p = lean_types::init::system::file_path::FilePath::cast_ref(&a[0]);
+        est_out(Ok(Obj::boxed(usize::from(
+            !p.to_string().as_str().ends_with("/b"),
+        ))))
+    })
+    .into_obj();
+    let want: Vec<String> = ["a", "a/b", "d.txt", "link", "link/b"]
+        .iter()
+        .map(|s| d.join(s).display().to_string())
+        .collect();
+    assert_eq!(walk(not_b), want);
+    std::fs::remove_dir_all(&d).unwrap();
+}

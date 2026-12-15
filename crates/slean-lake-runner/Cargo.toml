@@ -1,0 +1,24 @@
+[package]
+name = "slean-lake-runner"
+description = "slean's runner of lakefile.lean workspaces: their description for slean-build's native build, from Lake's own exported functions (spec 031 FR14, FR25; Step 2B)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+# `NameMap`s (`-K`'s configuration options, the entry's empty ones).
+lean-containers = { path = "../lean-containers" }
+# Init's file IO, ported there (`IO.FS.writeFile`, `readFile`, `pathExists`, `IO.sleep`).
+slean-init = { path = "../slean-init" }
+slean-data = { path = "../slean-data" }
+# `ModuleHeader`'s `ToJson` (setup-file's header), ported there.
+slean-env = { path = "../slean-env" }
+slean-version = { path = "../slean-version" }
+serde_json = { workspace = true }

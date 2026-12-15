@@ -1,0 +1,63 @@
+//! `Std.TreeSet` (Std/Data/TreeSet/Basic.lean): a `Std.TreeMap α Unit cmp` (`TreeSet` has one
+//! field), each key with the value `()` (the scalar 0). `NameSet` is `TreeSet Name Name.quickCmp`.
+
+use crate::tree_map::{
+    empty_obj, erase_obj, foldl_obj, get_entry_obj, insert_obj, min_key_obj, size_obj,
+};
+use lean_obj::{Obj, Value};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use std::cmp::Ordering;
+
+/// `Std.TreeSet K cmp` operations; `cmp` is the set's order.
+pub trait TreeSetExt<K: Value>: Sized {
+    /// `∅`.
+    fn empty() -> Self;
+    /// `s.size`.
+    fn size(&self) -> usize;
+    /// `s.isEmpty`.
+    fn is_empty(&self) -> bool {
+        self.size() == 0
+    }
+    /// `s.contains k`.
+    fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool;
+    /// `s.get? k`: the stored key equal to `k`.
+    fn get(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&K>;
+    /// `s.insert k`: an existing equal key stays (`TreeSet.insert` is `insertIfNew`).
+    fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K) -> Self;
+    /// `s.erase k`.
+    fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self;
+    /// `s.foldl f init`, in key order.
+    fn foldl<A>(&self, init: A, f: impl FnMut(A, &K) -> A) -> A;
+    /// `t.min?`: the least key.
+    fn min(&self) -> Option<&K>;
+}
+
+impl<K: Value> TreeSetExt<K> for TreeSet<K> {
+    fn empty() -> Self {
+        Self::from_obj(empty_obj())
+    }
+    fn size(&self) -> usize {
+        size_obj(self.obj())
+    }
+    fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool {
+        get_entry_obj(&cmp, self.obj(), k).is_some()
+    }
+    fn get(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&K> {
+        get_entry_obj(&cmp, self.obj(), k).map(|(k, _)| K::cast_ref(k))
+    }
+    fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K) -> Self {
+        if get_entry_obj(&cmp, self.obj(), &k).is_some() {
+            return self;
+        }
+        Self::from_obj(insert_obj(&cmp, self.into_obj(), k, Obj::boxed(0)))
+    }
+    fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self {
+        Self::from_obj(erase_obj(&cmp, self.into_obj(), k))
+    }
+    fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
+        foldl_obj::<K, Obj, A>(self.obj(), init, &mut |acc, k, _| f(acc, k))
+    }
+    fn min(&self) -> Option<&K> {
+        min_key_obj(self.obj()).map(K::cast_ref)
+    }
+}

@@ -1,0 +1,3 @@
+{"module": "Lake.Toml.Decode", "types": [
+{"ctors":[{"built_by":{"Lake.Toml.Decode":14},"ctor":"Lake.Toml.DecodeError.mk","field_reads":{"msg":{"Lake.Toml.Decode":1},"ref":{"Lake.Toml.Decode":1}},"fields":["ref","msg"],"matched_by":{"Lake.Toml.Decode":1}}],"type":"Lake.Toml.DecodeError"}
+]}

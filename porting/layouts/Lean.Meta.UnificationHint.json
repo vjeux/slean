@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.UnificationHint", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.UnificationHint":1},"ctor":"Lean.Meta.UnificationConstraint.mk","field_reads":{"lhs":{"Lean.Meta.UnificationHint":5},"rhs":{"Lean.Meta.UnificationHint":4}},"fields":["lhs","rhs"],"matched_by":{"Lean.Meta.UnificationHint":5}}],"type":"Lean.Meta.UnificationConstraint"},
+{"ctors":[{"built_by":{"Lean.Meta.UnificationHint":1},"ctor":"Lean.Meta.UnificationHint.mk","field_reads":{"constraints":{"Lean.Meta.UnificationHint":2},"pattern":{"Lean.Meta.UnificationHint":3}},"fields":["pattern","constraints"],"matched_by":{"Lean.Meta.UnificationHint":3}}],"type":"Lean.Meta.UnificationHint"},
+{"ctors":[{"built_by":{"Lean.Meta.UnificationHint":3},"ctor":"Lean.Meta.UnificationHintEntry.mk","field_reads":{"keys":{"Lean.Meta.UnificationHint":1},"val":{"Lean.Meta.UnificationHint":1}},"fields":["keys","val"],"matched_by":{"Lean.Meta.UnificationHint":1}}],"type":"Lean.Meta.UnificationHintEntry"}
+]}

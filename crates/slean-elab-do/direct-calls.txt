@@ -1,0 +1,35 @@
+# slean-elab-do's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-elab-do
+# --write --record` (only calls that compiled), read by the crate's generators.
+Lean.HygieneInfo.mkIdent = slean_init::core_data::init::meta::defs::hygiene_info_mk_ident
+Lean.Macro.expandMacro? = slean_init::core_data::init::prelude::macro_expand_macro_q
+Lean.Name.simpMacroScopes = slean_init::core_data::init::prelude::name_simp_macro_scopes
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.SourceInfo.fromRef = slean_init::core_data::init::prelude::source_info_from_ref
+Lean.Syntax.getArg = slean_init::core_data::init::prelude::syntax_get_arg
+Lean.Syntax.getArgs = slean_init::core_data::init::prelude::syntax_get_args
+Lean.Syntax.getId = slean_init::core_data::init::prelude::syntax_get_id
+Lean.Syntax.getKind = slean_init::core_data::init::prelude::syntax_get_kind
+Lean.Syntax.getNumArgs = slean_init::core_data::init::prelude::syntax_get_num_args
+Lean.Syntax.getOptional? = slean_init::core_data::init::prelude::syntax_get_optional_q
+Lean.Syntax.getSepArgs = slean_init::core_data::init::meta::defs::syntax_get_sep_args
+Lean.Syntax.isIdent = slean_init::core_data::init::prelude::syntax_is_ident
+Lean.Syntax.isNone = slean_init::core_data::init::meta::defs::syntax_is_none
+Lean.Syntax.isOfKind = slean_init::core_data::init::prelude::syntax_is_of_kind
+Lean.Syntax.matchesNull = slean_init::core_data::init::prelude::syntax_matches_null
+Lean.Syntax.mkApp = slean_init::core_data::init::meta::defs::syntax_mk_app
+Lean.Syntax.setArg = slean_init::core_data::init::syntax::syntax_set_arg
+Lean.Syntax.setArgs = slean_init::core_data::init::syntax::syntax_set_args
+Lean.Syntax.setKind = slean_init::core_data::init::prelude::syntax_set_kind
+Lean.Syntax.structEq = slean_init::core_data::init::meta::defs::syntax_struct_eq
+Lean.addMacroScope = slean_init::core_data::init::prelude::add_macro_scope
+Lean.mkAtom = slean_init::core_data::init::prelude::mk_atom
+Lean.mkHole = slean_init::core_data::init::meta::defs::mk_hole
+Lean.mkIdent = slean_init::core_data::init::meta::defs::mk_ident
+Lean.mkIdentFrom = slean_init::core_data::init::meta::defs::mk_ident_from
+Lean.mkNode = slean_init::core_data::init::prelude::mk_node
+Lean.mkNullNode = slean_init::core_data::init::prelude::mk_null_node
+Lean.mkSepArray = slean_init::core_data::init::meta::defs::mk_sep_array
+Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
+Nat.reprFast = slean_init::core_data::init::data::repr::nat_repr_fast
+String.quote = slean_init::core_data::init::data::repr::string_quote

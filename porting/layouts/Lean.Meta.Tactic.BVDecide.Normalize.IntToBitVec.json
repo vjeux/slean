@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec":4},"ctor":"_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.SizeState.mk","field_reads":{"relevantHyps":{"Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec":4},"relevantTerms":{"Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec":4}},"fields":["relevantTerms","relevantHyps"],"matched_by":{"Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec":4}}],"type":"_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.SizeState"}
+]}

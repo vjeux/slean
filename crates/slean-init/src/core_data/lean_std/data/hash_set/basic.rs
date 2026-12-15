@@ -1,0 +1,150 @@
+//! Std/Data/HashSet/Basic.lean (Lean 4, Apache 2.0): `Std.HashSet`, a `HashMap α Unit` (one
+//! object with it: a trivial structure), on hash_map's bucket operations (spec 002 FR29).
+
+use crate::core_data::lean_std::data::hash_map::basic::{
+    Inst, contains, empty_with_capacity, filter, find, fold_entries, insert_if_new,
+};
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::{BEq, Hashable};
+use lean_types::lean_std::data::d_hash_map::raw_def::Raw;
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+use lean_types::prelude::*;
+use lean_types::{List, ListApi};
+
+type LOption<T> = lean_types::Option<T>;
+type R = Raw<Obj, Obj>;
+
+fn raw(m: HashSet<Obj>) -> R {
+    R::from_obj(m.into_obj())
+}
+
+fn raw_ref(m: &HashSet<Obj>) -> &R {
+    R::cast_ref(m.as_obj())
+}
+
+fn set(r: R) -> HashSet<Obj> {
+    HashSet::from_obj(r.into_obj())
+}
+
+fn unit() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Std.HashSet.emptyWithCapacity capacity`.
+pub fn hash_set_empty_with_capacity(
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    capacity: &Nat,
+) -> HashSet<Obj> {
+    set(empty_with_capacity(capacity))
+}
+
+/// `Std.HashSet.insert m a`: `insertIfNew a ()` (an equal element already there stays).
+pub fn hash_set_insert(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    m: HashSet<Obj>,
+    a: Obj,
+) -> HashSet<Obj> {
+    let inst = Inst {
+        beq: &beq,
+        hash: &hash,
+    };
+    set(insert_if_new(&inst, raw(m), a, unit()))
+}
+
+/// `Std.HashSet.contains m a`.
+pub fn hash_set_contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: &HashSet<Obj>, a: Obj) -> bool {
+    let inst = Inst {
+        beq: &beq,
+        hash: &hash,
+    };
+    contains(&inst, raw_ref(m), &a)
+}
+
+/// `Std.HashSet.get? m a`: the element equal to `a` the set holds (`getKey?`).
+pub fn hash_set_get_q(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    m: &HashSet<Obj>,
+    a: Obj,
+) -> LOption<Obj> {
+    let inst = Inst {
+        beq: &beq,
+        hash: &hash,
+    };
+    LOption::from_option(find(&inst, raw_ref(m), &a).map(|(k, _)| k))
+}
+
+/// `Std.HashSet.toList m`: the elements in `fold`'s order (`keys`).
+pub fn hash_set_to_list(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: HashSet<Obj>) -> List<Obj> {
+    List::from_vec(
+        fold_entries(raw_ref(&m))
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect(),
+    )
+}
+
+/// `Std.HashSet.toArray m` (`keysArray`).
+pub fn hash_set_to_array(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: HashSet<Obj>) -> LArray<Obj> {
+    LArray::from_vec(
+        fold_entries(raw_ref(&m))
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect(),
+    )
+}
+
+/// `Std.HashSet.fold f init m`.
+pub fn hash_set_fold(
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    f: Obj,
+    init: Obj,
+    m: HashSet<Obj>,
+) -> Obj {
+    let f = Closure::cast_ref(&f);
+    fold_entries(raw_ref(&m))
+        .into_iter()
+        .fold(init, |acc, (k, _)| f.apply2(acc, k))
+}
+
+/// `Std.HashSet.filter f m`.
+pub fn hash_set_filter(
+    _beq: &BEq<Obj>,
+    _hash: &Hashable<Obj>,
+    f: Obj,
+    m: HashSet<Obj>,
+) -> HashSet<Obj> {
+    let f = Closure::cast_ref(&f);
+    set(filter(raw_ref(&m), |k, _| {
+        f.apply1(k.clone()).unbox() == Some(1)
+    }))
+}
+
+/// `Std.HashSet.ofArray l`: the elements inserted in order with `insertIfNew` (`unitOfArray`).
+pub fn hash_set_of_array(beq: BEq<Obj>, hash: Hashable<Obj>, l: LArray<Obj>) -> HashSet<Obj> {
+    let inst = Inst {
+        beq: &beq,
+        hash: &hash,
+    };
+    let mut m = empty_with_capacity(&Nat::small(8));
+    for a in l.iter() {
+        m = insert_if_new(&inst, m, a.clone(), unit());
+    }
+    set(m)
+}
+
+/// `Std.HashSet.toArray`'s step (`_redArg._lam_0 acc k _`, untyped): `acc.push k`.
+pub fn hash_set_to_array_lam_0(acc: Obj, k: Obj, _unit: Obj) -> Obj {
+    LArray::<Obj>::from_obj(acc).push(k).into_obj()
+}
+
+/// `Std.HashSet.toArray`'s bucket fold (`_redArg._lam_1`, untyped): `AssocList.foldlM`.
+pub fn hash_set_to_array_lam_1(inst: Obj, f: Obj, init: Obj, bucket: Obj) -> Obj {
+    crate::core_data::lean_std::data::hash_map::basic::hash_map_to_array_lam_1(
+        inst, f, init, bucket,
+    )
+}

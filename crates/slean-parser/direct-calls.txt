@@ -1,0 +1,3 @@
+# slean-parser's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-parser
+# --write --record` (only calls that compiled), read by the crate's generators.

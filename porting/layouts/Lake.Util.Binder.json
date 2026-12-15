@@ -1,0 +1,3 @@
+{"module": "Lake.Util.Binder", "types": [
+{"ctors":[{"built_by":{"Lake.Util.Binder":7},"ctor":"Lake.BinderSyntaxView.mk","field_reads":{"id":{"Lake.Config.Meta":1,"Lake.Util.Binder":4},"info":{"Lake.Util.Binder":3},"modifier?":{"Lake.Util.Binder":2},"ref":{"Lake.Util.Binder":5},"type":{"Lake.Util.Binder":3}},"fields":["ref","id","type","info","modifier?"],"matched_by":{"Lake.Config.Meta":1,"Lake.Util.Binder":5}}],"type":"Lake.BinderSyntaxView"}
+]}

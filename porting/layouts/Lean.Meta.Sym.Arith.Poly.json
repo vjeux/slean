@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.Arith.Poly", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Sym.Arith.Poly":3,"Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly":3},"ctor":"Lean.Grind.CommRing.SPolResult.mk","field_reads":{"k₁":{"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr":1},"k₂":{"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr":1},"m₁":{"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr":1},"m₂":{"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr":1},"spol":{"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr":2}},"fields":["spol","k₁","m₁","k₂","m₂"],"matched_by":{"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr":2}}],"type":"Lean.Grind.CommRing.SPolResult"}
+]}

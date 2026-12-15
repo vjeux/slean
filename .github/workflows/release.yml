@@ -1,0 +1,260 @@
+name: release
+
+# Release archives built and verified on GitHub's runners, every platform in parallel (spec 035
+# FR1, FR11, DEC-7, DEC-8). By hand only (Actions, "Run workflow"): vjeux, Dec 14, "can we use
+# github actions to build all the releases except for the one we are actively working on?" and "can
+# we run all the prod builds in parallel to github". Each platform's job uploads its verified
+# archive and bootstrapper as an artifact and never publishes: publishing stays ours, with
+# `gh run download` and `cargo xtask release publish --tag TAG --attach ARCHIVE`.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, for example v4.35.0-slean.1.4.0"
+        required: true
+      lean_version:
+        description: "The tag's Lean version, for example 4.35.0"
+        required: true
+        default: "4.36.0"
+      commit:
+        description: "The commit to build (the release draft's); empty: the run's ref"
+        required: false
+        default: ""
+      platforms:
+        description: "The platforms to build, as a JSON list (Wave 1 default: linux, linux_aarch64, darwin_aarch64, windows; Wave 2 non-blocking: darwin)"
+        required: false
+        default: '["linux", "linux_aarch64", "darwin_aarch64", "windows"]'
+      core_store:
+        description: "Hold the Lean core as a value store (lib/lean/.store.slean)"
+        type: boolean
+        default: true
+
+# Read-only: no job writes to the repository or its releases.
+permissions:
+  contents: read
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    # linux / linux_aarch64 / darwin_aarch64: profile-guided optimization (PGO) on ubuntu-24.04 /
+    # ubuntu-24.04-arm / macos-15 (Apple Silicon); Intel darwin: thin LTO on macos-15-intel (no
+    # upstream LLVM 23 macOS-X64 binary tarball); windows: thin LTO on windows-latest (LLVM-MinGW
+    # UCRT, x86_64-pc-windows-gnullvm).
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-24.04-arm' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-24.04' }}
+    # GitHub's limit is 6 hours: slean's optimized build on a runner's few cores takes most of it,
+    # and a Lean version other than 4.36.0 first builds Lean itself (cached per version/compiler).
+    timeout-minutes: 355
+    env:
+      CARGO_INCREMENTAL: 0
+      TAG: ${{ inputs.tag }}
+      LEAN: ${{ inputs.lean_version }}
+      PLATFORM: ${{ matrix.platform }}
+      PROFILE: ${{ (matrix.platform == 'darwin' || matrix.platform == 'windows') && 'release' || 'pgo' }}
+      CORE_STORE: ${{ inputs.core_store && '--core-store' || '' }}
+    steps:
+      # Disk for the builds. macOS: the image's Android SDK, and the Xcodes other than the selected
+      # one. Linux: the image's .NET, Android, GHC and CodeQL, and `target` on the runner's second
+      # disk (/mnt) when mounted (ubuntu-24.04 has a separate /mnt SSD; ubuntu-24.04-arm may not).
+      - if: runner.os == 'macOS'
+        run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
+      - if: runner.os == 'Linux'
+        run: |
+          df -h / /mnt
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          if mountpoint -q /mnt; then
+            sudo mkdir -p /mnt/target && sudo chown "$USER" /mnt/target
+          fi
+          df -h / /mnt
+      # Linux: `release verify` hides this machine's home and checkout in a private mount namespace,
+      # which Ubuntu 24.04 refuses to unprivileged processes (AppArmor; "unshare: write failed
+      # /proc/self/uid_map", Dec 15).
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Memory for the PGO build's links: the runner has 16 GB, and the first run lost its runner after
+      # 73 minutes of `release build` (Dec 15). 24 GB of swap (on /mnt when mounted, else /), and three jobs.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo swapoff -a
+          SWAP=/swapfile
+          if mountpoint -q /mnt; then SWAP=/mnt/swapfile; fi
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 24G "$SWAP" && sudo chmod 600 "$SWAP" && sudo mkswap "$SWAP" && sudo swapon "$SWAP" && free -h
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+      - if: runner.os == 'Linux'
+        run: if mountpoint -q /mnt; then ln -s /mnt/target target; fi
+      - if: runner.os != 'Windows'
+        uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Windows'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnullvm
+      # Cache Cargo's registry and third-party dependency builds (`cranelift`, `cadical-sys`,
+      # `zstd-sys`, `syn`, ...) only (`cache-all-crates: false`). Never caches `target/pgo*`,
+      # `target/slean-release`, or toolchain directories (spec 035 DEC-7).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "release-${{ matrix.platform }}-${{ env.PROFILE }}"
+          workspaces: ". -> target"
+          cache-all-crates: false
+          cache-on-failure: false
+      # macOS: llvm-objcopy (Mach-O symbol renames) + llvm-profdata (PGO profile merge).
+      # Linux: llvm-profdata (PGO profile merge).
+      - if: runner.os != 'Windows'
+        run: |
+          rustup component add llvm-tools
+          echo "$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin" >> "$GITHUB_PATH"
+      # macOS PGO: upstream LLVM clang needs SDKROOT to find the Xcode SDK headers.
+      - if: runner.os == 'macOS'
+        run: echo "SDKROOT=$(xcrun --show-sdk-path)" >> "$GITHUB_ENV"
+      # PGO (linux, linux_aarch64, darwin_aarch64): a clang of rustc's LLVM version (one profile
+      # format for Rust and C).
+      - if: runner.os != 'Windows' && env.PROFILE == 'pgo'
+        run: cargo xtask release llvm --out "$RUNNER_TEMP/llvm" >> "$GITHUB_PATH"
+      # Windows: LLVM-MinGW UCRT toolchain (clang, ld.lld, llvm-ar, llvm-objcopy, llvm-strip,
+      # libntdll.a, libsynchronization.a), matching stock Windows Lean v4.36.0 (spec 035 FR11, DEC-8).
+      - if: runner.os == 'Windows'
+        name: Install LLVM-MinGW UCRT & zstd
+        shell: pwsh
+        run: |
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20250920/llvm-mingw-20250920-ucrt-x86_64.zip"
+          $zip = "$env:RUNNER_TEMP\llvm-mingw.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\llvm-mingw-root" -Force
+          $bin = (Get-ChildItem "$env:RUNNER_TEMP\llvm-mingw-root" -Directory | Select-Object -First 1).FullName + "\bin"
+          "$bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "CC_x86_64_pc_windows_gnullvm=$bin\clang.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CXX_x86_64_pc_windows_gnullvm=$bin\clang++.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "AR_x86_64_pc_windows_gnullvm=$bin\llvm-ar.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=$bin\clang.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          choco install -y zstd
+      # The stock Lean the archive is made from (`release build --stock`).
+      - if: runner.os != 'Windows'
+        run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+      - if: runner.os != 'Windows'
+        run: sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+      - if: runner.os != 'Windows'
+        run: ~/.elan/bin/elan toolchain install "leanprover/lean4:v$LEAN"
+      - if: runner.os != 'Windows'
+        run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - if: runner.os != 'Windows'
+        run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v$LEAN" >> "$GITHUB_ENV"
+      - if: runner.os == 'macOS'
+        run: command -v zstd >/dev/null || brew install zstd
+      - if: runner.os != 'Windows'
+        run: zstd --version && (llvm-objcopy --version || objcopy --version) | head -2
+      - if: runner.os == 'Windows'
+        name: Install stock Lean via elan
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/leanprover/elan/master/elan-init.ps1" -OutFile "$env:RUNNER_TEMP\elan-init.ps1"
+          & "$env:RUNNER_TEMP\elan-init.ps1" -y --default-toolchain none
+          "$env:USERPROFILE\.elan\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & "$env:USERPROFILE\.elan\bin\elan.exe" toolchain install "leanprover/lean4:v$env:LEAN"
+          "LEAN_SYSROOT=$env:USERPROFILE\.elan\toolchains\leanprover--lean4---v$env:LEAN" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - if: runner.os == 'Windows'
+        name: Verify Windows tools
+        shell: pwsh
+        run: |
+          clang --version
+          llvm-objcopy --version
+          llvm-strip --version
+          zstd --version
+          lean --version
+      # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): for 4.36.0, whose
+      # Lean is the stock one, Lean's sources at its tag; another version's come with its build.
+      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
+        run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
+      # Another Lean version than 4.36.0 links Lean's compiled modules (not all of them are ported):
+      # cache its upstream stage-1 build strictly (all-or-nothing, keyed by OS, arch, exact v$LEAN,
+      # clang/clang++ versions, lean-deps versions, and lean_build.rs content hash; stamp verified
+      # by `lean-build --check-cache` after restore, spec 035 DEC-7).
+      - if: inputs.lean_version != '4.36.0'
+        id: lean-cache-key
+        shell: bash
+        run: |
+          echo "minor=$(echo "$LEAN" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')" >> "$GITHUB_OUTPUT"
+          echo "key=$(cargo xtask lean-build --print-cache-key --lean-version "$LEAN")" >> "$GITHUB_OUTPUT"
+      - if: inputs.lean_version != '4.36.0'
+        id: lean-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/lean4-${{ steps.lean-cache-key.outputs.minor }}/build/release/stage1
+            target/lean4-${{ steps.lean-cache-key.outputs.minor }}/tests/elab
+          key: ${{ steps.lean-cache-key.outputs.key }}
+      - if: inputs.lean_version != '4.36.0'
+        id: lean-cache-check
+        shell: bash
+        run: |
+          if cargo xtask lean-build --check-cache --lean-version "$LEAN"; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0' && steps.lean-cache-check.outputs.valid != 'true'
+        run: cargo xtask lean-deps --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+        run: cargo xtask lean-build --prune-stage1-objs --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --safe --calls --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --constants --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --encoders --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --decoders --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --lean-version "$LEAN"
+      - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0' && steps.lean-cache-check.outputs.valid != 'true'
+        name: Build non-4.36.0 Lean deps (Windows)
+        shell: pwsh
+        run: cargo xtask lean-deps --lean-version $env:LEAN
+      - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0'
+        name: Build non-4.36.0 Lean & generate ABI (Windows)
+        shell: pwsh
+        run: |
+          cargo xtask lean-build --prune-stage1-objs --lean-version $env:LEAN
+          cargo xtask abi-gen --safe --calls --lean-version $env:LEAN
+          cargo xtask abi-gen --exports --constants --lean-version $env:LEAN
+          cargo xtask abi-gen --exports --encoders --lean-version $env:LEAN
+          cargo xtask abi-gen --exports --decoders --lean-version $env:LEAN
+          cargo xtask abi-gen --exports --lean-version $env:LEAN
+      - if: runner.os != 'Windows'
+        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --stock "$LEAN_SYSROOT" --jobs 3
+      - if: runner.os != 'Windows'
+        run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
+      - if: runner.os == 'Windows'
+        name: Build Windows release archive
+        shell: pwsh
+        run: |
+          $args = @("xtask", "release", "build", "--tag", $env:TAG, "--profile", $env:PROFILE, "--stock", $env:LEAN_SYSROOT)
+          if ($env:CORE_STORE) { $args += $env:CORE_STORE }
+          cargo @args
+      - if: runner.os == 'Windows'
+        name: Verify Windows release archive
+        shell: pwsh
+        run: |
+          $archive = (Get-ChildItem target\slean-release\slean-*-windows.tar.zst | Select-Object -First 1).FullName
+          cargo xtask release verify --no-hide "$archive"
+      - if: always() && runner.os != 'Windows'
+        run: df -h / && ls -l target/slean-release || true
+      - if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: Get-ChildItem target\slean-release -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slean-${{ env.TAG }}-${{ matrix.platform }}
+          # The archive and the bootstrapper, each with its .sha256 and .verified.json.
+          path: |
+            target/slean-release/slean-*-${{ matrix.platform }}.tar.zst*
+            target/slean-release/slean-install-*
+          if-no-files-found: error
+          # The archive is zstd already.
+          compression-level: 0
+          retention-days: 30

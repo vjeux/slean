@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.StructProjCases", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.StructProjCases":8},"ctor":"Lean.Compiler.LCNF.StructProjCases.State.mk","field_reads":{"fvarMap":{"Lean.Compiler.LCNF.StructProjCases":7},"projMap":{"Lean.Compiler.LCNF.StructProjCases":8}},"fields":["projMap","fvarMap"],"matched_by":{"Lean.Compiler.LCNF.StructProjCases":9}}],"type":"Lean.Compiler.LCNF.StructProjCases.State"}
+]}

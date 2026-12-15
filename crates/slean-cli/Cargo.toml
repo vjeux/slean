@@ -1,0 +1,37 @@
+[package]
+name = "slean-cli"
+description = "The slean binary (spec 004 FR26: the toolchain's lean, and its other tools through links): its global allocator and link arguments, over slean-driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "slean"
+path = "src/main.rs"
+
+[dependencies]
+slean-driver = { path = "../slean-driver" }
+# `#[c_entry]`: the library setup's C entry from a crate that forbids unsafe code.
+lean-obj-macros = { path = "../lean-obj-macros" }
+# The global allocator: slean-rt's heap with `slean-runtime`, else the kernel's huge pages
+# (`cargo xtask kbench-build`) or the linked Lean runtime's mimalloc.
+slean-rt = { path = "../slean-rt" }
+slean-kernel = { path = "../slean-kernel" }
+slean-version = { path = "../slean-version" }
+
+[dev-dependencies]
+# tests/serve.rs (the binary's `--server`).
+serde_json = { workspace = true }
+
+[features]
+# The same features as slean-driver's, which `cargo xtask slean` builds the binary with.
+slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]
+coverage = ["slean-driver/coverage"]
+memcheck = ["slean-runtime", "slean-driver/memcheck"]
+asan = ["memcheck", "slean-driver/asan"]
+lean_4_33 = ["slean-version/lean_4_33"]
+lean_4_34 = ["slean-version/lean_4_34"]
+lean_4_35 = ["slean-version/lean_4_35"]
+lean_4_36 = ["slean-version/lean_4_36"]
+lean_4_37 = ["slean-version/lean_4_37"]

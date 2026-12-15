@@ -1,0 +1,4 @@
+{"module": "Lean.Util.MonadCache", "types": [
+{"ctors":[{"built_by":{"Aesop.Util.Basic":1,"Lean.Meta.ExprDefEq":2,"Lean.MetavarContext":2,"Lean.Util.MonadCache":4},"ctor":"Lean.MonadCache.mk","field_reads":{"cache":{"Aesop.Util.Basic":1,"Lean.Util.MonadCache":4},"findCached?":{"Aesop.Util.Basic":1,"Lean.Util.MonadCache":4}},"fields":["findCached?","cache"],"matched_by":{"Aesop.Util.Basic":2,"Lean.Util.MonadCache":6}}],"type":"Lean.MonadCache"},
+{"ctors":[{"built_by":{"Aesop.BaseM":1,"Lean.MetavarContext":2,"Lean.Util.MonadCache":2},"ctor":"Lean.MonadHashMapCacheAdapter.mk","field_reads":{"getCache":{"Lean.Util.MonadCache":2},"modifyCache":{"Lean.Util.MonadCache":2}},"fields":["getCache","modifyCache"],"matched_by":{"Lean.Util.MonadCache":4}}],"type":"Lean.MonadHashMapCacheAdapter"}
+]}

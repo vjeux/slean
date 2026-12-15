@@ -1,0 +1,33 @@
+# slean-grind-elab's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-grind-elab
+# --write --record` (only calls that compiled), read by the crate's generators.
+Lean.Name.appendIndexAfter = slean_init::core_data::init::meta::defs::name_append_index_after
+Lean.Name.eraseMacroScopes = slean_init::core_data::init::prelude::name_erase_macro_scopes
+Lean.Name.hasMacroScopes = slean_init::core_data::init::prelude::name_has_macro_scopes
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.SourceInfo.fromRef = slean_init::core_data::init::prelude::source_info_from_ref
+Lean.Syntax.formatStx = slean_init::core_data::init::data::format::syntax::syntax_format_stx
+Lean.Syntax.getOptional? = slean_init::core_data::init::prelude::syntax_get_optional_q
+Lean.Syntax.getPos? = slean_init::core_data::init::prelude::syntax_get_pos_q
+Lean.Syntax.getSepArgs = slean_init::core_data::init::meta::defs::syntax_get_sep_args
+Lean.Syntax.getTailPos? = slean_init::core_data::init::prelude::syntax_get_tail_pos_q
+Lean.Syntax.mkNumLit = slean_init::core_data::init::meta::defs::syntax_mk_num_lit
+Lean.Syntax.mkSep = slean_init::core_data::init::meta::defs::syntax_mk_sep
+Lean.Syntax.mkStrLit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit
+Lean.Syntax.setArg = slean_init::core_data::init::syntax::syntax_set_arg
+Lean.Syntax.setArgs = slean_init::core_data::init::syntax::syntax_set_args
+Lean.Syntax.toNat = slean_init::core_data::init::meta::defs::syntax_to_nat
+Lean.TSyntax.getHexNumSize = slean_init::core_data::init::meta::defs::tsyntax_get_hex_num_size
+Lean.TSyntax.getHexNumVal = slean_init::core_data::init::meta::defs::tsyntax_get_hex_num_val
+Lean.TSyntax.getNat = slean_init::core_data::init::meta::defs::tsyntax_get_nat
+Lean.TSyntax.getString = slean_init::core_data::init::meta::defs::tsyntax_get_string
+Lean.addMacroScope = slean_init::core_data::init::prelude::add_macro_scope
+Lean.mkAtom = slean_init::core_data::init::prelude::mk_atom
+Lean.mkIdent = slean_init::core_data::init::meta::defs::mk_ident
+Lean.mkNullNode = slean_init::core_data::init::prelude::mk_null_node
+Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
+ReaderT.instApplicativeOfMonad = slean_init::core_data::init::prelude::reader_t_inst_applicative_of_monad
+ReaderT.instFunctorOfMonad = slean_init::core_data::init::prelude::reader_t_inst_functor_of_monad
+Std.Format.pretty = slean_init::core_data::init::data::format::basic::pretty
+static init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE = slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+static init::prelude::NULL_KIND = slean_init::lean_globals::init::prelude::NULL_KIND

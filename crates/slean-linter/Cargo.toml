@@ -1,0 +1,32 @@
+[package]
+name = "slean-linter"
+description = "Lean's linters (Lean.Linter) in Rust over lean-types (PORT-DESIGN.md; runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+slean-hash = { path = "../slean-hash" }
+slean-version = { path = "../slean-version" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# CoreM access (environment, options), isAutoDeclOrPrivate_Internal and getSrcSearchPath for
+# EnvLinter.Frontend's formatting (tactic-meta track), and the builtin registry's runner, which
+# the generated init! steps call (spec 002 FR19).
+slean-core = { path = "../slean-core" }
+slean-env = { path = "../slean-env" }
+slean-data = { path = "../slean-data" }
+# isExprDefEqGuarded, withReducible and MessageData.hint (Deprecated's hints and type check).
+slean-meta = { path = "../slean-meta" }
+slean-elab = { path = "../slean-elab" }
+slean-parser = { path = "../slean-parser" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }

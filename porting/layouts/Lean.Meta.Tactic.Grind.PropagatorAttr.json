@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.PropagatorAttr", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.PropagatorAttr":5},"ctor":"Lean.Meta.Grind.BuiltinPropagators.mk","field_reads":{"down":{"Lean.Meta.Tactic.Grind.Main":1,"Lean.Meta.Tactic.Grind.PropagatorAttr":2},"up":{"Lean.Meta.Tactic.Grind.Main":1,"Lean.Meta.Tactic.Grind.PropagatorAttr":2}},"fields":["up","down"],"matched_by":{"Lean.Meta.Tactic.Grind.Main":2,"Lean.Meta.Tactic.Grind.PropagatorAttr":2}}],"type":"Lean.Meta.Grind.BuiltinPropagators"}
+]}

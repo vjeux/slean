@@ -1,0 +1,118 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/vjeux/slean"
+
+# External dependencies, one version for the whole workspace: members inherit them with
+# `name = { workspace = true }` and add their own `features` and `optional`.
+[workspace.dependencies]
+# BLAKE3 with its SIMD backends: SSE4.1, AVX2 and AVX-512 assembly on x86_64, NEON on aarch64 (the
+# `pure` feature left out AVX-512, NEON and the assembly; 3x the throughput on 64 KiB inputs).
+blake3 = "1"
+clap = "4"
+cpp_demangle = "0.4"
+cranelift-codegen = "0.138"
+cranelift-frontend = "0.138"
+cranelift-jit = "0.138"
+cranelift-module = "0.138"
+cranelift-native = "0.138"
+cranelift-object = "0.138"
+hashbrown = "0.17"
+libc = "0.2"
+memchr = "2"
+memmap2 = "0.9"
+nix = { version = "0.32", default-features = false }
+num-bigint = "0.5"
+num-integer = "0.1"
+num-traits = "0.2"
+object = { version = "0.40", default-features = false }
+proc-macro2 = "1"
+quote = "1"
+rayon = "1.10"
+rustc-hash = "2"
+serde = "1"
+serde_json = "1"
+sha2 = "0.10"
+signal-hook = "0.4"
+smallvec = "1"
+syn = "3"
+tar = { version = "0.4", default-features = false }
+toml = "1"
+wait4 = "0.2"
+windows-sys = "0.61"
+xxhash-rust = "0.8"
+yaml_serde = "0.10"
+zstd = { version = "0.13", default-features = false }
+
+# The measured toolchain (`cargo xtask slean --lto`, the PGO and coverage builds; spec 004 FR25):
+# thin LTO and no debug info. Line tables made bin/lean 3.75 GB and bin/lake 3.96 GB, and a cold
+# `--lto` build took 54 min at a 46 GB peak (Dec 12); the builds that want them take
+# `release-debug`.
+# A panic aborts (spec 009 DEC-2, vjeux Dec 14): slean's hook already aborts every panic outside a
+# deliberate catch, and without unwinding the binary carries no landing pads or exception tables.
+# The profiles we iterate and test with (dev, test, gate, xtask) keep unwinding, and so the
+# deliberate catches.
+[profile.release]
+lto = "thin"
+codegen-units = 16
+panic = "abort"
+
+# `release` with line tables, for reports that name source lines: `cargo xtask slean --lto
+# --debuginfo` (or `--pgo --debuginfo`), and the memcheck and asan builds.
+[profile.release-debug]
+inherits = "release"
+debug = 1
+
+# `cargo build`/`cargo test` (spec 004 FR18, vjeux Dec 11: "Please fix everything"): debug
+# assertions on, no debug info. Debug info made each debug binary 4.6 GB and target/debug 550 GB.
+[profile.dev]
+debug = 0
+
+# The gates' and the lander's builds (`cargo xtask slean`, spec 004 FR18, DEC-3 and DEC-5): no
+# cross-crate LTO and no debug info; 256 codegen units and incremental compilation, so a one-crate
+# change recompiles that crate's changed codegen units (1m20s instead of 6m11s for slean-elab,
+# Dec 11), with thin LTO across a crate's own units (`lto = false`), which keeps most of the
+# inlining (startup 0.573 G instructions against 0.638 G without it; 0.534 G for the old profile).
+# Perf numbers (batch-check, the nightly, lean-bench, any cited under the 2% rule) come from
+# `release` (`cargo xtask slean --lto`).
+[profile.gate]
+inherits = "release"
+lto = false
+debug = 0
+codegen-units = 256
+incremental = true
+panic = "unwind"
+
+# The xtask tools (`cargo xtask`, .cargo/config.toml): optimized (the oracle parses
+# multi-gigabyte exports and runs thousands of processes) but without LTO or debug info, so an edit
+# to xtask or lean-abi-gen rebuilds in seconds.
+[profile.xtask]
+inherits = "release"
+lto = "off"
+debug = 0
+codegen-units = 256
+incremental = true
+panic = "unwind"
+
+# Throwaway instrumented PGO training build (`cargo xtask slean --pgo-generate`, spec 004 FR21,
+# spec 035 DEC-7): no cross-crate LTO and opt-level 2 so CI spends its budget on the final
+# `pgo-use` binary (`[profile.release]`, thin LTO + PGO) instead of optimizing the throwaway
+# instrumented trainer. Keeps `codegen-units = 16` and `panic = "abort"` matching `release`.
+[profile.pgo-gen]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+panic = "abort"
+
+# The build benchmarks measure (`cargo xtask kbench-build`): one codegen unit and fat LTO,
+# slower to build than `release`.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
