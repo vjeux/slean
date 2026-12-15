@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str =
     "  bootstrap [--out DIR] [--b0 TOOLCHAIN] [--library-src DIR] [--lean-version V] [--jobs N]
       spec 002 FR31: the stage0-free bootstrap end to end, naming the first missing piece:
-      (1) B0, slean with no Lean-generated C and no IR compiled from the release (spec 002 FR30's
-      run-time resolver); until it exists, --b0 names the toolchain to use instead (default
-      target/slean-toolchain), reported as not stage0-free; (2) B0 builds Lean's library from
+      (1) B0, slean with no Lean-generated C and no IR compiled from the release, built with
+      `xtask slean` then `xtask link-check --init-std --b0` (spec 002 FR30's run-time resolver);
+      --b0 DIR names a toolchain to stand in for it instead, reported as missing; (2) B0 builds Lean's library from
       source (--library-src, default the version's pinned sources) in a copy of its toolchain whose
       lib/lean holds no module file; (3) B1, `xtask slean --cold-tail --cold-tail-ir-from` that
       library (rebuilding target/slean-toolchain); (4) B1 builds the library again in a copy of its
@@ -81,27 +81,41 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let mut steps: Vec<(&str, Step)> = Vec::new();
 
-    // (1) B0. The run-time resolver (spec 002 FR30, `slean_ir::jit::shim::resolve_symbol`) is what
-    // lets a plain `cargo build -p slean-cli` link with neither Init's and Std's C nor a cold tail
-    // compiled from the release's IR.
-    let b0 = args
-        .value("b0")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target/slean-toolchain"));
+    // (1) B0: slean linked with no Init/Std C and no cold tail, its unported Init/Std functions
+    // resolved at run time from IR (spec 002 FR30's resolver: `xtask link-check --init-std --b0`,
+    // perf-jit's). `--b0 DIR` names a toolchain to stand in for it instead.
+    let b0 = match args.value("b0") {
+        Some(d) => {
+            let d = PathBuf::from(d);
+            steps.push((
+                "B0",
+                Step::Missing(format!(
+                    "a B0 of this tree (`xtask link-check --init-std --b0`): stood in for by {}",
+                    d.display()
+                )),
+            ));
+            d
+        }
+        None => match build_b0(&root, &out, util::jobs(&args)) {
+            Ok(d) => {
+                steps.push((
+                    "B0",
+                    Step::Ran(format!(
+                        "slean with no Init/Std C and no cold tail ({})",
+                        d.display()
+                    )),
+                ));
+                d
+            }
+            Err(e) => {
+                steps.push(("B0", Step::Failed(e)));
+                return report(&steps);
+            }
+        },
+    };
     if !b0.join("bin/lean").is_file() {
-        return Err(format!(
-            "bootstrap: {}: no bin/lean (build it with `cargo xtask slean`, or pass --b0)",
-            b0.display()
-        ));
+        return Err(format!("bootstrap: {}: no bin/lean", b0.display()));
     }
-    steps.push((
-        "B0",
-        Step::Missing(format!(
-            "spec 002 FR30's run-time resolver (`slean_ir::jit::shim::resolve_symbol`), for a slean \
-             linked with no Init/Std C and no IR compiled from the release; stood in for by {}",
-            b0.display()
-        )),
-    ));
 
     // (2) The library from source, by B0, with no module file of the release in its lib/lean.
     let tc = out.join("toolchain");
@@ -192,8 +206,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
 
+    report(&steps)
+}
+
+/// Prints each step's outcome; fails unless every step ran.
+fn report(steps: &[(&str, Step)]) -> Result<(), String> {
     let mut ok = true;
-    for (name, step) in &steps {
+    for (name, step) in steps {
         match step {
             Step::Ran(s) => eprintln!("bootstrap: {name}: ran: {s}"),
             Step::Missing(s) => {
@@ -212,6 +231,51 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Err("bootstrap: not stage0-free yet (the steps above name what is missing)".into())
     }
+}
+
+/// Builds B0 at `<out>/b0`: `xtask slean`, then `xtask link-check --init-std --b0 <out>/b0`, which
+/// relinks that build's `lean` with no Init/Std C and no cold tail (spec 002 FR30). Its link command
+/// comes from `cargo rustc --print=link-args`, which prints nothing for a fresh slean-cli, so
+/// slean-cli's main file is touched first.
+fn build_b0(root: &Path, out: &Path, jobs: usize) -> Result<PathBuf, String> {
+    let xtask = std::env::current_exe().map_err(|e| format!("xtask: {e}"))?;
+    let run = |args: &[&str], log: &Path| -> Result<(), String> {
+        let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
+        let status = std::process::Command::new(&xtask)
+            .args(args)
+            .current_dir(root)
+            .stdout(file.try_clone().map_err(|e| e.to_string())?)
+            .stderr(file)
+            .status()
+            .map_err(|e| format!("xtask {}: {e}", args[0]))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "`xtask {}` ({status}; {})",
+                args.join(" "),
+                log.display()
+            ))
+        }
+    };
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    run(
+        &["slean", "--jobs", &jobs.to_string()],
+        &out.join("b0-slean.log"),
+    )?;
+    let main = root.join("crates/slean-cli/src/main.rs");
+    std::fs::File::options()
+        .append(true)
+        .open(&main)
+        .and_then(|f| f.set_modified(std::time::SystemTime::now()))
+        .map_err(|e| format!("{}: {e}", main.display()))?;
+    let dir = out.join("b0");
+    let d = dir.to_string_lossy().into_owned();
+    run(
+        &["link-check", "--init-std", "--b0", &d],
+        &out.join("b0.log"),
+    )?;
+    Ok(dir)
 }
 
 /// Whether a file of a toolchain's `lib/lean` is a module's (what a library build makes or the
