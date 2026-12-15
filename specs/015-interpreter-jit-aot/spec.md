@@ -43,6 +43,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 - **FR25 — Constructors that never escape live on the stack.** A heap constructor (object fields only, at most 8) that a compiled function only reads, releases and passes to parameters FR24 found non-escaping MUST be built in that function's stack frame with a persistent header (`m_rc` 0: `inc`/`dec` skip it, nothing frees it, no callee takes it as exclusive), its release releasing its fields instead. `SLEAN_OFF=aot-stack-alloc` turns it off; with `SLEAN_DEBUG=stack-sentinel` when compiling, such a constructor is heap-allocated and checked exclusive where it dies, and a retained one aborts.
 - **FR26 — Closure calls go through `lean_apply_<n>`.** Compiled code applying a closure to 1 to 16 arguments MUST call `lean_apply_<n>` with the arguments in registers, as Lean's C backend does, not `lean_apply_n` over an array it spills; `SLEAN_OFF=apply-n-direct` restores the latter.
 - **FR27 — Small integers are added, subtracted and compared inline.** Compiled code MUST compute `lean_int_add`, `lean_int_sub`, `lean_int_dec_eq`, `lean_int_dec_lt` and `lean_int_dec_le` on two small `Int`s inline as `lean.h` does (the values are 32-bit on 64-bit platforms; a sum or difference outside `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT` becomes a big integer through `lean_big_int64_to_int`), and call the runtime's `lean_int_big_*` when an operand is big; `SLEAN_OFF=int-inline` calls the runtime for every operand.
+- **FR28 — Stub closures over Lean's environments need no earlier entry point.** A stub closure whose context is one of Lean's own environment objects (not a registered environment) MUST run even if no C entry point (`lean_eval_const`, `lean_eval_main`, `lean_run_init`, `lean_run_mod_init_core`) ran before it in the process: the first such call sets up how environments are made from those objects.
 
 ## Verification plan
 
@@ -75,6 +76,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR25 | slean-ir `a_constructor_passed_only_to_non_escaping_parameters_is_on_the_stack`; review: the landing gate on a `--cold-tail` toolchain compiled with `SLEAN_DEBUG=stack-sentinel` (no abort) and with it off | unit, review |
 | FR26 | slean-ir `plugin_shim::closure_calls_use_lean_apply_n_direct` | integration |
 | FR27 | tests/lean/compiler/int_fast_paths.lean (slean-tests: every edge of the small range, and the loop after the JIT compiled it, against stock Lean) | integration |
+| FR28 | slean-ir `interp::env_factory_tests::closures_set_the_factory_before_reading_it`; review: `xtask bootstrap`'s second library build (`-Dinterpreter.prefer_native=false`) | integration, review |
 
 ## Decision log
 

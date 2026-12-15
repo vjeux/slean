@@ -594,7 +594,7 @@ fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {
     Arc::new(unsafe { LeanEnv::new(env, opts) })
 }
 
-fn init() {
+pub(crate) fn init() {
     static INIT: OnceLock<()> = OnceLock::new();
     INIT.get_or_init(|| {
         abi::load_process().expect("the Lean runtime symbols of this process");

@@ -1898,10 +1898,26 @@ pub fn set_lean_env_factory(f: LeanEnvFactory) {
     let _ = LEAN_ENV_FACTORY.set(f);
 }
 
+/// spec 015 FR28: sets the factory of environments over Lean's own environment objects if no C entry
+/// point did yet: a stub closure restored with an import image, or made by compiled code, can be
+/// the process's first evaluation (a macro expanded by `-Dinterpreter.prefer_native=false`).
+pub fn ensure_lean_env_factory() {
+    if LEAN_ENV_FACTORY.get().is_none() {
+        #[cfg(feature = "capi")]
+        crate::capi::init();
+    }
+}
+
+/// Whether the factory of environments over Lean's own environment objects is set.
+pub fn lean_env_factory_set() -> bool {
+    LEAN_ENV_FACTORY.get().is_some()
+}
+
 fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
     if abi::lean_is_scalar(a) {
         env_registry().read().unwrap()[abi::lean_unbox(a)].clone()
     } else {
+        ensure_lean_env_factory();
         let f = LEAN_ENV_FACTORY
             .get()
             .expect("stub closure over a Lean environment, but no environment factory is set");
@@ -2004,4 +2020,25 @@ fn stub_closure_fn(n: usize) -> *mut c_void {
         _ => unreachable!("stub closures have at least one parameter"),
     };
     f
+}
+
+#[cfg(test)]
+mod env_factory_tests {
+    /// spec 015 FR28: a stub closure over one of Lean's environment objects sets up the factory
+    /// before reading it (elaborator core's `xtask bootstrap`: a macro expanded through such a
+    /// closure before any C entry point panicked, Dec 15). The C entry points live behind the
+    /// `capi` feature, which test binaries cannot link, so this checks the order in the source;
+    /// the bootstrap's library build runs it.
+    #[test]
+    fn closures_set_the_factory_before_reading_it() {
+        let src = include_str!("interp.rs");
+        let body = &src[src.find("fn env_from_closure").expect("env_from_closure")..];
+        let read = body.find(".get()").expect("the factory read");
+        assert!(body[..read].contains("ensure_lean_env_factory();"));
+        let ensure = &src[src
+            .find("pub fn ensure_lean_env_factory")
+            .expect("the setter")..];
+        let end = ensure.find("\n}\n").expect("its end");
+        assert!(ensure[..end].contains("crate::capi::init();"));
+    }
 }
