@@ -1555,6 +1555,7 @@ pub unsafe extern "C" fn slean_import_image_load(
     regions: b_lean_obj_arg,
 ) -> lean_obj_res {
     note_import();
+    SAVE_FOLLOWS.store(false, std::sync::atomic::Ordering::Relaxed);
     // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
     // for the call; the dependency regions are the imported parts, mapped for the process.
     unsafe {
@@ -1574,6 +1575,15 @@ pub unsafe extern "C" fn slean_import_image_load(
             let path = dir.join(format!("{fp}.img"));
             if !path.exists() {
                 log_event("miss", &fp);
+                SAVE_FOLLOWS.store(
+                    save_follows(
+                        &path,
+                        std::env::var_os("SLEAN_IMAGES").as_deref(),
+                        first_import(),
+                        &build_epoch().unwrap_or_default(),
+                    ),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
                 return None;
             }
             // spec 011 FR18: the files whose change time moved since the save still hold its bytes
@@ -2670,11 +2680,48 @@ mod region_identity_tests {
     }
 }
 
+/// spec 011 FR19: whether the last import's miss will be followed by a save that writes an image
+/// ([`save_follows`]), which the recording of the initializers' state is for.
+static SAVE_FOLLOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 011 FR19: whether [`slean_import_image_save`] would write the image at `path` after this
+/// miss: the checks it makes before compacting, without their side effects (a first sighting's
+/// marker). `images` is `SLEAN_IMAGES`, `first` whether this is the process's first import,
+/// `build` its Lake build ([`build_epoch`]). The recording costs a miss of import Mathlib 7.5%
+/// of its instructions (olean/db: 4.99 G against 4.64 G with images off), for nothing when no
+/// image is saved.
+pub fn save_follows(
+    path: &Path,
+    images: Option<&std::ffi::OsStr>,
+    first: bool,
+    build: &str,
+) -> bool {
+    if !saving(images) || !first || path.exists() || path.with_extension("unsaveable").exists() {
+        return false;
+    }
+    if images.is_some_and(|v| v == "always") {
+        return true;
+    }
+    recurrence(
+        std::fs::read(path.with_extension("seen")).ok().as_deref(),
+        build,
+    ) == Sighting::Recurrence
+        && !recently_evicted(&path.with_extension("evicted"), evicted_window())
+        && !std::fs::read_to_string(path.with_extension("toobig"))
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .is_some_and(|size| too_big(size, max_bytes()))
+}
+
 /// spec 011 FR19: `slean_import_image_init_begin : IO Bool` (no world argument; the importer calls
 /// it right before the import runs its modules' initializers, on a miss): starts recording what
 /// they change (`init_state::begin`), for the image the import saves.
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_import_image_init_begin() -> u8 {
+    // only for a miss whose save will write an image (the load decided it)
+    if !SAVE_FOLLOWS.swap(false, std::sync::atomic::Ordering::Relaxed) {
+        return 0;
+    }
     u8::from(init_state::begin())
 }
 
@@ -2748,4 +2795,50 @@ pub extern "C" fn slean_import_image_init_restore() -> u8 {
         }
     }
     u8::from(r.is_ok())
+}
+
+#[cfg(test)]
+mod save_follows_tests {
+    use super::*;
+
+    /// spec 011 FR19: a miss records the initializers' state only when its save will write an
+    /// image: images saved (not `0` or `load`), the process's first import, no image, no
+    /// unsaveable mark, and the key's recurrence (no first sighting, no other module of the same
+    /// build, not recently evicted, not too big), unless `SLEAN_IMAGES=always`.
+    #[test]
+    fn the_recording_runs_only_when_a_save_follows() {
+        let dir = std::env::temp_dir().join(format!("slean-save-follows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("k.img");
+        let os = |s: &str| std::ffi::OsString::from(s);
+        let (always, off, load) = (os("always"), os("0"), os("load"));
+        // first sighting: no marker yet, nothing saved (the save only writes the marker)
+        assert!(!save_follows(&path, None, true, ""));
+        assert!(save_follows(&path, Some(&always), true, ""));
+        assert!(!save_follows(&path, Some(&off), true, ""));
+        assert!(!save_follows(&path, Some(&load), true, ""));
+        assert!(
+            !save_follows(&path, Some(&always), false, ""),
+            "a re-import"
+        );
+        // a marker from another build: the key recurs
+        std::fs::write(path.with_extension("seen"), b"lake 1 2 b").unwrap();
+        assert!(save_follows(&path, None, true, ""));
+        assert!(save_follows(&path, None, true, "lake 3 4 b"));
+        assert!(
+            !save_follows(&path, None, true, "lake 1 2 b"),
+            "the same build"
+        );
+        // too big for the budget, or unsaveable, or already saved
+        std::fs::write(path.with_extension("toobig"), u64::MAX.to_string()).unwrap();
+        assert!(!save_follows(&path, None, true, ""));
+        std::fs::remove_file(path.with_extension("toobig")).unwrap();
+        std::fs::write(path.with_extension("unsaveable"), b"").unwrap();
+        assert!(!save_follows(&path, Some(&always), true, ""));
+        std::fs::remove_file(path.with_extension("unsaveable")).unwrap();
+        std::fs::write(&path, b"").unwrap();
+        assert!(!save_follows(&path, Some(&always), true, ""));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
