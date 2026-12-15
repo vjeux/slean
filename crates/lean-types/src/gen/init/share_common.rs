@@ -30,7 +30,22 @@ impl<T0: lean_obj::Value> MonadShareCommonApi<T0> for MonadShareCommon<T0> {
     }
 }
 
+lean_structure! {
+    "ShareCommon.StateFactoryBuilder" StateFactoryBuilder StateFactoryBuilderView StateFactoryBuilderApi []
+    tag 0 shape(6, 0)
+    mk "ShareCommon.StateFactoryBuilder.mk" [0 [mk_map, map_find_q, map_insert, mk_set, set_find_q, set_insert] 0 []]
+    {
+        "mkMap" mk_map: obj(lean_obj::Obj, 0);
+        "mapFind?" map_find_q: obj(lean_obj::Obj, 1);
+        "mapInsert" map_insert: obj(lean_obj::Obj, 2);
+        "mkSet" mk_set: obj(lean_obj::Obj, 3);
+        "setFind?" set_find_q: obj(lean_obj::Obj, 4);
+        "setInsert" set_insert: obj(lean_obj::Obj, 5);
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct MonadShareCommon<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct StateFactoryBuilder;
 }

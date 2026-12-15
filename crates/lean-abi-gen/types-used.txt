@@ -1842,6 +1842,7 @@ STWorld
 Seq
 SeqLeft
 SeqRight
+ShareCommon.StateFactoryBuilder
 Sigma
 Std.Async.TCP.Socket.Client
 Std.Channel

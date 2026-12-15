@@ -169,6 +169,7 @@ pub use crate::generated::init::prelude::TSepArrayApi as _;
 pub use crate::generated::init::prelude::TSyntaxApi as _;
 pub use crate::generated::init::prelude::ULiftApi as _;
 pub use crate::generated::init::share_common::MonadShareCommonApi as _;
+pub use crate::generated::init::share_common::StateFactoryBuilderApi as _;
 pub use crate::generated::init::system::cancel_token::CancelTokenApi as _;
 pub use crate::generated::init::system::file_path::FilePathApi as _;
 pub use crate::generated::init::system::io::BufferApi as _;

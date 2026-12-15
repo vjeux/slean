@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8c5373b616dd0187
+//! ports.txt fingerprint: 10f069a0a806534d
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -10339,13 +10339,10 @@ lean_obj::export! {
         l_ShareCommonT_withShareCommon___boxed(O, O, O, O, O, O) -> O; // ShareCommonT.withShareCommon (boxed)
         l_ShareCommonT_withShareCommon___redArg(O, O, O, O) -> O; // ShareCommonT.withShareCommon._redArg def (@& TObject, Object, TObject, TObject) : TObject
         l_ShareCommonT_withShareCommon___redArg___boxed(O, O, O, O) -> O; // ShareCommonT.withShareCommon._redArg (boxed)
-        l_ShareCommon_Object_ptrEq(O, O) -> u8; // ShareCommon.Object.ptrEq def (@& TObject, @& TObject) : UInt8
-        l_ShareCommon_Object_ptrEq___boxed(O, O) -> O; // ShareCommon.Object.ptrEq (boxed)
         l_ShareCommon_Object_ptrHash(O) -> u64; // ShareCommon.Object.ptrHash def (@& TObject) : UInt64
         l_ShareCommon_Object_ptrHash___boxed(O) -> O; // ShareCommon.Object.ptrHash (boxed)
         l_ShareCommon_StateFactory_get(O) -> O; // ShareCommon.StateFactory.get def (@& TObject) : Object
         l_ShareCommon_StateFactory_get___boxed(O) -> O; // ShareCommon.StateFactory.get (boxed)
-        l_ShareCommon_StateFactory_mkImpl(O) -> O; // ShareCommon.StateFactory.mkImpl def (Object) : TObject
         l_ShareCommon_StatePointed(O) -> O; // ShareCommon.StatePointed def (@& TObject) : Erased
         l_ShareCommon_StatePointed___boxed(O) -> O; // ShareCommon.StatePointed (boxed)
         l_ShareCommon_StatePointed___redArg() -> O; // ShareCommon.StatePointed._redArg def (Void) : Erased
@@ -10354,7 +10351,6 @@ lean_obj::export! {
         l_shareCommonM(O, O, O, O) -> O; // shareCommonM def (Erased, Erased, TObject, TObject) : TObject
         l_shareCommonM___redArg(O, O) -> O; // shareCommonM._redArg def (TObject, TObject) : TObject
         l_withShareCommon(O, O, O, O) -> O; // withShareCommon def (Erased, TObject, Erased, TObject) : TObject
-        l_withShareCommon___redArg(O, O) -> O; // withShareCommon._redArg def (TObject, TObject) : TObject
     ];
     extern_boxed [
         l_ShareCommon_Object_eq___boxed = lean_sharecommon_eq(O borrowed, O borrowed) -> u8; // ShareCommon.Object.eq (boxed, over its extern symbol)
@@ -10368,6 +10364,23 @@ lean_obj::export! {
     init_steps runtime [constant l_ShareCommon_StateFactoryPointed "ShareCommon.StateFactoryPointed"] meta [];
     port "ShareCommon.mkStateImpl" = crate::system::init::share_common::mk_state_impl {
         fn l_ShareCommon_mkStateImpl(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ShareCommon.Object.ptrEq" = crate::system::init::share_common::object_ptr_eq {
+        fn l_ShareCommon_Object_ptrEq(x0: &lean_types::init::core::NonScalar, x1: &lean_types::init::core::NonScalar) -> bool;
+        boxed l_ShareCommon_Object_ptrEq___boxed;
+    }
+    port "ShareCommon.StateFactory.mkImpl" = crate::system::init::share_common::state_factory_mk_impl {
+        fn l_ShareCommon_StateFactory_mkImpl(x0: lean_types::init::share_common::StateFactoryBuilder) -> lean_obj::Obj;
+    }
+    port "ShareCommon.StateFactory.mkImpl._lam_0" = crate::system::init::share_common::mk_impl_lam_0 {
+        fn l_ShareCommon_StateFactory_mkImpl___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_ShareCommon_StateFactory_mkImpl___lam__0___boxed;
+    }
+    port "ShareCommon.StateFactory.mkImpl._lam_2" = crate::system::init::share_common::mk_impl_lam_2 {
+        fn l_ShareCommon_StateFactory_mkImpl___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "withShareCommon._redArg" = crate::system::init::share_common::with_share_common {
+        fn l_withShareCommon___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_ShareCommon_StateFactoryPointed = crate::gen_constants::c_l_sharecommon_statefactorypointed;
 }
