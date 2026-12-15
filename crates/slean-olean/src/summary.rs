@@ -166,14 +166,23 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 
 /// Bumped when a summary's content or encoding changes: a log of another version is not read.
 /// Version 2: each import record starts with its length. Version 3: an IR file's declarations
-/// ([`IrDecls`]).
-const VERSION: u32 = 3;
+/// ([`IrDecls`]). Version 4: an entry's payload starts with its file path's hash, so that a
+/// library's log keeps only each path's last summary when it is compacted ([`shard`]).
+const VERSION: u32 = 4;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
-const LOG_MAX: u64 = 64 << 20;
+const LOG_MAX: u64 = 16 << 20;
 /// The purpose of the key that seals the log.
 const KEY_PURPOSE: &str = "slean 2026-12-15 module summaries";
+
+/// A file path's hash, the first word of an entry's payload: the entries of one path in a log are
+/// versions of one file, of which a compacted log keeps the last.
+fn path_hash(path: &[u8]) -> u64 {
+    path.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
 
 /// The identity words an entry is found by.
 fn words(id: &FileId) -> [u64; 7] {
@@ -361,7 +370,7 @@ fn verified(
     if seal(key, w, payload)[..] != stored[..] {
         return None;
     }
-    decode(payload)
+    decode(payload.get(8..)?)
 }
 
 fn record() -> &'static Mutex<Record> {
@@ -436,10 +445,22 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                 .collect();
             d.join(format!("{name}.v{VERSION}.log"))
         });
-        let bytes = file
-            .as_ref()
-            .and_then(|f| std::fs::read(f).ok())
-            .unwrap_or_default();
+        let read = file.as_ref().and_then(|f| std::fs::read(f).ok());
+        if let (None, Some(f)) = (&read, &file) {
+            // A library's first log in this version: its logs of earlier versions are not read again.
+            for v in 1..VERSION {
+                for ext in ["log", "seal"] {
+                    let _ = std::fs::remove_file(f.with_file_name(format!(
+                        "{}.v{v}.{ext}",
+                        f.file_name()
+                            .and_then(|n| n.to_str())
+                            .and_then(|n| n.split('.').next())
+                            .unwrap_or_default()
+                    )));
+                }
+            }
+        }
+        let mut bytes = read.unwrap_or_default();
         let mut index = index_log(&bytes);
         if let (Some(f), Some(key)) = (&file, key) {
             let seal_file = f.with_extension("seal");
@@ -453,6 +474,10 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                     write_seal(&seal_file, &bytes, &key);
                 }
             }
+            if let Some(c) = compacted(f, &seal_file, &bytes, &index, &key) {
+                index = index_log(&c);
+                bytes = c;
+            }
         }
         Shard {
             file,
@@ -462,6 +487,61 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
             pending: Vec::new(),
         }
     })
+}
+
+/// The log at `log` rewritten with each file path's last entry only (its payload's first word),
+/// sealed, when most of its entries are older versions of its files' summaries (a library rebuilt
+/// in place: each build's files are new identities, and every process read every version): the
+/// new bytes, or `None` when it was left as it is. `index`: its checked entries.
+fn compacted(
+    log: &std::path::Path,
+    seal_file: &std::path::Path,
+    bytes: &[u8],
+    index: &FxHashMap<[u64; 7], (usize, usize, usize)>,
+    key: &[u8; 32],
+) -> Option<Vec<u8>> {
+    let entries = count_entries(bytes);
+    let mut last: FxHashMap<u64, usize> = FxHashMap::default();
+    for &(start, _, _) in index.values() {
+        let h = u64::from_le_bytes(bytes.get(start..start + 8)?.try_into().ok()?);
+        let e = last.entry(h).or_insert(start);
+        *e = (*e).max(start);
+    }
+    if entries < 1024 || entries <= 2 * last.len() {
+        return None;
+    }
+    let mut starts: Vec<usize> = last.into_values().collect();
+    starts.sort_unstable();
+    let mut out = MAGIC.to_vec();
+    for start in starts {
+        // `[len: u32][identity: 7 x u64][payload][seal]`, the payload starting at `start`.
+        let at = start.checked_sub(56 + 4)?;
+        let len = u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize;
+        out.extend_from_slice(bytes.get(at..at + 4 + len)?);
+    }
+    let tmp = log.with_extension(format!("log.{}", std::process::id()));
+    std::fs::write(&tmp, &out).ok()?;
+    if std::fs::rename(&tmp, log).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    write_seal(seal_file, &out, key);
+    Some(out)
+}
+
+/// How many entries a log holds, up to the first malformed one.
+fn count_entries(bytes: &[u8]) -> usize {
+    let mut n = 0;
+    let mut at = MAGIC.len();
+    while at + 4 <= bytes.len() {
+        let len = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        match (at + 4).checked_add(len) {
+            Some(e) if e <= bytes.len() && len >= 56 + 32 => at = e,
+            _ => break,
+        }
+        n += 1;
+    }
+    n
 }
 
 /// Whether a log's entries run to its end (no entry cut short or malformed), which a seal may then
@@ -497,8 +577,8 @@ pub fn lookup(path: &[u8], id: &FileId) -> Option<std::sync::Arc<Summary>> {
         return Some(k.clone());
     }
     let (start, end, _) = *s.index.get(&w)?;
-    // Checked when the log was read.
-    let sum = std::sync::Arc::new(decode(s.bytes.get(start..end)?)?);
+    // Checked when the log was read; past the path's hash.
+    let sum = std::sync::Arc::new(decode(s.bytes.get(start + 8..end)?)?);
     s.known.insert(w, sum.clone());
     Some(sum)
 }
@@ -519,7 +599,7 @@ pub fn note(path: &[u8], id: &FileId, s: Summary) -> std::sync::Arc<Summary> {
     let (Some(_), Some(key)) = (sh.file.as_ref(), key) else {
         return s;
     };
-    let mut payload = Vec::new();
+    let mut payload = path_hash(path).to_le_bytes().to_vec();
     encode(&s, &mut payload);
     let mut body = Vec::with_capacity(56 + payload.len() + 32);
     for x in &w {
@@ -546,7 +626,7 @@ pub fn note_ir(path: &[u8], id: &FileId, ir: IrDecls) -> std::sync::Arc<Summary>
         None => match sh.index.get(&w) {
             Some(&(start, end, _)) => sh
                 .bytes
-                .get(start..end)
+                .get(start + 8..end)
                 .and_then(decode)
                 .unwrap_or_else(|| Summary::new(false, &[])),
             None => Summary::new(false, &[]),
@@ -558,7 +638,7 @@ pub fn note_ir(path: &[u8], id: &FileId, ir: IrDecls) -> std::sync::Arc<Summary>
     let (Some(_), Some(key)) = (sh.file.as_ref(), key) else {
         return s;
     };
-    let mut payload = Vec::new();
+    let mut payload = path_hash(path).to_le_bytes().to_vec();
     encode(&s, &mut payload);
     let mut body = Vec::with_capacity(56 + payload.len() + 32);
     for x in &w {
@@ -678,6 +758,8 @@ mod tests {
         );
         let w: [u64; 7] = [1, 2, 3, 4, 5, 6, 7];
         let key = [9u8; 32];
+        // An entry's payload: its path's hash, then the summary.
+        let payload = [path_hash(b"/l/A.olean").to_le_bytes().to_vec(), payload].concat();
         let log = log_of(&[(w, &key, &payload)]);
         let index = index_log(&log);
         assert_eq!(verified(&log, index[&w], &w, &key), Some(s));
@@ -747,6 +829,52 @@ mod tests {
             sealed_prefix(&f, &log[..log.len() - 1], &key),
             0,
             "a shorter log"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR27: a log of mostly older versions of its files' summaries is rewritten with each
+    /// path's last entry, sealed; one that is not is left as it is.
+    #[test]
+    fn a_log_of_old_versions_keeps_each_paths_last() {
+        let dir =
+            std::env::temp_dir().join(format!("slean-summary-compact-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log_path, seal_file) = (dir.join("x.v4.log"), dir.join("x.v4.seal"));
+        let key = [7u8; 32];
+        let mut body = Vec::new();
+        encode(&sample(), &mut body);
+        let payload = |p: &[u8]| [path_hash(p).to_le_bytes().to_vec(), body.clone()].concat();
+        // 1,000 versions of one file, then 100 other files.
+        let a = payload(b"/l/A.olean");
+        let others: Vec<Vec<u8>> = (0..100)
+            .map(|i| payload(format!("/l/B{i}.olean").as_bytes()))
+            .collect();
+        let mut entries: Vec<([u64; 7], &[u8; 32], &[u8])> = (0..1000u64)
+            .map(|i| ([i, 1, 2, 3, 4, 5, 6], &key, a.as_slice()))
+            .collect();
+        entries.extend(
+            others
+                .iter()
+                .enumerate()
+                .map(|(i, p)| ([5000 + i as u64, 1, 2, 3, 4, 5, 6], &key, p.as_slice())),
+        );
+        let log = log_of(&entries);
+        std::fs::write(&log_path, &log).unwrap();
+        let index = index_log(&log);
+        let out = compacted(&log_path, &seal_file, &log, &index, &key).expect("compacted");
+        assert_eq!(count_entries(&out), 101);
+        let kept = index_log(&out);
+        assert!(
+            kept.contains_key(&[999, 1, 2, 3, 4, 5, 6]),
+            "the file's last version kept"
+        );
+        assert!(!kept.contains_key(&[998, 1, 2, 3, 4, 5, 6]));
+        assert_eq!(std::fs::read(&log_path).unwrap(), out);
+        assert_eq!(sealed_prefix(&seal_file, &out, &key), out.len(), "sealed");
+        assert!(
+            compacted(&log_path, &seal_file, &out, &kept, &key).is_none(),
+            "nothing to drop"
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
