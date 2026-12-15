@@ -1,12 +1,12 @@
 import Lean
 
 /-!
-spec 027 FR13: without a heartbeat limit (or with an eighth of one left), `isExprDefEqAux` of two
-terms with free variables and no metavariables may return an answer recorded on the same thread. Unification problems on
+spec 027 FR13: without a heartbeat limit, `isExprDefEqAux` of two terms with free variables and
+no metavariables may return an answer recorded on the same thread. Unification problems on
 free-variable terms that take real work are asked again and again: in one local context, in an
 extended one, after a let-variable's value is changed in place (the answer must follow the
-declaration, not a recorded entry), and under a heartbeat limit, where the memo runs while an
-eighth of it is left. The answers are reference Lean's.
+declaration, not a recorded entry), and under a heartbeat limit, where the memo stays out. The
+answers are reference Lean's.
 -/
 
 /-- `walk n x` unfolds `n` times to `x`: real work for the unifier on a free variable. -/
@@ -49,7 +49,7 @@ open Lean Meta in
     for _ in [0:2] do
       logInfo m!"{← isDefEq t a} {← isDefEq t b}"
 
--- Under a heartbeat limit the memo runs while an eighth of it is left; the answers are the same.
+-- Under a heartbeat limit the memo stays out; the answers are the same.
 set_option maxHeartbeats 200000 in
 open Lean Meta in
 #eval show MetaM Unit from do

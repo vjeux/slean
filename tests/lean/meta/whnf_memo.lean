@@ -1,13 +1,12 @@
 import Lean
 
 /-!
-spec 027 FR12: without a heartbeat limit (or with an eighth of one left), `whnf` of a term with
-free variables and no metavariables may return a result recorded on the same thread, replaying the name generator's
+spec 027 FR12: without a heartbeat limit, `whnf` of a term with free variables and no
+metavariables may return a result recorded on the same thread, replaying the name generator's
 advance, the cache inserts and the heartbeats of the recorded call. Free-variable terms that take
 real work are reduced again and again: in one local context, in an extended one, after a
 let-variable's value is changed in place (the result must follow the declaration, not a recorded
-entry), and under a heartbeat limit, where the memo runs while an eighth of the limit is left.
-The results are reference Lean's.
+entry), and under a heartbeat limit, where the memo stays out. The results are reference Lean's.
 -/
 
 /-- `walk n x` unfolds `n` times to `x`: real work for `whnf` on a free variable. -/
@@ -52,7 +51,7 @@ open Lean Meta in
     for _ in [0:2] do
       logInfo m!"{← whnf t}"
 
--- Under a heartbeat limit the memo runs while an eighth of it is left; the results are the same.
+-- Under a heartbeat limit the memo stays out; the results are the same.
 set_option maxHeartbeats 200000 in
 open Lean Meta in
 #eval show MetaM Unit from do
