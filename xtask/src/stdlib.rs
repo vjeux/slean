@@ -79,6 +79,39 @@ const fn host_target_for(os: &str, arch: &str) -> &'static str {
 /// build scripts and procedural macros).
 const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
 
+/// macOS (spec 035 FR7): upstream LLVM `clang` (used for PGO so C matches rustc's LLVM version)
+/// does not implicitly discover the Xcode SDK like Apple's `/usr/bin/clang` wrapper; resolve
+/// `SDKROOT` once via `xcrun --show-sdk-path` when unset.
+fn macos_sdkroot() -> Option<&'static str> {
+    if !cfg!(target_vendor = "apple") {
+        return None;
+    }
+    static SDK: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    SDK.get_or_init(|| {
+        if let Ok(s) = std::env::var("SDKROOT")
+            && !s.is_empty()
+        {
+            return Some(s);
+        }
+        let o = Command::new("xcrun").arg("--show-sdk-path").output().ok()?;
+        if !o.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        (!s.is_empty()).then_some(s)
+    })
+    .as_deref()
+}
+
+/// A C compiler invocation with `SDKROOT` resolved on macOS when unset (spec 035 FR7).
+fn cc_command(cc: &str) -> Command {
+    let mut c = Command::new(cc);
+    if let Some(sdk) = macos_sdkroot() {
+        c.env("SDKROOT", sdk);
+    }
+    c
+}
+
 /// macOS (spec 035 FR7): align Rust objects with [`MACOS_MIN`] (`11.0`, the stock toolchain's
 /// floor) when `MACOSX_DEPLOYMENT_TARGET` is unset. `aarch64-apple-darwin` rustc already defaults
 /// to `11.0`, while `x86_64-apple-darwin` rustc defaults to `10.12` and would otherwise disagree
@@ -246,6 +279,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "lto",
                 "pgo-generate",
                 "pgo",
+                "prune-pgo-gen",
                 "debuginfo",
                 "library-from-source",
                 "cold-tail",
@@ -811,7 +845,11 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     }
     let root = util::repo_root();
     let profdata_tool = llvm_profdata(&root)?;
-    let base: Vec<String> = raw.iter().filter(|a| *a != "--pgo").cloned().collect();
+    let base: Vec<String> = raw
+        .iter()
+        .filter(|a| *a != "--pgo" && *a != "--prune-pgo-gen")
+        .cloned()
+        .collect();
     let mut generate = base.clone();
     generate.push("--pgo-generate".into());
     build_slean(generate.into_iter())?;
@@ -876,10 +914,33 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         return Err(format!("{} merge failed", profdata_tool.display()));
     }
     eprintln!("pgo: profile {}", profdata.display());
+    if args.has("prune-pgo-gen") {
+        prune_pgo_gen_dirs(&root, minor, &raw_dir);
+    }
     let mut optimized = base;
     optimized.push("--pgo-use".into());
     optimized.push(profdata.display().to_string());
     build_slean(optimized.into_iter())
+}
+
+/// Drops the instrumented PGO build directories and raw profiles once `slean.profdata` is merged,
+/// keeping peak disk usage bounded on CI runners (`--prune-pgo-gen`, spec 035 DEC-7).
+fn prune_pgo_gen_dirs(root: &Path, minor: slean_version::LeanMinor, raw_dir: &Path) {
+    let suffix = if minor.is_default() {
+        String::new()
+    } else {
+        format!("-{}", minor.minor_str())
+    };
+    for p in [
+        root.join("target/pgo-gen"),
+        root.join(format!("target/slean-pgo-gen{suffix}")),
+        root.join(format!("target/slean-pgo-gen-toolchain{suffix}")),
+        raw_dir.to_path_buf(),
+    ] {
+        if p.exists() {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
 }
 
 /// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's tests/elab) by
@@ -1841,7 +1902,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         if let Some(dir) = u.o.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let output = Command::new(&cc)
+        let output = cc_command(&cc)
             .args(&flags)
             .arg("-c")
             .arg(&u.c)
@@ -1900,7 +1961,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     ]);
     if std::fs::read_to_string(side(&lake_main_o)).ok().as_deref() != Some(lake_key.as_str()) {
         let _ = std::fs::remove_file(side(&lake_main_o));
-        let o = Command::new(&cc)
+        let o = cc_command(&cc)
             .args(&flags)
             .arg("-Dmain=slean_lake_main")
             .arg("-c")
@@ -1939,7 +2000,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         != Some(leanchecker_key.as_str())
     {
         let _ = std::fs::remove_file(side(&leanchecker_main_o));
-        let o = Command::new(&cc)
+        let o = cc_command(&cc)
             .args(&flags)
             .arg("-Dmain=slean_leanchecker_main")
             .arg("-c")
@@ -1971,7 +2032,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         ]);
         if std::fs::read_to_string(side(&o_path)).ok().as_deref() != Some(leanexport_key.as_str()) {
             let _ = std::fs::remove_file(side(&o_path));
-            let o = Command::new(&cc)
+            let o = cc_command(&cc)
                 .args(&flags)
                 .arg("-Dmain=slean_leanexport_main")
                 .arg("-c")
@@ -2115,7 +2176,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 _ => false,
             };
             if !fresh {
-                let mut cmd = Command::new(&cc);
+                let mut cmd = cc_command(&cc);
                 cmd.args(&flags);
                 if !globals.is_empty() {
                     cmd.arg(format!("-fsanitize-ignorelist={}", ignore.display()));
@@ -2650,7 +2711,7 @@ fn build_win_symtab(
         _ => true,
     };
     if stale {
-        let st = Command::new(cc)
+        let st = cc_command(cc)
             .args(["-c", "-O2", "-o"])
             .arg(&o_path)
             .arg(&c_path)
@@ -3151,6 +3212,50 @@ mod tests {
         } else {
             assert_eq!(got, None);
         }
+    }
+
+    /// spec 035 FR7: on macOS, [`cc_command`] sets `SDKROOT` (from env or `xcrun --show-sdk-path`)
+    /// so upstream LLVM `clang` (used for PGO) finds macOS SDK headers; elsewhere it leaves it unset.
+    #[test]
+    fn macos_cc_command_resolves_sdkroot() {
+        let c = super::cc_command("clang");
+        let got = c
+            .get_envs()
+            .find(|(k, _)| *k == "SDKROOT")
+            .and_then(|(_, v)| v.map(|v| v.to_os_string()));
+        if cfg!(target_vendor = "apple") {
+            assert!(got.is_some(), "expected SDKROOT on macOS");
+        } else {
+            assert_eq!(got, None);
+        }
+    }
+
+    /// spec 035 DEC-7: `--prune-pgo-gen` removes only the instrumented PGO directories and raw
+    /// profiles, leaving the merged `target/pgo/slean.profdata` intact for `--pgo-use`.
+    #[test]
+    fn pgo_prune_removes_only_instrumented_artifacts() {
+        let tmp = std::env::temp_dir().join(format!("slean-pgo-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let pgo_dir = tmp.join("target/pgo");
+        let raw_dir = pgo_dir.join("raw");
+        for d in [
+            tmp.join("target/pgo-gen"),
+            tmp.join("target/slean-pgo-gen"),
+            tmp.join("target/slean-pgo-gen-toolchain"),
+            raw_dir.clone(),
+        ] {
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("junk"), "x").unwrap();
+        }
+        let profdata = pgo_dir.join("slean.profdata");
+        std::fs::write(&profdata, "merged").unwrap();
+        super::prune_pgo_gen_dirs(&tmp, slean_version::LeanMinor::V4_36, &raw_dir);
+        assert!(!tmp.join("target/pgo-gen").exists());
+        assert!(!tmp.join("target/slean-pgo-gen").exists());
+        assert!(!tmp.join("target/slean-pgo-gen-toolchain").exists());
+        assert!(!raw_dir.exists());
+        assert_eq!(std::fs::read_to_string(&profdata).unwrap(), "merged");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
     /// spec 035 FR4: a toolchain `xtask slean` assembles has a `lib` of its own. Files added to
     /// or removed from its `lib/lean` never reach the stock toolchain it mirrors. On Dec 13 a gate
@@ -3826,7 +3931,7 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
         }
     };
     if stale(&trap_o, &trap_c) {
-        let mut c = Command::new(cc);
+        let mut c = cc_command(cc);
         c.args(MACOS_MIN).args(["-c", "-O2"]);
         if !cfg!(windows) {
             c.arg("-fPIC");
