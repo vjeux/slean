@@ -1,15 +1,12 @@
 name: CI
 
+# By hand only (Actions, "Run workflow", any branch): vjeux, Dec 14 19:20 PT, "please stop this
+# altogether. Just use it to build mac prod builds". GitHub Actions builds macOS releases
+# (release-macos.yml); the lander's own gates check every push.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  # A run by hand, of any branch (Actions, "Run workflow").
   workflow_dispatch:
 
-# The lander pushes main every few minutes, and a run takes most of an hour: a newer push cancels
-# the run of an older one on the same ref, instead of a queue of runs on commits main has moved
-# past.
+# A newer run on the same ref cancels an older one.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
