@@ -103,6 +103,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         stat!(self.whnf_misses);
         self.guard()?;
+        // A constant applied to nothing whose normal form takes many steps: its value may be kept
+        // for later checks (spec 014 FR23).
+        let closed_start = (self.closed.enabled && n.tag == Tag::Const).then(|| self.step_count());
         if self.debug {
             self.debug_stack.push(v);
         }
@@ -156,6 +159,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         if self.debug {
             self.debug_stack.pop();
+        }
+        if let Some(start) = closed_start {
+            self.note_closed(v, r, start);
         }
         self.memo_mut(v).whnf = r;
         for &x in &chain {
@@ -237,8 +243,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,
             None => {
-                let sub = self.mk_sub(c, &d.cval().level_params, ls);
-                let f = self.eval(value, EnvId::EMPTY, sub)?;
+                // A value an earlier check kept for this constant (spec 014 FR23).
+                let kept = if self.closed.enabled {
+                    self.closed_value(c, ls)?
+                } else {
+                    None
+                };
+                let f = match kept {
+                    Some(f) => f,
+                    None => {
+                        let sub = self.mk_sub(c, &d.cval().level_params, ls);
+                        self.eval(value, EnvId::EMPTY, sub)?
+                    }
+                };
                 self.delta.insert((c, ls), f);
                 f
             }

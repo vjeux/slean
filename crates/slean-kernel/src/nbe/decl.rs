@@ -460,6 +460,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 break;
             }
         }
+        // The closed constants' values the check noted, for the checks after it (spec 014 FR23).
+        if r.is_ok() {
+            self.vk.keep_closed();
+        }
         self.vk.clear_own();
         self.tc.clear_own();
         r

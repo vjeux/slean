@@ -38,6 +38,7 @@ macro_rules! stat {
     };
 }
 
+mod closed;
 mod conv;
 mod decl;
 pub(crate) use decl::decl_terms;
@@ -580,6 +581,10 @@ pub(crate) struct Vk<
     pi_typed_ty: FxHashMap<u32, V>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
+    /// Closed constants' values kept across checks, and the constants this session noted
+    /// for them ([`closed`], spec 014 FR23).
+    closed: closed::ClosedValues,
+    closed_noted: Vec<closed::Noted>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
     /// Rules derived for hot definitions ([`derive`]).
     derived: derive::Derived,
@@ -708,6 +713,8 @@ pub struct Buffers {
     dirty: [Dirty; 5],
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
+    /// Closed constants' values kept from one check to the next (spec 014 FR23).
+    closed: closed::ClosedValues,
 }
 
 impl Default for Buffers {
@@ -745,6 +752,7 @@ impl Buffers {
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
+            closed: closed::ClosedValues::default(),
         }
     }
 
@@ -772,7 +780,22 @@ impl Buffers {
             dirty: Default::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
+            closed: closed::ClosedValues::default(),
         }
+    }
+
+    /// Turns on keeping closed constants' values from one check to the next (spec 014 FR23): a
+    /// check that spends many steps on the weak head normal form of a constant applied to
+    /// nothing keeps it, read back into a term, and later checks evaluate that term instead of
+    /// the definition while the loader vouches for the constant ([`crate::EnvLoader::serial`]).
+    /// For workers made per declaration, whose sessions end with each check.
+    pub fn keep_closed_values(&mut self) {
+        self.closed.enabled = true;
+    }
+
+    /// The closed constants whose values are kept, and the unfoldings they answered.
+    pub fn closed_values(&self) -> (usize, u64) {
+        (self.closed.len(), self.closed.hits)
     }
 
     /// Gives back what a check grew these buffers to past [`Buffers::small`]'s sizes (spec 014
@@ -876,6 +899,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
             pi_typed_ty: FxHashMap::default(),
+            closed: b.closed,
+            closed_noted: Vec::new(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
@@ -1006,6 +1031,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.const_ty.clear();
         self.pi_typed_ty.clear();
         self.delta.clear();
+        self.closed_noted.clear();
         self.rules.clear();
         self.derived.clear();
         if !keep_levels {
@@ -1127,6 +1153,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             session: self.session,
             support_cache: self.support_cache,
             trim_cache: self.trim_cache,
+            closed: self.closed,
         }
     }
 
