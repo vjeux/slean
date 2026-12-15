@@ -944,3 +944,129 @@ pub fn move_report(
         own_kept,
     ))
 }
+
+/// spec 016 FR58: what merging the crates `group` into one (named after the first) would do, before
+/// any code moves: the longest dependency chain (crates weighted by their Rust source bytes, as
+/// `--edges` weighs them) before and after, the crates the merge would put in a cycle (a crate
+/// that depends on one of them and that one of them depends on: it must merge too), the counted
+/// references made direct (between the merged crates, and from or to the others that the merged
+/// crate reaches), and the ports-compat.txt rules of the crates that merge.
+pub fn merge_report(root: &Path, group: &[String]) -> Result<String, String> {
+    let deps = dependency_graph(root);
+    for g in group {
+        if !deps.contains_key(g) {
+            return Err(format!("direct-calls --merge: no crate {g}"));
+        }
+    }
+    let weight: BTreeMap<String, u64> = deps
+        .keys()
+        .map(|k| {
+            let mut files = vec![];
+            crate::util::walk(&root.join("crates").join(k).join("src"), &mut files);
+            let bytes = files
+                .iter()
+                .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+                .filter_map(|f| f.metadata().ok())
+                .map(|m| m.len())
+                .sum();
+            (k.clone(), bytes)
+        })
+        .collect();
+    let into = group[0].clone();
+    let set: BTreeSet<String> = group.iter().cloned().collect();
+    let rename = |k: &String| {
+        if set.contains(k) {
+            into.clone()
+        } else {
+            k.clone()
+        }
+    };
+    let mut merged: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut mweight: BTreeMap<String, u64> = BTreeMap::new();
+    for (k, ds) in &deps {
+        let e = merged.entry(rename(k)).or_default();
+        for d in ds {
+            let d = rename(d);
+            if d != rename(k) {
+                e.insert(d);
+            }
+        }
+        *mweight.entry(rename(k)).or_default() += weight.get(k).copied().unwrap_or(0);
+    }
+    // A crate both reachable from the merged crate and reaching it would close a cycle.
+    let reach = closures(&merged);
+    let cycle: Vec<String> = merged
+        .keys()
+        .filter(|k| {
+            **k != into
+                && reach.get(*k).is_some_and(|s| s.contains(&into))
+                && reach.get(&into).is_some_and(|s| s.contains(*k))
+        })
+        .cloned()
+        .collect();
+    let base = finish_times(&deps, &weight);
+    let longest = |f: &BTreeMap<String, u64>| f.values().copied().max().unwrap_or(0).max(1);
+    let base_max = longest(&base);
+    let after = finish_times(&merged, &mweight);
+    let pct = |new: u64, old: u64| (new as f64 / old.max(1) as f64 - 1.0) * 100.0;
+    let mut inside = 0usize;
+    let mut outside: BTreeMap<String, usize> = BTreeMap::new();
+    let mut kept = 0usize;
+    for c in classify(root, None) {
+        let (a, b) = (rename(&c.krate), rename(&c.owner));
+        let was_direct_possible = matches!(
+            c.class,
+            Class::FnReachable
+                | Class::FnTransitive
+                | Class::StaticReachable
+                | Class::StaticTransitive
+        );
+        if a == into && b == into {
+            inside += 1;
+        } else if (a == into || b == into) && !was_direct_possible {
+            if reach.get(&a).is_some_and(|s| s.contains(&b)) {
+                *outside.entry(if a == into { b } else { a }).or_default() += 1;
+            } else {
+                kept += 1;
+            }
+        }
+    }
+    let compat: usize = group
+        .iter()
+        .filter_map(|g| {
+            std::fs::read_to_string(root.join("crates").join(g).join("ports-compat.txt")).ok()
+        })
+        .map(|t| {
+            t.lines()
+                .filter(|l| l.starts_with("<=") || l.starts_with(">=") || l.starts_with("=="))
+                .count()
+        })
+        .sum();
+    let list = |m: &BTreeMap<String, usize>| {
+        m.iter()
+            .map(|(k, n)| format!("{k} {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Ok(format!(
+        "direct-calls --merge {}: {} KB\n  longest chain {:+.1}% ({} -> {} KB); {into} finishes {}\n  cycle: {}\n  references made direct: {} between them, {} with other crates ({})\n  references still crossing: {kept}\n  ports-compat.txt rules to merge: {compat}\n",
+        group.join(" + "),
+        mweight[&into] / 1024,
+        pct(longest(&after), base_max),
+        base_max / 1024,
+        longest(&after) / 1024,
+        group
+            .iter()
+            .map(|g| format!("{:+.1}% for {g}", pct(after[&into], base[g])))
+            .collect::<Vec<_>>()
+            .join(", "),
+        if cycle.is_empty() {
+            "none".to_string()
+        } else {
+            format!("{} (must merge too)", cycle.join(", "))
+        },
+        inside,
+        outside.values().sum::<usize>(),
+        list(&outside),
+    ))
+}
