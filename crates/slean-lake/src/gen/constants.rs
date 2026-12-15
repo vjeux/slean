@@ -245,6 +245,24 @@ lean_obj::global! {
     pub static G_L_LAKE_RESERVOIR_LAKEHEADERS: lean_obj::Obj = "l_Lake_Reservoir_lakeHeaders";
 }
 
+/// `Lake.BuiltinLint.run._boxed_const_1`
+pub fn c_l_lake_builtinlint_run_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.BuiltinLint.run._boxed_const_2`
+pub fn c_l_lake_builtinlint_run_boxed_const_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
 /// `Lake.Check.runComparator._boxed_const_1`
 pub fn c_l_lake_check_runcomparator_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -2297,11 +2315,6 @@ pub fn c_l_lake_module_transimportsfacetconfig() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `Lake.noConfigFileCode`
-pub fn c_l_lake_noconfigfilecode() -> u32 {
-    2u32
-}
-
 /// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5`
 pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5()
 -> lean_obj::Obj {
@@ -2978,24 +2991,6 @@ fn c_l_private_lake_build_package_0_lake_package_recfetchdeps_redarg_closed_3() 
 pub fn c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 2u32;
-        lean_obj::Obj::boxed(x_1 as usize)
-    });
-    V.get().clone()
-}
-
-/// `_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1`
-pub fn c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 1u32;
-        lean_obj::Obj::boxed(x_1 as usize)
-    });
-    V.get().clone()
-}
-
-/// `_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1`
-pub fn c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = 0u32;
         lean_obj::Obj::boxed(x_1 as usize)
     });
     V.get().clone()

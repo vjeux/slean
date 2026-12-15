@@ -40,9 +40,10 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       described library's default facets must come from Lake's description; `lake exe` must
       build and run the executable natively as Lake does; a library's static facet must build
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
-      code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does, and
+      code; and slean-lake-runner's entry must offer such a workspace (every offer, on the default Lean), and
       answer slean's probes, and load once, printing as Lake's own build does, for `build` and
-      `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases.
+      `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases; and a
+      build Lake runs after slean described the workspace must refresh its region archive.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -1284,8 +1285,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             e1.code, e1.out, e1.err, e2.code, e2.out, e2.err
         ),
     );
-    // 27. slean-lake-runner's entry (`SLEAN_DEBUG=lake-runner-entry`, spec 031 FR25): the same
-    // workspace, loaded by Lake's own exported loader, offered as slean-lake's CLI offers it: the
+    // 27. slean-lake-runner's entry (spec 031 FR25: every offer, on the default Lean): the same
+    // workspace, loaded by Lake's own exported loader and offered: the
     // plain library builds natively; the precompiled one goes to Lake's own CLI, which builds it
     // (or fails) as in step 26.
     let er = scratch.join("externlib-entry");
@@ -1295,11 +1296,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let er_log = scratch.join("externlib-entry.log");
     let er_log_arg = format!("lake-native={}", er_log.to_string_lossy());
-    let entry_env = [
-        native_env[0],
-        ("SLEAN_LOG", er_log_arg.as_str()),
-        ("SLEAN_DEBUG", "lake-runner-entry"),
-    ];
+    let entry_env = [native_env[0], ("SLEAN_LOG", er_log_arg.as_str())];
     let r1 = run_in(&er, &lake, &["build"], &entry_env)?;
     let entry_plain = std::fs::read_to_string(&er_log).unwrap_or_default();
     let _ = std::fs::remove_file(&er_log);
@@ -1307,7 +1304,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let entry_pre = std::fs::read_to_string(&er_log).unwrap_or_default();
     step(
         27,
-        "the runner's entry offers a lakefile.lean workspace as slean-lake's CLI does",
+        "the runner's entry offers a lakefile.lean workspace",
         r1.code == 0
             && entry_plain.lines().any(|l| l.starts_with("native:"))
             && entry_pre
@@ -1361,24 +1358,30 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 29. The entry answers slean's probes (spec 031 FR20, FR25): a library that needs a custom
     // target, built once, then a no-op through the entry is native (the probe found its target
-    // fresh), with the output of the same no-op through slean-lake's CLI.
+    // fresh), with the output of the same no-op through Lake's own build (`SLEAN_OFF=lake-native`).
     let pr_entry = scratch.join("probe-entry");
     let pr_cli = scratch.join("probe-cli");
     crate::lake_custom_check::generate_custom(&pr_entry)?;
     crate::lake_custom_check::generate_custom(&pr_cli)?;
     let pr_log = scratch.join("probe-entry.log");
     let pr_log_arg = format!("lake-native={}", pr_log.to_string_lossy());
-    let with_entry = [
-        native_env[0],
-        ("SLEAN_LOG", pr_log_arg.as_str()),
-        ("SLEAN_DEBUG", "lake-runner-entry"),
-    ];
+    let with_entry = [native_env[0], ("SLEAN_LOG", pr_log_arg.as_str())];
     let p1 = run_in(&pr_entry, &lake, &["build"], &with_entry)?;
     let _ = std::fs::remove_file(&pr_log);
     let p2 = run_in(&pr_entry, &lake, &["build"], &with_entry)?;
     let entry_noop = std::fs::read_to_string(&pr_log).unwrap_or_default();
-    run_in(&pr_cli, &lake, &["build"], &[native_env[0]])?;
-    let c2 = run_in(&pr_cli, &lake, &["build"], &[native_env[0]])?;
+    run_in(
+        &pr_cli,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
+    let c2 = run_in(
+        &pr_cli,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
     let same = |o: &Outcome, dir: &Path| {
         let d = dir.to_string_lossy();
         (
@@ -1394,13 +1397,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             && entry_noop.lines().any(|l| l.starts_with("native:"))
             && same(&p2, &pr_entry) == same(&c2, &pr_cli),
         format!(
-            "first build (exit {}): {}{}\nno-op through the entry (exit {}): {entry_noop}{}{}\nno-op through slean-lake's CLI (exit {}): {}{}",
+            "first build (exit {}): {}{}\nno-op through the entry (exit {}): {entry_noop}{}{}\nno-op through Lake's own build (exit {}): {}{}",
             p1.code, p1.out, p1.err, p2.code, p2.out, p2.err, c2.code, c2.out, c2.err
         ),
     );
     // 30. The entry loads once, printing as Lake's own `build` does (spec 031 FR25): a fresh
     // workspace with a path dependency and no manifest (whose load writes one and says so), and a
-    // lakefile that logs a warning, through the entry and through slean-lake's CLI, the same
+    // lakefile that logs a warning, through the entry and through Lake's own build (its CLI, no
+    // offer: `SLEAN_OFF=lake-native`), the same
     // exit code, standard output and error in each case: a first build, a first build with `-q`,
     // and a build with `--wfail`.
     let once = |name: &str| -> Result<PathBuf, String> {
@@ -1434,16 +1438,16 @@ pub fn run(args: &Args) -> Result<(), String> {
             once(&format!("once-entry-{tag}"))?,
             once(&format!("once-cli-{tag}"))?,
         );
-        let e = run_in(
-            &we,
+        let e = run_in(&we, &lake, args, &[native_env[0]])?;
+        let c = run_in(
+            &wc,
             &lake,
             args,
-            &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
         )?;
-        let c = run_in(&wc, &lake, args, &[native_env[0]])?;
         if without_durations(&e, &we) != without_durations(&c, &wc) {
             once_wrong.push(format!(
-                "{label}: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
+                "{label}: through the entry exit {}:\n{}{}\nthrough Lake's own build exit {}:\n{}{}",
                 e.code, e.out, e.err, c.code, c.out, c.err
             ));
         }
@@ -1534,21 +1538,22 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 32. `lake setup-file` through the entry (spec 031 FR14, FR25): the same fresh workspace,
     // its root module's setup asked twice (the first load writes the manifest, the second is
-    // slean's), through the entry and through slean-lake's CLI: the same exit code, setup JSON
+    // slean's), through the entry and through Lake's own CLI (`SLEAN_OFF=lake-native`): the same
+    // exit code, setup JSON
     // and messages each time.
     let (se, sc) = (once("setup-entry")?, once("setup-cli")?);
     let mut setup_wrong = Vec::new();
     for round in ["first", "second"] {
-        let e = run_in(
-            &se,
+        let e = run_in(&se, &lake, &["setup-file", "Once.lean"], &[native_env[0]])?;
+        let c = run_in(
+            &sc,
             &lake,
             &["setup-file", "Once.lean"],
-            &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
         )?;
-        let c = run_in(&sc, &lake, &["setup-file", "Once.lean"], &[native_env[0]])?;
         if e.code != 0 || without_durations(&e, &se) != without_durations(&c, &sc) {
             setup_wrong.push(format!(
-                "{round} setup-file: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
+                "{round} setup-file: through the entry exit {}:\n{}{}\nthrough Lake's own CLI exit {}:\n{}{}",
                 e.code, e.out, e.err, c.code, c.out, c.err
             ));
         }
@@ -1560,32 +1565,29 @@ pub fn run(args: &Args) -> Result<(), String> {
         scratch.join("setup-custom-cli"),
     );
     for (dir, env) in [
-        (
-            &ce,
-            &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")][..],
-        ),
-        (&cc, &[native_env[0]][..]),
+        (&ce, &[native_env[0]][..]),
+        (&cc, &[native_env[0], ("SLEAN_OFF", "lake-native")][..]),
     ] {
         crate::lake_custom_check::generate_custom(dir)?;
         run_in(dir, &lake, &["build"], env)?;
         std::fs::write(dir.join("data.txt"), "two\n").map_err(|e| e.to_string())?;
     }
-    let e = run_in(
-        &ce,
+    let e = run_in(&ce, &lake, &["setup-file", "Custom.lean"], &[native_env[0]])?;
+    let c = run_in(
+        &cc,
         &lake,
         &["setup-file", "Custom.lean"],
-        &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
     )?;
-    let c = run_in(&cc, &lake, &["setup-file", "Custom.lean"], &[native_env[0]])?;
     if e.code != 0 || without_durations(&e, &ce) != without_durations(&c, &cc) {
         setup_wrong.push(format!(
-            "setup-file of a stale custom target's module: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
+            "setup-file of a stale custom target's module: through the entry exit {}:\n{}{}\nthrough Lake's own CLI exit {}:\n{}{}",
             e.code, e.out, e.err, c.code, c.out, c.err
         ));
     }
     step(
         32,
-        "setup-file through the entry gives what slean-lake's CLI gives",
+        "setup-file through the entry gives what Lake's own CLI gives",
         setup_wrong.is_empty(),
         setup_wrong.join("\n\n"),
     );
@@ -1942,6 +1944,48 @@ pub fn run(args: &Args) -> Result<(), String> {
             dep_edit.code,
             dep_edit.out,
             dep_edit.err
+        ),
+    );
+    // 36. A build Lake runs after slean described the workspace refreshes its library
+    // directory's region archive (spec 038 FR7), as a native build does: a lakefile.lean
+    // workspace built natively, then given a module artifact archive (`.ltar`, which slean build
+    // leaves to Lake), whose no-op Lake runs; the archive, removed before, must be current again.
+    let fr7 = scratch.join("fr7-delegated");
+    self::write(
+        &fr7.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage fr7\n\n@[default_target]\nlean_lib Fr7\n",
+    )?;
+    self::write(&fr7.join("Fr7.lean"), "def fr7 : Nat := 7\n")?;
+    let fr7_log = scratch.join("fr7-delegated.log");
+    let fr7_log_arg = format!("lake-native={}", fr7_log.to_string_lossy());
+    let fr7_env = [
+        native_env[0],
+        ("SLEAN_LOG", fr7_log_arg.as_str()),
+        ("SLEAN_TUNE", "region-archives=build"),
+    ];
+    let f1 = run_in(&fr7, &lake, &["build"], &fr7_env)?;
+    let lib = fr7.join(".lake/build/lib/lean");
+    let _ = std::fs::remove_file(lib.join(".slean-regions"));
+    let _ = std::fs::remove_file(&fr7_log);
+    self::write(&fr7.join(".lake/build/ir/Fr7.ltar"), "")?;
+    let f2 = run_in(&fr7, &lake, &["build"], &fr7_env)?;
+    let fr7_how = std::fs::read_to_string(&fr7_log).unwrap_or_default();
+    step(
+        36,
+        "a build Lake runs after slean described it refreshes the region archive (spec 038 FR7)",
+        f1.code == 0
+            && f2.code == 0
+            && fr7_how.lines().any(|l| l.starts_with("delegated"))
+            && slean_olean::archive::is_current(&lib),
+        format!(
+            "first build (exit {}): {}{}\nwith an artifact archive (exit {}): {fr7_how}{}{}\narchive current: {}",
+            f1.code,
+            f1.out,
+            f1.err,
+            f2.code,
+            f2.out,
+            f2.err,
+            slean_olean::archive::is_current(&lib)
         ),
     );
     if failures.is_empty() {

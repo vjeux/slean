@@ -880,7 +880,12 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
         None => super::offer::offer(args),
     };
     let mut pending = match offered? {
-        super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
+        super::offer::Offer::Ran(code) => {
+            if code == 0 && !inv.opts.no_build {
+                refresh_region_archives_in(&package_lib_dirs(&dir, None));
+            }
+            return ran_through_lake("not described", args, code);
+        }
         super::offer::Offer::Described(p) => p,
     };
     let planned = described_workspace(&pending.description)
@@ -901,13 +906,52 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
         });
     let plan = match planned {
         Ok(plan) => plan,
-        Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
+        Err(why) => {
+            let dirs = package_lib_dirs(&dir, Some(&pending.description));
+            let code = pending.lake_runs();
+            if code == 0 && !inv.opts.no_build {
+                refresh_region_archives_in(&dirs);
+            }
+            return ran_through_lake(&why, args, code);
+        }
     };
     if let Err(code) = pending.native() {
         return ran_through_lake("lake exited", args, code);
     }
     log_native(args);
     Ok(run_build(&plan, inv))
+}
+
+/// The library directories of a workspace's packages, for spec 038 FR7's refresh after a build
+/// Lake ran: from Lake's description when there is one, else slean's own load (a `lakefile.toml`
+/// workspace); none when neither reads the workspace (the refresh is best effort).
+fn package_lib_dirs(
+    dir: &std::path::Path,
+    description: Option<&super::offer::Description>,
+) -> Vec<PathBuf> {
+    let ws = match description {
+        Some(d) => described_workspace(d).map(|(ws, _)| ws),
+        None => lake_toolchain(dir)
+            .and_then(|tc| Workspace::load(dir, &tc.lake).map_err(|e| format!("workspace: {e}"))),
+    };
+    let mut dirs: Vec<PathBuf> = ws
+        .map(|ws| ws.packages.iter().map(|p| p.lean_lib_dir()).collect())
+        .unwrap_or_default();
+    dirs.sort();
+    dirs.dedup();
+    dirs
+}
+
+/// spec 038 FR7: after a `lake build` that Lake ran, each workspace package's library directory
+/// gets its region archive brought up to date when that is cheap, as after a native build
+/// ([`crate::cli::refresh_region_archives`]). Lake never reads the archive, so no trace changes; a
+/// failure is reported and the build's exit code stays Lake's.
+fn refresh_region_archives_in(dirs: &[PathBuf]) {
+    for d in dirs.iter().filter(|d| d.is_dir()) {
+        if let Err(e) = slean_olean::archive::refresh(d, slean_olean::archive::Policy::WhenCheap) {
+            eprintln!("warning: region archive of {}: {e}", d.display());
+        }
+    }
 }
 
 /// `lake setup-file` of a workspace that needs Lake's loader: as [`build_through_lake`], with

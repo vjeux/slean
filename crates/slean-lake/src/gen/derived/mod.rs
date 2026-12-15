@@ -9,10 +9,10 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_data::derive_rt::{Rt, except};
 mod lake_build_module;
 pub use lake_build_module::*;
+mod lake_cli_builtinlint;
+pub use lake_cli_builtinlint::*;
 mod lake_cli_check;
 pub use lake_cli_check::*;
-mod lake_cli_main;
-pub use lake_cli_main::*;
 mod lake_config_dynlib;
 pub use lake_config_dynlib::*;
 lean_types::lean_items! {
@@ -704,98 +704,6 @@ static K_L___PRIVATE_LAKE_CLI_CHECK_0__LAKE_CHECK_RUNEXTERNALKERNEL___LAM__0___C
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("permitted_axioms"));
     x_1
 });
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG___CLOSED__0.get().clone();
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_0());
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("name"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("version"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_10`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("doIndex"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_11`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("schemaVersion"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_12`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-    x_2
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_2`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("versionTags"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_3`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("description"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_4`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("keywords"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_5`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("homepage"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_6`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("platformIndependent"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_7`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("license"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_8`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("licenseFiles"));
-    x_1
-});
-/// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson._closed_9`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG_TOJSON___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("readmeFile"));
-    x_1
-});
 lean_obj::import! {
     fn call_l_array_repr_at_00lake_check_instreprconfig_repr_spec_0(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lake_Check_instReprConfig_repr_spec__0";
@@ -805,13 +713,6 @@ lean_obj::import! {
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Check_instReprConfig_repr___redArg";
     fn call_l_lake_instreprdynlib_repr_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instReprDynlib_repr___redArg";
-    fn call_l_lake_mkrelpathstring(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_mkRelPathString";
-    fn call_l_lake_stdver_tostring(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_StdVer_toString";
-    fn call_l_lean_array_tojson_at_00_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_spec_1(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00__private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson_spec__1";
-    fn call_l_lean_json_mkobj(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_mkObj";
-    fn call_l_list_foldl_at_00array_appendlist_spec_0_redarg(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Array_appendList_spec__0___redArg";
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00_private_lake_build_module_0_lake_instreprmoduledeps_repr_spec_0_spec_0_spec_2_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00__private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr_spec__0_spec__0_spec__2_spec__3";
@@ -839,15 +740,6 @@ lean_obj::import! {
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_reverseAux___redArg";
     fn call_l_option_repr_at_00lake_check_instreprconfig_repr_spec_3(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_spec_1_spec_1(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00__private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson_spec__1_spec__1";
-    fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_spec_3_spec_4(
-        a0: usize, a1: usize,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00__private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson_spec__3_spec__4";
-    fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_spec_5(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson_spec__5";
     fn call_l_prod_repr_at_00list_repr_at_00option_repr_at_00lake_check_instreprconfig_repr_spec_3_spec_5_spec_8_redarg(
         a0: lean_obj::Obj) -> lean_obj::Obj = "l_Prod_repr___at___00List_repr___at___00Option_repr___at___00Lake_Check_instReprConfig_repr_spec__3_spec__5_spec__8___redArg";
     fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
@@ -859,6 +751,5 @@ lean_obj::import! {
         a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___at___00Array_repr___at___00Lake_Check_instReprConfig_repr_spec__0_spec__0";
     fn call_l_string_quote(a0: lean_obj::Obj) -> lean_obj::Obj = "l_String_quote";
     pap fn pap_l_lake_check_instreprconfig_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_Check_instReprConfig_repr___boxed" / 2;
-    pap fn pap_l_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_0() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson" / 1;
 }
 }
