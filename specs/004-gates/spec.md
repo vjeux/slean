@@ -76,7 +76,7 @@ Ten agents land on one branch. These gates keep `main` building and compatible, 
 | FR28 | `no_crate_depends_on_a_static_or_dynamic_library_crate`; `xtask rt-tests` (builds and links slean-rt-static) | unit, integration |
 | FR29 | `ide_smoke_failures_are_bisected_like_tests`; `xtask ide-smoke` (18 steps, about 2 s with slean and with stock Lean v4.36.0); `ide_smoke_reads_lsp_answers`; `workers_are_found_from_ps_where_there_is_no_proc` | integration, unit |
 | FR30 | `module_names_mangle_as_lean_does`, `stock_ldflags_leave_out_what_slean_does_not_link` (xtask stock_lean); `xtask slean` with no Lean build, then `oracle lean-tests` (the bv_decide tests run the release's CaDiCaL in process) | unit, integration |
-| FR31 | `the_bootstrap_package_mirrors_lean_s` (xtask library_src); review: `xtask slean --library-from-source` builds the library and the toolchain passes `oracle lean-tests --landing-gate` with no release module file in its lib/lean | unit, review |
+| FR31 | `the_bootstrap_package_mirrors_lean_s`, `the_library_build_passes_on_slean_log_and_nothing_else` (xtask library_src); review: `xtask slean --library-from-source` builds the library and the toolchain passes `oracle lean-tests --landing-gate` with no release module file in its lib/lean | unit, review |
 
 ## Decision log
 

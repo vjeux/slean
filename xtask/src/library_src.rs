@@ -103,6 +103,22 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
     ))
 }
 
+/// The environment of the library build's `lake`: `PATH` (the toolchain's `bin` first) and `HOME`,
+/// nothing else of the caller's, but `SLEAN_LOG` when it is set: a log changes no output, and
+/// `SLEAN_LOG=cold-tail-trace=<file>` must reach every `lean` the build runs for the bootstrap
+/// closure (`xtask slean --cold-tail --cold-tail-trace`, then `xtask link-check --hits`; spec 002
+/// FR30).
+fn build_env(
+    path: std::ffi::OsString,
+    home: Option<std::ffi::OsString>,
+    log: Option<std::ffi::OsString>,
+) -> Vec<(&'static str, std::ffi::OsString)> {
+    let mut env = vec![("PATH", path)];
+    env.extend(home.map(|h| ("HOME", h)));
+    env.extend(log.map(|l| ("SLEAN_LOG", l)));
+    env
+}
+
 /// Builds Lean's library from `src` (a release's `src` directory) with `toolchain`'s `lake` in
 /// `out`, then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
 /// the release's files of that module there (links into the mirrored release: removing one never
@@ -130,12 +146,13 @@ pub(crate) fn build_and_install(
     )
     .map_err(|e| e.to_string())?;
     let mut cmd = Command::new(bin.join("lake"));
-    cmd.arg("build")
-        .current_dir(out)
-        .env_clear()
-        .env("PATH", path);
-    if let Some(home) = std::env::var_os("HOME") {
-        cmd.env("HOME", home);
+    cmd.arg("build").current_dir(out).env_clear();
+    for (k, v) in build_env(
+        path,
+        std::env::var_os("HOME"),
+        std::env::var_os("SLEAN_LOG"),
+    ) {
+        cmd.env(k, v);
     }
     let log = out.join("build.log");
     let file = std::fs::File::create(&log).map_err(|e| io(&log, e))?;
@@ -212,6 +229,31 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR31, spec 002 FR30: the library build's `lake` sees `PATH`, `HOME` and, when set,
+    /// `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the caller's.
+    #[test]
+    fn the_library_build_passes_on_slean_log_and_nothing_else() {
+        let names = |e: Vec<(&'static str, std::ffi::OsString)>| -> Vec<&'static str> {
+            e.into_iter().map(|(k, _)| k).collect()
+        };
+        assert_eq!(
+            names(super::build_env("/t/bin".into(), None, None)),
+            ["PATH"]
+        );
+        let env = super::build_env(
+            "/t/bin".into(),
+            Some("/h".into()),
+            Some("cold-tail-trace=/tmp/trace".into()),
+        );
+        assert_eq!(
+            env.iter()
+                .find(|(k, _)| *k == "SLEAN_LOG")
+                .map(|(_, v)| v.clone()),
+            Some("cold-tail-trace=/tmp/trace".into())
+        );
+        assert_eq!(names(env), ["PATH", "HOME", "SLEAN_LOG"]);
+    }
+
     /// spec 004 FR31: the bootstrap package names Lean's nine libraries, Lean's options and Lean
     /// arguments, and the source and build directories it is given.
     #[test]
