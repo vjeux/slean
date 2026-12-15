@@ -97,7 +97,7 @@ static CORE_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| shared(CoreState::empty().in
 
 /// `builtin_initialize reducibilityCoreExt : PersistentEnvExtension … ←
 /// registerPersistentEnvExtension { name := `reducibilityCore, logWrites := true, asyncMode :=
-/// .async .mainEnv, replay? := some …, … }`: its `initFn`.
+/// .async .mainEnv, replay? := some …, … }`: its `initFn` (up to v4.35 `.async .asyncEnv`).
 pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
@@ -112,9 +112,12 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
         shared(rce_add_entry_pap()).into_obj(),
         shared(rce_export_entries_ex_pap()).into_obj(),
         shared(rce_stats_pap()).into_obj(),
-        shared(AsyncMode::r#async(
-            lean_types::lean::environment::AsyncBranch::MainEnv,
-        )),
+        // v4.36 keeps the state on the main environment; up to v4.35 on the asynchronous one.
+        shared(AsyncMode::r#async(slean_version::if_else_ge_4_36!({
+            lean_types::lean::environment::AsyncBranch::MainEnv
+        } else {
+            lean_types::lean::environment::AsyncBranch::AsyncEnv
+        }))),
         lean_types::Option::some(shared(rce_replay_pap()).into_obj()),
         false,
         true,

@@ -319,27 +319,42 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
     }
     if crate::environment::module_idx_for(&environment, &decl).is_some() {
         // `assert!`: the panic's value (`env`) is the result.
-        return panic_env(
-            environment,
-            "Lean.TagDeclarationExtension.tag",
-            120,
-            4,
-            "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
-        );
+        // (`assert!`'s message is its source text up to the next term: v4.36 adds a comment.)
+        return slean_version::if_else_ge_4_36!({
+            panic_env(
+                environment,
+                "Lean.TagDeclarationExtension.tag",
+                120,
+                4,
+                "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
+            )
+        } else {
+            panic_env(
+                environment,
+                "Lean.TagDeclarationExtension.tag",
+                115,
+                4,
+                "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    ",
+            )
+        });
     }
     let pext = Simple::from_obj(ext);
     read_key(&pext, &decl);
-    let s = get_state_unrecorded(
-        tag_default,
-        &pext,
-        &environment,
-        &AsyncMode::local(),
-        &Name::anonymous(),
-    );
-    let present = TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl);
-    drop(s);
-    if present {
-        return environment;
+    // v4.36: a declaration tagged already on this branch is not tagged again; up to v4.35 its entry
+    // is added again (and exported twice).
+    slean_version::if_ge_4_36! {
+        let s = get_state_unrecorded(
+            tag_default,
+            &pext,
+            &environment,
+            &AsyncMode::local(),
+            &Name::anonymous(),
+        );
+        let present = TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl);
+        drop(s);
+        if present {
+            return environment;
+        }
     }
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env declName`
     write_key(&pext, &decl, decl.obj());
@@ -420,7 +435,8 @@ pub fn map_insert(
             &msg,
         );
     }
-    if !allow_overwrite {
+    // Write-once since v4.36: up to v4.35 every insert adds its entry, over any before.
+    if !allow_overwrite && slean_version::LEAN_MINOR >= 36 {
         read_key(&pext, &decl);
         let s = get_state_unrecorded(
             || TreeMap::<Name, Obj>::empty().into_obj(),

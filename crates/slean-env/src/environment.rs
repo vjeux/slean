@@ -1410,6 +1410,10 @@ fn find_found_rest<'a>(
     if let Some(c) = find_async_const_rest(env, n, skip_realize) {
         return Some(c);
     }
+    // v4.35 also reads the local kernel map (filled only by `ofKernelEnv`); v4.34 does not.
+    if slean_version::LEAN_MINOR <= 34 {
+        return None;
+    }
     find_kernel_map2(env, n)
 }
 fn find_kernel_map2<'a>(env: &'a LeanEnvironment, n: &Name) -> Option<Found<'a>> {
@@ -1434,6 +1438,7 @@ pub fn find_async_core_q(
     n: Name,
     skip_realize: bool,
 ) -> LOption<AsyncConstantInfo> {
+    // Up to v4.34 (`LEAN_MINOR <= 34`) no local kernel map read: see `find_found_rest`.
     let found = find_async_core(&env, &n, skip_realize);
     record_local(&env, &n, async_read_part(found.as_ref()));
     LOption::from_option(found)
@@ -3088,6 +3093,7 @@ lean_obj::import! {
 pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
     let dm = NameMapOf::<Obj>::from_obj(m);
     let n = Name::from_obj(decl_name);
+    slean_version::if_else_ge_4_36!({ {
     match dm.get(quick_cmp, &n) {
         None => dm
             .insert(quick_cmp, n, Obj::boxed(height as usize))
@@ -3105,6 +3111,10 @@ pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
             )
         }
     }
+    } } else { {
+        // Up to v4.35 the height is inserted, over any recorded before (v4.36 writes it once).
+        dm.insert(quick_cmp, n, Obj::boxed(height as usize)).into_obj()
+    } })
 }
 
 /// `setDefHeightOverride env declName height`: the definition's height override, written once.
@@ -3412,8 +3422,12 @@ pub fn add_const_async(
         None => None,
         Some(ek) => {
             let ek_u8 = lean_obj::Value::as_obj(ek).unbox().unwrap_or(0) as u8;
-            // a theorem exported as an axiom is fully determined by its signature
-            let info = if kind_u8 == ConstantKind::Thm as u8 && ek_u8 == ConstantKind::Axiom as u8 {
+            // a theorem exported as an axiom is fully determined by its signature (v4.36; up to v4.35
+            // its exported info waits for the whole constant, as every other kind's)
+            let info = if slean_version::LEAN_MINOR >= 36
+                && kind_u8 == ConstantKind::Thm as u8
+                && ek_u8 == ConstantKind::Axiom as u8
+            {
                 task_map_sync(
                     aca_lam_8_pap(n(), Obj::boxed(ek_u8 as usize), Obj::boxed(0)).into_obj(),
                     sig_res.clone(),
@@ -4120,9 +4134,11 @@ pub fn realize_value(
         match local_realization_ctxs(&env).get(quick_cmp, &for_const) {
             Some(c) => c.clone(),
             None => {
+                // v4.35 quotes the constant with ''.
+                let q = slean_version::if_else_ge_4_36!({ "`" } else { "'" });
                 return Err(ext_io_user_error(&format!(
                     "trying to realize `{}` value but `enableRealizationsForConst` must be called \
-                     for `{}` first",
+                     for {q}{}{q} first",
                     lean_calls::init::data::to_string::name::to_string(type_name, true).as_str(),
                     lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
                 )));
@@ -4544,12 +4560,15 @@ pub fn realize_const(
         VisibilityMapApi,
     };
     use lean_types::{Prod, ProdApi};
-    if !are_realizations_enabled_for_const(&env, &for_const) {
-        return Err(ext_io_user_error(&format!(
-            "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
-            lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
-            lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
-        )));
+    // v4.36: checked here too, the error naming the constant; v4.35 leaves it to `realizeValue`.
+    slean_version::if_ge_4_36! {
+        if !are_realizations_enabled_for_const(&env, &for_const) {
+            return Err(ext_io_user_error(&format!(
+                "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
+                lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
+                lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+            )));
+        }
     }
     let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
     let f = rc_lam_3_pap(

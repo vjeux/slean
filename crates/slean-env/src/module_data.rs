@@ -107,6 +107,20 @@ fn fold_stage2<A>(
     lean_containers::phash_map::raw::foldl(m2, init, f)
 }
 
+slean_version::if_lt_4_36! {
+/// `looksLikeOldCodegenName` (v4.35 Lean/Environment.lean): a name whose last component an old code
+/// generator's auxiliary constant starts with.
+fn looks_like_old_codegen_name(n: &Name) -> bool {
+    match n.view() {
+        lean_types::init::prelude::NameView::Str { str, .. } => {
+            let s = str.as_str();
+            s.starts_with("_cstage") || s.starts_with("_spec_") || s.starts_with("_elambda")
+        }
+        _ => false,
+    }
+}
+}
+
 /// `mkModuleData env level extEntries?`.
 pub fn mk_module_data(
     env: LeanEnvironment,
@@ -142,9 +156,21 @@ pub fn mk_module_data(
         let mut cs: Vec<ConstantInfo> = names
             .into_iter()
             .filter_map(|n| {
-                crate::environment::find_q(env.clone(), n, false)
+                let found = crate::environment::find_q(env.clone(), n.clone(), false)
                     .get()
-                    .cloned()
+                    .cloned();
+                // Up to v4.35 an old code generator's auxiliary constant (`_cstage`, `_spec_`,
+                // `_elambda`) the exporting view hides is taken from the kernel environment.
+                slean_version::if_else_ge_4_36!({ {
+                    let _ = n;
+                    found
+                } } else { {
+                    found.or_else(|| {
+                        looks_like_old_codegen_name(&n)
+                            .then(|| crate::environment::kernel_find_q(kenv.clone(), n).get().cloned())
+                            .flatten()
+                    })
+                } })
             })
             .collect();
         // Distinct names: any sort by `Name.quickCmp` gives `qsort`'s order.

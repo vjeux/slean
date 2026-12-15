@@ -657,20 +657,24 @@ fn add_decl_core_body(
             LOption::none()
         };
     } else if exported.get().is_some() {
-        // the original kind, unless `recordOriginalConstKind` kept it already
+        // the original kind, unless `recordOriginalConstKind` kept it already (v4.36; up to v4.35
+        // it is inserted again)
         let ext =
             slean_core::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
         let mext =
             lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj());
-        let found = crate::env_extension::map_find(
-            lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-            mext,
-            ad_get_env(m),
-            name.clone(),
-            &lean_types::lean::environment::AsyncMode::local(),
-            lean_types::lean::environment::OLeanLevel::Exported,
-        );
-        if found.get().is_none() {
+        let found = slean_version::LEAN_MINOR >= 36
+            && crate::env_extension::map_find(
+                lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+                mext,
+                ad_get_env(m),
+                name.clone(),
+                &lean_types::lean::environment::AsyncMode::local(),
+                lean_types::lean::environment::OLeanLevel::Exported,
+            )
+            .get()
+            .is_some();
+        if !found {
             let mext = mext.clone();
             let (n, k) = (name.clone(), kind);
             crate::core_m_ops::core_modify_env(m, |env| {

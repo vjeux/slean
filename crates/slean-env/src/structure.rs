@@ -480,6 +480,8 @@ pub fn register_structure(
     let name = e.struct_name().clone();
     let ext = ext();
     let mode = ext.to_env_extension().async_mode().clone();
+    // v4.36 registers a structure once (up to v4.35 its entry is added again).
+    slean_version::if_ge_4_36! {
     let s = crate::environment::persistent_state_ref(
         || STATE_DEFAULT.get().clone(),
         ext,
@@ -502,6 +504,7 @@ pub fn register_structure(
             4,
             &msg,
         );
+    }
     }
     let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
     let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();
