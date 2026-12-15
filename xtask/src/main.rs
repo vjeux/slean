@@ -3,6 +3,7 @@
 mod abi_gen;
 mod batch_check;
 mod bench_summary;
+mod bootstrap;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
@@ -147,6 +148,7 @@ fn usage() -> String {
         push_stats::USAGE,
         merge_lines::USAGE,
         link_check::USAGE,
+        bootstrap::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
         fast_gate::USAGE,
@@ -262,6 +264,7 @@ fn main() {
         Some("direct-calls") => direct_calls::run(args),
         Some("env-check") => env_check::run(args),
         Some("cold-tail") => cold_tail::run(args),
+        Some("bootstrap") => bootstrap::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("gen-check") => gen_check::run(args),
