@@ -10,8 +10,10 @@ use num_bigint::BigUint;
 /// Implemented by [`crate::Store`], [`crate::Builder`], [`crate::Frozen`] and
 /// [`crate::Local`]. Every id passed in must come from the same store.
 pub trait Terms {
-    /// The expression node `e`.
+    /// The expression node `e`: the fields checking reads.
     fn expr(&self, e: ExprId) -> &ExprNode;
+    /// The cold half of the expression node `e`: its hash and binder name (spec 014 DEC-14).
+    fn expr_cold(&self, e: ExprId) -> &ExprCold;
     /// The level node `l`.
     fn level(&self, l: LevelId) -> &LevelNode;
     /// The name node `n`.
@@ -41,7 +43,19 @@ pub trait Terms {
     /// Decodes the expression `e`.
     #[inline]
     fn expr_view(&self, e: ExprId) -> ExprView {
-        self.expr(e).view()
+        self.expr(e).view(self.expr_cold(e))
+    }
+
+    /// The structural hash of the expression `e` ([`ExprCold::hash`]).
+    #[inline]
+    fn expr_hash(&self, e: ExprId) -> u64 {
+        self.expr_cold(e).hash()
+    }
+
+    /// The name of the binder, `let` or projection `e` (its structure's name).
+    #[inline]
+    fn binder_name(&self, e: ExprId) -> NameId {
+        NameId(self.expr_cold(e).w)
     }
 
     /// Decodes the level `l`.
@@ -320,6 +334,10 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
     #[inline(always)]
     fn e(&self, e: ExprId) -> &ExprNode {
         self.0.expr(e)
+    }
+    #[inline(always)]
+    fn e_hash(&self, e: ExprId) -> u64 {
+        self.0.expr_hash(e)
     }
     #[inline(always)]
     fn name_hash(&self, n: NameId) -> u64 {

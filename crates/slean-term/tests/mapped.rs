@@ -110,14 +110,14 @@ fn mapped_store_has_the_same_objects() {
     assert_eq!(mapped.counts(), frozen.counts());
     mapped.validate().unwrap();
     let mut n = 0;
-    frozen.for_each_expr(|id, node| {
+    frozen.for_each_expr(|id, node, cold| {
         n += 1;
         let m = mapped.expr(id);
-        assert_eq!(m.view(), node.view());
-        assert_eq!(m.hash(), node.hash());
+        assert_eq!(mapped.expr_view(id), node.view(cold));
+        assert_eq!(mapped.expr_hash(id), cold.hash());
         assert_eq!(m.loose_bvar_range(), node.loose_bvar_range());
         assert_eq!(m.flags(), node.flags());
-        match node.view() {
+        match node.view(cold) {
             ExprView::Const(c, ls) => {
                 assert_eq!(frozen.name_to_string(c), mapped.name_to_string(c));
                 assert_eq!(frozen.levels(ls), mapped.levels(ls));
@@ -261,18 +261,19 @@ fn section(bytes: &[u8], i: usize) -> std::ops::Range<usize> {
     off..off + len
 }
 
-/// Sections of the format: the node arrays, then (from 10) one index per kind.
+/// Sections of the format: the node arrays, the expressions' cold halves (10), then (from 11) one
+/// index per kind.
 const S_LEVELS: usize = 1;
 const S_EXPRS: usize = 2;
-const S_STR_INDEX: usize = 10 + 1;
-const S_EXPR_INDEX: usize = 10 + 4;
+const S_STR_INDEX: usize = 11 + 1;
+const S_EXPR_INDEX: usize = 11 + 4;
 
-/// The byte offset of the first expression node of kind `kind` (24-byte nodes, the kind in
+/// The byte offset of the first expression node of kind `kind` (16-byte nodes, the kind in
 /// the first byte, the first child in bytes 4..8).
 fn first_node(bytes: &[u8], kind: u8) -> usize {
     let r = section(bytes, S_EXPRS);
     (r.start..r.end)
-        .step_by(24)
+        .step_by(16)
         .find(|&o| bytes[o] == kind)
         .expect("a node of that kind")
 }
@@ -322,8 +323,8 @@ fn refuses_a_child_that_is_an_unused_slot() {
     let mut bytes = frozen.to_bytes();
     let o = first_node(&bytes, APP);
     let child = u32_at(&bytes, o + 4) as usize;
-    let at = section(&bytes, S_EXPRS).start + 24 * child;
-    bytes[at..at + 24].fill(0);
+    let at = section(&bytes, S_EXPRS).start + 16 * child;
+    bytes[at..at + 16].fill(0);
     let err = open_err(&bytes);
     assert!(err.contains("refers to a missing object"), "{err}");
 }
@@ -371,9 +372,9 @@ fn open_and_read(buf: &Arc<Vec<u64>>, len: usize) -> Option<bool> {
         let Ok(store) = Frozen::open_mapped(bytes) else {
             return false;
         };
-        store.for_each_expr(|_, node| {
-            let _ = (node.view(), node.hash(), node.flags());
-            match node.view() {
+        store.for_each_expr(|_, node, cold| {
+            let _ = (node.view(cold), cold.hash(), node.flags());
+            match node.view(cold) {
                 ExprView::Const(c, ls) => {
                     let _ = (store.name_to_string(c), store.levels(ls));
                 }

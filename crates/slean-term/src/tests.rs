@@ -86,7 +86,7 @@ fn hashes_do_not_depend_on_ids_or_order() {
         let x = b.mk_name_from_dotted("x");
         let v = b.mk_bvar(0);
         let e = b.mk_pi(x, c, v, BinderInfo::Default);
-        b.expr(e).hash()
+        b.expr_hash(e)
     };
     assert_eq!(build(false), build(true));
 }
@@ -203,7 +203,7 @@ fn frozen_iteration_skips_unused_slots() {
     }
     let frozen = store.freeze();
     let mut seen = Vec::new();
-    frozen.for_each_expr(|id, n| seen.push((id, n.kind())));
+    frozen.for_each_expr(|id, n, _| seen.push((id, n.kind())));
     assert_eq!(seen.len(), 11);
     assert!(ids.iter().all(|id| seen.iter().any(|(s, _)| s == id)));
     let mut names = 0;
@@ -223,7 +223,7 @@ fn alpha_equivalent_terms_hash_alike() {
     let e1 = b.mk_lam(x, c, v, BinderInfo::Default);
     let e2 = b.mk_lam(y, c, v, BinderInfo::Implicit);
     assert_ne!(e1, e2);
-    assert_eq!(b.expr(e1).hash(), b.expr(e2).hash());
+    assert_eq!(b.expr_hash(e1), b.expr_hash(e2));
     let p = b.mk_pi(x, c, v, BinderInfo::Default);
-    assert_ne!(b.expr(e1).hash(), b.expr(p).hash());
+    assert_ne!(b.expr_hash(e1), b.expr_hash(p));
 }

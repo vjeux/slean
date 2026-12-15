@@ -12,8 +12,8 @@
 
 use crate::ids::*;
 use crate::mapped::{
-    HOLE, Reader, S_EXPRS, S_INDEX, S_LEVELS, S_LIST_ARENA, S_LIST_ENTRIES, S_MDATAS, S_NAMES,
-    S_NATS, S_STR_ARENA, S_STR_ENTRIES, S_SYNTAXES, SECTIONS, assemble, boxed_sections,
+    HOLE, Reader, S_EXPRS, S_EXPRS_COLD, S_INDEX, S_LEVELS, S_LIST_ARENA, S_LIST_ENTRIES, S_MDATAS,
+    S_NAMES, S_NATS, S_STR_ARENA, S_STR_ENTRIES, S_SYNTAXES, SECTIONS, assemble, boxed_sections,
     index_section, list_hole, padded, put_u32, put_u64, put_var, read_boxed, str_hole,
 };
 use crate::mdata::{DataValue, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
@@ -21,6 +21,7 @@ use crate::node::*;
 use crate::store::{
     Frozen, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT, K_STR, K_SYNTAX, KINDS,
 };
+use crate::terms::Terms;
 
 const MAGIC: &[u8; 8] = b"SLTERMc1";
 
@@ -161,7 +162,7 @@ impl Frozen {
                 out.push(0);
                 return;
             }
-            match x.view() {
+            match x.view(d.exprs_cold.get(i)) {
                 ExprView::BVar(v) => {
                     out.push(E_BVAR);
                     put_var(out, u64::from(v));
@@ -251,6 +252,7 @@ impl Frozen {
 /// The views of the decoder's arrays, for [`ExprNode::build`].
 struct Env<'a> {
     exprs: &'a [ExprNode],
+    colds: &'a [ExprCold],
     names: &'a [NameNode],
     levels: &'a [LevelNode],
     lists: &'a [(u64, u8)],
@@ -262,6 +264,9 @@ struct Env<'a> {
 impl NodeEnv for Env<'_> {
     fn e(&self, e: ExprId) -> &ExprNode {
         &self.exprs[e.0 as usize]
+    }
+    fn e_hash(&self, e: ExprId) -> u64 {
+        self.colds[e.0 as usize].hash()
     }
     fn name_hash(&self, n: NameId) -> u64 {
         self.names[n.0 as usize].hash
@@ -389,11 +394,20 @@ fn expr_bytes(x: &ExprNode, out: &mut Vec<u8>) {
     let p = std::mem::offset_of!(ExprNode, lbr);
     b[p..p + 2].copy_from_slice(&x.lbr.to_le_bytes());
     for (off, v) in [
-        (std::mem::offset_of!(ExprNode, a), x.a),
-        (std::mem::offset_of!(ExprNode, b), x.b),
-        (std::mem::offset_of!(ExprNode, c), x.c),
-        (std::mem::offset_of!(ExprNode, d), x.d),
-        (std::mem::offset_of!(ExprNode, hf), x.hf),
+        (std::mem::offset_of!(ExprNode, x), x.x),
+        (std::mem::offset_of!(ExprNode, y), x.y),
+        (std::mem::offset_of!(ExprNode, z), x.z),
+    ] {
+        b[off..off + 4].copy_from_slice(&v.to_le_bytes());
+    }
+    out.extend_from_slice(&b);
+}
+
+fn expr_cold_bytes(x: &ExprCold, out: &mut Vec<u8>) {
+    let mut b = [0u8; std::mem::size_of::<ExprCold>()];
+    for (off, v) in [
+        (std::mem::offset_of!(ExprCold, hash), x.hash),
+        (std::mem::offset_of!(ExprCold, w), x.w),
     ] {
         b[off..off + 4].copy_from_slice(&v.to_le_bytes());
     }
@@ -863,15 +877,17 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
         n_exprs: ne,
     };
     let mut exprs = vec![ExprNode::default(); ne as usize];
+    let mut colds = vec![ExprCold::default(); ne as usize];
     let mut ready = vec![false; ne as usize];
     let mut is_expr = vec![false; ne as usize];
     // The expressions read before their children were built, with their views, by id.
     let mut deferred: Vec<(u32, ExprView)> = Vec::new();
-    let env = |exprs: &[ExprNode], v: ExprView| -> ExprNode {
+    let env = |exprs: &[ExprNode], colds: &[ExprCold], v: ExprView| -> (ExprNode, ExprCold) {
         ExprNode::build(
             v,
             &Env {
                 exprs,
+                colds,
                 names: &names,
                 levels: &levels,
                 lists: &list_info,
@@ -896,7 +912,7 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
                         return Err(err("an expression's child is not an expression"));
                     }
                     if ks[..k].iter().all(|&c| c < i && ready[c as usize]) {
-                        exprs[i as usize] = env(&exprs, v);
+                        (exprs[i as usize], colds[i as usize]) = env(&exprs, &colds, v);
                         ready[i as usize] = true;
                     } else {
                         deferred.push((i, v));
@@ -914,7 +930,7 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
                 .map_err(|_| err("an expression's child is not an expression"))
         };
         let ids: Vec<u32> = deferred.iter().map(|d| d.0).collect();
-        let cell = std::cell::RefCell::new(&mut exprs);
+        let cell = std::cell::RefCell::new((&mut exprs, &mut colds));
         build_deferred(
             &ids,
             &mut ready,
@@ -927,13 +943,18 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
             },
             |i| {
                 let v = view(i)?;
-                let x = env(&cell.borrow(), v);
-                cell.borrow_mut()[i as usize] = x;
+                let x = {
+                    let c = cell.borrow();
+                    env(c.0, c.1, v)
+                };
+                let mut c = cell.borrow_mut();
+                (c.0[i as usize], c.1[i as usize]) = x;
                 Ok(())
             },
         )?;
     }
     sections[S_EXPRS] = records(&exprs, expr_bytes);
+    sections[S_EXPRS_COLD] = records(&colds, expr_cold_bytes);
 
     // Indexes: every object by its hash, in id order (as `to_bytes`).
     let count = |ok: &[bool]| ok.iter().filter(|&&b| b).count();
@@ -966,9 +987,10 @@ pub fn compact_to_bytes(c: &[u8]) -> Result<Vec<u8>, String> {
         count(&is_expr),
         (0..ne)
             .filter(|&i| is_expr[i as usize])
-            .map(|i| (i, exprs[i as usize].hash())),
+            .map(|i| (i, colds[i as usize].hash())),
     );
     drop(exprs);
+    drop(colds);
     for (k, h) in [
         (K_NAT, &nat_hash),
         (K_MDATA, &mdata_hash),
@@ -1154,7 +1176,7 @@ mod tests {
         let later_child = (0..ne).any(|i| {
             let x = crate::terms::Terms::expr(&f, ExprId(i));
             !x.is_hole() && {
-                let (ks, k) = expr_kids(&x.view());
+                let (ks, k) = expr_kids(&crate::terms::Terms::expr_view(&f, ExprId(i)));
                 ks[..k].iter().any(|&c| c > i)
             }
         });
@@ -1513,9 +1535,10 @@ impl Canon<'_> {
             return std::cmp::Ordering::Equal;
         }
         let (x, y) = (self.d.exprs.get(a), self.d.exprs.get(b));
-        x.hash()
-            .cmp(&y.hash())
-            .then_with(|| match (x.view(), y.view()) {
+        let (xc, yc) = (self.d.exprs_cold.get(a), self.d.exprs_cold.get(b));
+        xc.hash()
+            .cmp(&yc.hash())
+            .then_with(|| match (x.view(xc), y.view(yc)) {
                 (ExprView::BVar(i), ExprView::BVar(j)) => i.cmp(&j),
                 (ExprView::FVar(f), ExprView::FVar(g)) => self.name(f.0, g.0),
                 (ExprView::MVar(m), ExprView::MVar(n)) => self.name(m.0, n.0),
@@ -1599,7 +1622,7 @@ impl Frozen {
                     out.extend_from_slice(&ks[..n]);
                 }
                 K_EXPR => {
-                    let (ks, n) = expr_kids(&d.exprs.get(i).view());
+                    let (ks, n) = expr_kids(&d.expr_view(ExprId(i)));
                     out.extend_from_slice(&ks[..n]);
                 }
                 K_SYNTAX => {
@@ -1749,7 +1772,7 @@ impl Frozen {
         for (i, &old) in order[K_EXPR].iter().enumerate() {
             let i = i as u32;
             let e = |x: ExprId| id(K_EXPR, x.0);
-            match d.exprs.get(old).view() {
+            match d.expr_view(ExprId(old)) {
                 ExprView::BVar(v) => {
                     out.push(E_BVAR);
                     put_var(out, u64::from(v));

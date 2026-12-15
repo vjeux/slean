@@ -109,7 +109,7 @@ fn support_masks_are_exact_for_every_kind() {
     let mut seen = 0;
     let mut kept = 0;
     let mut absent = 0;
-    frozen.for_each_expr(|id, n| {
+    frozen.for_each_expr(|id, n, _| {
         if n.kind() == ExprKind::Hole {
             return;
         }

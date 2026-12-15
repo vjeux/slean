@@ -25,6 +25,8 @@ pub struct Local<'a> {
     lists: Vec<ListEntry>,
     list_idx: HashTable<u32>,
     exprs: Vec<ExprNode>,
+    /// The local expressions' cold halves, at the same indexes.
+    exprs_cold: Vec<ExprCold>,
     expr_idx: HashTable<u32>,
     nats: Vec<BoxEntry<BigUint>>,
     nat_idx: HashTable<u32>,
@@ -56,6 +58,7 @@ impl<'a> Local<'a> {
             lists: Vec::new(),
             list_idx: HashTable::new(),
             exprs: Vec::new(),
+            exprs_cold: Vec::new(),
             expr_idx: HashTable::new(),
             nats: Vec::new(),
             nat_idx: HashTable::new(),
@@ -91,6 +94,7 @@ impl<'a> Local<'a> {
     /// An estimate of the heap bytes held by local objects.
     pub fn local_bytes(&self) -> usize {
         self.exprs.capacity() * std::mem::size_of::<ExprNode>()
+            + self.exprs_cold.capacity() * std::mem::size_of::<ExprCold>()
             + self.expr_idx.capacity() * 5
             + self.levels.capacity() * std::mem::size_of::<LevelNode>()
             + self.names.capacity() * std::mem::size_of::<NameNode>()
@@ -101,6 +105,7 @@ impl<'a> Local<'a> {
     pub fn clear_terms(&mut self) {
         self.free_heap(false);
         self.exprs.clear();
+        self.exprs_cold.clear();
         self.expr_idx.clear();
         self.nats.clear();
         self.nat_idx.clear();
@@ -127,6 +132,7 @@ impl<'a> Local<'a> {
         self.lists.clear();
         self.list_idx.clear();
         self.exprs.clear();
+        self.exprs_cold.clear();
         self.expr_idx.clear();
         self.nats.clear();
         self.nat_idx.clear();
@@ -163,6 +169,7 @@ impl<'a> Local<'a> {
         vec(&mut self.lists, keep);
         idx(&mut self.list_idx, keep);
         vec(&mut self.exprs, keep);
+        vec(&mut self.exprs_cold, keep);
         idx(&mut self.expr_idx, keep);
         vec(&mut self.nats, keep);
         idx(&mut self.nat_idx, keep);
@@ -221,6 +228,14 @@ impl Terms for Local<'_> {
             &self.exprs[local_index(e.0)]
         } else {
             self.base.data.exprs.get(e.0)
+        }
+    }
+    #[inline(always)]
+    fn expr_cold(&self, e: ExprId) -> &ExprCold {
+        if e.0 & LOCAL_BIT != 0 {
+            &self.exprs_cold[local_index(e.0)]
+        } else {
+            self.base.data.exprs_cold.get(e.0)
         }
     }
     #[inline(always)]
@@ -430,23 +445,25 @@ impl TermsMut for Local<'_> {
 
     #[inline]
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
-        let node = ExprNode::build(v, &Env(&*self));
-        if node.children_are_base()
-            && let Some(id) = self.base.find_expr(&node)
+        let (node, cold) = ExprNode::build(v, &Env(&*self));
+        if node.children_are_base(&cold)
+            && let Some(id) = self.base.find_expr(&node, &cold)
         {
             return id;
         }
-        let exprs = &self.exprs;
-        if let Some(&id) = self
-            .expr_idx
-            .find(node.hash(), |&id| exprs[local_index(id)].same(&node))
-        {
+        let hash = cold.hash();
+        let (exprs, colds) = (&self.exprs, &self.exprs_cold);
+        if let Some(&id) = self.expr_idx.find(hash, |&id| {
+            let i = local_index(id);
+            exprs[i].same(&colds[i], &node, &cold)
+        }) {
             return ExprId(id);
         }
         let id = Self::push(&mut self.exprs, node);
-        let exprs = &self.exprs;
+        self.exprs_cold.push(cold);
+        let colds = &self.exprs_cold;
         self.expr_idx
-            .insert_unique(node.hash(), id, |&id| exprs[local_index(id)].hash());
+            .insert_unique(hash, id, |&id| colds[local_index(id)].hash());
         ExprId(id)
     }
 

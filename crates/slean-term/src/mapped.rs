@@ -4,10 +4,11 @@
 //! Layout (little-endian, every section 4096-byte aligned):
 //!
 //! ```text
-//! header: magic "SLTERMv4", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
+//! header: magic "SLTERMv5", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
 //!         level, expr nodes),
 //!         u32 counts per kind (8), u32 section count, then (offset u64, len u64) per section
 //! names, levels, exprs   node arrays, raw `#[repr(C)]` records, padded to whole chunks
+//! expr cold halves       the expressions' `ExprCold` records, likewise
 //! str entries, arena     `StrEntry` records (offset u64, len u32, 0 u32, hash u64) padded to
 //!                        whole chunks, offset u64::MAX for unused slots; then the bytes
 //! list entries, arena    `ListEntry` records (byte offset u64, len u32, flags u8, 3 zero
@@ -37,8 +38,10 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 
-/// v4 (Dec 12, 2026): expression nodes keep their support in `d` (spec 014 DEC-9).
-const MAGIC: &[u8; 8] = b"SLTERMv4";
+/// v4 (Dec 12, 2026): expression nodes keep their support in `d` (spec 014 DEC-9). v5 (Dec 15,
+/// 2026): expression nodes are 16 bytes, their hashes and binder names in a section of their
+/// own (spec 014 DEC-14).
+const MAGIC: &[u8; 8] = b"SLTERMv5";
 const ENDIAN: u32 = 0x0102_0304;
 const ALIGN: usize = 4096;
 
@@ -52,7 +55,8 @@ pub(crate) const S_LIST_ARENA: usize = 6;
 pub(crate) const S_NATS: usize = 7;
 pub(crate) const S_MDATAS: usize = 8;
 pub(crate) const S_SYNTAXES: usize = 9;
-pub(crate) const S_INDEX: usize = 10;
+pub(crate) const S_EXPRS_COLD: usize = 10;
+pub(crate) const S_INDEX: usize = 11;
 pub(crate) const SECTIONS: usize = S_INDEX + KINDS;
 
 /// The offset of an unused string or level-list slot in a mapped store.
@@ -277,6 +281,7 @@ impl Frozen {
         node_bytes(&d.names, n[K_NAME], &mut sections[S_NAMES]);
         node_bytes(&d.levels, n[K_LEVEL], &mut sections[S_LEVELS]);
         node_bytes(&d.exprs, n[K_EXPR], &mut sections[S_EXPRS]);
+        node_bytes(&d.exprs_cold, n[K_EXPR], &mut sections[S_EXPRS_COLD]);
 
         // String and level-list entries in their `#[repr(C)]` layout, with arena offsets in
         // place of pointers (`HOLE` for unused slots), padded to whole chunks.
@@ -354,7 +359,7 @@ impl Frozen {
                 }),
                 K_EXPR => d.exprs.for_each_slot(n[k], |i, x| {
                     if !x.is_hole() {
-                        hashes.push((i, x.hash()));
+                        hashes.push((i, d.exprs_cold.get(i).hash()));
                     }
                 }),
                 K_NAT => d.nats.for_each_slot(n[k], |i, x| {
@@ -460,6 +465,12 @@ impl Frozen {
             std::mem::size_of::<ExprNode>(),
             "expr",
         )?;
+        check(
+            sec[S_EXPRS_COLD],
+            n[K_EXPR],
+            std::mem::size_of::<ExprCold>(),
+            "expr cold half",
+        )?;
         if sec[S_STR_ENTRIES].len() != padded(n[K_STR]) * 24
             || sec[S_LIST_ENTRIES].len() != padded(n[K_LIST]) * 24
             || sec[S_LIST_ARENA].len() % 4 != 0
@@ -525,6 +536,7 @@ impl Frozen {
             levels: Chunked::mapped(sec[S_LEVELS].as_ptr() as *const LevelNode, n[K_LEVEL]),
             lists,
             exprs: Chunked::mapped(sec[S_EXPRS].as_ptr() as *const ExprNode, n[K_EXPR]),
+            exprs_cold: Chunked::mapped(sec[S_EXPRS_COLD].as_ptr() as *const ExprCold, n[K_EXPR]),
             nats,
             mdatas,
             syntaxes,
@@ -671,7 +683,7 @@ impl Frozen {
                 note("level list", i);
             }
         }
-        if let Some(i) = first_bad(&exprs, |i| match d.exprs.get(i).view() {
+        if let Some(i) = first_bad(&exprs, |i| match d.exprs.get(i).view(d.exprs_cold.get(i)) {
             ExprView::BVar(_) | ExprView::NatSmall(_) | ExprView::FVar(_) => true,
             ExprView::MVar(n) => names.has(n.0),
             ExprView::Sort(l) => levels.has(l.0),

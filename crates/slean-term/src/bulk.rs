@@ -3,7 +3,7 @@
 //! already number every expression densely and uniquely.
 
 use crate::ids::*;
-use crate::node::{ExprKind, ExprNode, NodeEnv};
+use crate::node::{ExprCold, ExprKind, ExprNode, NodeEnv};
 use crate::store::{K_EXPR, Store, shard_of};
 use crate::terms::Env;
 use hashbrown::HashTable;
@@ -24,8 +24,7 @@ unsafe fn prefetch_kids(base: *const ExprNode, id: u32, n: u32) {
     // SAFETY: the caller's guarantee; prefetching any address is safe.
     let r = unsafe { &*base.add(id as usize) };
     let (k0, k1) = match r.kind {
-        ExprKind::App => (r.a, r.b),
-        ExprKind::Lam | ExprKind::Pi | ExprKind::Let => (r.b, r.c),
+        ExprKind::App | ExprKind::Lam | ExprKind::Pi | ExprKind::Let => (r.x, r.y),
         _ => return,
     };
     if k0 < n {
@@ -38,10 +37,11 @@ unsafe fn prefetch_kids(base: *const ExprNode, id: u32, n: u32) {
     }
 }
 
-/// The store's data with expressions read straight from its contiguous block.
+/// The store's data with expressions read straight from its contiguous blocks.
 struct FlatEnv<'a> {
     env: Env<'a, crate::store::Data>,
     base: *const ExprNode,
+    cold: *const ExprCold,
 }
 
 impl NodeEnv for FlatEnv<'_> {
@@ -50,6 +50,11 @@ impl NodeEnv for FlatEnv<'_> {
         // SAFETY: `bulk_finish_exprs` only builds nodes whose children are earlier
         // ids, inside the block.
         unsafe { &*self.base.add(e.0 as usize) }
+    }
+    #[inline(always)]
+    fn e_hash(&self, e: ExprId) -> u64 {
+        // SAFETY: as for `e`: the cold block is as long as the node block.
+        unsafe { (*self.cold.add(e.0 as usize)).hash() }
     }
     #[inline(always)]
     fn name_hash(&self, n: NameId) -> u64 {
@@ -95,6 +100,47 @@ pub struct RawExpr {
     pub d: u32,
 }
 
+impl RawExpr {
+    /// The node and cold half of these fields, before their cached data is computed (spec 014
+    /// DEC-14: a binder's or `let`'s name and a projection's structure name go to the cold half).
+    #[inline(always)]
+    fn split(self) -> (ExprNode, ExprCold) {
+        let (x, y, z, w) = match self.kind {
+            ExprKind::Lam | ExprKind::Pi => (self.b, self.c, 0, self.a),
+            ExprKind::Let => (self.b, self.c, self.d, self.a),
+            ExprKind::Proj => (self.b, self.c, 0, self.a),
+            _ => (self.a, self.b, 0, 0),
+        };
+        let n = ExprNode {
+            kind: self.kind,
+            bits: self.bits,
+            lbr: 0,
+            x,
+            y,
+            z,
+        };
+        (n, ExprCold { hash: 0, w })
+    }
+
+    /// The fields of `n` (built or not) and its cold half `c`.
+    fn join(n: &ExprNode, c: &ExprCold) -> RawExpr {
+        let bits = n.bits & 0x0f;
+        let (a, b, cc, d) = match n.kind {
+            ExprKind::Lam | ExprKind::Pi | ExprKind::Proj => (c.w, n.x, n.y, 0),
+            ExprKind::Let => (c.w, n.x, n.y, n.z),
+            _ => (n.x, n.y, 0, 0),
+        };
+        RawExpr {
+            kind: n.kind,
+            bits,
+            a,
+            b,
+            c: cc,
+            d,
+        }
+    }
+}
+
 impl Store {
     /// Writes the raw fields of expression `id`.
     ///
@@ -108,17 +154,9 @@ impl Store {
     #[inline]
     pub unsafe fn bulk_write_expr(&self, id: u32, r: RawExpr) {
         assert!(id < LOCAL_BIT, "expression id too large");
-        let n = ExprNode {
-            kind: r.kind,
-            bits: r.bits,
-            lbr: 0,
-            a: r.a,
-            b: r.b,
-            c: r.c,
-            d: r.d,
-            hf: 0,
-        };
+        let (n, c) = r.split();
         self.data.exprs.write(id, n);
+        self.data.exprs_cold.write(id, c);
     }
 
     /// Reads back the raw fields of expression `id` (kind `Hole` if never written).
@@ -128,14 +166,13 @@ impl Store {
     /// As for [`Store::bulk_write_expr`]: the caller coordinates readers and writers.
     pub unsafe fn bulk_read_expr(&self, id: u32) -> RawExpr {
         let n = self.data.exprs.try_get(id).copied().unwrap_or_default();
-        RawExpr {
-            kind: n.kind,
-            bits: n.bits,
-            a: n.a,
-            b: n.b,
-            c: n.c,
-            d: n.d,
-        }
+        let c = self
+            .data
+            .exprs_cold
+            .try_get(id)
+            .copied()
+            .unwrap_or_default();
+        RawExpr::join(&n, &c)
     }
 
     /// Finishes a bulk load of the expressions `0..n`: checks that every id is written
@@ -225,8 +262,10 @@ impl Store {
 
     /// The expressions' contiguous block up to `hi` (`Store::reserve_exprs`), if they are in
     /// one (checking takes a look at every chunk: once a call).
-    fn expr_block(&self, hi: u32) -> Option<(*const ExprNode, usize)> {
-        self.data.exprs.contiguous(hi)
+    fn expr_block(&self, hi: u32) -> Option<(*const ExprNode, *const ExprCold)> {
+        let (n, _) = self.data.exprs.contiguous(hi)?;
+        let (c, _) = self.data.exprs_cold.contiguous(hi)?;
+        Some((n, c))
     }
 
     fn bulk_build_check(&self, lo: u32, hi: u32) {
@@ -252,7 +291,7 @@ impl Store {
         &self,
         ids: impl Iterator<Item = u32>,
         hi: u32,
-        block: Option<(*const ExprNode, usize)>,
+        block: Option<(*const ExprNode, *const ExprCold)>,
     ) -> Result<(), String> {
         let mut none = Left {
             lo: 0,
@@ -269,19 +308,20 @@ impl Store {
         &self,
         ids: impl Iterator<Item = u32>,
         hi: u32,
-        block: Option<(*const ExprNode, usize)>,
+        block: Option<(*const ExprNode, *const ExprCold)>,
         ready: u32,
         left: &mut Left,
     ) -> Result<(), String> {
         let env = Env(&self.data);
-        if let Some((base, _)) = block {
+        if let Some((base, cold)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
             // in place, children are read directly, and the children of a node a little
             // ahead are prefetched (the walk is sequential; its time goes to reading
             // children far behind). The node read ahead stays below `hi`: nodes from
             // `hi` on may still be written.
-            let flat = FlatEnv { env, base };
+            let flat = FlatEnv { env, base, cold };
             let base = base.cast_mut();
+            let cold = cold.cast_mut();
             for id in ids {
                 #[cfg(target_arch = "x86_64")]
                 if id + PREFETCH_AHEAD < hi {
@@ -296,25 +336,30 @@ impl Store {
                 // own writes).
                 let raw = unsafe { *base.add(id as usize) };
                 // An application (nine nodes in ten) is built without a view in between.
-                let node = if raw.kind == ExprKind::App {
-                    if raw.a >= id || raw.b >= id {
+                let (node, c) = if raw.kind == ExprKind::App {
+                    if raw.x >= id || raw.y >= id {
                         return Err(format!("expression {id} refers to a later expression"));
                     }
-                    if READY && (left.waits_now(raw.a, ready) || left.waits_now(raw.b, ready)) {
+                    if READY && (left.waits_now(raw.x, ready) || left.waits_now(raw.y, ready)) {
                         left.leave(id);
                         continue;
                     }
-                    ExprNode::build_app(ExprId(raw.a), ExprId(raw.b), &flat)
+                    ExprNode::build_app(ExprId(raw.x), ExprId(raw.y), &flat)
                 } else {
                     let (kids, n) = kids_of(&raw, id)?;
                     if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {
                         left.leave(id);
                         continue;
                     }
-                    ExprNode::build(raw.view(), &flat)
+                    // SAFETY: as above: the cold block is as long as the node block.
+                    let raw_cold = unsafe { *cold.add(id as usize) };
+                    ExprNode::build(raw.view(&raw_cold), &flat)
                 };
                 // SAFETY: as above.
-                unsafe { base.add(id as usize).write(node) };
+                unsafe {
+                    base.add(id as usize).write(node);
+                    cold.add(id as usize).write(c);
+                }
             }
         } else {
             for id in ids {
@@ -326,8 +371,15 @@ impl Store {
                     left.leave(id);
                     continue;
                 }
-                let node = ExprNode::build(raw.view(), &env);
+                let raw_cold = self
+                    .data
+                    .exprs_cold
+                    .try_get(id)
+                    .copied()
+                    .unwrap_or_default();
+                let (node, c) = ExprNode::build(raw.view(&raw_cold), &env);
                 self.data.exprs.write(id, node);
+                self.data.exprs_cold.write(id, c);
             }
         }
         Ok(())
@@ -357,6 +409,7 @@ impl Store {
         let shards = &self.index[K_EXPR];
         let nshards = shards.len();
         let exprs = &self.data.exprs;
+        let colds = &self.data.exprs_cold;
         // Partition ids by shard, one bucket list per thread, each id with its hash: the
         // inserts then read the buckets in order rather than the nodes (one shard's ids
         // are about a shard count apart, so each node read would miss the caches).
@@ -369,7 +422,7 @@ impl Store {
                         let start = t * per;
                         let end = (start + per).min(n);
                         for id in start..end {
-                            let h = exprs.get(id).hash();
+                            let h = colds.get(id).hash();
                             b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
                         }
                         b
@@ -389,7 +442,7 @@ impl Store {
                         while sh < nshards {
                             let mut table = shards[sh].lock();
                             let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
-                            table.reserve(total, |&id| exprs.get(id).hash());
+                            table.reserve(total, |&id| colds.get(id).hash());
                             for b in buckets {
                                 for &[id, lo, hi] in &b[sh] {
                                     let hash = u64::from(lo) | (u64::from(hi) << 32);
@@ -400,15 +453,16 @@ impl Store {
                                     // read's time on large exports). Paths other than
                                     // bulk loading always check.
                                     if (cfg!(debug_assertions) || id % 64 == 0)
-                                        && let node = exprs.get(id)
-                                        && let Some(&other) =
-                                            table.find(hash, |&o| exprs.get(o).same(node))
+                                        && let (node, cold) = (exprs.get(id), colds.get(id))
+                                        && let Some(&other) = table.find(hash, |&o| {
+                                            exprs.get(o).same(colds.get(o), node, cold)
+                                        })
                                     {
                                         return Some(format!(
                                             "expressions {other} and {id} are identical"
                                         ));
                                     }
-                                    table.insert_unique(hash, id, |&o| exprs.get(o).hash());
+                                    table.insert_unique(hash, id, |&o| colds.get(o).hash());
                                 }
                             }
                             sh += threads;
@@ -453,7 +507,7 @@ pub(crate) fn build_leaf_index(store: &crate::Frozen, n: u32, threads: usize) ->
                     for id in start..end {
                         let e = exprs.get(ExprId(id));
                         if e.kind().is_leaf() {
-                            leaves.push((e.hash(), id));
+                            leaves.push((store.data.exprs_cold.get(id).hash(), id));
                         }
                     }
                     leaves
@@ -467,7 +521,7 @@ pub(crate) fn build_leaf_index(store: &crate::Frozen, n: u32, threads: usize) ->
     let mut table = HashTable::with_capacity(parts.iter().map(Vec::len).sum());
     for leaves in parts {
         for (hash, id) in leaves {
-            table.insert_unique(hash, id, |&o| store.data.exprs.get(o).hash());
+            table.insert_unique(hash, id, |&o| store.data.exprs_cold.get(o).hash());
         }
     }
     table
@@ -514,7 +568,7 @@ mod tests {
 
     /// The raw fields of `e`, with its children renumbered by `pos`.
     fn raw_of(s: &Store, e: ExprId, pos: &dyn Fn(ExprId) -> u32) -> RawExpr {
-        let (kind, bits, a, b, c) = match s.expr(e).view() {
+        let (kind, bits, a, b, c) = match s.expr_view(e) {
             ExprView::BVar(i) => (ExprKind::BVar, 0, i, 0, 0),
             ExprView::Sort(l) => (ExprKind::Sort, 0, l.0, 0, 0),
             ExprView::Const(n, ls) => (ExprKind::Const, 0, n.0, ls.0, 0),
@@ -573,8 +627,8 @@ mod tests {
             for (i, &e) in terms.iter().enumerate() {
                 let (want, got) = (r.expr(e), s.expr(ExprId(i as u32)));
                 assert_eq!(
-                    got.hash(),
-                    want.hash(),
+                    s.expr_hash(ExprId(i as u32)),
+                    r.expr_hash(e),
                     "hash of term {i} (reserve {reserve})"
                 );
                 assert_eq!(got.loose_bvar_range(), want.loose_bvar_range());
@@ -623,10 +677,14 @@ mod tests {
                 s.bulk_index_exprs_and_publish(n, 2).expect("index");
                 for i in 0..n {
                     let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
-                    assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
+                    assert_eq!(
+                        s.expr_hash(ExprId(i)),
+                        one.expr_hash(ExprId(i)),
+                        "term {i}, ranges of {step}"
+                    );
                     assert_eq!(got.loose_bvar_range(), want.loose_bvar_range());
                     assert_eq!(got.flags(), want.flags());
-                    assert_eq!(got.view(), want.view());
+                    assert_eq!(s.expr_view(ExprId(i)), one.expr_view(ExprId(i)));
                 }
             }
         }
@@ -680,11 +738,15 @@ mod tests {
                 s.bulk_index_exprs_and_publish(n, 2).expect("index");
                 for i in 0..n {
                     let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
-                    assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
+                    assert_eq!(
+                        s.expr_hash(ExprId(i)),
+                        one.expr_hash(ExprId(i)),
+                        "term {i}, ranges of {step}"
+                    );
                     assert_eq!(got.loose_bvar_range(), want.loose_bvar_range());
                     assert_eq!(got.flags(), want.flags());
                     assert_eq!(got.support_mask(), want.support_mask());
-                    assert_eq!(got.view(), want.view());
+                    assert_eq!(s.expr_view(ExprId(i)), one.expr_view(ExprId(i)));
                 }
             }
         }
@@ -741,7 +803,7 @@ mod tests {
         let app = terms
             .iter()
             .copied()
-            .find(|&e| matches!(r.expr(e).view(), ExprView::App(f, _) if r.expr(f).kind() == ExprKind::Const))
+            .find(|&e| matches!(r.expr_view(e), ExprView::App(f, _) if r.expr(f).kind() == ExprKind::Const))
             .expect("an application of the constant");
         let dup = raw_of(&r, app, &pos);
         for reserve in [false, true] {
@@ -803,11 +865,9 @@ fn kids_of(raw: &ExprNode, id: u32) -> Result<([u32; 3], usize), String> {
         return Err(format!("expression {id} is missing"));
     }
     let (kids, n): ([u32; 3], usize) = match raw.kind {
-        ExprKind::App => ([raw.a, raw.b, 0], 2),
-        ExprKind::Lam | ExprKind::Pi => ([raw.b, raw.c, 0], 2),
-        ExprKind::Let => ([raw.b, raw.c, raw.d], 3),
-        ExprKind::Proj => ([raw.c, 0, 0], 1),
-        ExprKind::MData => ([raw.b, 0, 0], 1),
+        ExprKind::App | ExprKind::Lam | ExprKind::Pi => ([raw.x, raw.y, 0], 2),
+        ExprKind::Let => ([raw.x, raw.y, raw.z], 3),
+        ExprKind::Proj | ExprKind::MData => ([raw.y, 0, 0], 1),
         _ => ([0, 0, 0], 0),
     };
     if kids[..n].iter().any(|&k| k >= id) {

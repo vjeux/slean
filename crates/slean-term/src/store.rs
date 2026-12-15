@@ -222,11 +222,6 @@ impl Hashed for LevelNode {
         self.hash
     }
 }
-impl Hashed for ExprNode {
-    fn stored_hash(&self) -> u64 {
-        self.hash()
-    }
-}
 impl Hashed for StrEntry {
     fn stored_hash(&self) -> u64 {
         self.hash
@@ -250,6 +245,8 @@ pub(crate) struct Data {
     pub(crate) levels: Chunked<LevelNode>,
     pub(crate) lists: Chunked<ListEntry>,
     pub(crate) exprs: Chunked<ExprNode>,
+    /// The expressions' cold halves, at the same ids (spec 014 DEC-14).
+    pub(crate) exprs_cold: Chunked<ExprCold>,
     pub(crate) nats: Chunked<BoxEntry<BigUint>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
@@ -279,6 +276,7 @@ impl Data {
             levels: Chunked::new(),
             lists: Chunked::new(),
             exprs: Chunked::new(),
+            exprs_cold: Chunked::new(),
             nats: Chunked::new(),
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
@@ -323,6 +321,10 @@ impl Terms for Data {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.exprs.get(e.0)
+    }
+    #[inline(always)]
+    fn expr_cold(&self, e: ExprId) -> &ExprCold {
+        self.exprs_cold.get(e.0)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
@@ -445,6 +447,7 @@ impl Store {
     /// the usual chunks (and `expr_table` then falls back to the per-chunk table).
     pub fn reserve_exprs(&self, n: u32) {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
+        self.data.exprs_cold.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
     /// A handle for interning from the current thread.
@@ -473,6 +476,7 @@ impl Store {
         data.levels.allocate_chunks_below(data.len(K_LEVEL));
         data.lists.allocate_chunks_below(data.len(K_LIST));
         data.exprs.allocate_chunks_below(data.len(K_EXPR));
+        data.exprs_cold.allocate_chunks_below(data.len(K_EXPR));
         data.nats.allocate_chunks_below(data.len(K_NAT));
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
@@ -507,6 +511,22 @@ impl Store {
         f
     }
 
+    /// [`Store::intern`] of an expression node and its cold half, at one id in their two arrays.
+    #[inline]
+    fn intern_expr_node(&self, block: &mut Block, node: ExprNode, cold: ExprCold) -> u32 {
+        let hash = cold.hash();
+        let (exprs, colds) = (&self.data.exprs, &self.data.exprs_cold);
+        let mut t = self.index[K_EXPR][shard_of(hash)].lock();
+        if let Some(&id) = t.find(hash, |&id| exprs.get(id).same(colds.get(id), &node, &cold)) {
+            return id;
+        }
+        let id = block.alloc(&self.data.next[K_EXPR], BLOCK[K_EXPR]);
+        exprs.write(id, node);
+        colds.write(id, cold);
+        t.insert_unique(hash, id, |&id| colds.get(id).hash());
+        id
+    }
+
     #[inline]
     fn intern<T: Copy + Hashed>(
         &self,
@@ -532,6 +552,10 @@ impl Terms for Store {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
+    }
+    #[inline(always)]
+    fn expr_cold(&self, e: ExprId) -> &ExprCold {
+        self.data.expr_cold(e)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
@@ -649,6 +673,10 @@ impl Terms for Builder<'_> {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.store.data.expr(e)
+    }
+    #[inline(always)]
+    fn expr_cold(&self, e: ExprId) -> &ExprCold {
+        self.store.data.expr_cold(e)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
@@ -775,16 +803,11 @@ impl TermsMut for Builder<'_> {
     }
 
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
-        let d = &self.store.data;
-        let node = ExprNode::build(v, &Env(d));
-        ExprId(self.store.intern(
-            K_EXPR,
-            &d.exprs,
-            &mut self.blocks[K_EXPR],
-            node.hash(),
-            |e| e.same(&node),
-            || node,
-        ))
+        let (node, cold) = ExprNode::build(v, &Env(&self.store.data));
+        ExprId(
+            self.store
+                .intern_expr_node(&mut self.blocks[K_EXPR], node, cold),
+        )
     }
 
     fn intern_big_nat(&mut self, n: BigUint) -> NatId {
@@ -1005,13 +1028,14 @@ impl Frozen {
         self.data.len(K_EXPR)
     }
 
-    /// Calls `f` on every expression, in id order.
-    pub fn for_each_expr(&self, mut f: impl FnMut(ExprId, &ExprNode)) {
+    /// Calls `f` on every expression and its cold half, in id order.
+    pub fn for_each_expr(&self, mut f: impl FnMut(ExprId, &ExprNode, &ExprCold)) {
+        let colds = &self.data.exprs_cold;
         self.data
             .exprs
             .for_each_slot(self.data.len(K_EXPR), |i, n| {
                 if !n.is_hole() {
-                    f(ExprId(i), n)
+                    f(ExprId(i), n, colds.get(i))
                 }
             });
     }
@@ -1053,24 +1077,28 @@ impl Frozen {
     }
 
     #[inline]
-    pub(crate) fn find_expr(&self, node: &ExprNode) -> Option<ExprId> {
+    pub(crate) fn find_expr(&self, node: &ExprNode, cold: &ExprCold) -> Option<ExprId> {
+        let (exprs, colds) = (&self.data.exprs, &self.data.exprs_cold);
+        let same = |id: u32| exprs.get(id).same(colds.get(id), node, cold);
+        let hash = cold.hash();
         if let Some(d) = &self.deferred_exprs {
             // The deferred index holds the leaves alone: an overlay's compound terms keep
-            // their own ids even where the store has the same term (spec 014 DEC-12).
+            // their own ids even where the store has the same term (spec 014 DEC-15).
             if !node.kind().is_leaf() {
                 return None;
             }
-            let exprs = &self.data.exprs;
             let leaves = d
                 .leaves
                 .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
-            return leaves
-                .find(node.hash(), |&id| exprs.get(id).same(node))
-                .copied()
-                .map(ExprId);
+            return leaves.find(hash, |&id| same(id)).copied().map(ExprId);
         }
-        self.find(K_EXPR, &self.data.exprs, node.hash(), |e| e.same(node))
-            .map(ExprId)
+        match &self.index {
+            FrozenIndex::Heap(index) => index[K_EXPR][shard_of(hash)]
+                .find(hash, |&id| same(id))
+                .copied(),
+            FrozenIndex::Flat(index, _) => index[K_EXPR].find(hash, same),
+        }
+        .map(ExprId)
     }
 
     #[inline]
@@ -1124,6 +1152,10 @@ impl Terms for Frozen {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
+    }
+    #[inline(always)]
+    fn expr_cold(&self, e: ExprId) -> &ExprCold {
+        self.data.expr_cold(e)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
