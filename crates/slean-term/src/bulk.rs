@@ -109,7 +109,9 @@ impl RawExpr {
             ExprKind::Lam | ExprKind::Pi => (self.b, self.c, 0, self.a),
             ExprKind::Let => (self.b, self.c, self.d, self.a),
             ExprKind::Proj => (self.b, self.c, 0, self.a),
-            _ => (self.a, self.b, 0, 0),
+            // A loader may keep four words of its own in a record before it fixes it up (an
+            // export reader's constant: a name, a chunk, a level list's span).
+            _ => (self.a, self.b, self.c, self.d),
         };
         let n = ExprNode {
             kind: self.kind,
@@ -128,7 +130,7 @@ impl RawExpr {
         let (a, b, cc, d) = match n.kind {
             ExprKind::Lam | ExprKind::Pi | ExprKind::Proj => (c.w, n.x, n.y, 0),
             ExprKind::Let => (c.w, n.x, n.y, n.z),
-            _ => (n.x, n.y, 0, 0),
+            _ => (n.x, n.y, n.z, c.w),
         };
         RawExpr {
             kind: n.kind,
