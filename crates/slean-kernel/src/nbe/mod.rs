@@ -432,9 +432,24 @@ fn frame_hash(vals: &[V]) -> u32 {
     (x >> 32) as u32
 }
 
-/// The hash an environment is indexed by: a frame's values', or a node's value and tail's.
+/// The hash of a sparse frame of `len` slots holding `live` in the slots of support set `set`.
+#[inline(always)]
+fn sparse_frame_hash(set: u32, len: u32, live: &[V]) -> u32 {
+    const K: u64 = 0xf135_7aea_2e62_a9c5;
+    let mut x = (0x5bd1_e995_0000_0000 ^ (u64::from(set) << 16) ^ u64::from(len)).wrapping_mul(K);
+    for &v in live {
+        x = (x.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(K);
+    }
+    (x >> 32) as u32
+}
+
+/// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
+/// length), or a node's value and tail's.
 fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
-    if n.frame {
+    if n.frame && n.sparse {
+        let at = n.head.0 as usize;
+        sparse_frame_hash(n.base.0, n.len, &fv[at..at + usize::from(n.depth)])
+    } else if n.frame {
         frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.len) as usize])
     } else {
         (mix2(u64::from(n.head.0), u64::from(n.tail.0)) >> 32) as u32
@@ -588,8 +603,6 @@ pub(crate) struct Vk<
     wide_sets: Vec<Box<[u64]>>,
     wide_index: FxHashMap<Box<[u64]>, u32>,
     wide_of: FxHashMap<u32, u32>,
-    /// The frames [`Vk::trim_wide`] built, by support set and the values in its slots.
-    wide_frames: FxHashMap<(u32, SmallVec<[V; 8]>), u32>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
@@ -929,7 +942,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             wide_sets: Vec::new(),
             wide_index: FxHashMap::default(),
             wide_of: FxHashMap::default(),
-            wide_frames: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: MemoMap::with_capacity(1 << 8),
@@ -1054,7 +1066,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
-        self.wide_frames.clear();
         for c in self.support_cache.iter_mut() {
             if c.0 & LOCAL_BIT != 0 && c.0 != u32::MAX {
                 *c = (u32::MAX, 0);
@@ -1092,6 +1103,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             depth: 0,
             open: false,
             frame: false,
+            sparse: false,
         });
         if !keep_levels {
             self.sub_args.push((SmallVec::new(), SmallVec::new()));
@@ -1153,7 +1165,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.support_local, entries);
         map(&mut self.wide_index, entries);
         map(&mut self.wide_of, entries);
-        map(&mut self.wide_frames, entries);
         vec(&mut self.wide_sets, entries);
         map(&mut self.loaded_consts, entries);
         map(&mut self.own_consts, entries);
@@ -1234,7 +1245,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
-            + map(&self.wide_frames)
             + map(&self.arg_masks)
             + map(&self.pi_typed_ty)
             + map(&self.const_ty)
@@ -1974,6 +1984,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             depth,
             open: t.open || self.open(v),
             frame: false,
+            sparse: false,
         });
         debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, id);
@@ -2001,6 +2012,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let slot = match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
             n.frame
+                && !n.sparse
                 && n.len as usize == len
                 && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
         }) {
@@ -2021,6 +2033,66 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             depth: 0,
             open,
             frame: true,
+            sparse: false,
+        });
+        debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
+        self.env_index.insert_at(slot, h32, id);
+        EnvId(id)
+    }
+
+    /// The value in slot `k` (below its length) of sparse frame `n`: its value if the frame's
+    /// support set has the slot, else the placeholder.
+    #[cold]
+    #[inline(never)]
+    fn sparse_get(&self, n: &EnvNode, k: u32) -> V {
+        let words = &self.wide_sets[n.base.0 as usize];
+        let (w, b) = ((k / 64) as usize, k % 64);
+        match words.get(w) {
+            Some(&word) if word >> b & 1 == 1 => {
+                let below: u32 = words[..w].iter().map(|x| x.count_ones()).sum();
+                let rank = below + (word & ((1u64 << b) - 1)).count_ones();
+                self.frame_vals[(n.head.0 + rank) as usize]
+            }
+            _ => self.w.dummy,
+        }
+    }
+
+    /// The sparse frame of `len` slots whose support set `set` has its values appended to the
+    /// frame arena from `start` on, in slot order (spec 014 FR24): an existing one with those
+    /// values (the appended ones are then dropped), or a new one over them, where they are.
+    fn sparse_frame_at(&mut self, set: u32, len: u32, start: usize) -> EnvId {
+        let count = self.frame_vals.len() - start;
+        debug_assert!(count <= usize::from(u8::MAX));
+        stat!(self.frames);
+        let h32 = sparse_frame_hash(set, len, &self.frame_vals[start..]);
+        let (envs, fv) = (&self.envs, &self.frame_vals);
+        let slot = match self.env_index.find_or_vacant(h32, |id| {
+            let n = &envs[id as usize];
+            n.frame
+                && n.sparse
+                && n.base.0 == set
+                && n.len == len
+                && usize::from(n.depth) == count
+                && fv[n.head.0 as usize..n.head.0 as usize + count] == fv[start..]
+        }) {
+            Ok(id) => {
+                self.frame_vals.truncate(start);
+                return EnvId(id);
+            }
+            Err(slot) => slot,
+        };
+        stat!(self.new_envs);
+        let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
+        let id = self.envs.len() as u32;
+        self.envs.push(EnvNode {
+            head: V(start as u32),
+            tail: EnvId::EMPTY,
+            len,
+            base: EnvId(set),
+            depth: count as u8,
+            open,
+            frame: true,
+            sparse: true,
         });
         debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, id);
@@ -2033,7 +2105,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn env_next(&self, (e, off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
         let n = &self.envs[e.0 as usize];
         if n.frame {
-            (off < n.len).then(|| (self.frame_vals[(n.head.0 + off) as usize], (e, off + 1)))
+            (off < n.len).then(|| {
+                let v = if n.sparse {
+                    self.sparse_get(n, off)
+                } else {
+                    self.frame_vals[(n.head.0 + off) as usize]
+                };
+                (v, (e, off + 1))
+            })
         } else if n.len == 0 {
             None
         } else {
@@ -2076,6 +2155,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let n = older(e);
             if n.frame {
                 if k < n.len {
+                    if n.sparse {
+                        return Ok(self.sparse_get(n, k));
+                    }
                     let at = (n.head.0 + k) as usize;
                     debug_assert!(at < self.frame_vals.len());
                     // SAFETY: tier 1, as above: a frame's values `head..head + len` were
@@ -2259,43 +2341,46 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if ce == env.0 && cm == key {
             return EnvId(cr);
         }
-        // The frame is the set's and the values in its slots: found by them (a lookup per slot
-        // read) before one of all `k` slots is built (lean-bench recursion-match: 575 k frames of
-        // about 162 slots holding 8 values, spec 014 FR24).
-        let mut live: SmallVec<[V; 8]> = SmallVec::new();
+        // The frame holds the values of the slots the term reads alone, its others the
+        // placeholder (a sparse frame): one of all `k` slots was built for each closure
+        // (lean-bench recursion-match: 575 k frames of about 162 slots holding 8 values; on the
+        // RH export a declaration's environments reached 1 GiB, spec 014 FR24).
+        let start = self.frame_vals.len();
         for (w, &word) in set.iter().enumerate() {
             let mut m = word;
             while m != 0 {
                 let i = (w as u32) * 64 + m.trailing_zeros();
                 m &= m - 1;
                 match self.env_get(env, i) {
-                    Ok(v) => live.push(v),
+                    Ok(v) => self.frame_vals.push(v),
                     // A loose variable beyond the environment: keep it so the error surfaces.
-                    Err(_) => return env,
+                    Err(_) => {
+                        self.frame_vals.truncate(start);
+                        return env;
+                    }
                 }
             }
         }
-        let wkey = (s, live);
-        if let Some(&id) = self.wide_frames.get(&wkey) {
-            self.trim_cache[slot] = (env.0, key, id);
-            return EnvId(id);
-        }
-        let start = self.frame_vals.len();
-        let mut c = (env, 0);
-        for i in 0..k {
-            let Some((v, next)) = self.env_next(c) else {
-                self.frame_vals.truncate(start);
-                return env;
-            };
-            let x = if has(i) { v } else { self.w.dummy };
-            self.frame_vals.push(x);
-            c = next;
-        }
         stat!(self.trim_builds);
-        stat!(self.trim_pushes += k as usize);
-        let out = self.frame_at(start);
+        let out = if self.frame_vals.len() - start <= usize::from(u8::MAX) {
+            self.sparse_frame_at(s, k, start)
+        } else {
+            // A set of more slots than a sparse frame counts: a frame of all of them.
+            self.frame_vals.truncate(start);
+            let mut c = (env, 0);
+            for i in 0..k {
+                let Some((v, next)) = self.env_next(c) else {
+                    self.frame_vals.truncate(start);
+                    return env;
+                };
+                let x = if has(i) { v } else { self.w.dummy };
+                self.frame_vals.push(x);
+                c = next;
+            }
+            stat!(self.trim_pushes += k as usize);
+            self.frame_at(start)
+        };
         self.trim_cache[slot] = (env.0, key, out.0);
-        self.wide_frames.insert(wkey, out.0);
         out
     }
 
@@ -2682,6 +2767,48 @@ mod buffers_tests {
         assert_eq!(t0, t1, "slot 5 is not read");
         assert_ne!(t0, t2, "slot 69 is read");
         assert_ne!(t0, envs[0], "a trimmed environment");
+    }
+
+    /// spec 014 FR24: a closure's frame past 63 slots holds the values of the slots its term
+    /// reads alone (a sparse frame), and reads as the frame of all its slots would: those
+    /// values where its term reads, the placeholder elsewhere, by index and in order.
+    #[test]
+    fn a_sparse_frame_reads_as_its_whole_frame() {
+        let store = slean_term::Store::new();
+        let body = {
+            let mut b = store.builder();
+            let [x0, x3, x64, x69] = [0, 3, 64, 69].map(|i| b.intern_expr(ExprView::BVar(i)));
+            let f = b.intern_expr(ExprView::App(x69, x64));
+            let f = b.intern_expr(ExprView::App(f, x3));
+            b.intern_expr(ExprView::App(f, x0))
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        // Slot `i` of 70 holds the literal `i` (the last pushed is slot 0).
+        let mut e = EnvId::EMPTY;
+        for i in (0..70u64).rev() {
+            let v = w.mk_nat_small(i);
+            e = w.push(e, v);
+        }
+        let t = w.trim(e, body);
+        let n = w.envs[t.0 as usize];
+        assert!(n.frame && n.sparse && n.len == 70 && n.depth == 4, "{n:?}");
+        let mut c = (t, 0);
+        for i in 0..70u32 {
+            let want = if [0, 3, 64, 69].contains(&i) {
+                w.env_get(e, i).expect("a slot")
+            } else {
+                w.w.dummy
+            };
+            assert_eq!(w.env_get(t, i).expect("a slot"), want, "slot {i}");
+            let (v, next) = w.env_next(c).expect("a slot");
+            assert_eq!(v, want, "slot {i} in order");
+            c = next;
+        }
+        assert!(w.env_next(c).is_none());
+        assert!(w.env_get(t, 70).is_err());
+        assert_eq!(w.trim(e, body), t, "found again by its values");
     }
 
     /// spec 014 FR17: a worker's session is its share of the budget: 2^18 values alone and for up

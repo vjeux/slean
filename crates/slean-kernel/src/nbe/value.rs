@@ -144,7 +144,9 @@ impl Memo {
 /// An environment node: a value on top of an environment, or a frame (`frame`: `len`
 /// values stored from index `head` of the frame arena, with no tail). A node also records
 /// the frame (or empty environment) under its run of nodes and the run's length, so a
-/// lookup walks at most the run.
+/// lookup walks at most the run. A sparse frame (`sparse`, spec 014 FR24) holds only the
+/// values of the slots of a support set (its id in `base`, their count in `depth`), from
+/// `head`: its other slots up to `len` are the placeholder.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EnvNode {
     pub head: V,
@@ -154,6 +156,7 @@ pub(crate) struct EnvNode {
     pub depth: u8,
     pub open: bool,
     pub frame: bool,
+    pub sparse: bool,
 }
 
 /// A local declaration.
