@@ -3,8 +3,8 @@ open Lean Meta
 
 /-! `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` (spec 014 FR29) are answered by the fast
 kernel as the reference kernel answers them, in a local context of variables and `let`
-variables, metadata included, and their errors with Lean's exceptions; a variable outside the context is
-the reference's. -/
+variables, metadata included, and their errors with Lean's exceptions, a variable outside the context
+included. -/
 
 def double (n : Nat) : Nat := n + n
 
@@ -41,5 +41,6 @@ run_meta do
     -- An ill-typed term: Lean's exception, in the query's local context.
     showE (Kernel.check env lctx (mkApp x x))
     showE (Kernel.check env lctx (.lam `z (mkConst ``Nat) (mkApp2 (mkConst ``plus) (.bvar 0) (mkConst ``Bool.true)) .default))
-    -- The reference's: a variable outside the context.
+    -- A variable outside the context: reduced around, reported where its type is needed.
     showE (Kernel.whnf env {} (dbl x))
+    showE (Kernel.check env {} (dbl x))

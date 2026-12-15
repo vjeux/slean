@@ -200,9 +200,9 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
 
 /// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` in a local context of
 /// variables and `let` variables (metadata included) are answered by the fast kernel, with the
-/// reference's answers, and ill-typed terms with its exceptions (spec 014 FR31); a variable outside
-/// the context is the reference's (one query of the census); held against the reference, no answer
-/// differs.
+/// reference's answers, and ill-typed terms with its exceptions (spec 014 FR31), a variable outside
+/// the context included; none left to the reference (the census); held against the reference, no
+/// answer differs.
 #[test]
 fn kernel_queries_are_the_fast_kernels() {
     let Some(lean) = lean() else {
@@ -241,7 +241,7 @@ fn kernel_queries_are_the_fast_kernels() {
     let _ = std::fs::remove_file(&shadow);
     assert!(disagreements.is_empty(), "{disagreements}");
     let queries: Vec<&str> = left.lines().filter(|l| l.contains("Kernel.")).collect();
-    assert_eq!(queries.len(), 1, "{left}");
+    assert!(queries.is_empty(), "{left}");
 }
 
 /// spec 014 FR31: the fast kernel's rejections are reported as the reference kernel reports them:

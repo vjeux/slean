@@ -334,15 +334,14 @@ pub(crate) fn add_checked(
             r
         }
         Mode::Nbe => {
-            // The reference counts unfoldings for `diagnostics` and reports a cancellation
-            // itself.
+            // The reference counts unfoldings for `diagnostics`.
             if env.get_diag().is_enabled() {
                 census(|| (decl_label(d), "diagnostics".into()));
                 return reference();
             }
+            // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
             if crate::interrupt::cancel_requested() {
-                census(|| (decl_label(d), "cancelled".into()));
-                return reference();
+                return Err(Box::new(crate::exception::KernelError::Interrupted));
             }
             // slean-kernel's own speculative check, valid for this environment.
             if let Some(e) = speculated() {
@@ -487,6 +486,9 @@ struct Dec<'s, B: TermsMut> {
     /// Decoding a query's terms ([`kernel_query`]): a free variable is one of its context's (in
     /// `m.fvars`, the checker's own variables).
     query: bool,
+    /// The free variables of a query's terms its context does not declare, by the checker's id
+    /// ([`OUTSIDE_FVARS`] on).
+    outside: Vec<(u32, Obj)>,
     /// Metadata kept as Lean's objects, for terms the fast kernel gives back ([`Enc`]): each
     /// metadata object (by address) as a marker the kernel reads through, `[(anonymous, n)]` for the
     /// n-th; otherwise every metadata node holds one empty map, as its contents never matter to
@@ -508,6 +510,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             queued: FxHashSet::default(),
             by_id: None,
             query: false,
+            outside: Vec::new(),
             mdatas: None,
         }
     }
@@ -652,7 +655,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ExprKind::FVar => {
                     let n = self.name(fvar_name(e));
                     if self.query && !self.m.fvars.contains_key(&n) {
-                        self.unsupported.get_or_insert(UNKNOWN_FVAR);
+                        // A variable the query's context does not declare: one the checker knows
+                        // nothing of, as Lean's kernel takes it (reduced around, reported when its
+                        // type is needed).
+                        let id = OUTSIDE_FVARS + self.m.fvars.len() as u32;
+                        self.outside.push((id, e.clone()));
+                        self.m.fvars.insert(n, id);
                     }
                     let next = self.m.fvars.len() as u32;
                     ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
@@ -1675,9 +1683,9 @@ fn decode_own_into(
 /// Why a check whose terms hold a natural number literal with a negative number is the
 /// reference's ([`Dec::unsupported`]).
 const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
-/// Why a query whose terms hold a free variable its context does not declare is the reference's
-/// (which reports it).
-const UNKNOWN_FVAR: &str = "a free variable outside the context";
+/// The checker's ids of the free variables a query's terms hold and its context does not declare
+/// ([`Dec::outside`]): past any variable the checker makes.
+const OUTSIDE_FVARS: u32 = 1 << 30;
 /// Why a query whose terms hold a metavariable is the reference's (which reports it, or reduces
 /// around it).
 const QUERY_MVAR: &str = "a metavariable in a query";
@@ -2652,6 +2660,7 @@ pub(crate) fn kernel_query(
             let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Obj> = FxHashMap::default();
             let mut mdatas = Some((Vec::new(), FxHashMap::default()));
+            let mut outside: Vec<(u32, Obj)> = Vec::new();
             // The context's declarations as the checker's own variables, in the context's order.
             for d in &decls {
                 let (fv, name, ty, value) = {
@@ -2667,6 +2676,7 @@ pub(crate) fn kernel_query(
                     if dec.unsupported.is_some() {
                         return None;
                     }
+                    outside.append(&mut dec.outside);
                     by_id = dec.by_id.take().unwrap_or_default();
                     mdatas = dec.mdatas.take();
                     memo = std::mem::take(&mut dec.m);
@@ -2690,10 +2700,12 @@ pub(crate) fn kernel_query(
                 if dec.unsupported.is_some() {
                     return None;
                 }
+                outside.append(&mut dec.outside);
                 by_id = dec.by_id.take().unwrap_or_default();
                 mdatas = dec.mdatas.take();
                 ids
             };
+            fvars.extend(outside);
             let kvs = mdatas.map(|(v, _)| v).unwrap_or_default();
             let answer = match q {
                 Query::Whnf => tc.whnf(ids[0]).map(Ok),
@@ -2761,7 +2773,10 @@ fn query_decls(lctx: &Obj, args: &[&Obj]) -> Option<Vec<crate::local_ctx::LocalD
                         continue;
                     }
                     names.push(n.clone());
-                    let d = l.find_local_decl(n)?;
+                    // A variable the context does not declare is the checker's unknown one.
+                    let Some(d) = l.find_local_decl(n) else {
+                        continue;
+                    };
                     let k = Nat::view(d.0.field(0));
                     if !k.is_small() {
                         return None;
