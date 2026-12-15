@@ -170,7 +170,7 @@ jobs:
           llvm-objcopy --version
           llvm-strip --version
           zstd --version
-          lean --version
+          & "$env:LEAN_SYSROOT\bin\lean.exe" --version
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): for 4.36.0, whose
       # Lean is the stock one, Lean's sources at its tag; another version's come with its build.
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
