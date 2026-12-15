@@ -449,18 +449,35 @@ fn jit_threshold() -> u32 {
 /// boxes every argument). Without either, the interpreter runs the function itself.
 fn jit_native(code: &Code) -> Option<Native> {
     let j = code.jit_code()?;
-    match j.boxed {
-        Some(b) => Some(Native {
-            addr: b as *mut c_void,
+    entry(
+        code,
+        j.boxed.map(|b| b as *mut c_void),
+        j.unboxed as *mut c_void,
+    )
+}
+
+/// spec 015 FR10: how the interpreter may enter `code`'s native code, given its boxed wrapper's
+/// address (if any) and its own entry's (null if none): through the wrapper, or through its own
+/// entry only when that takes and returns objects only, as [`call_native`] boxes every argument and
+/// unboxes a scalar result. A function with an unboxed parameter or result and no wrapper (code
+/// slean-cc compiled from IR for the stock toolchain's bundled programs, linked into
+/// libleanshared: no `_boxed` wrapper of its own) is run by the interpreter instead.
+fn entry(code: &Code, boxed: Option<*mut c_void>, unboxed: *mut c_void) -> Option<Native> {
+    match boxed {
+        Some(b) if !b.is_null() => Some(Native {
+            addr: b,
             boxed: true,
         }),
-        None if !code.ret.is_scalar() && !code.params.iter().any(|p| p.ty.is_scalar()) => {
+        _ if !unboxed.is_null()
+            && !code.ret.is_scalar()
+            && !code.params.iter().any(|p| p.ty.is_scalar()) =>
+        {
             Some(Native {
-                addr: j.unboxed as *mut c_void,
+                addr: unboxed,
                 boxed: false,
             })
         }
-        None => None,
+        _ => None,
     }
 }
 
@@ -511,6 +528,33 @@ mod jit_native_tests {
         };
         let n = super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped)).unwrap();
         assert!(n.boxed && n.addr as usize == 0x2000);
+    }
+
+    /// spec 015 FR10: a function found by symbol is entered the same way: through its `_boxed`
+    /// wrapper, else through its own entry only when that takes and returns objects. Without a
+    /// wrapper, a function with an unboxed parameter or result (`instBEqOption.beq`'s
+    /// specializations, which libleanshared holds compiled from IR without wrappers) runs
+    /// interpreted: entered with boxed arguments, its `Bool` result read as an object crashed `#eval
+    /// (← IO.getEnv "X") == some "1"` under `import Lean` in a process running libleanshared.
+    #[test]
+    fn symbols_without_a_boxed_wrapper_are_entered_only_with_objects() {
+        let jit = JitCode {
+            unboxed: 0,
+            boxed: None,
+        };
+        let o = || IrType::Object;
+        let p = 0x3000 as *mut std::ffi::c_void;
+        let objects = code(&[o(), o()], o(), jit);
+        let n = super::entry(&objects, None, p).unwrap();
+        assert!(!n.boxed && n.addr == p);
+        let beq = code(&[o(), o()], IrType::UInt8, jit);
+        assert!(super::entry(&beq, None, p).is_none());
+        let scalar_arg = code(&[IrType::UInt64], o(), jit);
+        assert!(super::entry(&scalar_arg, None, p).is_none());
+        let w = 0x4000 as *mut std::ffi::c_void;
+        let n = super::entry(&beq, Some(w), p).unwrap();
+        assert!(n.boxed && n.addr == w);
+        assert!(super::entry(&objects, None, std::ptr::null_mut()).is_none());
     }
 }
 
@@ -1043,12 +1087,8 @@ impl Interp {
                     mangled = e;
                 }
                 let p = abi::lookup_native(&mangled);
-                if !p.is_null() {
-                    r = Some(Native {
-                        addr: p,
-                        boxed: false,
-                    });
-                } else {
+                r = entry(code, None, p);
+                if r.is_none() {
                     // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
                     missed = Some(if code.is_extern { boxed } else { mangled });
                 }
