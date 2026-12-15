@@ -522,6 +522,7 @@ pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool
 
 /// `isExprDefEq t s`.
 pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+    let _bridge = crate::arena_bridge::enter(m, &[&t, &s]);
     let dctx = lean_types::lean::meta::basic::DefEqContext::mk(
         t.clone(),
         s.clone(),
