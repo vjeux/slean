@@ -61,6 +61,8 @@ struct Worker {
 
 /// What the zygote's loop holds that a worker must not keep.
 struct Zygote {
+    /// The zygote's socket, where its workers send their imports (spec 042 FR2).
+    socket: PathBuf,
     listener: UnixListener,
     /// SIGCHLD, blocked and read here.
     exits: SignalFd,
@@ -72,6 +74,9 @@ fn serve(socket: &Path) -> Result<(), String> {
     // The watchdog that started the zygote: the zygote ends once it is gone.
     let parent = nix::unistd::getppid();
     slean_rt::startup::init_fork_server()?;
+    // spec 042 FR2: the zygote's imports validate their files on its own thread: worker threads would
+    // outlive them and refuse every later fork.
+    slean_olean::prevalidate::disable();
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
     let mut sigchld = SigSet::empty();
@@ -82,6 +87,7 @@ fn serve(socket: &Path) -> Result<(), String> {
     let exits = SignalFd::with_flags(&sigchld, SfdFlags::SFD_CLOEXEC | SfdFlags::SFD_NONBLOCK)
         .map_err(|e| format!("signalfd: {e}"))?;
     let mut z = Zygote {
+        socket: socket.to_path_buf(),
         listener,
         exits,
         sigchld,
@@ -161,6 +167,11 @@ impl Zygote {
                 return None;
             }
         };
+        // spec 042 FR2: a worker's import, made here too for the workers forked afterwards.
+        if let Some(path) = req.get("preload").and_then(|v| v.as_str()) {
+            preload(Path::new(path));
+            return None;
+        }
         let args: Option<Vec<String>> = req.get("args").and_then(|a| {
             a.as_array()?
                 .iter()
@@ -194,7 +205,12 @@ impl Zygote {
                 let _ = nix::unistd::close(conn.as_raw_fd());
                 let _ = self.sigchld.thread_unblock();
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
-                std::process::exit(run_worker(&args, Path::new(cwd), Path::new(sock)))
+                std::process::exit(run_worker(
+                    &args,
+                    Path::new(cwd),
+                    Path::new(sock),
+                    &self.socket,
+                ))
             }
             Ok(pid) => {
                 answer(&conn, serde_json::json!({ "pid": pid }));
@@ -232,7 +248,7 @@ impl Zygote {
 
 /// In a worker: its standard streams on two connections to its shim's socket, then
 /// `lean <args>` in the shim's directory.
-fn run_worker(args: &[String], cwd: &Path, sock: &Path) -> i32 {
+fn run_worker(args: &[String], cwd: &Path, sock: &Path, zygote: &Path) -> i32 {
     let connect = |tag: &[u8]| -> std::io::Result<UnixStream> {
         let mut s = UnixStream::connect(sock)?;
         s.write_all(tag)?;
@@ -251,6 +267,10 @@ fn run_worker(args: &[String], cwd: &Path, sock: &Path) -> i32 {
     if std::env::set_current_dir(cwd).is_err() {
         return 1;
     }
+    // spec 042 FR2: an import the worker makes itself (not one the zygote froze) is sent to the
+    // zygote, which makes it too for the workers it forks afterwards.
+    let zygote = zygote.to_path_buf();
+    slean_elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
     slean_rt::startup::run_shell(args)
 }
 
@@ -440,4 +460,56 @@ mod tests {
         assert_eq!(super::shim_with(&missing, &["--worker".into()]), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// In a worker: the arguments of an import it made itself, saved to a file (a compacted region,
+/// as a module's data is) that the zygote reads, and the zygote asked to make it too.
+fn send_preload(zygote: &Path, args: lean_obj::Obj) {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::init::system::file_path::FilePathApi as _;
+    let dir = zygote.parent().unwrap_or(Path::new("/tmp"));
+    let file = dir.join(format!("slean-worker-import-{}.olean", std::process::id()));
+    let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
+        &file.to_string_lossy(),
+    ));
+    // The region writer takes any object graph without closures: `ModuleData` names its type only.
+    let data = lean_types::lean::environment::ModuleData::from_obj(args);
+    if slean_env::module_data::save_module_data(
+        &fname,
+        &lean_types::init::prelude::Name::anonymous(),
+        &data,
+    )
+    .is_err()
+    {
+        return;
+    }
+    if let Ok(mut c) = UnixStream::connect(zygote) {
+        let req = serde_json::json!({ "preload": file.to_string_lossy() });
+        let _ = writeln!(c, "{req}");
+    }
+}
+
+/// In the zygote: the import a worker's file describes (see [`send_preload`]), made, frozen and
+/// kept (slean-elab's `preload_import`). The file's region stays mapped, as the environment holds
+/// its objects; the file itself is removed.
+fn preload(file: &Path) {
+    use lean_types::init::system::file_path::FilePathApi as _;
+    let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
+        &file.to_string_lossy(),
+    ));
+    let read = slean_env::module_data::read_module_data(&fname);
+    let _ = std::fs::remove_file(file);
+    let Ok(read) = read else {
+        return;
+    };
+    let args = lean_types::ProdApi::fst(&read).clone().into_obj();
+    if let Err(e) = slean_elab::import::preload_import(args) {
+        eprintln!(
+            "slean worker zygote: importing a worker's header: {}",
+            lean_calls::init::system::io_error::to_string(e).as_str()
+        );
+    }
+    // An import ends with initializers' execution off (`withImporting`): the workers forked
+    // afterwards import with it on, as `lean` sets it up.
+    slean_data::util::importing_flag::enable_initializers_execution();
 }

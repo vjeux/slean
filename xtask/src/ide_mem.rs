@@ -16,6 +16,8 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut header = "import Lean".to_string();
     let mut lean: Option<PathBuf> = None;
     let mut off = false;
+    let mut stagger: Option<u64> = None;
+    let mut verbose = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--files" => {
@@ -27,6 +29,14 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--header" => header = args.next().ok_or("--header takes a text")?,
             "--lean" => lean = Some(PathBuf::from(args.next().ok_or("--lean takes a path")?)),
             "--off" => off = true,
+            "--verbose" => verbose = true,
+            "--stagger" => {
+                stagger = Some(
+                    args.next()
+                        .and_then(|v| v.parse().ok())
+                        .ok_or("--stagger takes seconds")?,
+                )
+            }
             _ => return Err(format!("ide-mem: unknown argument {a}")),
         }
     }
@@ -46,7 +56,22 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     lsp.initialize(&dir, timeout)?;
     let start = Instant::now();
     let mut uris = BTreeSet::new();
+    let mut done = BTreeSet::new();
     for i in 0..files {
+        // `--stagger S`: the first file alone, then the others S seconds after its #check answered
+        // (the zygote imports a header after the first worker did; spec 042 FR2).
+        if i == 1
+            && let Some(s) = stagger
+        {
+            wait_checked(
+                &mut lsp,
+                &uris,
+                &mut done,
+                Instant::now() + timeout,
+                verbose,
+            )?;
+            std::thread::sleep(Duration::from_secs(s));
+        }
         let path = dir.join(format!("F{i}.lean"));
         let text = format!("{header}\n#check ({i} : Nat)\n");
         std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -58,30 +83,13 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         uris.insert(uri);
     }
     // Every file's `#check` answered: its header imported and its command elaborated.
-    let deadline = Instant::now() + timeout;
-    let mut done = BTreeSet::new();
-    while done.len() < uris.len() {
-        let v = lsp.next(deadline)?;
-        if v["method"] == "textDocument/publishDiagnostics" {
-            let uri = v["params"]["uri"].as_str().unwrap_or_default().to_string();
-            let checked = v["params"]["diagnostics"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|d| d["severity"] == 3);
-            let error = v["params"]["diagnostics"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find(|d| d["severity"] == 1);
-            if let Some(e) = error {
-                return Err(format!("{uri}: {}", e["message"]));
-            }
-            if checked && uris.contains(&uri) {
-                done.insert(uri);
-            }
-        }
-    }
+    wait_checked(
+        &mut lsp,
+        &uris,
+        &mut done,
+        Instant::now() + timeout,
+        verbose,
+    )?;
     let ready = start.elapsed();
     // Let the workers' background tasks settle before measuring.
     std::thread::sleep(Duration::from_secs(3));
@@ -104,6 +112,13 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             "forked worker"
         };
+        if verbose {
+            println!(
+                "  pid {p} {kind}: Pss {} MiB, private {} MiB",
+                m.pss / 1024,
+                m.private / 1024
+            );
+        }
         let e = kinds.entry(kind).or_default();
         e.0 += 1;
         e.1 += m.pss;
@@ -126,5 +141,39 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let _ = lsp.shutdown(Duration::from_secs(30));
     let _ = std::fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+/// Reads the server's messages until every file of `uris` not in `done` had its `#check`
+/// answered (an information diagnostic), adding them to `done`; an error diagnostic is an error.
+fn wait_checked(
+    lsp: &mut Lsp,
+    uris: &BTreeSet<String>,
+    done: &mut BTreeSet<String>,
+    deadline: Instant,
+    verbose: bool,
+) -> Result<(), String> {
+    while done.len() < uris.len() {
+        let v = lsp.next(deadline)?;
+        if verbose {
+            eprintln!(
+                "ide-mem: {}",
+                v.to_string().chars().take(300).collect::<String>()
+            );
+        }
+        if v["method"] == "textDocument/publishDiagnostics" {
+            let uri = v["params"]["uri"].as_str().unwrap_or_default().to_string();
+            let diags = v["params"]["diagnostics"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            if let Some(e) = diags.iter().find(|d| d["severity"] == 1) {
+                return Err(format!("{uri}: {}", e["message"]));
+            }
+            if diags.iter().any(|d| d["severity"] == 3) && uris.contains(&uri) {
+                done.insert(uri);
+            }
+        }
+    }
     Ok(())
 }

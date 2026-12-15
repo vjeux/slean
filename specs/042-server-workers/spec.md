@@ -16,12 +16,14 @@ Lean's language server (`lean --server`, the watchdog) runs one process per open
 ## Requirements
 
 - **FR1 — Workers forked from a zygote.** On Linux with slean's runtime, the language server's file workers MUST run in processes forked from the zygote (spec 010 FR27), each running `lean <args>` as the spawned worker would: the watchdog still spawns `lean --worker … <uri>` with pipes, kills and waits for it, and that process (the shim) relays its standard streams to the forked worker and exits with its exit code (128 plus its signal when it was killed). A shim that dies takes its worker with it, and the zygote ends within a second of the watchdog, its workers with it. When the zygote cannot start (another runtime, another system) or declines a request (`fork_runtime` refused), the worker MUST run in the spawned process as before, and `SLEAN_OFF=server-fork` MUST spawn every worker as before (spec 007).
+- **FR2 — Shared headers.** A worker forked from the zygote MUST take an import the zygote froze when its arguments (imports, options, trust level, plugins, import level and artifacts) and the search path are the same and none of its modules' files changed since, instead of importing; a worker that imports itself MUST have the zygote make the same import and freeze it (spec 010 FR26) for the workers forked afterwards. The zygote MUST keep at most three such imports (the oldest goes first) and MUST stay single-threaded between them.
 
 ## Verification plan
 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `xtask ide-smoke` (its editor session's workers forked from the zygote: diagnostics, edits, hover, definition, completion, cancellation, the worker's memory, didClose ending it); `xtask ide-mem` (K open files importing one header, the Pss and Rss of the server and every process under it, against --off); `worker_zygote_shim_needs_a_zygote` | integration, unit |
+| FR2 | `xtask ide-mem` (with --stagger: the workers opened after the first take its header from the zygote); `frozen_imports_are_keyed_by_the_arguments_values`; `xtask ide-smoke` | integration, unit |
 
 ## Decision log
 
@@ -29,6 +31,6 @@ Lean's language server (`lean --server`, the watchdog) runs one process per open
 
 The watchdog cannot fork its workers itself: it is multi-threaded (its forwarding tasks, the request mutex), and `fork_runtime` refuses a process with threads it does not know to be idle. A zygote started single-threaded forks them instead. The watchdog keeps spawning `lean --worker` with pipes, so its `Process.Child`, its pipes, `kill` and `wait` stay as they are; the spawned process only relays. The relay is plain reads and writes over two Unix socket connections the forked worker makes to the shim (its stdin and stdout on the first, its stderr on the second), not descriptors passed with `SCM_RIGHTS`, which would need `unsafe` to take ownership of the received descriptors outside the tier-1 core (spec 003). Approved by vjeux, relayed by the coordinator, Dec 15 2026; the spec number by the coordinator.
 
-## Open questions
+### DEC-2 — Headers frozen in the zygote after a worker imports them
 
-- **OQ1 — Shared headers.** The workers share the zygote's runtime, not yet an imported header: step 2 freezes each worker's imported header in the zygote (an LRU of three, the coordinator's cap) so that later workers with the same imports share one imported Mathlib.
+The zygote cannot know a file's imports before a worker reads the file, so the first worker of a header imports it itself and sends the zygote its import's arguments (as a compacted region file, the format of a module's data, so that the zygote makes the same import from the same values: the key, a hash of the arguments' values and the search path, then matches). The zygote imports it as the worker did, freezes the environment and keeps it; a worker forked afterwards with the same arguments takes it, with a fresh map of realized constants (spec 034 FR6's header cache does the same per process), unless a module's file changed since (its modification time), and a stale import is dropped. The lazily imported states are not computed in the zygote: computing Mathlib's took 6 GB that no worker reads. The zygote keeps itself single-threaded: an import there validates region files on its own thread (slean-olean's prevalidation workers would outlive it and refuse every later fork), and re-enables initializers after each import (`withImporting` turns them off). Three imports at most, the coordinator's cap. Dec 15 2026.

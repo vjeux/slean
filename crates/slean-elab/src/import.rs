@@ -111,6 +111,31 @@ fn import_modules_with_image(
                 ));
             }
         }
+        // spec 042 FR2: an import the worker zygote made and froze, unless a file changed since.
+        let key = import_key(
+            &imports,
+            &opts,
+            trust_level,
+            &plugins,
+            leak_env,
+            level,
+            &arts,
+            &slean_data::util::path::search_path_dirs(),
+        );
+        if let Some(env) = frozen_get(key) {
+            return Ok(env);
+        }
+        let hook_args = PRELOAD_HOOK.get().map(|_| {
+            pack_import_args(
+                &imports,
+                &opts,
+                trust_level,
+                &plugins,
+                leak_env,
+                level,
+                &arts,
+            )
+        });
         // `withImporting x`: `try importingRef.set true; x finally importingRef.set false;
         // runInitializersRef.set false`
         let flag =
@@ -165,6 +190,9 @@ fn import_modules_with_image(
                 // of a file page makes the 64 KiB around it resident (olean/db, a small interface fix).
                 std::mem::forget(s);
                 std::mem::forget(st);
+                if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                    hook(args);
+                }
                 return Ok(env);
             }
             let env = slean_env::module_data::finalize_import(
@@ -189,6 +217,9 @@ fn import_modules_with_image(
             )?;
             std::mem::forget(s);
             std::mem::forget(st);
+            if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                hook(args);
+            }
             Ok(env)
         })();
         importing.set(Obj::boxed(0));
@@ -823,4 +854,276 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
         crate::parse_imports_fast::println(fname.to_string().clone())?;
     }
     Ok(Obj::boxed(0))
+}
+
+// ---------------------------------------------------------------------------------------------
+// spec 042 FR2: imports a language server's worker zygote made and froze.
+
+/// An import the worker zygote froze: its arguments' key, the environment, and its modules'
+/// files with their modification times then (a file changed since makes it stale).
+struct Frozen {
+    key: u64,
+    env: lean_obj::Shared<LeanEnvironment>,
+    files: Vec<(std::path::PathBuf, Option<std::time::SystemTime>)>,
+}
+
+/// The zygote's frozen imports, newest last; inherited by the workers it forks.
+static FROZEN: std::sync::Mutex<Vec<Frozen>> = std::sync::Mutex::new(Vec::new());
+
+/// How many imports the zygote keeps (the oldest goes first).
+const FROZEN_MAX: usize = 3;
+
+/// What a forked worker does with an import it made itself: asks the zygote to make it too.
+type PreloadHook = Box<dyn Fn(Obj) + Send + Sync>;
+
+static PRELOAD_HOOK: std::sync::OnceLock<PreloadHook> = std::sync::OnceLock::new();
+
+/// spec 042 FR2: `hook` gets the arguments of every import this process makes itself, as one
+/// object for [`preload_import`] (a forked worker sends them to its zygote).
+pub fn set_preload_hook(hook: PreloadHook) {
+    let _ = PRELOAD_HOOK.set(hook);
+}
+
+/// `importModulesWithImage`'s arguments as one object, [`preload_import`]'s.
+fn pack_import_args(
+    imports: &LArray<Import>,
+    opts: &Options,
+    trust_level: u32,
+    plugins: &LArray<Plugin>,
+    leak_env: bool,
+    level: u8,
+    arts: &Obj,
+) -> Obj {
+    Obj::new_ctor(
+        0,
+        [
+            imports.clone().into_obj(),
+            opts.clone().into_obj(),
+            Nat::small(trust_level as usize).into_obj(),
+            plugins.clone().into_obj(),
+            Obj::boxed(leak_env as usize),
+            Obj::boxed(level as usize),
+            arts.clone(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// A key of an import's arguments: equal arguments give equal keys (a hash of their values).
+fn import_key(
+    imports: &LArray<Import>,
+    opts: &Options,
+    trust_level: u32,
+    plugins: &LArray<Plugin>,
+    leak_env: bool,
+    level: u8,
+    arts: &Obj,
+    search_path: &[String],
+) -> u64 {
+    use std::hash::Hasher as _;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for o in [imports.as_obj(), opts.as_obj(), plugins.as_obj(), arts] {
+        hash_value(o, &mut h, 0);
+    }
+    h.write_u32(trust_level);
+    h.write_u8(leak_env as u8);
+    h.write_u8(level);
+    // The modules are looked up on the search path: another one is another import.
+    for d in search_path {
+        h.write(d.as_bytes());
+    }
+    h.finish()
+}
+
+/// Hashes `o`'s value: scalars, constructors (their tag, fields and scalar bytes), strings,
+/// arrays and big numbers by what they hold; anything else (closures, references) by identity, so
+/// that two imports with them never look equal.
+fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
+    if let Some(n) = o.unbox() {
+        h.write_u8(0);
+        h.write_usize(n);
+        return;
+    }
+    if depth > 64 {
+        h.write_usize(o.addr());
+        return;
+    }
+    if let Some(c) = o.ctor() {
+        h.write_u8(1);
+        h.write_u8(c.tag());
+        h.write_usize(c.num_objs());
+        for i in 0..c.num_objs() {
+            hash_value(c.field(i), h, depth + 1);
+        }
+        for off in 0..c.scalar_size() {
+            h.write_u8(c.u8(off));
+        }
+    } else if o.is_string() {
+        h.write_u8(2);
+        h.write(LString::cast_ref(o).as_str().as_bytes());
+    } else if o.is_array() {
+        h.write_u8(3);
+        let a = LArray::<Obj>::cast_ref(o);
+        h.write_usize(a.len());
+        for x in a.iter() {
+            hash_value(x, h, depth + 1);
+        }
+    } else if o.tag() == Some(250) {
+        // A big natural number.
+        h.write_u8(4);
+        h.write(Nat::cast_ref(o).to_string().as_bytes());
+    } else {
+        h.write_u8(5);
+        h.write_usize(o.addr());
+    }
+}
+
+/// The modules of `env` with their files' modification times now.
+fn module_files(env: &LeanEnvironment) -> Vec<(std::path::PathBuf, Option<std::time::SystemTime>)> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = slean_env::environment::header(env);
+    header
+        .module_names()
+        .iter()
+        .filter_map(|m| slean_data::util::path::find_olean(m.clone()).ok())
+        .map(|f| {
+            let p = std::path::PathBuf::from(f.to_string().as_str());
+            let t = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+            (p, t)
+        })
+        .collect()
+}
+
+/// The frozen import of these arguments, unless a module's file changed since (then dropped):
+/// with a fresh map of realized constants, the one mutable part an import makes.
+fn frozen_get(key: u64) -> Option<LeanEnvironment> {
+    let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
+    let k = frozen.iter().position(|f| f.key == key)?;
+    let fresh = frozen[k]
+        .files
+        .iter()
+        .all(|(p, t)| std::fs::metadata(p).and_then(|m| m.modified()).ok() == *t);
+    if !fresh {
+        frozen.remove(k);
+        return None;
+    }
+    Some(fresh_realizations(frozen[k].env.get().clone()))
+}
+
+/// `env` as a new import leaves it: its import realization context with a new, empty map of
+/// realized constants (`finalizeImport` makes one per import; Lean/Environment.lean).
+pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
+    use lean_types::lean::environment::{
+        LeanEnvironmentApi as _, RealizationContext, RealizationContextApi as _,
+    };
+    let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
+        return env;
+    };
+    let map = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
+        <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as lean_containers::TreeMapExt<
+            Name,
+            Obj,
+        >>::empty(),
+    );
+    let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
+    env.with_import_realization_ctx_q(LOption::some(ctx))
+}
+
+/// spec 042 FR2: in the worker zygote, the import [`set_preload_hook`]'s `args` describe, made as
+/// the worker made it, the environment frozen (spec 010 FR26), and kept (the oldest of more than three dropped) for the workers forked afterwards,
+/// which take it instead of importing. `false` when it was kept already.
+pub fn preload_import(args: Obj) -> Result<bool, IoError> {
+    let c = args.ctor().expect("preload_import's arguments");
+    let imports = LArray::<Import>::from_obj(c.field(0).clone());
+    let opts = Options::from_obj(c.field(1).clone());
+    let trust_level = c.field(2).unbox().unwrap_or(0) as u32;
+    let plugins = LArray::<Plugin>::from_obj(c.field(3).clone());
+    let leak_env = c.field(4).unbox() == Some(1);
+    let level = c.field(5).unbox().unwrap_or(2) as u8;
+    let arts = c.field(6).clone();
+    let key = import_key(
+        &imports,
+        &opts,
+        trust_level,
+        &plugins,
+        leak_env,
+        level,
+        &arts,
+        &slean_data::util::path::search_path_dirs(),
+    );
+    if frozen_get(key).is_some() {
+        return Ok(false);
+    }
+    let env =
+        import_modules_with_image(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
+    // of Mathlib's here would hold gigabytes no worker reads).
+    env.as_obj().freeze_persistent();
+    let files = module_files(&env);
+    let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
+    frozen.retain(|f| f.key != key);
+    if frozen.len() >= FROZEN_MAX {
+        frozen.remove(0);
+    }
+    frozen.push(Frozen {
+        key,
+        env: lean_obj::Shared::new(env),
+        files,
+    });
+    Ok(true)
+}
+
+#[cfg(test)]
+mod frozen_import_tests {
+    use super::*;
+
+    fn imports(module: &str) -> LArray<Import> {
+        use lean_types::lean::setup::ImportApi as _;
+        LArray::from_vec(vec![Import::mk(
+            Name::str(Name::anonymous(), LString::new(module)),
+            false,
+            true,
+            false,
+        )])
+    }
+
+    /// `Options` (a `KVMap`) is its list of entries: no entry, or `pp := "x"`
+    /// (`DataValue.ofString`, constructor 0).
+    fn opts(set: bool) -> Options {
+        if !set {
+            return Options::from_obj(Obj::boxed(0));
+        }
+        let v = Obj::new_ctor(0, [LString::new("x").into_obj()], 0).finish();
+        let entry = Prod::<Name, Obj>::new(Name::str(Name::anonymous(), LString::new("pp")), v);
+        Options::from_obj(lean_types::List::from_vec(vec![entry.into_obj()]).into_obj())
+    }
+
+    /// spec 042 FR2: the key of an import is its arguments' values: equal arguments built apart
+    /// give the same key (a worker's import and the zygote's of the same header meet), and another
+    /// module, option, trust level, import level or search path another key.
+    #[test]
+    fn frozen_imports_are_keyed_by_the_arguments_values() {
+        let key = |m: &str, set: bool, trust: u32, level: u8, sp: &[String]| {
+            import_key(
+                &imports(m),
+                &opts(set),
+                trust,
+                &LArray::new(),
+                true,
+                level,
+                &Obj::boxed(0),
+                sp,
+            )
+        };
+        let k = key("Mathlib", true, 0, 2, &[]);
+        assert_eq!(k, key("Mathlib", true, 0, 2, &[]));
+        assert_ne!(k, key("Lean", true, 0, 2, &[]));
+        assert_ne!(k, key("Mathlib", false, 0, 2, &[]));
+        assert_ne!(k, key("Mathlib", true, 1024, 2, &[]));
+        assert_ne!(k, key("Mathlib", true, 0, 1, &[]));
+        assert_ne!(k, key("Mathlib", true, 0, 2, &["/lib".to_string()]));
+        // Nothing frozen in this process: no import is taken from the cache.
+        assert!(frozen_get(k).is_none());
+    }
 }

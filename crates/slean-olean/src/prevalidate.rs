@@ -19,6 +19,13 @@ pub type Validator = fn(&[&str]) -> Result<(), String>;
 
 static VALIDATOR: OnceLock<Validator> = OnceLock::new();
 static WALKS: AtomicU64 = AtomicU64::new(0);
+static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// No validation on worker threads in this process from now on (a fork server, which must stay
+/// single-threaded to fork: spec 042 FR2): an import validates its files as it reads them.
+pub fn disable() {
+    DISABLED.store(true, Ordering::Relaxed);
+}
 
 /// Registers the reader's validator (the first registration stays).
 pub fn set_validator(f: Validator) {
@@ -97,7 +104,7 @@ fn work() {
 /// process, by its first file), when a validator is registered. The workers, idle when the queue
 /// is empty, live until [`quiesce`]; a submit after it starts new ones.
 pub fn submit(chains: Vec<Vec<String>>) {
-    if VALIDATOR.get().is_none() {
+    if VALIDATOR.get().is_none() || DISABLED.load(Ordering::Relaxed) {
         return;
     }
     let q = queue();
