@@ -16,8 +16,7 @@
 //!
 //! The entry runs behind slean-lake's CLI (`SLEAN_DEBUG=lake-runner-entry`) until the flip, and
 //! declines (`None`) a command line it does not run exactly as Lake would: another command, an
-//! option it does not know, or one whose effect it does not reproduce (`-U`, `--old`, `-o`,
-//! `--package`).
+//! option it does not know, or one whose effect it does not reproduce (`-U`, `--old`).
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -49,6 +48,10 @@ lean_obj::import! {
     fn build_specs(specs: Obj, a0: Obj, a1: &Obj, a2: &Obj, a3: &Obj, a4: &Obj, a5: Obj) -> Obj = "l_Lake_buildSpecs";
     /// `Lake.Workspace.runBuild ws build cfg` (`IO`).
     fn workspace_run_build(alpha: Obj, ws: Obj, build: Obj, cfg: Obj) -> Result<Obj, IoError> = "l_Lake_Workspace_runBuild";
+    /// `Lake.parsePackageSpec ws spec` (`Except CliError Package`).
+    fn parse_package_spec(ws: &Obj, spec: LString) -> Obj = "l_Lake_parsePackageSpec";
+    /// `Lake.Workspace.root ws`.
+    fn workspace_root(ws: Obj) -> Obj = "l_Lake_Workspace_root";
 }
 
 /// The option that makes a command line the offer's (`slean_build::lake::offer::OPTION`).
@@ -79,6 +82,9 @@ pub struct Invocation {
     pub fail_fast: bool,
     pub trust_hash: bool,
     pub allow_empty: bool,
+    /// `-o` (`outputsFile?`) and `--package` (`package?`).
+    pub outputs_file: Option<String>,
+    pub package: Option<String>,
     /// The build's target specifications.
     pub targets: Vec<String>,
     pub rest: Vec<String>,
@@ -119,6 +125,38 @@ fn log_level(s: &str) -> Option<u8> {
     }
 }
 
+/// The command line with each option's attached argument split off, as Lake's CLI splits it
+/// (Lake/Util/Cli.lean): `--long=arg` and `"--long arg"`, `-x=arg` and `"-x arg"`. The offer's
+/// own `--slean-describe=<dir>` stays whole, and nothing after `--` is touched.
+fn split_options(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--" {
+            out.push(a.clone());
+            out.extend(it.by_ref().cloned());
+            break;
+        }
+        let split = if a.starts_with("--slean-describe") {
+            None
+        } else if a.starts_with("--") {
+            a.find('=').or_else(|| a.find(' '))
+        } else if a.starts_with('-') && matches!(a.as_bytes().get(2), Some(b'=' | b' ')) {
+            Some(2)
+        } else {
+            None
+        };
+        match split {
+            Some(i) => {
+                out.push(a[..i].to_string());
+                out.push(a[i + 1..].to_string());
+            }
+            None => out.push(a.clone()),
+        }
+    }
+    out
+}
+
 /// Parses `lake --slean-describe=<dir> build …` (`None` when the entry declines it): the command
 /// must be `build`, and every option one whose effect the entry reproduces.
 pub fn parse(args: &[String]) -> Option<Invocation> {
@@ -131,6 +169,7 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
         ..Invocation::default()
     };
     let mut command = None;
+    let args = split_options(args);
     let mut it = args.iter();
     let mut dir = None;
     while let Some(a) = it.next() {
@@ -182,6 +221,8 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             "--fail-fast" => inv.fail_fast = true,
             "-H" | "--rehash" => inv.trust_hash = false,
             "--allow-empty" => inv.allow_empty = true,
+            "-o" => inv.outputs_file = Some(arg(&mut inv.rest)?),
+            "--package" => inv.package = Some(arg(&mut inv.rest)?),
             o if PLAIN_LONG.contains(&o) => {}
             o if o.starts_with('-') && o.len() > 1 => return None,
             _ if command.is_none() => command = Some(a.clone()),
@@ -329,7 +370,7 @@ fn main_error(msg: &str) -> u32 {
 /// v4.36): its `LogConfig` (`out`, then the bytes `failLv`, `outLv`, `ansiMode`), then
 /// `outputsFile?` none, `outputsIdx` 0, `leanOptOverrides` empty, `macosxDeploymentTarget?` none,
 /// and the bytes `oldMode`, `trustHash`, `noBuild`, `failFast`, `verbosity`, `showSuccess`.
-fn build_config(inv: &Invocation) -> Obj {
+fn build_config(inv: &Invocation, outputs_pkg: Option<&Obj>) -> Obj {
     use lean_containers::TreeMapExt;
     type NameMap =
         lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>;
@@ -342,8 +383,15 @@ fn build_config(inv: &Invocation) -> Obj {
         0,
         [
             log_cfg,
-            none(),
-            Nat::from_u64(0).into_obj(),
+            // `outputsFile?`, kept with an outputs package; `outputsIdx`, its `wsIdx` (field 0).
+            match (&inv.outputs_file, outputs_pkg) {
+                (Some(f), Some(_)) => some(path(f).into_obj()),
+                _ => none(),
+            },
+            outputs_pkg.map_or_else(
+                || Nat::from_u64(0).into_obj(),
+                |p| p.ctor().expect("a Package").field(0).clone(),
+            ),
             NameMap::empty().into_obj(),
             none(),
         ],
@@ -393,6 +441,22 @@ fn build_loaded(inv: &Invocation, ws: Obj) -> u32 {
             return main_error(cli_error_to_string(invalid_build_target(key)).as_str());
         }
     }
+    // `outputsPackage?`: `--package`'s, the root with `-o` alone.
+    let outputs_pkg = match (&inv.outputs_file, &inv.package) {
+        (Some(_), Some(spec)) => {
+            let r = parse_package_spec(&ws, LString::new(spec));
+            let c = r.ctor().expect("an Except");
+            // `Except`: `error` is constructor 0, `ok` 1.
+            if c.tag() == 0 {
+                return main_error(cli_error_to_string(c.field(0).clone()).as_str());
+            }
+            Some(c.field(0).clone())
+        }
+        (Some(_), None) => Some(workspace_root(ws.clone())),
+        (None, Some(_)) => return main_error("`--package` requires `-o`"),
+        (None, None) => None,
+    };
+    let cfg = build_config(inv, outputs_pkg.as_ref());
     let specs = lean_obj::Shared::new(specs.into_obj());
     let build = Closure::from_fn(7, move |a| {
         build_specs(
@@ -406,7 +470,7 @@ fn build_loaded(inv: &Invocation, ws: Obj) -> u32 {
         )
     })
     .into_obj();
-    match workspace_run_build(Obj::boxed(0), ws, build, build_config(inv)) {
+    match workspace_run_build(Obj::boxed(0), ws, build, cfg) {
         Ok(_) => 0,
         Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
     }
@@ -505,15 +569,41 @@ mod tests {
         ]))
         .expect("taken");
         assert_eq!(v.out_lv(), 2);
+        let o = parse(&s(&[
+            "--slean-describe=/d",
+            "build",
+            "-o",
+            "out.json",
+            "--package",
+            "dep",
+        ]))
+        .expect("taken");
+        assert_eq!(
+            (o.outputs_file.as_deref(), o.package.as_deref()),
+            (Some("out.json"), Some("dep"))
+        );
+        // Lake's attached forms: `--long=arg`, `-x=arg`.
+        let e = parse(&s(&[
+            "--slean-describe=/d",
+            "build",
+            "-o=out.json",
+            "--package=dep",
+            "--log-level=warn",
+        ]))
+        .expect("taken");
+        assert_eq!(
+            (e.outputs_file.as_deref(), e.package.as_deref(), e.out_lv()),
+            (Some("out.json"), Some("dep"), 2)
+        );
     }
 
-    /// spec 031 FR25: a command line the entry would not run exactly as Lake does (`-U`, `-o`, an
+    /// spec 031 FR25: a command line the entry would not run exactly as Lake does (`-U`, `--old`, an
     /// unknown option or log level, another command, no offer) stays Lake's; `-K` is read,
     /// attached or not.
     #[test]
     fn the_entry_declines_what_it_would_run_differently() {
         assert!(parse(&s(&["--slean-describe=/d", "-U", "build"])).is_none());
-        assert!(parse(&s(&["--slean-describe=/d", "build", "-o", "out.json"])).is_none());
+        assert!(parse(&s(&["--slean-describe=/d", "--old", "build"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "--zzz", "build"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "build", "--log-level", "loud"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "setup-file", "F.lean"])).is_none());
