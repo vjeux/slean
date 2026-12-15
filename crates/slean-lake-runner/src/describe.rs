@@ -111,15 +111,15 @@ fn names(a: &Obj) -> Vec<String> {
 }
 
 /// The description of the loaded workspace `ws` (a `Lake.Workspace`) and `setup-file`'s header
-/// (a `Lean.ModuleHeader`), `quiet` when its load logged nothing, or `None` when a package
-/// declares a target that neither its TOML nor FR20's probes cover (an `extern_lib`, ...), which
-/// Lake then builds.
+/// (a `Lean.ModuleHeader`), `quiet` when its load logged nothing. Every target declaration a
+/// `lakefile.toml` cannot express (a custom `target`, an `extern_lib`) is described as data
+/// (`targets`), for slean-build's planner to decide what Lake builds (spec 031 FR25).
 ///
 /// Layouts (Lean v4.36's Lake): a `Workspace` holds its packages at field 4; a `Package` its
 /// directory (4), `PackageConfig` (6, whose `extraDepTargets` is field 2), configuration file (7)
 /// and `targetDecls` (15); a `ConfigDecl` its package (0), name (1), kind (2) and configuration
 /// (3); a `LeanLibConfig` its `extraDepTargets` (6) and `defaultFacets` (7).
-pub fn description(ws: &Obj, header: Option<Obj>, quiet: bool) -> Option<String> {
+pub fn description(ws: &Obj, header: Option<Obj>, quiet: bool) -> String {
     let packages = LArray::<Obj>::cast_ref(field(ws, 4));
     let decls_of = |pkg: &Obj| -> Vec<(String, String, String, Obj)> {
         LArray::<Obj>::cast_ref(field(pkg, 15))
@@ -135,13 +135,6 @@ pub fn description(ws: &Obj, header: Option<Obj>, quiet: bool) -> Option<String>
             .collect()
     };
     let decls: Vec<_> = packages.iter().map(decls_of).collect();
-    if decls
-        .iter()
-        .flatten()
-        .any(|(_, _, kind, _)| !kind.is_empty() && !TOML_KINDS.contains(&kind.as_str()))
-    {
-        return None;
-    }
     let mut out = Vec::new();
     for (pkg, decls) in packages.iter().zip(&decls) {
         let libs: Vec<(String, Vec<String>, Vec<String>)> = decls
@@ -176,7 +169,8 @@ pub fn description(ws: &Obj, header: Option<Obj>, quiet: bool) -> Option<String>
             targets,
         });
     }
-    let root = out.first()?.dir.clone();
+    // A workspace's first package is its root.
+    let root = out.first().map(|p| p.dir.clone()).unwrap_or_default();
     let header = header.map(|h| {
         let json = slean_env::derived::lean_inst_to_json_module_header_to_json(
             lean_types::lean::setup::ModuleHeader::from_obj(h),
@@ -184,7 +178,7 @@ pub fn description(ws: &Obj, header: Option<Obj>, quiet: bool) -> Option<String>
         let text = slean_data::data::json::compress(json);
         serde_json::from_str(text.as_str()).expect("Lean's JSON is JSON")
     });
-    Some(to_json(&root, &out, header, quiet))
+    to_json(&root, &out, header, quiet)
 }
 
 /// A configuration kind as the description names it: `""` for the anonymous kind (a custom

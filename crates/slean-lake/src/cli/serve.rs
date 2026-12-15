@@ -151,9 +151,9 @@ pub fn slean_description(
     ws: &Obj,
     header_q: &lean_types::Option<lean_types::lean::setup::ModuleHeader>,
     quiet: bool,
-) -> Option<LString> {
+) -> LString {
     let header = header_q.get().map(|h| h.clone().into_obj());
-    slean_lake_runner::describe::description(ws, header, quiet).map(|text| LString::new(&text))
+    LString::new(&slean_lake_runner::describe::description(ws, header, quiet))
 }
 
 /// A `Json.bool`.
@@ -314,9 +314,7 @@ pub fn slean_describe(
     header_q: lean_types::Option<lean_types::lean::setup::ModuleHeader>,
     quiet: bool,
 ) -> Result<Obj, IoError> {
-    let Some(text) = slean_description(&ws, &header_q, quiet) else {
-        return Ok(Obj::boxed(0));
-    };
+    let text = slean_description(&ws, &header_q, quiet);
     let tmp = join(&dir, "workspace.json.tmp");
     slean_init::system::init::system::io::write_file(&tmp, &text)?;
     lean_calls::init::system::io::rename(&tmp, &join(&dir, "workspace.json"))?;

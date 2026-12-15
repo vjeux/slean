@@ -38,8 +38,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       print Lake's warning and summary natively; and Lake's artifact cache holding only another
       project's entries must leave a build native; `-K`/`-R` builds must run natively; and a
       described library's default facets must come from Lake's description; `lake exe` must
-      build and run the executable natively as Lake does; and a library's static facet must build
-      natively. BIN is a
+      build and run the executable natively as Lake does; a library's static facet must build
+      natively; and an `extern_lib` must send a build to Lake only when it needs its native
+      code. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -1170,6 +1171,48 @@ pub fn run(args: &Args) -> Result<(), String> {
             archive.is_file(),
             replay.out,
             replay.err
+        ),
+    );
+    // 26. An `extern_lib` in a `lakefile.lean` is described as a target, not declined (spec 031
+    // FR25): a plain library of its package builds natively; a precompiled one needs its native
+    // code, so that build goes to Lake, the `extern_lib` named in the reason.
+    let el = scratch.join("externlib");
+    std::fs::create_dir_all(&el).map_err(|e| e.to_string())?;
+    std::fs::write(
+        el.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage ffidemo\n\nextern_lib ffi pkg := do\n  return Job.pure (pkg.buildDir / \"lib\" / \"libffi.a\")\n\n@[default_target]\nlean_lib Plain\n\nlean_lib Pre where\n  precompileModules := true\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(el.join("Plain.lean"), "def plain := 1\n").map_err(|e| e.to_string())?;
+    std::fs::write(el.join("Pre.lean"), "def pre := 2\n").map_err(|e| e.to_string())?;
+    let el_log = scratch.join("externlib.log");
+    let el_log_arg = format!("lake-native={}", el_log.to_string_lossy());
+    let e1 = run_in(
+        &el,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_LOG", el_log_arg.as_str())],
+    )?;
+    let plain_path = std::fs::read_to_string(&el_log).unwrap_or_default();
+    let _ = std::fs::remove_file(&el_log);
+    let e2 = run_in(
+        &el,
+        &lake,
+        &["build", "Pre"],
+        &[native_env[0], ("SLEAN_LOG", el_log_arg.as_str())],
+    )?;
+    let pre_path = std::fs::read_to_string(&el_log).unwrap_or_default();
+    step(
+        26,
+        "an extern_lib sends a build to Lake only when it needs its native code",
+        e1.code == 0
+            && plain_path.lines().any(|l| l.starts_with("native:"))
+            && pre_path
+                .lines()
+                .any(|l| l.starts_with("delegated") && l.contains("extern_lib ffi")),
+        format!(
+            "plain library (exit {}): {plain_path}{}{}\nprecompiled library (exit {}): {pre_path}{}{}",
+            e1.code, e1.out, e1.err, e2.code, e2.out, e2.err
         ),
     );
     if failures.is_empty() {

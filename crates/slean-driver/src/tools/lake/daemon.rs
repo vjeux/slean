@@ -126,12 +126,11 @@ impl Engine for LakeEngine {
         };
         let load_ms = ms(t);
         let t = Instant::now();
-        let planned = load
-            .description()
-            .ok_or_else(|| "a target lakefile.toml cannot express".to_string())
-            .and_then(|d| {
-                slean_build::lake::native::plan_described(args, &d, &mut |libs| load.probe(libs))
-            });
+        let planned = slean_build::lake::native::plan_described(
+            args,
+            &load.description(),
+            &mut |libs| load.probe(libs),
+        );
         let plan_ms = ms(t);
         let t = Instant::now();
         match planned {

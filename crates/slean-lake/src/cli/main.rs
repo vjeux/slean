@@ -2072,10 +2072,11 @@ pub enum DaemonOutcome {
 
 impl DaemonLoad {
     /// lean-patches/0071's description of the workspace (`sleanDescribe`'s JSON, without the
-    /// files): `None` when a package declares a target a `lakefile.toml` cannot express.
-    pub fn description(&self) -> Option<String> {
+    /// files).
+    pub fn description(&self) -> String {
         crate::cli::serve::slean_description(&self.ws, &LOption::none(), false)
-            .map(|s| s.as_str().to_string())
+            .as_str()
+            .to_string()
     }
 
     /// Lake's probes of `libs` (each package's directory and the library's name; spec 031 FR20), as
