@@ -280,11 +280,11 @@ pub fn term_explicit_binder(require_type: bool) -> Parser {
 
 /// `Lean.Parser.Term.binderType`
 pub fn term_binder_type(require_type: bool) -> Parser {
-    if require_type.clone() { slean_parser::safe::entries::node(lean_calls::init::prelude::NULL_KIND.get().clone(),
-        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" : ")),
-        slean_parser::safe::entries::term_parser(Nat::small(0)))) } else { crate::extra::optional(
-        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" : ")),
-        slean_parser::safe::entries::term_parser(Nat::small(0)))) }
+    if require_type.clone() { slean_parser::safe::entries::node(
+        slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" : ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0)))) } else { crate::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(
+        LString::new(" : ")), slean_parser::safe::entries::term_parser(Nat::small(0)))) }
 }
 
 /// `Lean.Parser.Tactic.seq1`
