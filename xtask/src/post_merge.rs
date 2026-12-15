@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::process::Command;
 
-pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--no-bisect] [--no-perf] [-j N]
+pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--no-bisect] [--no-perf] [-j N]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -15,7 +15,9 @@ pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--no-bisect] [--no-pe
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
-      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap). State in
+      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap). Every
+      H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
+      still compile (`--no-versions` skips it). State in
       ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing.
 ";
 
@@ -28,6 +30,9 @@ struct State {
     /// spec 004 FR6: the performance check's baseline (none before its first cycle).
     #[serde(default)]
     perf_base: Option<PerfBase>,
+    /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
+    #[serde(default)]
+    last_versions_unix: u64,
 }
 
 fn state_path() -> std::path::PathBuf {
@@ -418,6 +423,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{line}");
         }
     }
+    let versions_hours: u64 = args
+        .iter()
+        .position(|a| a == "--versions-hours")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2);
+    let mut versions = Ok(String::new());
+    if !args.iter().any(|a| a == "--no-versions")
+        && now.saturating_sub(state.last_versions_unix) >= versions_hours * 3600
+    {
+        let t = std::time::Instant::now();
+        let results: Vec<(&str, Option<String>)> = OTHER_VERSIONS
+            .iter()
+            .map(|(v, feature)| (*v, version_check(&root, v, feature)))
+            .collect();
+        let (line, all) = versions_line(&head, &results, t.elapsed().as_secs());
+        println!("{line}");
+        state.last_versions_unix = now;
+        if !all {
+            versions = Err(line);
+        }
+    }
     state.last_run = Some(head.clone());
     if ok {
         state.last_green = Some(head.clone());
@@ -432,7 +459,114 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     image?;
     perf?;
+    versions?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
+}
+
+/// spec 004 FR6, spec 036 FR5 (layer 1): the other supported Lean versions, each with the Cargo
+/// feature that selects it. Every `--versions-hours` (default 2) a cycle generates their glue
+/// (`abi-gen --safe --calls`, then `--exports`, into target/lean-abi/<minor>) and checks that
+/// slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
+/// the other versions unnoticed for hours).
+pub const OTHER_VERSIONS: &[(&str, &str)] = &[("4.35.0", "lean_4_35"), ("4.37.0-rc2", "lean_4_37")];
+
+/// Whether `version` compiles: `None`, or the first errors. LEAN_SYSROOT is unset so that the
+/// generators read that version's own toolchain (elan's); the check builds into its own
+/// target directory.
+fn version_check(root: &Path, version: &str, feature: &str) -> Option<String> {
+    let run = |c: &mut Command| -> Result<(), String> {
+        let o = c
+            .current_dir(root)
+            .env_remove("LEAN_SYSROOT")
+            .output()
+            .map_err(|e| e.to_string())?;
+        if o.status.success() {
+            return Ok(());
+        }
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        );
+        Err(first_errors(&text, 4))
+    };
+    let steps: [Vec<&str>; 2] = [
+        vec![
+            "xtask",
+            "abi-gen",
+            "--safe",
+            "--calls",
+            "--lean-version",
+            version,
+        ],
+        vec!["xtask", "abi-gen", "--exports", "--lean-version", version],
+    ];
+    for s in &steps {
+        if let Err(e) = run(Command::new("cargo").args(s)) {
+            return Some(format!("`cargo {}` fails: {e}", s.join(" ")));
+        }
+    }
+    let target = root.join(format!("target/version-check-{feature}"));
+    let features = format!("slean-version/{feature}");
+    run(Command::new("cargo")
+        .args([
+            "check",
+            "-p",
+            "slean-init",
+            "-p",
+            "slean-cli",
+            "--no-default-features",
+        ])
+        .args(["--features", &features])
+        .env("CARGO_TARGET_DIR", &target))
+    .err()
+}
+
+/// The first `n` errors of a cargo or generator output, each with its location line.
+pub fn first_errors(text: &str, n: usize) -> String {
+    let mut out: Vec<String> = vec![];
+    let mut lines = text.lines().peekable();
+    while let Some(l) = lines.next() {
+        if out.len() >= n {
+            break;
+        }
+        if l.starts_with("error") && !l.starts_with("error: could not compile") {
+            let mut e = l.trim().to_string();
+            if let Some(next) = lines.peek()
+                && next.trim_start().starts_with("-->")
+            {
+                e.push_str(&format!(
+                    " ({})",
+                    next.trim_start().trim_start_matches("--> ")
+                ));
+            }
+            out.push(e);
+        }
+    }
+    if out.is_empty() {
+        text.lines().rev().take(3).collect::<Vec<_>>().join(" / ")
+    } else {
+        out.join("; ")
+    }
+}
+
+/// The versions check's report line, and whether every version compiles.
+pub fn versions_line(head: &str, results: &[(&str, Option<String>)], secs: u64) -> (String, bool) {
+    let all = results.iter().all(|(_, e)| e.is_none());
+    let parts: Vec<String> = results
+        .iter()
+        .map(|(v, e)| match e {
+            None => format!("v{v} compiles"),
+            Some(e) => format!("v{v} does not compile: {e}"),
+        })
+        .collect();
+    (
+        format!(
+            "post-merge: {head}: other Lean versions ({secs} s): {}",
+            parts.join("; ")
+        ),
+        all,
+    )
 }
 
 /// spec 004 FR6: the proof-term cache's parity at scale (spec 038 DEC-3 turns it on by default,
@@ -1330,6 +1464,26 @@ mod tests {
             with_jobs(&["oracle", "mathlib-modules", "-j", "128"], None),
             s(&["oracle", "mathlib-modules", "-j", "128"])
         );
+    }
+
+    /// spec 004 FR6, spec 036 FR5: the versions check reports each other version and fails the
+    /// cycle when one does not compile, naming its first errors with their locations (positive
+    /// control: every version compiling is a pass).
+    #[test]
+    fn the_other_versions_are_reported() {
+        let cargo = "   Compiling slean-init v0.0.0\nerror[E0432]: unresolved import `lean_types::init::grind::ring::field_solver`\n  --> crates/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36\n   |\nerror[E0433]: cannot find `field_solver` in `ring`\n  --> crates/slean-init/src/gen/derived/x.rs:12:84\nerror: could not compile `slean-init` (lib) due to 2 previous errors\n";
+        let e = first_errors(cargo, 4);
+        assert_eq!(
+            e,
+            "error[E0432]: unresolved import `lean_types::init::grind::ring::field_solver` (crates/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36); error[E0433]: cannot find `field_solver` in `ring` (crates/slean-init/src/gen/derived/x.rs:12:84)"
+        );
+        let (line, all) = versions_line("abc", &[("4.35.0", Some(e)), ("4.37.0-rc2", None)], 600);
+        assert!(!all);
+        assert!(line.starts_with("post-merge: abc: other Lean versions (600 s): v4.35.0 does not compile: error[E0432]"), "{line}");
+        assert!(line.ends_with("v4.37.0-rc2 compiles"), "{line}");
+        let (line, all) = versions_line("abc", &[("4.35.0", None), ("4.37.0-rc2", None)], 1);
+        assert!(all, "{line}");
+        assert_eq!(OTHER_VERSIONS.len(), 2);
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
