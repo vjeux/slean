@@ -1408,6 +1408,68 @@ pub fn run(args: &Args) -> Result<(), String> {
         once_wrong.is_empty(),
         once_wrong.join("\n\n"),
     );
+    // 31. The fork-server (spec 030 FR29, `SLEAN_DEBUG=fork-server`): the root package's modules
+    // built again in it (every job waiting for it: `SLEAN_TUNE=fork-server-start=wait`) give the
+    // same files, output and exit status as a build of them in fresh processes; and every part its
+    // children import was read by the server (SLEAN_LOG=part-memo: no read by another process).
+    let root_build = ib_root.join(".lake/build");
+    let _ = std::fs::remove_dir_all(&root_build);
+    let fresh_run = run_in(&ib_root, &lake, &["build", "R"], &native_env)?;
+    let fresh_files = tree_bytes(&root_build);
+    let _ = std::fs::remove_dir_all(&root_build);
+    let fs_log = scratch.join("fork-server.log");
+    let pm_log = scratch.join("part-memo.log");
+    let fs_log_arg = format!(
+        "fork-server={},part-memo={}",
+        fs_log.to_string_lossy(),
+        pm_log.to_string_lossy()
+    );
+    let fs_run = run_in(
+        &ib_root,
+        &lake,
+        &["build", "R"],
+        &[
+            native_env[0],
+            ("SLEAN_DEBUG", "fork-server"),
+            ("SLEAN_TUNE", "fork-server-start=wait"),
+            ("SLEAN_LOG", fs_log_arg.as_str()),
+        ],
+    )?;
+    let served_files = tree_bytes(&root_build);
+    let fs_report = std::fs::read_to_string(&fs_log).unwrap_or_default();
+    let server_pid = fs_report
+        .split(" by pid ")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .unwrap_or("?")
+        .to_string();
+    let child_reads: Vec<String> = std::fs::read_to_string(&pm_log)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| l.split_whitespace().nth(1) != Some(server_pid.as_str()))
+        .map(String::from)
+        .collect();
+    let differing: Vec<&String> = fresh_files
+        .keys()
+        .chain(served_files.keys())
+        .filter(|k| fresh_files.get(*k) != served_files.get(*k))
+        .collect();
+    step(
+        31,
+        "fork-server: modules built in its children as in fresh processes",
+        fresh_run.code == 0
+            && fs_report.contains(" modules preloaded ")
+            && !fs_report.contains("fresh processes")
+            && server_pid != "?"
+            && child_reads.is_empty()
+            && !fresh_files.is_empty()
+            && differing.is_empty()
+            && comparable(&fs_run, &ib_root) == comparable(&fresh_run, &ib_root),
+        format!(
+            "exit {} (fresh: {}); files differing: {differing:?}; reads by children: {child_reads:?}\n{fs_report}{}{}",
+            fs_run.code, fresh_run.code, fs_run.out, fs_run.err
+        ),
+    );
     // 32. `lake setup-file` through the entry (spec 031 FR14, FR25): the same fresh workspace,
     // its root module's setup asked twice (the first load writes the manifest, the second is
     // slean's), through the entry and through slean-lake's CLI: the same exit code, setup JSON
@@ -1470,6 +1532,27 @@ pub fn run(args: &Args) -> Result<(), String> {
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// Every file under `dir` and its bytes, by path relative to `dir` (empty when `dir` is missing).
+fn tree_bytes(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else if let Ok(bytes) = std::fs::read(&p) {
+                let rel = p.strip_prefix(dir).unwrap_or(&p).display().to_string();
+                out.insert(rel, bytes);
+            }
+        }
+    }
+    out
 }
 
 /// `lake build` in `ws` and the most threads its process had while it ran (from `/proc`).

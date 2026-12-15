@@ -9,6 +9,7 @@ pub mod cli_args;
 pub mod config;
 pub mod describe_cache;
 pub mod exe;
+pub mod fork_server;
 pub mod hash;
 pub mod header;
 pub mod lean_json;

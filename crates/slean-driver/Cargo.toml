@@ -80,7 +80,7 @@ slean-tactic = { path = "../slean-tactic" }
 [target.'cfg(unix)'.dependencies]
 # `slean verify-batch`: its workers write no core files when a checked file crashes them;
 # `slean repl`: it ends with its worker's signal.
-nix = { workspace = true, features = ["resource", "signal"] }
+nix = { workspace = true, features = ["resource", "signal", "poll", "process", "fs"] }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`

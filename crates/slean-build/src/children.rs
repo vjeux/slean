@@ -53,6 +53,26 @@ pub fn output(cmd: &mut Command, files: &[PathBuf]) -> std::io::Result<Output> {
     out
 }
 
+/// spec 030 FR29: registers a process this build did not start itself but stops with it (a job
+/// the fork-server forked for it), with the paths it writes, as [`output`] registers its children.
+pub fn register(pid: u32, files: &[PathBuf]) {
+    RUNNING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(Running {
+            pid,
+            files: files.to_vec(),
+        });
+}
+
+/// Forgets a process [`register`] registered, once it has exited.
+pub fn unregister(pid: u32) {
+    RUNNING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|r| r.pid != pid);
+}
+
 /// Makes SIGINT, SIGTERM and SIGHUP stop the running children with the process ([`stop`]), then
 /// exit with 128 plus the signal. Installed once per process; without it a signal ends the process
 /// as by default.

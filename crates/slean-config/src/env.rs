@@ -230,6 +230,14 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each import's module order (`importModulesCore`'s, the toolchain's modules included): one line per import, its file and the modules (spec 030 FR28).",
     ),
     e(
+        "part-memo",
+        "Each module part read while the part memo records (a fork-server and its children, spec 030 FR29): what a child could not take from its parent.",
+    ),
+    e(
+        "fork-server",
+        "A native `lake build`'s fork-server: whether it started, how many modules it preloaded, and why jobs run in fresh processes (spec 030 FR29).",
+    ),
+    e(
         "import-bases",
         "A native `lake build`'s plan: each root module's dependency import prefix and the fork-server bases that would serve them (spec 030 FR28).",
     ),
@@ -381,6 +389,10 @@ pub const OFF_FEATURES: &[Entry] = &[
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
+    e(
+        "fork-server-start",
+        "The root package's module job that starts a native build's fork-server (spec 030 FR29, `SLEAN_DEBUG=fork-server`; default 2, so a one-module rebuild starts none): the jobs before it, and those that start while it preloads, run in fresh processes. `wait`: the first job starts it and every job waits until it is ready (deterministic, for tests).",
+    ),
     e(
         "omega-pruning",
         "`on`: in a theorem's value, omega skips a case split's other branch when one branch proves `False` without its hypothesis, so its proofs can differ from Lean's (spec 001 DEC-7); `off` (the default): Lean's proofs.",
@@ -584,6 +596,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "lake-runner-entry",
         "`lake --slean-describe` goes through slean-lake-runner's entry (Lake's own exported loader, then Lake's own CLI) rather than slean-lake's CLI (spec 031 FR25; Step 2B, until the flip).",
+    ),
+    e(
+        "fork-server",
+        "A native `lake build` runs its modules' `lean` in a fork-server whose parent read the dependency modules once (spec 030 FR29).",
     ),
     e(
         "omega-check",

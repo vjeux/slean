@@ -23,6 +23,8 @@ mod daemon;
 mod gc;
 use slean_reuse::lean as daemon_fast;
 mod export;
+#[cfg(feature = "slean-runtime")]
+mod fork_server;
 mod repl;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
@@ -344,6 +346,16 @@ pub fn main(ported: &'static str) {
             std::process::exit(gc::main(&rest));
         }
         _ => {}
+    }
+    // spec 030 FR29: the fork-server a native `lake build` runs its modules' `lean` in (slean's
+    // runtime only: elsewhere `lean` rejects the option and the build runs fresh processes).
+    #[cfg(feature = "slean-runtime")]
+    if args.get(1).is_some_and(|a| a == fork_server::FLAG) {
+        let rest: Vec<String> = args[2..]
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        std::process::exit(fork_server::main(&rest));
     }
     // spec 038 DEC-3: `--no-proof-cache` turns the proof-term cache off (slean-elab's
     // `proof_cache`, on by default); Lean's own option parsing never sees it.

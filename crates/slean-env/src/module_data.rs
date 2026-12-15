@@ -706,7 +706,7 @@ fn read_parts_summarized(m_file: &FilePath) -> Result<(Parts, PartSummaries), Io
 }
 
 /// The summaries of a module's part files, in the parts' order (`None`: no record for that file).
-type PartSummaries = Vec<Option<std::sync::Arc<slean_olean::summary::Summary>>>;
+pub(crate) type PartSummaries = Vec<Option<std::sync::Arc<slean_olean::summary::Summary>>>;
 
 /// The summary of the part file `path`, read into `part`: the recorded one, else made from its data
 /// (reading its root) and recorded.
@@ -918,6 +918,30 @@ fn art(arts: &Obj, i: usize, j: usize) -> Option<FilePath> {
         .get(i)
         .and_then(|a| a.get(j).cloned())
 }
+/// spec 030 FR29: the read a fork-server's parent kept under `key` (its parts and their
+/// summaries, spec 017 FR27), else `read`'s (kept when recording); `read` alone when nothing is
+/// recorded (`key` is `None`).
+fn kept_read(
+    key: Option<crate::part_memo::Key>,
+    read: impl FnOnce() -> Result<(Parts, PartSummaries), IoError>,
+) -> Result<(Parts, PartSummaries), IoError> {
+    let Some(key) = key else {
+        return read();
+    };
+    if let Some(kept) = crate::part_memo::get(&key) {
+        return Ok(kept);
+    }
+    if let Some(t) = slean_config::log("part-memo") {
+        t.write(&format!(
+            "part-memo: {} read {}\n",
+            std::process::id(),
+            key.describe()
+        ));
+    }
+    let (parts, sums) = read()?;
+    crate::part_memo::put(key, &parts, &sums);
+    Ok((parts, sums))
+}
 /// `ImportArtifacts.oleanParts inServer arts`.
 pub fn import_artifacts_olean_parts(in_server: bool, arts: &Obj) -> LArray<FilePath> {
     let mut fnames = LArray::new();
@@ -981,32 +1005,39 @@ impl Core<'_> {
     }
     /// `loadData i`.
     fn load_data(&self, i: &Import) -> Result<Parts, IoError> {
-        match self.find_arts(i.module()) {
-            // spec 038 FR1: `--setup` naming the module's `.slean`: as many parts as the lists name.
-            Some(a) if crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).is_some() => {
-                let p = crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).expect("checked");
-                let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
-                let n = import_artifacts_olean_parts(in_server, &a).len();
-                crate::native_slean::read_setup(&p, i.module(), false, n)
-            }
-            Some(a) => {
-                let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
-                let files = import_artifacts_olean_parts(in_server, &a);
-                let parts = read_module_data_parts(&files)?;
-                let sums = files
-                    .iter()
-                    .zip(parts.iter())
-                    .map(|(f, p)| part_summary(f, p))
-                    .collect();
-                self.note_summaries(i.module(), sums);
-                Ok(parts)
-            }
-            None => {
-                let (parts, sums) = read_parts_of_mod_summarized(i.module().clone())?;
-                self.note_summaries(i.module(), sums);
-                Ok(parts)
-            }
+        let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+        let arts = self.find_arts(i.module());
+        let files = arts
+            .as_ref()
+            .map(|a| import_artifacts_olean_parts(in_server, a));
+        // spec 038 FR1: `--setup` naming the module's `.slean`: as many parts as the lists name.
+        let slean = arts
+            .as_ref()
+            .and_then(|a| crate::native_slean::setup_slean(art(a, 0, 0).as_ref()));
+        let noted = slean.is_none();
+        let (parts, sums) = kept_read(
+            crate::part_memo::key(i.module(), "data", files.as_ref()),
+            || match (slean, files) {
+                (Some(p), Some(files)) => {
+                    crate::native_slean::read_setup(&p, i.module(), false, files.len())
+                        .map(|parts| (parts, Vec::new()))
+                }
+                (_, Some(files)) => {
+                    let parts = read_module_data_parts(&files)?;
+                    let sums = files
+                        .iter()
+                        .zip(parts.iter())
+                        .map(|(f, p)| part_summary(f, p))
+                        .collect();
+                    Ok((parts, sums))
+                }
+                _ => read_parts_of_mod_summarized(i.module().clone()),
+            },
+        )?;
+        if noted {
+            self.note_summaries(i.module(), sums);
         }
+        Ok(parts)
     }
     fn note_summaries(&self, m: &Name, sums: PartSummaries) {
         self.summaries.borrow_mut().insert(NameKey(m.clone()), sums);
@@ -1056,22 +1087,27 @@ impl Core<'_> {
     }
     /// `loadIR i`.
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
-        match self.find_arts(i.module()) {
-            Some(a) => {
-                let ir = import_artifacts_ir_parts(&a);
-                if ir.is_empty() {
-                    return Ok(LArray::new());
-                }
-                // spec 038 FR1, FR2: the IR in the `.slean` its list names; a module whose IR a step of
-                // its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig` and `.ir`) lists those
-                // files, whatever holds its data (Lake's tests/lake/tests/moduleCodegen).
-                match crate::native_slean::setup_slean(ir.get(0)) {
+        let ir = self
+            .find_arts(i.module())
+            .map(|a| import_artifacts_ir_parts(&a));
+        if ir.as_ref().is_some_and(|ir| ir.is_empty()) {
+            return Ok(LArray::new());
+        }
+        kept_read(crate::part_memo::key(i.module(), "ir", ir.as_ref()), || {
+            match ir {
+                // spec 038 FR1, FR2: the IR in the `.slean` its list names; a module whose IR
+                // a step of its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig`
+                // and `.ir`) lists those files, whatever holds its data (Lake's
+                // tests/lake/tests/moduleCodegen).
+                Some(ir) => match crate::native_slean::setup_slean(ir.get(0)) {
                     Some(p) => crate::native_slean::read_setup(&p, i.module(), true, ir.len()),
                     None => read_module_data_parts(&ir),
-                }
+                },
+                None => read_ir_parts_of_mod(i.module().clone()),
             }
-            None => read_ir_parts_of_mod(i.module().clone()),
-        }
+            .map(|parts| (parts, Vec::new()))
+        })
+        .map(|(parts, _)| parts)
     }
     fn lookup(&self, m: &Name) -> Option<ImportedModule> {
         self.st.get().module_name_map().get(m).cloned()

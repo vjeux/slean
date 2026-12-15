@@ -629,6 +629,11 @@ pub struct Plan {
     /// The captions of the jobs the running build's logs failed, in the order they finished
     /// (`MonitorState.failures`: an error, or an entry at `failLv`, spec 031 FR24).
     failures: std::sync::Mutex<Vec<String>>,
+    /// spec 030 FR29: the fork-server the root package's modules run their `lean` in
+    /// (`SLEAN_DEBUG=fork-server`), set once it is ready (`None` when it failed to start), and the
+    /// root package's module jobs so far, the `SLEAN_TUNE=fork-server-start`th of which starts it.
+    fork_server: std::sync::Arc<OnceLock<Option<std::sync::Arc<super::fork_server::ForkServer>>>>,
+    fork_jobs: AtomicUsize,
 }
 
 /// A library's static archive (`LeanLib.recBuildStatic` without exports, spec 031 FR28): `ar`
@@ -1484,6 +1489,8 @@ impl Plan {
             co_of: Vec::new(),
             native_slean,
             failures: Default::default(),
+            fork_server: Default::default(),
+            fork_jobs: AtomicUsize::new(0),
         };
         plan.check_supported()?;
         plan.check_acyclic()?;
@@ -2387,6 +2394,91 @@ impl Plan {
             arts,
             &p.lib_lean_options(l),
         )
+    }
+
+    /// spec 030 FR29: the fork-server a root module's job runs in, if it is ready. The
+    /// `SLEAN_TUNE=fork-server-start`th such job (default the second) starts it in the background;
+    /// with `wait`, the first starts it and every job waits for it.
+    fn fork_server_for_job(
+        &self,
+        done: &[OnceLock<Done>],
+        lean_path: &str,
+    ) -> Option<std::sync::Arc<super::fork_server::ForkServer>> {
+        let tune = slean_config::tune::<String>("fork-server-start");
+        let wait = tune.as_deref() == Some("wait");
+        let start_at = if wait {
+            1
+        } else {
+            tune.and_then(|t| t.parse::<usize>().ok())
+                .unwrap_or(2)
+                .max(1)
+        };
+        if self.fork_jobs.fetch_add(1, Ordering::Relaxed) + 1 == start_at {
+            let cell = self.fork_server.clone();
+            let lean = self.toolchain.lean.clone();
+            let lean_path = lean_path.to_string();
+            let preload = self.fork_server_preload(done);
+            let start = move || {
+                let _ = cell.set(
+                    super::fork_server::ForkServer::start(&lean, &lean_path, &preload)
+                        .map(std::sync::Arc::new),
+                );
+            };
+            // On a thread of its own either way (`wait` included, so that its tests take the same
+            // path): the server outlives the thread that started it.
+            if std::thread::Builder::new()
+                .name("slean-fork-server".into())
+                .spawn(start)
+                .is_err()
+            {
+                let _ = self.fork_server.set(None);
+            }
+        }
+        if wait {
+            return self.fork_server.wait().clone();
+        }
+        self.fork_server.get().cloned().flatten()
+    }
+
+    /// spec 030 FR29: the fork-server's preload, a module setup: the toolchain's `Init`, `Std` and
+    /// `Lean` (from the search path, as a module's `lean` reads them) and every module of the
+    /// dependency packages built so far, each imported with all its parts and IR (`import all`,
+    /// `meta`), with their artifacts.
+    fn fork_server_preload(&self, done: &[OnceLock<Done>]) -> Value {
+        let mut arts = BTreeMap::new();
+        let mut imports: Vec<Value> = ["Init", "Std", "Lean"]
+            .iter()
+            .map(|m| json!({ "module": m, "importAll": true, "isExported": true, "isMeta": true }))
+            .collect();
+        for (m, d) in done.iter().enumerate() {
+            if self.modules[m].pkg == 0 {
+                continue;
+            }
+            let Some(e) = d.get().and_then(|d| d.export.as_ref()) else {
+                continue;
+            };
+            let name = self.modules[m].name.to_string();
+            imports.push(json!({
+                "module": name,
+                "importAll": true,
+                "isExported": true,
+                "isMeta": true,
+            }));
+            arts.insert(name, e.all_arts.clone());
+        }
+        // Not a `module`: walked at the private level, every part, without the module system's
+        // rules on what imports what.
+        let mut v = setup_value(
+            "_sleanForkServer",
+            None,
+            false,
+            arts,
+            &LeanOptions::default(),
+        );
+        if let Value::Object(o) = &mut v {
+            o.insert("imports".into(), Value::Array(imports));
+        }
+        v
     }
 
     /// Hashes of the outputs, from `.hash` files unless `rehash` (`fetchFileHash`), writing the
@@ -3455,9 +3547,15 @@ impl Plan {
                 natives_file.display().to_string(),
             ));
         }
+        // spec 030 FR29: the root package's modules, once the dependencies are built, in the
+        // fork-server.
+        let fork = (opts.runner.is_none() && m.pkg == 0 && slean_config::debug("fork-server"))
+            .then(|| self.fork_server_for_job(done, lean_path))
+            .flatten();
         let ran = opts
             .runner
-            .as_ref()
+            .clone()
+            .or_else(|| fork.map(|f| f as std::sync::Arc<dyn LeanRunner>))
             .and_then(|r| r.run(&self.toolchain.lean, &args, &env));
         let out = match ran {
             Some(out) => out,
