@@ -155,7 +155,7 @@ pub const INTERNAL_VARS: &[Entry] = &[
 pub const LOG_AREAS: &[Entry] = &[
     e(
         "import-census",
-        "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header.",
+        "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),
     e(
         "jit",

@@ -859,6 +859,8 @@ pub fn run_frontend(
                     slean_compiler_ir::lean_globals::lean::compiler::options::POSTPONE_COMPILE
                         .get(),
                 );
+                // `SLEAN_LOG=import-census`: the heap the elaboration's results hold (olean/db).
+                slean_env::import_census::report_module(&env, &caps[0]);
                 let r = slean_env::module_data::write_module(
                     env,
                     FilePath::cast_ref(&caps[4]).clone(),

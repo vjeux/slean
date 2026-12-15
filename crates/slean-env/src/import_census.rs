@@ -117,6 +117,13 @@ impl Census {
                 }
                 Node::Closure { fixed, .. } => todo.extend(fixed.iter().cloned()),
                 Node::Thunk(Some(v)) | Node::Ref(v) => todo.push(v.clone()),
+                // A finished task's value (a snapshot's children, an environment's checked
+                // declarations); one still running is not waited for.
+                Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
+                    if let Some(v) = lean_obj::LTask::<Obj>::cast_ref(&o).try_get() {
+                        todo.push(v.clone());
+                    }
+                }
                 _ => {}
             }
         }
@@ -255,4 +262,120 @@ pub fn report(env: &LeanEnvironment) {
     if slean_config::log("import-census").is_some() {
         slean_config::logln!("import-census", "{}", census(env));
     }
+}
+
+/// `SLEAN_LOG=import-census` at the end of a module's elaboration (before its files are written):
+/// the process's resident memory by kind, and the heap its elaboration's results reach, by what
+/// reaches it first: the environment, the snapshot tree's info trees, its messages, its traces, and
+/// the rest of the tree. The heap no Lean object of these reaches is the runtime's and Rust's own
+/// state (caches, the interpreter's), and the allocator's free pages.
+pub fn report_module(env: &LeanEnvironment, snapshots: &Obj) {
+    if slean_config::log("import-census").is_some() {
+        slean_config::logln!("import-census", "{}", module_census(env, snapshots));
+    }
+}
+
+/// [`report_module`]'s report.
+pub fn module_census(env: &LeanEnvironment, snapshots: &Obj) -> String {
+    let (by_kind, files) = mappings();
+    let mut out = String::new();
+    let heap = by_kind
+        .iter()
+        .find(|(k, _)| k.starts_with("heap"))
+        .map_or(0, |(_, r)| r.rss);
+    let total: u64 = by_kind.iter().map(|(_, r)| r.rss).sum();
+    let _ = writeln!(
+        out,
+        "module census: resident {}, of it heap and anonymous {}",
+        mb(total),
+        mb(heap)
+    );
+    let mut c = Census {
+        files,
+        seen: HashSet::new(),
+    };
+    let environment = c.walk(env.as_obj());
+    // `Lean.Language.SnapshotTree`: `element : Snapshot` (`desc`, `diagnostics`, `infoTree?`,
+    // `traces`, then the scalar `isFatal`), `children : Array (SnapshotTask SnapshotTree)`, each
+    // task's value a tree.
+    let (mut info, mut messages, mut traces, mut nodes) = ((0, 0), (0, 0), (0, 0), 0u64);
+    let add = |a: &mut (u64, u64), b: (u64, u64)| *a = (a.0 + b.0, a.1 + b.1);
+    let mut todo = vec![snapshots.clone()];
+    let mut visited = HashSet::new();
+    while let Some(t) = todo.pop() {
+        if !visited.insert(t.addr()) {
+            continue;
+        }
+        let Node::Ctor { fields: tree, .. } = node(&t) else {
+            continue;
+        };
+        nodes += 1;
+        if let Some(Node::Ctor { fields: el, .. }) = tree.first().map(node) {
+            if let Some(d) = el.get(1) {
+                add(&mut messages, c.walk(d));
+            }
+            if let Some(i) = el.get(2) {
+                add(&mut info, c.walk(i));
+            }
+            if let Some(tr) = el.get(3) {
+                add(&mut traces, c.walk(tr));
+            }
+        }
+        if let Some(Node::Array(children)) = tree.get(1).map(node) {
+            for task in children {
+                if let Node::Ctor { fields, .. } = node(task) {
+                    for f in fields {
+                        if f.tag() == Some(slean_rt::lean::LeanTask as u8)
+                            && let Some(v) = lean_obj::LTask::<Obj>::cast_ref(f).try_get()
+                        {
+                            todo.push(v.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let rest = c.walk(snapshots);
+    let parts = [
+        ("the environment".to_string(), environment),
+        (format!("info trees ({nodes} snapshots)"), info),
+        ("messages".to_string(), messages),
+        ("traces".to_string(), traces),
+        ("the rest of the snapshot tree".to_string(), rest),
+    ];
+    let reached = parts.iter().map(|(_, (b, _))| b).sum::<u64>();
+    let _ = writeln!(
+        out,
+        "  heap objects the elaboration's results reach: {} in {} objects",
+        mb(reached),
+        parts.iter().map(|(_, (_, o))| o).sum::<u64>()
+    );
+    for (n, (b, o)) in &parts {
+        let _ = writeln!(out, "    {n}: {} ({o} objects)", mb(*b));
+    }
+    let _ = writeln!(
+        out,
+        "  heap and anonymous memory they do not reach: {} (the runtime's and Rust's own state, \
+         caches, free pages)",
+        mb(heap.saturating_sub(reached))
+    );
+    // The free pages among it: what the allocators give back when asked (glibc's `malloc_trim`,
+    // Rust's allocations and large blocks; the object allocator's pages free long enough).
+    slean_rt::alloc::trim_system_heap();
+    slean_rt::alloc::collect();
+    let after = mappings()
+        .0
+        .iter()
+        .find(|(k, _)| k.starts_with("heap"))
+        .map_or(0, |(_, r)| r.rss);
+    let _ = writeln!(
+        out,
+        "    of it free pages the allocators give back when asked on this thread: {} (heap and \
+         anonymous {} after; the object allocator holds {} segments, its worker threads' free \
+         pages among them)",
+        mb(heap.saturating_sub(after)),
+        mb(after),
+        slean_rt::alloc::segment_count()
+    );
+    out
 }
