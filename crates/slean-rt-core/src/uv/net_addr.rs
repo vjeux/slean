@@ -3,6 +3,10 @@
 //! `src/runtime/uv/net_addr.cpp` (Lean 4, Apache 2.0).
 
 use super::inet;
+use super::net_os::{
+    AF_INET, AF_INET6, SaFamily, SockAddr, SockAddrIn, SockAddrIn6, SockAddrStorage, SockLen,
+    in4_bytes, in6_bytes, set_in4_bytes, set_in6_bytes,
+};
 use super::sys;
 use crate::abi;
 use crate::lean::*;
@@ -68,9 +72,9 @@ pub(crate) unsafe fn ip_addr_to_bytes(ip: b_lean_obj_arg) -> (i32, Vec<u8>) {
     unsafe {
         let inner = lean_ctor_get(ip, 0);
         if lean_ptr_tag(ip) == 0 {
-            (libc::AF_INET, ipv4_to_bytes(inner).to_vec())
+            (AF_INET, ipv4_to_bytes(inner).to_vec())
         } else {
-            (libc::AF_INET6, ipv6_to_bytes(inner).to_vec())
+            (AF_INET6, ipv6_to_bytes(inner).to_vec())
         }
     }
 }
@@ -79,7 +83,7 @@ pub(crate) unsafe fn ip_addr_to_bytes(ip: b_lean_obj_arg) -> (i32, Vec<u8>) {
 /// The runtime's allocator is set up.
 pub(crate) unsafe fn bytes_to_ip_addr(family: i32, b: &[u8]) -> lean_obj_res {
     unsafe {
-        let (tag, part) = if family == libc::AF_INET6 {
+        let (tag, part) = if family == AF_INET6 {
             (1, bytes_to_ipv6(b))
         } else {
             (0, bytes_to_ipv4(b))
@@ -106,32 +110,24 @@ pub(crate) unsafe fn mk_socketaddress(ip: lean_obj_arg, port: u16) -> lean_obj_r
 ///
 /// # Safety
 /// `a` is a live `SocketAddress` (borrowed).
-pub(crate) unsafe fn socket_address_to_sockaddr(
-    a: b_lean_obj_arg,
-) -> (libc::sockaddr_storage, libc::socklen_t) {
+pub(crate) unsafe fn socket_address_to_sockaddr(a: b_lean_obj_arg) -> (SockAddrStorage, SockLen) {
     unsafe {
-        let mut ss: libc::sockaddr_storage = core::mem::zeroed();
+        let mut ss: SockAddrStorage = core::mem::zeroed();
         let sa = lean_ctor_get(a, 0);
         let ip = lean_ctor_get(sa, 0);
         let port = lean_ctor_get_uint16(sa, 8);
         if lean_ptr_tag(a) == 0 {
-            let s = &mut *(&mut ss as *mut _ as *mut libc::sockaddr_in);
-            s.sin_family = libc::AF_INET as libc::sa_family_t;
-            s.sin_addr.s_addr = u32::from_ne_bytes(ipv4_to_bytes(ip));
+            let s = &mut *(&mut ss as *mut _ as *mut SockAddrIn);
+            s.sin_family = AF_INET as SaFamily;
+            set_in4_bytes(s, ipv4_to_bytes(ip));
             s.sin_port = port.to_be();
-            (
-                ss,
-                core::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
-            )
+            (ss, core::mem::size_of::<SockAddrIn>() as SockLen)
         } else {
-            let s = &mut *(&mut ss as *mut _ as *mut libc::sockaddr_in6);
-            s.sin6_family = libc::AF_INET6 as libc::sa_family_t;
-            s.sin6_addr.s6_addr = ipv6_to_bytes(ip);
+            let s = &mut *(&mut ss as *mut _ as *mut SockAddrIn6);
+            s.sin6_family = AF_INET6 as SaFamily;
+            set_in6_bytes(s, ipv6_to_bytes(ip));
             s.sin6_port = port.to_be();
-            (
-                ss,
-                core::mem::size_of::<libc::sockaddr_in6>() as libc::socklen_t,
-            )
+            (ss, core::mem::size_of::<SockAddrIn6>() as SockLen)
         }
     }
 }
@@ -141,27 +137,21 @@ pub(crate) unsafe fn socket_address_to_sockaddr(
 /// # Safety
 /// `sa` points to a socket address whose storage matches its family (a `sockaddr_in` or
 /// `sockaddr_in6` for those families), and the runtime's allocator is set up.
-pub(crate) unsafe fn sockaddr_to_socket_address(sa: *const libc::sockaddr) -> Option<lean_obj_res> {
+pub(crate) unsafe fn sockaddr_to_socket_address(sa: *const SockAddr) -> Option<lean_obj_res> {
     unsafe {
         let (tag, part) = match (*sa).sa_family as i32 {
-            libc::AF_INET => {
-                let s = &*(sa as *const libc::sockaddr_in);
+            AF_INET => {
+                let s = &*(sa as *const SockAddrIn);
                 (
                     0,
-                    mk_socketaddress(
-                        bytes_to_ipv4(&s.sin_addr.s_addr.to_ne_bytes()),
-                        u16::from_be(s.sin_port),
-                    ),
+                    mk_socketaddress(bytes_to_ipv4(&in4_bytes(s)), u16::from_be(s.sin_port)),
                 )
             }
-            libc::AF_INET6 => {
-                let s = &*(sa as *const libc::sockaddr_in6);
+            AF_INET6 => {
+                let s = &*(sa as *const SockAddrIn6);
                 (
                     1,
-                    mk_socketaddress(
-                        bytes_to_ipv6(&s.sin6_addr.s6_addr),
-                        u16::from_be(s.sin6_port),
-                    ),
+                    mk_socketaddress(bytes_to_ipv6(&in6_bytes(s)), u16::from_be(s.sin6_port)),
                 )
             }
             _ => return None,
@@ -195,9 +185,7 @@ pub unsafe extern "C-unwind" fn lean_uv_pton_v4(s: b_lean_obj_arg) -> lean_obj_r
 /// `a` is a live `IPv4Addr` (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_ntop_v4(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        mk_string(&inet::uv_inet_ntop(libc::AF_INET, &ipv4_to_bytes(a), 16).unwrap_or_default())
-    }
+    unsafe { mk_string(&inet::uv_inet_ntop(AF_INET, &ipv4_to_bytes(a), 16).unwrap_or_default()) }
 }
 
 /// `Std.Net.IPV6Addr.ofString (s : @& String) : Option IPV6Addr`
@@ -223,9 +211,7 @@ pub unsafe extern "C-unwind" fn lean_uv_pton_v6(s: b_lean_obj_arg) -> lean_obj_r
 /// `a` is a live `IPv6Addr` (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_ntop_v6(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        mk_string(&inet::uv_inet_ntop(libc::AF_INET6, &ipv6_to_bytes(a), 46).unwrap_or_default())
-    }
+    unsafe { mk_string(&inet::uv_inet_ntop(AF_INET6, &ipv6_to_bytes(a), 46).unwrap_or_default()) }
 }
 
 /// `Std.Net.networkInterface : IO (Array InterfaceAddress)`

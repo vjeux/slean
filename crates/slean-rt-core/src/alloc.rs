@@ -244,6 +244,7 @@ thread_local! {
 /// The key whose value is the thread's heap, plus one (0: not created yet).
 static HEAP_KEY: AtomicUsize = AtomicUsize::new(0);
 
+#[cfg(unix)]
 fn heap_key() -> libc::pthread_key_t {
     let k = HEAP_KEY.load(Ordering::Acquire);
     if k != 0 {
@@ -263,6 +264,38 @@ fn heap_key() -> libc::pthread_key_t {
                 (winner - 1) as libc::pthread_key_t
             }
         }
+    }
+}
+
+#[cfg(windows)]
+fn heap_key() -> u32 {
+    use windows_sys::Win32::System::Threading::{FLS_OUT_OF_INDEXES, FlsAlloc, FlsFree};
+    let k = HEAP_KEY.load(Ordering::Acquire);
+    if k != 0 {
+        return (k - 1) as u32;
+    }
+    // SAFETY: `FlsAlloc` allocates a fiber-local slot whose destructor runs when a thread exits;
+    // a slot that lost the race is freed before anything used it.
+    unsafe {
+        let key = FlsAlloc(Some(abandon_at_exit_win));
+        if key == FLS_OUT_OF_INDEXES {
+            crate::object::internal_panic(b"FlsAlloc failed");
+        }
+        match HEAP_KEY.compare_exchange(0, key as usize + 1, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => key,
+            Err(winner) => {
+                FlsFree(key);
+                (winner - 1) as u32
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn abandon_at_exit_win(h: *const core::ffi::c_void) {
+    if !h.is_null() {
+        // SAFETY: `h` is the exiting thread's live `Heap` stored by `init_heap`.
+        unsafe { abandon_at_exit(h as *mut libc::c_void) };
     }
 }
 
@@ -333,15 +366,15 @@ pub extern "C" fn cxx_get_num_heartbeats() -> u64 {
 }
 
 #[cfg(feature = "abi")]
-// `uint64_t` mangles as `unsigned long` (`m`) on Linux and `unsigned long long` (`y`) on macOS,
-// where the stock libleanshared.dylib exports `_ZN4lean14set_heartbeatsEy` and slean-ir looks
-// that up (spec 035 FR7).
+// `uint64_t` mangles as `unsigned long` (`m`) on Linux and `unsigned long long` (`y`) on macOS
+// and Windows (LLP64), where stock `libleanshared` exports `_ZN4lean14set_heartbeatsEy` (spec 035
+// FR7, FR11).
 #[cfg_attr(
-    not(target_vendor = "apple"),
+    not(any(target_vendor = "apple", target_os = "windows")),
     unsafe(export_name = "_ZN4lean14set_heartbeatsEm")
 )]
 #[cfg_attr(
-    target_vendor = "apple",
+    any(target_vendor = "apple", target_os = "windows"),
     unsafe(export_name = "_ZN4lean14set_heartbeatsEy")
 )]
 pub extern "C" fn cxx_set_heartbeats(count: u64) {
@@ -378,6 +411,7 @@ unsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {
     unsafe { &raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT] }
 }
 
+#[cfg(unix)]
 unsafe fn os_alloc_segment() -> *mut Segment {
     // SAFETY: a fresh private anonymous mapping of twice the segment size, trimmed to its aligned
     // segment: the `munmap`s release only the unaligned head and tail of that mapping.
@@ -412,6 +446,49 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         #[cfg(target_os = "linux")]
         libc::madvise(aligned as *mut libc::c_void, SEG_SIZE, libc::MADV_HUGEPAGE);
         aligned as *mut Segment
+    }
+}
+
+#[cfg(windows)]
+unsafe fn os_alloc_segment() -> *mut Segment {
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree,
+    };
+    // SAFETY: Windows cannot partially unmap a `VirtualAlloc` region, so we probe a 2x reservation
+    // to locate a free `SEG_SIZE`-aligned range, release the probe, and reserve+commit the exact
+    // aligned segment (looping if another thread raced into the slot).
+    unsafe {
+        let p = VirtualAlloc(
+            null_mut(),
+            SEG_SIZE,
+            MEM_RESERVE | MEM_COMMIT,
+            PAGE_READWRITE,
+        );
+        if p.is_null() {
+            crate::object::out_of_memory();
+        }
+        if (p as usize) & (SEG_SIZE - 1) == 0 {
+            return p as *mut Segment;
+        }
+        VirtualFree(p, 0, MEM_RELEASE);
+        for _ in 0..64 {
+            let probe = VirtualAlloc(null_mut(), 2 * SEG_SIZE, MEM_RESERVE, PAGE_READWRITE);
+            if probe.is_null() {
+                crate::object::out_of_memory();
+            }
+            let aligned = ((probe as usize) + SEG_SIZE - 1) & !(SEG_SIZE - 1);
+            VirtualFree(probe, 0, MEM_RELEASE);
+            let seg = VirtualAlloc(
+                aligned as *mut core::ffi::c_void,
+                SEG_SIZE,
+                MEM_RESERVE | MEM_COMMIT,
+                PAGE_READWRITE,
+            );
+            if !seg.is_null() {
+                return seg as *mut Segment;
+            }
+        }
+        crate::object::out_of_memory()
     }
 }
 
@@ -962,8 +1039,17 @@ unsafe fn init_heap() -> *mut Heap {
         };
         TLS.with(|t| t.heap.set(heap));
         // The heap is abandoned when the thread exits, after its thread-local destructors.
+        #[cfg(unix)]
         if libc::pthread_setspecific(heap_key(), heap as *const libc::c_void) != 0 {
             crate::object::internal_panic(b"pthread_setspecific failed");
+        }
+        #[cfg(windows)]
+        if windows_sys::Win32::System::Threading::FlsSetValue(
+            heap_key(),
+            heap as *const core::ffi::c_void,
+        ) == 0
+        {
+            crate::object::internal_panic(b"FlsSetValue failed");
         }
         heap
     }
@@ -996,6 +1082,7 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 /// # Safety
 /// As `fork` in a multi-threaded process: until it exits, the child must not wait for anything
 /// another thread of the parent may have held at the fork (a lock of another library, a task).
+#[cfg(unix)]
 pub unsafe fn fork_with_allocator() -> libc::pid_t {
     let abandoned = ABANDONED.lock();
     let segments = SEGMENTS.lock();
@@ -1036,7 +1123,7 @@ pub fn collect() -> bool {
 /// heap had stayed flat. Called once per `task::collect_all` (a long-lived process between
 /// requests); a no-op without glibc.
 pub fn trim_system_heap() {
-    #[cfg(target_env = "gnu")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory: any
     // thread may call it at any time, as glibc documents.
     unsafe {
@@ -1510,10 +1597,16 @@ fn from_heap(size: usize, align: usize) -> bool {
     align <= 8 && size <= MEDIUM_MAX
 }
 
+#[cfg(windows)]
+unsafe extern "C" {
+    fn _aligned_malloc(size: usize, alignment: usize) -> *mut libc::c_void;
+    fn _aligned_free(memblock: *mut libc::c_void);
+}
+
 // SAFETY: `alloc` returns null or a block of at least `l.size()` bytes aligned to `l.align()`
-// (this heap's blocks are 8-aligned, others come from `posix_memalign`), and `dealloc` and
-// `realloc` route each block back by the same `from_heap(size, align)` test, from the layout the
-// block was allocated with.
+// (this heap's blocks are 8-aligned, others come from `posix_memalign` on Unix or
+// `malloc`/`_aligned_malloc` on Windows), and `dealloc` and `realloc` route each block back by the
+// same `from_heap(size, align)` and alignment tests, from the layout the block was allocated with.
 unsafe impl core::alloc::GlobalAlloc for RustAlloc {
     #[inline]
     unsafe fn alloc(&self, l: core::alloc::Layout) -> *mut u8 {
@@ -1522,15 +1615,33 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
             if from_heap(l.size(), l.align()) {
                 alloc_block(l.size())
             } else {
-                let mut p = null_mut();
-                // spec 010 FR14: out of memory ends the process here, never through Rust's
-                // allocation error handler (whose report takes std's backtrace lock)
-                if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
-                    crate::object::out_of_memory();
-                }
+                #[cfg(unix)]
+                let p = {
+                    let mut p = null_mut();
+                    // spec 010 FR14: out of memory ends the process here, never through Rust's
+                    // allocation error handler (whose report takes std's backtrace lock)
+                    if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
+                        crate::object::out_of_memory();
+                    }
+                    p as *mut u8
+                };
+                #[cfg(windows)]
+                let p = {
+                    // UCRT `malloc` is 16-byte aligned on x86_64; only over-aligned blocks need
+                    // `_aligned_malloc` (paired with `_aligned_free` in `dealloc`).
+                    let p = if l.align() <= 16 {
+                        libc::malloc(l.size().max(1))
+                    } else {
+                        _aligned_malloc(l.size().max(1), l.align())
+                    };
+                    if p.is_null() {
+                        crate::object::out_of_memory();
+                    }
+                    p as *mut u8
+                };
                 #[cfg(feature = "memcheck")]
-                crate::memcheck::on_alloc(p as *mut u8);
-                p as *mut u8
+                crate::memcheck::on_alloc(p);
+                p
             }
         }
     }
@@ -1545,7 +1656,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 // spec 010 FR23: the C library skips clearing fresh mmapped memory, so a large
                 // zeroed block's untouched pages stay out of the resident set (the default
                 // `alloc` plus a memset made every page resident at once)
-                let p = libc::calloc(1, l.size()) as *mut u8;
+                let p = libc::calloc(1, l.size().max(1)) as *mut u8;
                 if p.is_null() {
                     crate::object::out_of_memory();
                 }
@@ -1566,6 +1677,11 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
             if from_heap(l.size(), l.align()) {
                 free_block(p)
             } else {
+                #[cfg(windows)]
+                if l.align() > 16 {
+                    _aligned_free(p as *mut libc::c_void);
+                    return;
+                }
                 free_malloc(p, l.size())
             }
         }

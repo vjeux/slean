@@ -337,6 +337,7 @@ fn describe_entry(out: &mut String, e: &Entry) {
 }
 
 #[repr(C)]
+#[cfg(unix)]
 struct DlInfo {
     dli_fname: *const c_char,
     dli_fbase: *mut std::ffi::c_void,
@@ -344,6 +345,7 @@ struct DlInfo {
     dli_saddr: *mut std::ffi::c_void,
 }
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn dladdr(addr: *const std::ffi::c_void, info: *mut DlInfo) -> i32;
     fn _Unwind_Backtrace(
@@ -355,6 +357,7 @@ unsafe extern "C" {
 
 /// The return addresses of the current stack, at most 12, without the innermost three (this
 /// function, the hook and the allocator entry).
+#[cfg(unix)]
 fn backtrace() -> Site {
     struct Walk {
         skip: usize,
@@ -384,8 +387,28 @@ fn backtrace() -> Site {
     w.ips[..w.n].into()
 }
 
+#[cfg(windows)]
+fn backtrace() -> Site {
+    let mut ips = [std::ptr::null_mut::<std::ffi::c_void>(); 12];
+    // SAFETY: `RtlCaptureStackBackTrace` writes at most `ips.len()` return addresses into `ips`.
+    let n = unsafe {
+        windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(
+            3,
+            ips.len() as u32,
+            ips.as_mut_ptr(),
+            std::ptr::null_mut(),
+        )
+    } as usize;
+    ips[..n]
+        .iter()
+        .map(|&p| p as usize)
+        .collect::<Vec<_>>()
+        .into()
+}
+
 /// One line per return address: its function and source line, from `addr2line` on its module
 /// when that works, else the module and offset (for `addr2line -e <module> <offset>`).
+#[cfg(unix)]
 fn describe_site(out: &mut String, site: &Site) {
     for &ip in site.iter() {
         let mut info = DlInfo {
@@ -424,6 +447,13 @@ fn describe_site(out: &mut String, site: &Site) {
             Some(l) => out.push_str(&format!("    {} at {}\n", l[0], l[1])),
             None => out.push_str(&format!("    {ip:#x} ({module}+{offset:#x})\n")),
         }
+    }
+}
+
+#[cfg(windows)]
+fn describe_site(out: &mut String, site: &Site) {
+    for &ip in site.iter() {
+        out.push_str(&format!("    {ip:#x}\n"));
     }
 }
 

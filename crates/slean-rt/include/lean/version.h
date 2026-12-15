@@ -18,6 +18,8 @@
 #define LEAN_PLATFORM_TARGET "arm64-apple-darwin"
 #elif defined(__x86_64__) && defined(__APPLE__)
 #define LEAN_PLATFORM_TARGET "x86_64-apple-darwin"
+#elif defined(_WIN32) && defined(__x86_64__)
+#define LEAN_PLATFORM_TARGET "x86_64-w64-windows-gnu"
 #else
 #error "slean: unsupported platform"
 #endif

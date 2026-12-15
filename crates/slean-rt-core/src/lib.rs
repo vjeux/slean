@@ -42,6 +42,7 @@ pub mod mutex;
 pub mod nat;
 pub mod object;
 pub(crate) mod os;
+pub use os::{lookup_process_symbol, process_exited};
 pub mod process;
 pub mod sharecommon;
 pub mod stack_overflow;

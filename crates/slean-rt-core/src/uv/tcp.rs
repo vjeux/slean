@@ -245,7 +245,7 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_connect(
                 stream::tcp_connect(
                     req,
                     s as *mut Tcp,
-                    &ss as *const _ as *const libc::sockaddr,
+                    &ss as *const _ as *const super::net_os::SockAddr,
                     len,
                 )
             }
@@ -556,7 +556,11 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_bind(
             if (*s).closed {
                 stream::UV_EBADF
             } else {
-                stream::tcp_bind(s as *mut Tcp, &ss as *const _ as *const libc::sockaddr, len)
+                stream::tcp_bind(
+                    s as *mut Tcp,
+                    &ss as *const _ as *const super::net_os::SockAddr,
+                    len,
+                )
             }
         };
         if r < 0 {
@@ -882,11 +886,14 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_shutdown(socket: b_lean_obj_arg) -> 
 
 /// # Safety
 /// The runtime's allocator is set up.
-unsafe fn addr_result(r: Result<(libc::sockaddr_storage, libc::socklen_t), c_int>) -> lean_obj_res {
+unsafe fn addr_result(
+    r: Result<(super::net_os::SockAddrStorage, super::net_os::SockLen), c_int>,
+) -> lean_obj_res {
     unsafe {
         match r {
             Ok((ss, _)) => {
-                match sockaddr_to_socket_address(&ss as *const _ as *const libc::sockaddr) {
+                match sockaddr_to_socket_address(&ss as *const _ as *const super::net_os::SockAddr)
+                {
                     Some(a) => lean_io_result_mk_ok(a),
                     None => io_result_mk_uv_error(-libc::EAFNOSUPPORT),
                 }

@@ -1,11 +1,18 @@
 //! UDP handles: a Rust port of libuv's `src/unix/udp.c` (libuv 1.48.0, MIT license, see
 //! `LICENSE-libuv`), restricted to what Lean's bindings use: lazily created sockets (deferred bind
-//! to the wildcard address), bind with address reuse, connect, `recvmsg`-based receive with an
-//! allocation callback, queued sends batched with `sendmmsg` (sent one by one on Darwin), socket
-//! options and close (pending sends complete with `ECANCELED`).
+//! to the wildcard address), bind with address reuse, connect, receive with an allocation callback,
+//! queued sends, socket options and close (pending sends complete with `ECANCELED`).
 
+use super::UV_EINVAL;
 use super::ev::{Handle, IoWatcher, Kind, Loop};
-use super::{UV_EINVAL, uv_errno};
+use super::net_os::{
+    AF_INET, AF_INET6, AF_UNSPEC, INVALID_SOCK, IP_ADD_MEMBERSHIP, IP_DROP_MEMBERSHIP,
+    IP_MULTICAST_IF, IP_MULTICAST_LOOP, IP_MULTICAST_TTL, IP_TTL, IPPROTO_IP, IPPROTO_IPV6,
+    IPV6_MULTICAST_HOPS, IPV6_MULTICAST_IF, IPV6_MULTICAST_LOOP, IPV6_UNICAST_HOPS, IpMreq,
+    Ipv6Mreq, RawSock, SO_BROADCAST, SO_REUSEADDR, SOCK_DGRAM, SOL_SOCKET, SaFamily, SockAddr,
+    SockAddrIn, SockAddrIn6, SockAddrStorage, SockLen, bind_raw, close_sock, connect_raw,
+    is_valid_sock, setsockopt_raw, sock_errno, sockname_raw, uv_sock_errno,
+};
 use core::ffi::{c_int, c_void};
 use core::mem::offset_of;
 use std::collections::VecDeque;
@@ -22,15 +29,20 @@ pub const UV_EMSGSIZE: c_int = -libc::EMSGSIZE;
 
 pub type AllocCb = unsafe fn(*mut Udp, usize) -> (*mut u8, usize);
 /// `(handle, nread, peer address or null, flags)`
-pub type RecvCb = unsafe fn(*mut Udp, isize, *const libc::sockaddr, u32);
+pub type RecvCb = unsafe fn(*mut Udp, isize, *const SockAddr, u32);
 pub type SendCb = unsafe fn(*mut UdpSend, c_int);
+
+#[cfg(unix)]
+type SendBuf = libc::iovec;
+#[cfg(windows)]
+type SendBuf = windows_sys::Win32::Networking::WinSock::WSABUF;
 
 pub struct UdpSend {
     pub cb: SendCb,
     pub data: *mut c_void,
-    addr: libc::sockaddr_storage,
-    addrlen: libc::socklen_t,
-    bufs: Vec<libc::iovec>,
+    addr: SockAddrStorage,
+    addrlen: SockLen,
+    bufs: Vec<SendBuf>,
     status: isize,
 }
 
@@ -93,32 +105,27 @@ unsafe fn lp() -> &'static mut Loop {
     unsafe { &mut *super::event_loop::loop_ptr() }
 }
 
-fn addr_len(family: c_int) -> Option<libc::socklen_t> {
+fn addr_len(family: c_int) -> Option<SockLen> {
     match family {
-        libc::AF_INET => Some(core::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t),
-        libc::AF_INET6 => Some(core::mem::size_of::<libc::sockaddr_in6>() as libc::socklen_t),
+        AF_INET => Some(core::mem::size_of::<SockAddrIn>() as SockLen),
+        AF_INET6 => Some(core::mem::size_of::<SockAddrIn6>() as SockLen),
         _ => None,
     }
 }
 
-/// `uv__udp_bind`; `reuse` is `UV_UDP_REUSEADDR` (`SO_REUSEADDR` on Linux).
+/// `uv__udp_bind`; `reuse` is `UV_UDP_REUSEADDR`.
 ///
 /// # Safety
 /// `u` is a live `Udp` and `addr` a socket address of `len` bytes.
-pub unsafe fn bind(
-    u: *mut Udp,
-    addr: *const libc::sockaddr,
-    len: libc::socklen_t,
-    reuse: bool,
-) -> c_int {
+pub unsafe fn bind(u: *mut Udp, addr: *const SockAddr, len: SockLen, reuse: bool) -> c_int {
     unsafe {
         let family = (*addr).sa_family as c_int;
         if addr_len(family).is_none() {
             return UV_EINVAL;
         }
         let mut fd = (*u).io.fd;
-        if fd == -1 {
-            fd = match super::stream::new_socket_fd(family, libc::SOCK_DGRAM) {
+        if !is_valid_sock(fd) {
+            fd = match super::stream::new_socket_fd(family, SOCK_DGRAM) {
                 Ok(fd) => fd,
                 Err(e) => return e,
             };
@@ -126,26 +133,26 @@ pub unsafe fn bind(
         }
         if reuse {
             let yes: c_int = 1;
-            if libc::setsockopt(
+            let e = setsockopt_raw(
                 fd,
-                libc::SOL_SOCKET,
-                libc::SO_REUSEADDR,
+                SOL_SOCKET,
+                SO_REUSEADDR,
                 &yes as *const c_int as *const c_void,
                 4,
-            ) != 0
-            {
-                return uv_errno();
+            );
+            if e != 0 {
+                return e;
             }
         }
-        if libc::bind(fd, addr, len) != 0 {
-            let e = crate::io::errno();
+        if bind_raw(fd, addr, len) != 0 {
+            let e = sock_errno();
             return if e == libc::EAFNOSUPPORT {
                 UV_EINVAL
             } else {
                 -e
             };
         }
-        if family == libc::AF_INET6 {
+        if family == AF_INET6 {
             (*u).flags |= IPV6;
         }
         (*u).flags |= BOUND;
@@ -159,16 +166,16 @@ pub unsafe fn bind(
 /// `u` is a live `Udp`.
 unsafe fn maybe_deferred_bind(u: *mut Udp, family: c_int, reuse: bool) -> c_int {
     unsafe {
-        if (*u).io.fd != -1 {
+        if is_valid_sock((*u).io.fd) {
             return 0;
         }
-        let mut ss: libc::sockaddr_storage = core::mem::zeroed();
-        ss.ss_family = family as libc::sa_family_t;
+        let mut ss: SockAddrStorage = core::mem::zeroed();
+        ss.ss_family = family as SaFamily;
         let len = match addr_len(family) {
             Some(l) => l,
             None => std::process::abort(),
         };
-        bind(u, &ss as *const _ as *const libc::sockaddr, len, reuse)
+        bind(u, &ss as *const _ as *const SockAddr, len, reuse)
     }
 }
 
@@ -176,7 +183,7 @@ unsafe fn maybe_deferred_bind(u: *mut Udp, family: c_int, reuse: bool) -> c_int 
 ///
 /// # Safety
 /// `u` is a live `Udp` and `addr` a socket address of its family's size.
-pub unsafe fn connect(u: *mut Udp, addr: *const libc::sockaddr) -> c_int {
+pub unsafe fn connect(u: *mut Udp, addr: *const SockAddr) -> c_int {
     unsafe {
         let Some(len) = addr_len((*addr).sa_family as c_int) else {
             return UV_EINVAL;
@@ -189,14 +196,17 @@ pub unsafe fn connect(u: *mut Udp, addr: *const libc::sockaddr) -> c_int {
             return e;
         }
         let r = loop {
-            *crate::os::errno_location() = 0;
-            let r = libc::connect((*u).io.fd, addr, len);
-            if !(r == -1 && crate::io::errno() == libc::EINTR) {
+            #[cfg(unix)]
+            {
+                *crate::os::errno_location() = 0;
+            }
+            let r = connect_raw((*u).io.fd, addr, len);
+            if !(r != 0 && sock_errno() == libc::EINTR) {
                 break r;
             }
         };
         if r != 0 {
-            return uv_errno();
+            return uv_sock_errno();
         }
         (*u).flags |= CONNECTED;
         0
@@ -213,7 +223,7 @@ pub unsafe fn send(
     req: *mut UdpSend,
     u: *mut Udp,
     bufs: Vec<(*const u8, usize)>,
-    addr: Option<*const libc::sockaddr>,
+    addr: Option<*const SockAddr>,
 ) -> c_int {
     // SAFETY: the function's contract.
     unsafe {
@@ -250,16 +260,29 @@ pub unsafe fn send(
                 addrlen as usize,
             );
         } else {
-            (*req).addr.ss_family = libc::AF_UNSPEC as libc::sa_family_t;
+            (*req).addr.ss_family = AF_UNSPEC as SaFamily;
         }
         (*req).addrlen = addrlen;
-        (*req).bufs = bufs
-            .iter()
-            .map(|&(p, n)| libc::iovec {
-                iov_base: p as *mut c_void,
-                iov_len: n,
-            })
-            .collect();
+        #[cfg(unix)]
+        {
+            (*req).bufs = bufs
+                .iter()
+                .map(|&(p, n)| libc::iovec {
+                    iov_base: p as *mut c_void,
+                    iov_len: n,
+                })
+                .collect();
+        }
+        #[cfg(windows)]
+        {
+            (*req).bufs = bufs
+                .iter()
+                .map(|&(p, n)| windows_sys::Win32::Networking::WinSock::WSABUF {
+                    len: n.min(u32::MAX as usize) as u32,
+                    buf: p as *mut u8,
+                })
+                .collect();
+        }
         (*u).send_queue_count += 1;
         (*u).write_queue.push_back(req);
         l.handle_start(u as *mut Handle);
@@ -285,49 +308,78 @@ unsafe fn sendmsg(u: *mut Udp) {
         }
         while !(*u).write_queue.is_empty() {
             let batch: Vec<*mut UdpSend> = (*u).write_queue.iter().take(20).copied().collect();
-            // one header per send: `mmsghdr`s for `sendmmsg` on Linux, plain `msghdr`s sent one
-            // by one on Darwin (libuv's `uv__udp_sendmsg` without `sendmmsg`)
-            #[cfg(target_os = "linux")]
-            type Hdr = libc::mmsghdr;
-            #[cfg(target_os = "macos")]
-            type Hdr = libc::msghdr;
-            let mut hdrs: Vec<Hdr> = batch
-                .iter()
-                .map(|&r| {
-                    let mut h: Hdr = core::mem::zeroed();
-                    #[cfg(target_os = "linux")]
-                    let m = &mut h.msg_hdr;
-                    #[cfg(target_os = "macos")]
-                    let m = &mut h;
-                    if (*r).addr.ss_family as c_int != libc::AF_UNSPEC {
-                        m.msg_name = &mut (*r).addr as *mut _ as *mut c_void;
-                        m.msg_namelen = (*r).addrlen;
-                    }
-                    m.msg_iov = (*r).bufs.as_mut_ptr();
-                    m.msg_iovlen = (*r).bufs.len() as _;
-                    h
-                })
-                .collect();
-            #[cfg(target_os = "linux")]
-            let n = loop {
-                let n = libc::sendmmsg((*u).io.fd, hdrs.as_mut_ptr(), hdrs.len() as u32, 0);
-                if !(n == -1 && crate::io::errno() == libc::EINTR) {
-                    break n;
-                }
-            };
-            // the sends that went out before the first failure, as `sendmmsg` counts them (-1
-            // with `errno` when the first fails)
-            #[cfg(target_os = "macos")]
-            let n = {
-                let mut sent: c_int = 0;
-                for h in hdrs.iter_mut() {
-                    let r = loop {
-                        let r = libc::sendmsg((*u).io.fd, h, 0);
-                        if !(r == -1 && crate::io::errno() == libc::EINTR) {
-                            break r;
+            #[cfg(unix)]
+            let n: c_int = {
+                #[cfg(target_os = "linux")]
+                type Hdr = libc::mmsghdr;
+                #[cfg(target_os = "macos")]
+                type Hdr = libc::msghdr;
+                let mut hdrs: Vec<Hdr> = batch
+                    .iter()
+                    .map(|&r| {
+                        let mut h: Hdr = core::mem::zeroed();
+                        #[cfg(target_os = "linux")]
+                        let m = &mut h.msg_hdr;
+                        #[cfg(target_os = "macos")]
+                        let m = &mut h;
+                        if (*r).addr.ss_family as c_int != AF_UNSPEC {
+                            m.msg_name = &mut (*r).addr as *mut _ as *mut c_void;
+                            m.msg_namelen = (*r).addrlen;
                         }
+                        m.msg_iov = (*r).bufs.as_mut_ptr();
+                        m.msg_iovlen = (*r).bufs.len() as _;
+                        h
+                    })
+                    .collect();
+                #[cfg(target_os = "linux")]
+                let n = loop {
+                    let n = libc::sendmmsg((*u).io.fd, hdrs.as_mut_ptr(), hdrs.len() as u32, 0);
+                    if !(n == -1 && sock_errno() == libc::EINTR) {
+                        break n;
+                    }
+                };
+                #[cfg(target_os = "macos")]
+                let n = {
+                    let mut sent: c_int = 0;
+                    for h in hdrs.iter_mut() {
+                        let r = loop {
+                            let r = libc::sendmsg((*u).io.fd, h, 0);
+                            if !(r == -1 && sock_errno() == libc::EINTR) {
+                                break r;
+                            }
+                        };
+                        if r == -1 {
+                            break;
+                        }
+                        sent += 1;
+                    }
+                    if sent == 0 { -1 } else { sent }
+                };
+                n
+            };
+            #[cfg(windows)]
+            let n: c_int = {
+                use windows_sys::Win32::Networking::WinSock::WSASendTo;
+                let mut sent: c_int = 0;
+                for &r in &batch {
+                    let mut bytes: u32 = 0;
+                    let (to, tolen) = if (*r).addr.ss_family as c_int != AF_UNSPEC {
+                        (&(*r).addr as *const _ as *const SockAddr, (*r).addrlen)
+                    } else {
+                        (core::ptr::null(), 0)
                     };
-                    if r == -1 {
+                    let rc = WSASendTo(
+                        (*u).io.fd,
+                        (*r).bufs.as_ptr(),
+                        (*r).bufs.len() as u32,
+                        &mut bytes,
+                        0,
+                        to,
+                        tolen,
+                        core::ptr::null_mut(),
+                        None,
+                    );
+                    if rc != 0 {
                         break;
                     }
                     sent += 1;
@@ -335,7 +387,7 @@ unsafe fn sendmsg(u: *mut Udp) {
                 if sent == 0 { -1 } else { sent }
             };
             if n < 1 {
-                let e = crate::io::errno();
+                let e = sock_errno();
                 if e == libc::EAGAIN || e == libc::EWOULDBLOCK || e == libc::ENOBUFS {
                     return;
                 }
@@ -349,7 +401,11 @@ unsafe fn sendmsg(u: *mut Udp) {
             }
             for _ in 0..n {
                 let r = (*u).write_queue.pop_front().unwrap();
-                (*r).status = (*r).bufs.first().map(|b| b.iov_len).unwrap_or(0) as isize;
+                #[cfg(unix)]
+                let first_len = (*r).bufs.first().map(|b| b.iov_len).unwrap_or(0) as isize;
+                #[cfg(windows)]
+                let first_len = (*r).bufs.first().map(|b| b.len as usize).unwrap_or(0) as isize;
+                (*r).status = first_len;
                 (*u).write_completed.push_back(r);
             }
         }
@@ -399,40 +455,64 @@ unsafe fn recvmsg(u: *mut Udp) {
                 recv_cb(u, -(libc::ENOBUFS as isize), core::ptr::null(), 0);
                 return;
             }
-            let mut peer: libc::sockaddr_storage = core::mem::zeroed();
-            let mut iov = libc::iovec {
-                iov_base: base as *mut c_void,
-                iov_len: len,
+            let mut peer: SockAddrStorage = core::mem::zeroed();
+            #[cfg(unix)]
+            let (n, flags) = {
+                let mut iov = libc::iovec {
+                    iov_base: base as *mut c_void,
+                    iov_len: len,
+                };
+                let mut h: libc::msghdr = core::mem::zeroed();
+                h.msg_name = &mut peer as *mut _ as *mut c_void;
+                h.msg_namelen = core::mem::size_of::<SockAddrStorage>() as SockLen;
+                h.msg_iov = &mut iov;
+                h.msg_iovlen = 1;
+                let n = loop {
+                    let n = libc::recvmsg((*u).io.fd, &mut h, 0);
+                    if !(n == -1 && sock_errno() == libc::EINTR) {
+                        break n;
+                    }
+                };
+                let flags = if h.msg_flags & libc::MSG_TRUNC != 0 {
+                    UV_UDP_PARTIAL
+                } else {
+                    0
+                };
+                (n, flags)
             };
-            let mut h: libc::msghdr = core::mem::zeroed();
-            h.msg_name = &mut peer as *mut _ as *mut c_void;
-            h.msg_namelen = core::mem::size_of::<libc::sockaddr_storage>() as libc::socklen_t;
-            h.msg_iov = &mut iov;
-            h.msg_iovlen = 1;
-            let n = loop {
-                let n = libc::recvmsg((*u).io.fd, &mut h, 0);
-                if !(n == -1 && crate::io::errno() == libc::EINTR) {
-                    break n;
+            #[cfg(windows)]
+            let (n, flags) = {
+                use windows_sys::Win32::Networking::WinSock::{
+                    WSAEMSGSIZE, WSAGetLastError, recvfrom,
+                };
+                let mut peer_len = core::mem::size_of::<SockAddrStorage>() as SockLen;
+                let r = recvfrom(
+                    (*u).io.fd,
+                    base,
+                    len.min(i32::MAX as usize) as c_int,
+                    0,
+                    &mut peer as *mut _ as *mut SockAddr,
+                    &mut peer_len,
+                );
+                if r < 0 && WSAGetLastError() == WSAEMSGSIZE {
+                    (len as isize, UV_UDP_PARTIAL)
+                } else {
+                    (r as isize, 0)
                 }
             };
             if n == -1 {
-                let e = crate::io::errno();
+                let e = sock_errno();
                 if e == libc::EAGAIN || e == libc::EWOULDBLOCK {
                     recv_cb(u, 0, core::ptr::null(), 0);
                 } else {
                     recv_cb(u, -(e as isize), core::ptr::null(), 0);
                 }
             } else {
-                let flags = if h.msg_flags & libc::MSG_TRUNC != 0 {
-                    UV_UDP_PARTIAL
-                } else {
-                    0
-                };
-                recv_cb(u, n, &peer as *const _ as *const libc::sockaddr, flags);
+                recv_cb(u, n, &peer as *const _ as *const SockAddr, flags);
             }
             count -= 1;
             // the callback may pause or close the handle
-            if !(n != -1 && count > 0 && (*u).io.fd != -1 && (*u).recv_cb.is_some()) {
+            if !(n != -1 && count > 0 && is_valid_sock((*u).io.fd) && (*u).recv_cb.is_some()) {
                 return;
             }
         }
@@ -465,7 +545,7 @@ pub unsafe fn recv_start(u: *mut Udp, alloc_cb: AllocCb, recv_cb: RecvCb) -> c_i
         if l.io_active(&(*u).io, super::ev::POLLIN) {
             return super::stream::UV_EALREADY;
         }
-        let e = maybe_deferred_bind(u, libc::AF_INET, false);
+        let e = maybe_deferred_bind(u, AF_INET, false);
         if e != 0 {
             return e;
         }
@@ -501,9 +581,9 @@ pub unsafe fn close(l: &mut Loop, u: *mut Udp) {
     unsafe {
         l.io_close(&mut (*u).io);
         l.handle_stop(u as *mut Handle);
-        if (*u).io.fd != -1 {
-            libc::close((*u).io.fd);
-            (*u).io.fd = -1;
+        if is_valid_sock((*u).io.fd) {
+            close_sock((*u).io.fd);
+            (*u).io.fd = INVALID_SOCK;
         }
     }
 }
@@ -526,21 +606,16 @@ pub unsafe fn finish_close(u: *mut Udp) {
 
 /// # Safety
 /// `u` is a live `Udp`.
-unsafe fn sockpeername(u: *mut Udp, peer: bool) -> Result<libc::sockaddr_storage, c_int> {
+unsafe fn sockpeername(u: *mut Udp, peer: bool) -> Result<SockAddrStorage, c_int> {
     unsafe {
-        if (*u).handle.is_closing() || (*u).io.fd == -1 {
+        if (*u).handle.is_closing() || !is_valid_sock((*u).io.fd) {
             return Err(super::stream::UV_EBADF);
         }
-        let mut ss: libc::sockaddr_storage = core::mem::zeroed();
-        let mut len = core::mem::size_of::<libc::sockaddr_storage>() as libc::socklen_t;
-        let p = &mut ss as *mut _ as *mut libc::sockaddr;
-        let r = if peer {
-            libc::getpeername((*u).io.fd, p, &mut len)
-        } else {
-            libc::getsockname((*u).io.fd, p, &mut len)
-        };
-        if r != 0 {
-            return Err(uv_errno());
+        let mut ss: SockAddrStorage = core::mem::zeroed();
+        let mut len = core::mem::size_of::<SockAddrStorage>() as SockLen;
+        let p = &mut ss as *mut _ as *mut SockAddr;
+        if sockname_raw((*u).io.fd, peer, p, &mut len) != 0 {
+            return Err(uv_sock_errno());
         }
         Ok(ss)
     }
@@ -548,25 +623,20 @@ unsafe fn sockpeername(u: *mut Udp, peer: bool) -> Result<libc::sockaddr_storage
 
 /// # Safety
 /// `u` is a live `Udp`.
-pub unsafe fn getsockname(u: *mut Udp) -> Result<libc::sockaddr_storage, c_int> {
+pub unsafe fn getsockname(u: *mut Udp) -> Result<SockAddrStorage, c_int> {
     unsafe { sockpeername(u, false) }
 }
 
 /// # Safety
 /// `u` is a live `Udp`.
-pub unsafe fn getpeername(u: *mut Udp) -> Result<libc::sockaddr_storage, c_int> {
+pub unsafe fn getpeername(u: *mut Udp) -> Result<SockAddrStorage, c_int> {
     unsafe { sockpeername(u, true) }
 }
 
 /// # Safety
 /// `fd` is an open socket descriptor.
-unsafe fn setsockopt_int(fd: c_int, level: c_int, name: c_int, v: c_int) -> c_int {
-    unsafe {
-        if libc::setsockopt(fd, level, name, &v as *const c_int as *const c_void, 4) != 0 {
-            return uv_errno();
-        }
-        0
-    }
+unsafe fn setsockopt_int(fd: RawSock, level: c_int, name: c_int, v: c_int) -> c_int {
+    unsafe { setsockopt_raw(fd, level, name, &v as *const c_int as *const c_void, 4) }
 }
 
 /// `uv__setsockopt_maybe_char`: an IPv4 or IPv6 option by the socket's family, 0..=255.
@@ -579,9 +649,9 @@ unsafe fn setsockopt_v46(u: *mut Udp, opt4: c_int, opt6: c_int, val: c_int) -> c
             return UV_EINVAL;
         }
         if (*u).flags & IPV6 != 0 {
-            setsockopt_int((*u).io.fd, libc::IPPROTO_IPV6, opt6, val)
+            setsockopt_int((*u).io.fd, IPPROTO_IPV6, opt6, val)
         } else {
-            setsockopt_int((*u).io.fd, libc::IPPROTO_IP, opt4, val)
+            setsockopt_int((*u).io.fd, IPPROTO_IP, opt4, val)
         }
     }
 }
@@ -589,14 +659,7 @@ unsafe fn setsockopt_v46(u: *mut Udp, opt4: c_int, opt6: c_int, val: c_int) -> c
 /// # Safety
 /// `u` is a live `Udp`.
 pub unsafe fn set_broadcast(u: *mut Udp, on: bool) -> c_int {
-    unsafe {
-        setsockopt_int(
-            (*u).io.fd,
-            libc::SOL_SOCKET,
-            libc::SO_BROADCAST,
-            on as c_int,
-        )
-    }
+    unsafe { setsockopt_int((*u).io.fd, SOL_SOCKET, SO_BROADCAST, on as c_int) }
 }
 
 /// # Safety
@@ -606,20 +669,20 @@ pub unsafe fn set_ttl(u: *mut Udp, ttl: c_int) -> c_int {
         if !(1..=255).contains(&ttl) {
             return UV_EINVAL;
         }
-        setsockopt_v46(u, libc::IP_TTL, libc::IPV6_UNICAST_HOPS, ttl)
+        setsockopt_v46(u, IP_TTL, IPV6_UNICAST_HOPS, ttl)
     }
 }
 
 /// # Safety
 /// `u` is a live `Udp`.
 pub unsafe fn set_multicast_ttl(u: *mut Udp, ttl: c_int) -> c_int {
-    unsafe { setsockopt_v46(u, libc::IP_MULTICAST_TTL, libc::IPV6_MULTICAST_HOPS, ttl) }
+    unsafe { setsockopt_v46(u, IP_MULTICAST_TTL, IPV6_MULTICAST_HOPS, ttl) }
 }
 
 /// # Safety
 /// `u` is a live `Udp`.
 pub unsafe fn set_multicast_loop(u: *mut Udp, on: c_int) -> c_int {
-    unsafe { setsockopt_v46(u, libc::IP_MULTICAST_LOOP, libc::IPV6_MULTICAST_LOOP, on) }
+    unsafe { setsockopt_v46(u, IP_MULTICAST_LOOP, IPV6_MULTICAST_LOOP, on) }
 }
 
 /// `uv_ip6_addr`'s scope id of `interface` (`fe80::1%eth0`), 0 without a zone.
@@ -627,8 +690,18 @@ fn ip6_scope_id(interface: &[u8]) -> u32 {
     match interface.iter().position(|&c| c == b'%') {
         Some(p) => {
             let zone = std::ffi::CString::new(&interface[p + 1..]).unwrap_or_default();
+            #[cfg(unix)]
             // SAFETY: `zone` is NUL-terminated.
-            unsafe { libc::if_nametoindex(zone.as_ptr()) }
+            unsafe {
+                libc::if_nametoindex(zone.as_ptr())
+            }
+            #[cfg(windows)]
+            // SAFETY: `zone` is NUL-terminated ASCII interface name.
+            unsafe {
+                windows_sys::Win32::NetworkManagement::IpHelper::if_nametoindex(
+                    zone.as_ptr() as *const u8
+                )
+            }
         }
         None => 0,
     }
@@ -641,30 +714,22 @@ fn ip6_scope_id(interface: &[u8]) -> u32 {
 pub unsafe fn set_multicast_interface(u: *mut Udp, interface: &[u8]) -> c_int {
     unsafe {
         if let Ok(a4) = super::inet::uv_inet_pton4(interface) {
-            if libc::setsockopt(
+            setsockopt_raw(
                 (*u).io.fd,
-                libc::IPPROTO_IP,
-                libc::IP_MULTICAST_IF,
+                IPPROTO_IP,
+                IP_MULTICAST_IF,
                 a4.as_ptr() as *const c_void,
                 4,
-            ) == -1
-            {
-                return uv_errno();
-            }
-            0
+            )
         } else if super::inet::uv_inet_pton6(interface).is_ok() {
             let scope = ip6_scope_id(interface);
-            if libc::setsockopt(
+            setsockopt_raw(
                 (*u).io.fd,
-                libc::IPPROTO_IPV6,
-                libc::IPV6_MULTICAST_IF,
+                IPPROTO_IPV6,
+                IPV6_MULTICAST_IF,
                 &scope as *const u32 as *const c_void,
                 4,
-            ) == -1
-            {
-                return uv_errno();
-            }
-            0
+            )
         } else {
             UV_EINVAL
         }
@@ -683,70 +748,81 @@ pub unsafe fn set_membership(
 ) -> c_int {
     unsafe {
         if let Ok(m4) = super::inet::uv_inet_pton4(multicast) {
-            let e = maybe_deferred_bind(u, libc::AF_INET, true);
+            let e = maybe_deferred_bind(u, AF_INET, true);
             if e != 0 {
                 return e;
             }
-            let mut mreq: libc::ip_mreq = core::mem::zeroed();
-            match interface {
+            let mut mreq: IpMreq = core::mem::zeroed();
+            let iface_u32 = match interface {
                 Some(i) => match super::inet::uv_inet_pton4(i) {
-                    Ok(a) => mreq.imr_interface.s_addr = u32::from_ne_bytes(a),
+                    Ok(a) => u32::from_ne_bytes(a),
                     Err(e) => return e,
                 },
-                None => mreq.imr_interface.s_addr = 0,
+                None => 0,
+            };
+            #[cfg(unix)]
+            {
+                mreq.imr_interface.s_addr = iface_u32;
+                mreq.imr_multiaddr.s_addr = u32::from_ne_bytes(m4);
             }
-            mreq.imr_multiaddr.s_addr = u32::from_ne_bytes(m4);
+            #[cfg(windows)]
+            {
+                mreq.imr_interface.S_un.S_addr = iface_u32;
+                mreq.imr_multiaddr.S_un.S_addr = u32::from_ne_bytes(m4);
+            }
             let opt = match membership {
-                1 => libc::IP_ADD_MEMBERSHIP,
-                0 => libc::IP_DROP_MEMBERSHIP,
+                1 => IP_ADD_MEMBERSHIP,
+                0 => IP_DROP_MEMBERSHIP,
                 _ => return UV_EINVAL,
             };
-            if libc::setsockopt(
+            setsockopt_raw(
                 (*u).io.fd,
-                libc::IPPROTO_IP,
+                IPPROTO_IP,
                 opt,
                 &mreq as *const _ as *const c_void,
-                core::mem::size_of::<libc::ip_mreq>() as u32,
-            ) != 0
-            {
-                return uv_errno();
-            }
-            0
+                core::mem::size_of::<IpMreq>(),
+            )
         } else if let Ok(m6) = super::inet::uv_inet_pton6(multicast) {
-            let e = maybe_deferred_bind(u, libc::AF_INET6, true);
+            let e = maybe_deferred_bind(u, AF_INET6, true);
             if e != 0 {
                 return e;
             }
-            let mut mreq: libc::ipv6_mreq = core::mem::zeroed();
+            let mut mreq: Ipv6Mreq = core::mem::zeroed();
             if let Some(i) = interface {
                 if super::inet::uv_inet_pton6(i).is_err() {
                     return UV_EINVAL;
                 }
                 mreq.ipv6mr_interface = ip6_scope_id(i);
             }
-            mreq.ipv6mr_multiaddr.s6_addr = m6;
-            // libuv's `uv__udp_set_membership6`: Darwin names them `IPV6_JOIN_GROUP` and
-            // `IPV6_LEAVE_GROUP`
+            #[cfg(unix)]
+            {
+                mreq.ipv6mr_multiaddr.s6_addr = m6;
+            }
+            #[cfg(windows)]
+            {
+                mreq.ipv6mr_multiaddr.u.Byte = m6;
+            }
             #[cfg(target_os = "linux")]
             let (join, leave) = (libc::IPV6_ADD_MEMBERSHIP, libc::IPV6_DROP_MEMBERSHIP);
             #[cfg(target_os = "macos")]
             let (join, leave) = (libc::IPV6_JOIN_GROUP, libc::IPV6_LEAVE_GROUP);
+            #[cfg(windows)]
+            let (join, leave) = (
+                super::net_os::IPV6_ADD_MEMBERSHIP,
+                super::net_os::IPV6_DROP_MEMBERSHIP,
+            );
             let opt = match membership {
                 1 => join,
                 0 => leave,
                 _ => return UV_EINVAL,
             };
-            if libc::setsockopt(
+            setsockopt_raw(
                 (*u).io.fd,
-                libc::IPPROTO_IPV6,
+                IPPROTO_IPV6,
                 opt,
                 &mreq as *const _ as *const c_void,
-                core::mem::size_of::<libc::ipv6_mreq>() as u32,
-            ) != 0
-            {
-                return uv_errno();
-            }
-            0
+                core::mem::size_of::<Ipv6Mreq>(),
+            )
         } else {
             UV_EINVAL
         }

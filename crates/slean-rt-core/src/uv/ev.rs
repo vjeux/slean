@@ -6,6 +6,7 @@
 //! Every function here runs under the event-loop lock of `event_loop.rs`, so the state is
 //! unsynchronized.
 
+use super::net_os::{INVALID_SOCK, RawSock, is_valid_sock};
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -16,7 +17,7 @@ pub const CLOSING: u32 = 4;
 pub const CLOSED: u32 = 8;
 
 // The events of an IO watcher (libuv's `POLLIN`, ...): epoll's bits on Linux, the same values
-// on Darwin, where kqueue's read and write filters report them.
+// on Darwin (kqueue) and Windows (`WSAPoll`).
 #[cfg(target_os = "linux")]
 pub const POLLIN: u32 = libc::EPOLLIN as u32;
 #[cfg(target_os = "linux")]
@@ -25,13 +26,13 @@ pub const POLLOUT: u32 = libc::EPOLLOUT as u32;
 pub const POLLERR: u32 = libc::EPOLLERR as u32;
 #[cfg(target_os = "linux")]
 pub const POLLHUP: u32 = libc::EPOLLHUP as u32;
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 pub const POLLIN: u32 = 0x001;
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 pub const POLLOUT: u32 = 0x004;
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 pub const POLLERR: u32 = 0x008;
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 pub const POLLHUP: u32 = 0x010;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -74,9 +75,9 @@ impl Handle {
     }
 }
 
-/// An fd registered with the poller; `cb` runs with the ready events.
+/// A descriptor/socket registered with the poller; `cb` runs with the ready events.
 pub struct IoWatcher {
-    pub fd: c_int,
+    pub fd: RawSock,
     /// The events wanted ([`POLLIN`], [`POLLOUT`]).
     pub events: u32,
     registered: u32,
@@ -89,7 +90,7 @@ pub struct IoWatcher {
 impl IoWatcher {
     pub const fn new(cb: unsafe fn(*mut IoWatcher, u32)) -> IoWatcher {
         IoWatcher {
-            fd: -1,
+            fd: INVALID_SOCK,
             events: 0,
             registered: 0,
             pending: false,
@@ -161,12 +162,13 @@ pub struct Loop {
     pending: VecDeque<*mut IoWatcher>,
     timers: BTreeMap<(u64, u64), *mut Timer>,
     timer_counter: u64,
-    /// The epoll descriptor (Linux) or kqueue (Darwin).
+    /// The epoll descriptor (Linux), kqueue (Darwin), or unused (Windows `WSAPoll`).
+    #[cfg_attr(windows, allow(dead_code))]
     backend_fd: c_int,
-    watchers: HashMap<c_int, *mut IoWatcher>,
-    /// Where `uv_async_send` writes: the eventfd (Linux) or a pipe's write end (Darwin), whose
-    /// read side `async_watcher` watches.
-    async_fd: c_int,
+    watchers: HashMap<RawSock, *mut IoWatcher>,
+    /// Where `uv_async_send` writes: eventfd (Linux), pipe write end (Darwin), or loopback TCP
+    /// socket write end (Windows), whose read side `async_watcher` watches.
+    async_fd: RawSock,
     async_watcher: Box<IoWatcher>,
     asyncs: Vec<*mut Async>,
     /// Signals blocked while polling (`UV_LOOP_BLOCK_SIGNAL`).
@@ -177,40 +179,46 @@ pub struct Loop {
 // it; its pointers name handles and watchers that live until they are closed or unregistered.
 unsafe impl Send for Loop {}
 
-/// `uv__hrtime(UV_CLOCK_FAST)` in milliseconds: on Linux `CLOCK_MONOTONIC_COARSE` when it has
-/// millisecond resolution; on Darwin `CLOCK_UPTIME_RAW` (`mach_absolute_time`, libuv's clock
-/// there).
+/// `uv__hrtime(UV_CLOCK_FAST)` in milliseconds.
 fn now_ms() -> u64 {
-    #[cfg(target_os = "linux")]
-    let id = {
-        use std::sync::OnceLock;
-        static CLOCK: OnceLock<libc::clockid_t> = OnceLock::new();
-        *CLOCK.get_or_init(|| {
-            let mut t = libc::timespec {
-                tv_sec: 0,
-                tv_nsec: 0,
-            };
-            // SAFETY: `t` is writable.
-            if unsafe { libc::clock_getres(libc::CLOCK_MONOTONIC_COARSE, &mut t) } == 0
-                && t.tv_nsec <= 1_000_000
-            {
-                libc::CLOCK_MONOTONIC_COARSE
-            } else {
-                libc::CLOCK_MONOTONIC
-            }
-        })
-    };
-    #[cfg(target_os = "macos")]
-    let id = libc::CLOCK_UPTIME_RAW;
-    let mut t = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `t` is writable.
-    if unsafe { libc::clock_gettime(id, &mut t) } != 0 {
-        std::process::abort();
+    #[cfg(unix)]
+    {
+        #[cfg(target_os = "linux")]
+        let id = {
+            use std::sync::OnceLock;
+            static CLOCK: OnceLock<libc::clockid_t> = OnceLock::new();
+            *CLOCK.get_or_init(|| {
+                let mut t = libc::timespec {
+                    tv_sec: 0,
+                    tv_nsec: 0,
+                };
+                // SAFETY: `t` is writable.
+                if unsafe { libc::clock_getres(libc::CLOCK_MONOTONIC_COARSE, &mut t) } == 0
+                    && t.tv_nsec <= 1_000_000
+                {
+                    libc::CLOCK_MONOTONIC_COARSE
+                } else {
+                    libc::CLOCK_MONOTONIC
+                }
+            })
+        };
+        #[cfg(target_os = "macos")]
+        let id = libc::CLOCK_UPTIME_RAW;
+        let mut t = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `t` is writable.
+        if unsafe { libc::clock_gettime(id, &mut t) } != 0 {
+            std::process::abort();
+        }
+        (t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64) / 1_000_000
     }
-    (t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64) / 1_000_000
+    #[cfg(windows)]
+    // SAFETY: `GetTickCount64` takes no arguments and returns monotonic milliseconds since boot.
+    unsafe {
+        windows_sys::Win32::System::SystemInformation::GetTickCount64()
+    }
 }
 
 /// A kqueue change or event slot for `fd`.
@@ -231,9 +239,8 @@ impl Loop {
         // SAFETY: descriptor-creating calls; the async watcher is boxed, so it stays at its address
         // while registered.
         unsafe {
-            // The poller and the async wakeup: epoll and an eventfd (one descriptor both
-            // written and watched) on Linux; kqueue and a non-blocking pipe on Darwin (libuv's
-            // `uv__async_start` without eventfd).
+            // The poller and the async wakeup: epoll + eventfd on Linux; kqueue + pipe on Darwin;
+            // `WSAPoll` + loopback TCP wakeup socket pair on Windows.
             #[cfg(target_os = "linux")]
             let (backend_fd, async_rd, async_wr) = {
                 let epfd = libc::epoll_create1(libc::EPOLL_CLOEXEC);
@@ -253,7 +260,12 @@ impl Loop {
                     (-1, -1, -1)
                 }
             };
-            if backend_fd < 0 || async_rd < 0 || async_wr < 0 {
+            #[cfg(windows)]
+            let (backend_fd, async_rd, async_wr) = match super::net_os::make_wakeup_pair() {
+                Ok((rd, wr)) => (0, rd, wr),
+                Err(_) => (-1, INVALID_SOCK, INVALID_SOCK),
+            };
+            if backend_fd < 0 || !is_valid_sock(async_rd) || !is_valid_sock(async_wr) {
                 crate::object::internal_panic(b"failed to initialize the event loop");
             }
             let mut l = Loop {
@@ -526,15 +538,26 @@ impl Loop {
     /// `uv_async_send`: may be called from any thread without the loop lock.
     ///
     /// # Safety
-    /// `fd` is a loop's async descriptor (`async_fd`).
-    pub unsafe fn async_send_fd(fd: c_int) {
-        let one: u64 = 1;
-        unsafe {
-            libc::write(fd, &one as *const u64 as *const c_void, 8);
+    /// `fd` is a loop's async descriptor/socket (`async_fd`).
+    pub unsafe fn async_send_fd(fd: RawSock) {
+        #[cfg(unix)]
+        {
+            let one: u64 = 1;
+            unsafe {
+                libc::write(fd, &one as *const u64 as *const c_void, 8);
+            }
+        }
+        #[cfg(windows)]
+        {
+            let one: u8 = 1;
+            // SAFETY: `fd` is the loopback TCP wake-up sender socket; sends 1 byte.
+            unsafe {
+                windows_sys::Win32::Networking::WinSock::send(fd, &one as *const u8, 1, 0);
+            }
         }
     }
 
-    pub fn async_fd(&self) -> c_int {
+    pub fn async_fd(&self) -> RawSock {
         self.async_fd
     }
 
@@ -601,6 +624,10 @@ impl Loop {
                     (*w).registered = new;
                 }
             }
+            #[cfg(windows)]
+            {
+                (*w).registered = (*w).events;
+            }
             if (*w).events == 0 {
                 self.watchers.remove(&fd);
             } else {
@@ -627,7 +654,7 @@ impl Loop {
     /// `w` is a live watcher.
     pub unsafe fn io_stop(&mut self, w: *mut IoWatcher, events: u32) {
         unsafe {
-            if (*w).fd == -1 {
+            if !is_valid_sock((*w).fd) {
                 return;
             }
             (*w).events &= !events;
@@ -659,7 +686,7 @@ impl Loop {
     /// `w` is a live watcher.
     pub unsafe fn io_close(&mut self, w: *mut IoWatcher) {
         unsafe {
-            if (*w).fd == -1 {
+            if !is_valid_sock((*w).fd) {
                 return;
             }
             (*w).events = 0;
@@ -690,6 +717,7 @@ impl Loop {
     /// # Safety
     /// The registered watchers are live (see `io_update`).
     unsafe fn io_poll(&mut self, timeout: c_int) {
+        #[cfg(unix)]
         unsafe {
             let mut sigset: libc::sigset_t = core::mem::zeroed();
             libc::sigemptyset(&mut sigset);
@@ -769,6 +797,74 @@ impl Loop {
                 }
             }
         }
+        #[cfg(windows)]
+        // SAFETY: polls every registered socket watcher via `WSAPoll` and dispatches callbacks.
+        unsafe {
+            use windows_sys::Win32::Networking::WinSock::{
+                POLLERR as W_POLLERR, POLLHUP as W_POLLHUP, POLLNVAL as W_POLLNVAL,
+                POLLRDNORM as W_POLLRDNORM, POLLWRNORM as W_POLLWRNORM, WSAPOLLFD, WSAPoll,
+            };
+            let mut pfds: Vec<WSAPOLLFD> = self
+                .watchers
+                .iter()
+                .map(|(&fd, &w)| {
+                    let ev = (*w).events;
+                    let mut events: i16 = 0;
+                    if ev & POLLIN != 0 {
+                        events |= W_POLLRDNORM as i16;
+                    }
+                    if ev & POLLOUT != 0 {
+                        events |= W_POLLWRNORM as i16;
+                    }
+                    WSAPOLLFD {
+                        fd,
+                        events,
+                        revents: 0,
+                    }
+                })
+                .collect();
+            let n = if pfds.is_empty() {
+                if timeout > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(timeout as u64));
+                }
+                0
+            } else {
+                WSAPoll(pfds.as_mut_ptr(), pfds.len() as u32, timeout)
+            };
+            self.time = now_ms();
+            if n <= 0 {
+                return;
+            }
+            for pfd in &pfds {
+                if pfd.revents == 0 {
+                    continue;
+                }
+                let Some(&w) = self.watchers.get(&pfd.fd) else {
+                    continue;
+                };
+                let r = pfd.revents as u32;
+                let mut e = 0u32;
+                if r & (W_POLLRDNORM as u32) != 0 {
+                    e |= POLLIN;
+                }
+                if r & (W_POLLWRNORM as u32) != 0 {
+                    e |= POLLOUT;
+                }
+                if r & ((W_POLLERR | W_POLLNVAL) as u32) != 0 {
+                    e |= POLLERR;
+                }
+                if r & (W_POLLHUP as u32) != 0 {
+                    e |= POLLHUP;
+                }
+                if e & (POLLERR | POLLHUP) != 0 {
+                    e |= (*w).events & (POLLIN | POLLOUT);
+                }
+                e &= (*w).events | (POLLERR | POLLHUP);
+                if e != 0 {
+                    ((*w).cb)(w, e);
+                }
+            }
+        }
     }
 
     /// `uv_run(loop, UV_RUN_ONCE)`
@@ -826,8 +922,23 @@ impl Default for Loop {
 /// Called by the loop for its async watcher, with the event-loop lock held.
 unsafe fn async_io(w: *mut IoWatcher, _events: u32) {
     unsafe {
-        let mut buf = [0u8; 8];
-        while libc::read((*w).fd, buf.as_mut_ptr() as *mut c_void, 8) == 8 {}
+        #[cfg(unix)]
+        {
+            let mut buf = [0u8; 8];
+            while libc::read((*w).fd, buf.as_mut_ptr() as *mut c_void, 8) == 8 {}
+        }
+        #[cfg(windows)]
+        {
+            let mut buf = [0u8; 64];
+            while windows_sys::Win32::Networking::WinSock::recv(
+                (*w).fd,
+                buf.as_mut_ptr(),
+                buf.len() as c_int,
+                0,
+            ) > 0
+            {}
+            super::signal_ev::run_pending();
+        }
         super::dns::run_completed();
         let l = super::event_loop::loop_ptr();
         let asyncs = (*l).asyncs.clone();

@@ -1202,6 +1202,8 @@ pub const LEAN_PLATFORM_TARGET: &str = "aarch64-unknown-linux-gnu";
 pub const LEAN_PLATFORM_TARGET: &str = "arm64-apple-darwin";
 #[cfg(all(target_arch = "x86_64", target_os = "macos"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-apple-darwin";
+#[cfg(all(target_arch = "x86_64", target_os = "windows"))]
+pub const LEAN_PLATFORM_TARGET: &str = "x86_64-w64-windows-gnu";
 #[inline(always)]
 pub fn lean_version_get_major(_unit: lean_obj_arg) -> lean_obj_res {
     lean_box(LEAN_VERSION_MAJOR)

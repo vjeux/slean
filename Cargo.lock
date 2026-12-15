@@ -2035,6 +2035,7 @@ dependencies = [
  "slean-init",
  "slean-rt-macros",
  "slean-version",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

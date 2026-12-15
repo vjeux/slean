@@ -1,8 +1,9 @@
-//! A readable error on stack overflow: a SIGSEGV/SIGBUS handler, running on an alternate signal
-//! stack, that aborts with "Stack overflow detected. Aborting." when the faulting address is in the
-//! current thread's stack guard. Ported from `src/runtime/stack_overflow.cpp` (Lean 4, Apache 2.0),
-//! itself a port of Rust's `std::sys::pal::unix::stack_overflow`.
+//! A readable error on stack overflow: a SIGSEGV/SIGBUS handler on Unix (running on an alternate
+//! signal stack) and a vectored exception handler (`EXCEPTION_STACK_OVERFLOW`) on Windows that
+//! aborts with "Stack overflow detected. Aborting.". Ported from `src/runtime/stack_overflow.cpp`
+//! (Lean 4, Apache 2.0), itself a port of Rust's `std::sys::pal::*::stack_overflow`.
 
+#[cfg(unix)]
 use core::ffi::c_void;
 
 #[cfg(target_os = "linux")]
@@ -10,6 +11,7 @@ unsafe extern "C" {
     fn pthread_getattr_np(thread: libc::pthread_t, attr: *mut libc::pthread_attr_t) -> i32;
 }
 
+#[cfg(unix)]
 unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
     // SAFETY: the pthread queries read the calling thread's own stack; on Linux `attr` is a local
     // that `pthread_attr_init` initializes before `pthread_getattr_np` fills it and
@@ -44,6 +46,7 @@ unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
     }
 }
 
+#[cfg(unix)]
 extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, _: *mut c_void) {
     // SAFETY: the kernel calls this handler (installed with SA_SIGINFO) with a valid `info`;
     // `write`, `abort` and `sigaction` are async-signal-safe; an all-zero `sigaction` (integers,
@@ -62,12 +65,40 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, _: *mut c_vo
     }
 }
 
-/// An alternate signal stack for the current thread, so the handler can run on stack overflow.
+#[cfg(windows)]
+unsafe extern "system" fn veh_handler(
+    info: *mut windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
+) -> i32 {
+    use windows_sys::Win32::Foundation::EXCEPTION_STACK_OVERFLOW;
+    use windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_CONTINUE_SEARCH;
+    // SAFETY: Windows invokes the vectored handler with valid `info` and `ExceptionRecord`; on
+    // stack overflow we write a static message to fd 2 and abort immediately.
+    unsafe {
+        if !info.is_null()
+            && !(*info).ExceptionRecord.is_null()
+            && (*(*info).ExceptionRecord).ExceptionCode == EXCEPTION_STACK_OVERFLOW
+        {
+            let msg = b"\nStack overflow detected. Aborting.\n";
+            libc::write(
+                2,
+                msg.as_ptr() as *const core::ffi::c_void,
+                msg.len() as u32,
+            );
+            libc::abort();
+        }
+    }
+    EXCEPTION_CONTINUE_SEARCH
+}
+
+/// An alternate signal stack (Unix) or guaranteed stack space (Windows) for the current thread, so
+/// the handler can run on stack overflow.
 pub struct StackGuard {
+    #[cfg(unix)]
     stack: *mut c_void,
 }
 
 impl StackGuard {
+    #[cfg(unix)]
     pub fn new() -> StackGuard {
         // SAFETY: `sigaltstack` gets a block of `size` bytes from `malloc` for the calling thread;
         // the block lives until `drop` disables the alternate stack, then frees it.
@@ -85,6 +116,16 @@ impl StackGuard {
             StackGuard { stack }
         }
     }
+
+    #[cfg(windows)]
+    pub fn new() -> StackGuard {
+        let mut reserve: u32 = 64 * 1024;
+        // SAFETY: `SetThreadStackGuarantee` reserves room for the vectored handler on this thread.
+        unsafe {
+            windows_sys::Win32::System::Threading::SetThreadStackGuarantee(&mut reserve);
+        }
+        StackGuard {}
+    }
 }
 
 impl Default for StackGuard {
@@ -93,6 +134,7 @@ impl Default for StackGuard {
     }
 }
 
+#[cfg(unix)]
 impl Drop for StackGuard {
     fn drop(&mut self) {
         if self.stack.is_null() {
@@ -112,10 +154,11 @@ impl Drop for StackGuard {
     }
 }
 
-/// Installs the handler (unless one is already set) and an alternate stack for the main thread.
+/// Installs the handler (unless one is already set) and a stack guard for the main thread.
 pub fn initialize_stack_overflow() {
     // The main thread's guard lives for the whole process.
     core::mem::forget(StackGuard::new());
+    #[cfg(unix)]
     for signum in [libc::SIGSEGV, libc::SIGBUS] {
         // SAFETY: `sigaction` reads the current action into a zeroed (valid) struct, then installs
         // `segv_handler`, an `extern "C"` function of the SA_SIGINFO handler's signature.
@@ -128,5 +171,14 @@ pub fn initialize_stack_overflow() {
                 libc::sigaction(signum, &action, core::ptr::null_mut());
             }
         }
+    }
+    #[cfg(windows)]
+    // SAFETY: registers `veh_handler` as a process-wide vectored exception handler (last in chain,
+    // `first = 0`, matching Lean's `stack_overflow.cpp`).
+    unsafe {
+        windows_sys::Win32::System::Diagnostics::Debug::AddVectoredExceptionHandler(
+            0,
+            Some(veh_handler),
+        );
     }
 }

@@ -119,7 +119,10 @@ pub fn out_of_memory() -> ! {
     // SAFETY: writes a static buffer to file descriptor 2; `_exit` ends the process without running
     // anything else.
     unsafe {
+        #[cfg(unix)]
         libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len());
+        #[cfg(windows)]
+        libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len() as u32);
         libc::_exit(1)
     }
 }
@@ -200,7 +203,7 @@ fn panic_eprintln(line: &[u8], force_stderr: bool) {
 }
 
 fn print_backtrace(force_stderr: bool) {
-    #[cfg(target_env = "gnu")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: `backtrace` fills at most `buf.len()` frames; `backtrace_symbols` returns null or
     // one malloc'd block of `n` NUL-terminated strings, read then freed once.
     unsafe {
@@ -220,7 +223,7 @@ fn print_backtrace(force_stderr: bool) {
             }
         }
     }
-    #[cfg(not(target_env = "gnu"))]
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
     panic_eprintln(b"(stack trace unavailable)", force_stderr);
 }
 

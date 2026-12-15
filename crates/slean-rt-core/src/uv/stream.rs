@@ -5,8 +5,16 @@
 //! completion callbacks in the pending phase, shutdown after the write queue drains, and close
 //! (pending requests complete with `ECANCELED`).
 
+use super::UV_EINVAL;
 use super::ev::{Handle, IoWatcher, Kind, Loop};
-use super::{UV_EINVAL, uv_errno};
+#[cfg(unix)]
+use super::net_os::SO_REUSEADDR;
+use super::net_os::{
+    AF_INET, AF_INET6, AF_UNSPEC, INVALID_SOCK, IPPROTO_IPV6, IPPROTO_TCP, IPV6_V6ONLY, RawSock,
+    SO_KEEPALIVE, SOCK_STREAM, SOL_SOCKET, SockAddr, SockAddrStorage, SockLen, TCP_NODELAY,
+    bind_raw, close_sock, connect_raw, getsockopt_so_error, is_valid_sock, listen_raw,
+    setsockopt_raw, shutdown_wr_raw, sock_errno, sockname_raw, uv_sock_errno,
+};
 use core::ffi::{c_int, c_void};
 use core::mem::offset_of;
 use core::ptr::null_mut;
@@ -82,7 +90,7 @@ pub struct Tcp {
     connection_cb: Option<ConnectionCb>,
     connect_req: *mut ConnectReq,
     shutdown_req: *mut ShutdownReq,
-    accepted_fd: c_int,
+    accepted_fd: RawSock,
     delayed_error: c_int,
     write_queue: VecDeque<*mut WriteReq>,
     write_completed: VecDeque<*mut WriteReq>,
@@ -100,14 +108,14 @@ impl Tcp {
             connection_cb: None,
             connect_req: null_mut(),
             shutdown_req: null_mut(),
-            accepted_fd: -1,
+            accepted_fd: INVALID_SOCK,
             delayed_error: 0,
             write_queue: VecDeque::new(),
             write_completed: VecDeque::new(),
             write_queue_size: 0,
         }
     }
-    pub fn fd(&self) -> c_int {
+    pub fn fd(&self) -> RawSock {
         self.io.fd
     }
 }
@@ -131,14 +139,17 @@ unsafe fn lp() -> &'static mut Loop {
     unsafe { &mut *super::event_loop::loop_ptr() }
 }
 
-/// `uv__socket`: non-blocking, close-on-exec.
-pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<c_int, c_int> {
-    // SAFETY: `socket` takes no pointers; on Darwin a descriptor whose flags fail is closed once.
-    let fd = unsafe {
+/// `uv__socket`: non-blocking, close-on-exec / non-inheritable.
+pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
+    // SAFETY: `socket` takes no pointers; on failure a created descriptor is closed once.
+    unsafe {
         #[cfg(target_os = "linux")]
-        let fd = libc::socket(domain, ty | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0);
+        {
+            let fd = libc::socket(domain, ty | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0);
+            if fd < 0 { Err(uv_sock_errno()) } else { Ok(fd) }
+        }
         #[cfg(target_os = "macos")]
-        let fd = {
+        {
             let fd = libc::socket(domain, ty, 0);
             if fd >= 0 {
                 let e = crate::os::set_cloexec_nonblock(fd, true);
@@ -146,30 +157,29 @@ pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<c_int, c_int> {
                     libc::close(fd);
                     return Err(e);
                 }
+                Ok(fd)
+            } else {
+                Err(uv_sock_errno())
             }
-            fd
-        };
-        fd
-    };
-    if fd < 0 { Err(uv_errno()) } else { Ok(fd) }
-}
-
-/// # Safety
-/// `fd` is an open socket descriptor.
-unsafe fn setsockopt_int(fd: c_int, level: c_int, name: c_int, v: c_int) -> c_int {
-    unsafe {
-        if libc::setsockopt(fd, level, name, &v as *const c_int as *const c_void, 4) != 0 {
-            return uv_errno();
         }
-        0
+        #[cfg(windows)]
+        {
+            super::net_os::new_socket_nonblock(domain, ty)
+        }
     }
 }
 
 /// # Safety
 /// `fd` is an open socket descriptor.
-unsafe fn tcp_keepalive_fd(fd: c_int, on: bool, delay: u32) -> c_int {
+unsafe fn setsockopt_int(fd: RawSock, level: c_int, name: c_int, v: c_int) -> c_int {
+    unsafe { setsockopt_raw(fd, level, name, &v as *const c_int as *const c_void, 4) }
+}
+
+/// # Safety
+/// `fd` is an open socket descriptor.
+unsafe fn tcp_keepalive_fd(fd: RawSock, on: bool, delay: u32) -> c_int {
     unsafe {
-        let e = setsockopt_int(fd, libc::SOL_SOCKET, libc::SO_KEEPALIVE, on as c_int);
+        let e = setsockopt_int(fd, SOL_SOCKET, SO_KEEPALIVE, on as c_int);
         if e != 0 {
             return e;
         }
@@ -179,20 +189,45 @@ unsafe fn tcp_keepalive_fd(fd: c_int, on: bool, delay: u32) -> c_int {
         if delay == 0 {
             return -1;
         }
-        // the idle time before the first probe: `TCP_KEEPIDLE` on Linux, `TCP_KEEPALIVE` on
-        // Darwin (libuv's `uv__tcp_keepalive`)
         #[cfg(target_os = "linux")]
         let idle = libc::TCP_KEEPIDLE;
         #[cfg(target_os = "macos")]
         let idle = libc::TCP_KEEPALIVE;
+        #[cfg(unix)]
         for (name, v) in [
             (idle, delay as c_int),
             (libc::TCP_KEEPINTVL, 1),
             (libc::TCP_KEEPCNT, 10),
         ] {
-            let e = setsockopt_int(fd, libc::IPPROTO_TCP, name, v);
+            let e = setsockopt_int(fd, IPPROTO_TCP, name, v);
             if e != 0 {
                 return e;
+            }
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Networking::WinSock::{
+                SIO_KEEPALIVE_VALS, WSAIoctl, tcp_keepalive,
+            };
+            let ka = tcp_keepalive {
+                onoff: 1,
+                keepalivetime: delay.saturating_mul(1000),
+                keepaliveinterval: 1000,
+            };
+            let mut returned: u32 = 0;
+            if WSAIoctl(
+                fd,
+                SIO_KEEPALIVE_VALS,
+                &ka as *const _ as *const c_void,
+                core::mem::size_of::<tcp_keepalive>() as u32,
+                null_mut(),
+                0,
+                &mut returned,
+                null_mut(),
+                None,
+            ) != 0
+            {
+                return uv_sock_errno();
             }
         }
         0
@@ -203,14 +238,14 @@ unsafe fn tcp_keepalive_fd(fd: c_int, on: bool, delay: u32) -> c_int {
 ///
 /// # Safety
 /// `t` is a live `Tcp`, and `fd` an open socket descriptor it takes over.
-unsafe fn stream_open(t: *mut Tcp, fd: c_int, flags: u32) -> c_int {
+unsafe fn stream_open(t: *mut Tcp, fd: RawSock, flags: u32) -> c_int {
     unsafe {
-        if !((*t).io.fd == -1 || (*t).io.fd == fd) {
+        if !(!is_valid_sock((*t).io.fd) || (*t).io.fd == fd) {
             return -libc::EBUSY;
         }
         (*t).flags |= flags;
         if (*t).flags & NODELAY != 0 {
-            let e = setsockopt_int(fd, libc::IPPROTO_TCP, libc::TCP_NODELAY, 1);
+            let e = setsockopt_int(fd, IPPROTO_TCP, TCP_NODELAY, 1);
             if e != 0 {
                 return e;
             }
@@ -230,17 +265,17 @@ unsafe fn stream_open(t: *mut Tcp, fd: c_int, flags: u32) -> c_int {
 /// `t` is a live `Tcp`.
 unsafe fn maybe_new_socket(t: *mut Tcp, domain: c_int, flags: u32) -> c_int {
     unsafe {
-        if domain == libc::AF_UNSPEC || (*t).io.fd != -1 {
+        if domain == AF_UNSPEC || is_valid_sock((*t).io.fd) {
             (*t).flags |= flags;
             return 0;
         }
-        let fd = match new_socket_fd(domain, libc::SOCK_STREAM) {
+        let fd = match new_socket_fd(domain, SOCK_STREAM) {
             Ok(fd) => fd,
             Err(e) => return e,
         };
         let e = stream_open(t, fd, flags);
         if e != 0 {
-            libc::close(fd);
+            close_sock(fd);
             return e;
         }
         0
@@ -252,7 +287,7 @@ unsafe fn maybe_new_socket(t: *mut Tcp, domain: c_int, flags: u32) -> c_int {
 /// # Safety
 /// `t` is a live `Tcp` and `addr` a socket address of `len` bytes; the caller holds the event-loop
 /// lock.
-pub unsafe fn tcp_bind(t: *mut Tcp, addr: *const libc::sockaddr, len: libc::socklen_t) -> c_int {
+pub unsafe fn tcp_bind(t: *mut Tcp, addr: *const SockAddr, len: SockLen) -> c_int {
     unsafe {
         let family = (*addr).sa_family as c_int;
         let e = maybe_new_socket(t, family, 0);
@@ -260,28 +295,34 @@ pub unsafe fn tcp_bind(t: *mut Tcp, addr: *const libc::sockaddr, len: libc::sock
             return e;
         }
         let fd = (*t).io.fd;
-        let e = setsockopt_int(fd, libc::SOL_SOCKET, libc::SO_REUSEADDR, 1);
-        if e != 0 {
-            return e;
-        }
-        if family == libc::AF_INET6 {
-            let e = setsockopt_int(fd, libc::IPPROTO_IPV6, libc::IPV6_V6ONLY, 0);
+        #[cfg(unix)]
+        {
+            let e = setsockopt_int(fd, SOL_SOCKET, SO_REUSEADDR, 1);
             if e != 0 {
                 return e;
             }
         }
-        *crate::os::errno_location() = 0;
-        let r = libc::bind(fd, addr, len);
-        let errno = crate::io::errno();
-        if r == -1 && errno != libc::EADDRINUSE {
+        if family == AF_INET6 {
+            let e = setsockopt_int(fd, IPPROTO_IPV6, IPV6_V6ONLY, 0);
+            if e != 0 {
+                return e;
+            }
+        }
+        #[cfg(unix)]
+        {
+            *crate::os::errno_location() = 0;
+        }
+        let r = bind_raw(fd, addr, len);
+        let errno = if r != 0 { sock_errno() } else { 0 };
+        if r != 0 && errno != libc::EADDRINUSE {
             if errno == libc::EAFNOSUPPORT {
                 return UV_EINVAL;
             }
             return -errno;
         }
-        (*t).delayed_error = if r == -1 { -errno } else { 0 };
+        (*t).delayed_error = if r != 0 { -errno } else { 0 };
         (*t).flags |= BOUND;
-        if family == libc::AF_INET6 {
+        if family == AF_INET6 {
             (*t).flags |= IPV6;
         }
         0
@@ -296,8 +337,8 @@ pub unsafe fn tcp_bind(t: *mut Tcp, addr: *const libc::sockaddr, len: libc::sock
 pub unsafe fn tcp_connect(
     req: *mut ConnectReq,
     t: *mut Tcp,
-    addr: *const libc::sockaddr,
-    len: libc::socklen_t,
+    addr: *const SockAddr,
+    len: SockLen,
 ) -> c_int {
     // SAFETY: the function's contract.
     unsafe {
@@ -311,16 +352,19 @@ pub unsafe fn tcp_connect(
                 return e;
             }
             let r = loop {
-                *crate::os::errno_location() = 0;
-                let r = libc::connect((*t).io.fd, addr, len);
-                if !(r == -1 && crate::io::errno() == libc::EINTR) {
+                #[cfg(unix)]
+                {
+                    *crate::os::errno_location() = 0;
+                }
+                let r = connect_raw((*t).io.fd, addr, len);
+                if !(r != 0 && sock_errno() == libc::EINTR) {
                     break r;
                 }
             };
-            let errno = crate::io::errno();
-            if r == -1 && errno != 0 {
-                if errno == libc::EINPROGRESS {
-                    // not an error
+            let errno = if r != 0 { sock_errno() } else { 0 };
+            if r != 0 && errno != 0 {
+                if errno == libc::EINPROGRESS || (cfg!(windows) && errno == libc::EAGAIN) {
+                    // non-blocking connect in progress
                 } else if errno == libc::ECONNREFUSED {
                     (*t).delayed_error = -libc::ECONNREFUSED;
                 } else {
@@ -350,12 +394,12 @@ pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
         if (*t).delayed_error != 0 {
             return (*t).delayed_error;
         }
-        let e = maybe_new_socket(t, libc::AF_INET, 0);
+        let e = maybe_new_socket(t, AF_INET, 0);
         if e != 0 {
             return e;
         }
-        if libc::listen((*t).io.fd, backlog) != 0 {
-            return uv_errno();
+        if listen_raw((*t).io.fd, backlog) != 0 {
+            return uv_sock_errno();
         }
         (*t).connection_cb = Some(cb);
         (*t).flags |= BOUND;
@@ -390,15 +434,25 @@ unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
                 fd
             }
         };
-        if fd < 0 {
-            // EAGAIN, or an error libuv sheds (EMFILE: no handling of the reserve fd here)
+        #[cfg(windows)]
+        let fd = {
+            let fd =
+                windows_sys::Win32::Networking::WinSock::accept((*t).io.fd, null_mut(), null_mut());
+            if fd != INVALID_SOCK && super::net_os::set_nonblocking(fd) != 0 {
+                close_sock(fd);
+                INVALID_SOCK
+            } else {
+                fd
+            }
+        };
+        if !is_valid_sock(fd) {
             return;
         }
         (*t).accepted_fd = fd;
         if let Some(cb) = (*t).connection_cb {
             cb(t, 0);
         }
-        if (*t).accepted_fd != -1 {
+        if is_valid_sock((*t).accepted_fd) {
             // not accepted yet: stop accepting until `accept` takes it
             lp().io_stop(&mut (*t).io, super::ev::POLLIN);
         }
@@ -411,16 +465,16 @@ unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
 /// `server` and `client` are live `Tcp`s; the caller holds the event-loop lock.
 pub unsafe fn accept(server: *mut Tcp, client: *mut Tcp) -> c_int {
     unsafe {
-        if (*server).accepted_fd == -1 {
+        if !is_valid_sock((*server).accepted_fd) {
             return UV_EAGAIN;
         }
         let err = stream_open(client, (*server).accepted_fd, READABLE | WRITABLE);
         if err != 0 {
-            libc::close((*server).accepted_fd);
+            close_sock((*server).accepted_fd);
         } else {
             (*client).flags |= BOUND;
         }
-        (*server).accepted_fd = -1;
+        (*server).accepted_fd = INVALID_SOCK;
         if err == 0 {
             lp().io_start(&mut (*server).io, super::ev::POLLIN);
         }
@@ -503,14 +557,22 @@ unsafe fn do_read(t: *mut Tcp) {
                 read_cb(t, UV_ENOBUFS);
                 return;
             }
-            let n = loop {
+            let n: isize = loop {
+                #[cfg(unix)]
                 let n = libc::read((*t).io.fd, base as *mut c_void, len);
-                if !(n < 0 && crate::io::errno() == libc::EINTR) {
+                #[cfg(windows)]
+                let n = windows_sys::Win32::Networking::WinSock::recv(
+                    (*t).io.fd,
+                    base,
+                    len.min(i32::MAX as usize) as c_int,
+                    0,
+                ) as isize;
+                if !(n < 0 && sock_errno() == libc::EINTR) {
                     break n;
                 }
             };
             if n < 0 {
-                let errno = crate::io::errno();
+                let errno = sock_errno();
                 if errno == libc::EAGAIN || errno == libc::EWOULDBLOCK {
                     if (*t).flags & READING != 0 {
                         lp().io_start(&mut (*t).io, super::ev::POLLIN);
@@ -549,7 +611,7 @@ unsafe fn do_read(t: *mut Tcp) {
 /// holds the event-loop lock.
 pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize)>) -> c_int {
     unsafe {
-        if (*t).io.fd < 0 {
+        if !is_valid_sock((*t).io.fd) {
             return UV_EBADF;
         }
         if (*t).flags & WRITABLE == 0 {
@@ -604,22 +666,52 @@ unsafe fn do_write(t: *mut Tcp) {
                 return;
             };
             let r = &mut *req;
-            let iov: Vec<libc::iovec> = r.bufs[r.index..]
-                .iter()
-                .map(|&(p, n)| libc::iovec {
-                    iov_base: p as *mut c_void,
-                    iov_len: n,
-                })
-                .collect();
-            let iovcnt = iov.len().min(1024);
-            let n = loop {
-                let n = if iovcnt == 1 {
-                    libc::write((*t).io.fd, iov[0].iov_base, iov[0].iov_len)
+            #[cfg(unix)]
+            let n: isize = {
+                let iov: Vec<libc::iovec> = r.bufs[r.index..]
+                    .iter()
+                    .map(|&(p, n)| libc::iovec {
+                        iov_base: p as *mut c_void,
+                        iov_len: n,
+                    })
+                    .collect();
+                let iovcnt = iov.len().min(1024);
+                loop {
+                    let n = if iovcnt == 1 {
+                        libc::write((*t).io.fd, iov[0].iov_base, iov[0].iov_len)
+                    } else {
+                        libc::writev((*t).io.fd, iov.as_ptr(), iovcnt as c_int)
+                    };
+                    if !(n == -1 && sock_errno() == libc::EINTR) {
+                        break n;
+                    }
+                }
+            };
+            #[cfg(windows)]
+            let n: isize = {
+                use windows_sys::Win32::Networking::WinSock::{WSABUF, WSASend};
+                let wbufs: Vec<WSABUF> = r.bufs[r.index..]
+                    .iter()
+                    .take(1024)
+                    .map(|&(p, n)| WSABUF {
+                        len: n.min(u32::MAX as usize) as u32,
+                        buf: p as *mut u8,
+                    })
+                    .collect();
+                let mut sent: u32 = 0;
+                if wbufs.is_empty() {
+                    0
                 } else {
-                    libc::writev((*t).io.fd, iov.as_ptr(), iovcnt as c_int)
-                };
-                if !(n == -1 && crate::io::errno() == libc::EINTR) {
-                    break n;
+                    let rc = WSASend(
+                        (*t).io.fd,
+                        wbufs.as_ptr(),
+                        wbufs.len() as u32,
+                        &mut sent,
+                        0,
+                        null_mut(),
+                        None,
+                    );
+                    if rc == 0 { sent as isize } else { -1 }
                 }
             };
             if n >= 0 {
@@ -648,7 +740,7 @@ unsafe fn do_write(t: *mut Tcp) {
                     return;
                 }
             } else {
-                let errno = crate::io::errno();
+                let errno = sock_errno();
                 if !(errno == libc::EAGAIN || errno == libc::EWOULDBLOCK || errno == libc::ENOBUFS)
                 {
                     (*req).error = -errno;
@@ -706,8 +798,8 @@ unsafe fn drain(t: *mut Tcp) {
             lp().req_unregister();
             let err = if (*t).handle.flags & super::ev::CLOSING != 0 {
                 UV_ECANCELED
-            } else if libc::shutdown((*t).io.fd, libc::SHUT_WR) != 0 {
-                uv_errno()
+            } else if shutdown_wr_raw((*t).io.fd) != 0 {
+                uv_sock_errno()
             } else {
                 (*t).flags |= SHUT;
                 0
@@ -752,16 +844,7 @@ unsafe fn stream_connect(t: *mut Tcp) {
             (*t).delayed_error = 0;
             e
         } else {
-            let mut e: c_int = 0;
-            let mut sz = 4 as libc::socklen_t;
-            libc::getsockopt(
-                (*t).io.fd,
-                libc::SOL_SOCKET,
-                libc::SO_ERROR,
-                &mut e as *mut c_int as *mut c_void,
-                &mut sz,
-            );
-            -e
+            getsockopt_so_error((*t).io.fd)
         };
         if error == -libc::EINPROGRESS {
             return;
@@ -773,7 +856,7 @@ unsafe fn stream_connect(t: *mut Tcp) {
             l.io_stop(&mut (*t).io, super::ev::POLLOUT);
         }
         ((*req).cb)(req, error);
-        if (*t).io.fd == -1 {
+        if !is_valid_sock((*t).io.fd) {
             return;
         }
         if error < 0 {
@@ -801,7 +884,7 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
         if events & (pin | perr | phup) != 0 {
             do_read(t);
         }
-        if (*t).io.fd == -1 {
+        if !is_valid_sock((*t).io.fd) {
             return;
         }
         if events & phup != 0
@@ -811,7 +894,7 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
         {
             stream_eof(t);
         }
-        if (*t).io.fd == -1 {
+        if !is_valid_sock((*t).io.fd) {
             return;
         }
         if events & (pout | perr | phup) != 0 {
@@ -834,15 +917,18 @@ pub unsafe fn close(l: &mut Loop, t: *mut Tcp) {
         read_stop(t);
         l.handle_stop(t as *mut Handle);
         (*t).flags &= !(READABLE | WRITABLE);
-        if (*t).io.fd != -1 {
+        if is_valid_sock((*t).io.fd) {
+            #[cfg(unix)]
             if (*t).io.fd > 2 {
-                libc::close((*t).io.fd);
+                close_sock((*t).io.fd);
             }
-            (*t).io.fd = -1;
+            #[cfg(windows)]
+            close_sock((*t).io.fd);
+            (*t).io.fd = INVALID_SOCK;
         }
-        if (*t).accepted_fd != -1 {
-            libc::close((*t).accepted_fd);
-            (*t).accepted_fd = -1;
+        if is_valid_sock((*t).accepted_fd) {
+            close_sock((*t).accepted_fd);
+            (*t).accepted_fd = INVALID_SOCK;
         }
     }
 }
@@ -867,27 +953,19 @@ pub unsafe fn destroy(t: *mut Tcp) {
 
 /// # Safety
 /// `t` is a live `Tcp`.
-unsafe fn sockpeername(
-    t: *mut Tcp,
-    peer: bool,
-) -> Result<(libc::sockaddr_storage, libc::socklen_t), c_int> {
+unsafe fn sockpeername(t: *mut Tcp, peer: bool) -> Result<(SockAddrStorage, SockLen), c_int> {
     unsafe {
         if (*t).delayed_error != 0 {
             return Err((*t).delayed_error);
         }
-        if (*t).handle.is_closing() || (*t).io.fd == -1 {
+        if (*t).handle.is_closing() || !is_valid_sock((*t).io.fd) {
             return Err(UV_EBADF);
         }
-        let mut ss: libc::sockaddr_storage = core::mem::zeroed();
-        let mut len = core::mem::size_of::<libc::sockaddr_storage>() as libc::socklen_t;
-        let p = &mut ss as *mut _ as *mut libc::sockaddr;
-        let r = if peer {
-            libc::getpeername((*t).io.fd, p, &mut len)
-        } else {
-            libc::getsockname((*t).io.fd, p, &mut len)
-        };
-        if r != 0 {
-            return Err(uv_errno());
+        let mut ss: SockAddrStorage = core::mem::zeroed();
+        let mut len = core::mem::size_of::<SockAddrStorage>() as SockLen;
+        let p = &mut ss as *mut _ as *mut SockAddr;
+        if sockname_raw((*t).io.fd, peer, p, &mut len) != 0 {
+            return Err(uv_sock_errno());
         }
         Ok((ss, len))
     }
@@ -895,13 +973,13 @@ unsafe fn sockpeername(
 
 /// # Safety
 /// `t` is a live `Tcp`.
-pub unsafe fn getsockname(t: *mut Tcp) -> Result<(libc::sockaddr_storage, libc::socklen_t), c_int> {
+pub unsafe fn getsockname(t: *mut Tcp) -> Result<(SockAddrStorage, SockLen), c_int> {
     unsafe { sockpeername(t, false) }
 }
 
 /// # Safety
 /// `t` is a live `Tcp`.
-pub unsafe fn getpeername(t: *mut Tcp) -> Result<(libc::sockaddr_storage, libc::socklen_t), c_int> {
+pub unsafe fn getpeername(t: *mut Tcp) -> Result<(SockAddrStorage, SockLen), c_int> {
     unsafe { sockpeername(t, true) }
 }
 
@@ -911,13 +989,8 @@ pub unsafe fn getpeername(t: *mut Tcp) -> Result<(libc::sockaddr_storage, libc::
 /// `t` is a live `Tcp`.
 pub unsafe fn nodelay(t: *mut Tcp, on: bool) -> c_int {
     unsafe {
-        if (*t).io.fd != -1 {
-            let e = setsockopt_int(
-                (*t).io.fd,
-                libc::IPPROTO_TCP,
-                libc::TCP_NODELAY,
-                on as c_int,
-            );
+        if is_valid_sock((*t).io.fd) {
+            let e = setsockopt_int((*t).io.fd, IPPROTO_TCP, TCP_NODELAY, on as c_int);
             if e != 0 {
                 return e;
             }
@@ -937,7 +1010,7 @@ pub unsafe fn nodelay(t: *mut Tcp, on: bool) -> c_int {
 /// `t` is a live `Tcp`.
 pub unsafe fn keepalive(t: *mut Tcp, on: bool, delay: u32) -> c_int {
     unsafe {
-        if (*t).io.fd != -1 {
+        if is_valid_sock((*t).io.fd) {
             let e = tcp_keepalive_fd((*t).io.fd, on, delay);
             if e != 0 {
                 return e;

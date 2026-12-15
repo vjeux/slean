@@ -143,30 +143,45 @@ unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
 
 /// `Signal.toInt32` numbers (Linux numbering) to this platform's signal numbers.
 fn signum_of(lean: c_int) -> c_int {
-    match lean {
-        1 => libc::SIGHUP,
-        2 => libc::SIGINT,
-        3 => libc::SIGQUIT,
-        6 => libc::SIGABRT,
-        15 => libc::SIGTERM,
-        28 => libc::SIGWINCH,
-        5 => libc::SIGTRAP,
-        10 => libc::SIGUSR1,
-        12 => libc::SIGUSR2,
-        14 => libc::SIGALRM,
-        17 => libc::SIGCHLD,
-        18 => libc::SIGCONT,
-        20 => libc::SIGTSTP,
-        21 => libc::SIGTTIN,
-        22 => libc::SIGTTOU,
-        23 => libc::SIGURG,
-        24 => libc::SIGXCPU,
-        25 => libc::SIGXFSZ,
-        26 => libc::SIGVTALRM,
-        27 => libc::SIGPROF,
-        29 => libc::SIGIO,
-        31 => libc::SIGSYS,
-        _ => 0,
+    #[cfg(unix)]
+    {
+        match lean {
+            1 => libc::SIGHUP,
+            2 => libc::SIGINT,
+            3 => libc::SIGQUIT,
+            6 => libc::SIGABRT,
+            15 => libc::SIGTERM,
+            28 => libc::SIGWINCH,
+            5 => libc::SIGTRAP,
+            10 => libc::SIGUSR1,
+            12 => libc::SIGUSR2,
+            14 => libc::SIGALRM,
+            17 => libc::SIGCHLD,
+            18 => libc::SIGCONT,
+            20 => libc::SIGTSTP,
+            21 => libc::SIGTTIN,
+            22 => libc::SIGTTOU,
+            23 => libc::SIGURG,
+            24 => libc::SIGXCPU,
+            25 => libc::SIGXFSZ,
+            26 => libc::SIGVTALRM,
+            27 => libc::SIGPROF,
+            29 => libc::SIGIO,
+            31 => libc::SIGSYS,
+            _ => 0,
+        }
+    }
+    #[cfg(windows)]
+    {
+        // libuv on Windows supports SIGHUP (1), SIGINT (2), SIGWINCH (28), SIGBREAK (21).
+        match lean {
+            1 => 1,            // SIGHUP (CTRL_CLOSE_EVENT)
+            2 => libc::SIGINT, // SIGINT (CTRL_C_EVENT)
+            6 => libc::SIGABRT,
+            15 => libc::SIGTERM,
+            28 => 28, // SIGWINCH
+            _ => 0,
+        }
     }
 }
 

@@ -117,7 +117,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_bind(
             let _g = Guard::new();
             udp_ev::bind(
                 obj_of(socket) as *mut Udp,
-                &ss as *const _ as *const libc::sockaddr,
+                &ss as *const _ as *const super::net_os::SockAddr,
                 len,
                 true,
             )
@@ -141,7 +141,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_connect(
             let _g = Guard::new();
             udp_ev::connect(
                 obj_of(socket) as *mut Udp,
-                &ss as *const _ as *const libc::sockaddr,
+                &ss as *const _ as *const super::net_os::SockAddr,
             )
         };
         unit_result(r)
@@ -222,7 +222,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_send(
                 s as *mut Udp,
                 bufs,
                 addr.as_ref()
-                    .map(|(ss, _)| ss as *const _ as *const libc::sockaddr),
+                    .map(|(ss, _)| ss as *const _ as *const super::net_os::SockAddr),
             )
         };
         if r < 0 {
@@ -254,7 +254,8 @@ unsafe fn recv_alloc(u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
 /// # Safety
 /// Called by the loop, with its lock held, for a receiving socket whose `data` is its live Lean
 /// object with a pending buffer and promise; `addr` is null or the sender's socket address.
-unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, flags: u32) {
+unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAddr, flags: u32) {
+    // SAFETY: invoked by the event loop with its lock held and a live UDP handle.
     unsafe {
         if nread == 0 && addr.is_null() {
             return;
@@ -352,7 +353,13 @@ unsafe fn readable_alloc(_u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
 /// # Safety
 /// Called by the loop, with its lock held, for a socket waiting to be readable, whose `data` is its
 /// live Lean object with a pending promise.
-unsafe fn readable_cb(u: *mut Udp, nread: isize, addr: *const libc::sockaddr, _flags: u32) {
+unsafe fn readable_cb(
+    u: *mut Udp,
+    nread: isize,
+    addr: *const super::net_os::SockAddr,
+    _flags: u32,
+) {
+    // SAFETY: `readable_cb` is invoked by the event loop with its lock held and a valid UDP handle.
     unsafe {
         if nread == 0 && addr.is_null() {
             return;
@@ -440,13 +447,16 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_cancel_recv(socket: b_lean_obj_arg) 
 
 /// # Safety
 /// The runtime's allocator is set up.
-unsafe fn addr_result(r: Result<libc::sockaddr_storage, c_int>) -> lean_obj_res {
+unsafe fn addr_result(r: Result<super::net_os::SockAddrStorage, c_int>) -> lean_obj_res {
     unsafe {
         match r {
-            Ok(ss) => match sockaddr_to_socket_address(&ss as *const _ as *const libc::sockaddr) {
-                Some(a) => lean_io_result_mk_ok(a),
-                None => io_result_mk_uv_error(-libc::EAFNOSUPPORT),
-            },
+            Ok(ss) => {
+                match sockaddr_to_socket_address(&ss as *const _ as *const super::net_os::SockAddr)
+                {
+                    Some(a) => lean_io_result_mk_ok(a),
+                    None => io_result_mk_uv_error(-libc::EAFNOSUPPORT),
+                }
+            }
             Err(e) => io_result_mk_uv_error(e),
         }
     }

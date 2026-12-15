@@ -184,6 +184,7 @@ fn threads() -> Option<usize> {
 /// task runs or is queued, when the caller runs one, or when another thread lives (a pool of another
 /// library, a child process's reaper). A child ends with `std::process::exit`: under `lean_main`'s
 /// stand-in thread it has no main thread to return to.
+#[cfg(unix)]
 pub fn fork_runtime() -> Result<libc::pid_t, String> {
     if CURRENT_TASK.with(|c| !c.get().is_null()) {
         return Err("fork_runtime: called from a task".into());
@@ -224,6 +225,11 @@ pub fn fork_runtime() -> Result<libc::pid_t, String> {
         }
     })
     .unwrap_or_else(|| Err("fork_runtime: a task is running or queued".into()))
+}
+
+#[cfg(not(unix))]
+pub fn fork_runtime() -> Result<i32, String> {
+    Err("fork_runtime: fork is not supported on this platform".into())
 }
 
 #[inline(always)]

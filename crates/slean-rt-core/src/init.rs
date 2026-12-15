@@ -407,10 +407,8 @@ pub fn reset_heartbeat() {
 fn kernel_reset_hook() -> Option<unsafe extern "C" fn()> {
     static HOOK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     let f = *HOOK.get_or_init(|| {
-        // SAFETY: a lookup of a NUL-terminated name in the global scope.
-        unsafe {
-            libc::dlsym(libc::RTLD_DEFAULT, c"slean_kernel_reset_heartbeat".as_ptr()) as usize
-        }
+        // SAFETY: a lookup of a NUL-terminated name in the process's symbols.
+        unsafe { crate::os::lookup_process_symbol(c"slean_kernel_reset_heartbeat") as usize }
     });
     // SAFETY: a non-null address of that function.
     (f != 0).then(|| unsafe { std::mem::transmute::<usize, unsafe extern "C" fn()>(f) })

@@ -82,7 +82,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_getpid() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_getppid() -> lean_obj_res {
-    unsafe { ok_u64(libc::getppid() as u64) }
+    unsafe { ok_u64(sys::getppid()) }
 }
 
 /// `Std.Internal.UV.System.cpuInfo : IO (Array CPUInfo)`
@@ -192,7 +192,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_get_passwd() -> lean_obj_res {
 ///
 /// # Safety
 /// None beyond the runtime's (Lean's `IO` ABI).
-unsafe fn get_group(gid: libc::gid_t) -> lean_obj_res {
+unsafe fn get_group(gid: sys::Gid) -> lean_obj_res {
     unsafe {
         let g = match sys::get_group(gid) {
             Ok(g) => g,
@@ -215,8 +215,8 @@ slean_version::if_lt_4_37! {
     /// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)` (<= v4.36)
     #[abi]
     pub unsafe extern "C-unwind" fn lean_uv_os_get_group(gid: u64) -> lean_obj_res {
-        // SAFETY: `get_group` queries POSIX group info by numeric gid and returns a new IO result.
-        unsafe { get_group(gid as libc::gid_t) }
+        // SAFETY: `get_group` queries group info by numeric gid and returns a new IO result.
+        unsafe { get_group(gid as sys::Gid) }
     }
 }
 
@@ -228,13 +228,13 @@ slean_version::if_lt_4_37! {
 /// `gid` is a live `Nat` (borrowed).
 pub unsafe fn get_group_of_nat(gid: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
-        if !lean_is_scalar(gid) || lean_unbox(gid) > libc::gid_t::MAX as usize {
+        if !lean_is_scalar(gid) || lean_unbox(gid) > sys::Gid::MAX as usize {
             return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
                 libc::EINVAL as u32,
                 crate::string::mk_string("group id out of range"),
             ));
         }
-        get_group(lean_unbox(gid) as libc::gid_t)
+        get_group(lean_unbox(gid) as sys::Gid)
     }
 }
 
@@ -346,7 +346,7 @@ unsafe fn invalid_argument(msg: &str) -> lean_obj_res {
 /// v4.37 (uv/system.cpp; spec 036 FR3): a process id past `pid_t`'s range is refused, where v4.36
 /// truncated it to another process's.
 unsafe fn pid_range_error(pid: u64) -> Option<lean_obj_res> {
-    if slean_version::LEAN_MINOR >= 37 && pid > libc::pid_t::MAX as u64 {
+    if slean_version::LEAN_MINOR >= 37 && pid > sys::Pid::MAX as u64 {
         // SAFETY: allocates the error.
         return Some(unsafe { invalid_argument("process id out of range") });
     }
@@ -459,29 +459,10 @@ pub unsafe extern "C-unwind" fn lean_uv_random(size: u64) -> lean_obj_res {
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_getrusage() -> lean_obj_res {
     unsafe {
-        let u = match sys::getrusage() {
+        let fields = match sys::getrusage() {
             Ok(u) => u,
             Err(e) => return io_result_mk_uv_error(e),
         };
-        let ms = |t: libc::timeval| t.tv_sec as u64 * 1000 + t.tv_usec as u64 / 1000;
-        let fields = [
-            ms(u.ru_utime),
-            ms(u.ru_stime),
-            u.ru_maxrss as u64,
-            u.ru_ixrss as u64,
-            u.ru_idrss as u64,
-            u.ru_isrss as u64,
-            u.ru_minflt as u64,
-            u.ru_majflt as u64,
-            u.ru_nswap as u64,
-            u.ru_inblock as u64,
-            u.ru_oublock as u64,
-            u.ru_msgsnd as u64,
-            u.ru_msgrcv as u64,
-            u.ru_nsignals as u64,
-            u.ru_nvcsw as u64,
-            u.ru_nivcsw as u64,
-        ];
         let r = lean_alloc_ctor(0, 0, 16 * 8);
         for (i, v) in fields.into_iter().enumerate() {
             lean_ctor_set_uint64(r, (i * 8) as u32, v);

@@ -76,8 +76,8 @@ fn ntop6(src: &[u8; 16]) -> String {
 /// `uv_inet_ntop` for `AF_INET` (4 bytes) or `AF_INET6` (16 bytes), into a buffer of `size` bytes.
 pub fn uv_inet_ntop(af: c_int, src: &[u8], size: usize) -> Result<String, c_int> {
     let s = match af {
-        libc::AF_INET => ntop4(src.try_into().map_err(|_| UV_EINVAL)?),
-        libc::AF_INET6 => ntop6(src.try_into().map_err(|_| UV_EINVAL)?),
+        super::net_os::AF_INET => ntop4(src.try_into().map_err(|_| UV_EINVAL)?),
+        super::net_os::AF_INET6 => ntop6(src.try_into().map_err(|_| UV_EINVAL)?),
         _ => return Err(UV_EAFNOSUPPORT),
     };
     // the text and its terminator must fit
@@ -225,7 +225,7 @@ pub fn uv_inet_pton6(src: &[u8]) -> Result<[u8; 16], c_int> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

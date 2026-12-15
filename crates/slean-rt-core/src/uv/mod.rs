@@ -8,6 +8,7 @@ pub mod ev;
 pub mod event_loop;
 pub mod inet;
 pub mod net_addr;
+pub(crate) mod net_os;
 pub mod signal;
 pub mod signal_ev;
 pub mod stream;
@@ -31,6 +32,7 @@ pub const UV_ENOSPC: c_int = -libc::ENOSPC;
 pub const UV_EAFNOSUPPORT: c_int = -libc::EAFNOSUPPORT;
 
 /// `UV__ERR(errno)`
+#[cfg(unix)]
 #[inline]
 pub(crate) fn uv_errno() -> c_int {
     -crate::io::errno()

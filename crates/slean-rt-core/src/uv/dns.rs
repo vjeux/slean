@@ -5,6 +5,10 @@
 
 use super::event_loop::{Guard, loop_ptr};
 use super::net_addr::{bytes_to_ip_addr, socket_address_to_sockaddr};
+use super::net_os::{
+    AF_INET, AF_INET6, AF_UNSPEC, AddrInfo, SockAddr, SockAddrIn, SockAddrIn6, freeaddrinfo_raw,
+    getaddrinfo_raw, getnameinfo_raw, in4_bytes, in6_bytes,
+};
 use super::{
     UV_EINVAL, io_result_mk_uv_error, mk_except_ok, mk_mt_promise, promise_resolve,
     resolve_with_code,
@@ -33,7 +37,7 @@ pub(crate) fn work_submit<T: Send + 'static>(
         .spawn(move || {
             let r = work();
             COMPLETED.lock().unwrap().push(Box::new(move || done(r)));
-            // SAFETY: `fd` is the loop's async eventfd, open for the whole process.
+            // SAFETY: `fd` is the loop's async wakeup descriptor/socket, open for the whole process.
             unsafe { super::ev::Loop::async_send_fd(fd) };
         })
         .expect("failed to start a worker thread");
@@ -53,7 +57,8 @@ pub(crate) unsafe fn run_completed() {
     }
 }
 
-/// `uv__getaddrinfo_translate_error`: glibc's `EAI_*` (`netdb.h`) to libuv's `UV_EAI_*` codes.
+/// `uv__getaddrinfo_translate_error`: system `EAI_*` / `WSA*` codes to libuv's `UV_EAI_*` codes.
+#[cfg(unix)]
 fn translate_eai(err: c_int) -> c_int {
     match err {
         0 => 0,
@@ -72,6 +77,24 @@ fn translate_eai(err: c_int) -> c_int {
         -11 => super::uv_errno(), // EAI_SYSTEM
         // libuv aborts on unknown codes
         _ => std::process::abort(),
+    }
+}
+
+#[cfg(windows)]
+fn translate_eai(err: c_int) -> c_int {
+    use windows_sys::Win32::Networking::WinSock::*;
+    match err {
+        0 => 0,
+        WSATRY_AGAIN => -3001,          // EAI_AGAIN
+        WSAEINVAL => -3002,             // EAI_BADFLAGS
+        WSANO_RECOVERY => -3004,        // EAI_FAIL
+        WSAEAFNOSUPPORT => -3005,       // EAI_FAMILY
+        WSA_NOT_ENOUGH_MEMORY => -3006, // EAI_MEMORY
+        WSANO_DATA => -3007,            // EAI_NODATA
+        WSAHOST_NOT_FOUND => -3008,     // EAI_NONAME
+        WSATYPE_NOT_FOUND => -3010,     // EAI_SERVICE
+        WSAESOCKTNOSUPPORT => -3011,    // EAI_SOCKTYPE
+        _ => -3004,
     }
 }
 
@@ -120,9 +143,9 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
             return io_result_mk_uv_error(UV_EINVAL);
         }
         let ai_family = match family {
-            1 => libc::AF_INET,
-            2 => libc::AF_INET6,
-            _ => libc::AF_UNSPEC,
+            1 => AF_INET,
+            2 => AF_INET6,
+            _ => AF_UNSPEC,
         };
         let promise = mk_mt_promise();
         lean_inc(promise);
@@ -133,10 +156,10 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
             move || {
                 let host = std::ffi::CString::new(host).unwrap();
                 let serv = std::ffi::CString::new(serv).unwrap();
-                let mut hints: libc::addrinfo = core::mem::zeroed();
+                let mut hints: AddrInfo = core::mem::zeroed();
                 hints.ai_family = ai_family;
-                let mut res: *mut libc::addrinfo = core::ptr::null_mut();
-                let err = libc::getaddrinfo(host.as_ptr(), serv.as_ptr(), &hints, &mut res);
+                let mut res: *mut AddrInfo = core::ptr::null_mut();
+                let err = getaddrinfo_raw(host.as_ptr(), serv.as_ptr(), &hints, &mut res);
                 (translate_eai(err), SendPtr(res))
             },
             move |(status, res)| {
@@ -152,19 +175,13 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
                 while !ai.is_null() {
                     let sa = (*ai).ai_addr;
                     match (*sa).sa_family as c_int {
-                        libc::AF_INET => {
-                            let a = &*(sa as *const libc::sockaddr_in);
-                            arr = lean_array_push(
-                                arr,
-                                bytes_to_ip_addr(libc::AF_INET, &a.sin_addr.s_addr.to_ne_bytes()),
-                            );
+                        AF_INET => {
+                            let a = &*(sa as *const SockAddrIn);
+                            arr = lean_array_push(arr, bytes_to_ip_addr(AF_INET, &in4_bytes(a)));
                         }
-                        libc::AF_INET6 => {
-                            let a = &*(sa as *const libc::sockaddr_in6);
-                            arr = lean_array_push(
-                                arr,
-                                bytes_to_ip_addr(libc::AF_INET6, &a.sin6_addr.s6_addr),
-                            );
+                        AF_INET6 => {
+                            let a = &*(sa as *const SockAddrIn6);
+                            arr = lean_array_push(arr, bytes_to_ip_addr(AF_INET6, &in6_bytes(a)));
                         }
                         _ => {}
                     }
@@ -172,7 +189,7 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
                 }
                 promise_resolve(mk_except_ok(arr), promise);
                 if !res.0.is_null() {
-                    libc::freeaddrinfo(res.0);
+                    freeaddrinfo_raw(res.0);
                 }
                 lean_dec(promise);
             },
@@ -200,14 +217,13 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> le
                 let ss = ss;
                 let mut host = [0 as c_char; 1025];
                 let mut serv = [0 as c_char; 32];
-                let err = libc::getnameinfo(
-                    &ss.0 as *const _ as *const libc::sockaddr,
+                let err = getnameinfo_raw(
+                    &ss.0 as *const _ as *const SockAddr,
                     len,
                     host.as_mut_ptr(),
                     host.len() as u32,
                     serv.as_mut_ptr(),
                     serv.len() as u32,
-                    0,
                 );
                 let h = core::ffi::CStr::from_ptr(host.as_ptr()).to_bytes().to_vec();
                 let s = core::ffi::CStr::from_ptr(serv.as_ptr()).to_bytes().to_vec();

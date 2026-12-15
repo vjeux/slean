@@ -32,6 +32,10 @@ fn run(f: extern "C" fn(*mut lean_object) -> *mut lean_object) -> usize {
     }
 }
 
+#[cfg(not(unix))]
+fn main() {}
+
+#[cfg(unix)]
 fn main() {
     lean_init_task_manager_using(2);
     // workers start, run, and park

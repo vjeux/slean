@@ -346,7 +346,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // path's owner check.
     // +5 (runtime, spec 010 FR31): give_back's madvise (Linux, macOS), purge_segment, trim_pool and
     // after_declaration, out of sweep_heap's block.
-    ("slean-rt-core", 928),
+    // +94 (windows-port, spec 035 FR11): #[cfg(windows)] Win32 FFI blocks across alloc, mutex,
+    // stack_overflow, os, io, process, memcheck, and uv (WSAPoll/WinSock2/sys).
+    ("slean-rt-core", 1022),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
