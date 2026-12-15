@@ -89,6 +89,12 @@ fn elab_add(
                 || k.add(d, true),
             )?
         } else {
+            crate::nbe_bridge::census(|| {
+                (
+                    crate::nbe_bridge::decl_label(d),
+                    crate::nbe_bridge::unchecked_label(d),
+                )
+            });
             k.add(d, false)?
         }
     };
@@ -119,6 +125,12 @@ fn add_decl(
         let r = if check {
             crate::nbe_bridge::add_checked(&e, &d, || None, || e.add(&d, true))
         } else {
+            crate::nbe_bridge::census(|| {
+                (
+                    crate::nbe_bridge::decl_label(&d),
+                    crate::nbe_bridge::unchecked_label(&d),
+                )
+            });
             e.add(&d, false)
         }
         .map(Environment::into_obj);
@@ -218,6 +230,7 @@ fn with_type_checker(env: Obj, lctx: Obj, f: impl FnOnce(&mut TypeChecker) -> R<
 /// Kernel.Exception Bool` (all arguments owned).
 pub fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
     crate::initialize();
+    crate::nbe_bridge::census(|| ("Kernel.isDefEq".into(), "entry".into()));
     with_type_checker(obj_env, lctx, move |tc| {
         tc.is_def_eq(&a, &b).map(|v| Obj::boxed(usize::from(v)))
     })
@@ -227,6 +240,7 @@ pub fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
 /// Expr` (all arguments owned).
 pub fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
+    crate::nbe_bridge::census(|| ("Kernel.whnf".into(), "entry".into()));
     with_type_checker(obj_env, lctx, move |tc| tc.whnf(&a))
 }
 
@@ -234,6 +248,7 @@ pub fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
 /// Expr` (all arguments owned).
 pub fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
+    crate::nbe_bridge::census(|| ("Kernel.check".into(), "entry".into()));
     with_type_checker(obj_env, lctx, move |tc| {
         tc.check_ignore_undefined_universes(&a)
     })
@@ -243,6 +258,7 @@ pub fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
 /// Declaration` (`library/constructions/cases_on.cpp`).
 pub fn mk_cases_on(env: Obj, n: &Obj) -> Obj {
     crate::initialize();
+    crate::nbe_bridge::census(|| ("mkCasesOn".into(), "entry".into()));
     let env = Environment::from_obj(env);
     // `name(n, true)`.
     let n = n.clone();

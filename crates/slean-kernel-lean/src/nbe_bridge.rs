@@ -205,8 +205,34 @@ fn log_all() -> Option<&'static slean_config::LogTarget> {
         .as_ref()
 }
 
+/// spec 014 FR15: with `SLEAN_LOG=fast-kernel-all[=<file>]`, a line for each time the reference kernel
+/// works with the fast kernel deciding: `slean-kernel reference: <what> <why>`, `what` a declaration
+/// (the fast kernel rejected it, declined or does not check it) or an entry point only the reference
+/// serves (`Kernel.whnf`, `mkCasesOn`, an unchecked addition), the census of what the fast kernel still
+/// leaves to the reference (Step 2A).
+pub(crate) fn census(line: impl FnOnce() -> (String, String)) {
+    if let Some(t) = log_all() {
+        let (what, why) = line();
+        t.write(&format!("slean-kernel reference: {what} {why}\n"));
+    }
+}
+
+/// The census line's reason for an unchecked addition: `unchecked (<kind>)`.
+pub(crate) fn unchecked_label(d: &Obj) -> String {
+    let kind = match decl_kind(d) {
+        DeclKind::Axiom => "axiom",
+        DeclKind::Definition => "definition",
+        DeclKind::Theorem => "theorem",
+        DeclKind::Opaque => "opaque",
+        DeclKind::MutualDefinition => "mutual",
+        DeclKind::Quot => "quot",
+        DeclKind::Inductive => "inductive",
+    };
+    format!("unchecked ({kind})")
+}
+
 /// The name of a declaration's first constant, for messages.
-fn decl_label(d: &Obj) -> String {
+pub(crate) fn decl_label(d: &Obj) -> String {
     let n = match decl_kind(d) {
         DeclKind::Quot => return "Quot".into(),
         DeclKind::MutualDefinition => match list_iter(d.field(0)).next() {
@@ -303,7 +329,12 @@ pub(crate) fn add_checked(
         Mode::Nbe => {
             // The reference counts unfoldings for `diagnostics` and reports a cancellation
             // itself.
-            if env.get_diag().is_enabled() || crate::interrupt::cancel_requested() {
+            if env.get_diag().is_enabled() {
+                census(|| (decl_label(d), "diagnostics".into()));
+                return reference();
+            }
+            if crate::interrupt::cancel_requested() {
+                census(|| (decl_label(d), "cancelled".into()));
                 return reference();
             }
             // slean-kernel's own speculative check, valid for this environment.
@@ -328,15 +359,24 @@ pub(crate) fn add_checked(
                 match nbe_inductive_caught(env, d) {
                     IndOutcome::Added(e) => Ok(Ok(e)),
                     IndOutcome::Rejected(m) => Err(Some(m)),
-                    IndOutcome::Unknown => Err(None),
+                    IndOutcome::Unknown => {
+                        census(|| (decl_label(d), "inductive (no answer)".into()));
+                        Err(None)
+                    }
                 }
             } else {
                 match check_caught(env, d, None) {
                     Verdict::Accept => Ok(env.add(d, false)),
                     Verdict::Reject(m) => Err(Some(m)),
-                    _ => Err(None),
+                    v => {
+                        census(|| (decl_label(d), v.label()));
+                        Err(None)
+                    }
                 }
             };
+            if let Err(Some(m)) = &r {
+                census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
+            }
             DEPTH_LIMIT.with(|c| c.set(None));
             let reference = std::cell::RefCell::new(Some(reference));
             let run = || match reference.borrow_mut().take() {
