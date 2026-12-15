@@ -318,12 +318,78 @@ pub fn build(
             lib_lean.display()
         ));
     }
+    let name = pkgs.concat();
+    let (objs, key) = compile_modules(
+        out, lib_lean, &name, &modules, ported, replaced, trace, jobs,
+    )?;
+    let dir = out.join("cold-tail").join(&name);
+    let archive = out.join("lib").join(archive_name(pkgs));
+    // Current when made from these objects: the archive's key is theirs.
+    let archive_key = dir.join("archive-key");
+    if archive.is_file() && std::fs::read_to_string(&archive_key).is_ok_and(|k| k.trim() == key) {
+        return Ok(archive);
+    }
+    // The members in a response file: a thousand paths overflow no command line.
+    let rsp = dir.join("members.rsp");
+    let list: String = objs
+        .iter()
+        .map(|o| format!("\"{}\"\n", o.display()))
+        .collect();
+    std::fs::write(&rsp, list).map_err(|e| format!("{}: {e}", rsp.display()))?;
+    let tmp = archive.with_extension("a.tmp");
+    let _ = std::fs::remove_file(&tmp);
+    if let Some(parent) = archive.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let st = std::process::Command::new(ar)
+        .arg("rcs")
+        .arg(&tmp)
+        .arg(format!("@{}", rsp.display()))
+        .status()
+        .map_err(|e| format!("{ar}: {e}"))?;
+    if !st.success() {
+        return Err(format!("cold-tail: {ar} failed ({st})"));
+    }
+    std::fs::rename(&tmp, &archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    std::fs::write(&archive_key, format!("{key}\n"))
+        .map_err(|e| format!("{}: {e}", archive_key.display()))?;
+    Ok(archive)
+}
+
+/// The file holding module `m`'s IR in `lib_lean`: its `.ir`, else (a non-module file, such as the
+/// `leanchecker` and `leanexport` drivers) its `.olean`.
+pub fn ir_file(lib_lean: &Path, m: &str) -> PathBuf {
+    let stem = lib_lean.join(m.replace('.', "/"));
+    let ir = stem.with_extension("ir");
+    if ir.is_file() {
+        return ir;
+    }
+    let olean = stem.with_extension("olean");
+    if olean.is_file() { olean } else { ir }
+}
+
+/// spec 002 FR30: the object code of `modules`, compiled from `lib_lean`'s IR by slean's AOT backend,
+/// one object per module in `<out>/cold-tail/<name>/o`, unless current: the objects (in `modules`'
+/// order) and their key, which covers the compiler, the IRs and the renames' inputs. A swapped
+/// module's definitions of the symbols Rust defines are named `slean_lean_<symbol>`: from the IR
+/// with Rust's symbols at hand (`replaced`), else from the C originals' `orig/` files.
+#[allow(clippy::too_many_arguments)]
+pub fn compile_modules(
+    out: &Path,
+    lib_lean: &Path,
+    name: &str,
+    modules: &[String],
+    ported: Option<&BTreeSet<&str>>,
+    replaced: Option<&BTreeSet<String>>,
+    trace: bool,
+    jobs: usize,
+) -> Result<(Vec<PathBuf>, String), String> {
     // The C originals' renames: the archive's when Rust's symbols are not at hand (`xtask cold-tail`
     // alone), and the check of the IR's while C originals are still made.
-    let from_orig = renames(&out.join("lib").join("orig"), &modules, ported);
+    let from_orig = renames(&out.join("lib").join("orig"), modules, ported);
     let mut irs = vec![];
-    for m in &modules {
-        let p = lib_lean.join(format!("{}.ir", m.replace('.', "/")));
+    for m in modules {
+        let p = ir_file(lib_lean, m);
         irs.push((
             m.clone(),
             std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?,
@@ -348,11 +414,17 @@ pub fn build(
     };
     let key = cache_key(&compiler, &irs, &key_renames);
     drop(irs);
-    let dir = out.join("cold-tail").join(pkgs.concat());
-    let archive = out.join("lib").join(archive_name(pkgs));
+    let dir = out.join("cold-tail").join(name);
+    let objs_dir = dir.join("o");
     let key_file = dir.join("key");
-    if archive.is_file() && std::fs::read_to_string(&key_file).is_ok_and(|k| k.trim() == key) {
-        return Ok(archive);
+    let objs: Vec<PathBuf> = modules
+        .iter()
+        .map(|m| objs_dir.join(format!("{m}.o")))
+        .collect();
+    if std::fs::read_to_string(&key_file).is_ok_and(|k| k.trim() == key)
+        && objs.iter().all(|o| o.is_file())
+    {
+        return Ok((objs, key));
     }
     // This process only compiles: no Lean code runs here (slean-ir's heartbeat bookkeeping).
     slean_ir::abi::set_compile_only();
@@ -393,32 +465,13 @@ pub fn build(
             .collect(),
         function_sections: true,
     };
-    let objs_dir = dir.join("o");
     let _ = std::fs::remove_dir_all(&objs_dir);
-    let (objs, stats) =
+    let _ = std::fs::remove_file(&key_file);
+    let (_, stats) =
         slean_ir::jit::aot::compile_modules_with(Arc::new(env), &infos, &objs_dir, jobs, &opts)?;
-    // The members in a response file: a thousand paths overflow no command line.
-    let rsp = dir.join("members.rsp");
-    let list: String = objs
-        .iter()
-        .map(|o| format!("\"{}\"\n", o.display()))
-        .collect();
-    std::fs::write(&rsp, list).map_err(|e| format!("{}: {e}", rsp.display()))?;
-    let tmp = archive.with_extension("a.tmp");
-    let _ = std::fs::remove_file(&tmp);
-    if let Some(parent) = archive.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    if let Some(o) = objs.iter().find(|o| !o.is_file()) {
+        return Err(format!("cold-tail: {} was not compiled", o.display()));
     }
-    let st = std::process::Command::new(ar)
-        .arg("rcs")
-        .arg(&tmp)
-        .arg(format!("@{}", rsp.display()))
-        .status()
-        .map_err(|e| format!("{ar}: {e}"))?;
-    if !st.success() {
-        return Err(format!("cold-tail: {ar} failed ({st})"));
-    }
-    std::fs::rename(&tmp, &archive).map_err(|e| format!("{}: {e}", archive.display()))?;
     std::fs::write(&key_file, format!("{key}\n"))
         .map_err(|e| format!("{}: {e}", key_file.display()))?;
     eprintln!(
@@ -429,7 +482,7 @@ pub fn build(
         stats.constants,
         started.elapsed().as_secs_f64()
     );
-    Ok(archive)
+    Ok((objs, key))
 }
 
 /// spec 002 FR30: `link-args.txt` with the C archives of `pkgs` (`lib<Pkg>.a` and the originals,
