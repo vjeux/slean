@@ -1733,3 +1733,78 @@ fn prelude_instance_lambdas_match_lean() {
         (4, 4)
     );
 }
+
+/// spec 002 FR29: Init.Meta.Defs' compiled `Quote` lambdas build the syntax Lean's do (expected
+/// strings: stock Lean v4.36.0's `toString (quote x : Term).raw`), and the coercion and `GetElem`
+/// lambdas of Init.Meta.Defs, Init.MetaTypes and Init.GetElem.
+#[test]
+fn quote_and_coercion_lambdas_match_lean() {
+    use lean_types::init::meta_types::{Occurrences, OccurrencesView};
+    use slean_init::core_data::init::data::format::syntax::syntax_format_stx;
+    use slean_init::core_data::init::get_elem::syntax_get_elem_lam;
+    use slean_init::core_data::init::meta_types::inst_coe_list_nat_occurrences_lam;
+    let show_stx = |x: lean_obj::Obj| {
+        render(syntax_format_stx(
+            Syntax::from_obj(x),
+            lean_types::Option::none(),
+            false,
+        ))
+    };
+    assert_eq!(
+        show_stx(d::inst_quote_name_lam(name(&["foo", "bar"]).into_obj())),
+        "(Term.quotedName (name \"`foo.bar\"))"
+    );
+    assert_eq!(
+        show_stx(d::inst_quote_name_lam(name(&["foo", "a b"]).into_obj())),
+        "(Term.quotedName (name \"`foo.«a b»\"))"
+    );
+    assert_eq!(
+        show_stx(d::inst_quote_name_lam(
+            Name::num(name(&["x"]), Nat::small(3)).into_obj()
+        )),
+        "(Term.app\n `Lean.Name.mkNum._@._internal._hyg.0\n [(Term.app `Lean.Name.mkStr._@._internal._hyg.0 [`Lean.Name.anonymous._@._internal._hyg.0 (str \"\\\"x\\\"\")]) (num \"3\")])"
+    );
+    assert_eq!(
+        show_stx(d::inst_quote_nat_lam(Nat::small(42).into_obj())),
+        "(num \"42\")"
+    );
+    assert_eq!(
+        show_stx(d::inst_quote_char_lam('x' as u32)),
+        "(char \"'x'\")"
+    );
+    assert_eq!(
+        show_stx(d::inst_quote_bool_lam(1)),
+        "`Bool.true._@._internal._hyg.0"
+    );
+    assert_eq!(
+        show_stx(d::inst_quote_bool_lam(0)),
+        "`Bool.false._@._internal._hyg.0"
+    );
+    let ab = p::string_to_raw_substring(s("ab"));
+    assert_eq!(
+        show_stx(d::inst_quote_raw_lam(ab.into_obj())),
+        "(Term.app `String.toRawSubstring'._@._internal._hyg.0 [(str \"\\\"ab\\\"\")])"
+    );
+    let id = p::mk_atom(s("f")).into_obj();
+    assert_eq!(nat_of(&d::tsyntax_coe_lam(&Nat::small(5).into_obj())), 5);
+    let decl_id = Syntax::from_obj(d::ident_to_decl_id_lam(id));
+    assert!(p::syntax_is_of_kind(
+        decl_id.clone(),
+        &name(&["Lean", "Parser", "Command", "declId"])
+    ));
+    assert_eq!(p::syntax_get_num_args(&decl_id).to_string(), "2");
+    let occ = Occurrences::from_obj(inst_coe_list_nat_occurrences_lam(
+        List::from_vec(vec![Nat::small(2).into_obj()]).into_obj(),
+    ));
+    assert!(matches!(occ.view(), OccurrencesView::Pos { .. }));
+    let node = Syntax::node(
+        SourceInfo::none(),
+        name(&["k"]),
+        LArray::from_vec(vec![p::mk_atom(s("a")), p::mk_atom(s("b"))]),
+    );
+    let second = Syntax::from_obj(syntax_get_elem_lam(
+        &node.into_obj(),
+        &Nat::small(1).into_obj(),
+    ));
+    assert!(matches!(second.view(), SyntaxView::Atom { val, .. } if val.as_str() == "b"));
+}
