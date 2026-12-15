@@ -213,7 +213,16 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["src", "deps", "jobs", "cmake-arg", "lean-version"])?;
-    args.check(&["src", "deps", "jobs", "cmake-arg", "lean-version"])?;
+    args.check(&[
+        "src",
+        "deps",
+        "jobs",
+        "cmake-arg",
+        "lean-version",
+        "print-cache-key",
+        "check-cache",
+        "prune-stage1-objs",
+    ])?;
     let minor = match args.value("lean-version") {
         Some(v) => slean_version::LeanMinor::parse(v)?,
         None => slean_version::LeanMinor::V4_36,
@@ -231,6 +240,37 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
             root.join(format!("target/lean4-{}", minor.minor_str()))
         }
     });
+    let expected_key = stage1_cache_key(&tag, minor);
+    if args.has("print-cache-key") {
+        println!("{expected_key}");
+        return Ok(());
+    }
+    let stage1 = src.join("build/release/stage1");
+    if args.has("check-cache") {
+        return if stage1_cache_valid(&src, &expected_key) {
+            eprintln!("lean-build: cached stage1 stamp OK ({expected_key})");
+            Ok(())
+        } else {
+            Err(format!(
+                "lean-build: no valid cached stage1 at {} for key {expected_key}",
+                stage1.display()
+            ))
+        };
+    }
+    if stage1_cache_valid(&src, &expected_key) {
+        eprintln!(
+            "lean-build: cached stage1 stamp OK ({expected_key}), skipping build: {}",
+            stage1.display()
+        );
+        return Ok(());
+    }
+    if stage1.exists() && stage1.join(STAGE1_STAMP).exists() {
+        eprintln!(
+            "lean-build: stage1 stamp mismatch — clearing stale {}",
+            stage1.display()
+        );
+        let _ = std::fs::remove_dir_all(&stage1);
+    }
     let deps = args.value("deps").map(PathBuf::from).or_else(|| {
         let d = deps_dir_for(minor);
         d.exists().then_some(d)
@@ -288,8 +328,97 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     run_cmd(&mut configure)?;
     run_cmd(&mut make)?;
     let stage1 = src.join("build/release/stage1");
+    if args.has("prune-stage1-objs") {
+        prune_stage1_temp_objs(&stage1.join("lib/temp"));
+    }
+    std::fs::write(stage1.join(STAGE1_STAMP), format!("{expected_key}\n"))
+        .map_err(|e| format!("{}: {e}", stage1.join(STAGE1_STAMP).display()))?;
     eprintln!("lean-build: {}", stage1.display());
     Ok(())
+}
+
+/// Stamp file written into `build/release/stage1` recording the exact cache key that built it
+/// (spec 035 DEC-7): a restored CI cache whose stamp is missing or differs is never trusted.
+pub const STAGE1_STAMP: &str = ".slean-stage1-stamp";
+
+fn compiler_first_line(bin: &str) -> String {
+    Command::new(bin)
+        .arg("--version")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .next()
+                .map(|l| l.trim().to_string())
+        })
+        .unwrap_or_else(|| "unknown".into())
+}
+
+/// Deterministic cache key for a `lean-build` stage-1 output, covering OS, arch, exact `tag`,
+/// `clang`/`clang++` version strings, `lean-deps` versions (GMP + libuv), and this file's content
+/// hash (spec 035 DEC-7).
+pub fn stage1_cache_key(tag: &str, minor: slean_version::LeanMinor) -> String {
+    stage1_cache_key_with(
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        tag,
+        &compiler_first_line("clang"),
+        &compiler_first_line("clang++"),
+        GMP.0,
+        libuv_for(minor).0,
+        include_str!("lean_build.rs"),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn stage1_cache_key_with(
+    os: &str,
+    arch: &str,
+    tag: &str,
+    cc_ver: &str,
+    cxx_ver: &str,
+    gmp_ver: &str,
+    libuv_ver: &str,
+    script: &str,
+) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    for part in [os, arch, tag, cc_ver, cxx_ver, gmp_ver, libuv_ver, script] {
+        h.update((part.len() as u64).to_le_bytes());
+        h.update(part.as_bytes());
+    }
+    let hex: String = h.finalize()[..12]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    format!("lean4-stage1-{os}-{arch}-{tag}-{hex}")
+}
+
+/// True iff `src`'s stage-1 directory carries a matching [`STAGE1_STAMP`] alongside its required
+/// generated C (`Init.c`), `.olean` (`Init.olean`), and `tests/elab` training directory.
+fn stage1_cache_valid(src: &Path, expected_key: &str) -> bool {
+    let stage1 = src.join("build/release/stage1");
+    let Ok(got) = std::fs::read_to_string(stage1.join(STAGE1_STAMP)) else {
+        return false;
+    };
+    got.trim() == expected_key
+        && stage1.join("lib/temp/Init.c").is_file()
+        && stage1.join("lib/lean/Init.olean").is_file()
+        && src.join("tests/elab").is_dir()
+}
+
+/// Removes `.o` files under `stage1/lib/temp` (leaving generated `.c` files intact) so a cached
+/// stage-1 directory stays compact for `actions/cache`.
+fn prune_stage1_temp_objs(temp_dir: &Path) {
+    let mut files = Vec::new();
+    util::walk(temp_dir, &mut files);
+    for p in files {
+        if p.extension().is_some_and(|e| e == "o") {
+            let _ = std::fs::remove_file(&p);
+        }
+    }
 }
 
 /// Reset a dirty Lean git checkout back to pristine `HEAD` (clearing modified tracked files,
@@ -422,5 +551,76 @@ mod tests {
         } else {
             assert_eq!(got, None);
         }
+    }
+
+    /// spec 035 DEC-7: stage-1 cache keys change when compiler, OS/arch, Lean tag, or lean-deps
+    /// versions change, and `stage1_cache_valid` refuses missing or mismatched stamps.
+    #[test]
+    fn stage1_cache_stamp_rejects_mismatched_compiler_or_version() {
+        let k1 = stage1_cache_key_with(
+            "linux",
+            "x86_64",
+            "v4.35.0",
+            "clang 23.1",
+            "clang++ 23.1",
+            "gmp-6.3.0",
+            "libuv-1.48.0",
+            "s1",
+        );
+        let k_cc = stage1_cache_key_with(
+            "linux",
+            "x86_64",
+            "v4.35.0",
+            "clang 23.2",
+            "clang++ 23.1",
+            "gmp-6.3.0",
+            "libuv-1.48.0",
+            "s1",
+        );
+        let k_tag = stage1_cache_key_with(
+            "linux",
+            "x86_64",
+            "v4.37.0",
+            "clang 23.1",
+            "clang++ 23.1",
+            "gmp-6.3.0",
+            "libuv-1.48.0",
+            "s1",
+        );
+        let k_dep = stage1_cache_key_with(
+            "linux",
+            "x86_64",
+            "v4.35.0",
+            "clang 23.1",
+            "clang++ 23.1",
+            "gmp-6.3.0",
+            "libuv-1.53.0",
+            "s1",
+        );
+        assert_ne!(k1, k_cc);
+        assert_ne!(k1, k_tag);
+        assert_ne!(k1, k_dep);
+
+        let base = std::env::temp_dir().join(format!("slean-stage1-stamp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let s1 = base.join("build/release/stage1");
+        std::fs::create_dir_all(s1.join("lib/temp")).unwrap();
+        std::fs::create_dir_all(s1.join("lib/lean")).unwrap();
+        std::fs::create_dir_all(base.join("tests/elab")).unwrap();
+        std::fs::write(s1.join("lib/temp/Init.c"), "").unwrap();
+        std::fs::write(s1.join("lib/temp/Init.o"), "obj").unwrap();
+        std::fs::write(s1.join("lib/lean/Init.olean"), "").unwrap();
+        assert!(!stage1_cache_valid(&base, &k1), "missing stamp rejected");
+        std::fs::write(s1.join(STAGE1_STAMP), format!("{k_cc}\n")).unwrap();
+        assert!(
+            !stage1_cache_valid(&base, &k1),
+            "stale compiler stamp rejected"
+        );
+        std::fs::write(s1.join(STAGE1_STAMP), format!("{k1}\n")).unwrap();
+        assert!(stage1_cache_valid(&base, &k1), "matching stamp accepted");
+        prune_stage1_temp_objs(&s1.join("lib/temp"));
+        assert!(!s1.join("lib/temp/Init.o").exists());
+        assert!(s1.join("lib/temp/Init.c").is_file());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
