@@ -1,8 +1,10 @@
 //! `Lean.Meta.Tactic.Intro` (`Lean/Meta/Tactic/Intro.lean`): introducing binders of a goal as
 //! hypotheses (`intro`, `introN`, `intros`, `intro1P`, ...).
 
-use crate::calls;
-use crate::meta::tactic::util::{
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, get_type_prime, mk_fresh_expr_synthetic_opaque_mvar,
     throw_error, throw_tactic_ex,
 };
@@ -15,8 +17,6 @@ use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_meta::basic::{MetaM, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_INTRO_N: LeanStatic<Name> = LeanStatic::new();
 static NAME_A: LeanStatic<Name> = LeanStatic::new();
@@ -25,7 +25,7 @@ static NAME_TACTIC_HYGIENIC: LeanStatic<Name> = LeanStatic::new();
 static MSG_NO_BINDERS: LeanStatic<MessageData> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
-    crate::names::simple(s)
+    crate::meta_tactic::names::simple(s)
 }
 
 /// The module's closed terms, built once at initialization (the `tactic.hygienic` option itself
@@ -419,7 +419,6 @@ pub mod exports {
         use_names_for_explicit_only: bool,
         preserve_binder_names: bool,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         let n = calls::nat_to_usize(&n);
         Ok(pair(super::intro_n_core(
             m,
@@ -438,7 +437,6 @@ pub mod exports {
         given_names: List<Name>,
         use_names_for_explicit_only: bool,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         let n = calls::nat_to_usize(&n);
         Ok(pair(super::intro_n_core(
             m,
@@ -455,7 +453,6 @@ pub mod exports {
         mvar_id: MVarId,
         n: Nat,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         let n = calls::nat_to_usize(&n);
         Ok(pair(super::intro_np(m, &mvar_id, n)?))
     }
@@ -465,7 +462,6 @@ pub mod exports {
         mvar_id: MVarId,
         name: Name,
     ) -> MetaResult<Prod<FVarId, MVarId>> {
-        crate::init_ports();
         let (f, g) = super::intro(m, &mvar_id, name)?;
         Ok(Prod::new(f, g))
     }
@@ -475,35 +471,29 @@ pub mod exports {
         mvar_id: MVarId,
         preserve_binder_names: bool,
     ) -> MetaResult<Prod<FVarId, MVarId>> {
-        crate::init_ports();
         let (f, g) = super::intro1_core(m, &mvar_id, preserve_binder_names)?;
         Ok(Prod::new(f, g))
     }
 
     pub fn intro1(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
-        crate::init_ports();
         let (f, g) = super::intro1(m, &mvar_id)?;
         Ok(Prod::new(f, g))
     }
 
     pub fn intro1p(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
-        crate::init_ports();
         let (f, g) = super::intro1p(m, &mvar_id)?;
         Ok(Prod::new(f, g))
     }
 
     pub fn intro1_underscore(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::intro1_underscore(m, &mvar_id)
     }
 
     pub fn get_intros_size(e: &Expr) -> Nat {
-        crate::init_ports();
         Nat::small(super::get_intros_size(e))
     }
 
     pub fn intros(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         Ok(pair(super::intros(m, &mvar_id)?))
     }
 
@@ -513,7 +503,6 @@ pub mod exports {
         binder_name: Name,
         hygienic: bool,
     ) -> MetaResult<Name> {
-        crate::init_ports();
         super::mk_fresh_binder_name_for_tactic_core(m, lctx, binder_name, hygienic)
     }
 
@@ -521,7 +510,6 @@ pub mod exports {
         m: &mut MetaM<'_>,
         binder_name: Name,
     ) -> MetaResult<Name> {
-        crate::init_ports();
         super::mk_fresh_binder_name_for_tactic(m, binder_name)
     }
 }

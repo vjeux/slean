@@ -60,10 +60,3 @@ slean_data::builtin_options! {
     init_fn_linter_unused_rcases_pattern = "linter.unusedRCasesPattern": Bool = true,
         "enable the 'unused rcases pattern' linter";
 }
-
-// src/Lean/Meta/Tactic/Intro.lean
-slean_data::builtin_options! {
-    namespace "Lean.Meta";
-    init_fn_tactic_hygienic = "tactic.hygienic": Bool = true,
-        "make sure tactics are hygienic";
-}

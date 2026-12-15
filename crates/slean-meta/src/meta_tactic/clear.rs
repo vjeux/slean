@@ -1,21 +1,21 @@
 //! `Lean.Meta.Tactic.Clear` (`Lean/Meta/Tactic/Clear.lean`): erasing a free variable from a goal.
 
-use crate::calls;
-use crate::meta::tactic::util::{check_not_assigned, get_tag, throw_tactic_ex};
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::tactic_util::{check_not_assigned, get_tag, throw_tactic_ex};
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi, MetavarKind};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_meta::basic::{MetaM, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_CLEAR: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_CLEAR.set(crate::names::simple("clear"));
+    NAME_CLEAR.set(crate::meta_tactic::names::simple("clear"));
 }
 
 fn is_fvar_of(e: &Expr, id: &FVarId) -> bool {
@@ -36,7 +36,7 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
         let tag = get_tag(m, mvar_id)?;
         // `lctx.forM fun localDecl => unless localDecl.fvarId == fvarId do if (← localDeclDependsOn
         // localDecl fvarId) then throwTacticEx ...`, the declarations in order.
-        use slean_meta::basic::LocalDeclExt as _;
+        use crate::basic::LocalDeclExt as _;
         for decl in calls::lctx_decls(&lctx) {
             if decl.fvar_id() == fvar_id {
                 continue;
@@ -48,7 +48,7 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
             }
         }
         let mvar_decl = m.get_mvar_decl(mvar_id)?;
-        if slean_meta::expr_def_eq::expr_depends_on(m, mvar_decl.r#type(), fvar_id)? {
+        if crate::expr_def_eq::expr_depends_on(m, mvar_decl.r#type(), fvar_id)? {
             let msg = m!("target depends on '", x, "'");
             return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
         }
@@ -143,12 +143,10 @@ pub mod exports {
     use lean_types::prelude::*;
 
     pub fn clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::clear(m, &mvar_id, &fvar_id)
     }
 
     pub fn try_clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::try_clear(m, &mvar_id, &fvar_id)
     }
 
@@ -157,7 +155,6 @@ pub mod exports {
         mvar_id: MVarId,
         fvar_ids: &LArray<FVarId>,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
         super::try_clear_many(m, &mvar_id, &ids)
     }
@@ -167,7 +164,6 @@ pub mod exports {
         goal: MVarId,
         fvar_ids: LArray<FVarId>,
     ) -> MetaResult<Prod<MVarId, LArray<FVarId>>> {
-        crate::init_ports();
         let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
         let (g, rest) = super::try_clear_many_prime(m, &goal, &ids)?;
         Ok(Prod::new(g, LArray::from_vec(rest)))

@@ -2,12 +2,14 @@
 //! hypothesis' type (by an equality proof or definitionally), `change`, the revert/intro pattern
 //! (`withReverted`), `modifyTarget` and `clearValue`.
 
-use crate::calls;
-use crate::meta::tactic::assert::{AssertAfterResult, assert_after_prime};
-use crate::meta::tactic::clear::try_clear;
-use crate::meta::tactic::intro::intro_np;
-use crate::meta::tactic::revert::{revert, revert_from};
-use crate::meta::tactic::util::{
+use crate::basic::{LocalDeclExt, MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::assert::{AssertAfterResult, assert_after_prime};
+use crate::meta_tactic::calls;
+use crate::meta_tactic::clear::try_clear;
+use crate::meta_tactic::intro::intro_np;
+use crate::meta_tactic::revert::{revert, revert_from};
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
 use lean_obj::{LString, LeanStatic};
@@ -19,8 +21,6 @@ use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_REPLACE_TARGET: LeanStatic<Name> = LeanStatic::new();
 static NAME_CHANGE: LeanStatic<Name> = LeanStatic::new();
@@ -32,7 +32,7 @@ static NAME_EQ_MPR: LeanStatic<Name> = LeanStatic::new();
 static MSG_UNEXPECTED_TARGET: LeanStatic<MessageData> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
-    crate::names::simple(s)
+    crate::meta_tactic::names::simple(s)
 }
 
 /// The module's closed terms, built once at initialization.
@@ -472,7 +472,6 @@ pub mod exports {
         k: Obj,
         clear_aux_decls_instead_of_revert: bool,
     ) -> MetaResult<Prod<Obj, MVarId>> {
-        crate::init_ports();
         let k = lean_obj::closure::Closure::from_obj(k);
         let fvars: Vec<FVarId> = fvar_ids.iter().cloned().collect();
         let (r, g) = super::with_reverted(
@@ -491,7 +490,6 @@ pub mod exports {
         fvar_id: FVarId,
         k: Obj,
     ) -> MetaResult<Prod<Obj, MVarId>> {
-        crate::init_ports();
         let k = lean_obj::closure::Closure::from_obj(k);
         let (r, g) =
             super::with_reverted_from(m, &mvar_id, &fvar_id, |m, g, xs| call_k(&k, m, g, xs))?;
@@ -505,9 +503,8 @@ pub mod exports {
         type_new: Expr,
         eq_proof: Expr,
     ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
-        crate::init_ports();
         let r = super::replace_local_decl(m, &mvar_id, &fvar_id, type_new, eq_proof)?;
-        Ok(crate::meta::tactic::assert::assert_after_result_to_lean(r))
+        Ok(crate::meta_tactic::assert::assert_after_result_to_lean(r))
     }
     #[allow(unused_imports)]
     use lean_types::prelude::*;
@@ -520,7 +517,6 @@ pub mod exports {
         ty: lean_types::Option<Expr>,
         user_name: lean_types::Option<Name>,
     ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
-        crate::init_ports();
         super::replace(
             m,
             &mvar_id,
@@ -529,7 +525,7 @@ pub mod exports {
             ty.get().cloned(),
             user_name.get().cloned(),
         )
-        .map(crate::meta::tactic::assert::assert_after_result_to_lean)
+        .map(crate::meta_tactic::assert::assert_after_result_to_lean)
     }
 
     fn call_expr_fn(
@@ -548,7 +544,6 @@ pub mod exports {
         f: lean_obj::Obj,
     ) -> MetaResult<MVarId> {
         use lean_obj::Value;
-        crate::init_ports();
         let f = lean_obj::closure::Closure::from_obj(f);
         super::modify_target(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
     }
@@ -559,7 +554,6 @@ pub mod exports {
         f: lean_obj::Obj,
     ) -> MetaResult<MVarId> {
         use lean_obj::Value;
-        crate::init_ports();
         let f = lean_obj::closure::Closure::from_obj(f);
         super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
     }
@@ -570,7 +564,6 @@ pub mod exports {
         target_new: Expr,
         eq_proof: Expr,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::replace_target_eq(m, &mvar_id, target_new, eq_proof)
     }
 
@@ -579,7 +572,6 @@ pub mod exports {
         mvar_id: MVarId,
         target_new: Expr,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::replace_target_def_eq(m, &mvar_id, target_new)
     }
 
@@ -589,7 +581,6 @@ pub mod exports {
         fvar_id: FVarId,
         type_new: Expr,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::replace_local_decl_def_eq(m, &mvar_id, &fvar_id, type_new)
     }
 
@@ -599,7 +590,6 @@ pub mod exports {
         target_new: Expr,
         check_def_eq: bool,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::change(m, &mvar_id, target_new, check_def_eq)
     }
 
@@ -610,12 +600,10 @@ pub mod exports {
         type_new: Expr,
         check_def_eq: bool,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::change_local_decl(m, &mvar_id, &fvar_id, type_new, check_def_eq)
     }
 
     pub fn clear_value(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::clear_value(m, &mvar_id, &fvar_id)
     }
 }

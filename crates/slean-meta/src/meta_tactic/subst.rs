@@ -2,14 +2,16 @@
 //! equation (`substCore`, `substVar`, `substEq`, `subst`, `introSubstEq`, `substVars`, the `?`
 //! and `try` forms) and `heqToEq`.
 
-use crate::calls;
-use crate::meta::tactic::fvar_subst;
-use crate::meta::tactic::util::{
+use crate::basic::MetaOps;
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::fvar_subst;
+use crate::meta_tactic::names;
+use crate::meta_tactic::{assert, clear, intro, revert};
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, get_type_prime, mk_fresh_expr_synthetic_opaque_mvar,
     throw_error, throw_tactic_ex,
 };
-use crate::meta::tactic::{assert, clear, intro, revert};
-use crate::names;
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -22,8 +24,6 @@ use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
 use slean_core::rt::trace::trace;
-use slean_meta::basic::MetaOps;
-use slean_meta::imports::MetaResult;
 
 static NAME_SUBST: LeanStatic<Name> = LeanStatic::new();
 static NAME_INTRO_SUBST_EQ: LeanStatic<Name> = LeanStatic::new();
@@ -519,7 +519,7 @@ fn intro_subst_eq_fast(
     calls::assign(
         m,
         &g,
-        crate::expr_util::mk_app_n(c, vec![alpha, a.clone(), motive, e.clone()]),
+        crate::meta_tactic::expr_util::mk_app_n(c, vec![alpha, a.clone(), motive, e.clone()]),
     );
     let s = fvar_subst::insert(fvar_subst::empty(), b_fvar, a);
     Ok((s, mvar_id_of(&e)))
@@ -633,7 +633,6 @@ pub mod exports {
         clear_h: bool,
         try_to_skip: bool,
     ) -> MetaResult<Prod<FVarSubst, MVarId>> {
-        crate::init_ports();
         super::subst_core(
             m,
             &mvar_id,
@@ -652,13 +651,11 @@ pub mod exports {
         fvar_id: FVarId,
         try_to_clear: bool,
     ) -> MetaResult<Prod<FVarId, MVarId>> {
-        crate::init_ports();
         let (f, g) = super::heq_to_eq(m, &mvar_id, &fvar_id, try_to_clear)?;
         Ok(Prod::new(f, g))
     }
 
     pub fn subst_var(m: &mut MetaM<'_>, mvar_id: MVarId, x: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::subst_var(m, &mvar_id, &x)
     }
 
@@ -668,12 +665,10 @@ pub mod exports {
         h_fvar_id: FVarId,
         fvar_subst: FVarSubst,
     ) -> MetaResult<Prod<FVarSubst, MVarId>> {
-        crate::init_ports();
         super::subst_eq(m, &mvar_id, &h_fvar_id, fvar_subst).map(pair)
     }
 
     pub fn subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::subst(m, &mvar_id, &h)
     }
 
@@ -682,7 +677,6 @@ pub mod exports {
         mvar_id: MVarId,
         subst_lhs: bool,
     ) -> MetaResult<Prod<FVarSubst, MVarId>> {
-        crate::init_ports();
         super::intro_subst_eq(m, &mvar_id, subst_lhs).map(pair)
     }
 
@@ -691,12 +685,10 @@ pub mod exports {
         mvar_id: MVarId,
         h: FVarId,
     ) -> MetaResult<LOption<MVarId>> {
-        crate::init_ports();
         Ok(lopt(super::subst_var_q(m, &mvar_id, &h)?))
     }
 
     pub fn subst_q(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<LOption<MVarId>> {
-        crate::init_ports();
         Ok(lopt(super::subst_q(m, &mvar_id, &h)?))
     }
 
@@ -709,28 +701,23 @@ pub mod exports {
         clear_h: bool,
         try_to_skip: bool,
     ) -> MetaResult<LOption<Prod<FVarSubst, MVarId>>> {
-        crate::init_ports();
         let r = super::subst_core_q(m, &mvar_id, &h, symm, fvar_subst, clear_h, try_to_skip)?;
         Ok(lopt(r.map(pair)))
     }
 
     pub fn try_subst_var(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::try_subst_var(m, &mvar_id, &h)
     }
 
     pub fn try_subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::try_subst(m, &mvar_id, &h)
     }
 
     pub fn subst_some_var_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
-        crate::init_ports();
         Ok(lopt(super::subst_some_var_q(m, &mvar_id)?))
     }
 
     pub fn subst_vars(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::subst_vars(m, &mvar_id)
     }
 }

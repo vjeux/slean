@@ -1,13 +1,15 @@
 //! `Lean.Meta.Tactic.Generalize` (`Lean/Meta/Tactic/Generalize.lean`): `generalize` (several
 //! terms at once, with optional equations) and `generalizeHyp` (within hypotheses too).
 
-use crate::calls;
-use crate::meta::tactic::fvar_subst;
-use crate::meta::tactic::util::{
+use crate::basic::{MetaOps, TransparencyMode};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::fvar_subst;
+use crate::meta_tactic::names;
+use crate::meta_tactic::{intro, revert};
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
-use crate::meta::tactic::{intro, revert};
-use crate::names;
 use lean_obj::LeanStatic;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
@@ -19,8 +21,6 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_meta::basic::{MetaOps, TransparencyMode};
-use slean_meta::imports::MetaResult;
 
 static NAME_GENERALIZE: LeanStatic<Name> = LeanStatic::new();
 static NAME_X: LeanStatic<Name> = LeanStatic::new();
@@ -41,7 +41,7 @@ fn mvar_id_of(e: &Expr) -> MVarId {
 /// `kabstract type e` (all occurrences) at transparency `t`.
 fn kabstract_at(m: &mut MetaM<'_>, t: TransparencyMode, ty: Expr, e: Expr) -> MetaResult<Expr> {
     m.with_transparency(t, |m| {
-        slean_meta::kabstract::exports::kabstract(m, ty, e, Occurrences::all())
+        crate::kabstract::exports::kabstract(m, ty, e, Occurrences::all())
     })
 }
 
@@ -78,7 +78,11 @@ fn generalize_core(
         let es: Vec<Expr> = args.iter().map(|a| a.expr().clone()).collect();
         if !args.iter().any(|a| a.h_name_q().get().is_some()) {
             let mvar_new = mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
-            calls::assign(m, mvar_id, crate::expr_util::mk_app_n(mvar_new.clone(), es));
+            calls::assign(
+                m,
+                mvar_id,
+                crate::meta_tactic::expr_util::mk_app_n(mvar_new.clone(), es),
+            );
             return intro::intro_np(m, &mvar_id_of(&mvar_new), args.len());
         }
         let n = args.len();
@@ -117,8 +121,10 @@ fn generalize_core(
             })?;
         let mvar_new = mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
         let num_rfls = rfls.len();
-        let app =
-            crate::expr_util::mk_app_n(crate::expr_util::mk_app_n(mvar_new.clone(), es), rfls);
+        let app = crate::meta_tactic::expr_util::mk_app_n(
+            crate::meta_tactic::expr_util::mk_app_n(mvar_new.clone(), es),
+            rfls,
+        );
         calls::assign(m, mvar_id, app);
         intro::intro_np(m, &mvar_id_of(&mvar_new), args.len() + num_rfls)
     })
@@ -199,7 +205,6 @@ pub mod exports {
         args: LArray<GeneralizeArg>,
         transparency: TransparencyMode,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         let args: Vec<GeneralizeArg> = args.iter().cloned().collect();
         let (vars, g) = super::generalize(m, &mvar_id, &args, transparency)?;
         Ok(Prod::new(LArray::from_vec(vars), g))
@@ -213,7 +218,6 @@ pub mod exports {
         fvar_subst: FVarSubst,
         transparency: TransparencyMode,
     ) -> MetaResult<Prod<FVarSubst, Prod<LArray<FVarId>, MVarId>>> {
-        crate::init_ports();
         let args: Vec<GeneralizeArg> = args.iter().cloned().collect();
         let hyps: Vec<FVarId> = hyps.iter().cloned().collect();
         let (s, vars, g) =

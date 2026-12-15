@@ -188,6 +188,12 @@ pub mod lean {
             }
         }
         pub mod tactic {
+            pub mod f_var_subst {
+                lean_obj::own_global! {
+                    /// `Lean.Meta.FVarSubst.empty`
+                    pub static EMPTY: lean_types::lean::meta::tactic::f_var_subst::FVarSubst = crate::exports::lean_meta_tactic_fvarsubst::l_Lean_Meta_FVarSubst_empty;
+                }
+            }
             pub mod util {
                 lean_obj::own_global! {
                     /// `Lean.Meta.tactic.skipAssignedInstances`

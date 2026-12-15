@@ -2,16 +2,16 @@
 //! `MVarId.deltaLocalDecl`.
 //! `delta?` and `deltaExpand` (a `Core.transform`) too.
 
-use crate::meta::tactic::replace::{change, change_local_decl};
-use crate::meta::tactic::util::{check_not_assigned, get_type};
-use crate::names;
+use crate::basic::{LocalDeclExt, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::names;
+use crate::meta_tactic::replace::{change, change_local_decl};
+use crate::tactic_util::{check_not_assigned, get_type};
 use lean_obj::{LeanStatic, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use slean_meta::basic::{LocalDeclExt, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_DELTA: LeanStatic<Name> = LeanStatic::new();
 
@@ -70,7 +70,7 @@ pub fn delta_expand(
     p: &dyn Fn(&Name) -> bool,
     allow_opaque: bool,
 ) -> slean_core::rt::CoreResult<Expr> {
-    use slean_meta::transform::Step;
+    use crate::transform::Step;
     let mut pre =
         |m: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> slean_core::rt::CoreResult<Step> {
             Ok(match delta_q(m, e, p, allow_opaque)? {
@@ -78,8 +78,8 @@ pub fn delta_expand(
                 None => Step::Continue(None),
             })
         };
-    let mut post = slean_meta::transform::core_done;
-    slean_meta::transform::core_transform(m, e, &mut pre, &mut post)
+    let mut post = crate::transform::core_done;
+    crate::transform::core_transform(m, e, &mut pre, &mut post)
 }
 
 /// A Lean closure `Name → Bool` as a Rust predicate.
@@ -122,7 +122,6 @@ pub mod exports {
     use super::*;
 
     pub fn delta_target(m: &mut MetaM<'_>, mvar_id: MVarId, p: Obj) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::delta_target(m, &mvar_id, &p)
     }
 
@@ -132,7 +131,6 @@ pub mod exports {
         fvar_id: FVarId,
         p: Obj,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::delta_local_decl(m, &mvar_id, &fvar_id, &p)
     }
 
@@ -142,7 +140,6 @@ pub mod exports {
         p: Obj,
         allow_opaque: bool,
     ) -> slean_core::rt::CoreResult<lean_types::Option<Expr>> {
-        crate::init_ports();
         super::delta_q(m, &e, &name_pred(&p), allow_opaque).map(lean_types::Option::from_option)
     }
 
@@ -152,7 +149,6 @@ pub mod exports {
         p: Obj,
         allow_opaque: bool,
     ) -> slean_core::rt::CoreResult<Expr> {
-        crate::init_ports();
         super::delta_expand(m, &e, &name_pred(&p), allow_opaque)
     }
 }
