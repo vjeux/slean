@@ -1,10 +1,18 @@
 //! The hash-consing indexes of a worker's values and environments.
 
+/// The bits of a slot's tag that hold the session the slot was written in (its epoch); the
+/// others hold its hash's high bits.
+const EPOCH_MASK: u32 = 0xff;
+
 /// The ids of a worker's values (or environments) by their 32-bit hash: an open-addressing
 /// table with linear probing, sized to be half full and grown at three quarters (a session
-/// overshoots its value count by up to a declaration's values). A slot holds an id plus one (0: empty)
-/// and the id's hash, so a probe compares hashes before it reads a node, and growing rehashes
-/// no node. Entries are never removed: a session empties the table whole ([`IdTable::reset`]).
+/// overshoots its value count by up to a declaration's values). A slot holds an id and a tag:
+/// the id's hash with its low byte replaced by the epoch (the session) it was written in. A
+/// slot of an earlier epoch is empty, so a session empties the table by moving to the next
+/// epoch, without writing the table (an `.olean` closure's check of Init starts ~200 sessions,
+/// most of them small, Dec 15), and only every 255th reset clears it. A probe compares tags
+/// before it reads a node, and growing rehashes no node. Entries are never removed: a session
+/// empties the table whole ([`IdTable::reset`]).
 ///
 /// A probe costs a load, two compares and a branch, against hashbrown's group load, tag match
 /// and match loop, on 700 M lookups of a Mathlib check.
@@ -12,6 +20,8 @@ pub(crate) struct IdTable {
     slots: Vec<[u32; 2]>,
     mask: usize,
     len: usize,
+    /// The current epoch, 1 to 255 (a zeroed slot is empty in every epoch).
+    epoch: u32,
 }
 
 /// Slots for `n` entries: twice as many, a power of two.
@@ -27,14 +37,22 @@ impl IdTable {
             slots: vec![[0, 0]; size],
             mask: size - 1,
             len: 0,
+            epoch: 1,
         }
     }
 
-    /// The slot a probe for `h32` starts at: the high bits of a multiplicative hash, the best
-    /// mixed of its product.
+    /// The slot a probe for `h32` starts at: the high bits of a multiplicative hash of its
+    /// tagged bits, the best mixed of its product.
     #[inline(always)]
     fn home(&self, h32: u32) -> usize {
-        ((u64::from(h32).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize) & self.mask
+        ((u64::from(h32 & !EPOCH_MASK).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as usize)
+            & self.mask
+    }
+
+    /// The tag of an entry under `h32` written now.
+    #[inline(always)]
+    fn tag(&self, h32: u32) -> u32 {
+        (h32 & !EPOCH_MASK) | self.epoch
     }
 
     /// The id under `h32` for which `eq` holds, or else the empty slot where its probe ended,
@@ -45,14 +63,15 @@ impl IdTable {
         h32: u32,
         mut eq: impl FnMut(u32) -> bool,
     ) -> Result<u32, usize> {
+        let tag = self.tag(h32);
         let mut i = self.home(h32);
         loop {
-            let [id1, h] = self.slots[i];
-            if id1 == 0 {
+            let [id, t] = self.slots[i];
+            if t & EPOCH_MASK != self.epoch {
                 return Err(i);
             }
-            if h == h32 && eq(id1 - 1) {
-                return Ok(id1 - 1);
+            if t == tag && eq(id) {
+                return Ok(id);
             }
             i = (i + 1) & self.mask;
         }
@@ -67,8 +86,8 @@ impl IdTable {
             self.insert(h32, id);
             return;
         }
-        debug_assert_eq!(self.slots[slot][0], 0);
-        self.slots[slot] = [id + 1, h32];
+        debug_assert_ne!(self.slots[slot][1] & EPOCH_MASK, self.epoch);
+        self.slots[slot] = [id, self.tag(h32)];
         self.len += 1;
     }
 
@@ -79,10 +98,10 @@ impl IdTable {
             self.grow();
         }
         let mut i = self.home(h32);
-        while self.slots[i][0] != 0 {
+        while self.slots[i][1] & EPOCH_MASK == self.epoch {
             i = (i + 1) & self.mask;
         }
-        self.slots[i] = [id + 1, h32];
+        self.slots[i] = [id, self.tag(h32)];
         self.len += 1;
     }
 
@@ -94,9 +113,9 @@ impl IdTable {
         self.slots = vec![[0, 0]; size];
         self.mask = size - 1;
         for s in old {
-            if s[0] != 0 {
+            if s[1] & EPOCH_MASK == self.epoch {
                 let mut i = self.home(s[1]);
-                while self.slots[i][0] != 0 {
+                while self.slots[i][1] & EPOCH_MASK == self.epoch {
                     i = (i + 1) & self.mask;
                 }
                 self.slots[i] = s;
@@ -111,8 +130,14 @@ impl IdTable {
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
             self.mask = size - 1;
-        } else {
-            self.slots.fill([0, 0]);
+            self.epoch = 1;
+        } else if self.len > 0 {
+            if self.epoch == EPOCH_MASK {
+                self.slots.fill([0, 0]);
+                self.epoch = 1;
+            } else {
+                self.epoch += 1;
+            }
         }
         self.len = 0;
     }
@@ -151,5 +176,31 @@ mod tests {
         assert!(t.find_or_vacant(5, |_| true).is_err());
         t.insert(5, 7);
         assert_eq!(t.find_or_vacant(5, |x| x == 7), Ok(7));
+    }
+}
+
+#[cfg(test)]
+mod epoch_tests {
+    use super::IdTable;
+
+    /// spec 014 FR1: a reset forgets every id, also across the 255 resets after which the
+    /// epochs start over (a slot of an earlier session is never read as an entry).
+    #[test]
+    fn the_id_table_forgets_its_ids_at_every_reset() {
+        let mut t = IdTable::with_capacity(64);
+        for round in 0..700u32 {
+            for id in 0..40u32 {
+                assert!(t.find_or_vacant(id % 7, |_| true).is_err(), "round {round}");
+            }
+            for id in 0..(round % 40) {
+                let slot = t.find_or_vacant(id % 7, |x| x == id).expect_err("not held");
+                t.insert_at(slot, id % 7, id);
+            }
+            for id in 0..(round % 40) {
+                assert_eq!(t.find_or_vacant(id % 7, |x| x == id), Ok(id));
+            }
+            t.reset(64);
+            assert_eq!(t.len(), 0);
+        }
     }
 }
