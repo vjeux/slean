@@ -1622,3 +1622,114 @@ fn list_lookups_and_buckets_match_lean() {
     };
     assert_eq!(pairs(r), pairs(m.into_obj()));
 }
+
+/// spec 002 FR29: Init.Prelude's compiled instance lambdas (MacroM's default methods, its
+/// MonadQuotation and MonadRef fields, UnexpandM's, `min` on Nat) return what Lean's do.
+#[test]
+fn prelude_instance_lambdas_match_lean() {
+    use lean_types::init::prelude::{
+        ContextApi, Result as Res, ResultApi, ResultView, State, StateApi,
+    };
+    let st = || State::mk(Nat::small(0), List::nil(), List::nil()).into_obj();
+    let ctx = macro_ctx(2, 64).into_obj();
+    let ok_val = |r: lean_obj::Obj| -> lean_obj::Obj {
+        match Res::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::from_obj(r).view() {
+            ResultView::Ok { a0, .. } => a0.clone(),
+            _ => panic!("an error"),
+        }
+    };
+    let stx = Syntax::missing().into_obj();
+    assert!(
+        lean_types::Option::<lean_obj::Obj>::from_obj(ok_val(p::macro_default_expand_macro_q_lam(
+            &stx,
+            &ctx,
+            st()
+        )))
+        .get()
+        .is_none()
+    );
+    assert_eq!(
+        show(&Name::from_obj(ok_val(
+            p::macro_default_get_curr_namespace_lam(&ctx, st())
+        ))),
+        "[anonymous]"
+    );
+    assert_eq!(
+        ok_val(p::macro_default_has_decl_lam(&stx, &ctx, st())).unbox(),
+        Some(0)
+    );
+    assert_eq!(
+        List::<lean_obj::Obj>::from_obj(ok_val(p::macro_default_resolve_lam(&stx, &ctx, st())))
+            .iter()
+            .count(),
+        0
+    );
+    assert_eq!(
+        List::<lean_obj::Obj>::from_obj(ok_val(p::macro_default_resolve_global_name_lam(
+            &stx,
+            &ctx,
+            st()
+        )))
+        .iter()
+        .count(),
+        0
+    );
+    assert_eq!(
+        nat_of(&ok_val(p::macro_get_curr_macro_scope_lam(&ctx, st()))),
+        0
+    );
+    assert_eq!(
+        show(&Name::from_obj(ok_val(p::macro_get_context_lam(
+            &ctx,
+            st()
+        )))),
+        "M"
+    );
+    assert!(p::syntax_is_missing(&Syntax::from_obj(ok_val(
+        p::macro_get_ref_lam(&ctx, &Nat::small(0).into_obj(), st())
+    ))));
+    // withRef: `x` sees the new reference.
+    let x = Closure::from_fn(2, |mut a| {
+        let s = a.remove(1);
+        let c = lean_types::init::prelude::Context::from_obj(a.remove(0));
+        Res::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::ok(c.r#ref().clone().into_obj(), s)
+            .into_obj()
+    });
+    let atom = p::mk_atom(s("r"));
+    let r = ok_val(p::macro_with_ref_lam(
+        atom.clone().into_obj(),
+        x.into_obj(),
+        &ctx,
+        st(),
+    ));
+    assert!(
+        matches!(Syntax::from_obj(r).view(), SyntaxView::Atom { val, .. } if val.as_str() == "r")
+    );
+    // UnexpandM: `withRef` replaces the reference, `withFreshMacroScope` keeps it.
+    let echo = || Closure::from_fn(2, |a| a[0].clone()).into_obj();
+    assert_eq!(
+        nat_of(&p::unexpand_with_ref_lam(
+            Nat::small(7).into_obj(),
+            echo(),
+            &Nat::small(1).into_obj(),
+            Nat::small(0).into_obj()
+        )),
+        7
+    );
+    assert_eq!(
+        nat_of(&p::unexpand_with_fresh_macro_scope_lam(
+            echo(),
+            &Nat::small(3).into_obj(),
+            Nat::small(0).into_obj()
+        )),
+        3
+    );
+    let (a, b) = (Nat::small(4).into_obj(), Nat::small(9).into_obj());
+    assert_eq!(
+        (
+            nat_of(&p::inst_min_nat_lam(&a, &b)),
+            nat_of(&p::inst_min_nat_lam(&b, &a))
+        ),
+        (4, 4)
+    );
+}
