@@ -1629,6 +1629,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "num-bigint",
+ "rayon",
  "rustc-hash",
  "serde_json",
  "slean-config",
