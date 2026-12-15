@@ -33,6 +33,11 @@ struct State {
     /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
     #[serde(default)]
     last_versions_unix: u64,
+    /// spec 004 FR6: the modules the last Mathlib pass failed, and the last commit it passed at.
+    #[serde(default)]
+    mathlib_failing: Vec<String>,
+    #[serde(default)]
+    last_mathlib_green: Option<String>,
 }
 
 fn state_path() -> std::path::PathBuf {
@@ -464,15 +469,49 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
+        let mm_report = state_path().with_file_name("post-merge-mathlib.json");
+        let mm_report_s = mm_report.to_string_lossy().to_string();
+        let _ = std::fs::remove_file(&mm_report);
         let mm = xtask(
             &root,
-            &["oracle", "mathlib-modules", "-j", "128", "--strict"],
+            &[
+                "oracle",
+                "mathlib-modules",
+                "-j",
+                "128",
+                "--strict",
+                "--json",
+                &mm_report_s,
+            ],
         )?;
+        let mm_failing = failing_items(&mm_report);
         println!(
-            "post-merge: {head}: mathlib-modules {} in {} s",
+            "post-merge: {head}: mathlib-modules {} in {} s ({} failing)",
             if mm { "PASS" } else { "FAIL" },
-            t.elapsed().as_secs()
+            t.elapsed().as_secs(),
+            mm_failing.len()
         );
+        // spec 004 FR6: Mathlib modules failing since its last pass are bisected too, on a few of
+        // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
+        let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
+        if !mm_fresh.is_empty()
+            && !args.iter().any(|a| a == "--no-bisect")
+            && let Some(green) = state.last_mathlib_green.clone()
+        {
+            let sample: Vec<String> = mm_fresh
+                .iter()
+                .take(MATHLIB_BISECT_SAMPLE)
+                .cloned()
+                .collect();
+            match mathlib_bisect(&root, &green, &head, &sample) {
+                Ok(line) => println!("{line}"),
+                Err(e) => println!("post-merge: Mathlib bisection: {e}"),
+            }
+        }
+        if mm {
+            state.last_mathlib_green = Some(head.clone());
+        }
+        state.mathlib_failing = mm_failing;
         state.last_mathlib_unix = now;
         proof_cache = Some(proof_cache_check(&root));
         if let Some(Ok(line)) | Some(Err(line)) = &proof_cache {
@@ -519,10 +558,77 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
 }
 
+/// spec 004 FR6: how many of the new Mathlib failures a bisection step reruns.
+pub const MATHLIB_BISECT_SAMPLE: usize = 6;
+
+/// The oracle run judging a Mathlib bisection step: the sampled modules, strict.
+pub fn mathlib_step_command(modules: &[String]) -> Vec<String> {
+    let mut c: Vec<String> = ["oracle", "mathlib-modules", "--strict", "--no-latest"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    for m in modules {
+        c.push("--filter".into());
+        c.push(m.clone());
+    }
+    c
+}
+
+/// Bisects `modules` (new Mathlib failures) over the commits after `green` up to `head`, each
+/// candidate rebuilt; the tree goes back to `head` after. The culprit line.
+fn mathlib_bisect(
+    root: &Path,
+    green: &str,
+    head: &str,
+    modules: &[String],
+) -> Result<String, String> {
+    let list = git(
+        root,
+        &[
+            "rev-list",
+            "--reverse",
+            "--first-parent",
+            &format!("{green}..{head}"),
+        ],
+    )?;
+    let commits: Vec<String> = list.lines().map(String::from).collect();
+    if commits.is_empty() {
+        return Err(format!("no commits between {green} and {head}"));
+    }
+    let c = mathlib_step_command(modules);
+    let args: Vec<&str> = c.iter().map(String::as_str).collect();
+    let found = if commits.len() > 1 {
+        let found = first_bad(commits.len(), |i| {
+            let commit = &commits[i];
+            if !build(root, commit)? {
+                println!(
+                    "post-merge: Mathlib bisect {commit}: does not build on its own (skipped)"
+                );
+                return Ok(None);
+            }
+            let pass = xtask(root, &args)?;
+            println!(
+                "post-merge: Mathlib bisect {commit}: {}",
+                if pass { "good" } else { "bad" }
+            );
+            Ok(Some(!pass))
+        });
+        let _ = build(root, head);
+        found?
+    } else {
+        (0, 0)
+    };
+    Ok(format!(
+        "post-merge: MATHLIB CULPRIT {} (bisected on {})",
+        culprit_line(root, &commits, found),
+        modules.join(", ")
+    ))
+}
+
 /// spec 004 FR6, spec 036 FR5 (layer 1): the other supported Lean versions, each with the Cargo
 /// feature that selects it (4.37 is the final release since multi-version's c975c384). Every
 /// `--versions-hours` (default 2) a cycle generates their glue
-/// (`abi-gen --safe --calls`, then `--exports`, into target/lean-abi/<minor>) and checks that
+/// (gen-check's abi-gen generators, into target/lean-abi/<minor>) and checks that
 /// slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
 /// the other versions unnoticed for hours).
 pub const OTHER_VERSIONS: &[(&str, &str)] = &[("4.35.0", "lean_4_35"), ("4.37.0", "lean_4_37")];
@@ -1595,6 +1701,37 @@ mod tests {
         assert!(has(&["abi-gen", "--calls"]), "{steps:?}");
         assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");
         assert!(!steps.iter().any(|s| s.iter().any(|a| a == "gen-apply")));
+    }
+
+    /// spec 004 FR6: new Mathlib failures are bisected on a sample of them, each step a strict
+    /// run of those modules alone; a state written before the Mathlib record reads as none
+    /// (positive control: modules failing at the last pass are not new).
+    #[test]
+    fn new_mathlib_failures_are_bisected_on_a_sample() {
+        let modules: Vec<String> = (0..9).map(|i| format!("Mathlib.M{i}")).collect();
+        let sample: Vec<String> = modules
+            .iter()
+            .take(MATHLIB_BISECT_SAMPLE)
+            .cloned()
+            .collect();
+        let c = mathlib_step_command(&sample);
+        assert_eq!(
+            &c[..4],
+            ["oracle", "mathlib-modules", "--strict", "--no-latest"]
+        );
+        assert_eq!(
+            c.iter().filter(|a| *a == "--filter").count(),
+            MATHLIB_BISECT_SAMPLE
+        );
+        let old: State = serde_json::from_str(
+            r#"{"last_run":null,"last_green":null,"failing":[],"last_mathlib_unix":0}"#,
+        )
+        .unwrap();
+        assert!(old.mathlib_failing.is_empty() && old.last_mathlib_green.is_none());
+        assert_eq!(
+            new_failures(&modules[..3], &modules[..2]),
+            ["Mathlib.M2".to_string()]
+        );
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
