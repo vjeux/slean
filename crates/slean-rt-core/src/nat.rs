@@ -847,13 +847,18 @@ pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     vec![u]
 }
 
-/// Lehmer's single-precision steps on the top word of `x` (two limbs or more) and the same bits
-/// of `y` (`y <= x`), with Collins' stopping condition (Jebelean, "Improving the multiprecision
-/// Euclidean algorithm", 1993, 4.2: the cosequences stay within the word), one division a step:
-/// the cosequences `(u0, u1, v0, v1)` of the quotients known to be the full numbers' too, and
-/// whether their count is even (the signs: even, `x' = u0·x - v0·y` and `y' = v1·y - u1·x`;
-/// odd, the opposite). `v0 == 0` when no quotient is known. As Go's `math/big` `lehmerSimulate`.
+/// Lehmer's steps on the top bits of `x` (two limbs or more) and the same bits of `y` (`y <= x`),
+/// with Collins' stopping condition (Jebelean, "Improving the multiprecision Euclidean
+/// algorithm", 1993, 4.2), one division a step: the cosequences `(u0, u1, v0, v1)` of the quotients
+/// known to be the full numbers' too, and whether their count is even (the signs: even,
+/// `x' = u0·x - v0·y` and `y' = v1·y - u1·x`; odd, the opposite). `v0 == 0` when no quotient is
+/// known. Two words of precision from three limbs on (double-digit Lehmer: about 64 bits of
+/// reduction a step of the full numbers, the cosequences still one word each), else one (as Go's
+/// `math/big` `lehmerSimulate`).
 fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
+    if x.len() >= 3 {
+        return lehmer_simulate2(x, y);
+    }
     let (n, m) = (x.len(), y.len());
     let h = x[n - 1].leading_zeros();
     let top = |hi: u64, lo: u64| {
@@ -880,6 +885,66 @@ fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
         even = !even;
     }
     (u0, u1, v0, v1, even)
+}
+
+/// [`lehmer_simulate`] with two words of precision: the top 128 bits of `x` (three limbs or more)
+/// and the same bits of `y`. A step whose cosequences would leave a word is not taken.
+fn lehmer_simulate2(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
+    let n = x.len();
+    let h = x[n - 1].leading_zeros();
+    let limb = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
+    let window = |v: &[u64]| -> u128 {
+        let (hi, mid, lo) = (limb(v, n - 1), limb(v, n - 2), limb(v, n - 3));
+        let (w1, w0) = if h == 0 {
+            (hi, mid)
+        } else {
+            ((hi << h) | (mid >> (64 - h)), (mid << h) | (lo >> (64 - h)))
+        };
+        ((w1 as u128) << 64) | w0 as u128
+    };
+    let (mut a1, mut a2) = (window(x), window(y));
+    let mut even = false;
+    let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
+    let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
+    while a2 >= v2 as u128 && a1 - a2 >= v1 as u128 + v2 as u128 {
+        let (q, r) = small_divrem128(a1, a2);
+        // `c1 + q·c2` while it fits a word (a quotient of more than a word never does)
+        let Ok(q) = u64::try_from(q) else {
+            break;
+        };
+        let next = |c1: u64, c2: u64| {
+            let s = c2 as u128 * q as u128 + c1 as u128;
+            (s >> 64 == 0).then_some(s as u64)
+        };
+        let (Some(nu), Some(nv)) = (next(u1, u2), next(v1, v2)) else {
+            break;
+        };
+        (a1, a2) = (a2, r);
+        (u0, u1, u2) = (u1, u2, nu);
+        (v0, v1, v2) = (v1, v2, nv);
+        even = !even;
+    }
+    (u0, u1, v0, v1, even)
+}
+
+/// [`small_divrem`] on two words: subtractions for the quotients 1 to 8 (about 83% of steps; a
+/// two-word division is a library call), a word division when both fit one.
+#[inline(always)]
+fn small_divrem128(a: u128, b: u128) -> (u128, u128) {
+    let mut r = a - b;
+    for q in 1..8 {
+        if r < b {
+            return (q, r);
+        }
+        r -= b;
+    }
+    if r < b {
+        return (8, r);
+    }
+    match (u64::try_from(a), u64::try_from(b)) {
+        (Ok(a), Ok(b)) => ((a / b) as u128, (a % b) as u128),
+        _ => (a / b, a % b),
+    }
 }
 
 /// `(a / b, a % b)` for `a >= b > 0`: a subtraction for the quotients 1 to 3 (Gauss–Kuzmin: about
