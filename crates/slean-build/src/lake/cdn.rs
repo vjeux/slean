@@ -101,11 +101,27 @@ fn core_store(toolchain: &Toolchain) -> std::path::PathBuf {
 /// Whether the channel was checked already for the revisions the workspace's manifest pins and
 /// for this toolchain (`toolchain`, [`toolchain_key`]; spec 037 FR4): its index was read for them
 /// (an object installed, none for these revisions, a channel serving another Lean, or an object
-/// that is a delta over another Lean core), or it could not be reached within the last hour.
-/// Every build of a workspace whose dependency stays unbuilt (one no module imports: Mathlib's
-/// `Cli`) otherwise fetched the index again.
+/// that is a delta over another Lean core) and no dependency package is unbuilt that was built
+/// then, or it could not be reached within the last hour. Every build of a workspace whose
+/// dependency stays unbuilt (one no module imports: Mathlib's `Cli`) otherwise fetched the index
+/// again; and a package built then and unbuilt now (`lake clean` removes every package's build
+/// directory) is checked again, else Mathlib would be built from its sources.
 fn checked_already(ws: &Path, toolchain: &str) -> bool {
     checked_already_at(ws, toolchain, now_secs())
+}
+
+/// The dependency packages of the workspace at `ws` without a build directory, by name, sorted
+/// and comma-separated (`None` without a manifest).
+fn unbuilt_names(ws: &Path) -> Option<String> {
+    let packages = slean_cdn::install::packages(ws).ok()?;
+    let mut names: Vec<&str> = packages
+        .iter()
+        .skip(1)
+        .filter(|(_, build)| !build.exists())
+        .map(|(n, _)| n.as_str())
+        .collect();
+    names.sort_unstable();
+    Some(names.join(","))
 }
 
 /// [`checked_already`] at `now` (unix seconds).
@@ -113,7 +129,23 @@ fn checked_already_at(ws: &Path, toolchain: &str, now: u64) -> bool {
     let Some(pins) = pins_key(ws) else {
         return false;
     };
-    if installed_for(ws).as_deref() == Some(format!("{toolchain}\n{pins}").as_str()) {
+    // `{toolchain}\n{pins}unbuilt {names}\n`: the packages left unbuilt by the check; a marker
+    // without them (written before they were recorded) is checked again.
+    let checked = installed_for(ws).is_some_and(|text| {
+        text.strip_prefix(format!("{toolchain}\n{pins}").as_str())
+            .and_then(|rest| rest.strip_prefix("unbuilt "))
+            .and_then(|rest| rest.strip_suffix('\n'))
+            .is_some_and(|then| {
+                let then: std::collections::BTreeSet<&str> =
+                    then.split(',').filter(|n| !n.is_empty()).collect();
+                unbuilt_names(ws).is_some_and(|now| {
+                    now.split(',')
+                        .filter(|n| !n.is_empty())
+                        .all(|n| then.contains(n))
+                })
+            })
+    });
+    if checked {
         return true;
     }
     std::fs::read_to_string(offline_marker(ws)).is_ok_and(|text| {
@@ -133,7 +165,11 @@ fn record_check(ws: &Path, toolchain: &str, reached: bool) {
         return;
     };
     let _ = if reached {
-        std::fs::write(marker(ws), format!("{toolchain}\n{pins}"))
+        let unbuilt = unbuilt_names(ws).unwrap_or_default();
+        std::fs::write(
+            marker(ws),
+            format!("{toolchain}\n{pins}unbuilt {unbuilt}\n"),
+        )
     } else {
         std::fs::write(offline_marker(ws), format!("{}\n{pins}", now_secs()))
     };
@@ -448,15 +484,28 @@ mod tests {
         std::fs::create_dir_all(ws.join(".lake")).unwrap();
         let manifest = |rev: &str| {
             format!(
-                "{{\"version\": \"1.1.0\", \"packagesDir\": \".lake/packages\", \"packages\": [{{\"type\": \"git\", \"name\": \"Cli\", \"rev\": \"{rev}\"}}]}}"
+                "{{\"version\": \"1.1.0\", \"packagesDir\": \".lake/packages\", \"packages\": [{{\"type\": \"git\", \"name\": \"Cli\", \"rev\": \"{rev}\"}}, {{\"type\": \"git\", \"name\": \"mathlib\", \"rev\": \"{rev}\"}}]}}"
             )
         };
+        // Mathlib installed (its build directory), `Cli` never built.
+        let mathlib_build = ws.join(".lake/packages/mathlib/.lake/build");
+        std::fs::create_dir_all(&mathlib_build).unwrap();
         std::fs::write(ws.join("lake-manifest.json"), manifest("aaa")).unwrap();
         let now = now_secs();
         let tc = "githash core";
         assert!(!checked_already_at(&ws, tc, now));
         record_check(&ws, tc, true);
         assert!(checked_already_at(&ws, tc, now));
+        // `lake clean`: Mathlib built when the channel was checked, unbuilt now: checked again.
+        std::fs::remove_dir_all(&mathlib_build).unwrap();
+        assert!(!checked_already_at(&ws, tc, now));
+        std::fs::create_dir_all(&mathlib_build).unwrap();
+        assert!(checked_already_at(&ws, tc, now));
+        // A marker written before the unbuilt packages were recorded: checked again.
+        let pins = pins_key(&ws).unwrap();
+        std::fs::write(marker(&ws), format!("{tc}\n{pins}")).unwrap();
+        assert!(!checked_already_at(&ws, tc, now));
+        record_check(&ws, tc, true);
         // Another toolchain (a Lean core the channel's deltas are over, say): checked again.
         assert!(!checked_already_at(&ws, "githash other-core", now));
         // `lake update`: other revisions, checked again.
