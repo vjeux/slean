@@ -158,6 +158,9 @@ UInt8.pow = arith::init::data::u_int::basic::u_int8_pow
 # pending (init! would interpret): Nat.Internal.Linear.instInhabitedExpr.default = derived::nat_internal_linear_inst_inhabited_expr_default
 # pending (derived instances, off until their landing gate): Nat.Internal.Linear.instBEqPolyCnstr.beq = derived::nat_internal_linear_inst_beq_poly_cnstr_beq
 # pending (init! would interpret): Nat.Internal.Linear.instBEqPolyCnstr = derived::nat_internal_linear_inst_beq_poly_cnstr
+# pending (derived instances, off until their landing gate): instDecidableEqRat.decEq = derived::inst_decidable_eq_rat_dec_eq
+# pending (derived instances, off until their landing gate): instHashableRat.hash = derived::inst_hashable_rat_hash
+# pending (init! would interpret): instHashableRat = derived::inst_hashable_rat
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

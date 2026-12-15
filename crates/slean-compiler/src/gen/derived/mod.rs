@@ -770,22 +770,16 @@ static K_L_STD_DTREEMAP_INTERNAL_IMPL_FORINSTEP___AT___00STD_DTREEMAP_INTERNAL_I
 });
 lean_obj::import! {
     fn call_l_array_iseqvaux_at_00_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf_eqalt_spec_4_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00__private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqAlt_spec__4___redArg";
-    fn call_l_array_iseqvaux_at_00lean_compiler_lcnf_instbeqletvalue_beq_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00Lean_Compiler_LCNF_instBEqLetValue_beq_spec__0___redArg";
     fn call_l_array_iseqvaux_at_00lean_compiler_lcnf_instbeqpostponedcompiledecls_beq_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq_spec__0___redArg";
     fn call_l_lean_compiler_instbeqinlineattributekind_beq(a0: u8, a1: u8) -> u8 = "l_Lean_Compiler_instBEqInlineAttributeKind_beq";
     fn call_l_lean_compiler_insthashableinlineattributekind_hash(a0: u8) -> u64 = "l_Lean_Compiler_instHashableInlineAttributeKind_hash";
     fn call_l_lean_compiler_lcnf_code_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_Code_ctorElim___redArg";
     fn call_l_lean_compiler_lcnf_hashcode(a0: u8, a1: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_hashCode";
-    fn call_l_lean_compiler_lcnf_instbeqctorinfo_beq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqCtorInfo_beq";
     fn call_l_lean_compiler_lcnf_instbeqdecl_beq(a0: u8, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
     fn call_l_lean_compiler_lcnf_instbeqdeclvalue_beq(a0: u8, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqDeclValue_beq";
-    fn call_l_lean_compiler_lcnf_instbeqletvalue_beq(a0: u8, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqLetValue_beq";
-    fn call_l_lean_compiler_lcnf_instbeqlitvalue_beq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqLitValue_beq";
     fn call_l_lean_compiler_lcnf_instbeqsignature_beq_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqSignature_beq___redArg";
-    fn call_l_lean_compiler_lcnf_insthashablectorinfo_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableCtorInfo_hash";
     fn call_l_lean_compiler_lcnf_insthashabledecl_hash(a0: u8, a1: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableDecl_hash";
     fn call_l_lean_compiler_lcnf_insthashabledeclvalue_hash(a0: u8, a1: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableDeclValue_hash";
-    fn call_l_lean_compiler_lcnf_insthashablelitvalue_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableLitValue_hash";
     fn call_l_lean_compiler_lcnf_insthashablepurity_hash(a0: u8) -> u64 = "l_Lean_Compiler_LCNF_instHashablePurity_hash";
     fn call_l_lean_compiler_lcnf_insthashablesignature_hash_redarg(a0: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableSignature_hash___redArg";
     fn call_l_lean_compiler_lcnf_letvalue_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_LetValue_ctorElim___redArg";
@@ -796,14 +790,10 @@ lean_obj::import! {
     fn call_l_lean_instbeqfvarid_beq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_instBEqFVarId_beq";
     fn call_l_lean_insthashableexternattrdata_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_instHashableExternAttrData_hash";
     fn call_l_lean_insthashablefvarid_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_instHashableFVarId_hash";
-    fn call_l_lean_level_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_Level_hash";
     fn call_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
-    fn call_l_list_beq_at_00lean_compiler_lcnf_instbeqletvalue_beq_spec_1(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_List_beq___at___00Lean_Compiler_LCNF_instBEqLetValue_beq_spec__1";
     fn call_l_list_beq_at_00lean_compiler_lcnf_instbeqsignature_beq_spec_0(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_List_beq___at___00Lean_Compiler_LCNF_instBEqSignature_beq_spec__0";
-    fn call_l_list_foldl_at_00lean_compiler_lcnf_insthashableletvalue_hash_spec_0(a0: u64, a1: &lean_obj::Obj) -> u64 = "l_List_foldl___at___00Lean_Compiler_LCNF_instHashableLetValue_hash_spec__0";
     fn call_l_list_foldl_at_00lean_compiler_lcnf_insthashablesignature_hash_spec_0(a0: u64, a1: &lean_obj::Obj) -> u64 = "l_List_foldl___at___00Lean_Compiler_LCNF_instHashableSignature_hash_spec__0";
     fn call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_compiler_lcnf_hashparams_spec_0(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: u64) -> u64 = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Compiler_LCNF_hashParams_spec__0";
-    fn call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_compiler_lcnf_insthashableletvalue_hash_spec_1_redarg(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: u64) -> u64 = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Compiler_LCNF_instHashableLetValue_hash_spec__1___redArg";
     fn call_l_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf_eqimp(a0: u8, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> u8 = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqImp";
     fn call_l_std_dtreemap_internal_impl_const_get_x3f_at_00std_dtreemap_internal_impl_const_beq_at_00std_dtreemap_const_beq_at_00std_treemap_beq_at_00lean_compiler_lcnf_instbeqpostponedcompiledecls_beq_spec_1_spec_1_spec_2_spec_3_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Std_DTreeMap_Internal_Impl_Const_beq___at___00Std_DTreeMap_Const_beq___at___00Std_TreeMap_beq___at___00Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq_spec__1_spec__1_spec__2_spec__3___redArg";
     fn call_l_std_dtreemap_internal_impl_forinstep_at_00std_dtreemap_internal_impl_const_beq_at_00std_dtreemap_const_beq_at_00std_treemap_beq_at_00lean_compiler_lcnf_instbeqpostponedcompiledecls_beq_spec_1_spec_1_spec_2_spec_5_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_forInStep___at___00Std_DTreeMap_Internal_Impl_Const_beq___at___00Std_DTreeMap_Const_beq___at___00Std_TreeMap_beq___at___00Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq_spec__1_spec__1_spec__2_spec__5___redArg";

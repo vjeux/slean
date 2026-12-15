@@ -13,5 +13,10 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.IndexMultiMap", rust = crate::lean_std::http::internal::index_multi_map::IndexMultiMap<T0, T1>, structure)]
+    #[lean(reprfield = "entries", get = entries)]
+    #[lean(reprfield = "indexes", get = indexes)]
+    #[lean(reprfield = "validity")]
     pub struct IndexMultiMap<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
 }

@@ -11,3 +11,5 @@ mod init_data_int_linear;
 pub use init_data_int_linear::*;
 mod init_data_nat_internal_linear;
 pub use init_data_nat_internal_linear::*;
+mod init_data_rat_basic;
+pub use init_data_rat_basic::*;
