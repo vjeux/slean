@@ -8,7 +8,7 @@ use super::eq_cnstr::panic_goal;
 use super::ring_m::{get_comm_ring_state, get_prime};
 use super::types::{poly_derivation_p, ring_m_run};
 use crate::handles::{Res, grind};
-use lean_calls::init::grind::ring::comm_solver::is_sorted;
+use slean_init::tactics::init::grind::ring::comm_solver::is_sorted;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};

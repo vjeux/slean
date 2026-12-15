@@ -886,7 +886,7 @@ pub fn mk_non_comm_ring_cnstr_q(
     else {
         return Ok(LOption::none());
     };
-    let p = lean_calls::init::grind::ring::comm_solver::to_poly_nc(RingExpr::sub(
+    let p = slean_init::tactics::init::grind::ring::comm_solver::to_poly_nc(RingExpr::sub(
         lhs.clone(),
         rhs.clone(),
     ));
@@ -960,7 +960,7 @@ pub fn to_offset_term_comm_ring_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Off
         return Ok(LOption::none());
     };
     let k = slean_sym::arith::poly::poly_get_const(&p);
-    let p = lean_calls::init::grind::ring::comm_solver::add_const(p, &k.neg());
+    let p = slean_init::tactics::init::grind::ring::comm_solver::add_const(p, &k.neg());
     let a = slean_sym::arith::denote_expr::denote_poly(&mut RingArith(m), &p)?;
     let a = slean_sym::sym_m::share_common(sym(m.inner_mut()), a)?;
     let h = crate::arith::comm_ring::proof::mk_term_eq_proof(
@@ -989,9 +989,9 @@ pub fn to_offset_term_non_comm_ring_q(
     else {
         return Ok(LOption::none());
     };
-    let p = lean_calls::init::grind::ring::comm_solver::to_poly_nc(e.clone());
+    let p = slean_init::tactics::init::grind::ring::comm_solver::to_poly_nc(e.clone());
     let k = slean_sym::arith::poly::poly_get_const(&p);
-    let p = lean_calls::init::grind::ring::comm_solver::add_const(p, &k.neg());
+    let p = slean_init::tactics::init::grind::ring::comm_solver::add_const(p, &k.neg());
     let a = slean_sym::arith::denote_expr::denote_poly(&mut NcRingArith(m), &p)?;
     let a = slean_sym::sym_m::share_common(sym(m.inner_mut()), a)?;
     let h = crate::arith::comm_ring::proof::mk_non_comm_term_eq_proof(

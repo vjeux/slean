@@ -40,7 +40,7 @@ use crate::arith::util::gcd_ext;
 use crate::check_result::join;
 use crate::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
 use crate::meta_calls::mk_eq;
-use lean_calls::init::grind::ring::comm_solver as cs;
+use slean_init::tactics::init::grind::ring::comm_solver as cs;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::containers::ListView;
@@ -160,7 +160,7 @@ fn ring_sub(a: RingExpr, b: RingExpr) -> RingExpr {
 
 /// `p == q` (`instBEqPoly`).
 fn poly_beq(p: &Poly, q: &Poly) -> bool {
-    cs::inst_b_eq_poly_beq(p, q)
+    lean_calls::init::grind::ring::comm_solver::inst_b_eq_poly_beq(p, q)
 }
 
 /// `c.denoteExpr` at `RingM`.
@@ -1273,7 +1273,7 @@ struct PropKey {
 impl PropKey {
     fn new(k: Int, p: Poly) -> Self {
         let hash =
-            lean_containers::Key::key_hash(&k) ^ cs::inst_hashable_poly_hash(&p).rotate_left(1);
+            lean_containers::Key::key_hash(&k) ^ lean_calls::init::grind::ring::comm_solver::inst_hashable_poly_hash(&p).rotate_left(1);
         PropKey { k, p, hash }
     }
 }
