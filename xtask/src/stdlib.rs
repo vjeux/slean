@@ -751,21 +751,49 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         root.join(format!("target/lean4-{}/tests/elab", minor.minor_str()))
     };
     let files = pgo_training_files(&tests)?;
+    // (local experiment: SLEAN_PGO_TRAIN=rich, the richer mix)
+    let rich = std::env::var("SLEAN_PGO_TRAIN").is_ok_and(|v| v == "rich");
+    let jobs_list: Vec<TrainJob> = if rich {
+        rich_training(&tests, &root)?
+    } else {
+        files
+            .iter()
+            .map(|n| TrainJob {
+                cwd: tests.clone(),
+                tool: "lean",
+                args: vec![n.clone()],
+                lean_path: false,
+            })
+            .collect()
+    };
+    let toolchain_bin = lean.parent().map(Path::to_path_buf).unwrap_or_default();
+    let toolchain_lib = toolchain_bin.join("../lib/lean");
     let jobs = util::jobs(args);
     eprintln!(
-        "pgo: training on {} files of {} ({jobs} jobs)",
-        files.len(),
+        "pgo: training on {} runs ({} files of {}; {jobs} jobs)",
+        jobs_list.len(),
+        if rich {
+            "the rich mix:"
+        } else {
+            "every eighth of the"
+        },
         tests.display()
     );
     let started = std::time::Instant::now();
     // `%4m`: per binary, four raw profiles that the processes merge into as they exit (one per
     // process would take hundreds of MB each)
     let pattern = raw_dir.join("slean-%4m.profraw");
-    let outcomes = util::par_map(&files, jobs, |name| {
-        let spec = slean_oracle::process::Spec::new(&lean, &tests)
-            .arg(name)
+    let outcomes = util::par_map(&jobs_list, jobs, |job| {
+        let mut spec = slean_oracle::process::Spec::new(toolchain_bin.join(job.tool), &job.cwd)
             .env("LLVM_PROFILE_FILE", &pattern)
-            .timeout(std::time::Duration::from_secs(300));
+            .timeout(std::time::Duration::from_secs(600));
+        for a in &job.args {
+            spec = spec.arg(a);
+        }
+        if job.lean_path {
+            spec = spec.env("LEAN_PATH", &toolchain_lib);
+        }
+        let name = job.args.join("_").replace('/', "_");
         slean_oracle::process::run(&spec, &logs.join(format!("{name}.log")))
     });
     let errors = outcomes.iter().filter(|o| o.is_err()).count();
@@ -806,6 +834,77 @@ pub(crate) fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
         .collect();
     names.sort();
     Ok(names.into_iter().step_by(8).collect())
+}
+
+/// One training run of `--pgo`: a tool of the instrumented toolchain, its arguments, the
+/// directory it runs in, and whether it reads the toolchain's own library (`LEAN_PATH`).
+struct TrainJob {
+    cwd: PathBuf,
+    tool: &'static str,
+    args: Vec<String>,
+    lean_path: bool,
+}
+
+/// (local experiment, the coordinator's ask) The richer training mix: every sixteenth file of
+/// lean4's tests/elab, every file of it naming simp, grind, omega or bv_decide, a few of Lean's
+/// own modules elaborated from its sources, and one leanchecker run: no benchmark (lean-bench,
+/// tests/elab_bench) among them.
+fn rich_training(tests: &Path, root: &Path) -> Result<Vec<TrainJob>, String> {
+    let mut names: Vec<String> = std::fs::read_dir(tests)
+        .map_err(|e| format!("{}: {e}", tests.display()))?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".lean"))
+        .filter(|n| {
+            !tests.join(format!("{n}.init.sh")).exists()
+                && !tests.join(format!("{n}.before.sh")).exists()
+        })
+        .collect();
+    names.sort();
+    let heavy = |n: &str| {
+        let l = n.to_ascii_lowercase();
+        ["simp", "grind", "omega", "bv_decide"]
+            .iter()
+            .any(|k| l.contains(k))
+    };
+    let mut jobs: Vec<TrainJob> = names
+        .iter()
+        .enumerate()
+        .filter(|(i, n)| i % 16 == 0 || heavy(n))
+        .map(|(_, n)| TrainJob {
+            cwd: tests.to_path_buf(),
+            tool: "lean",
+            args: vec![n.clone()],
+            lean_path: false,
+        })
+        .collect();
+    let src = root.join("target/lean4/src");
+    for m in [
+        "Lean/Elab/App.lean",
+        "Lean/Elab/Do.lean",
+        "Lean/Meta/ExprDefEq.lean",
+        "Lean/Elab/Tactic/Simp.lean",
+        "Lean/Meta/Tactic/Grind/Main.lean",
+        "Lean/Elab/Tactic/Omega/Frontend.lean",
+        "Lean/Compiler/LCNF/Simp/Main.lean",
+        "Lean/Elab/Structure.lean",
+    ] {
+        if src.join(m).is_file() {
+            jobs.push(TrainJob {
+                cwd: src.clone(),
+                tool: "lean",
+                args: vec![m.to_string()],
+                lean_path: true,
+            });
+        }
+    }
+    jobs.push(TrainJob {
+        cwd: src,
+        tool: "leanchecker",
+        args: vec!["Init.Data.List.Lemmas".to_string()],
+        lean_path: true,
+    });
+    Ok(jobs)
 }
 
 /// The `llvm-profdata` of rustc's LLVM (rustup's `llvm-tools`), after checking that the C compiler
