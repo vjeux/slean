@@ -2372,3 +2372,54 @@ fn raw0_operations_match_hash_map() {
         "13"
     );
 }
+
+/// spec 002 FR29: `Char.quoteCore` (a `'` escaped only outside strings), `Nat.superDigitChar`,
+/// `Nat.toSuperDigitsAux`, `reprStr`, the list basics (`reverse`, `appendTR`, `isEmpty`,
+/// `range`) and `Name.toStringWithSep` as Lean defines them.
+#[test]
+fn repr_list_and_name_basics_match_lean() {
+    use lean_types::BoxedApi;
+    use slean_init::core_data::init::data::list::basic as lb;
+    use slean_init::core_data::init::data::repr as r;
+    use slean_init::core_data::init::data::to_string::name::name_to_string_with_sep;
+    assert_eq!(r::char_quote_core('\'', false).as_str(), "\\'");
+    assert_eq!(r::char_quote_core('\'', true).as_str(), "'");
+    assert_eq!(r::char_quote_core('\u{1}', true).as_str(), "\\x01");
+    assert_eq!(
+        (
+            r::nat_super_digit_char(&Nat::small(3)),
+            r::nat_super_digit_char(&Nat::small(12))
+        ),
+        ('³', '*')
+    );
+    let sd: String = r::nat_to_super_digits_aux(Nat::small(105), List::nil())
+        .iter()
+        .map(|c| char::from_u32(c.get()).unwrap())
+        .collect();
+    assert_eq!(sd, "¹⁰⁵");
+    let repr_nat = lean_types::init::data::repr::Repr::<lean_obj::Obj>::mk(
+        Closure::from_fn(2, |a| {
+            Format::text(s(&nat_of(&a[0]).to_string())).into_obj()
+        })
+        .into_obj(),
+    );
+    assert_eq!(
+        r::repr_str(repr_nat, Nat::small(42).into_obj()).as_str(),
+        "42"
+    );
+    let l = |xs: &[u64]| List::from_vec(xs.iter().map(|&x| Nat::from_u64(x).into_obj()).collect());
+    let v = |x: List<lean_obj::Obj>| x.iter().map(nat_of).collect::<Vec<_>>();
+    assert_eq!(v(lb::list_reverse(l(&[1, 2, 3]))), vec![3, 2, 1]);
+    assert_eq!(v(lb::list_append_tr(l(&[1, 2]), l(&[3]))), vec![1, 2, 3]);
+    assert!(lb::list_is_empty(&l(&[])) && !lb::list_is_empty(&l(&[1])));
+    let range: Vec<u64> = lb::list_range(Nat::small(4))
+        .iter()
+        .map(|n| n.to_u64().unwrap())
+        .collect();
+    assert_eq!(range, vec![0, 1, 2, 3]);
+    let no_tokens = Closure::from_fn(1, |_| lean_types::Boxed::new(false).into_obj());
+    assert_eq!(
+        name_to_string_with_sep(&s("::"), true, name(&["a", "b c"]), no_tokens.into_obj()).as_str(),
+        "a::«b c»"
+    );
+}

@@ -1,7 +1,7 @@
 //! Init/Data/List/Basic.lean (Lean 4, Apache 2.0) (spec 002 FR29).
 
 use lean_obj::closure::Closure;
-use lean_obj::{Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{BEq, BEqApi};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi};
@@ -27,4 +27,40 @@ pub fn list_is_suffix_of_q(inst: BEq<Obj>, l1: List<Obj>, l2: List<Obj>) -> LOpt
         }
     }
     LOption::some(List::from_vec(b[..j].to_vec()))
+}
+
+/// `List.reverseAux l acc`: `l` reversed onto `acc`.
+pub fn list_reverse_aux(l: List<Obj>, acc: List<Obj>) -> List<Obj> {
+    l.iter().fold(acc, |acc, a| List::cons(a.clone(), acc))
+}
+
+/// `List.reverse l`.
+pub fn list_reverse(l: List<Obj>) -> List<Obj> {
+    list_reverse_aux(l, List::nil())
+}
+
+/// `List.appendTR as bs`: `reverseAux as.reverse bs`.
+pub fn list_append_tr(as_: List<Obj>, bs: List<Obj>) -> List<Obj> {
+    list_reverse_aux(list_reverse(as_), bs)
+}
+
+/// `List.isEmpty l`.
+pub fn list_is_empty(l: &List<Obj>) -> bool {
+    l.iter().next().is_none()
+}
+
+/// `List.range.loop n acc`: `[0, …, n-1]` before `acc`.
+pub fn list_range_loop(n: Nat, acc: List<Nat>) -> List<Nat> {
+    let mut acc = acc;
+    let mut n = n;
+    while !n.is_zero() {
+        n = n.sub(&Nat::small(1));
+        acc = List::cons(n.clone(), acc);
+    }
+    acc
+}
+
+/// `List.range n`: `[0, …, n-1]`.
+pub fn list_range(n: Nat) -> List<Nat> {
+    list_range_loop(n, List::nil())
 }
