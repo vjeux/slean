@@ -1,0 +1,4 @@
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+# v4.37 takes `IO.Process.{output,run}`'s `input?` parameter owned (`TObject`) instead of borrowed (spec 036 FR2).
+>=4.37 IO.Process.output = system::init::system::io::output_v437
+>=4.37 IO.Process.run = system::init::system::io::run_v437

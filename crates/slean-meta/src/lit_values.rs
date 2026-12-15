@@ -210,7 +210,7 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
     slean_version::if_else_ge_4_37!({{
         use lean_types::init::core::SigmaApi as _;
         // `BitVec n` is represented by its value.
-        Ok(lc::meta::lit_values::get_bit_vec_value_q(m, e.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
+        Ok(lean_calls::lean::meta::lit_values::get_bit_vec_value_q(m, e.clone())? // lean-calls: spec 036 FR4 (v4.37 held)
             .get()
             .map(|s| (s.fst().clone(), lean_obj::Value::from_obj(s.snd().clone()))))
     }} else {{
@@ -254,7 +254,7 @@ fn pow2(bits: &Nat) -> Nat {
 pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Option<Nat>> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        Ok(lc::meta::lit_values::get_lit_value_modulus_q(m, alpha.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
+        Ok(lean_calls::lean::meta::lit_values::get_lit_value_modulus_q(m, alpha.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     let a = crate::offset::instantiate_mvars_if_mvar_app_ref(m, alpha);
     if let Some(args) = let_expr(&a, N_FIN.get(), 1) {
@@ -502,7 +502,7 @@ pub fn get_rat_value_q(
 ) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        Ok(lc::meta::lit_values::get_rat_value_q(m, e.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
+        Ok(lean_calls::lean::meta::lit_values::get_rat_value_q(m, e.clone())?.get().cloned()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     if let Some(args) = let_expr(&ei, N_HDIV_HDIV.get(), 6) {
@@ -647,7 +647,7 @@ pub fn norm_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
 pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
-        lc::meta::lit_values::is_lit_value(m, e.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
+        lean_calls::lean::meta::lit_values::is_lit_value(m, e.clone()) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
     let e = m.instantiate_mvars(e.clone());
     Ok(get_nat_value_q(m, &e)?.is_some()
