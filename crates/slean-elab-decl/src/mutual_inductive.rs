@@ -3042,9 +3042,11 @@ pub fn elab_headers_aux(
                 .map(|v| v.into_obj())
                 .map_err(|e| e.into_obj())
         });
-    let r = lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<
-        Obj,
-    >(m, pred.into_obj(), k.into_obj())?;
+    let r = slean_elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred_as::<Obj>(
+        m,
+        pred.into_obj(),
+        k.into_obj(),
+    )?;
     Ok(LArray::from_obj(r))
 }
 

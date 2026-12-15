@@ -89,12 +89,12 @@ pub fn go_down(m: &mut FormatterM<'_>, idx: Nat) {
 
 /// `goUp`.
 pub fn go_up(m: &mut FormatterM<'_>) {
-    move_trav(m, lean_calls::lean::syntax::up);
+    move_trav(m, slean_data::vocab::syntax::traverser_up);
 }
 
 /// `goLeft`.
 pub fn go_left(m: &mut FormatterM<'_>) {
-    move_trav(m, lean_calls::lean::syntax::left);
+    move_trav(m, slean_data::vocab::syntax::traverser_left);
 }
 
 pub fn args_len(stx: &Syntax) -> usize {

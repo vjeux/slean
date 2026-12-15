@@ -311,7 +311,7 @@ fn extra_lctx_vars(m: &MetaM<'_>, mdecl: &MetavarDecl) -> String {
     let ns: Vec<Name> = decls(mdecl.lctx())
         .iter()
         .filter(|d| !slean_data::vocab::local_context::contains(&l, &decl_fvar_id(d)))
-        .map(lean_calls::lean::local_context::user_name)
+        .map(slean_data::vocab::local_context::user_name)
         .collect();
     if ns.is_empty() {
         String::new()
@@ -334,7 +334,7 @@ fn absent_lctx_vars(m: &MetaM<'_>, mdecl: &MetavarDecl, init_indices: &Nat) -> S
             !(idx >= *init_indices
                 || slean_data::vocab::local_context::contains(mdecl.lctx(), &decl_fvar_id(d)))
         })
-        .map(lean_calls::lean::local_context::user_name)
+        .map(slean_data::vocab::local_context::user_name)
         .collect();
     if ns.is_empty() {
         String::new()
