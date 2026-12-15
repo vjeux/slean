@@ -2567,12 +2567,18 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             .any(|p| p == "Lake");
     if minor.is_default() && !lake_in_cold_tail {
         let pkgs = vec!["Lake".to_string()];
+        // A library `--cold-tail-ir-from` names without Lake (an Init/Std one: elaborator core's
+        // B1) leaves Lake's IR to the stock toolchain's.
+        let ir = args
+            .value("cold-tail-ir-from")
+            .and_then(|d| crate::cold_tail::ir_source(Some(std::path::Path::new(d)), &pkgs).ok());
+        let ir = match ir {
+            Some(ir) => ir,
+            None => crate::cold_tail::ir_source(None, &pkgs)?,
+        };
         archives.push(crate::cold_tail::build(
             &out,
-            &crate::cold_tail::ir_source(
-                args.value("cold-tail-ir-from").map(std::path::Path::new),
-                &pkgs,
-            )?,
+            &ir,
             &pkgs,
             Some(&ported),
             args.has("cold-tail-trace"),
