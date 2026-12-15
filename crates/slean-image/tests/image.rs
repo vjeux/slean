@@ -231,13 +231,14 @@ fn graph_round_trips_mapped_and_relocated() {
         let orig = sample_graph(lean_array_get_core(regions, 0));
         let dir = temp_dir("roundtrip");
         let path = dir.join("g.img");
-        save_image(&path, "fp-1", orig, dep_regions(regions)).unwrap();
+        save_image(&path, "fp-1", orig, None, dep_regions(regions)).unwrap();
 
         let img = load_image(&path, "fp-1", dep_regions(regions)).expect("image loads");
         check_graph(img, orig);
 
         // the base address is now taken by the first load: the second one relocates
         let img2 = slean_image::load_image_why(&path, "fp-1", dep_regions(regions))
+            .map(|(root, _)| root)
             .expect("relocated image loads");
         assert_ne!(img2, img);
         check_graph(img2, orig);
@@ -259,7 +260,7 @@ fn graph_round_trips_mapped_and_relocated() {
         );
         let morig = sample_graph(lean_array_get_core(mregions, 0));
         let mpath = dir.join("moved.img");
-        save_image(&mpath, "fp-m", morig, dep_regions(mregions)).unwrap();
+        save_image(&mpath, "fp-m", morig, None, dep_regions(mregions)).unwrap();
         for _ in 0..2 {
             let mimg = load_image(&mpath, "fp-m", dep_regions(mregions)).expect("image loads");
             check_graph(mimg, morig);
@@ -281,7 +282,7 @@ fn external_objects_cannot_be_saved() {
         let ext = lean_alloc_external(cls, std::ptr::null_mut());
         let dir = temp_dir("external");
         let path = dir.join("e.img");
-        assert!(save_image(&path, "fp", ext, vec![]).is_err());
+        assert!(save_image(&path, "fp", ext, None, vec![]).is_err());
         assert!(!path.exists());
         lean_dec(ext);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -592,7 +593,7 @@ fn unevaluated_thunks_stay_unevaluated() {
         let root = mk_array(vec![th, th, th2]);
         let dir = temp_dir("lazy");
         let path = dir.join("t.img");
-        save_image(&path, "fp", root, vec![]).unwrap();
+        save_image(&path, "fp", root, None, vec![]).unwrap();
         assert_eq!(
             EVALS.load(std::sync::atomic::Ordering::SeqCst),
             0,
@@ -822,7 +823,7 @@ fn tampered_images_are_refused() {
         let orig = sample_graph(lean_array_get_core(regions, 0));
         let dir = temp_dir("tamper");
         let path = dir.join("t.img");
-        save_image(&path, "fp-t", orig, dep_regions(regions)).unwrap();
+        save_image(&path, "fp-t", orig, None, dep_regions(regions)).unwrap();
         let fresh = |name: &str| {
             let p = dir.join(name);
             std::fs::copy(&path, &p).unwrap();
@@ -921,7 +922,7 @@ fn images_of_unlisted_code_are_not_saved() {
         lean_closure_set(clo, 0, lean_box(1));
         let dir = temp_dir("unlisted");
         let path = dir.join("u.img");
-        let r = save_image(&path, "fp-u", clo, dep_regions(regions));
+        let r = save_image(&path, "fp-u", clo, None, dep_regions(regions));
         assert!(r.is_err() && !path.exists(), "{r:?}");
         lean_dec(clo);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -941,7 +942,7 @@ fn markers_certify_only_the_identity_they_name() {
         let orig = sample_graph(lean_array_get_core(regions, 0));
         let dir = temp_dir("marker");
         let path = dir.join("m.img");
-        save_image(&path, "fp-mk", orig, dep_regions(regions)).unwrap();
+        save_image(&path, "fp-mk", orig, None, dep_regions(regions)).unwrap();
         let marker = slean_image::marker_path(&path);
         let key = verify::load_key().unwrap();
         let meta = |p: &Path| std::fs::metadata(p).unwrap();
@@ -1050,7 +1051,7 @@ fn thunks_of_rust_code_are_forced_when_saved() {
         let root = mk_array(vec![th, lazy]);
         let dir = temp_dir("rust-thunk");
         let path = dir.join("t.img");
-        save_image(&path, "fp-rt", root, vec![]).unwrap();
+        save_image(&path, "fp-rt", root, None, vec![]).unwrap();
         let evaluated = |t: *mut lean_object| {
             !(*lean_to_thunk(t))
                 .m_value
@@ -1090,7 +1091,7 @@ fn an_image_never_overlaps_its_dependency_regions() {
         };
         let mut deps = dep_regions(regions);
         deps.push(taken);
-        save_image(&path, "fp-o", orig, deps.clone()).unwrap();
+        save_image(&path, "fp-o", orig, None, deps.clone()).unwrap();
         let bytes = std::fs::read(&path).unwrap();
         let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
         assert_ne!(base, first);
@@ -1099,12 +1100,45 @@ fn an_image_never_overlaps_its_dependency_regions() {
         check_graph(img, orig);
         // without the region, the first address is the one taken
         let path2 = dir.join("o2.img");
-        save_image(&path2, "fp-o", orig, dep_regions(regions)).unwrap();
+        save_image(&path2, "fp-o", orig, None, dep_regions(regions)).unwrap();
         let bytes = std::fs::read(&path2).unwrap();
         assert_eq!(
             u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize,
             first
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// spec 011 FR19: an image saved with the initializers' state keeps it as its root's third field,
+/// shared with the root (a cell's new value that the environment also holds is one object), and an
+/// image saved without one loads with none.
+#[test]
+fn an_image_keeps_the_initializers_state_beside_its_root() {
+    // SAFETY: objects built and owned here; the images are loaded from files written here.
+    unsafe {
+        let shared = mk_array(vec![lean_box(1), lean_box(2)]);
+        lean_inc(shared);
+        let root = mk_array(vec![shared, lean_box(3)]);
+        let cell = lean_st_mk_ref(shared);
+        let state = mk_array(vec![cell]);
+        let dir = temp_dir("init-state");
+        let path = dir.join("s.img");
+        save_image(&path, "fp-s", root, Some(state), vec![]).unwrap();
+        let (img, extra) = slean_image::load_image_why(&path, "fp-s", vec![]).expect("image loads");
+        let extra = extra.expect("the state is kept");
+        let cell2 = lean_array_get_core(extra, 0);
+        assert_eq!(lean_ptr_tag(cell2), LeanRef as u8, "a reference cell");
+        assert_eq!(
+            (*lean_to_ref(cell2)).m_value,
+            lean_array_get_core(img, 0),
+            "the state shares the root's objects"
+        );
+        let plain = dir.join("p.img");
+        save_image(&plain, "fp-p", root, None, vec![]).unwrap();
+        let (_, none) = slean_image::load_image_why(&plain, "fp-p", vec![]).expect("image loads");
+        assert!(none.is_none());
+        lean_dec(root);
+        lean_dec(state);
     }
 }

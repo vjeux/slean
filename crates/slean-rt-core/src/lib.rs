@@ -29,6 +29,7 @@ pub mod apply;
 pub mod float;
 pub mod hash;
 pub mod init;
+pub mod init_snapshot;
 pub mod io;
 pub mod lean;
 // spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.

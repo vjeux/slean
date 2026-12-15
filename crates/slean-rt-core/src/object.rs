@@ -1283,6 +1283,7 @@ pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res 
         let o = lean_alloc_small_object(16);
         lean_set_st_header(o, LeanRef as u32, 0);
         (*lean_to_ref(o)).m_value = a;
+        crate::init_snapshot::note_create(o);
         o
     }
 }
@@ -1381,9 +1382,12 @@ pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_
     // atomically when the ref is shared between threads).
     unsafe {
         if ref_maybe_mt(r) {
-            mt_take(mt_ref_val(r))
+            let v = mt_take(mt_ref_val(r));
+            crate::init_snapshot::note_write(r, v);
+            v
         } else {
             let v = (*lean_to_ref(r)).m_value;
+            crate::init_snapshot::note_write(r, v);
             (*lean_to_ref(r)).m_value = core::ptr::null_mut();
             v
         }
@@ -1400,9 +1404,14 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
     unsafe {
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
-            mt_ref_val(r).swap(a, Ordering::SeqCst);
+            let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
+            crate::init_snapshot::note_write(r, old);
+            if !old.is_null() {
+                lean_dec(old);
+            }
         } else {
             let old = (*lean_to_ref(r)).m_value;
+            crate::init_snapshot::note_write(r, old);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1425,11 +1434,13 @@ pub unsafe extern "C-unwind" fn lean_st_ref_set(r: b_lean_obj_arg, a: lean_obj_a
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
+            crate::init_snapshot::note_write(r, old);
             if !old.is_null() {
                 lean_dec(old);
             }
         } else {
             let old = (*lean_to_ref(r)).m_value;
+            crate::init_snapshot::note_write(r, old);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1460,6 +1471,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
                     .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
                     .is_ok()
                 {
+                    crate::init_snapshot::note_write(r, old);
                     return old;
                 }
             }
@@ -1468,6 +1480,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
             if old.is_null() {
                 internal_panic(b"null reference read");
             }
+            crate::init_snapshot::note_write(r, old);
             (*lean_to_ref(r)).m_value = a;
             old
         }

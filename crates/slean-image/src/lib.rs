@@ -57,6 +57,7 @@ macro_rules! stats {
     };
 }
 
+pub mod init_state;
 pub mod key_files;
 pub mod verify;
 
@@ -1023,14 +1024,18 @@ fn overlaps(base: usize, len: usize, deps: &[(usize, usize)]) -> bool {
 /// Snapshot `root` into the image file `path` (written to a temporary name and renamed into
 /// place), with `fingerprint` checked again on load. Objects of `deps` are referenced, not
 /// copied. Fails on objects that cannot be compacted (external objects).
+/// `extra`, when given (spec 011 FR19: the imports' initializers' state), is kept as the root's
+/// third field.
 ///
 /// # Safety
 /// `root` is a valid Lean object (borrowed) whose graph is not mutated during the call, and
 /// `deps` describe regions mapped for the whole call.
+/// `extra`, when given, is a valid Lean object (borrowed), not mutated during the call either.
 pub unsafe fn save_image(
     path: &Path,
     fingerprint: &str,
     root: b_lean_obj_arg,
+    extra: Option<b_lean_obj_arg>,
     deps: Vec<RegionView>,
 ) -> Result<(), String> {
     // SAFETY: `pair` is a fresh two-field constructor that owns its fields (`root` retained for
@@ -1062,10 +1067,14 @@ pub unsafe fn save_image(
                 keep_lazy: exported_code,
                 replacements: Default::default(),
             };
-            let pair = lean_alloc_ctor(0, 2, 0);
+            let pair = lean_alloc_ctor(0, if extra.is_some() { 3 } else { 2 }, 0);
             lean_ctor_set(pair, 0, mk_string(fingerprint));
             lean_inc(root);
             lean_ctor_set(pair, 1, root);
+            if let Some(x) = extra {
+                lean_inc(x);
+                lean_ctor_set(pair, 2, x);
+            }
             let bytes = save_part(&mut st, pair, true);
             lean_dec(pair);
             let bytes = bytes?;
@@ -1159,10 +1168,15 @@ pub unsafe fn load_image(
     deps: Vec<RegionView>,
 ) -> Option<*mut lean_object> {
     // SAFETY: the same contract.
-    unsafe { load_image_why(path, fingerprint, deps).ok() }
+    unsafe {
+        load_image_why(path, fingerprint, deps)
+            .ok()
+            .map(|(root, _)| root)
+    }
 }
 
-/// [`load_image`], with why an image is not loaded.
+/// [`load_image`], with why an image is not loaded, and the root's third field when the image has
+/// one (spec 011 FR19: the imports' initializers' state).
 ///
 /// # Safety
 /// `deps` describe the regions mapped now, and stay mapped as long as the result is used: the
@@ -1171,11 +1185,12 @@ pub unsafe fn load_image_why(
     path: &Path,
     fingerprint: &str,
     deps: Vec<RegionView>,
-) -> Result<*mut lean_object, String> {
+) -> Result<(*mut lean_object, Option<*mut lean_object>), String> {
     // SAFETY: `read_file_with` maps or reads the image into a buffer that every failure path below
     // releases; references into moved dependency regions are rewritten only through a validated
     // relocation table (`fix_dep_refs`), before any object is read; the root's shape (constructor
-    // 0 with two fields, a `String` key) is checked before its fields are read; the image then
+    // 0 with two fields, or three with the initializers' state, a `String` key) is checked before
+    // its fields are read; the image then
     // stays mapped for the rest of the process, so the returned objects outlive the call.
     unsafe {
         let p = path.to_str().ok_or("image path is not UTF-8")?;
@@ -1293,8 +1308,10 @@ pub unsafe fn load_image_why(
             );
         }
         let pair = l.root;
-        let ok =
-            !lean_is_scalar(pair) && lean_ptr_tag(pair) == 0 && lean_ctor_num_objs(pair) == 2 && {
+        let ok = !lean_is_scalar(pair)
+            && lean_ptr_tag(pair) == 0
+            && (2..=3).contains(&lean_ctor_num_objs(pair))
+            && {
                 let s = lean_ctor_get(pair, 0);
                 !lean_is_scalar(s)
                     && lean_ptr_tag(s) == LeanString
@@ -1306,7 +1323,8 @@ pub unsafe fn load_image_why(
             return Err("the image holds another key".into());
         }
         // The image stays mapped for the rest of the process, as imported regions do.
-        Ok(lean_ctor_get(pair, 1))
+        let extra = (lean_ctor_num_objs(pair) == 3).then(|| lean_ctor_get(pair, 2));
+        Ok((lean_ctor_get(pair, 1), extra))
     }
 }
 
@@ -1520,7 +1538,11 @@ pub unsafe extern "C" fn slean_import_image_load(
                 return None;
             }
             let env = match load_image_why(&path, &fp, dep_regions(regions)) {
-                Ok(env) => env,
+                Ok((env, state)) => {
+                    // spec 011 FR19: the initializers' state, for `slean_import_image_init_restore`
+                    init_state::set_loaded(state.map(|s| lean_obj::ffi::from_raw(s)));
+                    env
+                }
                 Err(why) => {
                     log_event_why("reject", &fp, &why);
                     return None;
@@ -1640,6 +1662,9 @@ pub unsafe extern "C" fn slean_import_image_save(
     // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
     // for the call (`env` is not mutated while it is snapshotted: the caller holds it).
     unsafe {
+        // spec 011 FR19: what the imports' initializers changed, recorded for this image (if any)
+        let state = init_state::take_pending();
+        let state_raw = state.as_ref().map(lean_obj::ffi::as_raw);
         let saved = (|| {
             if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
                 return None;
@@ -1732,7 +1757,7 @@ pub unsafe extern "C" fn slean_import_image_save(
                     return None;
                 }
                 let t = std::time::Instant::now();
-                if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
+                if let Err(e) = save_image(&path, &fp, env, state_raw, dep_regions(regions)) {
                     log_event_pid_why("save-failed", &fp, importer, &e);
                     // not a failure to write the file (`<path>: <error>`): the environment itself
                     // cannot be an image, and will not be at the next import of this key either
@@ -2108,4 +2133,42 @@ mod region_identity_tests {
             "another content id is another key"
         );
     }
+}
+
+/// spec 011 FR19: `slean_import_image_init_begin : IO Bool` (no world argument; the importer calls
+/// it right before the import runs its modules' initializers, on a miss): starts recording what
+/// they change (`init_state::begin`), for the image the import saves.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_init_begin() -> u8 {
+    u8::from(init_state::begin())
+}
+
+/// spec 011 FR19: `slean_import_image_init_end` (right after the initializers ran): stops the
+/// recording and keeps what they changed for the image the import saves next, when an image can
+/// hold it. Whether it kept a state.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_init_end() -> u8 {
+    let r = init_state::end();
+    if slean_config::log("image-stats").is_some() {
+        match &r {
+            Ok(s) => stats!("slean-image: initializers' state kept: {s:?}"),
+            Err(why) => stats!("slean-image: no initializers' state: {why}"),
+        }
+    }
+    u8::from(r.is_ok())
+}
+
+/// spec 011 FR19: `slean_import_image_init_restore` (on a hit, instead of running the modules'
+/// initializers): restores what the image's initializers changed. False when the image holds no
+/// state or it cannot be restored: the importer then runs the initializers.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_init_restore() -> u8 {
+    let r = init_state::restore();
+    if slean_config::log("image-stats").is_some() {
+        match &r {
+            Ok(s) => stats!("slean-image: initializers' state restored: {s:?}"),
+            Err(why) => stats!("slean-image: initializers run: {why}"),
+        }
+    }
+    u8::from(r.is_ok())
 }

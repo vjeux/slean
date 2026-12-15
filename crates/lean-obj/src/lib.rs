@@ -51,6 +51,7 @@ pub mod except;
 pub mod external;
 pub mod ffi;
 pub mod graph;
+pub mod init_snapshot;
 pub mod lean_h;
 pub mod lean_main;
 pub mod monad;

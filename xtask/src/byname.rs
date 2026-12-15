@@ -110,6 +110,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "an import image's closure code (spec 003 FR14): the same names as `dynsym::lookup` there (`l_…`, or `lp_…` for a Lake package's ahead-of-time compiled library), for a function a loaded library exports; a save names such a function only when this lookup gives back its address",
     ),
     (
+        "crates/slean-image/src/init_state.rs",
+        "dynsym::lookup",
+        "spec 011 FR19: an import image's initializers' state, the `l_…` names of the exported object globals whose slots held the reference cells the imports' initializers wrote (found by walking the exported slots at the save, `dynsym::object_slots`), looked up again on a hit to restore each cell",
+    ),
+    (
         "crates/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",

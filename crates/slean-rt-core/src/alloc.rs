@@ -313,7 +313,7 @@ unsafe extern "C" fn abandon_at_exit(h: *mut libc::c_void) {
 /// `__tls_get_addr` call in the static runtime archive (position-independent code), which made the
 /// free path save four registers around it even where the linker relaxes the call away.
 #[inline(always)]
-fn thread_id() -> usize {
+pub(crate) fn thread_id() -> usize {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     {
         let tp: usize;
