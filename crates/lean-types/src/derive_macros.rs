@@ -72,6 +72,15 @@ macro_rules! lean_elim {
     };
 }
 
+/// spec 016 FR65: the items of a generated derived file, as written: the invocation only keeps
+/// rustfmt from re-laying them out.
+#[macro_export]
+macro_rules! lean_items {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use lean_obj::closure::Closure;
