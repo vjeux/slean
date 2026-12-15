@@ -400,12 +400,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn def_eq_offset(&mut self, t: V, s: V) -> R<Option<bool>> {
+        // `Nat.zero` and `Nat.succ` are literals' constructors only for the built-in `Nat` (spec
+        // 014 FR20).
         if self.is_nat_zero(t) && self.is_nat_zero(s) {
-            return Ok(Some(true));
+            return Ok(self.builtins().nat.then_some(true));
         }
         let pt = self.nat_pred(t);
         let ps = self.nat_pred(s);
-        if let (Some(a), Some(b)) = (pt, ps) {
+        if let (Some(a), Some(b)) = (pt, ps)
+            && self.builtins().nat
+        {
             return Ok(Some(self.def_eq_core(a, b)?));
         }
         Ok(None)

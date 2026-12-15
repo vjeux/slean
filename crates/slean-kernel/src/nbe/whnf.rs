@@ -277,7 +277,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let mk = self.whnf(args[mk_pos])?;
         match self.const_head(mk) {
-            Some((c, _, 3)) if c == self.names.quot_mk => {}
+            // The quotient package's constructor, not another constant of its name (spec 014
+            // FR20).
+            Some((c, _, 3))
+                if c == self.names.quot_mk
+                    && matches!(self.decl(c), Some(ConstantInfo::Quot(q)) if q.kind == QuotKind::Ctor) =>
+                {}
             _ => return Ok(None),
         }
         let a = self.arg(mk, 2);
@@ -334,7 +339,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
         let mut lit: Option<Option<V>> = None;
         match self.tag(major) {
-            Tag::Nat | Tag::NatBig => lit = Some(self.nat_lit_pred(major)),
+            // A literal stands for a constructor application only of the built-ins (spec 014
+            // FR20).
+            Tag::Nat | Tag::NatBig => {
+                if !self.builtins().nat {
+                    return Ok(None);
+                }
+                lit = Some(self.nat_lit_pred(major))
+            }
             Tag::Str => {
                 let c = self.str_to_ctor(major)?;
                 major = self.whnf(c)?;
@@ -504,6 +516,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
+        if !self.builtins().nat {
+            return crate::tc::decline(
+                "a literal stands for `Nat.zero` or `Nat.succ` only for the built-in `Nat`",
+            );
+        }
         if let Some(x) = self.nat_small(v) {
             if x == 0 {
                 return Ok(self.w.nat_zero);
@@ -521,6 +538,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
+        if !self.builtins().string_expand {
+            return crate::tc::decline(crate::builtins::STRING_EXPANSION);
+        }
         let s = StrId(self.node(v).a);
         let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
         let n = self.names.clone();
@@ -601,7 +621,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let f = V(n.a);
         if n.c == 1 {
-            if f != self.w.nat_succ {
+            // Only the built-in `Nat.succ` (spec 014 FR20).
+            if f != self.w.nat_succ || !self.builtins().nat {
                 return Ok(None);
             }
             let a = self.whnf(self.arg(v, 0))?;
@@ -627,6 +648,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(which) = self.nat_op(NameId(on.a)) else {
             return Ok(None);
         };
+        // Only the built-in operation (spec 014 FR20).
+        if !self.builtins().nat_op(usize::from(which)) {
+            return Ok(None);
+        }
         let a1 = self.whnf(self.arg(v, 0))?;
         if !self.is_nat_lit_ext(a1) {
             return Ok(None);

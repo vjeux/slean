@@ -451,6 +451,8 @@ pub(crate) struct Vk<
     /// The declarations [`Worker::check_decoded`] decoded into this session's overlay, by name,
     /// with their order.
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,
+    /// The built-ins the environment holds, found once a session (spec 014 FR20).
+    builtins: Option<crate::builtins::Builtins>,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
     /// A lookup found no constant where a loader may have had one: a rejection that follows
@@ -892,6 +894,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             loaded_consts: FxHashMap::default(),
             related_done: Default::default(),
             own_consts: FxHashMap::default(),
+            builtins: None,
             epoch: 0,
             missed: std::cell::Cell::new(false),
             poll_left: POLL_EVERY,
@@ -931,6 +934,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn start_session(&mut self) {
         let keep_levels = std::mem::take(&mut self.keep_levels);
+        self.builtins = None;
         self.vals.clear();
         self.memo.clear();
         self.spine.clear();
@@ -1245,6 +1249,66 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(());
         }
         self.ensure_slow(n)
+    }
+
+    /// Constant `n`, whatever its order: the check's own, the environment's or a loaded one.
+    fn decl_any(&self, n: NameId) -> Option<&'a ConstantInfo> {
+        if L::LOADS
+            && let Some(&(c, _)) = self.own_consts.get(&n)
+        {
+            return Some(c);
+        }
+        let env: &'a Env = self.env;
+        if let Some(e) = env.get(n) {
+            return Some(&e.info);
+        }
+        if L::LOADS {
+            return self.loaded_consts.get(&n).copied().flatten();
+        }
+        None
+    }
+
+    /// The built-ins the environment holds (spec 014 FR20), found once a session.
+    #[cold]
+    fn find_builtins(&mut self) -> crate::builtins::Builtins {
+        let n = self.names.clone();
+        let mut names = vec![
+            n.nat,
+            n.nat_zero,
+            n.nat_succ,
+            n.bool_,
+            n.bool_false,
+            n.bool_true,
+            n.string,
+            n.string_of_list,
+            n.char_,
+            n.char_of_nat,
+            n.list,
+            n.list_nil,
+            n.list_cons,
+        ];
+        names.extend(crate::builtins::nat_ops(&n));
+        let mut found: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
+        for c in names {
+            // A constant the loader cannot bring is not a built-in.
+            if self.ensure_const(c).is_ok()
+                && let Some(ci) = self.decl_any(c)
+            {
+                found.insert(c, ci.clone());
+            }
+        }
+        let b = crate::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
+        self.builtins = Some(b);
+        b
+    }
+
+    /// [`Vk::find_builtins`], once a session.
+    #[inline]
+    pub(super) fn builtins(&mut self) -> crate::builtins::Builtins {
+        match self.builtins {
+            Some(b) => b,
+            None => self.find_builtins(),
+        }
     }
 
     /// Holds the declarations `1..` of `decls`, decoded into this session's overlay

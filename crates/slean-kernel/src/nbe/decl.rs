@@ -41,6 +41,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
+        crate::builtins::check_not_quot_name(&self.names, &self.st, cv.name, None)?;
         if self.decl(cv.name).is_some() {
             return reject(format!("already declared '{}'", self.name_str(cv.name)));
         }

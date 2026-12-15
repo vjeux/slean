@@ -13,6 +13,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 
+use crate::builtins::STRING_EXPANSION;
 use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
 use crate::env::Env;
 use crate::expr::*;
@@ -205,6 +206,8 @@ pub struct Checker<'a, C = Kernel> {
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     /// Constants held (by `env` or the block) whose related constants this session made sure of.
     related_done: FxHashSet<NameId>,
+    /// The built-ins the environment holds, found once a session (spec 014 FR20).
+    builtins: Option<crate::builtins::Builtins>,
     /// The declarations decoded into this session's overlay for a check
     /// ([`crate::nbe::Worker::check_decoded`]), by name, with their order.
     own_consts: FxHashMap<NameId, (Rc<ConstantInfo>, u32)>,
@@ -336,6 +339,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             loader: None,
             loaded_consts: FxHashMap::default(),
             related_done: FxHashSet::default(),
+            builtins: None,
             own_consts: FxHashMap::default(),
             epoch: 0,
             missed: std::cell::Cell::new(false),
@@ -432,6 +436,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn reset(&mut self, shrink: Option<usize>) {
         self.clear_caches();
+        self.builtins = None;
         self.lctx.clear();
         self.fvar_exprs.clear();
         self.fvar_cache.clear();
@@ -698,6 +703,85 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.find_const(self.names.quot).as_deref(),
             Some(ConstantInfo::Quot(_))
         )
+    }
+
+    /// Whether `c` is the quotient package's constant of kind `k`.
+    fn is_quot_const(&self, c: NameId, k: QuotKind) -> bool {
+        matches!(self.find_const(c).as_deref(), Some(ConstantInfo::Quot(q)) if q.kind == k)
+    }
+
+    /// Constant `n`, whatever its order: the environment's, the check's own or a loaded one
+    /// (not a block being added).
+    fn find_const_any(&self, n: NameId) -> Option<ConstantInfo> {
+        if let Some((c, _)) = self.own_consts.get(&n) {
+            return Some((**c).clone());
+        }
+        if let Some(e) = self.env.get(n) {
+            return Some(e.info.clone());
+        }
+        self.loaded_consts
+            .get(&n)
+            .and_then(|c| c.as_deref().cloned())
+    }
+
+    /// The built-ins the environment holds (spec 014 FR20), found once a session.
+    fn builtins(&mut self) -> crate::builtins::Builtins {
+        if let Some(b) = self.builtins {
+            return b;
+        }
+        let n = self.names.clone();
+        let mut names = vec![
+            n.nat,
+            n.nat_zero,
+            n.nat_succ,
+            n.bool_,
+            n.bool_false,
+            n.bool_true,
+            n.string,
+            n.string_of_list,
+            n.char_,
+            n.char_of_nat,
+            n.list,
+            n.list_nil,
+            n.list_cons,
+        ];
+        names.extend(crate::builtins::nat_ops(&n));
+        let mut found: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
+        for c in names {
+            // A constant the loader cannot bring is not a built-in.
+            if self.ensure(c).is_ok()
+                && let Some(ci) = self.find_const_any(c)
+            {
+                found.insert(c, ci);
+            }
+        }
+        let b = crate::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
+        self.builtins = Some(b);
+        b
+    }
+
+    /// Whether the `Nat` operation named `c` is the built-in the kernel computes.
+    fn builtin_nat_op(&mut self, c: NameId) -> bool {
+        let ops = crate::builtins::nat_ops(&self.names);
+        let b = self.builtins();
+        ops.iter()
+            .position(|&x| x == c)
+            .is_some_and(|i| b.nat_op(i))
+    }
+
+    /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
+    /// written (declared before the declaration, safe for it), which must be the built-in.
+    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<ExprId> {
+        let c = if nat { self.e.nat } else { self.e.string };
+        self.infer_constant(c, infer_only)?;
+        let b = self.builtins();
+        if !(if nat { b.nat } else { b.string }) {
+            return reject(format!(
+                "'{}' is not the built-in type a literal needs",
+                if nat { "Nat" } else { "String" }
+            ));
+        }
+        Ok(c)
     }
 
     // -----------------------------------------------------------------------------
@@ -1085,16 +1169,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
         match node.view() {
-            ExprView::NatSmall(_) => Ok(self.e.nat),
+            ExprView::NatSmall(_) => self.lit_type(true, infer_only),
             ExprView::NatBig(n) => {
                 if nat_bytes(self.st.nat(n)) > nat_max_size() {
                     return reject(
                         "the kernel refused a `Nat` numeral because its size exceeds the maximum",
                     );
                 }
-                Ok(self.e.nat)
+                self.lit_type(true, infer_only)
             }
-            ExprView::Str(_) => Ok(self.e.string),
+            ExprView::Str(_) => self.lit_type(false, infer_only),
             ExprView::MData(_, x) => self.infer_core(x, infer_only),
             ExprView::Proj(..) => self.infer_proj(e, infer_only),
             ExprView::FVar(_) => match self.local_decl(e) {
@@ -1595,12 +1679,27 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         } else {
             return Ok(None);
         };
+        // The rule is the quotient package's: the eliminator and the constructor must be its
+        // constants, not others of their names (spec 014 FR20).
+        if !self.is_quot_const(
+            c,
+            if c == self.names.quot_lift {
+                QuotKind::Lift
+            } else {
+                QuotKind::Ind
+            },
+        ) {
+            return Ok(None);
+        }
         if args.len() <= mk_pos {
             return Ok(None);
         }
         let mk = self.whnf(args[mk_pos])?;
         let (mk_fn, mk_args) = self.spine(mk);
-        if !self.is_const_named(mk_fn, self.names.quot_mk) || mk_args.len() != 3 {
+        if !self.is_const_named(mk_fn, self.names.quot_mk)
+            || mk_args.len() != 3
+            || !self.is_quot_const(self.names.quot_mk, QuotKind::Ctor)
+        {
             return Ok(None);
         }
         let mut r = self.st.mk_app(args[arg_pos], mk_args[2]);
@@ -1803,8 +1902,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         major = self.whnf_major(major, cheap_rec, cheap_proj)?;
         match self.kind(major) {
-            ExprKind::NatLit => major = self.nat_lit_to_constructor(major),
+            // A literal stands for a constructor application only of the built-ins (spec 014
+            // FR20).
+            ExprKind::NatLit => {
+                if !self.builtins().nat {
+                    return Ok(None);
+                }
+                major = self.nat_lit_to_constructor(major)
+            }
             ExprKind::StrLit => {
+                if !self.builtins().string_expand {
+                    return decline(STRING_EXPANSION);
+                }
                 let c = self.string_lit_to_constructor(major);
                 major = self.whnf_major(c, cheap_rec, cheap_proj)?;
             }
@@ -1851,6 +1960,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn reduce_proj_core(&mut self, mut c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
         if self.kind(c) == ExprKind::StrLit {
+            if !self.builtins().string_expand {
+                return decline(STRING_EXPANSION);
+            }
             let k = self.string_lit_to_constructor(c);
             c = self.whnf(k)?;
         }
@@ -2006,6 +2118,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(None);
         };
         if f == self.e.nat_succ {
+            // Only the built-in `Nat.succ` (spec 014 FR20).
+            if !self.builtins().nat {
+                return Ok(None);
+            }
             let a = self.whnf(arg)?;
             if !self.is_nat_lit_ext(a) {
                 return Ok(None);
@@ -2023,6 +2139,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(which) = self.e.nat_ops.iter().position(|&x| x == op) else {
             return Ok(None);
         };
+        // Only the built-in operation (spec 014 FR20).
+        let ExprView::Const(op_name, _) = self.view(op) else {
+            unreachable!()
+        };
+        if !self.builtin_nat_op(op_name) {
+            return Ok(None);
+        }
         let a1 = self.whnf(arg1)?;
         if !self.is_nat_lit_ext(a1) {
             return Ok(None);
@@ -2442,12 +2565,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn is_def_eq_offset(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
+        // `Nat.zero` and `Nat.succ` are literals' constructors only for the built-in `Nat` (spec
+        // 014 FR20).
         if self.is_nat_zero(t) && self.is_nat_zero(s) {
-            return Ok(Some(true));
+            return Ok(self.builtins().nat.then_some(true));
         }
         let pt = self.is_nat_succ(t);
         let ps = self.is_nat_succ(s);
-        if let (Some(a), Some(b)) = (pt, ps) {
+        if let (Some(a), Some(b)) = (pt, ps)
+            && self.builtins().nat
+        {
             return Ok(Some(self.is_def_eq_core(a, b)?));
         }
         Ok(None)
@@ -2503,6 +2630,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.kind(t) == ExprKind::StrLit
             && let ExprView::App(f, _) = self.view(s)
             && f == self.e.string_of_list
+            && self.builtins().string_expand
         {
             let c = self.string_lit_to_constructor(t);
             let w = self.whnf(c)?;

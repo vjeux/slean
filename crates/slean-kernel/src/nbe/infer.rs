@@ -197,6 +197,65 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         true
     }
 
+    /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
+    /// as many levels as universe parameters, and, unless only inferring, safe for the
+    /// declaration and with well-formed levels.
+    fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
+        self.ensure_const(c)?;
+        let Some(d) = self.decl(c) else {
+            return reject(format!("unknown constant '{}'", self.name_str(c)));
+        };
+        let nls = self.st.levels(ls).len();
+        if d.cval().level_params.len() != nls {
+            return reject(format!(
+                "incorrect number of universe levels parameters for '{}', #{} expected, #{nls} provided",
+                self.name_str(c),
+                d.cval().level_params.len(),
+            ));
+        }
+        if !infer_only {
+            if d.is_unsafe() {
+                return reject(format!(
+                    "invalid declaration, it uses unsafe declaration '{}'",
+                    self.name_str(c)
+                ));
+            }
+            if let ConstantInfo::Defn(x) = d
+                && x.safety == DefinitionSafety::Partial
+            {
+                return reject(format!(
+                    "invalid declaration, safe declaration must not contain partial declaration '{}'",
+                    self.name_str(c)
+                ));
+            }
+            let levels: smallvec::SmallVec<[LevelId; 4]> =
+                smallvec::SmallVec::from_slice(self.st.levels(ls));
+            for l in levels {
+                self.check_level(l)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
+    /// written ([`Vk::const_use`]), which must be the built-in.
+    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
+        let c = if nat {
+            self.names.nat
+        } else {
+            self.names.string
+        };
+        self.const_use(c, LevelsId::EMPTY, infer_only)?;
+        let b = self.builtins();
+        if !(if nat { b.nat } else { b.string }) {
+            return reject(format!(
+                "'{}' is not the built-in type a literal needs",
+                if nat { "Nat" } else { "String" }
+            ));
+        }
+        Ok(if nat { self.w.nat } else { self.w.string })
+    }
+
     fn infer_miss(
         &mut self,
         e: ExprId,
@@ -219,39 +278,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 Ok(self.mk_sort(l1))
             }
             ExprView::Const(c, ls) => {
-                self.ensure_const(c)?;
-                let Some(d) = self.decl(c) else {
-                    return reject(format!("unknown constant '{}'", self.name_str(c)));
-                };
-                let nls = self.st.levels(ls).len();
-                if d.cval().level_params.len() != nls {
-                    return reject(format!(
-                        "incorrect number of universe levels parameters for '{}', #{} expected, #{nls} provided",
-                        self.name_str(c),
-                        d.cval().level_params.len(),
-                    ));
-                }
-                if !infer_only {
-                    if d.is_unsafe() {
-                        return reject(format!(
-                            "invalid declaration, it uses unsafe declaration '{}'",
-                            self.name_str(c)
-                        ));
-                    }
-                    if let ConstantInfo::Defn(x) = d
-                        && x.safety == DefinitionSafety::Partial
-                    {
-                        return reject(format!(
-                            "invalid declaration, safe declaration must not contain partial declaration '{}'",
-                            self.name_str(c)
-                        ));
-                    }
-                    let levels: smallvec::SmallVec<[LevelId; 4]> =
-                        smallvec::SmallVec::from_slice(self.st.levels(ls));
-                    for l in levels {
-                        self.check_level(l)?;
-                    }
-                }
+                self.const_use(c, ls, infer_only)?;
                 let ls = self.subst_levels(sub, ls);
                 self.const_type(c, ls)
             }
@@ -321,16 +348,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let env2 = self.push(env, v);
                 self.infer(b, env2, sub, infer_only)
             }
-            ExprView::NatSmall(_) => Ok(self.w.nat),
+            ExprView::NatSmall(_) => self.lit_type(true, infer_only),
             ExprView::NatBig(id) => {
                 if crate::tc::nat_bytes(self.st.nat(id)) > crate::tc::nat_max_size() {
                     return reject(
                         "the kernel refused a `Nat` numeral because its size exceeds the maximum",
                     );
                 }
-                Ok(self.w.nat)
+                self.lit_type(true, infer_only)
             }
-            ExprView::Str(_) => Ok(self.w.string),
+            ExprView::Str(_) => self.lit_type(false, infer_only),
             ExprView::MData(_, x) => self.infer(x, env, sub, infer_only),
             ExprView::Proj(s, i, x) => {
                 self.ensure_const(s)?;

@@ -47,6 +47,7 @@ names! {
     string_of_list = "String.ofList",
     char_ = "Char",
     char_of_nat = "Char.ofNat",
+    list = "List",
     list_nil = "List.nil",
     list_cons = "List.cons",
     eq = "Eq",

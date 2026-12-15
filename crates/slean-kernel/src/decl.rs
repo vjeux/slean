@@ -288,7 +288,7 @@ impl Checker<'_> {
             (QuotKind::Lift, n.quot_lift, vec![u, v]),
             (QuotKind::Ind, n.quot_ind, vec![u]),
         ] {
-            self.check_name(name)?;
+            self.check_name_free(name)?;
             let ty = self.quot_type(kind, &params)?;
             out.push(ConstantInfo::Quot(QuotVal {
                 cval: ConstantVal {
@@ -319,8 +319,28 @@ impl Checker<'_> {
         if q.cval.level_params.len() != nparams {
             return reject("unexpected universe parameters of a quotient declaration");
         }
-        self.check_name(q.cval.name)?;
+        self.check_name_free(q.cval.name)?;
         self.check_duplicated_univ_params(&q.cval.level_params)?;
+        // The package comes whole and in order, as `add_quot` declares it: `Quot.mk` names the
+        // quotient type, `Quot.lift` and `Quot.ind` both (spec 014 FR20).
+        let needs: &[(NameId, QuotKind)] = match q.kind {
+            QuotKind::Type => &[],
+            QuotKind::Ctor => &[(n.quot, QuotKind::Type)],
+            QuotKind::Lift | QuotKind::Ind => {
+                &[(n.quot, QuotKind::Type), (n.quot_mk, QuotKind::Ctor)]
+            }
+        };
+        for &(c, k) in needs {
+            self.ensure(c)?;
+            if !matches!(self.find_const(c).as_deref(), Some(ConstantInfo::Quot(x)) if x.kind == k)
+            {
+                return reject(format!(
+                    "quotient declaration '{}' before the quotient package's '{}'",
+                    self.st.name_to_string(q.cval.name),
+                    self.st.name_to_string(c)
+                ));
+            }
+        }
         let expected = self.quot_type(q.kind, &q.cval.level_params.clone())?;
         if !expr_eqv(&self.st, expected, q.cval.ty) {
             return reject(format!(
