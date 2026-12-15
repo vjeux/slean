@@ -117,6 +117,7 @@ impl Store {
             c: r.c,
             d: r.d,
             hf: 0,
+            pad: [0; 2],
         };
         self.data.exprs.write(id, n);
     }

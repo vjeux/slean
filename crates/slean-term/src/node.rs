@@ -346,6 +346,7 @@ pub struct ExprNode {
     /// The structural hash (the low [`HASH_BITS`] bits; [`ExprNode::hash`] spreads them to
     /// 64) and the `HAS_*` flags (the 4 high bits).
     pub(crate) hf: u32,
+    pub(crate) pad: [u32; 2],
 }
 
 /// The saturated loose bound variable range of an [`ExprNode`].
@@ -426,6 +427,7 @@ impl ExprNode {
         c: 0,
         d: 0,
         hf: 0,
+        pad: [0; 2],
     };
 }
 
@@ -896,7 +898,7 @@ mod tests {
 
     #[test]
     fn node_sizes() {
-        assert_eq!(std::mem::size_of::<ExprNode>(), 24);
+        assert_eq!(std::mem::size_of::<ExprNode>(), 32);
         assert_eq!(std::mem::size_of::<LevelNode>(), 24);
         assert_eq!(std::mem::size_of::<NameNode>(), 24);
     }
