@@ -2217,3 +2217,53 @@ fn literal_decoder_helpers_match_lean() {
             .is_none()
     );
 }
+
+/// spec 002 FR29: `Substring.Raw`'s exported implementations agree with stock Lean v4.36.0 on
+/// `"héllo world".toRawSubstring` (drop, isEmpty, get, prev, front, extract, all, takeWhile, ==,
+/// nextn, repair, substrEq).
+#[test]
+fn substring_impls_match_lean() {
+    use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRaw, SubstringRawApi};
+    use slean_init::core_data::init::data::string::substring as sb;
+    let ss = || p::string_to_raw_substring(s("héllo world"));
+    let pos = |i: usize| PosRaw::mk(Nat::small(i));
+    let st = |x: SubstringRaw| sb::substring_to_string_impl(x).as_str().to_string();
+    let idx = |p: PosRaw| nat_of(p.byte_idx().as_obj());
+    assert_eq!(
+        st(sb::substring_drop_impl(ss(), Nat::small(2))),
+        "llo world"
+    );
+    assert!(!sb::substring_is_empty_impl(ss()));
+    assert_eq!(
+        char::from_u32(sb::substring_get_impl(ss(), pos(1))),
+        Some('é')
+    );
+    assert_eq!(idx(sb::substring_prev_impl(ss(), pos(3))), 1);
+    assert_eq!(char::from_u32(sb::substring_front_impl(ss())), Some('h'));
+    assert_eq!(st(sb::substring_extract_impl(ss(), pos(1), pos(5))), "éll");
+    // Char.isAlpha: ASCII letters only.
+    let is_alpha = || {
+        Closure::from_fn(1, |a| {
+            let c = char::from_u32(a[0].unbox().unwrap() as u32).unwrap();
+            lean_types::Boxed::new(c.is_ascii_alphabetic()).into_obj()
+        })
+        .into_obj()
+    };
+    assert!(!sb::substring_all_impl(ss(), is_alpha()));
+    assert_eq!(st(sb::substring_take_while_impl(ss(), is_alpha())), "h");
+    assert!(sb::substring_beq_impl(ss(), ss()));
+    assert!(!sb::substring_beq_impl(
+        ss(),
+        p::string_to_raw_substring(s("héllo"))
+    ));
+    assert_eq!(idx(sb::substring_nextn(&ss(), Nat::small(3), pos(0))), 4);
+    let bad = SubstringRaw::mk(s("abc"), pos(1), pos(7));
+    assert_eq!(idx(sb::substring_repair(bad).stop_pos().clone()), 3);
+    assert!(sb::string_pos_raw_substr_eq(
+        &s("xabc"),
+        pos(1),
+        &s("abcd"),
+        pos(0),
+        &Nat::small(3)
+    ));
+}
