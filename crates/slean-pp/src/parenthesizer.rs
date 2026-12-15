@@ -8,7 +8,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::pretty_printer::parenthesizer as orig;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
@@ -301,7 +300,7 @@ pub fn parser_of_stack_parenthesizer(m: &mut ParenthesizerM<'_>, offset: &Nat) -
             .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
         slean_init::core_data::init::prelude::syntax_get_arg(&parent, &Nat::small(i))
     };
-    orig::parenthesizer_for_kind_unsafe(m, kind(&stx))
+    crate::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind(&stx)).map(|()| Obj::boxed(0))
 }
 
 /// The parenthesizers that do nothing: `pure ()`.
