@@ -163,6 +163,38 @@ pub fn find_at_sorted_q(decls: &LArray<Decl>, decl_name: Name) -> LOption<Decl> 
     LOption::from_option(find_at_sorted_q_ref(decls, &decl_name).cloned())
 }
 
+/// spec 019 FR9: `findAtSorted?` over a module's IR entries by their names' hashes, when the file
+/// they are mapped from has its column recorded (`slean_env::module_data::ir_decl_hashes`, spec
+/// 017 FR27): otherwise the binary search, whose every step reads a declaration and its name, each
+/// in a page of its own.
+fn find_ir_entry<'a>(ir: &'a LArray<Decl>, decl_name: &Name) -> Option<&'a Decl> {
+    match slean_env::module_data::ir_decl_hashes(lean_obj::retype_ref(ir)) {
+        Some(hashes) if hashes.len() == ir.len() => find_by_hashes(&hashes, ir, decl_name),
+        _ => find_at_sorted_q_ref(ir, decl_name),
+    }
+}
+
+/// spec 019 FR9: the declaration named `decl_name` in `decls` (sorted by `Name.quickLt`, so by name
+/// hash first), `hashes` holding each one's name hash in order: the run of equal hash holds it if
+/// any, and only its names are compared (`Name.beq`), as `findAtSorted?` finds it.
+fn find_by_hashes<'a>(
+    hashes: &[u64],
+    decls: &'a LArray<Decl>,
+    decl_name: &Name,
+) -> Option<&'a Decl> {
+    use lean_containers::Key as _;
+    let h = decl_name.key_hash();
+    let start = hashes.partition_point(|&x| x < h);
+    hashes[start..]
+        .iter()
+        .take_while(|&&x| x == h)
+        .enumerate()
+        .find_map(|(k, _)| {
+            let d = decls.get(start + k)?;
+            decl_name_ref(d).key_eq(decl_name).then_some(d)
+        })
+}
+
 fn module_ir_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
     LArray::<Decl>::from_obj(
         slean_env::environment::get_module_ir_entries(
@@ -252,7 +284,7 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
 pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> {
     if let Some(mod_idx) = slean_env::environment::get_module_idx_for_q(env, decl_name).get() {
         let ir = module_ir_entries(env, mod_idx);
-        if let Some(d) = find_at_sorted_q_ref(&ir, decl_name) {
+        if let Some(d) = find_ir_entry(&ir, decl_name) {
             return Some(d.clone());
         }
         let es = module_entries(env, mod_idx);
@@ -299,7 +331,7 @@ pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> 
         match slean_env::environment::get_module_idx_for_q(&env, &decl_name).get() {
             Some(mod_idx) => {
                 let ir = module_ir_entries(&env, mod_idx);
-                match find_at_sorted_q_ref(&ir, &decl_name) {
+                match find_ir_entry(&ir, &decl_name) {
                     Some(d) => Some(d.clone()),
                     None => {
                         find_at_sorted_q_ref(&module_entries(&env, mod_idx), &decl_name).cloned()
@@ -324,7 +356,7 @@ pub fn find_interp_decl_boxed(env: LeanEnvironment, decl_name: Name) -> LOption<
         match slean_env::environment::get_module_idx_for_q(&env, &decl_name).get() {
             Some(mod_idx) => {
                 let ir = module_ir_entries(&env, mod_idx);
-                match find_at_sorted_q_ref(&ir, &boxed) {
+                match find_ir_entry(&ir, &boxed) {
                     Some(d) => Some(d.clone()),
                     None => find_at_sorted_q_ref(&module_entries(&env, mod_idx), &boxed).cloned(),
                 }
@@ -656,4 +688,84 @@ lean_obj::import! {
 /// ports above this crate.
 fn is_boxed_name(name: &Name) -> bool {
     matches!(name.view(), NameView::Str { str, .. } if str.as_str() == "_boxed")
+}
+
+#[cfg(test)]
+mod find_by_hashes_tests {
+    use super::{find_at_sorted_q_ref, find_by_hashes};
+    use crate::compiler::ir::basic::decl_name_ref;
+    use lean_containers::Key as _;
+    use lean_containers::name::quick_cmp;
+    use lean_obj::{LArray, LString, Nat, Obj, Value};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::compiler::ir::basic::{
+        Decl, DeclApi, DeclInfo, DeclInfoApi, FnBody, FnBodyApi, IRType, IRTypeApi,
+    };
+    use lean_types::{Option as LOption, OptionApi};
+
+    /// `Name.anonymous` (`lean_box(0)`), without Init's compiled `Name.anonymous`, which a unit test
+    /// binary doesn't link.
+    fn anon() -> Name {
+        Name::from_obj(Obj::boxed(0))
+    }
+
+    fn decl(n: &Name) -> Decl {
+        let info = DeclInfo::mk(LOption::none(), Nat::from_u64(0), Nat::from_u64(0));
+        Decl::fdecl(
+            n.clone(),
+            LArray::new(),
+            IRType::object(),
+            FnBody::unreachable(),
+            info,
+        )
+    }
+
+    fn name(s: &str) -> Name {
+        lean_types::computed::name_str(anon(), LString::new(s))
+    }
+
+    /// A `Name.str` whose cached hash is `h`, not its own: distinct names of one hash.
+    fn name_with_hash(s: &str, h: u64) -> Name {
+        Name::from_obj(
+            Obj::new_ctor(1, [anon().into_obj(), LString::new(s).into_obj()], 8)
+                .u64(0, h)
+                .finish(),
+        )
+    }
+
+    /// The declarations sorted as Lean stores a module's IR entries (`declLt`: `Name.quickLt`),
+    /// and the column of their names' hashes.
+    fn sorted(names: &[Name]) -> (LArray<Decl>, Vec<u64>) {
+        let mut ds: Vec<Decl> = names.iter().map(decl).collect();
+        ds.sort_by(|a, b| quick_cmp(decl_name_ref(a), decl_name_ref(b)));
+        let hashes = ds.iter().map(|d| decl_name_ref(d).key_hash()).collect();
+        (LArray::from_vec(ds), hashes)
+    }
+
+    fn same(a: Option<&Decl>, b: Option<&Decl>) -> bool {
+        match (a, b) {
+            (Some(a), Some(b)) => a.as_obj().ptr_eq(b.as_obj()),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
+    /// spec 019 FR9: the search by hashes finds what `findAtSorted?` finds: every declaration,
+    /// none for an absent name, and in a run of names of one hash the one of that name.
+    #[test]
+    fn a_search_by_hashes_finds_what_find_at_sorted_finds() {
+        let mut names: Vec<Name> = (0..300).map(|i| name(&format!("decl{i}"))).collect();
+        let h = name("decl7").key_hash();
+        names.extend((0..3).map(|i| name_with_hash(&format!("twin{i}"), h)));
+        let (decls, hashes) = sorted(&names);
+        for n in &names {
+            let found = find_by_hashes(&hashes, &decls, n);
+            assert!(found.is_some(), "{n:?}");
+            assert!(same(found, find_at_sorted_q_ref(&decls, n)), "{n:?}");
+        }
+        for n in [name("absent"), name("decl300"), name_with_hash("twin3", h)] {
+            assert!(find_by_hashes(&hashes, &decls, &n).is_none());
+            assert!(find_at_sorted_q_ref(&decls, &n).is_none());
+        }
+    }
 }
