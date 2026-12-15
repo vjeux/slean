@@ -226,6 +226,14 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each `lake` invocation: run natively (`native: …`) or handed to Lean's Lake (`delegated: …`).",
     ),
     e(
+        "import-order",
+        "Each import's module order (`importModulesCore`'s, the toolchain's modules included): one line per import, its file and the modules (spec 030 FR28).",
+    ),
+    e(
+        "import-bases",
+        "A native `lake build`'s plan: each root module's dependency import prefix and the fork-server bases that would serve them (spec 030 FR28).",
+    ),
+    e(
         "cold-tail-trace",
         "Each function of the IR archive (`xtask slean --cold-tail-trace`) at its first run: symbol, CLOCK_REALTIME ns, pid, the archive initializer running (or -); each process first writes `#pid argv`.",
     ),

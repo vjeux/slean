@@ -42,7 +42,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
       code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does, and
       answer slean's probes, and load once, printing as Lake's own build does, for `build` and
-      `setup-file` alike.
+      `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -1272,6 +1272,46 @@ pub fn run(args: &Args) -> Result<(), String> {
             "plain library (exit {}): {entry_plain}{}{}\nprecompiled library (exit {}, step 26's {}): {entry_pre}{}{}",
             r1.code, r1.out, r1.err, r2.code, e2.code, r2.out, r2.err
         ),
+    );
+    // 28. `SLEAN_LOG=import-bases` (spec 030 FR28): a native build's plan reports each root
+    // module's dependency import prefix and the fork-server bases serving them (root modules
+    // importing D.B, D.B and D.C, and D.C: the base [D.A, D.B] serves two of them first).
+    let ib = scratch.join("import-bases");
+    self::write(
+        &ib.join("dep/lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"D\"\nglobs = [\"D.+\"]\n",
+    )?;
+    self::write(&ib.join("dep/D/A.lean"), "def a := 1\n")?;
+    self::write(&ib.join("dep/D/B.lean"), "import D.A\ndef b := a\n")?;
+    self::write(&ib.join("dep/D/C.lean"), "def c := 3\n")?;
+    let ib_root = ib.join("root");
+    self::write(
+        &ib_root.join("lakefile.toml"),
+        "name = \"root\"\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\nglobs = [\"R.+\"]\n",
+    )?;
+    self::write(&ib_root.join("R/X.lean"), "import D.B\ndef x := b\n")?;
+    self::write(
+        &ib_root.join("R/Y.lean"),
+        "import D.B\nimport D.C\ndef y := b + c\n",
+    )?;
+    self::write(&ib_root.join("R/Z.lean"), "import D.C\ndef z := c\n")?;
+    run_in(&ib_root, &lake, &["update"], &native_env)?;
+    let ib_log = scratch.join("import-bases.log");
+    let ib_log_arg = format!("import-bases={}", ib_log.to_string_lossy());
+    let ib_run = run_in(
+        &ib_root,
+        &lake,
+        &["build", "R"],
+        &[native_env[0], ("SLEAN_LOG", ib_log_arg.as_str())],
+    )?;
+    let report = std::fs::read_to_string(&ib_log).unwrap_or_default();
+    step(
+        28,
+        "import-bases: a plan's fork-server bases reported",
+        ib_run.code == 0
+            && report.contains("3 root modules, 3 dependency modules; dependency-prefix imports over all root modules 6")
+            && report.contains("base 1: 2 modules (ends at D.B), serves 2 root modules, +4 imports"),
+        format!("exit {}: {report}{}{}", ib_run.code, ib_run.out, ib_run.err),
     );
     // 29. The entry answers slean's probes (spec 031 FR20, FR25): a library that needs a custom
     // target, built once, then a no-op through the entry is native (the probe found its target

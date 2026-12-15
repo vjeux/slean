@@ -288,6 +288,10 @@ fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
             return 1;
         }
     }
+    // Phase 2a's fork-server bases for this plan (Space memory slean/in-process-lake-build-audit.md).
+    if let Some(target) = slean_config::log("import-bases") {
+        target.write(&super::bases::report(plan, 8));
+    }
     // spec 037 FR4: dependencies never built here come from the CDN when `SLEAN_CDN` names a
     // channel (a `--no-build` run fetches nothing).
     if !inv.opts.no_build {

@@ -1298,6 +1298,11 @@ pub fn import_modules_core(
     core.go(imports, true, is_exported, true, false)?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
+    // spec 030 FR28: the import order a fork-server base must be a prefix of.
+    if let Some(target) = slean_config::log("import-order") {
+        let s = ImportState::from_obj(lean_calls::init::system::st::r_ref_get_(st).into_obj());
+        log_import_order(&target, &s);
+    }
     if (global_level as u8) < OLeanLevel::Private as u8 {
         for i in imports.iter() {
             if let Some(d) = core.lookup(i.module()).and_then(|m| main_module(&m)) {
@@ -1872,6 +1877,22 @@ fn import_modules_body(
     importing.set(Obj::boxed(0));
     run_init.set(Obj::boxed(0));
     r
+}
+
+/// spec 030 FR28 (`SLEAN_LOG=import-order`): one line, the file this process was given (its first
+/// argument ending in `.lean`, else `-`), the number of modules, and the modules in the order the
+/// closure walk found them.
+fn log_import_order(target: &slean_config::LogTarget, s: &ImportState) {
+    let file = std::env::args()
+        .skip(1)
+        .find(|a| a.ends_with(".lean"))
+        .unwrap_or_else(|| "-".into());
+    let names: Vec<String> = s.module_names().iter().map(name_string).collect();
+    target.write(&format!(
+        "import-order: {file} {} {}\n",
+        names.len(),
+        names.join(" ")
+    ));
 }
 
 /// `withImportModules imports opts act trustLevel` (unsafe): `act` on the imported environment

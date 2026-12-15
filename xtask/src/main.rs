@@ -36,6 +36,7 @@ mod grammar_gen_pp;
 mod ide_smoke;
 mod images_aot_check;
 mod import_drift;
+mod import_orders;
 mod ir;
 mod kbench;
 mod kimina;
@@ -281,6 +282,7 @@ fn main() {
         Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("import-orders") => import_orders::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),
