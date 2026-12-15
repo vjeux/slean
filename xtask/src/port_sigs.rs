@@ -419,7 +419,8 @@ pub(crate) fn skeleton_parts_from_ir(
         }) else {
             continue;
         };
-        if lean_h_inline.contains(&c) {
+        // lean.h's `static inline` functions have no symbol, but those the runtime exports do.
+        if lean_h_inline.contains(&c) && !runtime_lean_h_exports().contains(&c) {
             continue;
         }
         let ps: Option<Vec<(&'static str, bool)>> = d
@@ -434,7 +435,7 @@ pub(crate) fn skeleton_parts_from_ir(
                 }
             })
             .collect();
-        if let (Some(ps), Some(r)) = (ps, rust_type(d.result_type())) {
+        if let (Some(ps), Some(r)) = (ps, rust_type(d.result_type()).filter(|r| *r != "()")) {
             let comment = format!("{name} (boxed, over its extern symbol)");
             extern_boxed.push((boxed, c, ps, r, comment));
         }
@@ -493,6 +494,37 @@ pub(crate) fn skeleton_parts_from_ir(
         phase_runtime,
         phase_meta,
     }
+}
+
+/// spec 016 FR35, spec 002 FR30: lean.h's `static inline` functions the runtime exports as
+/// symbols (slean-rt-core's `lean_h_exports.rs`, for the object code compiled from Init's and Std's
+/// IR), over which an `@[extern]` declaration's boxed form can be built in Rust.
+pub(crate) fn runtime_lean_h_exports() -> &'static BTreeSet<String> {
+    static EXPORTS: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    EXPORTS.get_or_init(|| {
+        let path = crate::util::repo_root().join("crates/slean-rt-core/src/lean_h_exports.rs");
+        lean_h_export_names(&std::fs::read_to_string(path).unwrap_or_default())
+    })
+}
+
+/// The `fn lean_<name>(` items of `lean_h_exports.rs`'s text (its definitions and its
+/// `twin_exports!` list).
+fn lean_h_export_names(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for line in text.lines() {
+        let mut rest = line;
+        while let Some(i) = rest.find("fn lean_") {
+            let tail = &rest[i + 3..];
+            let end = tail
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(tail.len());
+            if tail[end..].trim_start().starts_with('(') {
+                out.insert(tail[..end].to_string());
+            }
+            rest = &tail[end..];
+        }
+    }
+    out
 }
 
 pub(crate) fn skeleton_parts(
@@ -556,8 +588,9 @@ pub(crate) fn skeleton_parts(
             })
             // A C symbol the original's wrapper references: a linkable function, not one of
             // lean.h's `static inline` ones (`lean_uint8_to_uint64`), which only the original's
-            // compiled wrapper has.
-            && undefined.contains(&c)
+            // compiled wrapper has; or one of those the runtime exports as a symbol
+            // (slean-rt-core's `lean_h_exports`: `lean_thunk_get_own`, `lean_mk_thunk`, ...).
+            && (undefined.contains(&c) || runtime_lean_h_exports().contains(&c))
         {
             let ps: Option<Vec<(&'static str, bool)>> = d
                 .params()
@@ -575,7 +608,7 @@ pub(crate) fn skeleton_parts(
                     }
                 })
                 .collect();
-            if let (Some(ps), Some(r)) = (ps, rust_type(d.result_type())) {
+            if let (Some(ps), Some(r)) = (ps, rust_type(d.result_type()).filter(|r| *r != "()")) {
                 let comment = format!("{} (boxed, over its extern symbol)", d.name());
                 extern_boxed.push((s.clone(), c, ps, r, comment));
                 continue;
@@ -1054,6 +1087,18 @@ pub(crate) fn defined_symbols(lib: &Path) -> BTreeSet<String> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 016 FR35: the runtime's exported lean.h functions are read from both forms
+    /// `lean_h_exports.rs` writes them in.
+    #[test]
+    fn the_runtime_s_lean_h_exports_are_read() {
+        let text = "    fn lean_thunk_get_own(t: b_lean_obj_arg) -> lean_obj_res {\n\
+                    twin_exports! {\n    fn lean_mk_thunk(c: lean_obj_arg) -> lean_obj_res;\n}\n\
+                    // fn lean_not_a_fn\n";
+        let names = super::lean_h_export_names(text);
+        assert!(names.contains("lean_thunk_get_own") && names.contains("lean_mk_thunk"));
+        assert!(!names.contains("lean_not_a_fn"));
+    }
+
     use super::ordered_imports;
     use std::collections::BTreeSet;
 

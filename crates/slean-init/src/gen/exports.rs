@@ -1298,21 +1298,14 @@ lean_obj::export! {
         l_Sum_inl_elim___redArg(O, O) -> O; // Sum.inl.elim._redArg def (Object, TObject) : TObject
         l_Sum_inr_elim(O, O, O, O, O, O) -> O; // Sum.inr.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Sum_inr_elim___redArg(O, O) -> O; // Sum.inr.elim._redArg def (Object, TObject) : TObject
-        l_Task_bind___boxed(O, O, O, O, O, O) -> O; // Task.bind (boxed)
-        l_Task_get___boxed(O, O) -> O; // Task.get (boxed)
-        l_Task_map___boxed(O, O, O, O, O, O) -> O; // Task.map (boxed)
-        l_Task_spawn___boxed(O, O, O) -> O; // Task.spawn (boxed)
         l_Thunk_bind(O, O, O, O) -> O; // Thunk.bind def (Erased, Erased, Object, Object) : Object
         l_Thunk_bind___redArg(O, O) -> O; // Thunk.bind._redArg def (Object, Object) : Object
         l_Thunk_fnImpl(O, O, O) -> O; // Thunk.fnImpl def (Erased, @& Object, Tagged) : TObject
         l_Thunk_fnImpl___boxed(O, O, O) -> O; // Thunk.fnImpl (boxed)
         l_Thunk_fnImpl___redArg(O) -> O; // Thunk.fnImpl._redArg def (@& Object) : TObject
         l_Thunk_fnImpl___redArg___boxed(O) -> O; // Thunk.fnImpl._redArg (boxed)
-        l_Thunk_get___boxed(O, O) -> O; // Thunk.get (boxed)
         l_Thunk_map(O, O, O, O) -> O; // Thunk.map def (Erased, Erased, TObject, Object) : Object
         l_Thunk_map___redArg(O, O) -> O; // Thunk.map._redArg def (TObject, Object) : Object
-        l_Thunk_mk___boxed(O, O) -> O; // Thunk.mk (boxed)
-        l_Thunk_pure___boxed(O, O) -> O; // Thunk.pure (boxed)
         l_bne(O, O, O, O) -> u8; // bne def (Erased, Object, TObject, TObject) : UInt8
         l_bne___boxed(O, O, O, O) -> O; // bne (boxed)
         l_bne___redArg(O, O, O) -> u8; // bne._redArg def (Object, TObject, TObject) : UInt8
@@ -1414,8 +1407,6 @@ lean_obj::export! {
         l_iteInduction___redArg___boxed(O, O, O) -> O; // iteInduction._redArg (boxed)
         l_noConfusionEnum(O, O, O, O, O, O) -> O; // noConfusionEnum def (Erased, Object, Erased, TObject, TObject, Erased) : TObject
         l_noConfusionEnum___redArg(O, O, O) -> O; // noConfusionEnum._redArg def (Object, TObject, TObject) : TObject
-        l_strictAnd___boxed(O, O) -> O; // strictAnd (boxed)
-        l_strictOr___boxed(O, O) -> O; // strictOr (boxed)
         l_thunkCoe(O) -> O; // thunkCoe def (Erased) : Object
         l_thunkCoe___redArg() -> O; // thunkCoe._redArg def (Void) : Object
         l_thunkCoe___redArg___boxed(O) -> O; // thunkCoe._redArg (boxed)
@@ -1425,7 +1416,16 @@ lean_obj::export! {
         l_toBoolUsing___redArg___boxed(O) -> O; // toBoolUsing._redArg (boxed)
     ];
     extern_boxed [
+        l_Task_bind___boxed = lean_task_bind(void, void, O, O, O, u8) -> O; // Task.bind (boxed, over its extern symbol)
+        l_Task_get___boxed = lean_task_get_own(void, O) -> O; // Task.get (boxed, over its extern symbol)
+        l_Task_map___boxed = lean_task_map(void, void, O, O, O, u8) -> O; // Task.map (boxed, over its extern symbol)
         l_Task_pure___boxed = lean_task_pure(void, O) -> O; // Task.pure (boxed, over its extern symbol)
+        l_Task_spawn___boxed = lean_task_spawn(void, O, O) -> O; // Task.spawn (boxed, over its extern symbol)
+        l_Thunk_get___boxed = lean_thunk_get_own(void, O borrowed) -> O; // Thunk.get (boxed, over its extern symbol)
+        l_Thunk_mk___boxed = lean_mk_thunk(void, O) -> O; // Thunk.mk (boxed, over its extern symbol)
+        l_Thunk_pure___boxed = lean_thunk_pure(void, O) -> O; // Thunk.pure (boxed, over its extern symbol)
+        l_strictAnd___boxed = lean_strict_and(u8, u8) -> u8; // strictAnd (boxed, over its extern symbol)
+        l_strictOr___boxed = lean_strict_or(u8, u8) -> u8; // strictOr (boxed, over its extern symbol)
     ];
     aliases [l_term_u2205, l_term_x7b_x7d];
     globals [l_Task_Priority_dedicated, l_Task_Priority_default, l_Task_Priority_max, l_instInhabitedNonScalar, l_instInhabitedNonScalar_default, l_instInhabitedPNonScalar, l_instInhabitedPNonScalar_default, l_instInhabitedPUnit, l_instInhabitedProp, l_instInhabitedTrue, l_instTransIff];
@@ -1795,7 +1795,6 @@ lean_obj::export! {
         l_Array_mapM_map(O, O, O, O, O, O, O, O) -> O; // Array.mapM.map def (Erased, Erased, Erased, Object, TObject, Object, TObject, Object) : TObject
         l_Array_mapM_map___redArg(O, O, O, O, O) -> O; // Array.mapM.map._redArg def (Object, TObject, Object, TObject, Object) : TObject
         l_Array_map___redArg(O, O) -> O; // Array.map._redArg def (TObject, Object) : TObject
-        l_Array_markLinear___boxed(O, O) -> O; // Array.markLinear (boxed)
         l_Array_modify(O, O, O, O) -> O; // Array.modify def (Erased, Object, @& TObject, TObject) : Object
         l_Array_modifyMUnsafe(O, O, O, O, O, O) -> O; // Array.modifyMUnsafe def (Erased, Erased, Object, Object, TObject, TObject) : TObject
         l_Array_modifyMUnsafe___redArg(O, O, O, O) -> O; // Array.modifyMUnsafe._redArg def (Object, Object, TObject, TObject) : TObject
@@ -1816,10 +1815,8 @@ lean_obj::export! {
         l_Array_partition___redArg(O, O) -> O; // Array.partition._redArg def (Object, Object) : Object
         l_Array_popWhile(O, O, O) -> O; // Array.popWhile def (Erased, Object, Object) : Object
         l_Array_popWhile___redArg(O, O) -> O; // Array.popWhile._redArg def (Object, Object) : Object
-        l_Array_pop___boxed(O, O) -> O; // Array.pop (boxed)
         l_Array_prod(O, O, O, O) -> O; // Array.prod def (Erased, TObject, TObject, Object) : TObject
         l_Array_prod___redArg(O, O, O) -> O; // Array.prod._redArg def (TObject, TObject, Object) : TObject
-        l_Array_propagateMark___boxed(O, O, O, O) -> O; // Array.propagateMark (boxed)
         l_Array_range(O) -> O; // Array.range def (TObject) : Object
         l_Array_range_x27(O, O, O) -> O; // Array.range' def (TObject, TObject, TObject) : Object
         l_Array_reduceOption(O, O) -> O; // Array.reduceOption def (Erased, Object) : Object
@@ -1902,6 +1899,9 @@ lean_obj::export! {
         l___private_Init_Data_Array_Basic_0__Array_mapFinIdxMUnsafe_map___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map (boxed)
     ];
     extern_boxed [
+        l_Array_markLinear___boxed = lean_array_mark_linear(void, O) -> O; // Array.markLinear (boxed, over its extern symbol)
+        l_Array_pop___boxed = lean_array_pop(void, O) -> O; // Array.pop (boxed, over its extern symbol)
+        l_Array_propagateMark___boxed = lean_array_propagate_mark(void, void, O borrowed, O) -> O; // Array.propagateMark (boxed, over its extern symbol)
         l_Array_replicate___boxed = lean_mk_array(void, O, O) -> O; // Array.replicate (boxed, over its extern symbol)
     ];
     aliases [l_Array_instFunctor];
@@ -3271,7 +3271,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Cast, runtime_initialize_Init_Data_Nat_Basic] meta [];
     forward [
-        l_Int_add___boxed(O, O) -> O; // Int.add (boxed)
         l_Int_cast(O, O, O) -> O; // Int.cast def (Erased, TObject, TObject) : TObject
         l_Int_cast___redArg(O, O) -> O; // Int.cast._redArg def (TObject, TObject) : TObject
         l_Int_ctorElim(O, O, O, O, O) -> O; // Int.ctorElim def (Erased, @& TObject, @& TObject, Erased, TObject) : TObject
@@ -3280,25 +3279,16 @@ lean_obj::export! {
         l_Int_ctorElim___redArg___boxed(O, O) -> O; // Int.ctorElim._redArg (boxed)
         l_Int_ctorIdx(O) -> O; // Int.ctorIdx def (@& TObject) : TObject
         l_Int_ctorIdx___boxed(O) -> O; // Int.ctorIdx (boxed)
-        l_Int_decEq___boxed(O, O) -> O; // Int.decEq (boxed)
-        l_Int_decLe___boxed(O, O) -> O; // Int.decLe (boxed)
-        l_Int_decLt___boxed(O, O) -> O; // Int.decLt (boxed)
-        l_Int_decNonneg___boxed(O) -> O; // Int.decNonneg (boxed)
         l_Int_instDecidableEq(O, O) -> u8; // Int.instDecidableEq def (@& TObject, @& TObject) : UInt8
         l_Int_instDecidableEq___boxed(O, O) -> O; // Int.instDecidableEq (boxed)
         l_Int_instMax___lam__0___boxed(O, O) -> O; // Int.instMax._lam_0 (boxed)
         l_Int_instMin___lam__0___boxed(O, O) -> O; // Int.instMin._lam_0 (boxed)
-        l_Int_mul___boxed(O, O) -> O; // Int.mul (boxed)
-        l_Int_natAbs___boxed(O) -> O; // Int.natAbs (boxed)
         l_Int_negOfNat(O) -> O; // Int.negOfNat def (@& TObject) : TObject
         l_Int_negOfNat___boxed(O) -> O; // Int.negOfNat (boxed)
-        l_Int_negSucc___boxed(O) -> O; // Int.negSucc (boxed)
         l_Int_negSucc_elim(O, O, O, O) -> O; // Int.negSucc.elim def (Erased, @& TObject, Erased, TObject) : TObject
         l_Int_negSucc_elim___boxed(O, O, O, O) -> O; // Int.negSucc.elim (boxed)
         l_Int_negSucc_elim___redArg(O, O) -> O; // Int.negSucc.elim._redArg def (@& TObject, TObject) : TObject
         l_Int_negSucc_elim___redArg___boxed(O, O) -> O; // Int.negSucc.elim._redArg (boxed)
-        l_Int_neg___boxed(O) -> O; // Int.neg (boxed)
-        l_Int_ofNat___boxed(O) -> O; // Int.ofNat (boxed)
         l_Int_ofNat_elim(O, O, O, O) -> O; // Int.ofNat.elim def (Erased, @& TObject, Erased, TObject) : TObject
         l_Int_ofNat_elim___boxed(O, O, O, O) -> O; // Int.ofNat.elim (boxed)
         l_Int_ofNat_elim___redArg(O, O) -> O; // Int.ofNat.elim._redArg def (@& TObject, TObject) : TObject
@@ -3307,7 +3297,6 @@ lean_obj::export! {
         l_Int_sign___boxed(O) -> O; // Int.sign (boxed)
         l_Int_subNatNat(O, O) -> O; // Int.subNatNat def (@& TObject, @& TObject) : TObject
         l_Int_subNatNat___boxed(O, O) -> O; // Int.subNatNat (boxed)
-        l_Int_sub___boxed(O, O) -> O; // Int.sub (boxed)
         l_Int_toNat(O) -> O; // Int.toNat def (@& TObject) : TObject
         l_Int_toNat___boxed(O) -> O; // Int.toNat (boxed)
         l_Int_toNat_x3f(O) -> O; // Int.toNat? def (@& TObject) : TObject
@@ -3317,6 +3306,19 @@ lean_obj::export! {
         l_instCoeTailIntOfIntCast(O, O) -> O; // instCoeTailIntOfIntCast def (Erased, TObject) : TObject
         l_instCoeTailIntOfIntCast___redArg(O) -> O; // instCoeTailIntOfIntCast._redArg def (TObject) : TObject
         l_instIntCastInt___lam__0___boxed(O) -> O; // instIntCastInt._lam_0 (boxed)
+    ];
+    extern_boxed [
+        l_Int_add___boxed = lean_int_add(O borrowed, O borrowed) -> O; // Int.add (boxed, over its extern symbol)
+        l_Int_decEq___boxed = lean_int_dec_eq(O borrowed, O borrowed) -> u8; // Int.decEq (boxed, over its extern symbol)
+        l_Int_decLe___boxed = lean_int_dec_le(O borrowed, O borrowed) -> u8; // Int.decLe (boxed, over its extern symbol)
+        l_Int_decLt___boxed = lean_int_dec_lt(O borrowed, O borrowed) -> u8; // Int.decLt (boxed, over its extern symbol)
+        l_Int_decNonneg___boxed = lean_int_dec_nonneg(O borrowed) -> u8; // Int.decNonneg (boxed, over its extern symbol)
+        l_Int_mul___boxed = lean_int_mul(O borrowed, O borrowed) -> O; // Int.mul (boxed, over its extern symbol)
+        l_Int_natAbs___boxed = lean_nat_abs(O borrowed) -> O; // Int.natAbs (boxed, over its extern symbol)
+        l_Int_negSucc___boxed = lean_int_neg_succ_of_nat(O) -> O; // Int.negSucc (boxed, over its extern symbol)
+        l_Int_neg___boxed = lean_int_neg(O borrowed) -> O; // Int.neg (boxed, over its extern symbol)
+        l_Int_ofNat___boxed = lean_nat_to_int(O) -> O; // Int.ofNat (boxed, over its extern symbol)
+        l_Int_sub___boxed = lean_int_sub(O borrowed, O borrowed) -> O; // Int.sub (boxed, over its extern symbol)
     ];
     aliases [l_Int_instAdd, l_Int_instMax, l_Int_instMin, l_Int_instMul, l_Int_instNatPow, l_Int_instNegInt, l_Int_instSub, l_instIntCastInt, l_instNatCastInt];
     globals [l_Int_instDvd, l_Int_instInhabited, l_Int_instLEInt, l_Int_instLTInt];
@@ -3367,11 +3369,13 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Nat_Div_Basic] meta [];
     forward [
-        l_Int_divExact___boxed(O, O, O) -> O; // Int.divExact (boxed)
-        l_Int_ediv___boxed(O, O) -> O; // Int.ediv (boxed)
-        l_Int_emod___boxed(O, O) -> O; // Int.emod (boxed)
-        l_Int_tdiv___boxed(O, O) -> O; // Int.tdiv (boxed)
-        l_Int_tmod___boxed(O, O) -> O; // Int.tmod (boxed)
+    ];
+    extern_boxed [
+        l_Int_divExact___boxed = lean_int_div_exact(O borrowed, O borrowed, void) -> O; // Int.divExact (boxed, over its extern symbol)
+        l_Int_ediv___boxed = lean_int_ediv(O borrowed, O borrowed) -> O; // Int.ediv (boxed, over its extern symbol)
+        l_Int_emod___boxed = lean_int_emod(O borrowed, O borrowed) -> O; // Int.emod (boxed, over its extern symbol)
+        l_Int_tdiv___boxed = lean_int_div(O borrowed, O borrowed) -> O; // Int.tdiv (boxed, over its extern symbol)
+        l_Int_tmod___boxed = lean_int_mod(O borrowed, O borrowed) -> O; // Int.tmod (boxed, over its extern symbol)
     ];
     aliases [l_Int_instDiv, l_Int_instMod];
     globals [];
@@ -4141,13 +4145,13 @@ lean_obj::export! {
     forward [
         l_Nat_bitwise(O, O, O) -> O; // Nat.bitwise def (Object, @& TObject, @& TObject) : TObject
         l_Nat_bitwise___boxed(O, O, O) -> O; // Nat.bitwise (boxed)
-        l_Nat_land___boxed(O, O) -> O; // Nat.land (boxed)
-        l_Nat_lor___boxed(O, O) -> O; // Nat.lor (boxed)
-        l_Nat_shiftRight___boxed(O, O) -> O; // Nat.shiftRight (boxed)
-        l_Nat_xor___boxed(O, O) -> O; // Nat.xor (boxed)
     ];
     extern_boxed [
+        l_Nat_land___boxed = lean_nat_land(O borrowed, O borrowed) -> O; // Nat.land (boxed, over its extern symbol)
+        l_Nat_lor___boxed = lean_nat_lor(O borrowed, O borrowed) -> O; // Nat.lor (boxed, over its extern symbol)
         l_Nat_shiftLeft___boxed = lean_nat_shiftl(O borrowed, O borrowed) -> O; // Nat.shiftLeft (boxed, over its extern symbol)
+        l_Nat_shiftRight___boxed = lean_nat_shiftr(O borrowed, O borrowed) -> O; // Nat.shiftRight (boxed, over its extern symbol)
+        l_Nat_xor___boxed = lean_nat_lxor(O borrowed, O borrowed) -> O; // Nat.xor (boxed, over its extern symbol)
     ];
     aliases [l_Nat_instAndOp, l_Nat_instOrOp, l_Nat_instShiftLeft, l_Nat_instShiftRight, l_Nat_instXorOp];
     globals [];
@@ -4170,9 +4174,11 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_NeZero, runtime_initialize_Init_WF, runtime_initialize_Init_WFTactics] meta [runtime_initialize_Init_MetaTypes];
     forward [
-        l_Nat_divExact___boxed(O, O, O) -> O; // Nat.divExact (boxed)
         l_Nat_div_inductionOn(O, O, O, O, O) -> O; // Nat.div.inductionOn def (Erased, TObject, TObject, TObject, TObject) : TObject
         l_Nat_div_inductionOn___redArg(O, O, O, O) -> O; // Nat.div.inductionOn._redArg def (TObject, TObject, TObject, TObject) : TObject
+    ];
+    extern_boxed [
+        l_Nat_divExact___boxed = lean_nat_div_exact(O borrowed, O borrowed, void) -> O; // Nat.divExact (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -5072,8 +5078,6 @@ lean_obj::export! {
         l_ISize_ofIntLE___redArg___boxed(O) -> O; // ISize.ofIntLE._redArg (boxed)
         l_ISize_ofIntTruncate(O) -> usize; // ISize.ofIntTruncate def (@& TObject) : USize
         l_ISize_ofIntTruncate___boxed(O) -> O; // ISize.ofIntTruncate (boxed)
-        l_ISize_ofInt___boxed(O) -> O; // ISize.ofInt (boxed)
-        l_ISize_ofNat___boxed(O) -> O; // ISize.ofNat (boxed)
         l_ISize_pow(usize, O) -> usize; // ISize.pow def (USize, @& TObject) : USize
         l_ISize_pow___boxed(O, O) -> O; // ISize.pow (boxed)
         l_ISize_shiftLeft___boxed(O, O) -> O; // ISize.shiftLeft (boxed)
@@ -5093,7 +5097,6 @@ lean_obj::export! {
         l_ISize_toInt32___boxed(O) -> O; // ISize.toInt32 (boxed)
         l_ISize_toInt64___boxed(O) -> O; // ISize.toInt64 (boxed)
         l_ISize_toInt8___boxed(O) -> O; // ISize.toInt8 (boxed)
-        l_ISize_toInt___boxed(O) -> O; // ISize.toInt (boxed)
         l_ISize_toNatClampNeg(usize) -> O; // ISize.toNatClampNeg def (USize) : TObject
         l_ISize_toNatClampNeg___boxed(O) -> O; // ISize.toNatClampNeg (boxed)
         l_ISize_xor___boxed(O, O) -> O; // ISize.xor (boxed)
@@ -5121,8 +5124,6 @@ lean_obj::export! {
         l_Int16_ofIntLE___redArg___boxed(O) -> O; // Int16.ofIntLE._redArg (boxed)
         l_Int16_ofIntTruncate(O) -> u16; // Int16.ofIntTruncate def (@& TObject) : UInt16
         l_Int16_ofIntTruncate___boxed(O) -> O; // Int16.ofIntTruncate (boxed)
-        l_Int16_ofInt___boxed(O) -> O; // Int16.ofInt (boxed)
-        l_Int16_ofNat___boxed(O) -> O; // Int16.ofNat (boxed)
         l_Int16_shiftLeft___boxed(O, O) -> O; // Int16.shiftLeft (boxed)
         l_Int16_shiftRight___boxed(O, O) -> O; // Int16.shiftRight (boxed)
         l_Int16_sub___boxed(O, O) -> O; // Int16.sub (boxed)
@@ -5132,7 +5133,6 @@ lean_obj::export! {
         l_Int16_toInt32___boxed(O) -> O; // Int16.toInt32 (boxed)
         l_Int16_toInt64___boxed(O) -> O; // Int16.toInt64 (boxed)
         l_Int16_toInt8___boxed(O) -> O; // Int16.toInt8 (boxed)
-        l_Int16_toInt___boxed(O) -> O; // Int16.toInt (boxed)
         l_Int16_toNatClampNeg(u16) -> O; // Int16.toNatClampNeg def (UInt16) : TObject
         l_Int16_toNatClampNeg___boxed(O) -> O; // Int16.toNatClampNeg (boxed)
         l_Int16_xor___boxed(O, O) -> O; // Int16.xor (boxed)
@@ -5160,8 +5160,6 @@ lean_obj::export! {
         l_Int32_ofIntLE___redArg___boxed(O) -> O; // Int32.ofIntLE._redArg (boxed)
         l_Int32_ofIntTruncate(O) -> u32; // Int32.ofIntTruncate def (@& TObject) : UInt32
         l_Int32_ofIntTruncate___boxed(O) -> O; // Int32.ofIntTruncate (boxed)
-        l_Int32_ofInt___boxed(O) -> O; // Int32.ofInt (boxed)
-        l_Int32_ofNat___boxed(O) -> O; // Int32.ofNat (boxed)
         l_Int32_shiftLeft___boxed(O, O) -> O; // Int32.shiftLeft (boxed)
         l_Int32_shiftRight___boxed(O, O) -> O; // Int32.shiftRight (boxed)
         l_Int32_sub___boxed(O, O) -> O; // Int32.sub (boxed)
@@ -5171,7 +5169,6 @@ lean_obj::export! {
         l_Int32_toInt16___boxed(O) -> O; // Int32.toInt16 (boxed)
         l_Int32_toInt64___boxed(O) -> O; // Int32.toInt64 (boxed)
         l_Int32_toInt8___boxed(O) -> O; // Int32.toInt8 (boxed)
-        l_Int32_toInt___boxed(O) -> O; // Int32.toInt (boxed)
         l_Int32_toNatClampNeg(u32) -> O; // Int32.toNatClampNeg def (UInt32) : TObject
         l_Int32_toNatClampNeg___boxed(O) -> O; // Int32.toNatClampNeg (boxed)
         l_Int32_xor___boxed(O, O) -> O; // Int32.xor (boxed)
@@ -5199,8 +5196,6 @@ lean_obj::export! {
         l_Int64_ofIntLE___redArg___boxed(O) -> O; // Int64.ofIntLE._redArg (boxed)
         l_Int64_ofIntTruncate(O) -> u64; // Int64.ofIntTruncate def (@& TObject) : UInt64
         l_Int64_ofIntTruncate___boxed(O) -> O; // Int64.ofIntTruncate (boxed)
-        l_Int64_ofInt___boxed(O) -> O; // Int64.ofInt (boxed)
-        l_Int64_ofNat___boxed(O) -> O; // Int64.ofNat (boxed)
         l_Int64_shiftLeft___boxed(O, O) -> O; // Int64.shiftLeft (boxed)
         l_Int64_shiftRight___boxed(O, O) -> O; // Int64.shiftRight (boxed)
         l_Int64_sub___boxed(O, O) -> O; // Int64.sub (boxed)
@@ -5210,7 +5205,6 @@ lean_obj::export! {
         l_Int64_toInt16___boxed(O) -> O; // Int64.toInt16 (boxed)
         l_Int64_toInt32___boxed(O) -> O; // Int64.toInt32 (boxed)
         l_Int64_toInt8___boxed(O) -> O; // Int64.toInt8 (boxed)
-        l_Int64_toInt___boxed(O) -> O; // Int64.toInt (boxed)
         l_Int64_toNatClampNeg(u64) -> O; // Int64.toNatClampNeg def (UInt64) : TObject
         l_Int64_toNatClampNeg___boxed(O) -> O; // Int64.toNatClampNeg (boxed)
         l_Int64_xor___boxed(O, O) -> O; // Int64.xor (boxed)
@@ -5238,8 +5232,6 @@ lean_obj::export! {
         l_Int8_ofIntLE___redArg___boxed(O) -> O; // Int8.ofIntLE._redArg (boxed)
         l_Int8_ofIntTruncate(O) -> u8; // Int8.ofIntTruncate def (@& TObject) : UInt8
         l_Int8_ofIntTruncate___boxed(O) -> O; // Int8.ofIntTruncate (boxed)
-        l_Int8_ofInt___boxed(O) -> O; // Int8.ofInt (boxed)
-        l_Int8_ofNat___boxed(O) -> O; // Int8.ofNat (boxed)
         l_Int8_shiftLeft___boxed(O, O) -> O; // Int8.shiftLeft (boxed)
         l_Int8_shiftRight___boxed(O, O) -> O; // Int8.shiftRight (boxed)
         l_Int8_sub___boxed(O, O) -> O; // Int8.sub (boxed)
@@ -5249,7 +5241,6 @@ lean_obj::export! {
         l_Int8_toInt16___boxed(O) -> O; // Int8.toInt16 (boxed)
         l_Int8_toInt32___boxed(O) -> O; // Int8.toInt32 (boxed)
         l_Int8_toInt64___boxed(O) -> O; // Int8.toInt64 (boxed)
-        l_Int8_toInt___boxed(O) -> O; // Int8.toInt (boxed)
         l_Int8_toNatClampNeg(u8) -> O; // Int8.toNatClampNeg def (UInt8) : TObject
         l_Int8_toNatClampNeg___boxed(O) -> O; // Int8.toNatClampNeg (boxed)
         l_Int8_xor___boxed(O, O) -> O; // Int8.xor (boxed)
@@ -5303,6 +5294,23 @@ lean_obj::export! {
         l_instMinInt32___lam__0___boxed(O, O) -> O; // instMinInt32._lam_0 (boxed)
         l_instMinInt64___lam__0___boxed(O, O) -> O; // instMinInt64._lam_0 (boxed)
         l_instMinInt8___lam__0___boxed(O, O) -> O; // instMinInt8._lam_0 (boxed)
+    ];
+    extern_boxed [
+        l_ISize_ofInt___boxed = lean_isize_of_int(O borrowed) -> usize; // ISize.ofInt (boxed, over its extern symbol)
+        l_ISize_ofNat___boxed = lean_isize_of_nat(O borrowed) -> usize; // ISize.ofNat (boxed, over its extern symbol)
+        l_ISize_toInt___boxed = lean_isize_to_int(usize) -> O; // ISize.toInt (boxed, over its extern symbol)
+        l_Int16_ofInt___boxed = lean_int16_of_int(O borrowed) -> u16; // Int16.ofInt (boxed, over its extern symbol)
+        l_Int16_ofNat___boxed = lean_int16_of_nat(O borrowed) -> u16; // Int16.ofNat (boxed, over its extern symbol)
+        l_Int16_toInt___boxed = lean_int16_to_int(u16) -> O; // Int16.toInt (boxed, over its extern symbol)
+        l_Int32_ofInt___boxed = lean_int32_of_int(O borrowed) -> u32; // Int32.ofInt (boxed, over its extern symbol)
+        l_Int32_ofNat___boxed = lean_int32_of_nat(O borrowed) -> u32; // Int32.ofNat (boxed, over its extern symbol)
+        l_Int32_toInt___boxed = lean_int32_to_int(u32) -> O; // Int32.toInt (boxed, over its extern symbol)
+        l_Int64_ofInt___boxed = lean_int64_of_int(O borrowed) -> u64; // Int64.ofInt (boxed, over its extern symbol)
+        l_Int64_ofNat___boxed = lean_int64_of_nat(O borrowed) -> u64; // Int64.ofNat (boxed, over its extern symbol)
+        l_Int64_toInt___boxed = lean_int64_to_int_sint(u64) -> O; // Int64.toInt (boxed, over its extern symbol)
+        l_Int8_ofInt___boxed = lean_int8_of_int(O borrowed) -> u8; // Int8.ofInt (boxed, over its extern symbol)
+        l_Int8_ofNat___boxed = lean_int8_of_nat(O borrowed) -> u8; // Int8.ofNat (boxed, over its extern symbol)
+        l_Int8_toInt___boxed = lean_int8_to_int(u8) -> O; // Int8.toInt (boxed, over its extern symbol)
     ];
     aliases [l_ISize_instNeg, l_Int16_instNeg, l_Int32_instNeg, l_Int64_instNeg, l_Int8_instNeg, l_instAddISize, l_instAddInt16, l_instAddInt32, l_instAddInt64, l_instAddInt8, l_instAndOpISize, l_instAndOpInt16, l_instAndOpInt32, l_instAndOpInt64, l_instAndOpInt8, l_instComplementISize, l_instComplementInt16, l_instComplementInt32, l_instComplementInt64, l_instComplementInt8, l_instDivISize, l_instDivInt16, l_instDivInt32, l_instDivInt64, l_instDivInt8, l_instHashableISize, l_instHashableInt16, l_instHashableInt32, l_instHashableInt64, l_instHashableInt8, l_instMaxISize, l_instMaxInt16, l_instMaxInt32, l_instMaxInt64, l_instMaxInt8, l_instMinISize, l_instMinInt16, l_instMinInt32, l_instMinInt64, l_instMinInt8, l_instModISize, l_instModInt16, l_instModInt32, l_instModInt64, l_instModInt8, l_instMulISize, l_instMulInt16, l_instMulInt32, l_instMulInt64, l_instMulInt8, l_instOrOpISize, l_instOrOpInt16, l_instOrOpInt32, l_instOrOpInt64, l_instOrOpInt8, l_instPowISizeNat, l_instPowInt16Nat, l_instPowInt32Nat, l_instPowInt64Nat, l_instPowInt8Nat, l_instReprISize, l_instReprInt16, l_instReprInt32, l_instReprInt64, l_instReprInt8, l_instShiftLeftISize, l_instShiftLeftInt16, l_instShiftLeftInt32, l_instShiftLeftInt64, l_instShiftLeftInt8, l_instShiftRightISize, l_instShiftRightInt16, l_instShiftRightInt32, l_instShiftRightInt64, l_instShiftRightInt8, l_instSubISize, l_instSubInt16, l_instSubInt32, l_instSubInt64, l_instSubInt8, l_instToStringISize, l_instToStringInt16, l_instToStringInt32, l_instToStringInt64, l_instToStringInt8, l_instXorOpISize, l_instXorOpInt16, l_instXorOpInt32, l_instXorOpInt64, l_instXorOpInt8];
     globals [l_ISize_size, l_Int16_size, l_Int32_size, l_Int64_size, l_Int8_size, l_instLEISize, l_instLEInt16, l_instLEInt32, l_instLEInt64, l_instLEInt8, l_instLTISize, l_instLTInt16, l_instLTInt32, l_instLTInt64, l_instLTInt8, l_instReprAtomISize, l_instReprAtomInt16, l_instReprAtomInt32, l_instReprAtomInt64, l_instReprAtomInt8];
@@ -5360,13 +5368,10 @@ lean_obj::export! {
         l_ByteArray_validateUTF8_go___redArg(O, O) -> u8; // ByteArray.validateUTF8.go._redArg def (@& Object, TObject) : UInt8
         l_ByteArray_validateUTF8_go___redArg___boxed(O, O) -> O; // ByteArray.validateUTF8.go._redArg (boxed)
         l_String_Internal_toArray(O) -> O; // String.Internal.toArray def (Object) : Object
-        l_String_Pos_Raw_atEnd___boxed(O, O) -> O; // String.Pos.Raw.atEnd (boxed)
         l_String_Pos_Raw_extract_go_u2081(O, O, O, O) -> O; // String.Pos.Raw.extract.go₁ def (TObject, TObject, @& TObject, @& TObject) : TObject
         l_String_Pos_Raw_extract_go_u2081___boxed(O, O, O, O) -> O; // String.Pos.Raw.extract.go₁ (boxed)
         l_String_Pos_Raw_extract_go_u2082(O, O, O) -> O; // String.Pos.Raw.extract.go₂ def (TObject, @& TObject, @& TObject) : TObject
         l_String_Pos_Raw_extract_go_u2082___boxed(O, O, O) -> O; // String.Pos.Raw.extract.go₂ (boxed)
-        l_String_Pos_Raw_get_x27___boxed(O, O, O) -> O; // String.Pos.Raw.get' (boxed)
-        l_String_Pos_Raw_next_x27___boxed(O, O, O) -> O; // String.Pos.Raw.next' (boxed)
         l_String_Pos_Raw_offsetOfPos(O, O) -> O; // String.Pos.Raw.offsetOfPos def (@& Object, @& TObject) : TObject
         l_String_Pos_Raw_offsetOfPosAux(O, O, O, O) -> O; // String.Pos.Raw.offsetOfPosAux def (@& Object, @& TObject, TObject, TObject) : TObject
         l_String_Pos_Raw_offsetOfPosAux___boxed(O, O, O, O) -> O; // String.Pos.Raw.offsetOfPosAux (boxed)
@@ -5397,7 +5402,6 @@ lean_obj::export! {
         l_String_Pos_get_x21___boxed(O, O) -> O; // String.Pos.get! (boxed)
         l_String_Pos_get_x3f(O, O) -> O; // String.Pos.get? def (Object, @& TObject) : TObject
         l_String_Pos_get_x3f___boxed(O, O) -> O; // String.Pos.get? (boxed)
-        l_String_Pos_next___boxed(O, O, O) -> O; // String.Pos.next (boxed)
         l_String_Pos_next_x21(O, O) -> O; // String.Pos.next! def (Object, @& TObject) : TObject
         l_String_Pos_next_x21___boxed(O, O) -> O; // String.Pos.next! (boxed)
         l_String_Pos_next_x3f(O, O) -> O; // String.Pos.next? def (Object, @& TObject) : TObject
@@ -5589,16 +5593,12 @@ lean_obj::export! {
         l_String_Slice_slice_x21___boxed(O, O, O) -> O; // String.Slice.slice! (boxed)
         l_String_Slice_slice_x3f(O, O, O) -> O; // String.Slice.slice? def (Object, @& TObject, @& TObject) : TObject
         l_String_Slice_slice_x3f___boxed(O, O, O) -> O; // String.Slice.slice? (boxed)
-        l_String_atEnd___boxed(O, O) -> O; // String.atEnd (boxed)
-        l_String_decodeChar___boxed(O, O, O) -> O; // String.decodeChar (boxed)
         l_String_firstDiffPos_loop(O, O, O, O) -> O; // String.firstDiffPos.loop def (@& Object, @& Object, @& TObject, TObject) : TObject
         l_String_firstDiffPos_loop___boxed(O, O, O, O) -> O; // String.firstDiffPos.loop (boxed)
-        l_String_get_x27___boxed(O, O, O) -> O; // String.get' (boxed)
         l_String_instDecidableIsValid(O, O) -> u8; // String.instDecidableIsValid def (@& Object, @& TObject) : UInt8
         l_String_instDecidableIsValidForSlice(O, O) -> u8; // String.instDecidableIsValidForSlice def (@& Object, @& TObject) : UInt8
         l_String_instDecidableIsValidForSlice___boxed(O, O) -> O; // String.instDecidableIsValidForSlice (boxed)
         l_String_instDecidableIsValid___boxed(O, O) -> O; // String.instDecidableIsValid (boxed)
-        l_String_next_x27___boxed(O, O, O) -> O; // String.next' (boxed)
         l_String_offsetOfPos(O, O) -> O; // String.offsetOfPos def (@& Object, @& TObject) : TObject
         l_String_offsetOfPos___boxed(O, O) -> O; // String.offsetOfPos (boxed)
         l_String_pos(O, O, O) -> O; // String.pos def (@& Object, @& TObject, Erased) : TObject
@@ -5633,18 +5633,26 @@ lean_obj::export! {
     ];
     extern_boxed [
         l_ByteArray_validateUTF8___boxed = lean_string_validate_utf8(O borrowed) -> u8; // ByteArray.validateUTF8 (boxed, over its extern symbol)
+        l_String_Pos_Raw_atEnd___boxed = lean_string_utf8_at_end(O borrowed, O borrowed) -> u8; // String.Pos.Raw.atEnd (boxed, over its extern symbol)
         l_String_Pos_Raw_extract___boxed = lean_string_utf8_extract(O borrowed, O borrowed, O borrowed) -> O; // String.Pos.Raw.extract (boxed, over its extern symbol)
         l_String_Pos_Raw_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32; // String.Pos.Raw.get (boxed, over its extern symbol)
         l_String_Pos_Raw_get_x21___boxed = lean_string_utf8_get_bang(O borrowed, O borrowed) -> u32; // String.Pos.Raw.get! (boxed, over its extern symbol)
+        l_String_Pos_Raw_get_x27___boxed = lean_string_utf8_get_fast(O borrowed, O borrowed, void) -> u32; // String.Pos.Raw.get' (boxed, over its extern symbol)
         l_String_Pos_Raw_get_x3f___boxed = lean_string_utf8_get_opt(O borrowed, O borrowed) -> O; // String.Pos.Raw.get? (boxed, over its extern symbol)
         l_String_Pos_Raw_isValid___boxed = lean_string_is_valid_pos(O borrowed, O borrowed) -> u8; // String.Pos.Raw.isValid (boxed, over its extern symbol)
         l_String_Pos_Raw_next___boxed = lean_string_utf8_next(O borrowed, O borrowed) -> O; // String.Pos.Raw.next (boxed, over its extern symbol)
+        l_String_Pos_Raw_next_x27___boxed = lean_string_utf8_next_fast(O borrowed, O borrowed, void) -> O; // String.Pos.Raw.next' (boxed, over its extern symbol)
         l_String_Pos_Raw_prev___boxed = lean_string_utf8_prev(O borrowed, O borrowed) -> O; // String.Pos.Raw.prev (boxed, over its extern symbol)
+        l_String_Pos_next___boxed = lean_string_utf8_next_fast(O borrowed, O borrowed, void) -> O; // String.Pos.next (boxed, over its extern symbol)
+        l_String_atEnd___boxed = lean_string_utf8_at_end(O borrowed, O borrowed) -> u8; // String.atEnd (boxed, over its extern symbol)
+        l_String_decodeChar___boxed = lean_string_utf8_get_fast(O borrowed, O borrowed, void) -> u32; // String.decodeChar (boxed, over its extern symbol)
         l_String_extract___boxed = lean_string_utf8_extract_fast(O borrowed, O borrowed, O borrowed) -> O; // String.extract (boxed, over its extern symbol)
         l_String_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32; // String.get (boxed, over its extern symbol)
         l_String_get_x21___boxed = lean_string_utf8_get_bang(O borrowed, O borrowed) -> u32; // String.get! (boxed, over its extern symbol)
+        l_String_get_x27___boxed = lean_string_utf8_get_fast(O borrowed, O borrowed, void) -> u32; // String.get' (boxed, over its extern symbol)
         l_String_get_x3f___boxed = lean_string_utf8_get_opt(O borrowed, O borrowed) -> O; // String.get? (boxed, over its extern symbol)
         l_String_next___boxed = lean_string_utf8_next(O borrowed, O borrowed) -> O; // String.next (boxed, over its extern symbol)
+        l_String_next_x27___boxed = lean_string_utf8_next_fast(O borrowed, O borrowed, void) -> O; // String.next' (boxed, over its extern symbol)
         l_String_prev___boxed = lean_string_utf8_prev(O borrowed, O borrowed) -> O; // String.prev (boxed, over its extern symbol)
     ];
     aliases [];
@@ -5713,17 +5721,13 @@ lean_obj::export! {
     forward [
         l_Char_toString(u32) -> O; // Char.toString def (UInt32) : Object
         l_Char_toString___boxed(O) -> O; // Char.toString (boxed)
-        l_String_Internal_atEnd___boxed(O, O) -> O; // String.Internal.atEnd (boxed)
-        l_String_Internal_getUTF8Byte___boxed(O, O, O) -> O; // String.Internal.getUTF8Byte (boxed)
-        l_String_Internal_length___boxed(O) -> O; // String.Internal.length (boxed)
-        l_String_Internal_ugetUTF8Byte___boxed(O, O, O) -> O; // String.Internal.ugetUTF8Byte (boxed)
-        l_String_push___boxed(O, O) -> O; // String.push (boxed)
         l_String_singleton(u32) -> O; // String.singleton def (UInt32) : Object
         l_String_singleton___boxed(O) -> O; // String.singleton (boxed)
     ];
     extern_boxed [
         l_String_Internal_any___boxed = lean_string_any(O, O) -> u8; // String.Internal.any (boxed, over its extern symbol)
         l_String_Internal_append___boxed = lean_string_append(O, O borrowed) -> O; // String.Internal.append (boxed, over its extern symbol)
+        l_String_Internal_atEnd___boxed = lean_string_utf8_at_end(O borrowed, O borrowed) -> u8; // String.Internal.atEnd (boxed, over its extern symbol)
         l_String_Internal_capitalize___boxed = lean_string_capitalize(O) -> O; // String.Internal.capitalize (boxed, over its extern symbol)
         l_String_Internal_contains___boxed = lean_string_contains(O, u32) -> u8; // String.Internal.contains (boxed, over its extern symbol)
         l_String_Internal_dropRight___boxed = lean_string_dropright(O, O) -> O; // String.Internal.dropRight (boxed, over its extern symbol)
@@ -5731,19 +5735,23 @@ lean_obj::export! {
         l_String_Internal_extract___boxed = lean_string_utf8_extract(O borrowed, O borrowed, O borrowed) -> O; // String.Internal.extract (boxed, over its extern symbol)
         l_String_Internal_foldl___boxed = lean_string_foldl(O, O, O) -> O; // String.Internal.foldl (boxed, over its extern symbol)
         l_String_Internal_front___boxed = lean_string_front(O) -> u32; // String.Internal.front (boxed, over its extern symbol)
+        l_String_Internal_getUTF8Byte___boxed = lean_string_get_byte_fast(O borrowed, O, void) -> u8; // String.Internal.getUTF8Byte (boxed, over its extern symbol)
         l_String_Internal_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32; // String.Internal.get (boxed, over its extern symbol)
         l_String_Internal_intercalate___boxed = lean_string_intercalate(O, O) -> O; // String.Internal.intercalate (boxed, over its extern symbol)
         l_String_Internal_isEmpty___boxed = lean_string_isempty(O) -> u8; // String.Internal.isEmpty (boxed, over its extern symbol)
         l_String_Internal_isPrefixOf___boxed = lean_string_isprefixof(O, O) -> u8; // String.Internal.isPrefixOf (boxed, over its extern symbol)
+        l_String_Internal_length___boxed = lean_string_length(O borrowed) -> O; // String.Internal.length (boxed, over its extern symbol)
         l_String_Internal_nextWhile___boxed = lean_string_nextwhile(O, O, O) -> O; // String.Internal.nextWhile (boxed, over its extern symbol)
         l_String_Internal_next___boxed = lean_string_utf8_next(O borrowed, O borrowed) -> O; // String.Internal.next (boxed, over its extern symbol)
         l_String_Internal_offsetOfPos___boxed = lean_string_offsetofpos(O, O) -> O; // String.Internal.offsetOfPos (boxed, over its extern symbol)
         l_String_Internal_posOf___boxed = lean_string_posof(O, u32) -> O; // String.Internal.posOf (boxed, over its extern symbol)
         l_String_Internal_pushn___boxed = lean_string_pushn(O, u32, O) -> O; // String.Internal.pushn (boxed, over its extern symbol)
         l_String_Internal_trim___boxed = lean_string_trim(O) -> O; // String.Internal.trim (boxed, over its extern symbol)
+        l_String_Internal_ugetUTF8Byte___boxed = lean_string_uget_byte_fast(O borrowed, usize, void) -> u8; // String.Internal.ugetUTF8Byte (boxed, over its extern symbol)
         l_String_Pos_Raw_Internal_min___boxed = lean_string_pos_min(O, O) -> O; // String.Pos.Raw.Internal.min (boxed, over its extern symbol)
         l_String_Pos_Raw_Internal_sub___boxed = lean_string_pos_sub(O, O) -> O; // String.Pos.Raw.Internal.sub (boxed, over its extern symbol)
         l_String_mk___boxed = lean_string_mk(O) -> O; // String.mk (boxed, over its extern symbol)
+        l_String_push___boxed = lean_string_push(O, u32) -> O; // String.push (boxed, over its extern symbol)
         l_Substring_Raw_Internal_all___boxed = lean_substring_all(O, O) -> u8; // Substring.Raw.Internal.all (boxed, over its extern symbol)
         l_Substring_Raw_Internal_beq___boxed = lean_substring_beq(O, O) -> u8; // Substring.Raw.Internal.beq (boxed, over its extern symbol)
         l_Substring_Raw_Internal_drop___boxed = lean_substring_drop(O, O) -> O; // Substring.Raw.Internal.drop (boxed, over its extern symbol)
@@ -5774,10 +5782,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_ByteArray_Lex, runtime_initialize_Init_Data_String_Basic] meta [];
     forward [
-        l_String_decidableLT___boxed(O, O) -> O; // String.decidableLT (boxed)
     ];
     extern_boxed [
         l_String_compare___boxed = lean_string_compare(O borrowed, O borrowed) -> u8; // String.compare (boxed, over its extern symbol)
+        l_String_decidableLT___boxed = lean_string_dec_lt(O borrowed, O borrowed) -> u8; // String.decidableLT (boxed, over its extern symbol)
     ];
     aliases [l_String_instOrd];
     globals [];
@@ -5906,8 +5914,6 @@ lean_obj::export! {
         l_String_join(O) -> O; // String.join def (TObject) : Object
         l_String_lengthAssumingAscii(O) -> O; // String.lengthAssumingAscii def (@& Object) : TObject
         l_String_lengthAssumingAscii___boxed(O) -> O; // String.lengthAssumingAscii (boxed)
-        l_String_markLinear___boxed(O) -> O; // String.markLinear (boxed)
-        l_String_propagateMark___boxed(O, O) -> O; // String.propagateMark (boxed)
         l_String_pushn(O, u32, O) -> O; // String.pushn def (Object, UInt32, TObject) : Object
         l_String_pushn___boxed(O, O, O) -> O; // String.pushn (boxed)
         l_String_rawStartPos(O) -> O; // String.rawStartPos def (@& Object) : TObject
@@ -5929,6 +5935,8 @@ lean_obj::export! {
     ];
     extern_boxed [
         l_String_append___boxed = lean_string_append(O, O borrowed) -> O; // String.append (boxed, over its extern symbol)
+        l_String_markLinear___boxed = lean_string_mark_linear(O) -> O; // String.markLinear (boxed, over its extern symbol)
+        l_String_propagateMark___boxed = lean_string_propagate_mark(O borrowed, O) -> O; // String.propagateMark (boxed, over its extern symbol)
     ];
     aliases [l_String_instCoeSlice, l_String_instHAddRawSlice, l_String_instHAddSliceRaw, l_String_instHSubRawSlice, l_String_instInhabitedSlice, l_instAppendString];
     globals [];
@@ -6197,12 +6205,14 @@ lean_obj::export! {
         l_String_Pos_Raw_offsetBy___boxed(O, O) -> O; // String.Pos.Raw.offsetBy (boxed)
         l_String_Pos_Raw_unoffsetBy(O, O) -> O; // String.Pos.Raw.unoffsetBy def (@& TObject, @& TObject) : TObject
         l_String_Pos_Raw_unoffsetBy___boxed(O, O) -> O; // String.Pos.Raw.unoffsetBy (boxed)
-        l_String_getUTF8Byte___boxed(O, O, O) -> O; // String.getUTF8Byte (boxed)
-        l_String_getUtf8Byte___boxed(O, O, O) -> O; // String.getUtf8Byte (boxed)
         l_String_instDecidableLeRaw(O, O) -> u8; // String.instDecidableLeRaw def (@& TObject, @& TObject) : UInt8
         l_String_instDecidableLeRaw___boxed(O, O) -> O; // String.instDecidableLeRaw (boxed)
         l_String_instDecidableLtRaw(O, O) -> u8; // String.instDecidableLtRaw def (@& TObject, @& TObject) : UInt8
         l_String_instDecidableLtRaw___boxed(O, O) -> O; // String.instDecidableLtRaw (boxed)
+    ];
+    extern_boxed [
+        l_String_getUTF8Byte___boxed = lean_string_get_byte_fast(O borrowed, O, void) -> u8; // String.getUTF8Byte (boxed, over its extern symbol)
+        l_String_getUtf8Byte___boxed = lean_string_get_byte_fast(O, O, void) -> u8; // String.getUtf8Byte (boxed, over its extern symbol)
     ];
     aliases [l_String_instHAddCharRaw, l_String_instHAddRaw, l_String_instHAddRawChar, l_String_instHAddRaw__1, l_String_instHSubRaw, l_String_instHSubRawChar];
     globals [];
@@ -9121,7 +9131,6 @@ lean_obj::export! {
         l_Array_appendCore_loop___redArg(O, O, O, O) -> O; // Array.appendCore.loop._redArg def (@& Object, TObject, TObject, Object) : Object
         l_Array_appendCore_loop___redArg___boxed(O, O, O, O) -> O; // Array.appendCore.loop._redArg (boxed)
         l_Array_empty(O) -> O; // Array.empty def (Erased) : Object
-        l_Array_emptyWithCapacity___boxed(O, O) -> O; // Array.emptyWithCapacity (boxed)
         l_Array_empty___redArg() -> O; // Array.empty._redArg def (Void) : Object
         l_Array_empty___redArg___boxed(O) -> O; // Array.empty._redArg (boxed)
         l_Array_extract(O, O, O, O) -> O; // Array.extract def (Erased, @& Object, TObject, TObject) : Object
@@ -9159,7 +9168,6 @@ lean_obj::export! {
         l_Array_mkArray7___redArg(O, O, O, O, O, O, O) -> O; // Array.mkArray7._redArg def (TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
         l_Array_mkArray8(O, O, O, O, O, O, O, O, O) -> O; // Array.mkArray8 def (Erased, TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
         l_Array_mkArray8___redArg(O, O, O, O, O, O, O, O) -> O; // Array.mkArray8._redArg def (TObject, TObject, TObject, TObject, TObject, TObject, TObject, TObject) : Object
-        l_Array_mkEmpty___boxed(O, O) -> O; // Array.mkEmpty (boxed)
         l_Array_size___boxed(O, O) -> O; // Array.size (boxed)
         l_BitVec_decEq(O, O, O) -> u8; // BitVec.decEq def (@& TObject, @& TObject, @& TObject) : UInt8
         l_BitVec_decEq___boxed(O, O, O) -> O; // BitVec.decEq (boxed)
@@ -9191,8 +9199,6 @@ lean_obj::export! {
         l_Bool_true_elim___boxed(O, O, O, O) -> O; // Bool.true.elim (boxed)
         l_Bool_true_elim___redArg(O) -> O; // Bool.true.elim._redArg def (@& TObject) : TObject
         l_Bool_true_elim___redArg___boxed(O) -> O; // Bool.true.elim._redArg (boxed)
-        l_ByteArray_emptyWithCapacity___boxed(O) -> O; // ByteArray.emptyWithCapacity (boxed)
-        l_ByteArray_size___boxed(O) -> O; // ByteArray.size (boxed)
         l_Char_ofNatAux___boxed(O, O) -> O; // Char.ofNatAux (boxed)
         l_Decidable_falseTrueCases(O, O, O, O, u8) -> O; // Decidable.falseTrueCases def (Erased, Erased, TObject, TObject, UInt8) : TObject
         l_Decidable_falseTrueCases___boxed(O, O, O, O, O) -> O; // Decidable.falseTrueCases (boxed)
@@ -9509,7 +9515,6 @@ lean_obj::export! {
         l_Nat_div_go___redArg___boxed(O, O, O) -> O; // Nat.div.go._redArg (boxed)
         l_Nat_mod___boxed(O, O) -> O; // Nat.mod (boxed)
         l_Nat_mul___boxed(O, O) -> O; // Nat.mul (boxed)
-        l_Nat_pred___boxed(O) -> O; // Nat.pred (boxed)
         l_Nat_sub___boxed(O, O) -> O; // Nat.sub (boxed)
         l_Nat_succ_elim(O, O, O, O) -> O; // Nat.succ.elim def (Erased, @& TObject, Erased, TObject) : TObject
         l_Nat_succ_elim___boxed(O, O, O, O) -> O; // Nat.succ.elim (boxed)
@@ -9567,36 +9572,29 @@ lean_obj::export! {
         l_ReaderT_read___redArg___boxed(O, O) -> O; // ReaderT.read._redArg (boxed)
         l_ReaderT_run(O, O, O, O, O) -> O; // ReaderT.run def (Erased, Erased, Erased, TObject, TObject) : TObject
         l_ReaderT_run___redArg(O, O) -> O; // ReaderT.run._redArg def (TObject, TObject) : TObject
-        l_String_decEq___boxed(O, O) -> O; // String.decEq (boxed)
         l_String_rawEndPos(O) -> O; // String.rawEndPos def (@& Object) : TObject
         l_String_rawEndPos___boxed(O) -> O; // String.rawEndPos (boxed)
-        l_String_utf8ByteSize___boxed(O) -> O; // String.utf8ByteSize (boxed)
         l_String_utf8EncodeChar(u32) -> O; // String.utf8EncodeChar def (UInt32) : TObject
         l_String_utf8EncodeChar___boxed(O) -> O; // String.utf8EncodeChar (boxed)
         l_UInt16_decEq___boxed(O, O) -> O; // UInt16.decEq (boxed)
-        l_UInt16_ofBitVec___boxed(O) -> O; // UInt16.ofBitVec (boxed)
         l_UInt16_ofNatLT___boxed(O, O) -> O; // UInt16.ofNatLT (boxed)
         l_UInt16_toBitVec___boxed(O) -> O; // UInt16.toBitVec (boxed)
         l_UInt32_decEq___boxed(O, O) -> O; // UInt32.decEq (boxed)
         l_UInt32_decLe___boxed(O, O) -> O; // UInt32.decLe (boxed)
         l_UInt32_decLt___boxed(O, O) -> O; // UInt32.decLt (boxed)
-        l_UInt32_ofBitVec___boxed(O) -> O; // UInt32.ofBitVec (boxed)
         l_UInt32_ofNatLT___boxed(O, O) -> O; // UInt32.ofNatLT (boxed)
         l_UInt32_toBitVec___boxed(O) -> O; // UInt32.toBitVec (boxed)
         l_UInt32_toNat___boxed(O) -> O; // UInt32.toNat (boxed)
         l_UInt64_decEq___boxed(O, O) -> O; // UInt64.decEq (boxed)
-        l_UInt64_ofBitVec___boxed(O) -> O; // UInt64.ofBitVec (boxed)
         l_UInt64_ofNatLT___boxed(O, O) -> O; // UInt64.ofNatLT (boxed)
         l_UInt64_toBitVec___boxed(O) -> O; // UInt64.toBitVec (boxed)
         l_UInt8_decEq___boxed(O, O) -> O; // UInt8.decEq (boxed)
         l_UInt8_decLe___boxed(O, O) -> O; // UInt8.decLe (boxed)
         l_UInt8_decLt___boxed(O, O) -> O; // UInt8.decLt (boxed)
-        l_UInt8_ofBitVec___boxed(O) -> O; // UInt8.ofBitVec (boxed)
         l_UInt8_ofNatLT___boxed(O, O) -> O; // UInt8.ofNatLT (boxed)
         l_UInt8_ofNat___boxed(O) -> O; // UInt8.ofNat (boxed)
         l_UInt8_toBitVec___boxed(O) -> O; // UInt8.toBitVec (boxed)
         l_USize_decEq___boxed(O, O) -> O; // USize.decEq (boxed)
-        l_USize_ofBitVec___boxed(O) -> O; // USize.ofBitVec (boxed)
         l_USize_ofNatLT___boxed(O, O) -> O; // USize.ofNatLT (boxed)
         l_USize_toBitVec___boxed(O) -> O; // USize.toBitVec (boxed)
         l_decEq(O, O, O, O) -> u8; // decEq def (Erased, Object, TObject, TObject) : UInt8
@@ -9605,7 +9603,6 @@ lean_obj::export! {
         l_decEq___redArg___boxed(O, O, O) -> O; // decEq._redArg (boxed)
         l_getModify(O, O, O, O) -> O; // getModify def (Erased, Erased, Object, TObject) : TObject
         l_getModify___redArg(O, O) -> O; // getModify._redArg def (Object, TObject) : TObject
-        l_getObjTagNat___boxed(O, O) -> O; // getObjTagNat (boxed)
         l_getThe(O, O, O) -> O; // getThe def (Erased, Erased, @& Object) : TObject
         l_getThe___boxed(O, O, O) -> O; // getThe (boxed)
         l_getThe___redArg(O) -> O; // getThe._redArg def (@& Object) : TObject
@@ -9785,7 +9782,6 @@ lean_obj::export! {
         l_instTransEq__1___redArg___boxed(O) -> O; // instTransEq_1._redArg (boxed)
         l_instTransEq___redArg() -> O; // instTransEq._redArg def (Void) : TObject
         l_instTransEq___redArg___boxed(O) -> O; // instTransEq._redArg (boxed)
-        l_isScalarObj___boxed(O, O) -> O; // isScalarObj (boxed)
         l_liftM(O, O, O, O, O) -> O; // liftM def (Erased, Erased, TObject, Erased, TObject) : TObject
         l_liftM___redArg(O, O) -> O; // liftM._redArg def (TObject, TObject) : TObject
         l_maxOfLe(O, O, O) -> O; // maxOfLe def (Erased, Tagged, Object) : TObject
@@ -9821,19 +9817,33 @@ lean_obj::export! {
         l_unsafeCast___redArg___boxed(O) -> O; // unsafeCast._redArg (boxed)
     ];
     extern_boxed [
+        l_Array_emptyWithCapacity___boxed = lean_mk_empty_array_with_capacity(void, O borrowed) -> O; // Array.emptyWithCapacity (boxed, over its extern symbol)
+        l_Array_mkEmpty___boxed = lean_mk_empty_array_with_capacity(void, O borrowed) -> O; // Array.mkEmpty (boxed, over its extern symbol)
         l_Array_mk___boxed = lean_array_mk(void, O) -> O; // Array.mk (boxed, over its extern symbol)
         l_Array_push___boxed = lean_array_push(void, O, O) -> O; // Array.push (boxed, over its extern symbol)
         l_Array_toList___boxed = lean_array_to_list(void, O) -> O; // Array.toList (boxed, over its extern symbol)
         l_ByteArray_data___boxed = lean_byte_array_data(O) -> O; // ByteArray.data (boxed, over its extern symbol)
+        l_ByteArray_emptyWithCapacity___boxed = lean_mk_empty_byte_array(O borrowed) -> O; // ByteArray.emptyWithCapacity (boxed, over its extern symbol)
         l_ByteArray_mk___boxed = lean_byte_array_mk(O) -> O; // ByteArray.mk (boxed, over its extern symbol)
         l_ByteArray_push___boxed = lean_byte_array_push(O, u8) -> O; // ByteArray.push (boxed, over its extern symbol)
+        l_ByteArray_size___boxed = lean_byte_array_size(O borrowed) -> O; // ByteArray.size (boxed, over its extern symbol)
         l_Lean_Name_beq___boxed = lean_name_eq(O borrowed, O borrowed) -> u8; // Lean.Name.beq (boxed, over its extern symbol)
         l_Nat_pow___boxed = lean_nat_pow(O borrowed, O borrowed) -> O; // Nat.pow (boxed, over its extern symbol)
+        l_Nat_pred___boxed = lean_nat_pred(O borrowed) -> O; // Nat.pred (boxed, over its extern symbol)
+        l_String_decEq___boxed = lean_string_dec_eq(O borrowed, O borrowed) -> u8; // String.decEq (boxed, over its extern symbol)
         l_String_hash___boxed = lean_string_hash(O borrowed) -> u64; // String.hash (boxed, over its extern symbol)
         l_String_ofByteArray___boxed = lean_string_from_utf8_unchecked(O, void) -> O; // String.ofByteArray (boxed, over its extern symbol)
         l_String_ofList___boxed = lean_string_mk(O) -> O; // String.ofList (boxed, over its extern symbol)
         l_String_toByteArray___boxed = lean_string_to_utf8(O) -> O; // String.toByteArray (boxed, over its extern symbol)
+        l_String_utf8ByteSize___boxed = lean_string_utf8_byte_size(O borrowed) -> O; // String.utf8ByteSize (boxed, over its extern symbol)
         l_System_Platform_getNumBits___boxed = lean_system_platform_nbits(O) -> O; // System.Platform.getNumBits (boxed, over its extern symbol)
+        l_UInt16_ofBitVec___boxed = lean_uint16_of_nat_mk(O) -> u16; // UInt16.ofBitVec (boxed, over its extern symbol)
+        l_UInt32_ofBitVec___boxed = lean_uint32_of_nat_mk(O) -> u32; // UInt32.ofBitVec (boxed, over its extern symbol)
+        l_UInt64_ofBitVec___boxed = lean_uint64_of_nat_mk(O) -> u64; // UInt64.ofBitVec (boxed, over its extern symbol)
+        l_UInt8_ofBitVec___boxed = lean_uint8_of_nat_mk(O) -> u8; // UInt8.ofBitVec (boxed, over its extern symbol)
+        l_USize_ofBitVec___boxed = lean_usize_of_nat_mk(O) -> usize; // USize.ofBitVec (boxed, over its extern symbol)
+        l_getObjTagNat___boxed = lean_obj_tag_nat(void, O borrowed) -> O; // getObjTagNat (boxed, over its extern symbol)
+        l_isScalarObj___boxed = lean_is_scalar(void, O) -> u8; // isScalarObj (boxed, over its extern symbol)
         l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
         l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
     ];
@@ -10676,7 +10686,6 @@ lean_obj::export! {
         l_IO_withStdin___redArg(O, O, O, O, O) -> O; // IO.withStdin._redArg def (Object, TObject, TObject, Object, TObject) : TObject
         l_IO_withStdout(O, O, O, O, O, O, O) -> O; // IO.withStdout def (Erased, Erased, Object, TObject, TObject, Object, TObject) : TObject
         l_IO_withStdout___redArg(O, O, O, O, O) -> O; // IO.withStdout._redArg def (Object, TObject, TObject, Object, TObject) : TObject
-        l_Runtime_hold___boxed(O, O, O) -> O; // Runtime.hold (boxed)
         l_instInhabitedEIO(O, O, O) -> O; // instInhabitedEIO def (Erased, Erased, TObject) : Object
         l_instInhabitedEIO___aux__1___boxed(O, O, O, O) -> O; // instInhabitedEIO._aux_1 (boxed)
         l_instInhabitedEIO___redArg(O) -> O; // instInhabitedEIO._redArg def (TObject) : Object
@@ -10761,6 +10770,7 @@ lean_obj::export! {
         l_IO_waitAny___boxed = lean_io_wait_any(void, O borrowed, void, void) -> O; // IO.waitAny (boxed, over its extern symbol)
         l_IO_wait___boxed = lean_io_wait(void, O, void) -> O; // IO.wait (boxed, over its extern symbol)
         l_Runtime_forget___boxed = lean_runtime_forget(void, O, void) -> O; // Runtime.forget (boxed, over its extern symbol)
+        l_Runtime_hold___boxed = lean_runtime_hold(void, O borrowed, void) -> O; // Runtime.hold (boxed, over its extern symbol)
         l_Runtime_markMultiThreaded___boxed = lean_runtime_mark_multi_threaded(void, O, void) -> O; // Runtime.markMultiThreaded (boxed, over its extern symbol)
         l_Runtime_markPersistent___boxed = lean_runtime_mark_persistent(void, O, void) -> O; // Runtime.markPersistent (boxed, over its extern symbol)
         l_System_FilePath_metadata___boxed = lean_io_metadata(O borrowed, void) -> O; // System.FilePath.metadata (boxed, over its extern symbol)
@@ -11452,8 +11462,6 @@ lean_obj::export! {
         l_dbgStackTraceIf___redArg___boxed(O, O) -> O; // dbgStackTraceIf._redArg (boxed)
         l_dbgTraceVal(O, O, O) -> O; // dbgTraceVal def (Erased, Object, TObject) : TObject
         l_dbgTraceVal___redArg(O, O) -> O; // dbgTraceVal._redArg def (Object, TObject) : TObject
-        l_isExclusiveUnsafe___boxed(O, O) -> O; // isExclusiveUnsafe (boxed)
-        l_ptrAddrUnsafe___boxed(O, O) -> O; // ptrAddrUnsafe (boxed)
         l_ptrEq(O, O, O) -> u8; // ptrEq def (Erased, @& TObject, @& TObject) : UInt8
         l_ptrEqList(O, O, O) -> u8; // ptrEqList def (Erased, @& TObject, @& TObject) : UInt8
         l_ptrEqList___boxed(O, O, O) -> O; // ptrEqList (boxed)
@@ -11480,6 +11488,8 @@ lean_obj::export! {
         l_dbgStackTrace___boxed = lean_dbg_stack_trace(void, O) -> O; // dbgStackTrace (boxed, over its extern symbol)
         l_dbgTraceIfShared___boxed = lean_dbg_trace_if_shared(void, O borrowed, O) -> O; // dbgTraceIfShared (boxed, over its extern symbol)
         l_dbgTrace___boxed = lean_dbg_trace(void, O, O) -> O; // dbgTrace (boxed, over its extern symbol)
+        l_isExclusiveUnsafe___boxed = lean_is_exclusive_obj(void, O borrowed) -> u8; // isExclusiveUnsafe (boxed, over its extern symbol)
+        l_ptrAddrUnsafe___boxed = lean_ptr_addr(void, O borrowed) -> usize; // ptrAddrUnsafe (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
