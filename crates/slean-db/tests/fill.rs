@@ -46,10 +46,19 @@ fn a_store_fills_the_region_cache_once() {
     // spec 017 FR22: each entry recorded as validated by the process that wrote it, whichever it
     // is (an installer's included), one 128-byte entry a module's archive; and no file left open
     // for it (a cold `import Mathlib` ran out of descriptors under macOS's default limit of 256).
-    assert_eq!(
-        std::fs::metadata(&record).map_or(0, |m| m.len()),
-        closure.len() as u64 * 128
-    );
+    // The record's shards' logs (`validated.NN`; spec 017 FR22), their indexes left out.
+    let logged: u64 = std::fs::read_dir(&tmp)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                n.strip_prefix("validated.")
+                    .is_some_and(|s| !s.ends_with(".idx"))
+            })
+        })
+        .map(|p| std::fs::metadata(&p).map_or(0, |m| m.len()))
+        .sum();
+    assert_eq!(logged, closure.len() as u64 * 128);
     if before > 0 {
         assert!(
             fds() < before + closure.len() / 2,

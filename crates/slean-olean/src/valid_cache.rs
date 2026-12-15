@@ -10,7 +10,8 @@
 //! project's artifacts in), and such a file is checked by its digest, not walked ([`known_bytes`]);
 //! a file rewritten in place with its size and modification time restored has other bytes, and
 //! is walked. The record is two files of fixed-size entries
-//! under the user's cache directory (`$XDG_CACHE_HOME/slean` or `~/.cache/slean`): a log each
+//! under the user's cache directory (`$XDG_CACHE_HOME/slean` or `~/.cache/slean`), in [`SHARDS`]
+//! shards by identity (`<record>.NN`): a log each
 //! process appends the identities it validates to and, once the log passes [`LOG_MAX`], a sorted
 //! index it is merged into (`<record>.idx`, at most [`INDEX_MAX`] identities: the oldest merges'
 //! go first), which a process reads once and searches without building a table. Each entry is
@@ -58,8 +59,16 @@ const ENTRY: usize = 8 * 8 + 32 + 32;
 const INDEX_ENTRY: usize = ENTRY + 8;
 /// The index file's first bytes.
 const INDEX_MAGIC: &[u8; 8] = b"SLVIDX02";
-/// Past this size the log is merged into the index.
-const LOG_MAX: u64 = 1 << 20;
+/// Past this size a shard's log is merged into its index (the shards' logs together at most what
+/// one record's was: every process reads them all).
+const LOG_MAX: u64 = 1 << 16;
+/// The record is split by identity into this many shards, each a log and an index of its own of
+/// at most [`INDEX_MAX`] identities: one record of [`INDEX_MAX`] (524,288) churned on a machine
+/// whose agents' trees hold more region files than that (ten Mathlib checkouts, 55,000 each), its
+/// oldest merges dropped and their files walked again at every import (2.2 GB and 5.3 G
+/// instructions for an `import Mathlib` image hit, against 0.62 GB and 1.5 G with a record of
+/// its own; slean-ir, Dec 15).
+const SHARDS: usize = 16;
 /// The most identities the index keeps: past it, those of the oldest merges go (the identities of
 /// files rewritten since stay until then).
 const INDEX_MAX: usize = 1 << 19;
@@ -67,7 +76,8 @@ const INDEX_MAX: usize = 1 << 19;
 /// Version 2: entries are found by the identity without its change time, and carry the digest of
 /// the file's bytes (see [`known_bytes`]). Version 3: entries are sealed with keyed BLAKE3
 /// instead of HMAC-SHA256.
-pub const VERSION: u32 = 3;
+/// Version 4: the record is in [`SHARDS`] shards.
+pub const VERSION: u32 = 4;
 /// The version a snapshot's seal is made under (unchanged by the record's). Version 2: keyed
 /// BLAKE3 instead of HMAC-SHA256.
 const SNAPSHOT_VERSION: u32 = 2;
@@ -201,7 +211,6 @@ fn record_path() -> Option<PathBuf> {
 
 struct Record {
     path: Option<PathBuf>,
-    key: Option<[u8; 32]>,
     /// The key, for the seals.
     keyed: Option<Keyed>,
     /// Entries read from the log, by identity without change time (the last of each), their seals
@@ -213,11 +222,32 @@ struct Record {
     known: rustc_hash::FxHashSet<Words>,
 }
 
-fn record() -> &'static Mutex<Record> {
-    static R: OnceLock<Mutex<Record>> = OnceLock::new();
-    R.get_or_init(|| {
-        let path = record_path();
-        let key = slean_config::secret_key(slean_config::OLEAN_VALIDATED_KEY).ok();
+/// The shard of the record holding the identity `w`: by its identity without change time, so that
+/// an entry found by it ([`lookup`]) is in the shard looked in.
+fn shard_of(w: &Words) -> usize {
+    let h = stable(w).iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &x| {
+        (h ^ x).wrapping_mul(0x0000_0100_0000_01b3)
+    });
+    (h >> 60) as usize % SHARDS
+}
+
+/// The log of shard `i` of the record at `base` (its index beside it, [`index_path`]).
+fn shard_path(base: &Path, i: usize) -> PathBuf {
+    with_suffix(base, &format!(".{i:02}"))
+}
+
+/// This user's key for the record's seals, derived once.
+fn key() -> Option<[u8; 32]> {
+    static K: OnceLock<Option<[u8; 32]>> = OnceLock::new();
+    *K.get_or_init(|| slean_config::secret_key(slean_config::OLEAN_VALIDATED_KEY).ok())
+}
+
+/// Shard `i` of the record, its log and index read the first time.
+fn record(i: usize) -> &'static Mutex<Record> {
+    static R: [OnceLock<Mutex<Record>>; SHARDS] = [const { OnceLock::new() }; SHARDS];
+    R[i].get_or_init(|| {
+        let path = record_path().map(|b| shard_path(&b, i));
+        let key = key();
         let mut sealed = FxHashMap::default();
         let mut index = Index::Empty;
         if key.is_some()
@@ -236,7 +266,6 @@ fn record() -> &'static Mutex<Record> {
         Mutex::new(Record {
             path,
             keyed: key.as_ref().map(Keyed::new),
-            key,
             sealed,
             index: std::sync::Arc::new(index),
             known: Default::default(),
@@ -274,11 +303,12 @@ fn lookup(id: &FileId, policy: Policy, bytes: Option<&[u8]>) -> Seen {
         return Seen::Known;
     }
     let w = words(id, policy);
+    let shard = shard_of(&w);
     // Under the lock only what it guards: the process's checked identities, the log's entries,
     // the key's states and the index (mapped once, never replaced); the binary search and the seal
     // (three SHA-256 blocks) run outside it, as the import's threads read their regions at once.
     let (keyed, logged, index) = {
-        let r = record().lock().unwrap();
+        let r = record(shard).lock().unwrap();
         if r.known.contains(&w) {
             return Seen::Known;
         }
@@ -292,7 +322,7 @@ fn lookup(id: &FileId, policy: Policy, bytes: Option<&[u8]>) -> Seen {
     };
     match verdict(&keyed, &e, &w, bytes) {
         Verdict::Known => {
-            record().lock().unwrap().known.insert(w);
+            record(shard).lock().unwrap().known.insert(w);
             Seen::Known
         }
         Verdict::Moved => {
@@ -360,7 +390,7 @@ pub fn note_written(path: &Path) {
 /// only means the file is walked again next time).
 pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     let w = words(id, policy);
-    let mut r = record().lock().unwrap();
+    let mut r = record(shard_of(&w)).lock().unwrap();
     if !r.known.insert(w) {
         return;
     }
@@ -691,10 +721,7 @@ fn seal_path(path: &str) -> String {
 /// keyed seal, so that [`snapshot_sealed`] lets this user's own unchanged snapshot be read with its
 /// closures. Best effort: without a key, the snapshot is refused when read.
 pub fn seal_snapshot(path: &str) {
-    let (Some(id), Some(key)) = (
-        FileId::of_path(path.as_bytes()),
-        record().lock().unwrap().key,
-    ) else {
+    let (Some(id), Some(key)) = (FileId::of_path(path.as_bytes()), key()) else {
         return;
     };
     let w = words(&id, Policy::IMAGE);
@@ -707,7 +734,7 @@ pub fn seal_snapshot(path: &str) {
 /// spec 017 FR22: whether the region file at `path`, of identity `id`, is a snapshot this user's
 /// slean wrote ([`seal_snapshot`]) and nothing changed since.
 pub fn snapshot_sealed(path: &str, id: &FileId) -> bool {
-    let Some(key) = record().lock().unwrap().key else {
+    let Some(key) = key() else {
         return false;
     };
     let Ok(e) = std::fs::read(seal_path(path)) else {
@@ -995,6 +1022,32 @@ mod tests {
 
     /// emptied) whose entries a binary search finds with their seals; past the cap, the identities
     /// of the oldest merges go; a merge that finds the lock taken leaves the log as it is.
+    /// spec 017 FR22: an identity and the same with another change time are in one shard (an entry
+    /// is found by its identity without change time), and identities spread over the shards.
+    #[test]
+    fn identities_spread_over_shards_change_times_kept_together() {
+        let id = |ino: u64, ctime: i64| FileId {
+            size: 4096 + ino,
+            mtime: 1_700_000_000,
+            mtime_ns: 7,
+            ctime,
+            ctime_ns: 3,
+            dev: 42,
+            ino,
+        };
+        let mut used = [false; SHARDS];
+        for ino in 0..4096 {
+            let a = shard_of(&words(&id(ino, 1_700_000_000), Policy::DATA));
+            let b = shard_of(&words(&id(ino, 1_800_000_000), Policy::DATA));
+            assert_eq!(a, b, "a moved change time stays in its shard");
+            used[a] = true;
+        }
+        assert!(
+            used.iter().all(|&u| u),
+            "every shard holds some of 4,096 identities"
+        );
+    }
+
     #[test]
     fn the_log_merges_into_a_sorted_index() {
         let dir = std::env::temp_dir().join(format!("slean-valid-merge-{}", std::process::id()));
