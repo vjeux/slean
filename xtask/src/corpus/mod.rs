@@ -16,6 +16,7 @@ pub mod bisect;
 pub mod census;
 pub mod closure;
 pub mod compare;
+pub mod equiv;
 pub mod golden;
 pub mod manifest;
 pub mod oleandiff;
@@ -1098,6 +1099,29 @@ pub fn judge(
             "{hb} job block(s) differ only in heartbeat counts (not compared: spec 001 FR5, DEC-4)"
         ));
     }
+    // FR22 (spec 001 DEC-7): a module whose `.olean` parts differ in bytes but are the same module
+    // but for theorem proofs is accepted, read from both sides' kept trees.
+    let accepted = if lean_results {
+        None
+    } else {
+        Some(equiv::accept_equivalent(
+            &r0.outputs,
+            &s0.outputs,
+            r0.tree.as_deref(),
+            s0.tree.as_deref(),
+        ))
+    };
+    if let Some(a) = &accepted {
+        if !a.equivalent.is_empty() {
+            let proofs: usize = a.equivalent.iter().map(|(_, n)| n).sum();
+            let names: Vec<&str> = a.equivalent.iter().map(|(m, _)| m.as_str()).collect();
+            notes.push(format!(
+                "{} module(s)' .olean parts differ in bytes but are equivalent, {proofs} theorem proof(s) differing (spec 001 DEC-7): {}",
+                a.equivalent.len(),
+                names.join(", ")
+            ));
+        }
+    }
     let sides = (
         compare::Side {
             exit: r0.exit,
@@ -1107,7 +1131,7 @@ pub fn judge(
         compare::Side {
             exit: s0.exit,
             log: &s0.log,
-            outputs: &s0.outputs,
+            outputs: accepted.as_ref().map_or(&s0.outputs, |a| &a.outputs),
         },
     );
     let (verdict, mut problems) = if lean_results {
@@ -1115,6 +1139,11 @@ pub fn judge(
     } else {
         compare::compare(&sides.0, &sides.1, 8)
     };
+    if let Some(a) = &accepted {
+        for (module, why) in a.not_equivalent.iter().take(8) {
+            problems.push(format!("{module}.olean is not equivalent: {why}"));
+        }
+    }
     // FR9: the no-op rebuilds end alike and write nothing on either side.
     if let (Some(rn), Some(sn)) = (&r0.noop, &s0.noop) {
         if rn.exit != sn.exit {
