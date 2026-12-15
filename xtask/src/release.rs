@@ -1565,6 +1565,36 @@ type SmokeStep<'a> = (
     Option<Bar>,
 );
 
+/// spec 038 FR4: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked>` of an import
+/// that loads its image: none walked and at most one region in a hundred relocated, the rest read in
+/// place (v4.36.0-slean.1.5.0: 12,095 read, 0 relocated on Linux, 40 on macOS). A store read twice
+/// (Dec 15: the second read of each core module's parts relocated, 19,352 read and 7,257
+/// relocated) doubled the import's memory while its time stayed under the Linux bar.
+fn region_reads_in_place(stderr: &str) -> Result<(), String> {
+    let line = stderr
+        .lines()
+        .rev()
+        .find(|l| l.starts_with("region-reads "))
+        .ok_or("no `region-reads` line (SLEAN_LOG=region-stats)")?;
+    let n: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .map(|w| {
+            w.parse::<u64>()
+                .map_err(|_| format!("`{line}`: not a count"))
+        })
+        .collect::<Result<_, _>>()?;
+    let [read, relocated, walked] = n[..] else {
+        return Err(format!("`{line}`: expected three counts"));
+    };
+    if walked > 0 || relocated * 100 > read {
+        return Err(format!(
+            "`{line}`: {relocated} of {read} regions relocated and {walked} walked, over at most one in a hundred relocated and none walked (spec 038 FR4)"
+        ));
+    }
+    Ok(())
+}
+
 /// spec 038 DEC-2: a smoke step's bar: the most user time (its waited-for children's included)
 /// and peak resident memory a release may take for it, so that a regression of the first run's
 /// region-cache fill, or of a warm import, fails the release instead of reaching users.
@@ -1760,7 +1790,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 vec!["ImportLean.lean"],
                 elab.as_path(),
                 vec!["hit ".into()],
-                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
+                vec![
+                    ("HOME", home256_s.as_str()),
+                    ("SLEAN_LOG", "image,region-stats"),
+                ],
                 warm_bar,
             ),
             (
@@ -1994,6 +2027,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             return Err(format!(
                 "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
             ));
+        }
+        // spec 038 FR4: an import from its image reads the Lean core's regions in place.
+        if bar.is_some() && label.ends_with("from its import image)") {
+            region_reads_in_place(&stderr).map_err(|e| format!("smoke `{label}`: {e}"))?;
         }
         let secs = t0.elapsed().as_secs_f64();
         out.push(match bar {
@@ -2949,6 +2986,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    /// spec 038 FR4: an import from its image reads the core's regions in place: v4.36.0-slean.1.5.0's
+    /// counts on Linux and macOS pass, Dec 15's store read twice and any walk fail, and so does a run
+    /// that reports none.
+    #[test]
+    fn an_image_hit_reads_the_core_in_place() {
+        assert!(
+            region_reads_in_place(
+                "hit 6c6f 1\nregions 2076454912 891555840\nregion-reads 12095 0 0\n"
+            )
+            .is_ok()
+        );
+        assert!(region_reads_in_place("region-reads 12095 40 0").is_ok());
+        let twice = region_reads_in_place("region-reads 19353 7257 0").unwrap_err();
+        assert!(twice.contains("7257 of 19353"), "{twice}");
+        assert!(region_reads_in_place("region-reads 12095 0 3").is_err());
+        assert!(region_reads_in_place("hit 6c6f 1\n").is_err());
+        assert!(region_reads_in_place("region-reads 1 2").is_err());
+    }
 
     /// spec 035 FR4: a path into this machine's home that the stock toolchain's binaries also hold
     /// names the machine Lean's release was built on (GitHub's runners share the release workflow's
