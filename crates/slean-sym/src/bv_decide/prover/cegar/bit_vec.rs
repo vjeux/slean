@@ -239,11 +239,21 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
             )
         },
         |_| {
-            Ok(slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache(
-                bv_expr,
-                aig,
-                bb_cache,
-            ))
+            // spec 036 FR4: slean-init's port on v4.36, the compiled original where slean-init's
+            // ports-compat holds it.
+            Ok(slean_version::if_else_ge_4_36!({
+                slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache(
+                    bv_expr,
+                    aig,
+                    bb_cache,
+                )
+            } else {
+                lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache( // lean-calls: spec 036 FR4 (v4.35 held)
+                    bv_expr,
+                    aig,
+                    bb_cache,
+                )
+            }))
         },
         true,
         "",
@@ -266,14 +276,27 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
             lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
                 .get()
                 .clone();
-        let gv = slean_init::sat::lean_std::sat::aig::basic::to_graphviz(
-            &dec_eq_bv_bit().into_obj(),
-            ::lean_obj::retype(lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
+        let to_string =
+            lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
                 .get()
-                .clone()),
-            ::lean_obj::retype_ref(&hashable),
-            ::lean_obj::retype(entry.clone()),
-        );
+                .clone();
+        // spec 036 FR4: slean-init's port on v4.36, the compiled original where slean-init's
+        // ports-compat holds it.
+        let gv = slean_version::if_else_ge_4_36!({
+            slean_init::sat::lean_std::sat::aig::basic::to_graphviz(
+                &dec_eq_bv_bit().into_obj(),
+                ::lean_obj::retype(to_string),
+                ::lean_obj::retype_ref(&hashable),
+                ::lean_obj::retype(entry.clone()),
+            )
+        } else {
+            lean_calls::lean_std::sat::aig::basic::to_graphviz( // lean-calls: spec 036 FR4 (v4.35 held)
+                &dec_eq_bv_bit().into_obj(),
+                to_string,
+                &hashable,
+                entry.clone(),
+            )
+        });
         use lean_types::init::system::file_path::{FilePath, FilePathApi};
         let path = slean_init::system::init::system::file_path::join(
             FilePath::mk(LString::new(".")),

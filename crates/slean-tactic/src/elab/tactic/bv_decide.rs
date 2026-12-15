@@ -1003,8 +1003,13 @@ pub fn eval_bv_trace(
         }
     });
     if cfg.trim_proofs() {
-        let proof =
-            slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path());
+        // spec 036 FR4: slean-init's ports on v4.36, the compiled originals where slean-init's
+        // ports-compat holds them.
+        let proof = slean_version::if_else_ge_4_36!({
+            slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path())
+        } else {
+            lean_calls::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path()) // lean-calls: spec 036 FR4 (v4.35 held)
+        });
         let proof = lift_io_grind(g, proof)?;
         let trimmed = match lrat_trim(proof).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -1013,11 +1018,19 @@ pub fn eval_bv_trace(
             }
         };
         let trimmed = lift_io_grind(g, trimmed)?;
-        let r = slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
-            ctx.lrat_path(),
-            &trimmed,
-            cfg.binary_proofs(),
-        );
+        let r = slean_version::if_else_ge_4_36!({
+            slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof(
+                ctx.lrat_path(),
+                &trimmed,
+                cfg.binary_proofs(),
+            )
+        } else {
+            lean_calls::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof( // lean-calls: spec 036 FR4 (v4.35 held)
+                ctx.lrat_path(),
+                &trimmed,
+                cfg.binary_proofs(),
+            )
+        });
         lift_io_grind(g, r)?;
     }
     let Some(lrat_file) = slean_init::system::init::system::file_path::file_name(ctx.lrat_path().clone())
