@@ -168,8 +168,9 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 /// Version 2: each import record starts with its length. Version 3: an IR file's declarations
 /// ([`IrDecls`]). Version 4: an entry's payload starts with its file path's hash, so that a
 /// library's log keeps only each path's last summary when it is compacted ([`shard`]). Version 5:
-/// an IR file's declarations are kept in a log of their own ([`ir_library`]).
-const VERSION: u32 = 5;
+/// an IR file's declarations are kept in a log of their own ([`ir_library`]). Version 6: a library is a
+/// package's modules under a `lib/lean` directory ([`library_of`]).
+const VERSION: u32 = 6;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
@@ -338,6 +339,12 @@ pub fn lookup_ir(path: &[u8], id: &FileId) -> Option<IrDecls> {
     sum.ir.clone()
 }
 
+/// The library a module file's summary is logged with: under a `/lib/lean/` directory, that
+/// directory and the module's root (`Init`, `Lean`, `Mathlib`: the first component of its name),
+/// else the file's directory. Every `lean` reads its libraries' logs whole (their seals), so a log
+/// holds one package's modules: with the whole Lean toolchain in one log (1.9 MB once a Mathlib
+/// import had summarized its modules), `lean` on an empty file, which imports `Init` alone, read
+/// all of it (3 M instructions more than with `Init`'s).
 fn library_of(path: &[u8]) -> &[u8] {
     // Each `/` from the end: the directory up to it, when that ends in `/lib/lean/`.
     let dir = match path.iter().rposition(|&c| c == b'/') {
@@ -347,7 +354,15 @@ fn library_of(path: &[u8]) -> &[u8] {
     let mut end = dir.len();
     while end > 0 {
         if path[..end].ends_with(b"/lib/lean/") {
-            return &path[..end];
+            // With the module's root: up to the next `/`, or a top-level file's name up to its
+            // first `.` (`Init.olean` and `Init/…` share `Init`'s log).
+            let rest = &path[end..];
+            let root = rest
+                .iter()
+                .position(|&c| c == b'/')
+                .or_else(|| rest.iter().position(|&c| c == b'.'))
+                .unwrap_or(rest.len());
+            return &path[..end + root];
         }
         match path[..end - 1].iter().rposition(|&c| c == b'/') {
             Some(i) => end = i + 1,
@@ -474,16 +489,23 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
         });
         let read = file.as_ref().and_then(|f| std::fs::read(f).ok());
         if let (None, Some(f)) = (&read, &file) {
-            // A library's first log in this version: its logs of earlier versions are not read again.
-            for v in 1..VERSION {
-                for ext in ["log", "seal"] {
-                    let _ = std::fs::remove_file(f.with_file_name(format!(
-                        "{}.v{v}.{ext}",
-                        f.file_name()
-                            .and_then(|n| n.to_str())
-                            .and_then(|n| n.split('.').next())
-                            .unwrap_or_default()
-                    )));
+            // A first log in this version: the directory's logs of earlier versions are not read again
+            // (a version may also change which files share a library, so they go by version).
+            if let Some(dir) = f.parent()
+                && let Ok(entries) = std::fs::read_dir(dir)
+            {
+                for e in entries.flatten() {
+                    let name = e.file_name();
+                    let Some(name) = name.to_str() else { continue };
+                    let old = name
+                        .split('.')
+                        .nth(1)
+                        .and_then(|v| v.strip_prefix('v'))
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .is_some_and(|v| v < VERSION);
+                    if old && (name.ends_with(".log") || name.ends_with(".seal")) {
+                        let _ = std::fs::remove_file(e.path());
+                    }
                 }
             }
         }
@@ -926,11 +948,16 @@ mod tests {
         assert_eq!(library_of(b"Foo.olean"), b"");
         assert_eq!(
             library_of(b"/p/.lake/build/lib/lean/Mathlib/Data/Nat.olean"),
-            b"/p/.lake/build/lib/lean/"
+            b"/p/.lake/build/lib/lean/Mathlib"
         );
         assert_eq!(
             library_of(b"/tc/lib/lean/Init/Prelude.olean"),
-            b"/tc/lib/lean/"
+            b"/tc/lib/lean/Init"
+        );
+        assert_eq!(library_of(b"/tc/lib/lean/Init.olean"), b"/tc/lib/lean/Init");
+        assert_eq!(
+            library_of(b"/tc/lib/lean/Lean/Elab.olean.server"),
+            b"/tc/lib/lean/Lean"
         );
         assert_eq!(library_of(b"/tmp/x/Foo.olean"), b"/tmp/x/");
     }
