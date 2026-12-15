@@ -2,10 +2,14 @@
 //! LLC, Apache 2.0): the fixed-parameter analysis (`getFixedParamsInfo`, `getFixedParamPerms`),
 //! its bookkeeping (`FixedParams.Info`) and the `FixedParamPerm(s)` operations, assertions with
 //! Lean's panic messages. The `[MonadControlT MetaM n]`-generic `forallTelescope` stays compiled.
+//! In the Meta crate (it was slean-elab's `pre_definition::fixed_params`, which re-exports it), below
+//! every crate that calls it: slean-sym's WF and structural recursion, slean-tactic-meta's
+//! functional induction (spec 016 FR58).
 
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::elab::pre_definition::fixed_params::{Info, InfoApi};
 use lean_types::{Option as LOption, OptionApi};
+use slean_core::rt::names::name as name_of;
 
 /// `graph[callee][arg]`: `None` when varying, else the caller parameter each function passes.
 type Graph = Vec<Vec<Option<Vec<Option<u64>>>>>;
@@ -499,7 +503,7 @@ pub fn get_param_rev_deps(
     value: lean_types::lean::expr::Expr,
 ) -> Result<LArray<LArray<Nat>>, lean_types::lean::exception::Exception> {
     use lean_types::lean::expr::ExprView;
-    let (ctx, xs, _) = crate::port_util::lambda_telescope_ctx(m, value, true)?;
+    let (ctx, xs, _) = telescopes::lambda_telescope_ctx(m, value, true)?;
     m.with_ctx(&ctx, |m| {
         let mut rev_deps = Vec::with_capacity(xs.len());
         for i in 0..xs.len() {
@@ -509,11 +513,11 @@ pub fn get_param_rev_deps(
                 _ => unreachable!("a telescope's variables are free variables"),
             };
             for j in i + 1..xs.len() {
-                let ty = slean_meta::infer_type::exports::infer_type_imp(
+                let ty = crate::infer_type::exports::infer_type_imp(
                     m,
                     xs.get(j).cloned().expect("in range"),
                 )?;
-                if slean_meta::expr_def_eq::expr_depends_on(m, &ty, &fvar_id)? {
+                if crate::expr_def_eq::expr_depends_on(m, &ty, &fvar_id)? {
                     deps.push(Nat::from_u64(j as u64));
                 }
             }
@@ -538,16 +542,16 @@ pub fn get_fixed_param_perms(
     };
     const DECL: &str = "Lean.Elab.getFixedParamPerms";
     let panic_m = |m: &mut lean_types::monad::MetaM<'_>, line: u64, col: u64, msg: &str| {
-        slean_meta::imports::panic_meta(m, DECL, MODULE, line as usize, col as usize, msg)
+        crate::imports::panic_meta(m, DECL, MODULE, line as usize, col as usize, msg)
     };
-    let info = crate::pre_definition::fixed_params::get_fixed_params_info(m, pre_defs.clone())?;
+    let info = crate::fixed_params::get_fixed_params_info(m, pre_defs.clone())?;
     let first = match pre_defs.get(0) {
         Some(p) => p.clone(),
         None => {
             use lean_types::init::prelude::InhabitedApi;
             lean_calls::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
-                    crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
+                    lean_calls::lean::elab::pre_definition::basic::DEFAULT // lean-calls: the PreDefinition default is Elab's global (a panic's value only)
                         .get()
                         .clone(),
                 ),
@@ -555,7 +559,7 @@ pub fn get_fixed_param_perms(
             )
         }
     };
-    let (ctx, xs, _) = crate::port_util::lambda_telescope_ctx(m, first.value().clone(), false)?;
+    let (ctx, xs, _) = telescopes::lambda_telescope_ctx(m, first.value().clone(), false)?;
     m.with_ctx(&ctx, |m| {
         let graph = graph_of(&info);
         let param_infos = graph.first().cloned().unwrap_or_default();
@@ -619,7 +623,7 @@ fn panic_meta<T>(
     col: u64,
     msg: &str,
 ) -> Result<T, lean_types::lean::exception::Exception> {
-    slean_meta::imports::panic_meta(m, decl, MODULE, line as usize, col as usize, msg)
+    crate::imports::panic_meta(m, decl, MODULE, line as usize, col as usize, msg)
 }
 
 fn perm_mask(perm: &LArray<LOption<Nat>>) -> Vec<Option<usize>> {
@@ -671,16 +675,13 @@ fn instantiate_forall_go(
                     "assertion violation: fixedParamIdx < xs.size\n        ",
                 );
             };
-            let ty = slean_meta::basic_misc::exports::instantiate_forall(
-                m,
-                ty,
-                &LArray::from_vec(vec![x]),
-            )?;
+            let ty =
+                crate::basic_misc::exports::instantiate_forall(m, ty, &LArray::from_vec(vec![x]))?;
             instantiate_forall_go(m, rest, ty, xs)
         }
         Some((None, rest)) => {
             let (ctx, ys, body) =
-                crate::port_util::forall_bounded_telescope_ctx(m, ty, Some(1), false, false)?;
+                telescopes::forall_bounded_telescope_ctx(m, ty, Some(1), false, false)?;
             m.with_ctx(&ctx, |m| {
                 if ys.len() != 1 {
                     return panic_meta(
@@ -692,7 +693,7 @@ fn instantiate_forall_go(
                     );
                 }
                 let inner = instantiate_forall_go(m, rest, body, xs)?;
-                slean_meta::binding::exports::mk_forall_fvars(
+                crate::binding::exports::mk_forall_fvars(
                     m,
                     &ys,
                     inner,
@@ -744,7 +745,7 @@ fn instantiate_lambda_go(
                     "assertion violation: fixedParamIdx < xs.size\n        ",
                 );
             };
-            let value = slean_meta::basic_misc::exports::instantiate_lambda(
+            let value = crate::basic_misc::exports::instantiate_lambda(
                 m,
                 value,
                 &LArray::from_vec(vec![x]),
@@ -757,7 +758,7 @@ fn instantiate_lambda_go(
                 return Ok(value);
             }
             let (ctx, ys, body) =
-                crate::port_util::lambda_bounded_telescope_ctx(m, value, Some(1), false)?;
+                telescopes::lambda_bounded_telescope_ctx(m, value, Some(1), false)?;
             m.with_ctx(&ctx, |m| {
                 if ys.len() != 1 {
                     return panic_meta(
@@ -769,7 +770,7 @@ fn instantiate_lambda_go(
                     );
                 }
                 let inner = instantiate_lambda_go(m, rest, body, xs)?;
-                slean_meta::binding::exports::mk_lambda_fvars(
+                crate::binding::exports::mk_lambda_fvars(
                     m,
                     &ys,
                     inner,
@@ -854,7 +855,7 @@ fn is_def_eq_reducible_no_pi(
         .config()
         .clone()
         .with_proof_irrelevance(false);
-    let key = slean_meta::basic_state::exports::config_to_key(&config);
+    let key = crate::basic_state::exports::config_to_key(&config);
     let ctx = ctx.with_keyed_config(ConfigWithKey::mk(config, key));
     m.with_ctx(&ctx, |m| {
         // `withReducible` (a new context unless already reducible)
@@ -862,14 +863,14 @@ fn is_def_eq_reducible_no_pi(
         let ctx2 = if ctx.keyed_config().config().transparency() == TransparencyMode::Reducible {
             ctx
         } else {
-            let kc = slean_meta::basic_state::exports::config_with_key_set_transparency(
+            let kc = crate::basic_state::exports::config_with_key_set_transparency(
                 TransparencyMode::Reducible,
                 ctx.keyed_config().clone(),
             );
             ctx.with_keyed_config(kc)
         };
         m.with_ctx(&ctx2, |m| {
-            slean_meta::meta_basic::exports::is_expr_def_eq(m, a, b)
+            crate::meta_basic::exports::is_expr_def_eq(m, a, b)
         })
     })
 }
@@ -880,7 +881,7 @@ fn trace_fixed_params(
     msg: impl FnOnce() -> lean_types::lean::message::MessageData,
 ) -> Result<(), lean_types::lean::exception::Exception> {
     use slean_core::rt::trace::TraceM;
-    let cls = crate::options::name_of(&["Elab", "definition", "fixedParams"]);
+    let cls = name_of(&["Elab", "definition", "fixedParams"]);
     if slean_core::rt::trace::is_tracing_enabled_for(m.trace_core(), &cls) {
         slean_core::rt::trace::add_trace(m, &cls, msg())?;
     }
@@ -933,7 +934,7 @@ pub fn get_fixed_params_info(
     for caller_idx in 0..pre_defs.len() {
         let pre_def = pre_defs.get(caller_idx).cloned().expect("in range");
         let (ctx, params, body) =
-            crate::port_util::lambda_telescope_ctx(m, pre_def.value().clone(), false)?;
+            telescopes::lambda_telescope_ctx(m, pre_def.value().clone(), false)?;
         m.with_ctx(&ctx, |m| -> Result<(), lean_types::lean::exception::Exception> {
             if params.len() != arities.get(caller_idx).copied().unwrap_or(0) {
                 return panic_meta(
@@ -1061,10 +1062,10 @@ pub fn get_fixed_params_info(
                     }
                     Ok(())
                 })();
-                r.map(|()| slean_meta::transform::Step::Continue(None))
+                r.map(|()| crate::transform::Step::Continue(None))
             };
-            let mut post = |_m: &mut MetaM<'_>, e: &Expr| Ok(slean_meta::transform::Step::Done(e.clone()));
-            slean_meta::transform::transform(m, &body, &mut pre, &mut post, false, true)?;
+            let mut post = |_m: &mut MetaM<'_>, e: &Expr| Ok(crate::transform::Step::Done(e.clone()));
+            crate::transform::transform(m, &body, &mut pre, &mut post, false, true)?;
             Ok(())
         })?;
     }
@@ -1217,7 +1218,7 @@ fn panic_forall_telescope_impl(
     col: u64,
     msg: &str,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_meta::imports::panic_meta(
+    crate::imports::panic_meta(
         m,
         GO_FORALL_TELESCOPE_IMPL,
         MODULE,
@@ -1236,8 +1237,8 @@ fn forall_telescope_impl_go(
     ty: lean_types::lean::expr::Expr,
     xs: Vec<lean_types::lean::expr::Expr>,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use crate::basic::MetaOps;
     use lean_obj::Value;
-    use slean_meta::basic::MetaOps;
     let Some(p) = perm.get(i) else {
         return lean_obj::closure::Closure::cast_ref(k)
             .call(m, vec![LArray::from_vec(xs).into_obj()])
@@ -1245,7 +1246,7 @@ fn forall_telescope_impl_go(
     };
     match p.get().cloned() {
         None => {
-            let ty = slean_meta::whnf::exports::whnf_imp(m, ty)?;
+            let ty = crate::whnf::exports::whnf_imp(m, ty)?;
             if !slean_data::vocab::expr::is_forall(&ty) {
                 return panic_forall_telescope_impl(m, 329, 6, "assertion violation: type.isForall\n      ");
             }
@@ -1321,5 +1322,104 @@ pub fn perm_forall_telescope_generic(
             perm_forall_telescope_impl(m, perm, ty, k).map_err(|e| e.into_obj())
         },
     );
-    slean_meta::generic::map1_meta_m_e(inst_control, inst_monad, f.into_obj(), k)
+    crate::generic::map1_meta_m_e(inst_control, inst_monad, f.into_obj(), k)
+}
+
+/// `builtin_initialize registerTraceClass `Elab.definition.fixedParams``: the module's `initFn`.
+pub fn init_fn_trace_fixed_params_791000795()
+-> Result<Obj, lean_types::init::system::io_error::Error> {
+    slean_core::rt::trace::register_trace_classes(
+        &[("Elab.definition.fixedParams", false)],
+        slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Elab", "PreDefinition", "FixedParams"],
+            &["initFn"],
+            791000795,
+            2,
+        ),
+    )
+}
+
+/// The telescopes' context, variables and body (slean-elab's `port_util` forms, which came with the
+/// module): the compiled telescope runs a continuation that returns them.
+mod telescopes {
+    use lean_obj::{LArray, Nat, Obj, Value};
+    use lean_types::OptionApi as _;
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::meta::basic::Context as MetaContext;
+    use lean_types::monad::{MetaFamily, MetaM};
+    use lean_types::{Prod, ProdApi};
+
+    type R<T> = core::result::Result<T, Exception>;
+
+    /// The Meta context, free variables and body a compiled telescope gives its continuation:
+    /// `run` calls the telescope with the continuation (one capturing nothing).
+    fn telescope_ctx(
+        m: &mut MetaM<'_>,
+        run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
+    ) -> R<(MetaContext, LArray<Expr>, Expr)> {
+        let k = lean_obj::closure::Closure::from_monadic_fn::<MetaFamily>(2, |mm, args| {
+            let mut it = args.into_iter();
+            let xs = it.next().expect("a telescope's free variables");
+            let body = it.next().expect("a telescope's body");
+            let r = Prod::new(
+                mm.ctx().clone(),
+                Prod::new(LArray::<Expr>::from_obj(xs), Expr::from_obj(body)),
+            );
+            Ok(r.into_obj())
+        });
+        let r = run(m, k.into_obj())?;
+        let p = Prod::<MetaContext, Prod<LArray<Expr>, Expr>>::from_obj(r);
+        Ok((
+            p.fst().clone(),
+            p.snd().fst().clone(),
+            p.snd().snd().clone(),
+        ))
+    }
+
+    fn bound(max_fvars: Option<usize>) -> lean_types::Option<Nat> {
+        match max_fvars {
+            Some(n) => lean_types::Option::some(Nat::from_u64(n as u64)),
+            None => lean_types::Option::none(),
+        }
+    }
+
+    /// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType`'s context, variables
+    /// and body.
+    pub(super) fn forall_bounded_telescope_ctx(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        max_fvars: Option<usize>,
+        cleanup: bool,
+        whnf_type: bool,
+    ) -> R<(MetaContext, LArray<Expr>, Expr)> {
+        let max = bound(max_fvars);
+        telescope_ctx(m, |m, k| {
+            crate::scoped::exports::forall_bounded_telescope_imp(m, ty, max, k, cleanup, whnf_type)
+        })
+    }
+
+    /// `lambdaTelescope e k cleanupAnnotations`'s context, variables and body.
+    pub(super) fn lambda_telescope_ctx(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        cleanup: bool,
+    ) -> R<(MetaContext, LArray<Expr>, Expr)> {
+        lambda_bounded_telescope_ctx(m, e, None, cleanup)
+    }
+
+    /// `lambdaBoundedTelescope e maxFVars k cleanupAnnotations`'s context, variables and body.
+    pub(super) fn lambda_bounded_telescope_ctx(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        max_fvars: Option<usize>,
+        cleanup: bool,
+    ) -> R<(MetaContext, LArray<Expr>, Expr)> {
+        let max = bound(max_fvars);
+        telescope_ctx(m, |m, k| {
+            crate::scoped::exports::lambda_telescope_imp(
+                m, e, true, false, true, false, &max, k, cleanup,
+            )
+        })
+    }
 }

@@ -166,12 +166,6 @@ pub mod lean {
                     pub static LET_TO_HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = crate::exports::lean_elab_predefinition_basic::l_Lean_Elab_cleanup_letToHave;
                 }
             }
-            pub mod fixed_params {
-                lean_obj::own_global! {
-                    /// `Lean.Elab.instInhabitedFixedParamPerms`
-                    pub static INST_INHABITED_FIXED_PARAM_PERMS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> = crate::exports::lean_elab_predefinition_fixedparams::l_Lean_Elab_instInhabitedFixedParamPerms;
-                }
-            }
         }
         pub mod quotation {
             pub mod precheck {

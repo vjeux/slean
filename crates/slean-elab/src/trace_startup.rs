@@ -134,19 +134,6 @@ pub fn init_fn_trace_match_2183939381() -> Result<Obj, IoError> {
     )
 }
 
-/// `src/Lean/Elab/PreDefinition/FixedParams.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
-pub fn init_fn_trace_fixed_params_791000795() -> Result<Obj, IoError> {
-    register_trace_classes(
-        &[("Elab.definition.fixedParams", false)],
-        hygienic_private_name(
-            &["Lean", "Elab", "PreDefinition", "FixedParams"],
-            &["initFn"],
-            791000795,
-            2,
-        ),
-    )
-}
-
 /// `src/Lean/Elab/PreDefinition/Main.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
 pub fn init_fn_trace_main_3839929778() -> Result<Obj, IoError> {
     register_trace_classes(
