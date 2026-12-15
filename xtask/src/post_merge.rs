@@ -539,7 +539,12 @@ pub const PERF_ITEMS: &[&str] = &[
 /// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
 /// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
 /// G). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_PAR_KERNEL=0"];
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_OFF=par-kernel"];
+
+/// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
+/// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
+/// does (Dec 14: the cycle at 413057b3 measured 10 of the 11 items).
+pub const PERF_RUNS: &str = "2";
 
 /// The allowed growth of an item's instructions (`instructions:u`, all threads) over the
 /// baseline, in percent: instruction counts don't depend on the box's load.
@@ -688,7 +693,7 @@ fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
         &slean,
         "--slean-only",
         "--runs",
-        "1",
+        PERF_RUNS,
         "--busy-ok",
         "--no-write",
         "--no-port-progress",
@@ -1001,7 +1006,8 @@ mod tests {
     /// with (positive control: the same environment is).
     #[test]
     fn perf_baselines_are_kept_per_environment() {
-        assert_eq!(super::PERF_ENV, ["SLEAN_JIT=0", "SLEAN_PAR_KERNEL=0"]);
+        assert_eq!(super::PERF_ENV, ["SLEAN_JIT=0", "SLEAN_OFF=par-kernel"]);
+        assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");
         let base = super::PerfBase {
             commit: "c0".into(),
