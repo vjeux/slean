@@ -2703,3 +2703,26 @@ fn slice_positions_match_lean() {
         &raw(6)
     ));
 }
+
+/// spec 002 FR29: `SepArray.getElems` (every other entry from the first) and
+/// `Substring.Raw.toName` (a name literal's name, anonymous otherwise).
+#[test]
+fn sep_array_elems_and_substring_to_name_match_lean() {
+    use lean_types::init::prelude::{SepArray, SepArrayApi};
+    use slean_init::core_data::init::meta::defs as d;
+    use slean_init::core_data::init::prelude as p;
+    let a = |t: &str| p::mk_atom(s(t));
+    let sa = SepArray::mk(lean_obj::LArray::from_vec(vec![
+        a("x"),
+        a(","),
+        a("y"),
+        a(","),
+        a("z"),
+    ]));
+    let elems = d::sep_array_get_elems(&s(","), &sa);
+    assert_eq!(elems.len(), 3);
+    let n = d::substring_raw_to_name(p::string_to_raw_substring(s("a.«b c»")));
+    assert_eq!(n, name(&["a", "b c"]));
+    let bad = d::substring_raw_to_name(p::string_to_raw_substring(s("a..b")));
+    assert_eq!(bad, Name::anonymous());
+}

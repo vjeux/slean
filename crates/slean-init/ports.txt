@@ -751,6 +751,8 @@ String.Slice.Pos.nextn = core_data::init::data::string::slice::slice_pos_nextn
 String.Slice.posLE = core_data::init::data::string::find_pos::slice_pos_le
 String.Slice.Pos.prevn = core_data::init::data::string::find_pos::slice_pos_prevn
 _private.Init.Data.String.Basic.0.String.Pos.Raw.substrEq.loop = core_data::init::data::string::substring::string_pos_raw_substr_eq_loop
+Lean.Syntax.SepArray.getElems = core_data::init::meta::defs::sep_array_get_elems
+Substring.Raw.toName = core_data::init::meta::defs::substring_raw_to_name
 # Restored (frontend): port lines the rebases' conflict resolution dropped (their Rust functions and tests landed)
 Array.append = core_data::init::data::array::basic::array_append
 Array.eraseIdxIfInBounds = core_data::init::data::array::basic::array_erase_idx_if_in_bounds

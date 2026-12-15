@@ -2057,3 +2057,15 @@ pub fn meta_name_to_string_with_sep_no_tokens(
 ) -> lean_obj::Obj {
     crate::core_data::init::data::to_string::name::to_string_with_sep_no_tokens(sep, escape, n)
 }
+
+/// `Lean.Syntax.SepArray.getElems sa`: the elements, every other entry of `elemsAndSeps` from the
+/// first (`Array.getSepElems`).
+pub fn sep_array_get_elems(_sep: &LString, sa: &SepArray) -> LArray<Syntax> {
+    let all = LArray::<Syntax>::cast_ref(sa.elems_and_seps().as_obj());
+    LArray::from_vec(all.as_slice().iter().step_by(2).cloned().collect())
+}
+
+/// `Substring.Raw.toName s`: a name literal's name, `anonymous` when it is not one.
+pub fn substring_raw_to_name(s: SubstringRaw) -> Name {
+    substring_to_name(Sub::of(&s))
+}

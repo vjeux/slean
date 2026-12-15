@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4d232b6f945efead
+//! ports.txt fingerprint: 9d42c699078c40c8
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -8206,10 +8206,6 @@ lean_obj::export! {
         l_Lean_Option_hasQuote___redArg(O) -> O; // Lean.Option.hasQuote._redArg def (Object) : Object
         l_Lean_Parser_Tactic_getConfigItems(O) -> O; // Lean.Parser.Tactic.getConfigItems def (TObject) : Object
         l_Lean_Parser_Tactic_mkOptConfig(O) -> O; // Lean.Parser.Tactic.mkOptConfig def (Object) : TObject
-        l_Lean_Syntax_SepArray_getElems(O, O) -> O; // Lean.Syntax.SepArray.getElems def (@& Object, @& Object) : Object
-        l_Lean_Syntax_SepArray_getElems___boxed(O, O) -> O; // Lean.Syntax.SepArray.getElems (boxed)
-        l_Lean_Syntax_SepArray_getElems___redArg(O) -> O; // Lean.Syntax.SepArray.getElems._redArg def (@& Object) : Object
-        l_Lean_Syntax_SepArray_getElems___redArg___boxed(O) -> O; // Lean.Syntax.SepArray.getElems._redArg (boxed)
         l_Lean_Syntax_SepArray_ofElemsUsingRef(O, O, O, O, O) -> O; // Lean.Syntax.SepArray.ofElemsUsingRef def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_Syntax_SepArray_ofElemsUsingRef___redArg(O, O, O, O) -> O; // Lean.Syntax.SepArray.ofElemsUsingRef._redArg def (Object, Object, Object, Object) : TObject
         l_Lean_Syntax_TSepArray_getElems(O, O, O) -> O; // Lean.Syntax.TSepArray.getElems def (@& TObject, @& Object, @& Object) : Object
@@ -8338,7 +8334,6 @@ lean_obj::export! {
         l_Lean_version_getSpecialDesc___boxed(O) -> O; // Lean.version.getSpecialDesc (boxed)
         l_Lean_withHeadRefOnly(O, O, O, O, O) -> O; // Lean.withHeadRefOnly def (Erased, Object, Object, Erased, TObject) : TObject
         l_Lean_withHeadRefOnly___redArg(O, O, O) -> O; // Lean.withHeadRefOnly._redArg def (Object, Object, TObject) : TObject
-        l_Substring_Raw_toName(O) -> O; // Substring.Raw.toName def (Object) : TObject
         l___private_Init_Meta_Defs_0__Lean_quoteList(O, O, O) -> O; // _private.Init.Meta.Defs.0.Lean.quoteList def (Erased, Object, TObject) : TObject
     ];
     extern_boxed [
@@ -8741,6 +8736,14 @@ lean_obj::export! {
     port "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0.spec_0" = crate::core_data::init::meta::defs::meta_name_to_string_with_sep_no_tokens {
         fn l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithSep___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString_spec__0_spec__0(x0: &lean_obj::Obj, x1: u8, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithSep___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString_spec__0_spec__0___boxed;
+    }
+    port "Lean.Syntax.SepArray.getElems" = crate::core_data::init::meta::defs::sep_array_get_elems {
+        fn l_Lean_Syntax_SepArray_getElems(x0: &lean_obj::LString, x1: &lean_types::init::prelude::SepArray) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l_Lean_Syntax_SepArray_getElems___boxed;
+        red_arg l_Lean_Syntax_SepArray_getElems___redArg(x1 borrowed) boxed l_Lean_Syntax_SepArray_getElems___redArg___boxed;
+    }
+    port "Substring.Raw.toName" = crate::core_data::init::meta::defs::substring_raw_to_name {
+        fn l_Substring_Raw_toName(x0: lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::Name;
     }
 }
 
