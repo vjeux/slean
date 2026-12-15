@@ -118,10 +118,8 @@ pub fn replace_rec_apps(
                 LArray::from_vec(Vec::new())
             }
         };
-        let varying = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
-            &perm,
-            &LArray::from_vec(args.to_vec()),
-        );
+        let varying =
+            slean_meta::fixed_params::perm_pick_varying_as(&perm, &LArray::from_vec(args.to_vec()));
         let p =
             slean_meta::prod_n::exports::proj(&n, &Nat::from_u64(idx as u64), t.clone(), f.clone());
         let r = varying.iter().fold(p, |g, a| Expr::app(g, a.clone()));
@@ -177,7 +175,7 @@ pub fn un_replace_rec_apps(
         };
         let mut fns = Vec::with_capacity(pre_defs.len());
         for (fun_idx, p) in pre_defs.iter().enumerate() {
-            let value = lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
+            let value = slean_meta::fixed_params::perm_instantiate_lambda(
                 m,
                 perm_bang(fun_idx),
                 p.value().clone(),
@@ -187,12 +185,11 @@ pub fn un_replace_rec_apps(
                 m,
                 value,
                 |m, xs, _| {
-                    let args =
-                        lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
-                            perm_bang(fun_idx),
-                            &fixed_args,
-                            LArray::from_vec(xs.to_vec()),
-                        );
+                    let args = slean_meta::fixed_params::perm_build_args_as::<Expr>(
+                        perm_bang(fun_idx),
+                        &fixed_args,
+                        LArray::from_vec(xs.to_vec()),
+                    );
                     let us: Vec<lean_types::lean::level::Level> = p
                         .level_params()
                         .iter()

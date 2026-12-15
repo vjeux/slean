@@ -1616,7 +1616,7 @@ fn elab_fun_value_telescope(
             }
             let user_name = slean_data::vocab::local_context::user_name(var_decl);
             let bi = slean_data::vocab::local_context::binder_info(var_decl);
-            if lean_calls::init::prelude::has_macro_scopes(&user_name)
+            if slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name)
                 && bi == lean_types::lean::expr::BinderInfo::InstImplicit
             {
                 unused.push(slean_core::m!(

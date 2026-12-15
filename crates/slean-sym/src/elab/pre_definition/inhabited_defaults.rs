@@ -20,7 +20,7 @@ fn expr_default() -> Expr {
 
 fn fixed_param_perms_default()
 -> lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms {
-    lean_calls::lean::elab::pre_definition::fixed_params::INST_INHABITED_FIXED_PARAM_PERMS
+    slean_meta::lean_globals::lean::elab::pre_definition::fixed_params::INST_INHABITED_FIXED_PARAM_PERMS
         .get()
         .default()
         .clone()

@@ -157,13 +157,10 @@ pub fn simple_measures(
         let names = names_bang(user_var_namess, fun_idx);
         let ms = lambda_telescope(m, pre_def.value().clone(), |m, params, _| {
             let params_arr = LArray::from_vec(params.to_vec());
-            let xs: Vec<Expr> = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
-                &perm,
-                &params_arr,
-            )
-            .iter()
-            .cloned()
-            .collect();
+            let xs: Vec<Expr> = slean_meta::fixed_params::perm_pick_varying_as(&perm, &params_arr)
+                .iter()
+                .cloned()
+                .collect();
             with_user_names(m, &xs, &names, |m| {
                 let mut ret = Vec::new();
                 for x in &xs {
@@ -295,13 +292,10 @@ pub fn to_termination_measures(
         let names = names_bang(user_var_namess, fun_idx);
         let tm = lambda_telescope(m, pre_def.value().clone(), |m, params, _| {
             let params_arr = LArray::from_vec(params.to_vec());
-            let xs: Vec<Expr> = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
-                &perm,
-                &params_arr,
-            )
-            .iter()
-            .cloned()
-            .collect();
+            let xs: Vec<Expr> = slean_meta::fixed_params::perm_pick_varying_as(&perm, &params_arr)
+                .iter()
+                .cloned()
+                .collect();
             with_user_names(m, &xs, &names, |m| {
                 let mut args = Vec::with_capacity(solution.len());
                 for s in solution {
@@ -1435,7 +1429,7 @@ pub fn complex_measures(
             {
                 continue;
             }
-            let varying_params = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
+            let varying_params = slean_meta::fixed_params::perm_pick_varying_as(
                 &perm_bang(fixed_param_perms, fun_idx),
                 rc.params(),
             );
@@ -1827,13 +1821,8 @@ pub fn collect_rec_calls(
                 let ys = LArray::from_vec(xs[..num_fixed].to_vec());
                 let param = xs[num_fixed].clone();
                 let name = unary_pre_def.decl_name().clone();
-                let calls = with_rec_apps_with(
-                    m,
-                    &name,
-                    num_fixed,
-                    param,
-                    body,
-                    &mut |m, param, args| {
+                let calls =
+                    with_rec_apps_with(m, &name, num_fixed, param, body, &mut |m, param, args| {
                         if args.len() < num_fixed + 1 {
                             return crate::elab::pre_definition::util::throw(
                                 m,
@@ -1893,24 +1882,22 @@ pub fn collect_rec_calls(
                         let (caller, params) = (unpacked.fst().clone(), unpacked.snd().clone());
                         let (callee, cargs) =
                             (unpacked_arg.fst().clone(), unpacked_arg.snd().clone());
-                        let caller_params =
-                            lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
-                                perm_bang(
-                                    &fixed_param_perms,
-                                    caller.to_u64().unwrap_or(u64::MAX) as usize,
-                                ),
-                                &ys,
-                                params,
-                            );
-                        let callee_args =
-                            lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
-                                perm_bang(
-                                    &fixed_param_perms,
-                                    callee.to_u64().unwrap_or(u64::MAX) as usize,
-                                ),
-                                &ys,
-                                cargs,
-                            );
+                        let caller_params = slean_meta::fixed_params::perm_build_args_as::<Expr>(
+                            perm_bang(
+                                &fixed_param_perms,
+                                caller.to_u64().unwrap_or(u64::MAX) as usize,
+                            ),
+                            &ys,
+                            params,
+                        );
+                        let callee_args = slean_meta::fixed_params::perm_build_args_as::<Expr>(
+                            perm_bang(
+                                &fixed_param_perms,
+                                callee.to_u64().unwrap_or(u64::MAX) as usize,
+                            ),
+                            &ys,
+                            cargs,
+                        );
                         use lean_types::lean::core_m::ContextApi;
                         let r = m.inner().ctx().r#ref().clone();
                         rec_call_with_context_create(
@@ -1921,8 +1908,7 @@ pub fn collect_rec_calls(
                             callee,
                             callee_args,
                         )
-                    },
-                )?;
+                    })?;
                 Ok(LArray::from_vec(calls))
             },
         )

@@ -2442,11 +2442,7 @@ pub fn clean_packed_args(
                     .get(fun_idx)
                     .cloned()
                     .unwrap_or_else(LArray::new);
-                let args2 = lean_calls::lean::elab::pre_definition::fixed_params::build_args(
-                    perm,
-                    &larray(xs),
-                    ys,
-                );
+                let args2 = slean_meta::fixed_params::perm_build_args_as(perm, &larray(xs), ys);
                 let us = match f.view() {
                     ExprView::Const { us, .. } => us.clone(),
                     _ => List::nil(),
@@ -3002,7 +2998,7 @@ fn derive_induction_structural_body(
             )?;
             let p = perm(fun_idx);
             let rec_arg_info2 = lambda_telescope(m, value.clone(), |m, ys, _| {
-                let args = lean_calls::lean::elab::pre_definition::fixed_params::build_args(
+                let args = slean_meta::fixed_params::perm_build_args_as(
                     p.clone(),
                     &larray(xs),
                     larray(ys),
@@ -3133,7 +3129,7 @@ fn derive_induction_structural_body(
                         args.pop();
                     }
                     let p = pm.get(fun_idx).cloned().unwrap_or_else(LArray::new);
-                    let args = lean_calls::lean::elab::pre_definition::fixed_params::build_args(
+                    let args = slean_meta::fixed_params::perm_build_args_as(
                         p,
                         &larray(&xv),
                         LArray::from_vec(args),
@@ -3172,12 +3168,11 @@ fn derive_induction_structural_body(
                             .iter()
                             .fold(motive.clone(), |a, x| Expr::app(a, x.clone()));
                         let motive_arg = if unfolding {
-                            let args =
-                                lean_calls::lean::elab::pre_definition::fixed_params::build_args(
-                                    perm(fun_idx),
-                                    &larray(xs),
-                                    larray(&ys),
-                                );
+                            let args = slean_meta::fixed_params::perm_build_args_as(
+                                perm(fun_idx),
+                                &larray(xs),
+                                larray(&ys),
+                            );
                             let c = mk_const_level_params(
                                 info.to_constant_val().name(),
                                 info.to_constant_val().level_params(),

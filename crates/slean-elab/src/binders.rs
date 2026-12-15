@@ -691,7 +691,7 @@ pub fn fun_binders_elab_fun_binder_views(
             let fvar = slean_data::vocab::expr::mk_fvar(fvar_id.clone());
             let fvars = s.fvars().clone().push(fvar.clone());
             let s = s.with_fvars(fvars);
-            let id = lean_calls::init::prelude::get_id(binder_view.id());
+            let id = slean_init::core_data::init::prelude::syntax_get_id(binder_view.id());
             let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id);
             let lctx = slean_data::vocab::local_context::mk_local_decl(
                 s.lctx().clone(),

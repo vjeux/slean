@@ -206,7 +206,7 @@ pub fn get_rec_arg_info(
         );
         return throw(m, msg);
     }
-    let ys = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying::<Expr>(
+    let ys = crate::fixed_params::perm_pick_varying_as::<Expr>(
         fixed_param_perm,
         &LArray::from_vec(xs.to_vec()),
     );

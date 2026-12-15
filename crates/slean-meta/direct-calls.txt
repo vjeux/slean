@@ -38,4 +38,7 @@ String.quote = slean_init::core_data::init::data::repr::string_quote
 instBEqOfDecidableEq = slean_init::core_data::init::prelude::inst_beq_of_decidable_eq
 panic = slean_init::core_data::init::prelude::panic
 static init::data::format::basic::DEF_WIDTH = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH
+static init::data::hashable::INST_HASHABLE_NAT = slean_init::lean_globals::init::data::hashable::INST_HASHABLE_NAT
 static init::prelude::FIRST_FRONTEND_MACRO_SCOPE = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+static init::prelude::INST_B_EQ = slean_init::lean_globals::init::prelude::INST_B_EQ
+static init::prelude::INST_HASHABLE_NAME = slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
