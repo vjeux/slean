@@ -633,7 +633,8 @@ pub fn attr_add(
             name(&["Lean", "Linter", "addBuiltinUnusedVariablesIgnoreFn"]),
             List::nil(),
         );
-        return lean_calls::lean::compiler::init_attr::declare_builtin(m, decl, Expr::app(add, h));
+        return slean_compiler_ir::compiler::init_attr::declare_builtin(m, decl, Expr::app(add, h))
+            .map(|()| lean_obj::Obj::boxed(0));
     }
     let ctx = lean_types::lean::environment::Context::mk(
         env.clone(),
