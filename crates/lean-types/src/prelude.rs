@@ -45,6 +45,7 @@ pub use crate::generated::init::data::nat::internal::som::ExprApi as _;
 pub use crate::generated::init::data::ord::basic::OrdApi as _;
 pub use crate::generated::init::data::queue::QueueApi as _;
 pub use crate::generated::init::data::r_array::RArrayApi as _;
+pub use crate::generated::init::data::random::RandomGenApi as _;
 pub use crate::generated::init::data::random::StdGenApi as _;
 pub use crate::generated::init::data::range::polymorphic::p_range::RccApi as _;
 pub use crate::generated::init::data::range::polymorphic::p_range::RciApi as _;

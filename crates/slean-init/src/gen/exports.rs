@@ -3,8 +3,72 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 26dccbff886d464f
+//! ports.txt fingerprint: 3dda45590df4ceb9
 
 lean_obj::export! {
-    entry_points [];
+    module init_data_random = "Init.Data.Random";
+    initializers runtime_initialize_Init_Data_Random, meta_initialize_Init_Data_Random, initialize_Init_Data_Random;
+    imports [
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
+    ];
+    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_IO_stdGenRef];
+    scalar_globals [];
+    init_steps runtime [constant l_instInhabitedStdGen "instInhabitedStdGen", init l___private_Init_Data_Random_0__initFn_00___x40_Init_Data_Random_2456098205____hygCtx___hyg_2_ -> l_IO_stdGenRef] meta [];
+    port "mkStdGen" = crate::core_data::init::data::random::mk_std_gen {
+        fn l_mkStdGen(x0: &lean_obj::Nat) -> lean_types::init::data::random::StdGen;
+        boxed l_mkStdGen___boxed;
+    }
+    port "stdNext" = crate::core_data::init::data::random::std_next {
+        fn l_stdNext(x0: lean_types::init::data::random::StdGen) -> lean_types::Prod<lean_obj::Nat, lean_types::init::data::random::StdGen>;
+    }
+    port "stdSplit" = crate::core_data::init::data::random::std_split {
+        fn l_stdSplit(x0: lean_types::init::data::random::StdGen) -> lean_types::Prod<lean_types::init::data::random::StdGen, lean_types::init::data::random::StdGen>;
+    }
+    port "_private.Init.Data.Random.0.randNatAux" = crate::core_data::init::data::random::rand_nat_aux {
+        fn l___private_Init_Data_Random_0__randNatAux(x0: _ O, x1: lean_types::init::data::random::RandomGen<lean_obj::Obj>, x2: &lean_obj::Nat, x3: &lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::Prod<lean_obj::Nat, lean_obj::Obj>) -> lean_types::Prod<lean_obj::Nat, lean_obj::Obj>;
+        boxed l___private_Init_Data_Random_0__randNatAux___boxed;
+        red_arg l___private_Init_Data_Random_0__randNatAux___redArg(x1, x2 borrowed, x3 borrowed, x4, x5) boxed l___private_Init_Data_Random_0__randNatAux___redArg___boxed;
+    }
+    port "randNat" = crate::core_data::init::data::random::rand_nat {
+        fn l_randNat(x0: _ O, x1: lean_types::init::data::random::RandomGen<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_obj::Nat, x4: &lean_obj::Nat) -> lean_types::Prod<lean_obj::Nat, lean_obj::Obj>;
+        boxed l_randNat___boxed;
+        red_arg l_randNat___redArg(x1, x2, x3 borrowed, x4 borrowed) boxed l_randNat___redArg___boxed;
+    }
+    port "randBool" = crate::core_data::init::data::random::rand_bool {
+        fn l_randBool(x0: _ O, x1: lean_types::init::data::random::RandomGen<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Obj>;
+        red_arg l_randBool___redArg(x1, x2);
+    }
+    port "IO.setRandSeed" = crate::core_data::init::data::random::io_set_rand_seed {
+        fn l_IO_setRandSeed(x0: &lean_obj::Nat, x1: void) -> ();
+        boxed l_IO_setRandSeed___boxed;
+    }
+    port "IO.rand" = crate::core_data::init::data::random::io_rand {
+        fn l_IO_rand(x0: &lean_obj::Nat, x1: &lean_obj::Nat, x2: void) -> lean_obj::Nat;
+        boxed l_IO_rand___boxed;
+    }
+    port "instRandomGenStdGen._lam_0" = crate::core_data::init::data::random::inst_random_gen_std_gen_lam_0 {
+        fn l_instRandomGenStdGen___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instRandomGenStdGen___lam__0___boxed;
+    }
+    port "instReprStdGen._lam_0" = crate::core_data::init::data::random::inst_repr_std_gen_lam_0 {
+        fn l_instReprStdGen___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprStdGen___lam__0___boxed;
+    }
+    port "_private.Init.Data.Random.0.initFn._@.Init.Data.Random.2456098205._hygCtx._hyg.2" = crate::core_data::init::data::random::init_fn_std_gen_ref {
+        fn l___private_Init_Data_Random_0__initFn_00___x40_Init_Data_Random_2456098205____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Init_Data_Random_0__initFn_00___x40_Init_Data_Random_2456098205____hygCtx___hyg_2____boxed;
+    }
+    global l_instInhabitedStdGen = crate::gen_constants::c_l_instinhabitedstdgen;
+    global l_instRandomGenStdGen = crate::gen_constants::c_l_instrandomgenstdgen;
+    global l_instReprStdGen = crate::gen_constants::c_l_instreprstdgen;
+    global l_stdRange = crate::gen_constants::c_l_stdrange;
+}
+
+lean_obj::export! {
+    entry_points [init_data_random];
 }
