@@ -1694,12 +1694,13 @@ pub fn run(args: &Args) -> Result<(), String> {
     // reads them only for the jobs it runs, so a build stays native while that package's modules
     // are up to date (another project wrote them: the dependency's scope here), and goes to Lake
     // once one of them is out of date, or when the root package's scope has mappings and a root
-    // module is.
+    // module is. The dependency writes the cache in Lake (`enableArtifactCache`), which a native
+    // build does not (DIFFERENCES.md): its first build is native and leaves the cache empty.
     let ac = scratch.join("artifact-cache");
     let (ac_dep, ac_root, ac_cache) = (ac.join("dep"), ac.join("root"), ac.join("lake-cache"));
     self::write(
         &ac_dep.join("lakefile.toml"),
-        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n",
+        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\nenableArtifactCache = true\n\n[[lean_lib]]\nname = \"Dep\"\n",
     )?;
     self::write(&ac_dep.join("Dep.lean"), "def d := 1\n")?;
     self::write(
@@ -1729,8 +1730,11 @@ pub fn run(args: &Args) -> Result<(), String> {
             format!("{what}: exit {}, {path}\n{}{}", o.code, o.out, o.err),
         ))
     };
-    // Built once with an empty cache, then the root's module edited.
-    let (first, _) = ac_build("first build")?;
+    // Built once with an empty cache (its manifest first: a build without one is Lake's), then the
+    // root's module edited.
+    run_in(&ac_root, &lake, &["update"], &native_env)?;
+    let (first, first_log) = ac_build("first build")?;
+    let ac_unwritten = !ac_cache.join("artifacts").exists() && !ac_cache.join("outputs").exists();
     self::write(&ac_root.join("R.lean"), "import Dep\ndef r := d + 1\n")?;
     // Mappings under the dependency's scope, which nothing restores while `Dep` is up to date.
     self::write(&ac_cache.join("outputs/dep/0123456789abcdef.json"), "{}\n")?;
@@ -1748,12 +1752,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         34,
         "Lake's artifact cache sends a build to Lake only for a package it would rebuild (FR15)",
         first == 0
+            && first_log.contains(", native: lake build")
+            && ac_unwritten
             && dep_mapped == 0
             && dep_mapped_log.contains(", native: lake build")
             && dep_stale_log.contains("delegated (artifact cache: dep has modules to build)")
             && dep_stale == 0
             && root_stale_log.contains("delegated (artifact cache: root has modules to build)"),
-        format!("{dep_mapped_log}\n{dep_stale_log}\n{root_stale_log}"),
+        format!(
+            "{first_log}(cache left unwritten: {ac_unwritten})\n{dep_mapped_log}\n{dep_stale_log}\n{root_stale_log}"
+        ),
     );
     // 35. A dependency's build cache fetched natively (spec 031 FR29): a dependency without a
     // build directory that prefers its GitHub release has it fetched (`dep:optRelease`, then

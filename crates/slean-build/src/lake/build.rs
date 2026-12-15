@@ -2274,9 +2274,9 @@ impl Plan {
                     bad.push(format!("{} ({why})", precompiled.join(", ")));
                 }
             }
-            if p.config.enable_artifact_cache == Some(true) {
-                bad.push("enableArtifactCache".into());
-            }
+            // spec 031 FR15: a package whose artifact cache Lake writes (`enableArtifactCache`) is
+            // built natively, its artifacts not copied into the cache (DIFFERENCES.md); what the
+            // cache holds that Lake would restore sends a build to Lake (`artifact_cache_unconsulted`).
             // Lake postpones the code generation of a module under `compiler.postponeCompile`
             // (Lake.Build.Module, `Module.postponeCompile`): `lean` runs without `-c`, then the
             // module's `irArts` job runs `leanir` on its `.irsetup.json`, which slean-build does
