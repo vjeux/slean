@@ -3581,9 +3581,12 @@ mod tests {
         assert!(yml.contains("workspaces: \". -> target\""));
         assert!(yml.contains("cache-all-crates: false"));
         assert!(!yml.contains("-> target/pgo"));
-        assert!(yml.contains("actions/cache@v4"));
-        assert!(yml.contains("--print-cache-key"));
-        assert!(yml.contains("--check-cache"));
+        // spec 004 FR30: every version builds from its release, with no Lean build (nor its cache);
+        // another version's PGO training files come from its sources at its tag.
+        assert!(!yml.contains("lean-build"));
+        assert!(!yml.contains("lean-deps"));
+        assert!(!yml.contains("actions/cache@v4"));
+        assert!(yml.contains("\"target/lean4-${LEAN%.*}\""));
         assert!(!yml.contains("restore-keys:"));
         assert!(yml.contains("contents: read"));
         assert!(
