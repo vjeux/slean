@@ -4,6 +4,7 @@
 
 lean_obj::import! {
     fn f_l_mkstdgen(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_mkStdGen";
+    pap fn p_l_id_finally_lam_0_0() -> lean_obj::closure::Closure = "l_Id_finally___lam__0" / 4;
     pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
     pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
     pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
@@ -15,6 +16,20 @@ lean_obj::import! {
     pap fn p_l_instreprstdgen_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprStdGen___lam__0___boxed" / 2;
     pap fn p_l_stdnext_0() -> lean_obj::closure::Closure = "l_stdNext" / 1;
     pap fn p_l_stdsplit_0() -> lean_obj::closure::Closure = "l_stdSplit" / 1;
+}
+
+/// `Id.finally`
+pub fn c_l_id_finally() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_id_finally_closed_0());
+    V.get().clone()
+}
+
+/// `Id.finally._closed_0`
+pub fn c_l_id_finally_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_finally_lam_0_0()));
+    V.get().clone()
 }
 
 /// `Id.hasBind`

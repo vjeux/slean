@@ -3,7 +3,314 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0e3a54206099ac02
+//! ports.txt fingerprint: ddb95fa1d056aff0
+
+lean_obj::export! {
+    module init_control_except = "Init.Control.Except";
+    initializers runtime_initialize_Init_Control_Except, meta_initialize_Init_Control_Except, initialize_Init_Control_Except;
+    imports [
+        Init_Control_Basic: runtime_initialize_Init_Control_Basic, initialize_Init_Control_Basic;
+        Init_Control_Id: runtime_initialize_Init_Control_Id, initialize_Init_Control_Id;
+    ];
+    phases runtime [runtime_initialize_Init_Control_Basic, runtime_initialize_Init_Control_Id] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Except.pure" = crate::core_data::init::control::except::except_pure {
+        fn l_Except_pure(x0: _ O, x1: _ O, x2: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Except_pure___redArg(x2);
+    }
+    port "Except.map" = crate::core_data::init::control::except::except_map {
+        fn l_Except_map(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Except_map___redArg(x3, x4);
+    }
+    port "Except.mapError" = crate::core_data::init::control::except::except_map_error {
+        fn l_Except_mapError(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Except_mapError___redArg(x3, x4);
+    }
+    port "Except.bind" = crate::core_data::init::control::except::except_bind {
+        fn l_Except_bind(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Except_bind___redArg(x3, x4);
+    }
+    port "Except.toBool" = crate::core_data::init::control::except::except_to_bool {
+        fn l_Except_toBool(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> bool;
+        boxed l_Except_toBool___boxed;
+        red_arg l_Except_toBool___redArg(x2 borrowed) boxed l_Except_toBool___redArg___boxed;
+    }
+    port "Except.isOk" = crate::core_data::init::control::except::except_is_ok {
+        fn l_Except_isOk(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> bool;
+        boxed l_Except_isOk___boxed;
+        red_arg l_Except_isOk___redArg(x2 borrowed) boxed l_Except_isOk___redArg___boxed;
+    }
+    port "Except.toOption" = crate::core_data::init::control::except::except_to_option {
+        fn l_Except_toOption(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> lean_types::Option<lean_obj::Obj>;
+        red_arg l_Except_toOption___redArg(x2);
+    }
+    port "Except.tryCatch" = crate::core_data::init::control::except::except_try_catch {
+        fn l_Except_tryCatch(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Except_tryCatch___redArg(x2, x3);
+    }
+    port "Except.orElseLazy" = crate::core_data::init::control::except::except_or_else_lazy {
+        fn l_Except_orElseLazy(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Except_orElseLazy___boxed;
+        red_arg l_Except_orElseLazy___redArg(x2 borrowed, x3) boxed l_Except_orElseLazy___redArg___boxed;
+    }
+    port "_private.Init.Control.Except.0.Except.map.match_1.splitter" = crate::core_data::init::control::except::except_map_match_1_splitter {
+        fn l___private_Init_Control_Except_0__Except_map_match__1_splitter(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Init_Control_Except_0__Except_map_match__1_splitter___redArg(x3, x4, x5);
+    }
+    port "Except.instMonad" = crate::core_data::init::control::except::except_inst_monad {
+        fn l_Except_instMonad(x0: _ O) -> lean_types::init::prelude::Monad<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Except_instMonad___redArg(void) boxed l_Except_instMonad___redArg___boxed;
+    }
+    port "Except.instMonad._redArg._lam_0" = crate::core_data::init::control::except::except_inst_monad_lam_0 {
+        fn l_Except_instMonad___redArg___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Except.instMonad._redArg._lam_1" = crate::core_data::init::control::except::except_inst_monad_lam_1 {
+        fn l_Except_instMonad___redArg___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Except.instMonad._redArg._lam_2" = crate::core_data::init::control::except::except_inst_monad_lam_2 {
+        fn l_Except_instMonad___redArg___lam__2(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Except_instMonad___redArg___lam__2___boxed;
+    }
+    port "Except.instMonad._redArg._lam_3" = crate::core_data::init::control::except::except_inst_monad_lam_3 {
+        fn l_Except_instMonad___redArg___lam__3(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.mk" = crate::core_data::init::control::except::mk {
+        fn l_ExceptT_mk(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ExceptT_mk___boxed;
+        red_arg l_ExceptT_mk___redArg(x3 borrowed) boxed l_ExceptT_mk___redArg___boxed;
+    }
+    port "ExceptT.run" = crate::core_data::init::control::except::run {
+        fn l_ExceptT_run(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ExceptT_run___boxed;
+        red_arg l_ExceptT_run___redArg(x3 borrowed) boxed l_ExceptT_run___redArg___boxed;
+    }
+    port "ExceptT.runK" = crate::core_data::init::control::except::run_k {
+        fn l_ExceptT_runK(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_runK___redArg(x4, x5, x6, x7);
+    }
+    port "ExceptT.runK._redArg._lam_0" = crate::core_data::init::control::except::run_k_lam_0 {
+        fn l_ExceptT_runK___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.runCatch" = crate::core_data::init::control::except::run_catch {
+        fn l_ExceptT_runCatch(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_runCatch___redArg(x2, x3);
+    }
+    port "ExceptT.runCatch._redArg._lam_0" = crate::core_data::init::control::except::run_catch_lam_0 {
+        fn l_ExceptT_runCatch___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.pure" = crate::core_data::init::control::except::pure_ {
+        fn l_ExceptT_pure(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_pure___redArg(x2, x4);
+    }
+    port "ExceptT.bindCont" = crate::core_data::init::control::except::bind_cont {
+        fn l_ExceptT_bindCont(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_ExceptT_bindCont___redArg(x2, x5, x6);
+    }
+    port "ExceptT.bind" = crate::core_data::init::control::except::bind_ {
+        fn l_ExceptT_bind(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_bind___redArg(x2, x5, x6);
+    }
+    port "ExceptT.map" = crate::core_data::init::control::except::map {
+        fn l_ExceptT_map(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_map___redArg(x2, x5, x6);
+    }
+    port "ExceptT.map._redArg._lam_0" = crate::core_data::init::control::except::map_lam_0 {
+        fn l_ExceptT_map___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.lift" = crate::core_data::init::control::except::lift {
+        fn l_ExceptT_lift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_lift___redArg(x2, x4);
+    }
+    port "ExceptT.lift._redArg._lam_0" = crate::core_data::init::control::except::lift_lam_0 {
+        fn l_ExceptT_lift___redArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.tryCatch" = crate::core_data::init::control::except::try_catch {
+        fn l_ExceptT_tryCatch(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_tryCatch___redArg(x2, x4, x5);
+    }
+    port "ExceptT.tryCatch._redArg._lam_0" = crate::core_data::init::control::except::try_catch_lam_0 {
+        fn l_ExceptT_tryCatch___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.adapt" = crate::core_data::init::control::except::adapt {
+        fn l_ExceptT_adapt(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_ExceptT_adapt___redArg(x2, x5, x6);
+    }
+    port "ExceptT.instMonad" = crate::core_data::init::control::except::inst_monad {
+        fn l_ExceptT_instMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::Monad<lean_obj::Obj>;
+        red_arg l_ExceptT_instMonad___redArg(x2);
+    }
+    port "ExceptT.instMonad._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_lam_0 {
+        fn l_ExceptT_instMonad___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_1" = crate::core_data::init::control::except::inst_monad_lam_1 {
+        fn l_ExceptT_instMonad___redArg___lam__1(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_2" = crate::core_data::init::control::except::inst_monad_lam_2 {
+        fn l_ExceptT_instMonad___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_3" = crate::core_data::init::control::except::inst_monad_lam_3 {
+        fn l_ExceptT_instMonad___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_4" = crate::core_data::init::control::except::inst_monad_lam_4 {
+        fn l_ExceptT_instMonad___redArg___lam__4(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_5" = crate::core_data::init::control::except::inst_monad_lam_5 {
+        fn l_ExceptT_instMonad___redArg___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ExceptT_instMonad___redArg___lam__5___boxed;
+    }
+    port "ExceptT.instMonad._redArg._lam_6" = crate::core_data::init::control::except::inst_monad_lam_6 {
+        fn l_ExceptT_instMonad___redArg___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_7" = crate::core_data::init::control::except::inst_monad_lam_7 {
+        fn l_ExceptT_instMonad___redArg___lam__7(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonad._redArg._lam_8" = crate::core_data::init::control::except::inst_monad_lam_8 {
+        fn l_ExceptT_instMonad___redArg___lam__8(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ExceptT_instMonad___redArg___lam__8___boxed;
+    }
+    port "ExceptT.instMonad._redArg._lam_9" = crate::core_data::init::control::except::inst_monad_lam_9 {
+        fn l_ExceptT_instMonad___redArg___lam__9(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonadFunctor" = crate::core_data::init::control::except::inst_monad_functor {
+        fn l_ExceptT_instMonadFunctor(x0: _ O, x1: _ O) -> lean_types::init::prelude::MonadFunctor<lean_obj::Obj>;
+        red_arg l_ExceptT_instMonadFunctor___redArg(void) boxed l_ExceptT_instMonadFunctor___redArg___boxed;
+    }
+    port "ExceptT.instMonadFunctor._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_functor_lam_0 {
+        fn l_ExceptT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.instMonadLift" = crate::core_data::init::control::except::inst_monad_lift {
+        fn l_ExceptT_instMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::MonadLift<lean_obj::Obj>;
+        red_arg l_ExceptT_instMonadLift___redArg(x2);
+    }
+    port "ExceptT.instMonadLiftExcept" = crate::core_data::init::control::except::inst_monad_lift_except {
+        fn l_ExceptT_instMonadLiftExcept(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::MonadLift<lean_obj::Obj>;
+        red_arg l_ExceptT_instMonadLiftExcept___redArg(x2);
+    }
+    port "ExceptT.instMonadLiftExcept._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_lift_except_lam_0 {
+        fn l_ExceptT_instMonadLiftExcept___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadExceptOfExceptT" = crate::core_data::init::control::except::inst_monad_except_of_except_t {
+        fn l_instMonadExceptOfExceptT(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>) -> lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>;
+        red_arg l_instMonadExceptOfExceptT___redArg(x3);
+    }
+    port "instMonadExceptOfExceptT._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_except_of_except_t_lam_0 {
+        fn l_instMonadExceptOfExceptT___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadExceptOfExceptT._redArg._lam_1" = crate::core_data::init::control::except::inst_monad_except_of_except_t_lam_1 {
+        fn l_instMonadExceptOfExceptT___redArg___lam__1(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadExceptOfExceptTOfMonad" = crate::core_data::init::control::except::inst_monad_except_of_except_t_of_monad {
+        fn l_instMonadExceptOfExceptTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>;
+        red_arg l_instMonadExceptOfExceptTOfMonad___redArg(x2);
+    }
+    port "instMonadExceptOfExceptTOfMonad._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_except_of_except_t_of_monad_lam_0 {
+        fn l_instMonadExceptOfExceptTOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instInhabitedExceptTOfMonad" = crate::core_data::init::control::except::inst_inhabited_except_t_of_monad {
+        fn l_instInhabitedExceptTOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l_instInhabitedExceptTOfMonad___redArg(x3, x4);
+    }
+    port "instMonadExceptOfExcept" = crate::core_data::init::control::except::inst_monad_except_of_except {
+        fn l_instMonadExceptOfExcept(x0: _ O) -> lean_types::init::prelude::MonadExceptOf<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_instMonadExceptOfExcept___redArg(void) boxed l_instMonadExceptOfExcept___redArg___boxed;
+    }
+    port "instMonadExceptOfExcept._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_except_of_except_lam_0 {
+        fn l_instMonadExceptOfExcept___redArg___lam__0(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "MonadExcept.orelse'" = crate::core_data::init::control::except::monad_except_orelse {
+        fn l_MonadExcept_orelse_x27(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_MonadExcept_orelse_x27___boxed;
+        red_arg l_MonadExcept_orelse_x27___redArg(x2, x4, x5, x6) boxed l_MonadExcept_orelse_x27___redArg___boxed;
+    }
+    port "MonadExcept.orelse'._redArg._lam_0" = crate::core_data::init::control::except::monad_except_orelse_lam_0 {
+        fn l_MonadExcept_orelse_x27___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_MonadExcept_orelse_x27___redArg___lam__0___boxed;
+    }
+    port "MonadExcept.orelse'._redArg._lam_1" = crate::core_data::init::control::except::monad_except_orelse_lam_1 {
+        fn l_MonadExcept_orelse_x27___redArg___lam__1(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_MonadExcept_orelse_x27___redArg___lam__1___boxed;
+    }
+    port "observing" = crate::core_data::init::control::except::observing {
+        fn l_observing(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_observing___redArg(x3, x4, x5);
+    }
+    port "observing._redArg._lam_0" = crate::core_data::init::control::except::observing_lam_0 {
+        fn l_observing___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "observing._redArg._lam_1" = crate::core_data::init::control::except::observing_lam_1 {
+        fn l_observing___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "liftExcept" = crate::core_data::init::control::except::lift_except {
+        fn l_liftExcept(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>, x4: lean_types::init::prelude::Pure<lean_obj::Obj>, x5: lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_liftExcept___redArg(x3, x4, x5);
+    }
+    port "instMonadControlExceptTOfMonad" = crate::core_data::init::control::except::inst_monad_control_except_t_of_monad {
+        fn l_instMonadControlExceptTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::control::basic::MonadControl<lean_obj::Obj>;
+        red_arg l_instMonadControlExceptTOfMonad___redArg(x2);
+    }
+    port "instMonadControlExceptTOfMonad._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_control_lam_0 {
+        fn l_instMonadControlExceptTOfMonad___redArg___lam__0(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instMonadControlExceptTOfMonad___redArg___lam__0___boxed;
+    }
+    port "instMonadControlExceptTOfMonad._redArg._lam_1" = crate::core_data::init::control::except::inst_monad_control_lam_1 {
+        fn l_instMonadControlExceptTOfMonad___redArg___lam__1(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instMonadControlExceptTOfMonad___redArg___lam__1___boxed;
+    }
+    port "instMonadControlExceptTOfMonad._redArg._lam_2" = crate::core_data::init::control::except::inst_monad_control_lam_2 {
+        fn l_instMonadControlExceptTOfMonad___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "tryFinally" = crate::core_data::init::control::except::try_finally {
+        fn l_tryFinally(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x4: lean_types::init::prelude::Functor<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_tryFinally___redArg(x3, x4, x5, x6);
+    }
+    port "tryFinally._redArg._lam_0" = crate::core_data::init::control::except::try_finally_lam_0 {
+        fn l_tryFinally___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_tryFinally___redArg___lam__0___boxed;
+    }
+    port "tryFinally._redArg._lam_1" = crate::core_data::init::control::except::try_finally_lam_1 {
+        fn l_tryFinally___redArg___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_tryFinally___redArg___lam__1___boxed;
+    }
+    port "Id.finally._lam_0" = crate::core_data::init::control::except::id_finally_lam_0 {
+        fn l_Id_finally___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.finally" = crate::core_data::init::control::except::finally {
+        fn l_ExceptT_finally(x0: _ O, x1: _ O, x2: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::control::except::MonadFinally<lean_obj::Obj>;
+        red_arg l_ExceptT_finally___redArg(x2, x3);
+    }
+    port "ExceptT.finally._redArg._lam_0" = crate::core_data::init::control::except::finally_lam_0 {
+        fn l_ExceptT_finally___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.finally._redArg._lam_1" = crate::core_data::init::control::except::finally_lam_1 {
+        fn l_ExceptT_finally___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ExceptT.finally._redArg._lam_2" = crate::core_data::init::control::except::finally_lam_2 {
+        fn l_ExceptT_finally___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadAttachExcept" = crate::core_data::init::control::except::inst_monad_attach_except {
+        fn l_instMonadAttachExcept(x0: _ O) -> lean_types::init::control::monad_attach::MonadAttach<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_instMonadAttachExcept___redArg(void) boxed l_instMonadAttachExcept___redArg___boxed;
+    }
+    port "instMonadAttachExcept._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_attach_except_lam_0 {
+        fn l_instMonadAttachExcept___redArg___lam__0(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadAttachExceptTOfMonad" = crate::core_data::init::control::except::inst_monad_attach_except_t_of_monad {
+        fn l_instMonadAttachExceptTOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::control::monad_attach::MonadAttach<lean_obj::Obj>) -> lean_types::init::control::monad_attach::MonadAttach<lean_obj::Obj>;
+        red_arg l_instMonadAttachExceptTOfMonad___redArg(x2, x3);
+    }
+    port "instMonadAttachExceptTOfMonad._redArg._lam_0" = crate::core_data::init::control::except::inst_monad_attach_lam_0 {
+        fn l_instMonadAttachExceptTOfMonad___redArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instMonadAttachExceptTOfMonad._redArg._lam_1" = crate::core_data::init::control::except::inst_monad_attach_lam_1 {
+        fn l_instMonadAttachExceptTOfMonad___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Id_finally = crate::gen_constants::c_l_id_finally;
+}
 
 lean_obj::export! {
     module init_control_id = "Init.Control.Id";
@@ -717,5 +1024,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_random];
+    entry_points [init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_random];
 }
