@@ -17,7 +17,7 @@ use crate::ac::util::{
     is_idempotent, modify_struct_with, run as acm_run,
 };
 use crate::handles::{Res, panic_m};
-use lean_calls::init::grind::ac as lac;
+use slean_init::tactics::init::grind::ac as lac;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView, Seq, SeqApi, SeqView};
@@ -235,7 +235,7 @@ fn find_simp_ac(m: &mut ACM<'_>, s: &Seq) -> Res<Option<(EqCnstr, SubsetResult)>
 }
 
 fn seq_eq(a: &Seq, b: &Seq) -> bool {
-    lac::inst_b_eq_seq_beq(a, b)
+    lean_calls::init::grind::ac::inst_b_eq_seq_beq(a, b)
 }
 
 fn append(a: &Seq, b: &Seq) -> Seq {
@@ -1143,7 +1143,7 @@ fn propagate_eqs_process(
     let h = seq_hash(&s);
     let found = map
         .get(&h)
-        .and_then(|v| v.iter().find(|(k, _)| lac::inst_b_eq_seq_beq(k, &s)))
+        .and_then(|v| v.iter().find(|(k, _)| lean_calls::init::grind::ac::inst_b_eq_seq_beq(k, &s)))
         .map(|(_, d2)| d2.clone());
     match found {
         Some(d2) => {

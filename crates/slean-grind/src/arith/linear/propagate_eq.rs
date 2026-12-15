@@ -19,9 +19,8 @@ use super::var::{
     diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr, poly_denote_expr,
 };
 use crate::handles::{Res, panic_m, trace, with_inc_rec_depth};
-use lean_calls::init::grind::ordered::linarith::{
-    coeff, combine, expr_norm, inst_b_eq_poly_beq, mul,
-};
+use lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq;
+use slean_init::tactics::init::grind::ordered::linarith::{coeff, combine, expr_norm, mul};
 use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
 use lean_containers::PersistentArrayExt;
 use lean_obj::monad::MonadHandle;

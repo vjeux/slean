@@ -1789,7 +1789,7 @@ pub fn mk_certificate(
 
 /// `p.toPolyQ invs ainvs` (compiled `Init.Grind.Ring.FieldSolver`).
 fn to_poly_q(p: &Poly, invs: &[(Nat, Nat)], ainvs: &[(Nat, Nat)]) -> PolyQ {
-    lean_calls::init::grind::ring::field_solver::poly_to_poly_q(
+    slean_init::tactics::init::grind::ring::field_solver::poly_to_poly_q(
         p.clone(),
         pair_list(invs),
         pair_list(ainvs),
@@ -1798,7 +1798,7 @@ fn to_poly_q(p: &Poly, invs: &[(Nat, Nat)], ainvs: &[(Nat, Nat)]) -> PolyQ {
 
 /// `p.cancelInvs ainvs` (compiled `Init.Grind.Ring.FieldSolver`).
 fn cancel_invs(p: &Poly, ainvs: &[(Nat, Nat)]) -> Poly {
-    lean_calls::init::grind::ring::field_solver::cancel_invs(p.clone(), pair_list(ainvs))
+    slean_init::tactics::init::grind::ring::field_solver::cancel_invs(p.clone(), pair_list(ainvs))
 }
 
 type PolyQ = lean_types::init::grind::ring::field_solver::PolyQ;
