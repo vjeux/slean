@@ -323,6 +323,11 @@ struct Log {
     logged: [u32; 6],
 }
 
+thread_local! {
+    /// Diagnostics (local): verification failures by (miss now hit, hit now miss, other) x field.
+    static PMDIAG: RefCell<[u64; 18]> = const { RefCell::new([0; 18]) };
+}
+
 /// The calls being recorded on every thread: the hooks below cost a load while it is 0.
 static FRAMES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -741,6 +746,12 @@ fn replay_events(m: &mut MetaM<'_>, events: &[Event]) -> bool {
                     _ => false,
                 };
                 if !same {
+                    let kind = match (&now, found) {
+                        (Some(_), None) => 0,
+                        (None, Some(_)) => 1,
+                        _ => 2,
+                    };
+                    PMDIAG.with(|d| d.borrow_mut()[kind * 6 + (*field).min(5)] += 1);
                     return false;
                 }
             }
@@ -1011,7 +1022,7 @@ fn dump() {
         let now = std::time::Instant::now();
         if memo
             .last_dump
-            .is_some_and(|t| now.duration_since(t).as_secs() < 10)
+            .is_some_and(|t| now.duration_since(t).as_millis() < 500)
         {
             return;
         }
@@ -1025,6 +1036,8 @@ fn dump() {
                 t.lookups, t.hits, t.unverified, t.stores, t.not_ok, t.impure, t.cheap, t.clears, d.young_len
             )
         });
+        let diag = PMDIAG.with(|d| *d.borrow());
+        to.write(&format!("PMDIAG {:?} unverified by miss->hit / hit->miss / other x field\n", diag));
         to.write(&format!(
             "whnf-memo: thread {:?}: whnf: {} lookups, {} hits, {} unverified, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries; {}\n",
             std::thread::current().id(),
