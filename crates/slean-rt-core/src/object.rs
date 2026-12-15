@@ -817,7 +817,15 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
                 0
             };
             let r = lean_apply_1(c, lean_box(0));
-            if !v4_37 || !is_unshared(t) {
+            let rc = lean_internal_get_rc(t);
+            if rc <= 0 && lean_is_never_freed(t) {
+                // spec 010 FR36: a thunk never freed (persistent, as the imported environment's lazy
+                // states are, or sticky) keeps its value, and so everything the value reaches,
+                // until the process ends: the value is frozen (no count kept) rather than marked
+                // multi-threaded, so that the threads reading it touch no count (marked, each of
+                // their references costs an atomic operation)
+                freeze_persistent(r);
+            } else if !v4_37 || !is_unshared(t) {
                 lean_mark_mt(r);
             }
             if shared {

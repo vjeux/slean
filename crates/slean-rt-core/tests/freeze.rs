@@ -155,3 +155,35 @@ fn freeze_persistent_stops_every_count() {
         assert_eq!(lean_internal_get_rc(root), 0);
     }
 }
+
+/// The value the thunks of the test below compute: a constructor holding a constructor.
+extern "C" fn thunk_value(_unit: *mut lean_object) -> *mut lean_object {
+    // SAFETY: fresh objects, returned owned.
+    unsafe { ctor(&[ctor(&[lean_box(5)])]) }
+}
+
+/// spec 010 FR36: forcing a thunk that is never freed (persistent) freezes its value, children
+/// included, instead of marking it multi-threaded; a thread-shared thunk that may be freed still
+/// marks its value multi-threaded.
+#[test]
+fn a_never_freed_thunk_freezes_its_value() {
+    // SAFETY: thunks over a closure of `thunk_value`, owned here; the persistent one is never
+    // freed, the other is released once.
+    unsafe {
+        let mk = || lean_mk_thunk(lean_alloc_closure(thunk_value as *mut _, 1, 0));
+        let frozen = mk();
+        lean_mark_persistent(frozen);
+        let v = lean_thunk_get(frozen);
+        let child = lean_ctor_get(v, 0);
+        assert_eq!(lean_internal_get_rc(v), 0, "the value is persistent");
+        assert_eq!(lean_internal_get_rc(child), 0, "and so are its children");
+        let shared = mk();
+        lean_mark_mt(shared);
+        let v = lean_thunk_get(shared);
+        assert!(
+            lean_internal_get_rc(v) < 0 && !lean_is_never_freed(v),
+            "a shared thunk's value is multi-threaded and counted"
+        );
+        lean_dec(shared);
+    }
+}
