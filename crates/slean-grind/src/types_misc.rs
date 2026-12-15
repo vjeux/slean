@@ -54,17 +54,10 @@ pub fn enode_is_congr_root(n: &ENode) -> bool {
     n.self_().ptr_eq(n.congr())
 }
 
-/// `ParentSet.insert ps p` (`List.insert`: `p` added unless an equal parent is there).
+/// `ParentSet.insert ps p` (`List.insert`: `p` added unless an equal parent is there), with the
+/// hash index of long lists ([`crate::parent_index`]).
 pub fn parent_set_insert(ps: ParentSet, p: Expr) -> ParentSet {
-    if ps
-        .parents()
-        .iter()
-        .any(|q| lean_glue::instances::lean_expr_eqv(q.obj(), p.obj()))
-    {
-        return ps;
-    }
-    let parents = List::cons(p, ps.parents().clone());
-    ParentSet::mk(parents)
+    crate::parent_index::insert(&ps, p)
 }
 
 /// `ParentSet.isEmpty ps`.

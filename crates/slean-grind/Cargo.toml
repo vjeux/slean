@@ -18,6 +18,7 @@ slean-pp = { path = "../slean-pp" }
 slean-version = { path = "../slean-version" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
+rustc-hash = { workspace = true }
 lean-glue = { path = "../lean-glue" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }

@@ -27,6 +27,7 @@ slean_version::if_lt_4_37! { pub mod grind_attr_startup; }
 slean_version::if_lt_4_37! { pub mod grind_module_trace_startup; }
 slean_version::if_lt_4_37! { pub mod homo_startup; }
 slean_version::if_lt_4_37! { pub mod homomorphism_startup; }
+pub mod parent_index;
 pub mod init_globals;
 /// slean-meta's ports called directly (perf).
 pub mod meta_calls;

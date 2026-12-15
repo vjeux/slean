@@ -1504,6 +1504,7 @@ dependencies = [
  "lean-glue",
  "lean-obj",
  "lean-types",
+ "rustc-hash",
  "slean-compiler-ir",
  "slean-core",
  "slean-data",

@@ -596,22 +596,10 @@ fn set_parents_map(
     });
 }
 
-/// `ParentSet.insert ps p`: `List.insert`, by structural equality.
+/// `ParentSet.insert ps p`: `List.insert`, by structural equality (with the hash index of long
+/// lists, [`crate::parent_index`]).
 fn parent_set_insert(ps: &ParentSet, p: Expr) -> ParentSet {
-    let l = ps.parents();
-    // `List.insert` with `BEq Expr` (`Expr.eqv`): the list holds every parent of an equivalence
-    // class, so a long one is scanned on each insertion (grind_cases_next: 160M elements over
-    // 200K insertions). `Expr.eqv` can only hold between expressions of equal cached hash (its
-    // own first test), so that test runs inline and the call is made only on a hash match; the
-    // answer is the call's on every element.
-    let ph = p.data() as u32;
-    if l.iter().any(|q| {
-        q.obj().ptr_eq(p.obj())
-            || (q.data() as u32 == ph && lean_glue::instances::lean_expr_eqv(q.obj(), p.obj()))
-    }) {
-        return ps.clone();
-    }
-    ParentSet::mk(List::cons(p, l.clone()))
+    crate::parent_index::insert(ps, p)
 }
 
 fn empty_parents() -> ParentSet {
