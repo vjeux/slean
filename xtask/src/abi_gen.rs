@@ -5877,6 +5877,18 @@ fn derived_exports(
                 if src.contains(&format!("call_{}(", words.join("_"))) {
                     own_red_arg.push((c.to_string(), decl.clone(), f.clone()));
                 }
+                // spec 016 FR62: a regular eliminator whose translation inlined its `_redArg` is
+                // written as one `lean_types::lean_elim!` invocation instead: the same function,
+                // its `case` as its layout (the entries and callees stay the translation's).
+                let src = if why == "an eliminator"
+                    && !ir_glue
+                    && !src.contains(&format!("call_{}(", words.join("_")))
+                    && let Some((m, _)) = lean_abi_gen::derive_lams::elim_macro(&d, &f, &lookup)
+                {
+                    m
+                } else {
+                    src
+                };
                 callees.insert(
                     decl.clone(),
                     (

@@ -15,12 +15,14 @@
 // spec 016 FR61: the macros the generated views expand from (before every module using them).
 #[macro_use]
 mod view_macros;
+// spec 016 FR62: the macros the crates' generated derived functions expand from (exported).
 pub mod compat;
 pub mod computed;
 pub mod containers;
 pub mod derive;
 pub mod derive_config;
 pub mod derive_hand;
+mod derive_macros;
 pub mod derive_rpc;
 pub mod exception;
 pub mod expr_data;
