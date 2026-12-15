@@ -334,9 +334,32 @@ pub(crate) fn add_checked(
             r
         }
         Mode::Nbe => {
-            // The reference counts unfoldings for `diagnostics`.
+            // Under `diagnostics`, slean-kernel's reference port checks the declaration, counting its
+            // unfoldings as Lean's kernel counts them (spec 014 FR15); an inductive block and the
+            // quotient package are the reference's.
             if env.get_diag().is_enabled() {
-                census(|| (decl_label(d), "diagnostics".into()));
+                let kind = decl_kind(d);
+                let why = if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
+                    "diagnostics".to_string()
+                } else {
+                    match port_check(env, d, kind, None, true) {
+                        Ok(Port::Accepts(counts)) => {
+                            let mut diag = env.get_diag();
+                            for (n, k) in &counts {
+                                for _ in 0..*k {
+                                    diag.record_unfold(n);
+                                }
+                            }
+                            return env.add(d, false).map(|e| e.set_diag(&diag));
+                        }
+                        Ok(Port::Rejects(ex)) => return Err(ex),
+                        Err(why) => match lean_rejection(env, d) {
+                            Some(ex) => return Err(ex),
+                            None => format!("diagnostics ({why})"),
+                        },
+                    }
+                };
+                census(|| (decl_label(d), why));
                 return reference();
             }
             // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
@@ -3189,8 +3212,33 @@ fn port_reject(
     kind: DeclKind,
     header: Option<(usize, bool)>,
 ) -> Result<Box<crate::exception::KernelError>, String> {
+    match port_check(env, d, kind, header, false)? {
+        Port::Rejects(ex) => Ok(ex),
+        Port::Accepts(_) => Err(PORT_ACCEPTS.into()),
+    }
+}
+
+/// What slean-kernel's reference port made of a declaration ([`port_check`]).
+enum Port {
+    /// Accepted, with the unfoldings Lean's kernel counts under `diagnostics` (by constant),
+    /// when asked for.
+    Accepts(Vec<(Obj, u64)>),
+    /// Rejected, with Lean's exception.
+    Rejects(Box<crate::exception::KernelError>),
+}
+
+/// slean-kernel's reference port's check of `d` ([`port_reject`]), counting its unfoldings with
+/// `unfolds` (then its own checks made by decoding, as the fast kernel's are, and the reductions
+/// in v4.36's order, as the counts are).
+fn port_check(
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    header: Option<(usize, bool)>,
+    unfolds: bool,
+) -> Result<Port, String> {
     with_known(|known| {
-        LAX_DECODE.with(|c| c.set(true));
+        LAX_DECODE.with(|c| c.set(!unfolds));
         let (decoded, _) = prepare(known, env, d, kind, None);
         LAX_DECODE.with(|c| c.set(false));
         let skip = decoded.map_err(|v| format!("decoding: {}", v.label()))?;
@@ -3210,13 +3258,17 @@ fn port_reject(
         let kvt = &known.kvt;
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
-        let run = || -> Result<Box<crate::exception::KernelError>, String> {
+        let run = || -> Result<Port, String> {
             if room < slean_kernel::tc::STACK_MARGIN {
                 return Err("no stack room".into());
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
             heartbeats_from_here(&mut tc);
+            if unfolds {
+                tc.unfolds = Some(FxHashMap::default());
+                tc.v4_36_rec_order = true;
+            }
             // The declaration's terms, their objects and metadata kept for the report.
             let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
             let mut kvs: Vec<Obj> = Vec::new();
@@ -3258,10 +3310,17 @@ fn port_reject(
                 return Err(format!("unsupported ({why})"));
             }
             if let Some(timeout) = heartbeats_back(&tc) {
-                return Ok(timeout);
+                return Ok(Port::Rejects(timeout));
             }
             let e = match r {
-                Ok(()) => return Err(PORT_ACCEPTS.into()),
+                Ok(()) => {
+                    let mut counts: Vec<(NameId, u64)> =
+                        tc.unfolds.take().unwrap_or_default().into_iter().collect();
+                    counts.sort_unstable();
+                    let mut enc = Enc::new(&tc.st);
+                    let counts = counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
+                    return Ok(Port::Accepts(counts));
+                }
                 Err(e) => e,
             };
             if e.failure != slean_kernel::Failure::Reject {
@@ -3274,6 +3333,7 @@ fn port_reject(
                 return Err(format!("no report of Lean's ({})", one_line(&e.msg)));
             };
             encode_rejection(env, Some(d), &tc.st, &e.msg, rej, (by_id, kvs, kvt), None)
+                .map(Port::Rejects)
                 .ok_or_else(|| "a term not given back".into())
         };
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))

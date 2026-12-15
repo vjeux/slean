@@ -21,6 +21,7 @@ const OTHER_IMPORTS: &str = "fast_kernel_other_imports.lean";
 const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
 const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
 const HEARTBEATS: &str = "fast_kernel_heartbeats.lean";
+const DIAGNOSTICS: &str = "fast_kernel_diagnostics.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
 const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
@@ -809,5 +810,42 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let _ = std::fs::remove_file(&log);
     for l in census.lines() {
         assert!(!l.contains("fib_"), "{census}");
+    }
+}
+
+/// spec 014 FR15: under `diagnostics`, a declaration is checked by slean-kernel's reference port,
+/// which counts its unfoldings as Lean's kernel counts them (the counts of Lean's tests/elab/ack
+/// and structuralNamedF), and a rejection is reported as Lean's: the reference's output, and none
+/// of these declarations left to it.
+#[test]
+fn diagnostics_count_unfoldings_as_lean_does() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-diagnostics-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        DIAGNOSTICS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(&lean, DIAGNOSTICS, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    for line in [
+        "[kernel] OfNat.ofNat ↦ 86",
+        "[kernel] Nat.rec ↦ 80",
+        "[kernel] fib._f ↦ 39",
+        "'fib_bad' has type",
+    ] {
+        assert!(nbe.contains(line), "{nbe}");
+    }
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(!l.contains("diagnostics"), "{census}");
     }
 }

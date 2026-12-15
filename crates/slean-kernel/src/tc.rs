@@ -273,6 +273,9 @@ pub struct Checker<'a, C = Kernel> {
     pub max_ticks: u64,
     /// The check stopped past `max_ticks`.
     pub timed_out: bool,
+    /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
+    /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
+    pub unfolds: Option<FxHashMap<NameId, u64>>,
     eager_reduce: bool,
     infer_cache: [FxHashMap<u32, ExprId>; 2],
     whnf_core_cache: FxHashMap<u32, ExprId>,
@@ -426,6 +429,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ticks: 0,
             max_ticks: 0,
             timed_out: false,
+            unfolds: None,
             eager_reduce: false,
             infer_cache: [FxHashMap::default(), FxHashMap::default()],
             whnf_core_cache: FxHashMap::default(),
@@ -1799,6 +1803,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     } else if let Some(r) = C::reduce_app(self, e)? {
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
+                        if let Some(u) = self.unfolds.as_mut()
+                            && let ExprView::Const(n, _) = self.st.expr(f0).view()
+                        {
+                            *u.entry(n).or_insert(0) += 1;
+                        }
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
                     } else {
                         Ok((e, false))
@@ -2321,6 +2330,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         self.ensure_head(e).ok()?;
         let d = self.is_delta(e)?;
+        if let Some(u) = self.unfolds.as_mut() {
+            *u.entry(d.name()).or_insert(0) += 1;
+        }
         // A body the context unfolds the constant to instead (spec 014 FR18).
         if let Some(b) = C::unfold(self, e) {
             return Some(b);
