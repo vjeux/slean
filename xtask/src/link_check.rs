@@ -1142,16 +1142,104 @@ fn startup_gap_report(
     Ok(())
 }
 
-/// The lines of a cold-tail trace: `symbol` or `symbol<TAB>first-run CLOCK_REALTIME ns`.
-fn parse_hits(text: &str) -> Vec<(String, u128)> {
+/// The hit lines of a cold-tail trace: `symbol`, `symbol<TAB>first-run CLOCK_REALTIME ns`, or
+/// `symbol<TAB>ns<TAB>pid` (pid 0 when absent); `#` lines are process headers.
+fn parse_hits(text: &str) -> Vec<(String, u128, u32)> {
     text.lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .map(|l| match l.split_once('\t') {
-            Some((s, ns)) => (s.to_string(), ns.trim().parse().unwrap_or(0)),
-            None => (l.to_string(), 0),
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let mut f = l.split('\t');
+            let sym = f.next().unwrap_or_default().to_string();
+            let ns = f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
+            let pid = f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
+            (sym, ns, pid)
         })
         .collect()
+}
+
+/// The process headers of a cold-tail trace (`#<pid><TAB><argv>`): pid -> the module the process
+/// elaborated, from the first `.lean` argument (`.../Init/Prelude.lean` is `Init.Prelude`, a
+/// Lake source under `lake/` is named from below it).
+fn trace_modules(text: &str) -> BTreeMap<u32, String> {
+    let mut out = BTreeMap::new();
+    for l in text.lines() {
+        let Some(rest) = l.strip_prefix('#') else {
+            continue;
+        };
+        let Some((pid, argv)) = rest.split_once('\t') else {
+            continue;
+        };
+        let Ok(pid) = pid.trim().parse::<u32>() else {
+            continue;
+        };
+        let Some(file) = argv.split_whitespace().find(|a| a.ends_with(".lean")) else {
+            continue;
+        };
+        out.insert(pid, module_of_source(file));
+    }
+    out
+}
+
+/// The module of a library source path: the part below the last `src/lean/` (or `lake/`, for
+/// Lake's sources), dots for slashes, without `.lean`.
+fn module_of_source(file: &str) -> String {
+    let rel = file
+        .rsplit_once("/lake/")
+        .or_else(|| file.rsplit_once("/src/lean/"))
+        .or_else(|| file.rsplit_once("/src/"))
+        .map_or(file, |(_, r)| r);
+    rel.trim_end_matches(".lean").replace('/', ".")
+}
+
+/// The symbols Rust ports define: those a `port` block of a crate's export glue names (the full
+/// form, `_redArg` and boxed wrappers alike).
+fn ported_symbols(root: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for dir in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(dir.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        out.extend(ported_in(&text));
+    }
+    out
+}
+
+/// [`ported_symbols`] of one export glue file.
+fn ported_in(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut depth: Option<usize> = None;
+    for line in text.lines() {
+        let indent = line.len() - line.trim_start().len();
+        let t = line.trim();
+        match depth {
+            None if t.starts_with("port \"") && t.ends_with('{') => depth = Some(indent),
+            Some(d) if t == "}" && indent == d => depth = None,
+            Some(_) => {
+                // Each `l_<identifier>(`: a symbol the block defines.
+                let mut rest = t;
+                while let Some(i) = rest.find("l_") {
+                    let tail = &rest[i..];
+                    let end = tail
+                        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .unwrap_or(tail.len());
+                    let starts_word = rest[..i]
+                        .chars()
+                        .next_back()
+                        .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+                    if starts_word && tail[end..].starts_with('(') {
+                        out.insert(tail[..end].to_string());
+                    }
+                    rest = &tail[end.max(2)..];
+                }
+            }
+            None => {}
+        }
+    }
+    out
 }
 
 /// The symbols of `hits` (one per line in the trace files; an original's `slean_lean_<symbol>`
@@ -1184,16 +1272,9 @@ fn hits_report(root: &Path, files: &[PathBuf], built: Option<&Path>) -> Result<(
     if files.is_empty() {
         return Err("link-check --hits: name the trace files".into());
     }
-    // symbol -> its earliest first run (CLOCK_REALTIME ns; 0 when the trace has no time).
-    let mut first: BTreeMap<String, u128> = BTreeMap::new();
-    for f in files {
-        let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        for (sym, ns) in parse_hits(&text) {
-            let e = first.entry(sym).or_insert(ns);
-            *e = (*e).min(ns);
-        }
-    }
-    let mut hits: BTreeSet<String> = first.keys().cloned().collect();
+    // symbol -> its earliest first run (CLOCK_REALTIME ns; 0 when the trace has no time) outside
+    // the process elaborating the symbol's own module, whose in-memory IR serves it (a macro, a
+    // splitter or a specialization run right after its definition).
     let lib = root.join("target/slean/lib");
     let index = symbol_index(
         &["libInit.rsp", "libStd.rsp", "libInitStdOriginals.rsp"]
@@ -1202,6 +1283,35 @@ fn hits_report(root: &Path, files: &[PathBuf], built: Option<&Path>) -> Result<(
             .filter(|r| r.is_file())
             .collect::<Vec<_>>(),
     )?;
+    let ported = ported_symbols(root);
+    let mut first: BTreeMap<String, u128> = BTreeMap::new();
+    let (mut own, mut already) = (BTreeSet::new(), BTreeSet::new());
+    for f in files {
+        let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let modules = trace_modules(&text);
+        for (sym, ns, pid) in parse_hits(&text) {
+            let base = sym.strip_prefix("slean_lean_").unwrap_or(&sym);
+            let base = base.strip_suffix("___boxed").unwrap_or(base);
+            if ported.contains(base) {
+                already.insert(sym);
+                continue;
+            }
+            let module = index.get(base).map(|(m, _)| m.as_str());
+            if module.is_some() && modules.get(&pid).map(String::as_str) == module {
+                own.insert(sym);
+                continue;
+            }
+            let e = first.entry(sym).or_insert(ns);
+            *e = (*e).min(ns);
+        }
+    }
+    own.retain(|s| !first.contains_key(s));
+    println!(
+        "link-check --hits: {} already ported, {} run only in their own module's process (its in-memory IR serves them)",
+        already.len(),
+        own.len()
+    );
+    let mut hits: BTreeSet<String> = first.keys().cloned().collect();
     // --built DIR (the library build's `lib/lean`): only the functions first run before their
     // module's `.slean` was written, which the build's own IR could not have served.
     if let Some(dir) = built {
@@ -1596,9 +1706,24 @@ mod tests {
     #[test]
     fn a_trace_line_is_a_symbol_and_its_first_run() {
         assert_eq!(
-            super::parse_hits("l_a\t17\nl_b\n\n"),
-            vec![("l_a".to_string(), 17), ("l_b".to_string(), 0)]
+            super::parse_hits("#7\tlean /s/src/lean/Init/Core.lean\nl_a\t17\t7\nl_b\n\n"),
+            vec![("l_a".to_string(), 17, 7), ("l_b".to_string(), 0, 0)]
         );
+        let m = super::trace_modules(
+            "#7\tlean -R /s/src/lean /s/src/lean/Init/Core.lean -o x\n#8\tlean /s/src/lean/lake/Lake/Load.lean\n",
+        );
+        assert_eq!(m[&7], "Init.Core");
+        assert_eq!(m[&8], "Lake.Load");
+    }
+
+    /// spec 002 FR30: the symbols a `port` block of the export glue names are Rust's; a forwarded
+    /// one is not.
+    #[test]
+    fn a_port_block_names_the_symbols_rust_defines() {
+        let glue = "export! {\n    module m = \"M\";\n    forward [\n        l_fwd(x0: O) -> O,\n    ]\n    port \"f\" = crate::f {\n        fn l_f(x0: _ O) -> _ O;\n        red_arg l_f___redArg(x0);\n    }\n}\n";
+        let p = super::ported_in(glue);
+        assert!(p.contains("l_f") && p.contains("l_f___redArg"), "{p:?}");
+        assert!(!p.contains("l_fwd"), "{p:?}");
     }
 
     /// spec 002 FR30: traced cold-tail functions group by lane and module; an original's
