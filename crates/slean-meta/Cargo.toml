@@ -10,6 +10,11 @@ repository.workspace = true
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../slean-init" }
 slean-hash = { path = "../slean-hash" }
+# Step 3 Phase 3.1.a: the shadows of whnfCore and whnf on the reference checker (whnf_shadow.rs).
+slean-kernel = { path = "../slean-kernel" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }
+slean-term = { path = "../slean-term" }
+slean-record = { path = "../slean-record" }
 smallvec = { workspace = true }
 slean-config = { path = "../slean-config" }
 slean-version = { path = "../slean-version" }

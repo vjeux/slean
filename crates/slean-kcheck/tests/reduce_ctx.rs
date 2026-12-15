@@ -55,6 +55,11 @@ struct Meta {
     zeta_delta: bool,
     /// Bodies delta unfolds constants to instead of their values (smart unfolding's).
     bodies: HashMap<NameId, ExprId>,
+    /// Applications the context reduces itself (a matcher's), and the `beta` and `iota`
+    /// switches.
+    reduce: HashMap<ExprId, ExprId>,
+    beta: bool,
+    iota: bool,
 }
 
 impl ReduceCtx for Meta {
@@ -73,7 +78,7 @@ impl ReduceCtx for Meta {
         self.fvars.get(&fv.0).copied()
     }
 
-    fn unfold_ok(&self, c: &ConstantInfo) -> bool {
+    fn unfold_ok(&self, _st: &Local<'_>, c: &ConstantInfo) -> bool {
         !self.opaque.contains(&c.name())
     }
 
@@ -83,6 +88,18 @@ impl ReduceCtx for Meta {
 
     fn zeta_delta(&self) -> bool {
         self.zeta_delta
+    }
+
+    fn beta(&self) -> bool {
+        self.beta
+    }
+
+    fn iota(&self) -> bool {
+        self.iota
+    }
+
+    fn reduce_app(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Option<ExprId>> {
+        Ok(chk.ctx.reduce.get(&e).copied())
     }
 
     fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
@@ -101,6 +118,9 @@ fn meta() -> Meta {
         zeta: true,
         zeta_delta: true,
         bodies: HashMap::new(),
+        reduce: HashMap::new(),
+        beta: true,
+        iota: true,
     }
 }
 
@@ -309,5 +329,56 @@ fn a_context_unfolds_constants_to_its_own_bodies() {
         m.ctx.bodies.insert(fname, const_t);
         m.clear_caches();
         assert_eq!(m.whnf(fy).unwrap(), t);
+    });
+}
+
+/// spec 014 FR18: without `beta` a `fun` applied stays; without `iota` the context's own
+/// reductions of an application are not asked; with them, both apply.
+#[test]
+fn beta_and_iota_follow_the_context() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, fname) = terms(&mut m.st);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b = m.st.mk_bvar(0);
+        let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
+        let redex = m.st.mk_app(id, t);
+        assert_eq!(m.whnf_core(redex, false, false).unwrap(), t);
+        m.ctx.beta = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(redex, false, false).unwrap(), redex);
+
+        m.ctx.beta = true;
+        m.ctx.opaque.insert(fname);
+        let ft = m.st.mk_app(f, t);
+        m.ctx.reduce.insert(ft, t);
+        m.clear_caches();
+        assert_eq!(m.whnf_core(ft, false, false).unwrap(), t);
+        m.ctx.iota = false;
+        m.clear_caches();
+        assert_eq!(m.whnf_core(ft, false, false).unwrap(), ft);
+    });
+}
+
+/// spec 014 FR18: `unfold_head_definition` unfolds the definition at an application's head
+/// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
+/// arguments applied, and leaves anything else.
+#[test]
+fn a_head_definition_unfolds_whatever_the_transparency() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, fname) = terms(&mut m.st);
+        m.ctx.opaque.insert(fname);
+        let ft = m.st.mk_app(f, t);
+        assert_eq!(m.whnf(ft).unwrap(), ft);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b = m.st.mk_bvar(0);
+        let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
+        let unfolded = m.st.mk_app(id, t);
+        assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
+        assert_eq!(m.unfold_head_definition(t), None);
+        assert_eq!(m.instantiate_body(b, t), t);
     });
 }

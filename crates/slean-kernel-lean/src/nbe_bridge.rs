@@ -1064,6 +1064,20 @@ struct Loader<'e> {
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
     kvt: &'e std::cell::RefCell<KvTable>,
+    /// Where a constant the kernel environment lacks is looked up next (a Meta context's
+    /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
+    fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+}
+
+impl Loader<'_> {
+    /// `n`'s constant: the kernel environment's, else the fallback's.
+    fn find(&self, n: &Obj) -> Option<crate::declaration::ConstantInfo> {
+        self.env.find(n).or_else(|| {
+            self.fallback
+                .and_then(|f| f(n))
+                .map(crate::declaration::ConstantInfo)
+        })
+    }
 }
 
 impl<'e> Loader<'e> {
@@ -1091,6 +1105,7 @@ impl<'e> Loader<'e> {
             fresh: Default::default(),
             values: Default::default(),
             asked: Default::default(),
+            fallback: None,
         }
     }
 }
@@ -1136,7 +1151,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Ok(None);
         }
         let n = lean_name(name, &*local, self.names);
-        let Some(ci) = self.env.find(&n) else {
+        let Some(ci) = self.find(&n) else {
             return Ok(None);
         };
         // One of this file's constants decoded by an earlier check, from the object the
@@ -1196,7 +1211,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
         let n = lean_name(name, &*local, self.names);
-        let Some(ci) = self.env.find(&n) else {
+        let Some(ci) = self.find(&n) else {
             return Err("a value of a constant the environment no longer has".into());
         };
         if !matches!(
@@ -2457,6 +2472,48 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 }
 
+/// Step 3 P2 (spec 014 FR18): runs `f` with a reference checker under `ctx` over the fast kernel's
+/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
+/// fresh overlay, and a loader that decodes `env`'s other constants when the checker needs them,
+/// asking `fallback` for a constant `env` lacks (one Meta's environment has that the kernel has
+/// not received yet).
+/// Nothing `f` decodes outlives it: the store is left as it was (nothing thawed, nothing kept for
+/// the next check), and goes back to the pool. Used by slean-meta's shadow of its `whnf`.
+pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
+    env: &Environment,
+    fallback: &dyn Fn(&Obj) -> Option<Obj>,
+    ctx: C,
+    f: impl FnOnce(&mut slean_kernel::Checker<'_, C>) -> R,
+) -> R {
+    with_known(|known| {
+        reset_for(known, env);
+        if known.store.is_none() {
+            *known = Known::new(known.theorems);
+            known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
+        }
+        let skip = FxHashSet::default();
+        let frozen = known.store.as_ref().expect("a frozen store");
+        let mut loader = Loader::new(
+            env,
+            known.theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+            &known.kvt,
+        );
+        loader.fallback = Some(fallback);
+        let loading = slean_kernel::Loading::new(loader);
+        let mut chk = slean_kernel::Checker::with_ctx(frozen, &known.env, ctx);
+        chk.set_loader(&loading);
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        chk.set_stack_room(room);
+        f(&mut chk)
+    })
+}
+
 /// Decodes `d` into `known` (its store thawed for the purpose and frozen again), with, given
 /// `after`, the constants the reference generated for an inductive block.
 #[allow(clippy::type_complexity)]
@@ -2505,6 +2562,26 @@ fn prepare(
 /// `known`'s store, thawed for a check in `env`: started afresh when regions were freed since or `env`
 /// is of other imports, this file's constants the last check decoded dropped.
 fn thaw_for(known: &mut Known, env: &Environment) -> Store {
+    reset_for(known, env);
+    match known.store.take().map(Frozen::thaw) {
+        Some(Ok(s)) => s,
+        _ => {
+            *known = Known::new(known.theorems);
+            known
+                .store
+                .take()
+                .expect("a new store")
+                .thaw()
+                .ok()
+                .expect("a heap store thaws")
+        }
+    }
+}
+
+/// What `known` drops before it serves `env` (a check's [`thaw_for`], or [`with_meta_checker`]):
+/// everything, when regions were freed since it was made or `env` is of other imports; else this
+/// file's constants the last check decoded, which may be another elaboration branch's.
+fn reset_for(known: &mut Known, env: &Environment) {
     // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
     if known.epoch != regions_epoch() {
         *known = Known::new(known.theorems);
@@ -2531,19 +2608,6 @@ fn thaw_for(known: &mut Known, env: &Environment) -> Store {
             }
         }
         known.builtins = false;
-    }
-    match known.store.take().map(Frozen::thaw) {
-        Some(Ok(s)) => s,
-        _ => {
-            *known = Known::new(known.theorems);
-            known
-                .store
-                .take()
-                .expect("a new store")
-                .thaw()
-                .ok()
-                .expect("a heap store thaws")
-        }
     }
 }
 

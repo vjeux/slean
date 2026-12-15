@@ -1865,8 +1865,12 @@ dependencies = [
  "slean-env",
  "slean-hash",
  "slean-init",
+ "slean-kernel",
+ "slean-kernel-lean",
  "slean-leanobj",
+ "slean-record",
  "slean-rt",
+ "slean-term",
  "slean-version",
  "smallvec",
 ]

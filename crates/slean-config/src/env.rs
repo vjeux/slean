@@ -682,6 +682,18 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "A native `lake build` runs its modules' `lean` in a fork-server whose parent read the dependency modules once (spec 030 FR29).",
     ),
     e(
+        "whnf-core-shadow",
+        "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
+    ),
+    e(
+        "whnf-shadow-samples",
+        "The `whnfCore` and `whnf` shadows' reports add a few differing terms per head (spec 027 FR15).",
+    ),
+    e(
+        "whnf-shadow",
+        "Step 3 Phase 3.1.a: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
+    ),
+    e(
         "omega-check",
         "Each `omega` proof is built a second time without shared parts, and the two must be the same term (spec 001 FR2).",
     ),

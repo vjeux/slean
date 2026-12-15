@@ -1169,6 +1169,10 @@ slean_version::if_ge_4_37! {
 
 /// `whnfCore e`.
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    crate::whnf_shadow::whnf_core(m, e, whnf_core_entry)
+}
+
+fn whnf_core_entry(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its `reduceRec` and `toCtorWhenStructure` changed there): Rust callers reach
     // the compiled original.
     slean_version::if_else_ge_4_37!({ whnf_core_v437(m, e) } else { whnf_core_go(m, e) })
@@ -2131,7 +2135,7 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 /// `whnfImp e` (`@[export lean_whnf]`), through the replay memo of terms with free variables
 /// (spec 027 FR12).
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    crate::whnf_memo::whnf(m, e, whnf_imp_go)
+    crate::whnf_shadow::whnf(m, e, |m, e| crate::whnf_memo::whnf(m, e, whnf_imp_go))
 }
 
 fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {

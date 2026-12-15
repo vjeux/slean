@@ -56,10 +56,29 @@ pub trait ReduceCtx: Sized {
         None
     }
 
-    /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency).
-    /// The kernel unfolds every one.
+    /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency),
+    /// whose names `st` holds. The kernel unfolds every one.
     #[inline(always)]
-    fn unfold_ok(&self, _c: &ConstantInfo) -> bool {
+    fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
+        true
+    }
+
+    /// Meta's `beta`: whether `(fun x => b) a` reduces to `b[a/x]`.
+    #[inline(always)]
+    fn beta(&self) -> bool {
+        true
+    }
+
+    /// Meta's `iota`: whether recursors, quotients, matchers and the context's other
+    /// reductions of an application ([`ReduceCtx::reduce_app`]) apply.
+    #[inline(always)]
+    fn iota(&self) -> bool {
+        true
+    }
+
+    /// Whether a projection reduces (Meta's `proj` other than `no`).
+    #[inline(always)]
+    fn proj(&self) -> bool {
         true
     }
 
@@ -81,6 +100,14 @@ pub trait ReduceCtx: Sized {
     /// `None`: no such reduction.
     #[inline(always)]
     fn reduce_app(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
+        Ok(None)
+    }
+
+    /// The structure `x` of a projection reduced the context's way before the projection is
+    /// taken (Meta's `proj` setting: `whnfCore`, or `whnf` at most at `instances`
+    /// transparency). `None`: the kernel's `whnf`.
+    #[inline(always)]
+    fn proj_struct(_chk: &mut Checker<'_, Self>, _x: ExprId) -> R<Option<ExprId>> {
         Ok(None)
     }
 

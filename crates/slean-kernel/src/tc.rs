@@ -1700,6 +1700,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 }
             }
             ExprView::Let(..) if !self.ctx.zeta() => return Ok(e),
+            ExprView::Proj(..) if !self.ctx.proj() => return Ok(e),
             ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
@@ -1757,7 +1758,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) => {
                 let (f0, args) = self.spine(e);
                 let f = self.whnf_core(f0, cheap_rec, cheap_proj)?;
-                if self.kind(f) == ExprKind::Lam {
+                if self.ctx.beta() && self.kind(f) == ExprKind::Lam {
                     let mut m = 1;
                     let mut body = self.st.expr(f).binder_body();
                     while self.kind(body) == ExprKind::Lam && m < args.len() {
@@ -1768,7 +1769,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     let r = self.st.mk_apps(inst, &args[m..]);
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 } else if f == f0 {
-                    if let Some(r) = C::reduce_app(self, e)? {
+                    if !self.ctx.iota() {
+                        Ok((e, false))
+                    } else if let Some(r) = C::reduce_app(self, e)? {
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
@@ -2221,6 +2224,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         let c = if cheap_proj {
             self.whnf_core(x, cheap_rec, cheap_proj)?
+        } else if let Some(c) = C::proj_struct(self, x)? {
+            c
         } else {
             self.whnf(x)?
         };
@@ -2277,7 +2282,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         match &*info {
             ConstantInfo::Defn(_) | ConstantInfo::Thm(_)
                 if self.st.levels(ls).len() == info.cval().level_params.len()
-                    && self.ctx.unfold_ok(&info) =>
+                    && self.ctx.unfold_ok(&self.st, &info) =>
             {
                 Some(info)
             }
@@ -2325,6 +2330,40 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
         self.unfold_cache.insert(e.raw(), r);
         Some(r)
+    }
+
+    /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its
+    /// value at the head's universe levels, applied to `e`'s arguments (not beta-reduced).
+    /// Meta's `deltaBetaDefinition` of auxiliary recursors and matchers, which unfold at every
+    /// transparency (spec 014 FR18). `None`: no definition with a value at the head.
+    pub fn unfold_head_definition(&mut self, e: ExprId) -> Option<ExprId> {
+        let mut args = Vec::new();
+        let f0 = self.st.app_spine(e, &mut args);
+        let ExprView::Const(c, us) = self.view(f0) else {
+            return None;
+        };
+        self.ensure_head(f0).ok()?;
+        let d = self.find_const(c)?;
+        if !matches!(&*d, ConstantInfo::Defn(_)) {
+            return None;
+        }
+        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
+        if ls.len() != d.cval().level_params.len() {
+            return None;
+        }
+        let value = self.def_value(d.name(), d.value()?).ok()?;
+        let f = if ls.is_empty() {
+            value
+        } else {
+            let ps = d.cval().level_params.clone();
+            instantiate_lparams(&mut self.st, value, &ps, &ls)
+        };
+        Some(self.st.mk_apps(f, &args))
+    }
+
+    /// `body` (a binder's body) with its loose bound variable 0 replaced by `x`.
+    pub fn instantiate_body(&mut self, body: ExprId, x: ExprId) -> ExprId {
+        instantiate1(&mut self.st, body, x)
     }
 
     /// Unfolds the constant at the head of `e`.
