@@ -7,7 +7,6 @@
 //! the compiler-made formatters and parenthesizers (the grammar generator's) and the
 //! monad-generic views stay compiled.
 
-use crate::names::{name, name_fresh};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
@@ -28,6 +27,7 @@ use lean_types::lean::parser::types::{
 };
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use slean_data::names::{name, name_fresh};
 
 use lean_calls::lean::parser::basic as pb;
 use lean_calls::lean::parser::types as pt;
@@ -201,7 +201,7 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResu
 }
 
 fn text(s: &str) -> MessageData {
-    crate::vocab::message_format::string_to_message_data_port(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 /// `decodeCharacterReferenceAt.skipAlphanum s i` (private): past the ASCII alphanumerics at `i`.
@@ -268,7 +268,9 @@ pub fn decode_character_reference_at(
             MessageData::compose(
                 MessageData::compose(
                     text("Unterminated HTML character reference '"),
-                    crate::vocab::message_format::string_to_message_data_port(extract(i, body_end)),
+                    slean_data::vocab::message_format::string_to_message_data_port(extract(
+                        i, body_end,
+                    )),
                 ),
                 text("'"),
             ),
@@ -277,7 +279,7 @@ pub fn decode_character_reference_at(
         return throw_error_at(m, ref_at_(i, body_end), msg);
     }
     let ref_end = raw_next(st, body_end);
-    match crate::data::html::character_reference_q(extract(j, body_end)).get() {
+    match slean_data::data::html::character_reference_q(extract(j, body_end)).get() {
         Some(val) => Ok(lean_types::Prod::new(val.clone(), pos(ref_end))),
         None => {
             let kind = if raw_get(st, j) == '#' {
@@ -290,13 +292,15 @@ pub fn decode_character_reference_at(
                     MessageData::compose(
                         MessageData::compose(
                             text("Invalid HTML "),
-                            crate::vocab::message_format::string_to_message_data_port(
+                            slean_data::vocab::message_format::string_to_message_data_port(
                                 LString::new(kind),
                             ),
                         ),
                         text(" character reference `"),
                     ),
-                    crate::vocab::message_format::string_to_message_data_port(extract(i, ref_end)),
+                    slean_data::vocab::message_format::string_to_message_data_port(extract(
+                        i, ref_end,
+                    )),
                 ),
                 text("`"),
             );
@@ -424,8 +428,8 @@ pub fn interp_many(trailing_ws: bool) -> Parser {
 
 /// `text.isTextChar c` (private).
 pub fn is_text_char(c: char) -> bool {
-    (!crate::data::html::is_control(c) || crate::data::html::is_ascii_whitespace(c))
-        && !crate::data::html::is_non_character(c)
+    (!slean_data::data::html::is_control(c) || slean_data::data::html::is_ascii_whitespace(c))
+        && !slean_data::data::html::is_non_character(c)
         && !['{', '}', '<'].contains(&c)
 }
 
@@ -494,7 +498,7 @@ pub fn push_go(
         if c == '\n' || c == '\r' {
             acc = acc.with_pending_ws(true).with_pending_newline(true);
             i = j;
-        } else if crate::data::html::is_ascii_whitespace(c) {
+        } else if slean_data::data::html::is_ascii_whitespace(c) {
             acc = acc.with_pending_ws(true);
             i = j;
         } else {
@@ -573,7 +577,7 @@ pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `tagName.isTagNameChar c` (private).
 pub fn is_tag_name_char(c: char) -> bool {
-    !crate::data::html::is_ascii_whitespace(c) && c as u32 != 0 && !['/', '>'].contains(&c)
+    !slean_data::data::html::is_ascii_whitespace(c) && c as u32 != 0 && !['/', '>'].contains(&c)
 }
 
 /// `attrName.isAttrNameFirstChar c` (private).
@@ -583,9 +587,9 @@ pub fn is_attr_name_first_char(c: char) -> bool {
 
 /// `attrName.isAttrNameChar c` (private).
 pub fn is_attr_name_char(c: char) -> bool {
-    !crate::data::html::is_control(c)
+    !slean_data::data::html::is_control(c)
         && ![' ', '"', '\'', '>', '/', '='].contains(&c)
-        && !crate::data::html::is_non_character(c)
+        && !slean_data::data::html::is_non_character(c)
 }
 
 // ## Elements and content
@@ -846,17 +850,19 @@ pub mod pp_combinators {
         .into_obj()
     });
     static MSG_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
-        crate::vocab::message_format::string_to_message_data_port(LString::new(
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "Unexpected syntax node kind `",
         ))
     });
     static MSG_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
-        crate::vocab::message_format::string_to_message_data_port(LString::new("` in HTML content"))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+            "` in HTML content",
+        ))
     });
     fn unexpected_kind(k: Name) -> MessageData {
         let m = MessageData::compose(
             MSG_PRE.get().clone(),
-            crate::vocab::message::message_of_name(k),
+            slean_data::vocab::message::message_of_name(k),
         );
         MessageData::compose(m, MSG_POST.get().clone())
     }
@@ -1058,12 +1064,12 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
 // ## The views, monad-generic (PORTING.md: plain Rust over the caller's `Monad` and `MonadError`
 // dictionaries; `Elab.throwUnsupportedSyntax` through its `MonadExceptOf Exception`)
 
-use crate::data::html_elab::{arg, args, kind_is, num_args};
+use crate::html_elab::{arg, args, kind_is, num_args};
 use lean_types::lean::data::html::syntax as hs;
 
 /// The dictionaries a view runs over.
 struct ViewM {
-    d: crate::monad::Dict,
+    d: slean_data::monad::Dict,
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
 }
@@ -1074,7 +1080,7 @@ impl ViewM {
         inst_error: lean_types::lean::exception::MonadError<Obj>,
     ) -> ViewM {
         ViewM {
-            d: crate::monad::Dict::new(&inst_monad),
+            d: slean_data::monad::Dict::new(&inst_monad),
             inst_monad,
             inst_error,
         }
@@ -1485,7 +1491,7 @@ pub mod formatters {
     use lean_types::monad::FormatterM;
 
     fn html_kind(last: &str) -> lean_types::init::prelude::Name {
-        crate::data::options::name(&format!("Lean.Html.Syntax.{last}"))
+        slean_data::data::options::name(&format!("Lean.Html.Syntax.{last}"))
     }
 
     /// `tagName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.tagName`.
@@ -1527,7 +1533,7 @@ pub mod combinator_formatters {
     type R = Result<Obj, Exception>;
 
     fn html_kind(last: &str) -> lean_types::init::prelude::Name {
-        crate::data::options::name(&format!("Lean.Html.Syntax.{last}"))
+        slean_data::data::options::name(&format!("Lean.Html.Syntax.{last}"))
     }
 
     fn s(x: &str) -> Obj {

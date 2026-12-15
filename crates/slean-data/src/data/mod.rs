@@ -7,8 +7,6 @@ pub mod format_startup;
 pub mod fuzzy_matching;
 slean_version::if_ge_4_36! {
     pub mod html;
-    pub mod html_elab;
-    pub mod html_syntax;
 }
 pub mod json;
 pub mod json_elab;

@@ -68,6 +68,10 @@ pub mod extra;
 pub mod frontend;
 pub mod frontend_startup;
 pub mod guard_msgs;
+/// `Lean.Data.Html.Syntax` and `Lean.Data.Html.Elab` (moved up from slean-data, whose crate cannot reach the
+/// parser combinators and the elaborator they call; spec 016 FR58).
+pub mod html_elab;
+pub mod html_syntax;
 pub mod identifier_suggestion;
 pub mod import;
 pub mod info_trees;

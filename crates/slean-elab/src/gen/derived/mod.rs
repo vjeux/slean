@@ -7,6 +7,8 @@
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+mod lean_data_html_syntax;
+pub use lean_data_html_syntax::*;
 mod lean_elab_app;
 pub use lean_elab_app::*;
 mod lean_elab_arg;
@@ -78,6 +80,92 @@ pub use lean_language_basic::*;
 mod lean_language_lean_util;
 pub use lean_language_lean_util::*;
 lean_types::lean_items! {
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("#["));
+    x_1
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__9.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
+    x_1
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_3`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)).as_str().chars().count() as u64));
+    x_2
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_4`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__3.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_5`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_6`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_7`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("#[]"));
+    x_1
+});
+/// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_8`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__7.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Bool.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("false"));
+    x_1
+});
+/// `Bool.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Bool.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("true"));
+    x_1
+});
+/// `Bool.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
 /// `Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr._redArg._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_ELAB_CONFIGEVAL_EVALEXPR_WITHSIMPLEEVALEXPR___REDARG___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -326,11 +414,573 @@ static K_L_LEAN_ELAB_THROWUNSUPPORTEDSYNTAX___AT___00LEAN_ELAB_CONFIGEVAL_INSTEV
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
+/// `Lean.Html.Syntax.instBEqAttrValView`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVALVIEW: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVALVIEW___CLOSED__0.get().clone();
+    x_1
+});
+/// `Lean.Html.Syntax.instBEqAttrValView._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVALVIEW___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_html_syntax_instbeqattrvalview_beq_boxed_0());
+    x_1
+});
+/// `Lean.Html.Syntax.instBEqAttrView`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVIEW: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVIEW___CLOSED__0.get().clone();
+    x_1
+});
+/// `Lean.Html.Syntax.instBEqAttrView._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVIEW___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_html_syntax_instbeqattrview_beq_boxed_0());
+    x_1
+});
+/// `Lean.Html.Syntax.instBEqContentItemView`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTBEQCONTENTITEMVIEW: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTBEQCONTENTITEMVIEW___CLOSED__0.get().clone();
+    x_1
+});
+/// `Lean.Html.Syntax.instBEqContentItemView._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTBEQCONTENTITEMVIEW___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_html_syntax_instbeqcontentitemview_beq_boxed_0());
+    x_1
+});
+/// `Lean.Html.Syntax.instInhabitedInterpView.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTINHABITEDINTERPVIEW_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i1_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTINHABITEDINTERPVIEW_DEFAULT___REDARG___CLOSED__0.get().clone();
+        i1_2 };
+    x_1
+});
+/// `Lean.Html.Syntax.instInhabitedInterpView.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTINHABITEDINTERPVIEW_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrValView`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW___CLOSED__0.get().clone();
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrValView._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_html_syntax_instreprattrvalview_repr_boxed_0());
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Html.Syntax.AttrValView.str"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__1.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(2);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Html.Syntax.AttrValView.interp"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrValView.repr._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__6.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprAttrView`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW___CLOSED__0.get().clone();
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrView._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_html_syntax_instreprattrview_repr_boxed_0());
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Html.Syntax.AttrView.val"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__1.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Html.Syntax.AttrView.bool"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__3.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__4.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Lean.Html.Syntax.AttrView.interp"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__6.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprAttrView.repr._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW_REPR___CLOSED__7.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprContentItemView`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW___CLOSED__0.get().clone();
+    x_1
+});
+/// `Lean.Html.Syntax.instReprContentItemView._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_html_syntax_instreprcontentitemview_repr_boxed_0());
+    x_1
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        "Lean.Html.Syntax.ContentItemView.element"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__1.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        "Lean.Html.Syntax.ContentItemView.textComments"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__3.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__4.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        "Lean.Html.Syntax.ContentItemView.interp"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__6.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprContentItemView.repr._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW_REPR___CLOSED__7.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(8);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)).as_str().chars().count() as u64));
+    x_2
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_18`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__17.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_19`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__19: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_20`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__20: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__16.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__4.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__8.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprTextCommentsView.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("stxs"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprTextCommentsView.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprTextCommentsView.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__1.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprTextCommentsView.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR___REDARG___CLOSED__2.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("name"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__1.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__2.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("eq"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__4.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(6);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("val"));
+    x_1
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__7.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
 /// `Lean.Language.instInhabitedSnapshotTask.default._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = call_l_lean_language_snapshottask_defaultreportingrange(&x_1);
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("raw"));
+    x_1
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__9.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__8.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__1.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__4.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__3.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    x_2
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)).as_str().chars().count() as u64));
+    x_2
+});
+/// `Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR_SPEC__0_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Sum.inl "));
+    x_1
+});
+/// `Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR_SPEC__0_SPEC__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR_SPEC__0_SPEC__0___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR_SPEC__0_SPEC__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("Sum.inr "));
+    x_1
+});
+/// `Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0._closed_3`, a closed term the lambdas read, built once.
+static K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR_SPEC__0_SPEC__0___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_SUM_REPR___AT___00ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTEXTCOMMENTSVIEW_REPR_SPEC__0_SPEC__0___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
     x_2
 });
 /// `_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr._lam_0._closed_0`, a closed term the lambdas read, built once.
@@ -353,6 +1003,8 @@ static K_L___PRIVATE_LEAN_ELAB_BUILTINCOMMAND_0__LEAN_ELAB_COMMAND_INSTEVALEXPRR
     x_2
 });
 lean_obj::import! {
+    fn call_l_array_repr_at_00lean_html_syntax_instreprtextcommentsview_repr_spec_0(
+        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0";
     fn call_l_lean_elab_configeval_evalconfigitem_tryset_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: u8, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: &lean_obj::Obj, a8: &lean_obj::Obj,
         a9: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalConfigItem_trySet___redArg";
@@ -386,6 +1038,12 @@ lean_obj::import! {
     fn call_l_lean_expr_getappfn(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_getAppFn";
     fn call_l_lean_expr_getappnumargs(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_getAppNumArgs";
     fn call_l_lean_expr_sort_override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_sort___override";
+    fn call_l_lean_html_syntax_instbeqtextcommentsview_beq(a0: &lean_obj::Obj,
+        a1: &lean_obj::Obj) -> u8 = "l_Lean_Html_Syntax_instBEqTextCommentsView_beq";
+    fn call_l_lean_html_syntax_instbeqvalattrview_beq(a0: &lean_obj::Obj,
+        a1: &lean_obj::Obj) -> u8 = "l_Lean_Html_Syntax_instBEqValAttrView_beq";
+    fn call_l_lean_html_syntax_instreprvalattrview_repr_redarg(
+        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_instReprValAttrView_repr___redArg";
     fn call_l_lean_instreprexpr_repr(a0: lean_obj::Obj,
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instReprExpr_repr";
     fn call_l_lean_instreprlevel_repr(a0: lean_obj::Obj,
@@ -409,7 +1067,10 @@ lean_obj::import! {
     fn call_l_lean_syntax_getnumargs(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_getNumArgs";
     fn call_l_lean_syntax_identcomponents(a0: lean_obj::Obj,
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_identComponents";
+    fn call_l_lean_syntax_instrepr_repr(a0: lean_obj::Obj,
+        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_instRepr_repr";
     fn call_l_lean_syntax_isofkind(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Syntax_isOfKind";
+    fn call_l_lean_syntax_structeq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Syntax_structEq";
     fn call_l_lean_tsyntax_getid(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_TSyntax_getId";
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_structural_instreprindgroupinfo_repr_spec_0_spec_0_spec_2_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
@@ -420,9 +1081,18 @@ lean_obj::import! {
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_term_instreprelabeliminfo_repr_spec_0_spec_0_spec_2_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Term_instReprElabElimInfo_repr_spec__0_spec__0_spec__2_spec__3";
+    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_html_syntax_instreprtagview_repr_spec_0_spec_0_spec_1_spec_2(
+        a0: lean_obj::Obj, a1: lean_obj::Obj,
+        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTagView_repr_spec__0_spec__0_spec__1_spec__2";
+    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_html_syntax_instreprtextcommentsview_repr_spec_0_spec_1_spec_2_spec_3(
+        a0: lean_obj::Obj, a1: lean_obj::Obj,
+        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__1_spec__2_spec__3";
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00list_repr_at_00lean_elab_structural_instreprindgroupinst_repr_spec_0_spec_0_spec_1_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Elab_Structural_instReprIndGroupInst_repr_spec__0_spec__0_spec__1_spec__3";
+    fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_html_syntax_instreprtextcommentsview_repr_spec_0_spec_1_spec_2(
+        a0: lean_obj::Obj, a1: lean_obj::Obj,
+        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__1_spec__2";
     fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_elab_configeval_foldconfigsm_at_00lean_elab_configeval_foldconfigm_at_00lean_elab_configeval_evalconfigitem_setconfig_spec_0_spec_1_spec_3_redarg(
         a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: usize, a5: usize, a6: lean_obj::Obj,
@@ -430,12 +1100,27 @@ lean_obj::import! {
         a12: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_ConfigEval_foldConfigsM___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__1_spec__3___redArg";
     fn call_l_private_lean_expr_0_lean_expr_getappargsaux(a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux";
+    fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
+    fn call_l_std_format_fill(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_fill";
     fn call_l_string_toname(a0: lean_obj::Obj) -> lean_obj::Obj = "l_String_toName";
+    fn call_l_sum_repr_at_00array_repr_at_00lean_html_syntax_instreprtextcommentsview_repr_spec_0_spec_0(
+        a0: lean_obj::Obj,
+        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Sum_repr___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__0";
     fn call_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00lean_elab_configeval_foldconfigm_at_00lean_elab_configeval_evalconfigitem_setconfig_spec_0_spec_0_spec_1_redarg(
         a0: &lean_obj::Obj, a1: lean_obj::Obj,
         a2: u8) -> u8 = "l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__0_spec__1___redArg";
     pap fn pap_l_lean_elab_configeval_evalterm_evalnatstx_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_EvalTerm_evalNatStx___boxed" / 8;
     pap fn pap_l_lean_elab_configeval_foldconfigm_at_00lean_elab_configeval_evalconfigitem_setconfig_spec_0_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0___redArg___lam__0" / 2;
+    pap fn pap_l_lean_html_syntax_instbeqattrvalview_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqAttrValView_beq___boxed" / 2;
+    pap fn pap_l_lean_html_syntax_instbeqattrview_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqAttrView_beq___boxed" / 2;
+    pap fn pap_l_lean_html_syntax_instbeqcontentitemview_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqContentItemView_beq___boxed" / 2;
+    pap fn pap_l_lean_html_syntax_instbeqinterpview_beq_boxed_1(
+        a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqInterpView_beq___boxed" / 3;
+    pap fn pap_l_lean_html_syntax_instreprattrvalview_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprAttrValView_repr___boxed" / 2;
+    pap fn pap_l_lean_html_syntax_instreprattrview_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprAttrView_repr___boxed" / 2;
+    pap fn pap_l_lean_html_syntax_instreprcontentitemview_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprContentItemView_repr___boxed" / 2;
+    pap fn pap_l_lean_html_syntax_instreprinterpview_repr_boxed_1(
+        a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprInterpView_repr___boxed" / 3;
     fn st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
 }
 lean_obj::global! {
