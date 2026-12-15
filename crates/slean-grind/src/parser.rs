@@ -12,134 +12,60 @@ use lean_types::prelude::*;
 
 use slean_core::rt::names::name;
 
+/// The module's parsers, laid out one line each by the generator.
+macro_rules! parser_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+
+parser_fns! {
 /// `Lean.Parser.Command.GrindCnstr.isGround`
 pub fn command_grind_cnstr_is_ground() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("isGround"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(
-                        LString::new("is_ground "),
-                        false,
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                            LString::new(";"),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("isGround"),
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(
+        LString::new("is_ground "), false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.guard`
 pub fn command_grind_cnstr_guard() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("guard"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("guard "), false),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                            slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new(";"),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("guard"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "guard"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("guard "),
+        false), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new(
+        "irrelevant")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::term_parser(Nat::small(0)),
+        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(LString::new(";")))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notStrictValue`
 pub fn command_grind_cnstr_not_strict_value() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("notStrictValue"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(
-                        LString::new("not_strict_value "),
-                        false,
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                            LString::new(";"),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "notStrictValue"), name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(
+        LString::new("not_strict_value "), false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notValue`
 pub fn command_grind_cnstr_not_value() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("notValue"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(
-                        LString::new("not_value "),
-                        false,
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                            LString::new(";"),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("notValue"),
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(
+        LString::new("not_value "), false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))
 }
 
 /// The `grind_pattern` command can be used to manually select a pattern for theorem instantiation.
@@ -246,367 +172,135 @@ pub fn command_grind_cnstr_not_value() -> Parser {
     doc
 )]
 pub fn command_grind_pattern() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "grindPattern"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("grindPattern"),
-                name(&["Lean", "Parser", "Command", "grindPattern"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "grindPattern"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_grammar::lean_globals::lean::parser::term::ATTR_KIND
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("grind_pattern ")),
-                        slean_parser::safe::entries::andthen(
-                            slean_grammar::extra::optional(slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::symbol(LString::new("[")),
-                                slean_parser::safe::entries::andthen(
-                                    slean_grammar::lean_globals::lean::parser::extra::IDENT
-                                        .get()
-                                        .clone(),
-                                    slean_parser::safe::entries::symbol(LString::new("]")),
-                                ),
-                            )),
-                            slean_parser::safe::entries::andthen(
-                                slean_grammar::lean_globals::lean::parser::extra::IDENT
-                                    .get()
-                                    .clone(),
-                                slean_parser::safe::entries::andthen(
-                                    slean_grammar::lean_globals::lean::parser::term::DARROW
-                                        .get()
-                                        .clone(),
-                                    slean_parser::safe::entries::andthen(
-                                        slean_parser::safe::entries::sep_by1(
-                                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                            LString::new(", "),
-                                            slean_parser::safe::entries::symbol(LString::new(", ")),
-                                            false,
-                                        ),
-                                        slean_grammar::extra::optional(
-                                            command_grind_pattern_cnstrs(),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "grindPattern"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("grindPattern"),
+        name(&["Lean", "Parser", "Command", "grindPattern"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "grindPattern"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::term::ATTR_KIND.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("grind_pattern ")), slean_parser::safe::entries::andthen(
+        slean_grammar::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(
+        LString::new("[")), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::symbol(
+        LString::new("]"))))), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::term::DARROW.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::sep_by1(slean_parser::safe::entries::term_parser(Nat::small(0)), LString::new(", "),
+        slean_parser::safe::entries::symbol(LString::new(", ")), false), slean_grammar::extra::optional(
+        command_grind_pattern_cnstrs()))))))))))
 }
 
 /// `Lean.Parser.Command.grindPatternCnstrs`
 pub fn command_grind_pattern_cnstrs() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("grindPatternCnstrs"),
-                name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("where ")),
-                    slean_grammar::extra::many1_indent(slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                        command_grind_pattern_cnstr(),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "grindPatternCnstrs"), name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("where ")),
+        slean_grammar::extra::many1_indent(slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::PP_LINE.get().clone(), command_grind_pattern_cnstr()))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isValue`
 pub fn command_grind_cnstr_is_value() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("isValue"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(
-                        LString::new("is_value "),
-                        false,
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                            LString::new(";"),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("isValue"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "isValue"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("is_value "),
+        false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.check`
 pub fn command_grind_cnstr_check() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("check"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("check "), false),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                            slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new(";"),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("check"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "check"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("check "),
+        false), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new(
+        "irrelevant")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::term_parser(Nat::small(0)),
+        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(LString::new(";")))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isStrictValue`
 pub fn command_grind_cnstr_is_strict_value() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("isStrictValue"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(
-                        LString::new("is_strict_value "),
-                        false,
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                            LString::new(";"),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("isStrictValue"),
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(
+        LString::new("is_strict_value "), false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.sizeLt`
 pub fn command_grind_cnstr_size_lt() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("sizeLt"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("size "), false),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new(" < ")),
-                            slean_parser::safe::entries::andthen(
-                                slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
-                                    .get()
-                                    .clone(),
-                                slean_grammar::extra::optional(
-                                    slean_parser::safe::entries::symbol(LString::new(";")),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("sizeLt"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("size "),
+        false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" < ")), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::NUM_LIT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.genLt`
 pub fn command_grind_cnstr_gen_lt() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("genLt"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("gen"), false),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new(" < ")),
-                        slean_parser::safe::entries::andthen(
-                            slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
-                                .get()
-                                .clone(),
-                            slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new(";"),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("genLt"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("gen"), false),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" < ")),
+        slean_parser::safe::entries::andthen(slean_grammar::lean_globals::lean::parser::extra::NUM_LIT.get().clone(),
+        slean_grammar::extra::optional(slean_parser::safe::entries::symbol(LString::new(";")))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.maxInsts`
 pub fn command_grind_cnstr_max_insts() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("maxInsts"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(
-                        LString::new("max_insts"),
-                        false,
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new(" < ")),
-                        slean_parser::safe::entries::andthen(
-                            slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
-                                .get()
-                                .clone(),
-                            slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new(";"),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("maxInsts"),
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(
+        LString::new("max_insts"), false), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(
+        LString::new(" < ")), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::NUM_LIT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";")))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notDefEq`
 pub fn command_grind_cnstr_not_def_eq() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("notDefEq"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::symbol(LString::new(" =/= ")),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                            slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new(";"),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("notDefEq"),
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        slean_parser::safe::entries::symbol(LString::new(" =/= ")))), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::term_parser(Nat::small(0)), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";")))))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.depthLt`
 pub fn command_grind_cnstr_depth_lt() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("depthLt"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("depth "), false),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new(" < ")),
-                            slean_parser::safe::entries::andthen(
-                                slean_grammar::lean_globals::lean::parser::extra::NUM_LIT
-                                    .get()
-                                    .clone(),
-                                slean_grammar::extra::optional(
-                                    slean_parser::safe::entries::symbol(LString::new(";")),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("depthLt"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("depth "),
+        false), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" < ")), slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::NUM_LIT.get().clone(), slean_grammar::extra::optional(
+        slean_parser::safe::entries::symbol(LString::new(";"))))))))))
 }
 
 /// `Lean.Parser.Command.initGrindNorm`
@@ -616,114 +310,39 @@ pub fn command_grind_cnstr_depth_lt() -> Parser {
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:0"
 )]
 pub fn command_init_grind_norm() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "initGrindNorm"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("initGrindNorm"),
-                name(&["Lean", "Parser", "Command", "initGrindNorm"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "initGrindNorm"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("init_grind_norm ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_grammar::extra::many(
-                            slean_grammar::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new("| ")),
-                            slean_grammar::extra::many(
-                                slean_grammar::lean_globals::lean::parser::extra::IDENT
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "initGrindNorm"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("initGrindNorm"),
+        name(&["Lean", "Parser", "Command", "initGrindNorm"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "initGrindNorm"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("init_grind_norm ")), slean_parser::safe::entries::andthen(
+        slean_grammar::extra::many(slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone()),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("| ")),
+        slean_grammar::extra::many(slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.GrindCnstr.defEq`
 pub fn command_grind_cnstr_def_eq() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("defEq"),
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        slean_grammar::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::symbol(LString::new(" =?= ")),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_ge(LString::new("irrelevant")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                            slean_grammar::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new(";"),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("defEq"), name(
+        &["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+        slean_grammar::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::symbol(
+        LString::new(" =?= ")))), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(
+        LString::new("irrelevant")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::term_parser(
+        Nat::small(0)), slean_grammar::extra::optional(slean_parser::safe::entries::symbol(LString::new(";")))))))))
 }
 
 /// `Lean.Parser.Command.grindPatternCnstr`
 pub fn command_grind_pattern_cnstr() -> Parser {
-    slean_parser::safe::entries::orelse(
-        command_grind_cnstr_is_value(),
-        slean_parser::safe::entries::orelse(
-            command_grind_cnstr_is_strict_value(),
-            slean_parser::safe::entries::orelse(
-                command_grind_cnstr_not_value(),
-                slean_parser::safe::entries::orelse(
-                    command_grind_cnstr_not_strict_value(),
-                    slean_parser::safe::entries::orelse(
-                        command_grind_cnstr_is_ground(),
-                        slean_parser::safe::entries::orelse(
-                            command_grind_cnstr_size_lt(),
-                            slean_parser::safe::entries::orelse(
-                                command_grind_cnstr_depth_lt(),
-                                slean_parser::safe::entries::orelse(
-                                    command_grind_cnstr_gen_lt(),
-                                    slean_parser::safe::entries::orelse(
-                                        command_grind_cnstr_max_insts(),
-                                        slean_parser::safe::entries::orelse(
-                                            command_grind_cnstr_guard(),
-                                            slean_parser::safe::entries::orelse(
-                                                command_grind_cnstr_check(),
-                                                slean_parser::safe::entries::orelse(
-                                                    command_grind_cnstr_not_def_eq(),
-                                                    command_grind_cnstr_def_eq(),
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::orelse(command_grind_cnstr_is_value(), slean_parser::safe::entries::orelse(
+        command_grind_cnstr_is_strict_value(), slean_parser::safe::entries::orelse(command_grind_cnstr_not_value(),
+        slean_parser::safe::entries::orelse(command_grind_cnstr_not_strict_value(), slean_parser::safe::entries::orelse(
+        command_grind_cnstr_is_ground(), slean_parser::safe::entries::orelse(command_grind_cnstr_size_lt(),
+        slean_parser::safe::entries::orelse(command_grind_cnstr_depth_lt(), slean_parser::safe::entries::orelse(
+        command_grind_cnstr_gen_lt(), slean_parser::safe::entries::orelse(command_grind_cnstr_max_insts(),
+        slean_parser::safe::entries::orelse(command_grind_cnstr_guard(), slean_parser::safe::entries::orelse(
+        command_grind_cnstr_check(), slean_parser::safe::entries::orelse(command_grind_cnstr_not_def_eq(),
+        command_grind_cnstr_def_eq()))))))))))))
+}
 }

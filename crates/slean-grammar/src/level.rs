@@ -12,6 +12,14 @@ use lean_types::prelude::*;
 
 use slean_core::rt::names::name;
 
+/// The module's parsers, laid out one line each by the generator.
+macro_rules! parser_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+
+parser_fns! {
 /// `Lean.Parser.Level.paren`
 #[lean_obj::builtin_parser(
     "level",
@@ -21,28 +29,13 @@ use slean_core::rt::names::name;
     selection = "20:28-20:33"
 )]
 pub fn level_paren() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Level", "paren"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("paren"),
-                name(&["Lean", "Parser", "Level", "paren"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Level", "paren"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("(")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::without_position(level_parser(Nat::small(0))),
-                        slean_parser::safe::entries::symbol(LString::new(")")),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "paren"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("paren"), name(
+        &["Lean", "Parser", "Level", "paren"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Level", "paren"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("(")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::without_position(level_parser(Nat::small(0))), slean_parser::safe::entries::symbol(
+        LString::new(")")))))))
 }
 
 /// `Lean.Parser.Level.max`
@@ -54,34 +47,13 @@ pub fn level_paren() -> Parser {
     selection = "22:28-22:31"
 )]
 pub fn level_max() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Level", "max"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("max"),
-                name(&["Lean", "Parser", "Level", "max"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Level", "max"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("max"), true),
-                    crate::extra::many1(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        level_parser(
-                            slean_parser::lean_globals::lean::parser::types::MAX_PREC
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "max"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("max"), name(
+        &["Lean", "Parser", "Level", "max"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Level", "max"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("max"), true), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        level_parser(slean_parser::lean_globals::lean::parser::types::MAX_PREC.get().clone())))))))
 }
 
 /// `Lean.Parser.Level.num`
@@ -93,16 +65,9 @@ pub fn level_max() -> Parser {
     selection = "28:28-28:31"
 )]
 pub fn level_num() -> Parser {
-    slean_parser::safe::entries::andthen(
-        slean_parser::safe::entries::check_prec(
-            slean_parser::lean_globals::lean::parser::types::MAX_PREC
-                .get()
-                .clone(),
-        ),
-        crate::lean_globals::lean::parser::extra::NUM_LIT
-            .get()
-            .clone(),
-    )
+    slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_prec(
+        slean_parser::lean_globals::lean::parser::types::MAX_PREC.get().clone()),
+        crate::lean_globals::lean::parser::extra::NUM_LIT.get().clone())
 }
 
 /// `Lean.Parser.levelParser`
@@ -119,22 +84,10 @@ pub fn level_parser(rbp: Nat) -> Parser {
     selection = "26:28-26:32"
 )]
 pub fn level_hole() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Level", "hole"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("hole"),
-                name(&["Lean", "Parser", "Level", "hole"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Level", "hole"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("_")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "hole"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("hole"), name(
+        &["Lean", "Parser", "Level", "hole"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Level", "hole"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("_")))))
 }
 
 /// `Lean.Parser.Level.addLit`
@@ -147,17 +100,9 @@ pub fn level_hole() -> Parser {
     selection = "32:28-32:34"
 )]
 pub fn level_add_lit() -> Parser {
-    slean_parser::safe::entries::trailing_node(
-        name(&["Lean", "Parser", "Level", "addLit"]),
-        Nat::small(65),
-        Nat::small(0),
-        slean_parser::safe::entries::andthen(
-            slean_parser::safe::entries::symbol(LString::new(" + ")),
-            crate::lean_globals::lean::parser::extra::NUM_LIT
-                .get()
-                .clone(),
-        ),
-    )
+    slean_parser::safe::entries::trailing_node(name(&["Lean", "Parser", "Level", "addLit"]), Nat::small(65), Nat::small(
+        0), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" + ")),
+        crate::lean_globals::lean::parser::extra::NUM_LIT.get().clone()))
 }
 
 /// `Lean.Parser.Level.ident`
@@ -169,16 +114,9 @@ pub fn level_add_lit() -> Parser {
     selection = "30:28-30:33"
 )]
 pub fn level_ident() -> Parser {
-    slean_parser::safe::entries::andthen(
-        slean_parser::safe::entries::check_prec(
-            slean_parser::lean_globals::lean::parser::types::MAX_PREC
-                .get()
-                .clone(),
-        ),
-        crate::lean_globals::lean::parser::extra::IDENT
-            .get()
-            .clone(),
-    )
+    slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_prec(
+        slean_parser::lean_globals::lean::parser::types::MAX_PREC.get().clone()),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())
 }
 
 /// `Lean.Parser.Level.imax`
@@ -190,32 +128,12 @@ pub fn level_ident() -> Parser {
     selection = "24:28-24:32"
 )]
 pub fn level_imax() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Level", "imax"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("imax"),
-                name(&["Lean", "Parser", "Level", "imax"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Level", "imax"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::non_reserved_symbol(LString::new("imax"), true),
-                    crate::extra::many1(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        level_parser(
-                            slean_parser::lean_globals::lean::parser::types::MAX_PREC
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Level", "imax"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("imax"), name(
+        &["Lean", "Parser", "Level", "imax"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Level", "imax"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("imax"), true), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        level_parser(slean_parser::lean_globals::lean::parser::types::MAX_PREC.get().clone())))))))
+}
 }
