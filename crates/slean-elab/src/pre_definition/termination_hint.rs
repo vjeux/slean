@@ -127,7 +127,7 @@ pub fn elab_termination_hints_t(
      -> Exception {
         let mut guard = cell.borrow_mut();
         let m: &mut lean_types::monad::TermM<'_> = &mut guard;
-        let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+        let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
         match m.add_message_context(msg) {
             Ok(msg) => Exception::error(r, msg),
             Err(e) => e,
@@ -154,12 +154,18 @@ fn elab_termination_hints_core(
     };
     use lean_types::prelude::*;
     let name = |s: &str| crate::options::name_of(&["Lean", "Parser", "Termination", s]);
-    let arg =
-        |s: &Syntax, i: usize| lean_calls::init::prelude::get_arg(s, &Nat::from_u64(i as u64));
-    let kind_is = |s: &Syntax, k: &str| lean_calls::init::prelude::is_of_kind(s.clone(), &name(k));
-    let is_none = |s: &Syntax| lean_calls::init::meta::defs::is_none(s);
+    let arg = |s: &Syntax, i: usize| {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::from_u64(i as u64))
+    };
+    let kind_is = |s: &Syntax, k: &str| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &name(k))
+    };
+    let is_none = |s: &Syntax| slean_init::core_data::init::meta::defs::syntax_is_none(s);
     let matches_null = |s: &Syntax, n: usize| {
-        lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n as u64))
+        slean_init::core_data::init::prelude::syntax_matches_null(
+            s.clone(),
+            &Nat::from_u64(n as u64),
+        )
     };
     let text = |s: &str| {
         slean_data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
@@ -177,16 +183,19 @@ fn elab_termination_hints_core(
         ));
     }
     let unexpected_suffix = |stx: &Syntax| -> lean_types::lean::exception::Exception {
-        let f =
-            lean_calls::init::data::format::syntax::format_stx(stx.clone(), LOption::none(), false);
-        let shown = lean_calls::init::data::format::basic::pretty(
+        let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
+            stx.clone(),
+            LOption::none(),
+            false,
+        );
+        let shown = slean_init::core_data::init::data::format::basic::pretty(
             f,
-            lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+            slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
             Nat::from_u64(0),
             Nat::from_u64(0),
         );
-        let kind = lean_calls::init::data::to_string::name::to_string(
-            lean_calls::init::prelude::get_kind(stx.clone()),
+        let kind = slean_init::core_data::init::data::to_string::name::name_to_string(
+            slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
             true,
         );
         let msg = format!(
@@ -262,7 +271,7 @@ fn elab_termination_hints_core(
                         ),
                     ));
                 }
-                let vars = lean_calls::init::prelude::get_args(&vars);
+                let vars = slean_init::core_data::init::prelude::syntax_get_args(&vars);
                 LOption::some(TerminationBy::mk(
                     t.clone(),
                     structural,
@@ -496,12 +505,13 @@ pub fn termination_by_check_vars(
     let mut msg = MessageData::compose(head, tail);
     if let Some(v0) = vars.get(0) {
         let v0 = lean_types::init::prelude::Syntax::from_obj(lean_obj::Value::into_obj(v0.clone()));
-        if lean_calls::init::prelude::is_of_kind(v0.clone(), &crate::options::name_of(&["ident"]))
-            && slean_data::data::name::is_suffix_of(
-                &lean_calls::init::prelude::get_id(&v0),
-                &fun_name,
-            )
-        {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            v0.clone(),
+            &crate::options::name_of(&["ident"]),
+        ) && slean_data::data::name::is_suffix_of(
+            &slean_init::core_data::init::prelude::syntax_get_id(&v0),
+            &fun_name,
+        ) {
             msg = MessageData::compose(
                 MessageData::compose(
                     msg,

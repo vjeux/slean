@@ -163,7 +163,7 @@ fn explicit_binder(q: &Quot, x: Syntax, ty: Syntax) -> Syntax {
 fn decl_ns_ident(q: &Quot, raw: &str, n: Name) -> Syntax {
     q.ident_pre(
         raw,
-        lean_calls::init::meta::defs::string_to_name(LString::new(raw)),
+        slean_init::core_data::init::meta::defs::string_to_name(LString::new(raw)),
         vec![
             Preresolved::decl(n.clone(), List::nil()),
             Preresolved::namespace(n),
@@ -224,7 +224,7 @@ pub fn get_actuals(m: &mut MacroM, discr: &TSyntax, alt: &Alt) -> MResult<Vec<Sy
 /// `toDoubleQuotedName ident`: ``` ``ident ``` (atoms without position).
 pub fn to_double_quoted_name(ident: &TSyntax) -> Syntax {
     let atom = || Syntax::atom(SourceInfo::none(), LString::new("`"));
-    lean_calls::init::prelude::mk_node(
+    slean_init::core_data::init::prelude::mk_node(
         term("doubleQuotedName"),
         LArray::from_vec(vec![atom(), atom(), raw(ident)]),
     )
@@ -304,7 +304,7 @@ fn expr_fn(q: &Quot, f: &str, also_namespace: bool) -> Syntax {
     }
     q.ident_pre(
         &raw,
-        lean_calls::init::meta::defs::string_to_name(LString::new(&raw)),
+        slean_init::core_data::init::meta::defs::string_to_name(LString::new(&raw)),
         pre,
     )
 }

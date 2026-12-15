@@ -72,12 +72,14 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
     let msgs = lean_types::List::from_vec(msgs);
     desc = append(
         desc,
-        lean_calls::init::data::format::basic::prefix_join(
-            lean_calls::init::data::format::basic::INST_TO_FORMAT_STRING
-                .get()
-                .clone(),
+        slean_init::core_data::init::data::format::basic::prefix_join(
+            ::lean_obj::retype(
+                lean_calls::init::data::format::basic::INST_TO_FORMAT_STRING
+                    .get()
+                    .clone(),
+            ),
             text("\n• "),
-            msgs,
+            ::lean_obj::retype(msgs),
         ),
     );
     let children = s.children().clone();

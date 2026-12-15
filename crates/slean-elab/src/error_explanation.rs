@@ -145,10 +145,10 @@ pub fn macro_decl_map() -> lean_obj::Obj {
             .map(lean_types::Prod::<Name, lean_obj::Obj>::from_obj)
             .collect(),
     );
-    lean_calls::lean_std::data::hash_map::basic::of_list(
-        lean_calls::init::prelude::INST_B_EQ.get().clone(),
-        lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
-        l,
+    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_of_list(
+        ::lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
+        ::lean_obj::retype(lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone()),
+        ::lean_obj::retype(l),
     )
     .into_obj()
 }
@@ -192,7 +192,7 @@ pub fn elab_checked_named_error(
     };
     use lean_types::lean::error_explanation::{ErrorExplanationApi as _, MetadataApi as _};
     use lean_types::prelude::*;
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if let Some((module, decl)) = macro_decl(&kind) {
         if !slean_env::environment::contains(m_env(m), decl.clone(), true) {
             let hint = slean_data::vocab::message::message_hint_prime(md(vec![
@@ -225,14 +225,18 @@ pub fn elab_checked_named_error(
     let n = crate::quot::num_args(stx);
     let span = if n == num_args_expected {
         let args: Vec<Syntax> = crate::quot::args(stx).into_iter().take(n - 1).collect();
-        lean_calls::init::syntax::set_args(stx.clone(), lean_obj::LArray::from_vec(args))
+        slean_init::core_data::init::syntax::syntax_set_args(
+            stx.clone(),
+            lean_obj::LArray::from_vec(args),
+        )
     } else {
         stx.clone()
     };
     let partial_id = arg(&span, crate::quot::num_args(&span).saturating_sub(2));
     crate::info_tree::main::add_completion_info(m, CompletionInfo::error_name(span, partial_id));
-    let err_name =
-        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&id));
+    let err_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(&id),
+    );
     crate::info_tree::main::push_info_leaf(
         m,
         Info::of_error_name_info(ErrorNameInfo::mk(id.clone(), err_name.clone())),
@@ -397,7 +401,7 @@ pub fn elab_register_error_explanation(
             ]);
             return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
-        if lean_calls::init::prelude::has_macro_scopes(&n) {
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
             let msg = compose_all(vec![
                 msg_text("Invalid name `"),
                 slean_data::vocab::message_format::of_syntax(id.clone()),
@@ -441,11 +445,11 @@ pub fn elab_register_error_explanation(
             return crate::syntax::throw_error_at_cmd::<()>(m, &id, msg);
         }
         let file_map = m.ctx().file_map().clone();
-        let start = lean_calls::init::prelude::syntax_get_pos_q(&id, false)
+        let start = slean_init::core_data::init::prelude::syntax_get_pos_q(&id, false)
             .get()
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::from_u64(0)));
-        let fin = lean_calls::init::prelude::syntax_get_tail_pos_q(&id, false)
+        let fin = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&id, false)
             .get()
             .cloned()
             .unwrap_or_else(|| start.clone());
@@ -632,7 +636,7 @@ fn lift_expand_named_error_macro(
             }
             lean_types::init::prelude::ExceptionView::Error { a0: r, a1: msg } => {
                 if msg.as_str()
-                    == lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                    == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
                         .get()
                         .as_str()
                 {
@@ -645,7 +649,7 @@ fn lift_expand_named_error_macro(
                     return Err(Exception::error(r.clone(), md));
                 }
                 let current = cctx.r#ref().clone();
-                let r = lean_calls::init::prelude::replace_ref(r, &current);
+                let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
                 use slean_core::rt::trace::TraceM;
                 let md = m.add_message_context(
                     slean_data::vocab::message_format::string_to_message_data_port(msg.clone()),

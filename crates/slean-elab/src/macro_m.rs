@@ -69,7 +69,7 @@ impl MacroM {
         f: impl FnOnce(&mut MacroM) -> MResult<T>,
     ) -> MResult<T> {
         let saved = self.ctx.clone();
-        let new_ref = lean_calls::init::prelude::replace_ref(r#ref, saved.r#ref());
+        let new_ref = slean_init::core_data::init::prelude::replace_ref(r#ref, saved.r#ref());
         self.ctx = saved.clone().with_ref(new_ref);
         let r = f(self);
         self.ctx = saved;

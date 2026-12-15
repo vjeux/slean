@@ -110,14 +110,14 @@ fn arg_to_string(a: &Arg) -> LString {
     use lean_types::lean::elab::arg::ArgView;
     match a.view() {
         ArgView::Stx { val } => {
-            let f = lean_calls::init::data::format::syntax::format_stx(
+            let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                 val.clone(),
                 lean_types::Option::none(),
                 false,
             );
-            lean_calls::init::data::format::basic::pretty(
+            slean_init::core_data::init::data::format::basic::pretty(
                 f,
-                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                 Nat::from_u64(0),
                 Nat::from_u64(0),
             )
@@ -149,7 +149,8 @@ pub fn inst_to_message_data_arg_fn(a: lean_obj::Obj) -> lean_obj::Obj {
 /// The function of `instToStringNamedArg`: `(name := val)`.
 pub fn inst_to_string_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
     let s = NamedArg::from_obj(s);
-    let n = lean_calls::init::data::to_string::name::to_string(s.name().clone(), true);
+    let n =
+        slean_init::core_data::init::data::to_string::name::name_to_string(s.name().clone(), true);
     LString::new(&format!(
         "({} := {})",
         n.as_str(),

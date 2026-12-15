@@ -283,7 +283,7 @@ fn instance_cmd(
     expected_type: Syntax,
 ) -> Syntax {
     let instance_tk = Syntax::atom(
-        lean_calls::init::prelude::from_ref(cmd_ref, true),
+        slean_init::core_data::init::prelude::source_info_from_ref(cmd_ref, true),
         LString::new("instance"),
     );
     let decl_id = id.map(|id| q.node(ck("declId"), vec![id, q.null(vec![])]));
@@ -443,21 +443,25 @@ fn meta_eval_instance_cmd(
             )
         });
     let type_id = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_c_ident_from(type_ref, type_name.clone(), false)
-            .into_obj(),
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(
+            type_ref,
+            type_name.clone(),
+            false,
+        )
+        .into_obj(),
     );
     let q = crate::syntax::term_quot(t);
     // `quote moduleName?`
     let quote_module = match module_name {
         Some(n) => Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_c_app(
+            slean_init::core_data::init::meta::defs::syntax_mk_c_app(
                 nm(&["Option", "some"]),
                 LArray::from_vec(vec![quote_name(&n)]).into_obj(),
             )
             .into_obj(),
         ),
         None => Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_c_ident(nm(&["Option", "none"])).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_c_ident(nm(&["Option", "none"])).into_obj(),
         ),
     };
     let eval_expr = q.node(
@@ -578,8 +582,12 @@ fn eval_expr_cmds(
     let ival = super::derive_helpers::get_ind_type(t, type_ref, ty2)?;
     let ival_name = ival.to_constant_val().name().clone();
     let ind_type_ident = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_c_ident_from(type_ref, ival_name.clone(), false)
-            .into_obj(),
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(
+            type_ref,
+            ival_name.clone(),
+            false,
+        )
+        .into_obj(),
     );
     // ``(EvalExpr $indTypeIdent)
     let q0 = crate::syntax::term_quot(t);
@@ -590,12 +598,13 @@ fn eval_expr_cmds(
         LArray::new(),
         class_app,
     )?;
-    let eval_expr_name = lean_calls::init::prelude::name_append(
+    let eval_expr_name = slean_init::core_data::init::prelude::name_append(
         inst_name.clone(),
-        lean_calls::init::prelude::mk_simple(LString::new("evalExpr")),
+        slean_init::core_data::init::prelude::name_mk_simple(LString::new("evalExpr")),
     );
-    let eval_expr_def =
-        Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(eval_expr_name).into_obj());
+    let eval_expr_def = Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_ident(eval_expr_name).into_obj(),
+    );
     let mut expr_cases: Vec<(LString, Syntax)> = Vec::new();
     for ctor_name in ival.ctors().iter() {
         if !super::derive_helpers::use_ctor(&ival, ctor_name) {
@@ -621,13 +630,13 @@ fn eval_expr_cmds(
             let n =
                 slean_env::core_m_ops::mk_fresh_user_name(t.inner_mut().inner_mut(), nm(&["v"]))?;
             vs.push(Syntax::from_obj(
-                lean_calls::init::meta::defs::lean_mk_ident(n).into_obj(),
+                slean_init::core_data::init::meta::defs::mk_ident(n).into_obj(),
             ));
         }
         let q = crate::syntax::term_quot(t);
         // `(pure ($(mkCIdent ctorName) $vs*))
         let ctor_ident = Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_c_ident(ctor_name.clone()).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_c_ident(ctor_name.clone()).into_obj(),
         );
         let pure_ident = || qid(&q, "pure", vec![decl(&["Pure", "pure"])]);
         let mut val = app(
@@ -841,7 +850,8 @@ fn eval_expr_cmds(
     );
     let canonical = slean_leanobj::expr_eq::expr_eqv(ty, ty2);
     let inst_id = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_ident_from(cmd_ref, inst_name, canonical).into_obj(),
+        slean_init::core_data::init::meta::defs::mk_ident_from(cmd_ref, inst_name, canonical)
+            .into_obj(),
     );
     // `some (Expr.const $(quote ival.name) [])`
     let empty_list = q.node(

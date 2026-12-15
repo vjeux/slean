@@ -49,7 +49,7 @@ pub fn cmd_with_ref<T>(
 ) -> T {
     use lean_types::lean::elab::command::ContextApi as _;
     let ctx = m.ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, ctx.r#ref());
     let ctx = ctx.with_ref(new_ref);
     m.with_ctx(&ctx, f)
 }
@@ -94,7 +94,9 @@ fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
     let mut items = Vec::new();
     for (i, a) in attrs.into_iter().enumerate() {
         if i > 0 {
-            items.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+            items.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
+                ",",
+            )));
         }
         items.push(a);
     }
@@ -140,13 +142,16 @@ pub fn elab_macro_rules_aux(
             return unsupported();
         }
         let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
-        let k2 = lean_calls::init::prelude::get_kind(quoted.clone());
+        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
         if check_rule_kind(&k2, k) {
             alts2.push(alt.clone());
         } else if k2 == name(&["choice"]) {
-            let found = args(&quoted)
-                .into_iter()
-                .find(|qa| check_rule_kind(&lean_calls::init::prelude::get_kind(qa.clone()), k));
+            let found = args(&quoted).into_iter().find(|qa| {
+                check_rule_kind(
+                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
+                    k,
+                )
+            });
             match found {
                 None => {
                     let mm = msg(vec![
@@ -187,7 +192,7 @@ pub fn elab_macro_rules_aux(
                 name(&["Lean", "Parser", "Attr", "macro"]),
                 vec![
                     q.atom("macro"),
-                    lean_calls::init::meta::defs::lean_mk_ident(k.clone())
+                    slean_init::core_data::init::meta::defs::mk_ident(k.clone())
                         .raw()
                         .clone(),
                 ],
@@ -203,7 +208,7 @@ pub fn elab_macro_rules_aux(
         lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
     );
     let q = command_quot(m);
-    let id = lean_calls::init::meta::defs::mk_ident_from(tk, k.clone(), true)
+    let id = slean_init::core_data::init::meta::defs::mk_ident_from(tk, k.clone(), true)
         .raw()
         .clone();
     let macro_ty = q.ident_pre(
@@ -309,9 +314,9 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
     }
     let alts = args(&arg(&alts_node, 0));
     if matches_null(&kind_opt, 0) {
-        let r = lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+        let r = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
             tk.clone(),
-            lean_calls::init::prelude::mk_null_node(LArray::from_vec(alts.clone())),
+            slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(alts.clone())),
         ]));
         return cmd_with_ref(m, &r, |m| {
             let mut mk_cmd =
@@ -322,7 +327,9 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                             q.atom("("),
                             q.atom("kind"),
                             q.atom(":="),
-                            lean_calls::init::meta::defs::lean_mk_ident(k).raw().clone(),
+                            slean_init::core_data::init::meta::defs::mk_ident(k)
+                                .raw()
+                                .clone(),
                             q.atom(")"),
                         ]),
                         None => q.null(vec![]),
@@ -361,7 +368,7 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
         if let Some((pats, rhs)) = match_alt_parts(&alt) {
             if matches_null(&pats, 1) && is_of_kind(&arg(&pats, 0), &name(&["ident"])) {
                 let x = arg(&pats, 0);
-                let r = lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+                let r = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
                     tk.clone(),
                     rhs.clone(),
                 ]));
@@ -387,9 +394,10 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                     );
                     let q = command_quot(m);
                     let kind_id = crate::quot::get_id(&kind);
-                    let id = lean_calls::init::meta::defs::mk_ident_from(&tk, kind_id, true)
-                        .raw()
-                        .clone();
+                    let id =
+                        slean_init::core_data::init::meta::defs::mk_ident_from(&tk, kind_id, true)
+                            .raw()
+                            .clone();
                     let macro_ty = q.ident_pre(
                         "Macro",
                         name(&["Macro"]),
@@ -431,9 +439,9 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
     // `(kind := $kind) $alts:matchAlt*`
     let local = crate::syntax::is_local_attr_kind(&attr_kind);
     cmd_with_exporting(m, !local, |m| {
-        let r = lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+        let r = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
             tk.clone(),
-            lean_calls::init::prelude::mk_null_node(LArray::from_vec(alts.clone())),
+            slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(alts.clone())),
         ]));
         cmd_with_ref(m, &r, |m| {
             let k = crate::syntax::resolve_syntax_kind(m, &crate::quot::get_id(&kind))?;

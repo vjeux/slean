@@ -368,17 +368,24 @@ pub fn deprecated_arg_add(
             text("Invalid `[deprecated_arg]` attribute syntax"),
         )
     };
-    let arg =
-        |s: &Syntax, i: u64| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::from_u64(i));
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &name(&["Lean", "deprecated_arg"])) {
+    let arg = |s: &Syntax, i: u64| {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::from_u64(i))
+    };
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &name(&["Lean", "deprecated_arg"]),
+    ) {
         return syntax_error(m);
     }
     let old_id = arg(&stx, 1);
     // An optional group: none, or its `i`th of `n` arguments.
     let optional = |g: Syntax, n: u64, i: u64| -> Result<Option<Syntax>, ()> {
-        if lean_calls::init::meta::defs::is_none(&g) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&g) {
             Ok(None)
-        } else if !lean_calls::init::prelude::matches_null(g.clone(), &lean_obj::Nat::from_u64(n)) {
+        } else if !slean_init::core_data::init::prelude::syntax_matches_null(
+            g.clone(),
+            &lean_obj::Nat::from_u64(n),
+        ) {
             Err(())
         } else {
             Ok(Some(arg(&g, i)))
@@ -392,12 +399,14 @@ pub fn deprecated_arg_add(
         return syntax_error(m);
     };
     let tsyntax = |s: Syntax| TSyntax::from_obj(s.into_obj());
-    let old_arg = lean_calls::init::meta::defs::get_id(&tsyntax(old_id));
-    let new_arg = new_id.map(|s| lean_calls::init::meta::defs::get_id(&tsyntax(s)));
+    let old_arg = slean_init::core_data::init::meta::defs::tsyntax_get_id(&tsyntax(old_id));
+    let new_arg =
+        new_id.map(|s| slean_init::core_data::init::meta::defs::tsyntax_get_id(&tsyntax(s)));
     let text_q = text_stx
-        .map(|s| lean_calls::init::meta::defs::get_string(&tsyntax(s)))
+        .map(|s| slean_init::core_data::init::meta::defs::tsyntax_get_string(&tsyntax(s)))
         .filter(|s| !s.as_str().is_empty());
-    let since_q = since_stx.map(|s| lean_calls::init::meta::defs::get_string(&tsyntax(s)));
+    let since_q =
+        since_stx.map(|s| slean_init::core_data::init::meta::defs::tsyntax_get_string(&tsyntax(s)));
     let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
     let ty = slean_data::vocab::declaration::ci_type(&info);
     let params: Vec<Name> = slean_meta::startup::run_meta(m, |meta| {

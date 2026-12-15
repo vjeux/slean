@@ -45,7 +45,7 @@ pub fn inst_inhabited_command_elab_m() -> Inhabited<Obj> {
 
 /// `instTypeNameMacroExpandedSnapshot`: the type's name (`TypeName` is a structure of one field).
 pub fn inst_type_name_macro_expanded_snapshot() -> Name {
-    lean_calls::init::prelude::mk_str4(
+    slean_init::core_data::init::prelude::name_mk_str4(
         lean_obj::LString::new("Lean"),
         lean_obj::LString::new("Elab"),
         lean_obj::LString::new("Command"),

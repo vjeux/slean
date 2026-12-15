@@ -140,7 +140,7 @@ pub fn with_fun_types_go(
         )?;
         let fun_type_ty = slean_meta::infer_type::exports::infer_type_imp(m, fun_type.clone())?;
         let next = i.add(&Nat::from_u64(1));
-        let name = lean_calls::init::meta::defs::append_index_after(
+        let name = slean_init::core_data::init::meta::defs::name_append_index_after(
             crate::options::name_of(&["funType"]),
             next.clone(),
         );
@@ -187,7 +187,7 @@ fn throw_error<T>(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData
 /// `xs[i]!`'s panic (the caller then uses the default value).
 fn panic_out_of_bounds() {
     let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<Obj>(
+    let _ = slean_init::core_data::init::prelude::panic(
         &none,
         lean_obj::LString::new("index out of bounds"),
     );
@@ -346,7 +346,7 @@ fn contains_rec_fn(env: &IndPredEnv, st: &RefCell<IndPredState>, e: &Expr) -> bo
 fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), f)
 }

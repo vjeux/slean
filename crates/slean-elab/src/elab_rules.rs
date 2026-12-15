@@ -59,7 +59,9 @@ fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
     let mut items = Vec::new();
     for (i, a) in attrs.into_iter().enumerate() {
         if i > 0 {
-            items.push(lean_calls::init::prelude::mk_atom(LString::new(",")));
+            items.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
+                ",",
+            )));
         }
         items.push(a);
     }
@@ -96,13 +98,16 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
             return unsupported();
         }
         let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
-        let k2 = lean_calls::init::prelude::get_kind(quoted.clone());
+        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
         if check_rule_kind(&k2, k) {
             out.push(alt.clone());
         } else if k2 == name(&["choice"]) {
-            let found = args(&quoted)
-                .into_iter()
-                .find(|qa| check_rule_kind(&lean_calls::init::prelude::get_kind(qa.clone()), k));
+            let found = args(&quoted).into_iter().find(|qa| {
+                check_rule_kind(
+                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
+                    k,
+                )
+            });
             match found {
                 None => {
                     let mm = msg(vec![
@@ -228,7 +233,7 @@ pub fn elab_elab_rules_aux(
     let mk_attrs = |m: &mut CommandM<'_>, kind: &[&str]| -> Vec<Syntax> {
         use lean_types::lean::elab::command::ContextApi as _;
         let r = m.ctx().r#ref().clone();
-        let k_id = lean_calls::init::meta::defs::mk_ident_from(&r, k.clone(), false)
+        let k_id = slean_init::core_data::init::meta::defs::mk_ident_from(&r, k.clone(), false)
             .raw()
             .clone();
         let q = command_quot(m);
@@ -239,7 +244,7 @@ pub fn elab_elab_rules_aux(
                 q.node(
                     name(&["Lean", "Parser", "Attr", "simple"]),
                     vec![
-                        lean_calls::init::meta::defs::lean_mk_ident(name(kind))
+                        slean_init::core_data::init::meta::defs::mk_ident(name(kind))
                             .raw()
                             .clone(),
                         q.null(vec![k_id]),
@@ -267,7 +272,7 @@ pub fn elab_elab_rules_aux(
                 q.atom("aux_def"),
                 q.null(vec![
                     q.ident("elabRules"),
-                    lean_calls::init::meta::defs::lean_mk_ident(k.clone())
+                    slean_init::core_data::init::meta::defs::mk_ident(k.clone())
                         .raw()
                         .clone(),
                 ]),
@@ -441,7 +446,9 @@ pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                         q.atom("("),
                         q.atom("kind"),
                         q.atom(":="),
-                        lean_calls::init::meta::defs::lean_mk_ident(k).raw().clone(),
+                        slean_init::core_data::init::meta::defs::mk_ident(k)
+                            .raw()
+                            .clone(),
                         q.atom(")"),
                     ]),
                     None => q.null(vec![]),
@@ -602,7 +609,7 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     };
     // `syntax%$tk`: the keyword carries `tk`'s (canonical) position.
     let syntax_kw = Syntax::atom(
-        lean_calls::init::prelude::from_ref(&tk, true),
+        slean_init::core_data::init::prelude::source_info_from_ref(&tk, true),
         LString::new("syntax"),
     );
     let syntax_cmd = q.node(
@@ -646,7 +653,7 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         ],
     );
     let kind = elab_syntax(m, syntax_cmd)?;
-    let pat = lean_calls::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
+    let pat = slean_init::core_data::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
         .raw()
         .clone();
     let q = command_quot(m);

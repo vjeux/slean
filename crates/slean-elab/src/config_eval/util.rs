@@ -23,7 +23,7 @@ fn ite(q: &Quot, c: Syntax, t: Syntax, e: Syntax) -> Syntax {
 
 /// `$discr <op> $(quote s)` (`term_==_`, `term_<_`).
 fn cmp(q: &Quot, kind: &str, op: &str, discr: &Syntax, s: &LString) -> Syntax {
-    let lit = lean_calls::init::meta::defs::mk_str_lit(
+    let lit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
         s.clone(),
         lean_types::init::prelude::SourceInfo::none(),
     )

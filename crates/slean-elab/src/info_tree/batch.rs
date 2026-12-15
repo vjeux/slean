@@ -472,7 +472,7 @@ fn auto_try_enabled(opts: &Options) -> bool {
 }
 
 fn is_core_module(main_module: &Name) -> bool {
-    let root = lean_calls::init::meta::defs::get_root(main_module);
+    let root = slean_init::core_data::init::meta::defs::name_get_root(main_module);
     main_module == &name_of(&["elab", "linterCoe"])
         || root == name_of(&["Init"])
         || root == name_of(&["Std"])
@@ -481,11 +481,11 @@ fn is_core_module(main_module: &Name) -> bool {
 /// Whether `stx` can override linter or trace options for its wrapped command (`set_option ... in`,
 /// `#guard_msgs`, `set_option`, or a user-defined command elaborator outside Lean/Init/Std).
 pub fn stx_is_set_option_in(stx: &Syntax) -> bool {
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if k == *CMD_IN.get() || k == *CMD_GUARD_MSGS.get() || k == *CMD_SET_OPTION.get() {
         return true;
     }
-    let root = lean_calls::init::meta::defs::get_root(&k);
+    let root = slean_init::core_data::init::meta::defs::name_get_root(&k);
     root != *N_LEAN.get() && root != *N_INIT.get() && root != *N_STD.get()
 }
 
@@ -494,7 +494,7 @@ static N_INIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Init"]));
 static N_STD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Std"]));
 
 fn stx_needs_full_info(stx: &Syntax) -> bool {
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if k == *CMD_IN.get()
         || k == *CMD_SET_OPTION.get()
         || k == *CMD_GUARD_MSGS.get()
@@ -507,7 +507,7 @@ fn stx_needs_full_info(stx: &Syntax) -> bool {
     }
     // User-defined `elab ... : command` syntax kinds (e.g. `#probe`) may inspect `getInfoState`
     // directly: keep full `InfoTree`s for any command outside Lean/Init/Std.
-    let root = lean_calls::init::meta::defs::get_root(&k);
+    let root = slean_init::core_data::init::meta::defs::name_get_root(&k);
     root != *N_LEAN.get() && root != *N_INIT.get() && root != *N_STD.get()
 }
 
@@ -607,7 +607,7 @@ pub fn has_unknown_true_linter_opt(opts: &Options) -> bool {
         if found {
             return true;
         }
-        if lean_calls::init::meta::defs::get_root(k) != linter_root {
+        if slean_init::core_data::init::meta::defs::name_get_root(k) != linter_root {
             return false;
         }
         if !matches!(v.view(), DataValueView::OfBool { v: true }) {

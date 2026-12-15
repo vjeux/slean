@@ -69,7 +69,7 @@ fn app(q: &Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {
 }
 
 fn ident_pre(q: &Quot, raw_name: &str, pre: Vec<lean_types::init::prelude::Preresolved>) -> Syntax {
-    let val = lean_calls::init::meta::defs::string_to_name(LString::new(raw_name));
+    let val = slean_init::core_data::init::meta::defs::string_to_name(LString::new(raw_name));
     q.ident_pre(raw_name, val, pre)
 }
 
@@ -217,7 +217,7 @@ fn shape(ks: &[Name], arity: Option<usize>) -> HeadCheck {
 }
 
 fn struct_eq(a: &Syntax, b: &Syntax) -> bool {
-    lean_calls::init::meta::defs::struct_eq(a, b)
+    slean_init::core_data::init::meta::defs::syntax_struct_eq(a, b)
 }
 
 /// The simple name of a splice kind (`optional`, `many`, `sepBy`), if it is one.
@@ -241,7 +241,7 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
                 super::elab::try_add_syntax_node_kind_info(m, n.clone(), p.fst().clone())?;
             }
         }
-        if lean_calls::init::meta::defs::is_atom(&quoted)
+        if slean_init::core_data::init::meta::defs::syntax_is_atom(&quoted)
             || crate::quot::is_of_kind(&quoted, &name(&["patternIgnore"]))
         {
             return Ok(unconditionally(pure_rhs()));
@@ -430,7 +430,7 @@ pub fn get_head_info(m: &mut TermM<'_>, alt: &Alt) -> R<HeadInfo> {
                                 ],
                             );
                             let sep = Syntax::from_obj(
-                                lean_calls::init::meta::defs::mk_str_lit(
+                                slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
                                     super::elab::get_sep_from_splice(&splice),
                                     SourceInfo::none(),
                                 )
@@ -892,7 +892,7 @@ fn slice_head_info(quoted: &Syntax, idx: usize) -> HeadInfo {
 /// literal exactly).
 fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
     let quoted = slean_data::vocab::syntax::unescape_antiquot(quoted.clone());
-    let kind = lean_calls::init::prelude::get_kind(quoted.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
     let lit = slean_data::vocab::syntax::is_lit_kind(&kind);
     let arg_pats: Vec<TSyntax> = args(&quoted).into_iter().map(unhygienic_quot_pat).collect();
     let is_ident = matches!(quoted.view(), SyntaxView::Ident { .. });
@@ -938,7 +938,7 @@ fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
         do_match: Rc::new(move |m, yes, no| {
             let (cond, new_discrs) = if lit {
                 let q = quot_of(m);
-                let val = lean_calls::init::meta::defs::is_lit_q(&kind, &quoted);
+                let val = slean_init::core_data::init::meta::defs::syntax_is_lit_q(&kind, &quoted);
                 let val = val.get().cloned().unwrap_or_else(|| {
                     lean_calls::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(LString::new("")),
@@ -948,7 +948,11 @@ fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
                     )
                 });
                 let lit_q = Syntax::from_obj(
-                    lean_calls::init::meta::defs::mk_str_lit(val, SourceInfo::none()).into_obj(),
+                    slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
+                        val,
+                        SourceInfo::none(),
+                    )
+                    .into_obj(),
                 );
                 let cond = app(
                     &q,
@@ -985,7 +989,9 @@ fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
                         ),
                         vec![
                             discr(&q),
-                            crate::quot::quote_name(&lean_calls::init::prelude::get_id(&quoted)),
+                            crate::quot::quote_name(
+                                &slean_init::core_data::init::prelude::syntax_get_id(&quoted),
+                            ),
                         ],
                     )
                 } else {
@@ -1334,7 +1340,7 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
     {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let discr_nodes = lean_calls::init::meta::defs::get_sep_args(&arg(stx, 3));
+    let discr_nodes = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(stx, 3));
     let mut discrs = Vec::new();
     for d in discr_nodes.iter() {
         if !crate::quot::is_of_kind(d, &term_kind("matchDiscr"))
@@ -1361,7 +1367,7 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
         }
         alt_toks.push(arg(&a, 0));
         patss.push(
-            lean_calls::init::meta::defs::get_sep_args(&arg(&pats_outer, 0))
+            slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&pats_outer, 0))
                 .iter()
                 .cloned()
                 .collect(),

@@ -72,7 +72,7 @@ pub fn root(item: &ConfigItem) -> Syntax {
 
 /// `ConfigItem.getRootStr item`: the root's last string component, or `""`.
 pub fn get_root_str(item: &ConfigItem) -> LString {
-    match lean_calls::init::prelude::get_id(&root(item)).view() {
+    match slean_init::core_data::init::prelude::syntax_get_id(&root(item)).view() {
         NameView::Str { str, .. } => str.clone(),
         _ => LString::new(""),
     }
@@ -93,7 +93,10 @@ pub fn get_curr_option_name(item: &ConfigItem) -> Name {
     item.option_comps()
         .iter()
         .fold(Name::anonymous(), |acc, c| {
-            lean_calls::init::prelude::name_append_core(&acc, lean_calls::init::prelude::get_id(c))
+            slean_init::core_data::init::prelude::name_append_core(
+                &acc,
+                slean_init::core_data::init::prelude::syntax_get_id(c),
+            )
         })
 }
 
@@ -223,7 +226,7 @@ pub fn add_completion_info(m: &mut TermM<'_>, item: &ConfigItem, struct_name: &N
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
     if info_enabled(m) && env_contains(m, struct_name) {
         let r = root(item);
-        let id = lean_calls::init::prelude::get_id(&r);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&r);
         let lctx = slean_data::lean_globals::lean::local_context::EMPTY
             .get()
             .clone();
@@ -236,7 +239,9 @@ pub fn add_completion_info(m: &mut TermM<'_>, item: &ConfigItem, struct_name: &N
 
 /// `stripParens t` (private): `((t))` unwrapped, as compiled code matches the quotation.
 pub fn strip_parens(mut t: Syntax) -> Syntax {
-    let is = |s: &Syntax, k: &[&str]| lean_calls::init::prelude::is_of_kind(s.clone(), &name(k));
+    let is = |s: &Syntax, k: &[&str]| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), &name(k))
+    };
     let arg = |s: &Syntax, i: usize| match s.view() {
         SyntaxView::Node { args, .. } => {
             args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
@@ -255,7 +260,10 @@ pub fn strip_parens(mut t: Syntax) -> Syntax {
         if !is(&hi, &["hygieneInfo"]) {
             return t;
         }
-        if !lean_calls::init::prelude::matches_ident(&arg(&hi, 0), &Name::anonymous()) {
+        if !slean_init::core_data::init::prelude::syntax_matches_ident(
+            &arg(&hi, 0),
+            &Name::anonymous(),
+        ) {
             return t;
         }
         t = arg(&t, 1);
@@ -490,8 +498,9 @@ fn call_term(m: &mut TermM<'_>, f: &lean_obj::Obj, args: Vec<lean_obj::Obj>) -> 
 /// A configuration item with its defaulted fields (`origOptionName`, `optionComps`,
 /// `prevOptionComps`).
 fn mk_item(r#ref: Syntax, option: Syntax, value: Syntax, bool_q: Option<bool>) -> ConfigItem {
-    let orig =
-        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&option));
+    let orig = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(&option),
+    );
     let comps =
         slean_data::vocab::syntax::ident_components(option.clone(), &lean_types::Option::none());
     ConfigItem::mk(
@@ -508,13 +517,13 @@ fn mk_item(r#ref: Syntax, option: Syntax, value: Syntax, bool_q: Option<bool>) -
 /// `atomAsIdent si val`: an atom read as an identifier.
 fn atom_as_ident(si: &lean_types::init::prelude::SourceInfo, val: &LString) -> Syntax {
     let n = if val.as_str().contains('.') {
-        lean_calls::init::meta::defs::string_to_name(val.clone())
+        slean_init::core_data::init::meta::defs::string_to_name(val.clone())
     } else {
         Name::str(Name::anonymous(), val.clone())
     };
     Syntax::ident(
         si.clone(),
-        lean_calls::init::prelude::to_raw_substring(val.clone()),
+        slean_init::core_data::init::prelude::string_to_raw_substring(val.clone()),
         n,
         List::nil(),
     )
@@ -530,7 +539,9 @@ fn get_ident_q(stx: &Syntax) -> Option<Syntax> {
 
 fn c_ident_from(r#ref: &Syntax, b: bool) -> Syntax {
     let n = name(&["Bool", if b { "true" } else { "false" }]);
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident_from(r#ref, n, false).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(r#ref, n, false).into_obj(),
+    )
 }
 
 /// `foldConfigM init cfg k onErr` at `TermElabM`.
@@ -608,12 +619,7 @@ pub fn fold_config_m_generic(
     };
     let do_fail = |init: lean_obj::Obj| {
         let x = Closure::cast_ref(on_err).apply(vec![init, cfg.clone().into_obj()]);
-        lean_calls::init::prelude::with_ref::<lean_obj::Obj>(
-            monad.clone(),
-            mref.clone(),
-            cfg.clone(),
-            x,
-        )
+        slean_init::core_data::init::prelude::with_ref(monad.clone(), mref.clone(), cfg.clone(), x)
     };
     if is_of_kind(cfg, &null_kind()) {
         return fold_configs_m_generic(monad, mref, init, &args(cfg), k, on_err);

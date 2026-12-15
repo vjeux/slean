@@ -65,7 +65,7 @@ fn core_visit_prime(st: &mut MkNameState, e: &Expr, omit_top_forall: bool) -> St
     match e.view() {
         ExprView::Const { decl_name, .. } => {
             st.insert_const(decl_name.clone());
-            match lean_calls::init::prelude::erase_macro_scopes(decl_name).view() {
+            match slean_init::core_data::init::prelude::name_erase_macro_scopes(decl_name).view() {
                 NameView::Str { str, .. } => capitalize(str.as_str()),
                 _ => String::new(),
             }
@@ -177,7 +177,9 @@ pub fn module_to_suffix(n: Name) -> LString {
 /// Whether `e` mentions a constant whose name has macro scopes.
 fn has_macro_scoped_const(e: &Expr) -> bool {
     match e.view() {
-        ExprView::Const { decl_name, .. } => lean_calls::init::prelude::has_macro_scopes(decl_name),
+        ExprView::Const { decl_name, .. } => {
+            slean_init::core_data::init::prelude::name_has_macro_scopes(decl_name)
+        }
         ExprView::App { r#fn, arg } => has_macro_scoped_const(r#fn) || has_macro_scoped_const(arg),
         ExprView::Lam {
             binder_type, body, ..
@@ -211,8 +213,9 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
     let name = mk_base_name(m, &mut st, ty.clone())?;
     let name = pre.as_str().to_string() + &name;
     let env = m.inner().with_state(|s| s.env().clone());
-    let project =
-        lean_calls::init::meta::defs::get_root(&slean_env::environment::main_module(&env));
+    let project = slean_init::core_data::init::meta::defs::name_get_root(
+        &slean_env::environment::main_module(&env),
+    );
     let mut modules: Vec<LOption<Name>> = Vec::with_capacity(st.consts.len());
     for c in &st.consts {
         modules.push(crate::info_tree::util::find_module_of(m, c.clone())?);
@@ -221,7 +224,7 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
     let is_project_local = is_module_local
         || modules.iter().any(|md| match md.get() {
             Some(md) => lean_calls::init::prelude::name_beq(
-                &lean_calls::init::meta::defs::get_root(md),
+                &slean_init::core_data::init::meta::defs::name_get_root(md),
                 &project,
             ),
             None => false,
@@ -277,7 +280,7 @@ pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>>
     if slean_env::structure::is_subobject_field_q(
         env,
         induct,
-        lean_calls::init::prelude::mk_simple(field),
+        slean_init::core_data::init::prelude::name_mk_simple(field),
     )
     .get()
     .is_none()
@@ -517,7 +520,7 @@ pub fn mk_base_name_with_suffix_prime(
             {
                 return Err(ex);
             }
-            let base = lean_calls::init::prelude::mk_simple(pre);
+            let base = slean_init::core_data::init::prelude::name_mk_simple(pre);
             slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?
         }
     };
@@ -588,7 +591,7 @@ fn lean_core_visit_prime(h: &mut MkNameH<'_>, e: &Expr, omit_top_forall: bool) -
                 );
                 st.with_consts(consts)
             });
-            match lean_calls::init::prelude::erase_macro_scopes(decl_name).view() {
+            match slean_init::core_data::init::prelude::name_erase_macro_scopes(decl_name).view() {
                 NameView::Str { str, .. } => capitalize(str.as_str()),
                 _ => String::new(),
             }

@@ -107,7 +107,7 @@ pub fn forall_telescope_compatible_aux(
         |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let ident = |n: &Name| {
         slean_data::vocab::message_format::of_syntax(Syntax::from_obj(
-            lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_ident(n.clone()).into_obj(),
         ))
     };
     let throw = |m: &mut lean_types::monad::MetaM<'_>, parts: Vec<MessageData>| {
@@ -157,10 +157,11 @@ pub fn forall_telescope_compatible_aux(
                     ],
                 )?;
             }
-            let hygienic_inst = slean_data::vocab::expr::is_inst_implicit(
-                lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
-            ) && lean_calls::init::prelude::has_macro_scopes(&n1)
-                && lean_calls::init::prelude::has_macro_scopes(&n2);
+            let hygienic_inst =
+                slean_data::vocab::expr::is_inst_implicit(
+                    lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
+                ) && slean_init::core_data::init::prelude::name_has_macro_scopes(&n1)
+                    && slean_init::core_data::init::prelude::name_has_macro_scopes(&n2);
             if !(lean_calls::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
                 throw(
                     m,

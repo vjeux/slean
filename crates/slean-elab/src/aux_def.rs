@@ -37,7 +37,7 @@ names! {
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `$[$x:kind]?`: none for an absent optional, the child when it is of `kind`, else the
@@ -46,11 +46,11 @@ fn optional_of_kind(stx: &Syntax, kind: &Name) -> Option<Option<Syntax>> {
     if crate::quot::is_none(stx) {
         return Some(None);
     }
-    if !lean_calls::init::prelude::matches_null(stx.clone(), &Nat::small(1)) {
+    if !slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1)) {
         return None;
     }
     let x = arg(stx, 0);
-    if lean_calls::init::prelude::is_of_kind(x.clone(), kind) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(x.clone(), kind) {
         Some(Some(x))
     } else {
         None
@@ -60,7 +60,7 @@ fn optional_of_kind(stx: &Syntax, kind: &Name) -> Option<Option<Syntax>> {
 /// `elabAuxDef stx`.
 pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), AUX_DEF.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), AUX_DEF.get()) {
         return unsupported();
     }
     let Some(doc_q) = optional_of_kind(&arg(&stx, 0), DOC_COMMENT.get()) else {
@@ -70,22 +70,27 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         return unsupported();
     };
     let vis = arg(&stx, 2);
-    let suggestion = lean_calls::init::prelude::get_args(&arg(&stx, 4));
+    let suggestion = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 4));
     let ty = arg(&stx, 6);
     let body = arg(&stx, 8);
     // `suggestion.map (·.getId.eraseMacroScopes) |>.foldl (· ++ ·) Name.anonymous`
     let id = suggestion
         .iter()
         .map(|s| {
-            lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(s))
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(s),
+            )
         })
         .fold(Name::anonymous(), |a, b| {
-            lean_calls::init::prelude::name_append(a, b)
+            slean_init::core_data::init::prelude::name_append(a, b)
         });
     let main_module = crate::command::get_main_module(m)?;
-    let id = lean_calls::init::prelude::name_append(
-        lean_calls::init::prelude::name_append(
-            lean_calls::init::prelude::name_append(AUX_PREFIX.get().clone(), main_module.clone()),
+    let id = slean_init::core_data::init::prelude::name_append(
+        slean_init::core_data::init::prelude::name_append(
+            slean_init::core_data::init::prelude::name_append(
+                AUX_PREFIX.get().clone(),
+                main_module.clone(),
+            ),
             UNDERSCORE.get().clone(),
         ),
         id,
@@ -94,7 +99,7 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let parts: Vec<String> = slean_data::data::name::components(id)
         .iter()
         .map(|c| {
-            lean_calls::init::data::to_string::name::to_string(c.clone(), false)
+            slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), false)
                 .as_str()
                 .to_owned()
         })
@@ -111,7 +116,7 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         slean_env::core_m::decl_name_gen_of_prefix(ns.clone()),
         Name::str(Name::anonymous(), LString::new(&id)),
     );
-    let id = lean_calls::init::meta::defs::replace_prefix(
+    let id = slean_init::core_data::init::meta::defs::name_replace_prefix(
         generated.fst().clone(),
         &ns,
         &Name::anonymous(),
@@ -121,8 +126,8 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let scp = crate::command::get_curr_macro_scope(m)?;
     let q = Quot::new(&r, main_module, scp);
     let ident = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_ident_from(
-            &lean_calls::init::prelude::mk_null_node(suggestion),
+        slean_init::core_data::init::meta::defs::mk_ident_from(
+            &slean_init::core_data::init::prelude::mk_null_node(suggestion),
             id,
             true,
         )

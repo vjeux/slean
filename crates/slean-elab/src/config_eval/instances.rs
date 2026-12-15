@@ -115,7 +115,8 @@ pub fn eval_bool_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(bool, Expr)> {
         .get()
         .clone();
     let r = eval_term_with_info_prime(m, &inst, stx, |_, s| {
-        let id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&s));
+        let id =
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(&s));
         let b = |v| lean_types::Boxed::new(v);
         if id == root("true") || id == name(&["Bool", "true"]) {
             return Ok(b(true));
@@ -141,7 +142,9 @@ pub fn eval_nat_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Nat, Expr)> {
         .clone();
     eval_term_with_info_prime(m, &inst, stx, |_, s| {
         if is_of_kind(&s, &root("num")) {
-            return Ok(lean_calls::init::meta::defs::get_nat(&tsyntax(s)));
+            return Ok(slean_init::core_data::init::meta::defs::tsyntax_get_nat(
+                &tsyntax(s),
+            ));
         }
         unsupported()
     })
@@ -158,11 +161,11 @@ pub fn eval_int_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(lean_obj::Int, Expr)>
         .clone();
     eval_term_with_info_prime(m, &inst, stx, |_, s| {
         if is_of_kind(&s, &root("num")) {
-            let n = lean_calls::init::meta::defs::get_nat(&tsyntax(s));
+            let n = slean_init::core_data::init::meta::defs::tsyntax_get_nat(&tsyntax(s));
             return Ok(lean_obj::Int::of_nat(&n));
         }
         if is_of_kind(&s, &root("term-_")) && is_of_kind(&arg(&s, 1), &root("num")) {
-            let n = lean_calls::init::meta::defs::get_nat(&tsyntax(arg(&s, 1)));
+            let n = slean_init::core_data::init::meta::defs::tsyntax_get_nat(&tsyntax(arg(&s, 1)));
             return Ok(lean_obj::Int::of_nat(&n).neg());
         }
         unsupported()
@@ -176,7 +179,9 @@ pub fn eval_string_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(LString, Expr)> {
         .clone();
     eval_term_with_info_prime(m, &inst, stx, |_, s| {
         if is_of_kind(&s, &root("str")) {
-            return Ok(lean_calls::init::meta::defs::get_string(&tsyntax(s)));
+            return Ok(slean_init::core_data::init::meta::defs::tsyntax_get_string(
+                &tsyntax(s),
+            ));
         }
         unsupported()
     })

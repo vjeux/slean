@@ -148,14 +148,14 @@ pub fn deprecated_syntax_warning(
     stx: &Syntax,
     macro_stack: &List<MacroStackElem>,
 ) -> Option<(Syntax, MessageData)> {
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let entry = deprecation_entry(env, &kind)?;
     let extra = || match entry.text_q().get() {
         Some(text) => m!(": ", text.as_str()),
         None => m!(""),
     };
     if matches!(
-        lean_calls::init::prelude::get_head_info(stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
         SourceInfoView::Original { .. }
     ) {
         return Some((
@@ -168,8 +168,8 @@ pub fn deprecated_syntax_warning(
         [first, second] => {
             let macro_stx = first.before().clone();
             let caller_stx = second.before();
-            let macro_kind = lean_calls::init::prelude::get_kind(macro_stx.clone());
-            let caller_kind = lean_calls::init::prelude::get_kind(caller_stx.clone());
+            let macro_kind = slean_init::core_data::init::prelude::syntax_get_kind(macro_stx.clone());
+            let caller_kind = slean_init::core_data::init::prelude::syntax_get_kind(caller_stx.clone());
             let expanded_from = if name_beq(&caller_kind, &macro_kind) {
                 m!("")
             } else {
@@ -191,7 +191,7 @@ pub fn deprecated_syntax_warning(
         }
         [first] => {
             let macro_stx = first.before().clone();
-            let macro_kind = lean_calls::init::prelude::get_kind(macro_stx.clone());
+            let macro_kind = slean_init::core_data::init::prelude::syntax_get_kind(macro_stx.clone());
             Some((
                 macro_stx.clone(),
                 m!(
