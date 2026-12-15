@@ -771,7 +771,11 @@ unsafe fn alloc_slow(bin: usize) -> *mut u8 {
             let mut c = CANDIDATES.load(Ordering::Relaxed);
             if c == 0 {
                 // getenv allocates nothing (this is the allocator)
-                c = if libc::getenv(c"SLEAN_ALLOC_CANDIDATES".as_ptr()).is_null() { 1 } else { 2 };
+                c = if libc::getenv(c"SLEAN_ALLOC_CANDIDATES".as_ptr()).is_null() {
+                    1
+                } else {
+                    2
+                };
                 CANDIDATES.store(c, Ordering::Relaxed);
             }
             if c == 2 {
@@ -1141,12 +1145,22 @@ pub fn collect() -> bool {
     // SAFETY: I3: the calling thread's own live heap.
     let pending = unsafe { sweep_heap(heap, Purge::Old) };
     static CLIMBED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
-    if let (Some(path), Some(t), Some(mark)) = (std::env::var_os("SLEAN_HEAP_CENSUS"), std::env::var_os("SLEAN_HEAP_CLIMB"), std::env::var_os("SLEAN_HEAP_CLIMB_MARK"))
-        && std::path::Path::new(&mark).exists()
+    if let (Some(path), Some(t), Some(mark)) = (
+        std::env::var_os("SLEAN_HEAP_CENSUS"),
+        std::env::var_os("SLEAN_HEAP_CLIMB"),
+        std::env::var_os("SLEAN_HEAP_CLIMB_MARK"),
+    ) && std::path::Path::new(&mark).exists()
         && !CLIMBED.swap(true, Ordering::Relaxed)
     {
-        let text = if t.as_encoded_bytes().starts_with(b"@chain:") { climb_chains(t.as_encoded_bytes()) } else { climb(t.as_encoded_bytes()) };
-        let _ = std::fs::write(format!("{}.climb.{}", path.to_string_lossy(), std::process::id()), text);
+        let text = if t.as_encoded_bytes().starts_with(b"@chain:") {
+            climb_chains(t.as_encoded_bytes())
+        } else {
+            climb(t.as_encoded_bytes())
+        };
+        let _ = std::fs::write(
+            format!("{}.climb.{}", path.to_string_lossy(), std::process::id()),
+            text,
+        );
     }
     if let Some(path) = std::env::var_os("SLEAN_HEAP_CENSUS") {
         let text = census();
@@ -1165,13 +1179,38 @@ pub fn collect() -> bool {
                 .skip(1)
                 .collect();
             let _ = writeln!(f, "=== {t} {}", text.lines().next().unwrap_or(""));
+            // (local) the C library's heap and the process's resident memory, for comparison
+            #[cfg(all(target_os = "linux", target_env = "gnu"))]
+            {
+                // SAFETY: mallinfo2 only reads the allocator's statistics.
+                let mi = unsafe { libc::mallinfo2() };
+                let rss = std::fs::read_to_string("/proc/self/status")
+                    .ok()
+                    .and_then(|s| {
+                        s.lines()
+                            .find(|l| l.starts_with("VmRSS:"))
+                            .map(|l| l.split_whitespace().nth(1).unwrap_or("0").to_string())
+                    })
+                    .unwrap_or_default();
+                let _ = writeln!(
+                    f,
+                    "G arena {} mmap {} used {} free {} rss_kb {rss}",
+                    mi.arena >> 20,
+                    mi.hblkhd >> 20,
+                    mi.uordblks >> 20,
+                    mi.fordblks >> 20
+                );
+            }
             for h in heaps {
                 let _ = writeln!(f, "H {h}");
             }
             for s in text.lines().filter(|l| l.starts_with("S ")) {
                 let _ = writeln!(f, "{s}");
             }
-            for b in text.lines().filter(|l| l.contains(" | [") && l.starts_with(|c: char| c.is_ascii_digit())) {
+            for b in text
+                .lines()
+                .filter(|l| l.contains(" | [") && l.starts_with(|c: char| c.is_ascii_digit()))
+            {
                 let _ = writeln!(f, "B {b}");
             }
         }
@@ -1277,14 +1316,26 @@ pub fn census() -> String {
                         }
                         let o = (start + i * bsize) as *const lean_object;
                         let sz = (*o).m_cs_sz as usize;
-                        if (*o).m_rc == 0 || sz == 0 || sz % 8 != 0 || sz > MEDIUM_MAX || bin_of(sz) != (*pg).bin as usize {
+                        if (*o).m_rc == 0
+                            || sz == 0
+                            || sz % 8 != 0
+                            || sz > MEDIUM_MAX
+                            || bin_of(sz) != (*pg).bin as usize
+                        {
                             continue;
                         }
-                        let key = ((*o).m_tag as u32) << 24 | ((*o).m_other as u32) << 16 | sz as u32;
+                        let key =
+                            ((*o).m_tag as u32) << 24 | ((*o).m_other as u32) << 16 | sz as u32;
                         let mut h = (key as usize).wrapping_mul(0x9e37_79b9) % SHAPES;
                         for _ in 0..SHAPES {
-                            if shapes[h].0 == key { shapes[h].1 += 1; break; }
-                            if shapes[h].0 == u32::MAX { shapes[h] = (key, 1); break; }
+                            if shapes[h].0 == key {
+                                shapes[h].1 += 1;
+                                break;
+                            }
+                            if shapes[h].0 == u32::MAX {
+                                shapes[h] = (key, 1);
+                                break;
+                            }
                             h = (h + 1) % SHAPES;
                         }
                     }
@@ -1369,7 +1420,10 @@ pub fn census() -> String {
                     return false;
                 }
                 let o = q as *const lean_object;
-                (*o).m_tag == t_tag && (*o).m_other == t_other && (*o).m_cs_sz == t_sz && (*o).m_rc != 0
+                (*o).m_tag == t_tag
+                    && (*o).m_other == t_other
+                    && (*o).m_cs_sz == t_sz
+                    && (*o).m_rc != 0
             };
             let expr_shape = |tag: u8, other: u8, sz: u16| {
                 matches!(
@@ -1393,18 +1447,34 @@ pub fn census() -> String {
                             continue;
                         }
                         let (tag, other, sz) = ((*o).m_tag, (*o).m_other, (*o).m_cs_sz);
-                        let (first, count, key) = if tag <= 244 && sz as usize == bsize.min(sz as usize).max(1) && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize {
+                        let (first, count, key) = if tag <= 244
+                            && sz as usize == bsize.min(sz as usize).max(1)
+                            && sz != 0
+                            && bin_of(sz as usize) == (*pg).bin as usize
+                        {
                             if (t_tag, t_other, t_sz) == (5, 2, 32) && expr_shape(tag, other, sz) {
                                 continue;
                             }
-                            (8usize, other as usize, (tag as u32) << 24 | (other as u32) << 16 | sz as u32)
+                            (
+                                8usize,
+                                other as usize,
+                                (tag as u32) << 24 | (other as u32) << 16 | sz as u32,
+                            )
                         } else if tag == 246 && sz == 0 {
                             let n = *((o as usize + 8) as *const usize);
                             (24usize, n.min((bsize.saturating_sub(24)) / 8), 246u32 << 24)
-                        } else if tag == 245 && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize {
+                        } else if tag == 245 && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize
+                        {
                             let fixed = *((o as usize + 18) as *const u16) as usize;
-                            (24usize, fixed.min((bsize.saturating_sub(24)) / 8), 245u32 << 24 | (fixed as u32 & 0xff) << 16)
-                        } else if (251..=253).contains(&tag) && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize {
+                            (
+                                24usize,
+                                fixed.min((bsize.saturating_sub(24)) / 8),
+                                245u32 << 24 | (fixed as u32 & 0xff) << 16,
+                            )
+                        } else if (251..=253).contains(&tag)
+                            && sz != 0
+                            && bin_of(sz as usize) == (*pg).bin as usize
+                        {
                             // thunk (value, closure), task (value), ref (value)
                             let n = if tag == 251 { 2 } else { 1 };
                             (8usize, n, (tag as u32) << 24 | sz as u32)
@@ -1449,7 +1519,10 @@ pub fn census() -> String {
         assigned * PAGE_SIZE >> 20,
         used_bytes >> 20
     );
-    let _ = writeln!(out, "bin size pages full used pending cap fill% | pages by fill decile 0-10%..90-100%");
+    let _ = writeln!(
+        out,
+        "bin size pages full used pending cap fill% | pages by fill decile 0-10%..90-100%"
+    );
     for (i, b) in bins.iter().enumerate() {
         if b.pages == 0 {
             continue;
@@ -1471,14 +1544,33 @@ pub fn census() -> String {
     if want_shapes {
         let mut v: Vec<(u32, usize)> = shapes.into_iter().filter(|s| s.0 != u32::MAX).collect();
         v.sort_by_key(|s| std::cmp::Reverse(s.1 * (s.0 & 0xffff) as usize));
-        let mut hv: Vec<(u32, usize)> = holders.iter().copied().filter(|s| s.0 != u32::MAX).collect();
+        let mut hv: Vec<(u32, usize)> = holders
+            .iter()
+            .copied()
+            .filter(|s| s.0 != u32::MAX)
+            .collect();
         hv.sort_by_key(|s| std::cmp::Reverse(s.1));
         for (k, n) in hv.iter().take(30) {
-            let _ = writeln!(out, "S H {} {} {} {} 0", k >> 24, (k >> 16) & 0xff, k & 0xffff, n);
+            let _ = writeln!(
+                out,
+                "S H {} {} {} {} 0",
+                k >> 24,
+                (k >> 16) & 0xff,
+                k & 0xffff,
+                n
+            );
         }
         let _ = writeln!(out, "shape tag other size count KiB");
         for (k, n) in v.iter().take(40) {
-            let _ = writeln!(out, "S {} {} {} {} {}", k >> 24, (k >> 16) & 0xff, k & 0xffff, n, n * (k & 0xffff) as usize / 1024);
+            let _ = writeln!(
+                out,
+                "S {} {} {} {} {}",
+                k >> 24,
+                (k >> 16) & 0xff,
+                k & 0xffff,
+                n,
+                n * (k & 0xffff) as usize / 1024
+            );
         }
     }
     let _ = writeln!(out, "heap owner pages live_KiB sparse_pages");
@@ -2351,16 +2443,29 @@ pub fn climb(target: &[u8]) -> String {
     }
     // `@big:<n>`: start from the objects that point to a string of at least n bytes (read only
     // through pointers inside a readable mapping of this process)
-    let big: Option<usize> = std::str::from_utf8(target).ok().and_then(|t| t.strip_prefix("@big:")).and_then(|n| n.parse().ok());
+    let big: Option<usize> = std::str::from_utf8(target)
+        .ok()
+        .and_then(|t| t.strip_prefix("@big:"))
+        .and_then(|n| n.parse().ok());
     let mut readable: Vec<(usize, usize)> = Vec::with_capacity(65536);
     if big.is_some() {
-        for l in std::fs::read_to_string("/proc/self/maps").unwrap_or_default().lines() {
+        for l in std::fs::read_to_string("/proc/self/maps")
+            .unwrap_or_default()
+            .lines()
+        {
             let mut it = l.split_whitespace();
-            let (Some(range), Some(perms)) = (it.next(), it.next()) else { continue };
-            if !perms.starts_with('r') { continue; }
+            let (Some(range), Some(perms)) = (it.next(), it.next()) else {
+                continue;
+            };
+            if !perms.starts_with('r') {
+                continue;
+            }
             if let Some((a, b)) = range.split_once('-') {
-                if let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) {
-                    if readable.len() < readable.capacity() { readable.push((a, b)); }
+                if let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16))
+                {
+                    if readable.len() < readable.capacity() {
+                        readable.push((a, b));
+                    }
                 }
             }
         }
@@ -2426,7 +2531,12 @@ pub fn climb(target: &[u8]) -> String {
                 if key >> 24 <= 244 && frontier.len() < CAP {
                     for j in 0..count {
                         let q = *((o + first + 8 * j) as *const usize);
-                        if q & 7 == 0 && q != 0 && is_readable(q, 16) && *((q + 7) as *const u8) == 249 && *((q + 8) as *const usize) >= min {
+                        if q & 7 == 0
+                            && q != 0
+                            && is_readable(q, 16)
+                            && *((q + 7) as *const u8) == 249
+                            && *((q + 8) as *const usize) >= min
+                        {
                             frontier.push(o);
                             break;
                         }
@@ -2448,9 +2558,17 @@ pub fn climb(target: &[u8]) -> String {
         frontier.dedup();
         levels[0].0 = frontier.len();
         for &o in frontier.iter() {
-            let key = ((*(o as *const lean_object)).m_tag as u32) << 24 | ((*(o as *const lean_object)).m_other as u32) << 16 | (*(o as *const lean_object)).m_cs_sz as u32;
-            if let Some(e) = levels[0].1.iter_mut().find(|e| e.0 == key) { e.1 += 1; } else if levels[0].1.len() < levels[0].1.capacity() { levels[0].1.push((key, 1)); }
-            if let Some(slot) = levels[0].2.iter_mut().find(|s| **s == 0) { *slot = o; }
+            let key = ((*(o as *const lean_object)).m_tag as u32) << 24
+                | ((*(o as *const lean_object)).m_other as u32) << 16
+                | (*(o as *const lean_object)).m_cs_sz as u32;
+            if let Some(e) = levels[0].1.iter_mut().find(|e| e.0 == key) {
+                e.1 += 1;
+            } else if levels[0].1.len() < levels[0].1.capacity() {
+                levels[0].1.push((key, 1));
+            }
+            if let Some(slot) = levels[0].2.iter_mut().find(|s| **s == 0) {
+                *slot = o;
+            }
         }
         nlevels = 1;
         while !frontier.is_empty() && nlevels < levels.len() {
@@ -2486,7 +2604,12 @@ pub fn climb(target: &[u8]) -> String {
     }
     drop(head);
     let mut out = String::new();
-    let _ = writeln!(out, "climb {:?}: {} objects at level 0", String::from_utf8_lossy(target), levels[0].0);
+    let _ = writeln!(
+        out,
+        "climb {:?}: {} objects at level 0",
+        String::from_utf8_lossy(target),
+        levels[0].0
+    );
     for (k, lv) in levels.iter_mut().enumerate().take(nlevels) {
         lv.1.sort_by(|a, b| b.1.cmp(&a.1));
         let shapes: Vec<String> = lv
@@ -2495,7 +2618,13 @@ pub fn climb(target: &[u8]) -> String {
             .take(8)
             .map(|&(key, n)| format!("{}/{}/{}x{n}", key >> 24, (key >> 16) & 0xff, key & 0xffff))
             .collect();
-        let _ = writeln!(out, "L{k} {} holders: {} | e.g. {:x?}", lv.0, shapes.join(" "), lv.2);
+        let _ = writeln!(
+            out,
+            "L{k} {} holders: {} | e.g. {:x?}",
+            lv.0,
+            shapes.join(" "),
+            lv.2
+        );
     }
     out
 }
@@ -2513,9 +2642,14 @@ pub fn climb_chains(target: &[u8]) -> String {
         .and_then(|n| n.parse().ok())
         .unwrap_or(30000);
     let mut readable: Vec<(usize, usize)> = Vec::with_capacity(65536);
-    for l in std::fs::read_to_string("/proc/self/maps").unwrap_or_default().lines() {
+    for l in std::fs::read_to_string("/proc/self/maps")
+        .unwrap_or_default()
+        .lines()
+    {
         let mut it = l.split_whitespace();
-        let (Some(range), Some(perms)) = (it.next(), it.next()) else { continue };
+        let (Some(range), Some(perms)) = (it.next(), it.next()) else {
+            continue;
+        };
         if !perms.starts_with('r') {
             continue;
         }
@@ -2623,7 +2757,12 @@ pub fn climb_chains(target: &[u8]) -> String {
                 let bi = match bigs.iter().position(|b| b.0 == q) {
                     Some(i) => i,
                     None if bigs.len() < bigs.capacity() => {
-                        bigs.push((q, size, contains(q, size, b"unfold"), contains(q, size, b"have h13")));
+                        bigs.push((
+                            q,
+                            size,
+                            contains(q, size, b"unfold"),
+                            contains(q, size, b"have h13"),
+                        ));
                         bigs.len() - 1
                     }
                     None => continue,
@@ -2664,7 +2803,10 @@ pub fn climb_chains(target: &[u8]) -> String {
                 next.sort_unstable_by_key(|&(h, _)| h);
                 frontier.clear();
                 for &(h, _) in next.iter() {
-                    if seen.binary_search(&h).is_err() && frontier.last() != Some(&h) && frontier.len() < CAP {
+                    if seen.binary_search(&h).is_err()
+                        && frontier.last() != Some(&h)
+                        && frontier.len() < CAP
+                    {
                         frontier.push(h);
                     }
                 }
@@ -2691,7 +2833,11 @@ pub fn climb_chains(target: &[u8]) -> String {
     drop(head);
     let mut out = String::new();
     for (i, b) in bigs.iter().enumerate() {
-        let _ = writeln!(out, "big {i}: {:#x} {} bytes, unfold {} h13 {}", b.0, b.1, b.2, b.3);
+        let _ = writeln!(
+            out,
+            "big {i}: {:#x} {} bytes, unfold {} h13 {}",
+            b.0, b.1, b.2, b.3
+        );
     }
     let _ = writeln!(out, "objects reached from each big string: {counts:?}");
     let shape = |o: usize| -> String {
@@ -2729,7 +2875,11 @@ pub fn climb_chains(target: &[u8]) -> String {
     }
     // conservative scan of resident writable memory for what holds big 0's 0/4/48 roots, then for
     // what holds the blocks found, a few rounds up
-    let tops1: Vec<usize> = tops.iter().filter(|&&(bi, _)| bi == 1).map(|&(_, o)| o).collect();
+    let tops1: Vec<usize> = tops
+        .iter()
+        .filter(|&&(bi, _)| bi == 1)
+        .map(|&(_, o)| o)
+        .collect();
     let mut targets: Vec<usize> = tops
         .iter()
         .filter(|&&(bi, o)| bi == 0 && !tops1.contains(&o))
@@ -2750,12 +2900,16 @@ pub fn climb_chains(target: &[u8]) -> String {
     let mut ranges: Vec<(usize, usize, String)> = Vec::new();
     for l in maps.lines() {
         let mut it = l.split_whitespace();
-        let (Some(range), Some(perms)) = (it.next(), it.next()) else { continue };
+        let (Some(range), Some(perms)) = (it.next(), it.next()) else {
+            continue;
+        };
         if !perms.starts_with("rw") {
             continue;
         }
         let name = l.split_whitespace().nth(5).unwrap_or("[anon]").to_string();
-        let Some((a, b)) = range.split_once('-') else { continue };
+        let Some((a, b)) = range.split_once('-') else {
+            continue;
+        };
         let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) else {
             continue;
         };
@@ -2782,7 +2936,11 @@ pub fn climb_chains(target: &[u8]) -> String {
                 let base = a + p * 4096;
                 for w in 0..512 {
                     let addr = base + w * 8;
-                    if own.iter().chain([&my, &targets_buf]).any(|&(s, n)| addr >= s && addr < s + n) {
+                    if own
+                        .iter()
+                        .chain([&my, &targets_buf])
+                        .any(|&(s, n)| addr >= s && addr < s + n)
+                    {
                         continue;
                     }
                     // SAFETY: a word of a resident page of a writable mapping (read racily).
@@ -2797,21 +2955,43 @@ pub fn climb_chains(target: &[u8]) -> String {
                         // SAFETY: a registered segment's page metadata, read racily.
                         unsafe {
                             let pg = page_of(sg as *mut Segment, addr as *mut u8);
-                            if (*pg).assigned && (*pg).block_size != 0 && addr >= (*pg).start as usize {
+                            if (*pg).assigned
+                                && (*pg).block_size != 0
+                                && addr >= (*pg).start as usize
+                            {
                                 bsize = (*pg).block_size as usize;
                                 let start = (*pg).start as usize;
                                 block = start + (addr - start) / bsize * bsize;
                             }
                         }
                     }
-                    hits.push((if block != 0 { "heap".into() } else { name.clone() }, addr, block, bsize, v));
+                    hits.push((
+                        if block != 0 {
+                            "heap".into()
+                        } else {
+                            name.clone()
+                        },
+                        addr,
+                        block,
+                        bsize,
+                        v,
+                    ));
                 }
             }
         }
-        let _ = writeln!(out, "round {round}: {} targets, {} words point to them", targets.len(), hits.len());
+        let _ = writeln!(
+            out,
+            "round {round}: {} targets, {} words point to them",
+            targets.len(),
+            hits.len()
+        );
         let mut by: Vec<(String, usize)> = Vec::new();
         for h in &hits {
-            let k = if h.0 == "heap" { format!("heap bsize {}", h.3) } else { h.0.clone() };
+            let k = if h.0 == "heap" {
+                format!("heap bsize {}", h.3)
+            } else {
+                h.0.clone()
+            };
             if let Some(e) = by.iter_mut().find(|e| e.0 == k) {
                 e.1 += 1;
             } else {
@@ -2825,11 +3005,22 @@ pub fn climb_chains(target: &[u8]) -> String {
         for h in hits.iter().take(10) {
             let words: Vec<String> = if h.2 != 0 {
                 // SAFETY: the first words of a heap block found above (read racily).
-                (0..4).map(|k| format!("{:#x}", unsafe { *((h.2 + 8 * k) as *const usize) })).collect()
+                (0..4)
+                    .map(|k| format!("{:#x}", unsafe { *((h.2 + 8 * k) as *const usize) }))
+                    .collect()
             } else {
                 Vec::new()
             };
-            let _ = writeln!(out, "  e.g. word {:#x} in {} block {:#x} (+{}) -> {:#x} [{}]", h.1, h.0, h.2, h.1.wrapping_sub(h.2), h.4, words.join(","));
+            let _ = writeln!(
+                out,
+                "  e.g. word {:#x} in {} block {:#x} (+{}) -> {:#x} [{}]",
+                h.1,
+                h.0,
+                h.2,
+                h.1.wrapping_sub(h.2),
+                h.4,
+                words.join(",")
+            );
         }
         // the next round: the heap blocks that are not Lean objects of the scanned kinds
         let mut nt: Vec<usize> = hits.iter().filter(|h| h.2 != 0).map(|h| h.2).collect();
