@@ -804,12 +804,13 @@ fn check_nbe_impl<
                                         .map_or_else(String::new, |n| store.name_to_string(n));
                                     slean_config::logln!(
                                         "nbe-heavy",
-                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB, reference checker {} MiB",
+                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), reference checker {} MiB",
                                         (v + e + o + c + r) >> 20,
                                         v >> 20,
                                         e >> 20,
                                         o >> 20,
                                         c >> 20,
+                                        w.vk.largest_caches(),
                                         r >> 20
                                     );
                                 }

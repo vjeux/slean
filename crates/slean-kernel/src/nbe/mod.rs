@@ -1237,6 +1237,36 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         [values, envs, overlay, caches]
     }
 
+    /// The three largest of [`Vk::held_bytes`]'s caches, with their MiB (`SLEAN_LOG=nbe-heavy`).
+    pub fn largest_caches(&self) -> String {
+        fn map<K, T>(m: &FxHashMap<K, T>) -> usize {
+            m.capacity() * (std::mem::size_of::<(K, T)>() + 1)
+        }
+        let mut all = [
+            ("eval", self.eval_memo.bytes()),
+            ("infer", self.infer_memo[0].bytes()),
+            ("infer-only", self.infer_memo[1].bytes()),
+            ("def-eq", self.deq_memo.bytes()),
+            ("def-eq-fail", self.deq_fail.bytes()),
+            ("subst", map(&self.sub_index)),
+            ("canon", map(&self.canon)),
+            ("support", map(&self.support_memo)),
+            ("support-local", map(&self.support_local)),
+            ("wide", map(&self.wide_of)),
+            ("arg-masks", map(&self.arg_masks)),
+            ("pi-typed", map(&self.pi_typed_ty)),
+            ("const-type", map(&self.const_ty)),
+            ("delta", map(&self.delta)),
+            ("rules", map(&self.rules)),
+        ];
+        all.sort_by_key(|&(_, b)| std::cmp::Reverse(b));
+        all[..3]
+            .iter()
+            .map(|(n, b)| format!("{n} {}", b >> 20))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
     /// The values and overlay terms the worker holds.
     pub fn held(&self) -> (usize, usize) {
         (self.vals.len(), self.st.num_local_exprs())
