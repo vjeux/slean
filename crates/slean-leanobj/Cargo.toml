@@ -11,6 +11,7 @@ slean-hash = { path = "../slean-hash" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 lean-obj = { path = "../lean-obj" }
+lean-containers = { path = "../lean-containers" }
 slean-config = { path = "../slean-config" }
 # The expression utilities' `Expr`, `Level` and `Name` (spec 003 DEC-4: lean-obj's safe API).
 lean-types = { path = "../lean-types" }

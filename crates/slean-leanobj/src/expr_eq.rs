@@ -136,6 +136,242 @@ fn return_cache(mut cache: PairCache) {
     }
 }
 
+/// Equal pairs of large distinct expressions met by earlier comparisons, so that comparing the
+/// same pair again (or a pair containing it) stops there instead of walking both terms: Simp's
+/// `e == r.expr` and the `inferType` cache's key test compare equal but distinct copies of large
+/// terms bottom-up, each comparison re-walking the subterms the previous ones found equal
+/// (grind_cases_next: about 300 µs per comparison, quadratic in the term).
+///
+/// spec 027 FR1, equality answers as Lean's: equality is a pure function, and each entry holds a
+/// reference to both expressions, so neither address can be reused (nor either object updated in
+/// place) while it is recorded; a hit answers as the walk would. The heartbeats the walk counted
+/// are counted again on a hit, as the C++ would by walking again.
+///
+/// Only walks of nodes at least [`MEMO_MIN_DEPTH`] deep that compared at least [`MEMO_MIN_COST`]
+/// nodes are recorded, only one node in eight (by hash), so a walk over equal copies meets a
+/// recorded pair within a few levels while the memo holds an eighth of the pairs, and only the
+/// second time a pair is found equal ([`SEEN`]). One memo per
+/// mode (`Expr.eqv`, `Expr.equal`) per thread, made on its first entry, doubling from
+/// [`MEMO_MIN_SLOTS`] to [`MEMO_SLOTS`] slots, emptied when three quarters full at that size.
+///
+/// Released (spec 010 FR24) when a task manager worker goes idle and when its thread ends its Lean
+/// code. Kept in a [`Kept`](lean_containers::regions::Kept): forgotten instead if regions were
+/// unmapped since it was filled (spec 003 FR17: an address may then be reused, and a release would
+/// read unmapped memory). The thread-local itself is never dropped, so no reference count is
+/// touched after the runtime finalized (the main thread's exit).
+struct EqMemo {
+    slots: Vec<Option<MemoEntry>>,
+    len: usize,
+}
+
+struct MemoEntry {
+    a: Expr,
+    b: Expr,
+    /// The node comparisons the walk counted (its heartbeats).
+    cost: u64,
+}
+
+/// Expressions shallower than this are cheap to walk again: not memoized.
+const MEMO_MIN_DEPTH: u64 = 12;
+/// Walks that compared fewer nodes than this are cheap to redo: not memoized (a pair compared
+/// once costs only its entry).
+const MEMO_MIN_COST: u64 = 256;
+/// The slots a memo starts with.
+const MEMO_MIN_SLOTS: usize = 1 << 8;
+/// The slots a memo doubles up to.
+const MEMO_SLOTS: usize = 1 << 13;
+/// Linear probing stops after this many slots (a miss).
+const MEMO_PROBES: usize = 8;
+
+impl EqMemo {
+    fn new() -> Self {
+        EqMemo {
+            slots: (0..MEMO_MIN_SLOTS).map(|_| None).collect(),
+            len: 0,
+        }
+    }
+
+    #[inline]
+    fn index(&self, a: usize, b: usize) -> usize {
+        let h = ((a as u64) >> 3) ^ ((b as u64) >> 3).rotate_left(29);
+        let bits = self.slots.len().trailing_zeros();
+        (h.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - bits)) as usize
+    }
+
+    /// The recorded walk's cost when `(a, b)` was found equal.
+    fn get(&self, a: &Expr, b: &Expr) -> Option<u64> {
+        let (pa, pb) = (a.obj().addr(), b.obj().addr());
+        let mask = self.slots.len() - 1;
+        let mut i = self.index(pa, pb);
+        for _ in 0..MEMO_PROBES {
+            match &self.slots[i] {
+                None => return None,
+                Some(e) if e.a.obj().addr() == pa && e.b.obj().addr() == pb => return Some(e.cost),
+                Some(_) => {}
+            }
+            i = (i + 1) & mask;
+        }
+        None
+    }
+
+    /// Places `entry` in the first free slot of its probe sequence (dropped there is none).
+    fn place(&mut self, entry: MemoEntry) -> Option<MemoEntry> {
+        let mask = self.slots.len() - 1;
+        let mut i = self.index(entry.a.obj().addr(), entry.b.obj().addr());
+        for _ in 0..MEMO_PROBES {
+            if self.slots[i].is_none() {
+                self.slots[i] = Some(entry);
+                self.len += 1;
+                return None;
+            }
+            i = (i + 1) & mask;
+        }
+        Some(entry)
+    }
+
+    /// Records `(a, b)`. A memo three quarters full doubles, up to [`MEMO_SLOTS`]; at that size it
+    /// is emptied instead (its entries returned, to be released outside the caller's borrow): the
+    /// comparisons that need it are under way, so the pairs they recorded last are the ones to
+    /// keep.
+    fn insert(&mut self, a: &Expr, b: &Expr, cost: u64) -> Vec<MemoEntry> {
+        let mut released = Vec::new();
+        if 4 * (self.len + 1) > 3 * self.slots.len() {
+            let n = self.slots.len();
+            let grow = n < MEMO_SLOTS;
+            let old = std::mem::replace(
+                &mut self.slots,
+                (0..if grow { 2 * n } else { n }).map(|_| None).collect(),
+            );
+            self.len = 0;
+            for e in old.into_iter().flatten() {
+                if grow {
+                    released.extend(self.place(e));
+                } else {
+                    released.push(e);
+                }
+            }
+        }
+        released.extend(self.place(MemoEntry {
+            a: a.clone(),
+            b: b.clone(),
+            cost,
+        }));
+        released
+    }
+}
+
+type MemoCell = RefCell<lean_containers::regions::Kept<EqMemo>>;
+
+thread_local! {
+    /// [`EqMemo`]s: `Expr.eqv`'s, then `Expr.equal`'s. Never dropped (see [`EqMemo`]).
+    static EQ_MEMOS: std::mem::ManuallyDrop<[MemoCell; 2]> = const {
+        std::mem::ManuallyDrop::new([
+            RefCell::new(lean_containers::regions::Kept::empty()),
+            RefCell::new(lean_containers::regions::Kept::empty()),
+        ])
+    };
+    /// Whether this thread registered [`release_at_thread_end`].
+    static MEMO_AT_THREAD_END: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Fingerprints of the pairs of large distinct expressions comparisons found equal, by address:
+/// a pair is recorded in the memo (with its references) the second time it is found equal, so a
+/// pair compared once pins nothing (riscv-ast: +4% peak memory when every such pair was kept).
+/// A fingerprint collision only records a pair early; answers come from the memo's entries.
+const SEEN_SLOTS: usize = 1 << 13;
+
+thread_local! {
+    static SEEN: RefCell<Option<Box<[u64]>>> = const { RefCell::new(None) };
+}
+
+/// Whether `(a, b)` was found equal before (by fingerprint), recording it.
+#[cold]
+#[inline(never)]
+fn seen_before(a: &Expr, b: &Expr) -> bool {
+    let (pa, pb) = (a.obj().addr() as u64, b.obj().addr() as u64);
+    let h = ((pa >> 3) ^ (pb >> 3).rotate_left(29)).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let i = (h >> (64 - SEEN_SLOTS.trailing_zeros())) as usize;
+    SEEN.try_with(|s| {
+        let Ok(mut s) = s.try_borrow_mut() else {
+            return false;
+        };
+        let t = s.get_or_insert_with(|| vec![0u64; SEEN_SLOTS].into_boxed_slice());
+        let seen = t[i] == h;
+        t[i] = h;
+        seen
+    })
+    .unwrap_or(false)
+}
+
+/// `approxDepth` (bits 32..40 of the data word).
+#[inline(always)]
+fn approx_depth(data: u64) -> u64 {
+    (data >> 32) & 255
+}
+
+#[cold]
+#[inline(never)]
+fn memo_get(mode: usize, a: &Expr, b: &Expr) -> Option<u64> {
+    EQ_MEMOS
+        .try_with(|m| {
+            m[mode]
+                .try_borrow_mut()
+                .ok()
+                .and_then(|mut k| k.get().and_then(|m| m.get(a, b)))
+        })
+        .ok()
+        .flatten()
+}
+
+#[cold]
+#[inline(never)]
+fn memo_insert(mode: usize, a: &Expr, b: &Expr, cost: u64) {
+    static IDLE: std::sync::Once = std::sync::Once::new();
+    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_eq_memos));
+    if let Ok(false) = MEMO_AT_THREAD_END.try_with(|c| c.replace(true)) {
+        slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
+    }
+    let released = EQ_MEMOS
+        .try_with(|m| {
+            let Ok(mut k) = m[mode].try_borrow_mut() else {
+                return None;
+            };
+            match k.get_mut() {
+                Some(memo) => Some((memo.insert(a, b, cost), None)),
+                None => {
+                    let mut memo = EqMemo::new();
+                    let released = memo.insert(a, b, cost);
+                    Some((released, Some(k.replace(memo))))
+                }
+            }
+        })
+        .ok()
+        .flatten();
+    // Released outside the borrow: dropping an expression may run other code.
+    drop(released);
+}
+
+/// spec 010 FR24: releases this thread's equality memos (a task manager worker going idle, the end
+/// of the thread's Lean code).
+pub fn release_eq_memos() {
+    let taken = EQ_MEMOS
+        .try_with(|m| {
+            m.iter()
+                .map(|c| {
+                    c.try_borrow_mut()
+                        .map(|mut k| std::mem::take(&mut *k))
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    drop(taken);
+}
+
+extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    release_eq_memos();
+}
+
 lean_obj::import! {
     /// `DataValue.beqExp` (`src/Lean/Data/KVMap.lean`): owned arguments.
     fn lean_data_value_beq(a: ObjRef, b: ObjRef) -> bool = "lean_data_value_beq";
@@ -259,9 +495,31 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
             }
             _ => {}
         }
+        let big = approx_depth(na.data) >= MEMO_MIN_DEPTH && (na.data as u32) & 7 == 0;
+        let mode = COMPARE_BINDER_INFO as usize;
+        if big && let Some(cost) = memo_get(mode, a, b) {
+            self.counter += cost;
+            return true;
+        }
         if !root && self.check_cache(a, b) {
             return true;
         }
+        if big {
+            let start = self.counter;
+            let r = self.walk(a, b, na, nb);
+            let cost = self.counter - start;
+            if r && cost >= MEMO_MIN_COST && seen_before(a, b) {
+                memo_insert(mode, a, b, cost);
+            }
+            return r;
+        }
+        self.walk(a, b, na, nb)
+    }
+
+    /// [`Self::apply_node`]'s structural walk of two non-leaf nodes of the same hash and kind.
+    #[inline(always)]
+    fn walk(&mut self, a: &Expr, b: &Expr, na: ExprNode<'_>, nb: ExprNode<'_>) -> bool {
+        let (fa, fb) = (na.fields, nb.fields);
         // Comparisons that allocate nothing still count, like in the C++: they are added to the
         // heartbeats when the comparison ends.
         self.counter += 1;
