@@ -10,9 +10,8 @@ use crate::abi;
 use crate::lean::*;
 use crate::string::mk_string_from_bytes;
 
-/// # Safety
-/// The runtime's allocator is set up.
-unsafe fn ok_string(r: Result<Vec<u8>, i32>) -> lean_obj_res {
+fn ok_string(r: Result<Vec<u8>, i32>) -> lean_obj_res {
+    // SAFETY: the string is a fresh object, passed on owned.
     unsafe {
         match r {
             Ok(s) => lean_io_result_mk_ok(mk_string_from_bytes(&s)),
@@ -21,9 +20,8 @@ unsafe fn ok_string(r: Result<Vec<u8>, i32>) -> lean_obj_res {
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-unsafe fn ok_u64(v: u64) -> lean_obj_res {
+fn ok_u64(v: u64) -> lean_obj_res {
+    // SAFETY: the boxed value is a fresh object, passed on owned.
     unsafe { lean_io_result_mk_ok(lean_box_uint64(v)) }
 }
 
@@ -33,7 +31,7 @@ unsafe fn ok_u64(v: u64) -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_get_process_title() -> lean_obj_res {
-    unsafe { ok_string(sys::get_process_title()) }
+    ok_string(sys::get_process_title())
 }
 
 /// `Std.Internal.UV.System.setProcessTitle : @& String → IO Unit`
@@ -59,11 +57,9 @@ pub unsafe extern "C-unwind" fn lean_uv_set_process_title(title: b_lean_obj_arg)
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_uptime() -> lean_obj_res {
-    unsafe {
-        match sys::uptime() {
-            Ok(u) => ok_u64(u as u64),
-            Err(e) => io_result_mk_uv_error(e),
-        }
+    match sys::uptime() {
+        Ok(u) => ok_u64(u as u64),
+        Err(e) => io_result_mk_uv_error(e),
     }
 }
 
@@ -82,7 +78,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_getpid() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_getppid() -> lean_obj_res {
-    unsafe { ok_u64(sys::getppid()) }
+    ok_u64(sys::getppid())
 }
 
 /// `Std.Internal.UV.System.cpuInfo : IO (Array CPUInfo)`
@@ -120,7 +116,7 @@ pub unsafe extern "C-unwind" fn lean_uv_cpu_info() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_cwd() -> lean_obj_res {
-    unsafe { ok_string(sys::cwd()) }
+    ok_string(sys::cwd())
 }
 
 /// `Std.Internal.UV.System.chdir : @& String → IO Unit`
@@ -146,7 +142,7 @@ pub unsafe extern "C-unwind" fn lean_uv_chdir(path: b_lean_obj_arg) -> lean_obj_
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_homedir() -> lean_obj_res {
-    unsafe { ok_string(sys::homedir()) }
+    ok_string(sys::homedir())
 }
 
 /// `Std.Internal.UV.System.osTmpdir : IO String`
@@ -155,7 +151,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_homedir() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_tmpdir() -> lean_obj_res {
-    unsafe { ok_string(Ok(sys::tmpdir())) }
+    ok_string(Ok(sys::tmpdir()))
 }
 
 /// `Std.Internal.UV.System.osGetPasswd : IO PasswdInfo`
@@ -329,7 +325,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_unsetenv(name: b_lean_obj_arg) -> lea
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_os_gethostname() -> lean_obj_res {
-    unsafe { ok_string(sys::gethostname()) }
+    ok_string(sys::gethostname())
 }
 
 /// An invalid-argument error (`EINVAL`) with its own message.
@@ -419,7 +415,7 @@ pub unsafe extern "C-unwind" fn lean_uv_os_uname() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_hrtime() -> lean_obj_res {
-    unsafe { ok_u64(sys::hrtime()) }
+    ok_u64(sys::hrtime())
 }
 
 /// `Std.Internal.UV.System.random : UInt64 → IO (IO.Promise (Except IO.Error ByteArray))`: the
@@ -477,7 +473,7 @@ pub unsafe extern "C-unwind" fn lean_uv_getrusage() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_exepath() -> lean_obj_res {
-    unsafe { ok_string(sys::exepath()) }
+    ok_string(sys::exepath())
 }
 
 /// `Std.Internal.UV.System.freeMemory : IO UInt64`
@@ -486,7 +482,7 @@ pub unsafe extern "C-unwind" fn lean_uv_exepath() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_get_free_memory() -> lean_obj_res {
-    unsafe { ok_u64(sys::get_free_memory()) }
+    ok_u64(sys::get_free_memory())
 }
 
 /// `Std.Internal.UV.System.totalMemory : IO UInt64`
@@ -495,7 +491,7 @@ pub unsafe extern "C-unwind" fn lean_uv_get_free_memory() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_get_total_memory() -> lean_obj_res {
-    unsafe { ok_u64(sys::get_total_memory()) }
+    ok_u64(sys::get_total_memory())
 }
 
 /// `Std.Internal.UV.System.constrainedMemory : IO UInt64`
@@ -504,7 +500,7 @@ pub unsafe extern "C-unwind" fn lean_uv_get_total_memory() -> lean_obj_res {
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_get_constrained_memory() -> lean_obj_res {
-    unsafe { ok_u64(sys::get_constrained_memory()) }
+    ok_u64(sys::get_constrained_memory())
 }
 
 /// `Std.Internal.UV.System.availableMemory : IO UInt64`
@@ -513,5 +509,5 @@ pub unsafe extern "C-unwind" fn lean_uv_get_constrained_memory() -> lean_obj_res
 /// None beyond the runtime's (Lean's `IO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_get_available_memory() -> lean_obj_res {
-    unsafe { ok_u64(sys::get_available_memory()) }
+    ok_u64(sys::get_available_memory())
 }

@@ -374,7 +374,12 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // values it notes, and its test's cells.
     // -2 (runtime, spec 010 FR37): the task manager's state behind its lock as proof
     // (TaskManager::locked, one block) instead of three blocks of their own.
-    ("slean-rt-core", 1038),
+    // -31 (runtime, vjeux's Dec 15 ask to shrink the budget): the constructors of objects from plain
+    // values are safe functions (lean_box_uint64 and the other boxings, lean_usize_to_nat and its
+    // kin, lean_int64_to_int, lean_mk_empty_array, mk_string, mk_string_from_bytes, big_to_nat,
+    // big_to_int, alloc_mpz, io_result_mk_error_str, the uv results), so their callers need no
+    // block of their own.
+    ("slean-rt-core", 1007),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
@@ -386,7 +391,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // `slean_compacted_region_read_bytes`). +1 (Dec 13, runtime, spec 036 FR3): `save_part` over
     // `save_part_as`, which lays out format 4 or 3.
     // +1 (windows-port, spec 035 FR11): #[cfg(windows)] EnumProcessModules/GetModuleFileNameW.
-    ("slean-olean-abi", 66),
+    // -1 (runtime): io_result_mk_error_str is safe.
+    ("slean-olean-abi", 65),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),

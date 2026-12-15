@@ -633,12 +633,12 @@ unsafe fn set_heap_mpz_header(o: *mut lean_object) {
     }
 }
 
-/// Allocates an MPZ object for a nonzero value with limbs inline. Counts one heartbeat, like
-/// Lean's `alloc_mpz` (one small-object allocation; GMP's limb allocation does not count).
-///
-/// # Safety
-/// The runtime's allocator is set up, and `b` is not zero (a zero is a scalar).
-pub unsafe fn alloc_mpz(b: &Big) -> lean_obj_res {
+/// Allocates an MPZ object for a nonzero value with limbs inline (a zero is a scalar: callers pass
+/// none). Counts one heartbeat, like Lean's `alloc_mpz` (one small-object allocation; GMP's limb
+/// allocation does not count).
+pub fn alloc_mpz(b: &Big) -> lean_obj_res {
+    // SAFETY: a fresh allocation of the object's size, whose header, sign, size and inline digits
+    // are written before it is returned.
     unsafe {
         let n = b.mag.len();
         let sz = MPZ_HEADER + 8 * n;
@@ -671,31 +671,25 @@ pub unsafe fn free_mpz(o: *mut lean_object) {
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub unsafe fn big_to_nat(b: &Big) -> lean_obj_res {
-    unsafe {
-        if b.mag.len() <= 1 && b.mag.first().copied().unwrap_or(0) as usize <= LEAN_MAX_SMALL_NAT {
-            lean_box(b.mag.first().copied().unwrap_or(0) as usize)
-        } else {
-            alloc_mpz(b)
-        }
+/// `b` as a `Nat` object: a scalar when small, else a big number.
+pub fn big_to_nat(b: &Big) -> lean_obj_res {
+    if b.mag.len() <= 1 && b.mag.first().copied().unwrap_or(0) as usize <= LEAN_MAX_SMALL_NAT {
+        lean_box(b.mag.first().copied().unwrap_or(0) as usize)
+    } else {
+        alloc_mpz(b)
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub unsafe fn big_to_int(b: &Big) -> lean_obj_res {
-    unsafe {
-        if b.mag.len() <= 1 {
-            let m = b.mag.first().copied().unwrap_or(0);
-            let v = if b.neg { -(m as i128) } else { m as i128 };
-            if LEAN_MIN_SMALL_INT as i128 <= v && v <= LEAN_MAX_SMALL_INT as i128 {
-                return lean_box(v as i32 as u32 as usize);
-            }
+/// `b` as an `Int` object: a scalar when small, else a big number.
+pub fn big_to_int(b: &Big) -> lean_obj_res {
+    if b.mag.len() <= 1 {
+        let m = b.mag.first().copied().unwrap_or(0);
+        let v = if b.neg { -(m as i128) } else { m as i128 };
+        if LEAN_MIN_SMALL_INT as i128 <= v && v <= LEAN_MAX_SMALL_INT as i128 {
+            return lean_box(v as i32 as u32 as usize);
         }
-        alloc_mpz(b)
     }
+    alloc_mpz(b)
 }
 
 /// The value of a `Nat` (scalar or big).
@@ -906,7 +900,7 @@ pub unsafe extern "C-unwind" fn lean_cstr_to_int(n: *const c_char) -> lean_obj_r
 /// The runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_big_int_to_int(n: i32) -> lean_obj_res {
-    unsafe { alloc_mpz(&Big::from_i64(n as i64)) }
+    alloc_mpz(&Big::from_i64(n as i64))
 }
 
 // ---------------------------------------------------------------------------------------------

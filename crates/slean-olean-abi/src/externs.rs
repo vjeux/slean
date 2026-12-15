@@ -102,8 +102,7 @@ unsafe fn str_of(s: b_lean_obj_arg) -> String {
 }
 
 fn io_error(msg: &str) -> lean_obj_res {
-    // SAFETY: allocates a Lean string and an IO error result.
-    unsafe { io_result_mk_error_str(msg) }
+    io_result_mk_error_str(msg)
 }
 
 /// The githash of the linked Lean runtime (`LEAN_GITHASH`).

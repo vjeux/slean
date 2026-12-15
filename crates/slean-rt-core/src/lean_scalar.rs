@@ -1,10 +1,8 @@
 // Included into `lean.rs`: boxing of scalars and the unsigned fixed-width integer operations of
 // `lean.h`. (The signed IntN and Float operations follow in a later commit.)
 
-/// # Safety
-/// None (a 32-bit value fits a scalar on 64-bit targets).
 #[inline(always)]
-pub unsafe fn lean_box_uint32(v: u32) -> lean_obj_res {
+pub fn lean_box_uint32(v: u32) -> lean_obj_res {
     lean_box(v as usize)
 }
 /// # Safety
@@ -13,10 +11,8 @@ pub unsafe fn lean_box_uint32(v: u32) -> lean_obj_res {
 pub unsafe fn lean_unbox_uint32(o: b_lean_obj_arg) -> u32 {
     lean_unbox(o) as u32
 }
-/// # Safety
-/// The runtime's allocator is set up.
 #[inline(always)]
-pub unsafe fn lean_box_uint64(v: u64) -> lean_obj_res {
+pub fn lean_box_uint64(v: u64) -> lean_obj_res {
     unsafe {
         let r = lean_alloc_ctor(0, 0, 8);
         lean_ctor_set_uint64(r, 0, v);
@@ -29,10 +25,8 @@ pub unsafe fn lean_box_uint64(v: u64) -> lean_obj_res {
 pub unsafe fn lean_unbox_uint64(o: b_lean_obj_arg) -> u64 {
     unsafe { lean_ctor_get_uint64(o, 0) }
 }
-/// # Safety
-/// The runtime's allocator is set up.
 #[inline(always)]
-pub unsafe fn lean_box_usize(v: usize) -> lean_obj_res {
+pub fn lean_box_usize(v: usize) -> lean_obj_res {
     unsafe {
         let r = lean_alloc_ctor(0, 0, 8);
         lean_ctor_set_usize(r, 0, v);
@@ -45,10 +39,8 @@ pub unsafe fn lean_box_usize(v: usize) -> lean_obj_res {
 pub unsafe fn lean_unbox_usize(o: b_lean_obj_arg) -> usize {
     unsafe { lean_ctor_get_usize(o, 0) }
 }
-/// # Safety
-/// The runtime's allocator is set up.
 #[inline(always)]
-pub unsafe fn lean_box_float(v: f64) -> lean_obj_res {
+pub fn lean_box_float(v: f64) -> lean_obj_res {
     unsafe {
         let r = lean_alloc_ctor(0, 0, 8);
         lean_ctor_set_float(r, 0, v);
@@ -61,10 +53,8 @@ pub unsafe fn lean_box_float(v: f64) -> lean_obj_res {
 pub unsafe fn lean_unbox_float(o: b_lean_obj_arg) -> f64 {
     unsafe { lean_ctor_get_float(o, 0) }
 }
-/// # Safety
-/// The runtime's allocator is set up.
 #[inline(always)]
-pub unsafe fn lean_box_float32(v: f32) -> lean_obj_res {
+pub fn lean_box_float32(v: f32) -> lean_obj_res {
     unsafe {
         let r = lean_alloc_ctor(0, 0, 4);
         lean_ctor_set_float32(r, 0, v);
@@ -103,7 +93,7 @@ macro_rules! uint_ops {
         /// The runtime's allocator is set up (a big number allocates).
         #[inline(always)]
         pub unsafe fn $to_nat(a: $t) -> lean_obj_res {
-            unsafe { lean_usize_to_nat(a as usize) }
+            lean_usize_to_nat(a as usize)
         }
         #[inline(always)]
         pub fn $add(a1: $t, a2: $t) -> $t {

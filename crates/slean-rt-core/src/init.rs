@@ -279,8 +279,7 @@ pub const LEAN_GITHASH: &str = slean_version::LEAN_GITHASH;
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a fresh string from a `&str`.
-    unsafe { crate::string::mk_string(LEAN_GITHASH) }
+    crate::string::mk_string(LEAN_GITHASH)
 }
 #[abi]
 pub extern "C-unwind" fn lean_internal_has_llvm_backend(_: lean_obj_arg) -> u8 {
@@ -300,8 +299,7 @@ pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
 }
 #[abi]
 pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a fresh string from a `&str`.
-    unsafe { crate::string::mk_string("Release") }
+    crate::string::mk_string("Release")
 }
 slean_version::if_lt_4_37! {
     #[abi]
@@ -365,14 +363,12 @@ const OPENSSL_VERSION: u32 = if slean_version::LEAN_MINOR >= 37 {
 /// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a small `Nat` (a boxed scalar), no allocation.
-    unsafe { lean_unsigned_to_nat(LIBUV_VERSION) }
+    lean_unsigned_to_nat(LIBUV_VERSION)
 }
 /// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a small `Nat` (a boxed scalar), no allocation.
-    unsafe { lean_unsigned_to_nat(OPENSSL_VERSION) }
+    lean_unsigned_to_nat(OPENSSL_VERSION)
 }
 slean_version::if_ge_4_37! {
     /// `Lean.openSSLLinkedVersionFn` (v4.37): the version of the OpenSSL linked at run time, the

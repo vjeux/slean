@@ -80,10 +80,8 @@ pub unsafe fn lean_array_mark_linear_core(o: u_lean_obj_arg) {
 pub unsafe fn lean_array_get_size(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_box(lean_array_size(a)) }
 }
-/// # Safety
-/// The runtime's allocator is set up.
 #[inline(always)]
-pub unsafe fn lean_mk_empty_array() -> lean_obj_res {
+pub fn lean_mk_empty_array() -> lean_obj_res {
     unsafe { lean_alloc_array(0, 0) }
 }
 /// # Safety
@@ -722,22 +720,18 @@ pub unsafe fn lean_get_external_data(o: *mut lean_object) -> *mut c_void {
 // ---------------------------------------------------------------------------------------------
 // Natural numbers
 
-/// # Safety
-/// The runtime's allocator is set up (a big number allocates).
 #[inline(always)]
-pub unsafe fn lean_usize_to_nat(n: usize) -> lean_obj_res {
+pub fn lean_usize_to_nat(n: usize) -> lean_obj_res {
+    // SAFETY: a fresh big number from a plain value (an allocation, no precondition).
     if n <= LEAN_MAX_SMALL_NAT { lean_box(n) } else { unsafe { lean_big_usize_to_nat(n) } }
 }
-/// # Safety
-/// The runtime's allocator is set up (a big number allocates).
 #[inline(always)]
-pub unsafe fn lean_unsigned_to_nat(n: u32) -> lean_obj_res {
-    unsafe { lean_usize_to_nat(n as usize) }
+pub fn lean_unsigned_to_nat(n: u32) -> lean_obj_res {
+    lean_usize_to_nat(n as usize)
 }
-/// # Safety
-/// The runtime's allocator is set up (a big number allocates).
 #[inline(always)]
-pub unsafe fn lean_uint64_to_nat(n: u64) -> lean_obj_res {
+pub fn lean_uint64_to_nat(n: u64) -> lean_obj_res {
+    // SAFETY: a fresh big number from a plain value (an allocation, no precondition).
     if n <= LEAN_MAX_SMALL_NAT as u64 { lean_box(n as usize) } else { unsafe { lean_big_uint64_to_nat(n) } }
 }
 /// # Safety
@@ -908,13 +902,12 @@ pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_ob
 // ---------------------------------------------------------------------------------------------
 // Integers
 
-/// # Safety
-/// The runtime's allocator is set up (a big integer allocates).
 #[inline(always)]
-pub unsafe fn lean_int64_to_int(n: i64) -> lean_obj_res {
+pub fn lean_int64_to_int(n: i64) -> lean_obj_res {
     if (LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT).contains(&n) {
         lean_box(n as i32 as u32 as usize)
     } else {
+        // SAFETY: a fresh big integer from a plain value (an allocation, no precondition).
         unsafe { lean_big_int64_to_int(n) }
     }
 }
@@ -1222,13 +1215,11 @@ pub fn lean_version_get_is_release(_unit: lean_obj_arg) -> u8 {
 }
 #[inline(always)]
 pub fn lean_version_get_special_desc(_unit: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a fresh Lean string from a static UTF-8 constant.
-    unsafe { crate::string::mk_string(LEAN_SPECIAL_VERSION_DESC) }
+    crate::string::mk_string(LEAN_SPECIAL_VERSION_DESC)
 }
 #[inline(always)]
 pub fn lean_system_platform_target(_unit: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a fresh Lean string from a static UTF-8 constant.
-    unsafe { crate::string::mk_string(LEAN_PLATFORM_TARGET) }
+    crate::string::mk_string(LEAN_PLATFORM_TARGET)
 }
 #[inline(always)]
 pub fn lean_internal_is_stage0(_unit: lean_obj_arg) -> u8 {
@@ -1236,8 +1227,7 @@ pub fn lean_internal_is_stage0(_unit: lean_obj_arg) -> u8 {
 }
 #[inline(always)]
 pub fn lean_manual_get_root(_unit: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a fresh Lean string from a static UTF-8 constant.
-    unsafe { crate::string::mk_string(LEAN_MANUAL_ROOT) }
+    crate::string::mk_string(LEAN_MANUAL_ROOT)
 }
 
 macro_rules! once_fn {

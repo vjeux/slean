@@ -451,7 +451,7 @@ macro_rules! obj_exports {
                 // objects of the kinds its name and signature say (a `b_lean_obj_arg` borrowed, a
                 // `lean_obj_arg` owned and consumed), as the compiled Init and Std code that calls it
                 // passes them.
-                unsafe { $body }
+                $body
             }
         )*
     };

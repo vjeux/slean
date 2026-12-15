@@ -446,7 +446,7 @@ pub(crate) unsafe fn io_error_errno(fname: b_lean_obj_arg) -> lean_obj_res {
 }
 
 /// An `IO` error result with a user error message (`io_result_mk_error` of Lean's `io.cpp`).
-pub unsafe fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
+pub fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
     // SAFETY: a fresh message string, passed on owned.
     unsafe { lean_io_result_mk_error(lean_mk_io_user_error(crate::string::mk_string(msg))) }
 }
@@ -1108,14 +1108,12 @@ fn steady_now() -> std::time::Duration {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_mono_ms_now() -> lean_obj_res {
-    // SAFETY: a fresh `Nat`.
-    unsafe { lean_uint64_to_nat(steady_now().as_millis() as u64) }
+    lean_uint64_to_nat(steady_now().as_millis() as u64)
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_mono_nanos_now() -> lean_obj_res {
-    // SAFETY: a fresh `Nat`.
-    unsafe { lean_uint64_to_nat(steady_now().as_nanos() as u64) }
+    lean_uint64_to_nat(steady_now().as_nanos() as u64)
 }
 
 #[abi]
@@ -1193,8 +1191,7 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_get_num_heartbeats() -> lean_obj_res {
-    // SAFETY: a fresh `Nat`.
-    unsafe { lean_uint64_to_nat(crate::alloc::get_num_heartbeats()) }
+    lean_uint64_to_nat(crate::alloc::get_num_heartbeats())
 }
 
 #[abi]

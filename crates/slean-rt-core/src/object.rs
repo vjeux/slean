@@ -1139,14 +1139,12 @@ pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_l
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_closure_max_args(_: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a small `Nat` (a boxed scalar), no allocation.
-    unsafe { lean_unsigned_to_nat(LEAN_CLOSURE_MAX_ARGS) }
+    lean_unsigned_to_nat(LEAN_CLOSURE_MAX_ARGS)
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_max_small_nat(_: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: a fresh `Nat`.
-    unsafe { lean_usize_to_nat(LEAN_MAX_SMALL_NAT) }
+    lean_usize_to_nat(LEAN_MAX_SMALL_NAT)
 }
 
 // ---------------------------------------------------------------------------------------------

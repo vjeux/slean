@@ -245,9 +245,7 @@ fn mk_string_lossy_recover(s: &[u8], mut pos: usize, mut i: usize) -> lean_obj_r
     unsafe { mk_string_unchecked(&out, i) }
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub unsafe fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
+pub fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
     let (mut pos, mut i) = (0, 0);
     if validate_utf8(s, &mut pos, &mut i) {
         unsafe { mk_string_unchecked(&s[..pos], i) }
@@ -256,9 +254,8 @@ pub unsafe fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub unsafe fn mk_string(s: &str) -> lean_obj_res {
+pub fn mk_string(s: &str) -> lean_obj_res {
+    // SAFETY: a `&str` is valid UTF-8, of `chars().count()` scalars.
     unsafe { mk_string_unchecked(s.as_bytes(), s.chars().count()) }
 }
 

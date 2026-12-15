@@ -38,9 +38,8 @@ pub(crate) fn uv_errno() -> c_int {
     -crate::io::errno()
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub(crate) unsafe fn io_result_mk_uv_error(err: c_int) -> lean_obj_res {
+pub(crate) fn io_result_mk_uv_error(err: c_int) -> lean_obj_res {
+    // SAFETY: the decoded error is a fresh object (no file name: null), passed on owned.
     unsafe { lean_io_result_mk_error(crate::io::lean_decode_uv_error(err, core::ptr::null_mut())) }
 }
 
