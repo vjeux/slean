@@ -20,7 +20,8 @@ pub const USAGE: &str =
       Compiles each module of FILE (one dotted name per line) with each configuration as Lake
       does: from DIR, `BIN -R ./. <the flags of --flags FILE> <the configuration's flags> -o …
       -i … <the module's file>`, LEAN_PATH from --lean-path (else `lake env` in DIR),
-      SLEAN_PROOF_CACHE=0. A configuration's `@-…` parts are extra flags, its `@K=V` parts
+      SLEAN_PROOF_CACHE=0 and SLEAN_IMAGES=0 (a configuration's `@SLEAN_IMAGES=1` turns images
+      back on). A configuration's `@-…` parts are extra flags, its `@K=V` parts
       environment variables. Every pair --compare names must agree on every module: exit code,
       messages and every output file, byte for byte (the first difference of each is shown);
       --compare-messages A,B compares exit codes and messages only (another toolchain's output
@@ -102,6 +103,10 @@ fn compile(s: &Setup, tc: &Tc, module: &str, dir: &Path) -> Result<Usage, String
         .arg(file)
         .env("LEAN_PATH", &s.lean_path)
         .env("SLEAN_PROOF_CACHE", "0")
+        // images off unless the configuration sets them: the oracle's runner kills each job's
+        // process group, image savers included, so one toolchain may find images saved earlier
+        // outside it and another none (spec 005 FR10)
+        .env("SLEAN_IMAGES", "0")
         .env_remove("LEAN_SYSROOT")
         .timeout(s.timeout);
     for (k, v) in &tc.env {
