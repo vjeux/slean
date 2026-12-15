@@ -33,6 +33,7 @@ mod globals_gen;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
+mod ide_mem;
 mod ide_smoke;
 mod images_aot_check;
 mod import_drift;
@@ -282,6 +283,7 @@ fn main() {
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
+        Some("ide-mem") => ide_mem::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),

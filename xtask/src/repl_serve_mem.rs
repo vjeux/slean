@@ -28,10 +28,10 @@ struct ModeRun {
 
 /// A process tree's memory, in KiB.
 #[derive(Default, Clone, Copy)]
-struct TreeMem {
-    rss: u64,
-    pss: u64,
-    private: u64,
+pub(crate) struct TreeMem {
+    pub(crate) rss: u64,
+    pub(crate) pss: u64,
+    pub(crate) private: u64,
 }
 
 pub fn run(a: &crate::util::Args) -> Result<(), String> {
@@ -193,7 +193,7 @@ fn run_mode(argv: &[String], k: usize, header: &str, off: Option<&str>) -> Resul
 }
 
 /// A process and its descendants (by the parent field of /proc/*/stat).
-fn process_tree(root: u32) -> Vec<u32> {
+pub(crate) fn process_tree(root: u32) -> Vec<u32> {
     let mut parents: Vec<(u32, u32)> = vec![];
     if let Ok(d) = std::fs::read_dir("/proc") {
         for e in d.flatten() {
@@ -222,7 +222,7 @@ fn process_tree(root: u32) -> Vec<u32> {
 }
 
 /// A process's memory (/proc/PID/smaps_rollup), in KiB.
-fn process_mem(pid: u32) -> TreeMem {
+pub(crate) fn process_mem(pid: u32) -> TreeMem {
     let Ok(s) = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")) else {
         return TreeMem::default();
     };

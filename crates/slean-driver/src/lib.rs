@@ -26,6 +26,8 @@ mod export;
 #[cfg(all(feature = "slean-runtime", target_os = "linux"))]
 mod fork_server;
 mod repl;
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod worker_zygote;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
 mod tools;
@@ -357,6 +359,26 @@ pub fn main(ported: &'static str) {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         std::process::exit(fork_server::main(&rest));
+    }
+    // spec 042 FR1: the language server's worker zygote, and a worker the watchdog started with
+    // its socket, which asks it for a forked worker (slean's runtime on Unix only).
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    if args.get(1).is_some_and(|a| a == worker_zygote::FLAG) {
+        let rest: Vec<String> = args[2..]
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        std::process::exit(worker_zygote::main(&rest));
+    }
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    if args.get(1).is_some_and(|a| a == "--worker") {
+        let rest: Vec<String> = args[1..]
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if let Some(code) = worker_zygote::shim(&rest) {
+            std::process::exit(code);
+        }
     }
     // spec 038 DEC-3: `--no-proof-cache` turns the proof-term cache off (slean-elab's
     // `proof_cache`, on by default); Lean's own option parsing never sees it.

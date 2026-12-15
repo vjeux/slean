@@ -43,6 +43,11 @@ pub(crate) struct Lsp {
 }
 
 impl Lsp {
+    /// The server's process id.
+    pub(crate) fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
     pub(crate) fn start(
         bin: &Path,
         args: &[String],
@@ -673,6 +678,18 @@ pub(crate) fn children_of(pid: u32) -> Vec<Worker> {
                 .find_map(|l| l.strip_prefix("PPid:"))
                 .and_then(|v| v.trim().parse::<u32>().ok());
             if ppid != Some(pid) {
+                continue;
+            }
+            // spec 042 FR1: the language server's worker zygote is not a worker; the workers it
+            // forks are.
+            let cmdline = std::fs::read(e.path().join("cmdline")).unwrap_or_default();
+            if cmdline
+                .split(|&b| b == 0)
+                .any(|a| a == b"--slean-worker-zygote")
+            {
+                if let Ok(zygote) = e.file_name().to_string_lossy().parse::<u32>() {
+                    out.extend(children_of(zygote));
+                }
                 continue;
             }
             let field = |name: &str| -> u64 {

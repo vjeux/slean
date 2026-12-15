@@ -86,6 +86,10 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
+        "SLEAN_INTERNAL_WORKER_ZYGOTE",
+        "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
+    ),
+    e(
         "SLEAN_INTERNAL_B0_IR",
         "Directories of IR (a path list) that B0's resolver alone reads after its search path, never imports (spec 002 FR30): a measuring run of the stage0-free bootstrap points it at a release's `lib/lean`.",
     ),
@@ -376,6 +380,10 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "repl-fork",
         "`slean repl --serve`'s sessions in forked children (spec 034 FR13): each on a task of the server instead.",
+    ),
+    e(
+        "server-fork",
+        "The language server's file workers forked from a zygote (spec 042 FR1): each spawned and importing alone.",
     ),
     e(
         "exact-index",

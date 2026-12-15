@@ -1,0 +1,443 @@
+//! spec 042 FR1: the language server's file workers forked from a warm zygote.
+//!
+//! `lean --server` (the watchdog) is multi-threaded, so it cannot fork its workers itself
+//! (`fork_runtime` refuses a process with other threads). It starts a zygote instead,
+//! `lean --slean-worker-zygote <socket>`, which sets the runtime up as `lean` does up to option
+//! processing (slean-rt's `init_fork_server`) and stays single-threaded, and it gives the workers
+//! it spawns the zygote's socket in `SLEAN_INTERNAL_WORKER_ZYGOTE`. Its protocol is unchanged: it still
+//! spawns `lean --worker … <uri>` with pipes, kills it and waits for it.
+//!
+//! Such a `lean --worker` is a shim ([`shim`]), before the runtime starts: it listens on a socket
+//! of its own, asks the zygote for a worker (`{"args": [...], "cwd": DIR, "sock": PATH}`), and
+//! relays its standard streams to the worker the zygote forks (`fork_runtime`), which connects to
+//! the shim's socket twice (its stdin and stdout on the first connection, its stderr on the
+//! second) and runs `lean <args>` (`run_shell`). The zygote answers with the worker's pid
+//! (`{"pid": N}`) once forked, then with its status once it exited (`{"code": N}` or
+//! `{"signal": N}`), which the shim exits with; or with `{"declined": REASON}`, and the shim runs
+//! the worker itself. A shim that dies (the watchdog kills it) closes its connection, and the zygote
+//! kills its worker; the zygote ends within a second of the watchdog, and its workers with it (the
+//! parent-death signal).
+//!
+//! The workers share the zygote's pages copy-on-write. `SLEAN_OFF=server-fork` spawns them as
+//! before.
+
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sys::signal::{SigSet, Signal};
+use nix::sys::signalfd::{SfdFlags, SignalFd};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+
+/// `lean --slean-worker-zygote <socket>`.
+pub const FLAG: &str = "--slean-worker-zygote";
+
+/// The variable that makes `lean --worker` a shim: the zygote's socket.
+pub const ENV: &str = "SLEAN_INTERNAL_WORKER_ZYGOTE";
+
+/// The `SLEAN_OFF` feature that spawns workers as before.
+pub const OFF: &str = "server-fork";
+
+/// `lean --slean-worker-zygote <socket>`; returns the exit code.
+pub fn main(args: &[String]) -> i32 {
+    let [socket] = args else {
+        eprintln!("usage: lean {FLAG} <socket>");
+        return 2;
+    };
+    match serve(Path::new(socket)) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("slean worker zygote: {e}");
+            1
+        }
+    }
+}
+
+/// A worker: its pid and the connection its status goes to (closed when its shim dies).
+struct Worker {
+    pid: nix::unistd::Pid,
+    conn: UnixStream,
+}
+
+/// What the zygote's loop holds that a worker must not keep.
+struct Zygote {
+    listener: UnixListener,
+    /// SIGCHLD, blocked and read here.
+    exits: SignalFd,
+    sigchld: SigSet,
+    workers: Vec<Worker>,
+}
+
+fn serve(socket: &Path) -> Result<(), String> {
+    // The watchdog that started the zygote: the zygote ends once it is gone.
+    let parent = nix::unistd::getppid();
+    slean_rt::startup::init_fork_server()?;
+    let _ = std::fs::remove_file(socket);
+    let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
+    let mut sigchld = SigSet::empty();
+    sigchld.add(Signal::SIGCHLD);
+    sigchld
+        .thread_block()
+        .map_err(|e| format!("sigprocmask: {e}"))?;
+    let exits = SignalFd::with_flags(&sigchld, SfdFlags::SFD_CLOEXEC | SfdFlags::SFD_NONBLOCK)
+        .map_err(|e| format!("signalfd: {e}"))?;
+    let mut z = Zygote {
+        listener,
+        exits,
+        sigchld,
+        workers: Vec::new(),
+    };
+    {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "ready");
+        let _ = out.flush();
+    }
+    loop {
+        let (accept, exited, hung_up) = {
+            let mut fds = vec![
+                PollFd::new(z.listener.as_fd(), PollFlags::POLLIN),
+                PollFd::new(z.exits.as_fd(), PollFlags::POLLIN),
+            ];
+            fds.extend(
+                z.workers
+                    .iter()
+                    .map(|w| PollFd::new(w.conn.as_fd(), PollFlags::POLLIN)),
+            );
+            match poll(&mut fds, PollTimeout::from(1000u16)) {
+                Ok(_) => {}
+                Err(nix::errno::Errno::EINTR) => continue,
+                Err(e) => return Err(format!("poll: {e}")),
+            }
+            if nix::unistd::getppid() != parent {
+                let _ = std::fs::remove_file(socket);
+                return Ok(());
+            }
+            let ready = |f: &PollFd| f.revents().is_some_and(|r| !r.is_empty());
+            let hung_up: Vec<nix::unistd::Pid> = z
+                .workers
+                .iter()
+                .zip(&fds[2..])
+                .filter(|(_, f)| ready(f))
+                .map(|(w, _)| w.pid)
+                .collect();
+            (ready(&fds[0]), ready(&fds[1]), hung_up)
+        };
+        // A shim only reads its connection: anything readable there is its end (it died).
+        for pid in hung_up {
+            let _ = nix::sys::signal::kill(pid, Signal::SIGKILL);
+        }
+        if exited {
+            while let Ok(Some(_)) = z.exits.read_signal() {}
+        }
+        z.reap();
+        if accept {
+            match z.listener.accept() {
+                Ok((conn, _)) => {
+                    if let Some(w) = z.start_worker(conn) {
+                        z.workers.push(w);
+                    }
+                }
+                Err(e) => eprintln!("slean worker zygote: accept: {e}"),
+            }
+        }
+    }
+}
+
+impl Zygote {
+    /// Reads a request from `conn` and forks its worker: `None` when it was answered at once
+    /// (declined, malformed) or the connection failed.
+    fn start_worker(&self, conn: UnixStream) -> Option<Worker> {
+        let mut line = String::new();
+        if BufReader::new(&conn).read_line(&mut line).is_err() {
+            return None;
+        }
+        let req: serde_json::Value = match serde_json::from_str(&line) {
+            Ok(v) => v,
+            Err(e) => {
+                answer(
+                    &conn,
+                    serde_json::json!({ "declined": format!("malformed request: {e}") }),
+                );
+                return None;
+            }
+        };
+        let args: Option<Vec<String>> = req.get("args").and_then(|a| {
+            a.as_array()?
+                .iter()
+                .map(|a| a.as_str().map(String::from))
+                .collect()
+        });
+        let (Some(args), Some(cwd), Some(sock)) = (
+            args,
+            req.get("cwd").and_then(|v| v.as_str()),
+            req.get("sock").and_then(|v| v.as_str()),
+        ) else {
+            answer(
+                &conn,
+                serde_json::json!({ "declined": "malformed request" }),
+            );
+            return None;
+        };
+        match slean_rt::task::fork_runtime() {
+            Err(e) => {
+                answer(&conn, serde_json::json!({ "declined": e }));
+                None
+            }
+            Ok(0) => {
+                // The worker: none of the zygote's descriptors, and SIGCHLD as a fresh process has
+                // it. It never returns to the loop, so closing them by number is final.
+                let _ = nix::unistd::close(self.listener.as_raw_fd());
+                let _ = nix::unistd::close(self.exits.as_raw_fd());
+                for w in &self.workers {
+                    let _ = nix::unistd::close(w.conn.as_raw_fd());
+                }
+                let _ = nix::unistd::close(conn.as_raw_fd());
+                let _ = self.sigchld.thread_unblock();
+                let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                std::process::exit(run_worker(&args, Path::new(cwd), Path::new(sock)))
+            }
+            Ok(pid) => {
+                answer(&conn, serde_json::json!({ "pid": pid }));
+                Some(Worker {
+                    pid: nix::unistd::Pid::from_raw(pid),
+                    conn,
+                })
+            }
+        }
+    }
+
+    /// Answers the requests whose workers exited with their status.
+    fn reap(&mut self) {
+        use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
+        loop {
+            let (pid, v) = match waitpid(None, Some(WaitPidFlag::WNOHANG)) {
+                Ok(WaitStatus::Exited(pid, code)) => (pid, serde_json::json!({ "code": code })),
+                Ok(WaitStatus::Signaled(pid, sig, _)) => {
+                    (pid, serde_json::json!({ "signal": sig as i32 }))
+                }
+                Ok(WaitStatus::StillAlive) | Err(nix::errno::Errno::ECHILD) => return,
+                Err(nix::errno::Errno::EINTR) | Ok(_) => continue,
+                Err(e) => {
+                    eprintln!("slean worker zygote: waitpid: {e}");
+                    return;
+                }
+            };
+            if let Some(k) = self.workers.iter().position(|w| w.pid == pid) {
+                let w = self.workers.swap_remove(k);
+                answer(&w.conn, v);
+            }
+        }
+    }
+}
+
+/// In a worker: its standard streams on two connections to its shim's socket, then
+/// `lean <args>` in the shim's directory.
+fn run_worker(args: &[String], cwd: &Path, sock: &Path) -> i32 {
+    let connect = |tag: &[u8]| -> std::io::Result<UnixStream> {
+        let mut s = UnixStream::connect(sock)?;
+        s.write_all(tag)?;
+        Ok(s)
+    };
+    let (Ok(io), Ok(err)) = (connect(b"o"), connect(b"e")) else {
+        return 1;
+    };
+    if nix::unistd::dup2_stdin(&io).is_err()
+        || nix::unistd::dup2_stdout(&io).is_err()
+        || nix::unistd::dup2_stderr(&err).is_err()
+    {
+        return 1;
+    }
+    drop((io, err));
+    if std::env::set_current_dir(cwd).is_err() {
+        return 1;
+    }
+    slean_rt::startup::run_shell(args)
+}
+
+fn answer(mut conn: &UnixStream, v: serde_json::Value) {
+    let _ = writeln!(conn, "{v}");
+    let _ = conn.flush();
+}
+
+/// `lean --worker <rest>` started with the zygote's socket in [`ENV`]: asks the zygote for the
+/// worker and relays its standard streams until it ends; `Some(exit code)` once it did, `None`
+/// when there is no zygote to ask or it declined (the caller runs the worker itself: nothing was
+/// read from its standard input yet).
+pub fn shim(args: &[String]) -> Option<i32> {
+    let zygote = std::env::var_os(ENV)?;
+    if slean_config::off(OFF) {
+        return None;
+    }
+    shim_with(Path::new(&zygote), args)
+}
+
+/// [`shim`] with the zygote's socket `zygote`.
+fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
+    let cwd = std::env::current_dir().ok()?;
+    let sock = own_socket_path(zygote);
+    let _ = std::fs::remove_file(&sock);
+    let listener = UnixListener::bind(&sock).ok()?;
+    let _cleanup = RemoveOnDrop(sock.clone());
+    let mut control = UnixStream::connect(zygote).ok()?;
+    let req = serde_json::json!({
+        "args": args,
+        "cwd": cwd.to_string_lossy(),
+        "sock": sock.to_string_lossy(),
+    });
+    writeln!(control, "{req}").ok()?;
+    let mut control = BufReader::new(control);
+    let mut line = String::new();
+    control.read_line(&mut line).ok()?;
+    let first: serde_json::Value = serde_json::from_str(&line).ok()?;
+    first.get("pid")?.as_i64()?;
+    Some(relay(listener, control))
+}
+
+/// The shim's socket: next to the zygote's, named after this process.
+fn own_socket_path(zygote: &Path) -> PathBuf {
+    let dir = zygote.parent().unwrap_or(Path::new("/tmp"));
+    dir.join(format!("slean-worker-{}.sock", std::process::id()))
+}
+
+/// Removes a file when dropped.
+struct RemoveOnDrop(PathBuf);
+
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// The shim's relay: its stdin to the worker's first connection, that connection to its stdout,
+/// the second to its stderr, until the zygote tells how the worker ended and both connections
+/// are drained; the worker's exit code (128 + its signal when killed).
+fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
+    let mut io: Option<UnixStream> = None;
+    let mut err: Option<UnixStream> = None;
+    let mut stdin_open = true;
+    let mut status: Option<i32> = None;
+    let mut buf = vec![0u8; 1 << 16];
+    let stdin = std::io::stdin();
+    loop {
+        // Done once the worker's status is known and its streams are drained (or never came).
+        if status.is_some() && io.is_none() && err.is_none() {
+            break;
+        }
+        let mut fds = vec![
+            PollFd::new(listener.as_fd(), PollFlags::POLLIN),
+            PollFd::new(control.get_ref().as_fd(), PollFlags::POLLIN),
+        ];
+        let io_at = io.as_ref().map(|s| {
+            fds.push(PollFd::new(s.as_fd(), PollFlags::POLLIN));
+            fds.len() - 1
+        });
+        let err_at = err.as_ref().map(|s| {
+            fds.push(PollFd::new(s.as_fd(), PollFlags::POLLIN));
+            fds.len() - 1
+        });
+        let stdin_at = (stdin_open && io.is_some()).then(|| {
+            fds.push(PollFd::new(stdin.as_fd(), PollFlags::POLLIN));
+            fds.len() - 1
+        });
+        // Once the status is known, the streams get a moment to drain, not forever.
+        let timeout = if status.is_some() { 1000u16 } else { 60_000 };
+        match poll(&mut fds, PollTimeout::from(timeout)) {
+            Ok(0) if status.is_some() => break,
+            Ok(_) => {}
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(_) => break,
+        }
+        let ready = |i: usize| fds[i].revents().is_some_and(|r| !r.is_empty());
+        let (accept, control_ready) = (ready(0), ready(1));
+        let (io_ready, err_ready, stdin_ready) = (
+            io_at.is_some_and(ready),
+            err_at.is_some_and(ready),
+            stdin_at.is_some_and(ready),
+        );
+        drop(fds);
+        if accept && let Ok((mut s, _)) = listener.accept() {
+            let mut tag = [0u8; 1];
+            if s.read_exact(&mut tag).is_ok() {
+                match &tag {
+                    b"o" => io = Some(s),
+                    b"e" => err = Some(s),
+                    _ => {}
+                }
+            }
+        }
+        if control_ready {
+            let mut line = String::new();
+            match control.read_line(&mut line) {
+                Ok(0) | Err(_) => {
+                    // The zygote is gone without a status: the worker died with it.
+                    status.get_or_insert(128 + Signal::SIGKILL as i32);
+                }
+                Ok(_) => {
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) {
+                        if let Some(c) = v.get("code").and_then(|c| c.as_i64()) {
+                            status = Some(c as i32);
+                        } else if let Some(s) = v.get("signal").and_then(|s| s.as_i64()) {
+                            status = Some(128 + s as i32);
+                        }
+                    }
+                }
+            }
+        }
+        if io_ready && let Some(s) = io.as_mut() {
+            match s.read(&mut buf) {
+                Ok(0) | Err(_) => io = None,
+                Ok(n) => {
+                    let mut out = std::io::stdout().lock();
+                    if out.write_all(&buf[..n]).and_then(|_| out.flush()).is_err() {
+                        io = None;
+                    }
+                }
+            }
+        }
+        if err_ready && let Some(s) = err.as_mut() {
+            match s.read(&mut buf) {
+                Ok(0) | Err(_) => err = None,
+                Ok(n) => {
+                    let mut e = std::io::stderr().lock();
+                    let _ = e.write_all(&buf[..n]).and_then(|_| e.flush());
+                }
+            }
+        }
+        if stdin_ready && let Some(s) = io.as_mut() {
+            match stdin.lock().read(&mut buf) {
+                Ok(0) | Err(_) => {
+                    // The watchdog closed the worker's stdin: so does the worker see it.
+                    stdin_open = false;
+                    let _ = s.shutdown(std::net::Shutdown::Write);
+                }
+                Ok(n) => {
+                    if s.write_all(&buf[..n]).is_err() {
+                        stdin_open = false;
+                    }
+                }
+            }
+        }
+    }
+    status.unwrap_or(1)
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 042 FR1: a worker started without the zygote's socket runs itself (the shim declines
+    /// before touching its standard streams).
+    #[test]
+    fn worker_zygote_shim_needs_a_zygote() {
+        if std::env::var_os(super::ENV).is_none() {
+            assert_eq!(
+                super::shim(&["--worker".into(), "file:///x.lean".into()]),
+                None
+            );
+        }
+        // A socket nothing listens on: declined too.
+        let dir = std::env::temp_dir().join(format!("slean-zygote-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let missing = dir.join("no-zygote.sock");
+        assert_eq!(super::shim_with(&missing, &["--worker".into()]), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -1624,7 +1624,7 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         ctx.worker_path().to_string().clone(),
         lean_obj::LArray::from_vec(args),
         LOption::none(),
-        lean_obj::LArray::new(),
+        worker_env(ctx.worker_path().to_string().as_str()),
         true,
         // Open a session for `kill`.
         true,
@@ -4245,4 +4245,56 @@ fn kill_child(
     } else {
         io_calls::kill(cfg, child)
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// spec 042 FR1: workers forked from a zygote.
+
+/// The worker zygote's socket, once started (`None`: workers are spawned as before).
+static WORKER_ZYGOTE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// The environment the watchdog gives its workers: the worker zygote's socket in
+/// `SLEAN_INTERNAL_WORKER_ZYGOTE`, which makes `lean --worker` ask the zygote for a forked worker, once the
+/// zygote is started (on the first worker); nothing when it could not start (a build without
+/// slean's runtime rejects the option) or `SLEAN_OFF=server-fork`.
+fn worker_env(worker_path: &str) -> lean_obj::LArray<lean_types::Prod<LString, LOption<LString>>> {
+    use lean_types::ProdApi as _;
+    match WORKER_ZYGOTE.get_or_init(|| start_worker_zygote(worker_path)) {
+        Some(sock) => lean_obj::LArray::from_vec(vec![lean_types::Prod::new(
+            LString::new("SLEAN_INTERNAL_WORKER_ZYGOTE"),
+            LOption::some(LString::new(sock)),
+        )]),
+        None => lean_obj::LArray::new(),
+    }
+}
+
+/// Starts `worker_path --slean-worker-zygote <socket>` and waits for its `ready` line: its socket,
+/// or `None` when it did not start.
+#[cfg(target_os = "linux")]
+fn start_worker_zygote(worker_path: &str) -> Option<String> {
+    use std::io::BufRead as _;
+    if slean_config::off("server-fork") {
+        return None;
+    }
+    let sock =
+        std::env::temp_dir().join(format!("slean-worker-zygote-{}.sock", std::process::id()));
+    let mut child = std::process::Command::new(worker_path)
+        .arg("--slean-worker-zygote")
+        .arg(&sock)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::inherit())
+        .spawn()
+        .ok()?;
+    let mut line = String::new();
+    std::io::BufReader::new(child.stdout.take()?)
+        .read_line(&mut line)
+        .ok()?;
+    (line.trim() == "ready").then(|| sock.to_string_lossy().into_owned())
+}
+
+/// No zygote off Linux: workers are spawned as before.
+#[cfg(not(target_os = "linux"))]
+fn start_worker_zygote(_worker_path: &str) -> Option<String> {
+    None
 }
