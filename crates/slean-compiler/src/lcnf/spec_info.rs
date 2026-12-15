@@ -457,7 +457,7 @@ pub mod entries {
             let m = SpecMap::cast_ref(st.snd().spec_info());
             lean_types::Option::from_option(m.find(&n).cloned()).into_obj()
         });
-        lean_calls::lean::compiler::lcnf::basic::find_ext_entry_q::<Obj, Obj, SpecEntry, SpecEntry>(
+        crate::lcnf::basic_ports::entries::find_ext_entry_q_as::<Obj, Obj, SpecEntry, SpecEntry>(
             inst,
             env,
             ext,

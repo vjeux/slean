@@ -1450,12 +1450,7 @@ pub mod entries {
             let st = Prod::<Obj, Summaries>::from_obj(args.pop().expect("a state"));
             LOption::from_option(st.snd().find(&n).cloned()).into_obj()
         });
-        lean_calls::lean::compiler::lcnf::basic::find_ext_entry_q::<
-            Obj,
-            Obj,
-            Prod<Name, Value>,
-            Value,
-        >(
+        crate::lcnf::basic_ports::entries::find_ext_entry_q_as::<Obj, Obj, Prod<Name, Value>, Value>(
             inst,
             env,
             &ext,

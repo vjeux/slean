@@ -807,17 +807,18 @@ pub fn normalize_fvar_ids(
         },
     );
     let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
-        lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT
+        crate::lean_globals::lean::compiler::lcnf::l_ctx::DEFAULT
             .get()
             .clone(),
         Nat::small(1),
     );
-    let r = lean_calls::lean::compiler::lcnf::compiler_m::run::<Decl>(
+    let r = crate::lcnf::compiler_m_ports::m_entries::compiler_m_run(
         m,
         x.into_obj(),
         st,
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
-    );
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
+    )
+    .map(Decl::from_obj);
     m.state().update(|s| s.with_ngen(saved));
     r
 }
