@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4eccbddd7afa3449
+//! ports.txt fingerprint: e017561fa9ee75d9
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -2912,6 +2912,312 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_sat_aig_basic = "Std.Sat.AIG.Basic";
+    initializers runtime_initialize_Std_Sat_AIG_Basic, meta_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
+    imports [
+        Std_Data_HashSet: runtime_initialize_Std_Data_HashSet, initialize_Std_Data_HashSet;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Data_HashSet, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Std_Sat_AIG_BinaryInput_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
+        l_Std_Sat_AIG_BinaryInput_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.cast (boxed)
+        l_Std_Sat_AIG_BinaryInput_cast___redArg(O) -> O; // Std.Sat.AIG.BinaryInput.cast._redArg def (Object) : Object
+        l_Std_Sat_AIG_BinaryInput_invert(O, O, O, O, O, u8, u8) -> O; // Std.Sat.AIG.BinaryInput.invert def (Erased, @& Object, @& Object, @& Object, Object, UInt8, UInt8) : Object
+        l_Std_Sat_AIG_BinaryInput_invert___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.invert (boxed)
+        l_Std_Sat_AIG_BinaryInput_invert___redArg(O, u8, u8) -> O; // Std.Sat.AIG.BinaryInput.invert._redArg def (Object, UInt8, UInt8) : Object
+        l_Std_Sat_AIG_BinaryInput_invert___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.BinaryInput.invert._redArg (boxed)
+        l_Std_Sat_AIG_Cache_empty(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.empty def (Erased, @& Object, @& Object, @& Object, Erased) : Object
+        l_Std_Sat_AIG_Cache_empty___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.empty (boxed)
+        l_Std_Sat_AIG_Cache_empty___redArg() -> O; // Std.Sat.AIG.Cache.empty._redArg def (Void) : Object
+        l_Std_Sat_AIG_Cache_empty___redArg___boxed(O) -> O; // Std.Sat.AIG.Cache.empty._redArg (boxed)
+        l_Std_Sat_AIG_Cache_get_x3f(O, O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.get? def (Erased, Object, Object, @& Object, @& Object, TObject) : TObject
+        l_Std_Sat_AIG_Cache_get_x3f___boxed(O, O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.get? (boxed)
+        l_Std_Sat_AIG_Cache_get_x3f___redArg(O, O, O, O) -> O; // Std.Sat.AIG.Cache.get?._redArg def (Object, Object, @& Object, TObject) : TObject
+        l_Std_Sat_AIG_Cache_get_x3f___redArg___boxed(O, O, O, O) -> O; // Std.Sat.AIG.Cache.get?._redArg (boxed)
+        l_Std_Sat_AIG_Cache_insert(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.insert def (Erased, Object, Object, @& Object, Object, TObject, Erased) : Object
+        l_Std_Sat_AIG_Cache_insert___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.insert (boxed)
+        l_Std_Sat_AIG_Cache_insert___redArg(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.insert._redArg def (Object, Object, @& Object, Object, TObject) : Object
+        l_Std_Sat_AIG_Cache_insert___redArg___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.insert._redArg (boxed)
+        l_Std_Sat_AIG_Cache_ofAtoms(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms def (Erased, Object, Object, @& Object, Erased) : Object
+        l_Std_Sat_AIG_Cache_ofAtoms___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms (boxed)
+        l_Std_Sat_AIG_Cache_ofAtoms___redArg(O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms._redArg def (Object, Object, @& Object) : Object
+        l_Std_Sat_AIG_Cache_ofAtoms___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms._redArg (boxed)
+        l_Std_Sat_AIG_Cache_ofAtoms_go(O, O, O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms.go def (Erased, Object, Object, @& Object, Erased, TObject, Object, Erased, Erased) : Object
+        l_Std_Sat_AIG_Cache_ofAtoms_go___boxed(O, O, O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms.go (boxed)
+        l_Std_Sat_AIG_Cache_ofAtoms_go___redArg(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms.go._redArg def (Object, Object, @& Object, TObject, Object) : Object
+        l_Std_Sat_AIG_Cache_ofAtoms_go___redArg___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.Cache.ofAtoms.go._redArg (boxed)
+        l_Std_Sat_AIG_Decl_atom_elim(O, O, O, O, O) -> O; // Std.Sat.AIG.Decl.atom.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Std_Sat_AIG_Decl_atom_elim___redArg(O, O) -> O; // Std.Sat.AIG.Decl.atom.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Sat_AIG_Decl_ctorElim(O, O, O, O, O, O) -> O; // Std.Sat.AIG.Decl.ctorElim def (Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Std_Sat_AIG_Decl_ctorElim___boxed(O, O, O, O, O, O) -> O; // Std.Sat.AIG.Decl.ctorElim (boxed)
+        l_Std_Sat_AIG_Decl_ctorElim___redArg(O, O) -> O; // Std.Sat.AIG.Decl.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Std_Sat_AIG_Decl_false_elim(O, O, O, O, O) -> O; // Std.Sat.AIG.Decl.false.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Std_Sat_AIG_Decl_false_elim___redArg(O, O) -> O; // Std.Sat.AIG.Decl.false.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Sat_AIG_Decl_gate_elim(O, O, O, O, O) -> O; // Std.Sat.AIG.Decl.gate.elim def (Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Std_Sat_AIG_Decl_gate_elim___redArg(O, O) -> O; // Std.Sat.AIG.Decl.gate.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Sat_AIG_Fanin_flip(O, u8) -> O; // Std.Sat.AIG.Fanin.flip def (@& TObject, UInt8) : TObject
+        l_Std_Sat_AIG_Fanin_flip___boxed(O, O) -> O; // Std.Sat.AIG.Fanin.flip (boxed)
+        l_Std_Sat_AIG_Fanin_gate(O) -> O; // Std.Sat.AIG.Fanin.gate def (@& TObject) : TObject
+        l_Std_Sat_AIG_Fanin_gate___boxed(O) -> O; // Std.Sat.AIG.Fanin.gate (boxed)
+        l_Std_Sat_AIG_Fanin_invert(O) -> u8; // Std.Sat.AIG.Fanin.invert def (@& TObject) : UInt8
+        l_Std_Sat_AIG_Fanin_invert___boxed(O) -> O; // Std.Sat.AIG.Fanin.invert (boxed)
+        l_Std_Sat_AIG_Fanin_mk(O, u8) -> O; // Std.Sat.AIG.Fanin.mk def (@& TObject, UInt8) : TObject
+        l_Std_Sat_AIG_Fanin_mk___boxed(O, O) -> O; // Std.Sat.AIG.Fanin.mk (boxed)
+        l_Std_Sat_AIG_Ref_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.Ref.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
+        l_Std_Sat_AIG_Ref_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.Ref.cast (boxed)
+        l_Std_Sat_AIG_Ref_cast___redArg(O) -> O; // Std.Sat.AIG.Ref.cast._redArg def (Object) : Object
+        l_Std_Sat_AIG_Ref_flip(O, O, O, O, O, u8) -> O; // Std.Sat.AIG.Ref.flip def (Erased, @& Object, @& Object, @& Object, Object, UInt8) : Object
+        l_Std_Sat_AIG_Ref_flip___boxed(O, O, O, O, O, O) -> O; // Std.Sat.AIG.Ref.flip (boxed)
+        l_Std_Sat_AIG_Ref_flip___redArg(O, u8) -> O; // Std.Sat.AIG.Ref.flip._redArg def (Object, UInt8) : Object
+        l_Std_Sat_AIG_Ref_flip___redArg___boxed(O, O) -> O; // Std.Sat.AIG.Ref.flip._redArg (boxed)
+        l_Std_Sat_AIG_Ref_not(O, O, O, O, O) -> O; // Std.Sat.AIG.Ref.not def (Erased, @& Object, @& Object, @& Object, Object) : Object
+        l_Std_Sat_AIG_Ref_not___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.Ref.not (boxed)
+        l_Std_Sat_AIG_Ref_not___redArg(O) -> O; // Std.Sat.AIG.Ref.not._redArg def (Object) : Object
+        l_Std_Sat_AIG_TernaryInput_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.TernaryInput.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
+        l_Std_Sat_AIG_TernaryInput_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.TernaryInput.cast (boxed)
+        l_Std_Sat_AIG_TernaryInput_cast___redArg(O) -> O; // Std.Sat.AIG.TernaryInput.cast._redArg def (Object) : Object
+        l_Std_Sat_AIG_denote(O, O, O, O, O) -> u8; // Std.Sat.AIG.denote def (Erased, @& Object, @& Object, Object, @& Object) : UInt8
+        l_Std_Sat_AIG_denote___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.denote (boxed)
+        l_Std_Sat_AIG_denote___redArg(O, O) -> u8; // Std.Sat.AIG.denote._redArg def (Object, @& Object) : UInt8
+        l_Std_Sat_AIG_denote___redArg___boxed(O, O) -> O; // Std.Sat.AIG.denote._redArg (boxed)
+        l_Std_Sat_AIG_denote_go(O, O, O, O, O, O) -> u8; // Std.Sat.AIG.denote.go def (Erased, @& TObject, @& Object, Object, Erased, Erased) : UInt8
+        l_Std_Sat_AIG_denote_go___boxed(O, O, O, O, O, O) -> O; // Std.Sat.AIG.denote.go (boxed)
+        l_Std_Sat_AIG_denote_go___redArg(O, O, O) -> u8; // Std.Sat.AIG.denote.go._redArg def (@& TObject, @& Object, Object) : UInt8
+        l_Std_Sat_AIG_denote_go___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.denote.go._redArg (boxed)
+        l_Std_Sat_AIG_empty(O, O, O) -> O; // Std.Sat.AIG.empty def (Erased, @& Object, @& Object) : Object
+        l_Std_Sat_AIG_empty___boxed(O, O, O) -> O; // Std.Sat.AIG.empty (boxed)
+        l_Std_Sat_AIG_getConstant(O, O, O, O, O) -> O; // Std.Sat.AIG.getConstant def (Erased, @& Object, @& Object, @& Object, @& Object) : TObject
+        l_Std_Sat_AIG_getConstant___boxed(O, O, O, O, O) -> O; // Std.Sat.AIG.getConstant (boxed)
+        l_Std_Sat_AIG_getConstant___redArg(O, O) -> O; // Std.Sat.AIG.getConstant._redArg def (@& Object, @& Object) : TObject
+        l_Std_Sat_AIG_getConstant___redArg___boxed(O, O) -> O; // Std.Sat.AIG.getConstant._redArg (boxed)
+        l_Std_Sat_AIG_instDecidableEqDecl(O, O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl def (Erased, Object, TObject, TObject) : UInt8
+        l_Std_Sat_AIG_instDecidableEqDecl___boxed(O, O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl (boxed)
+        l_Std_Sat_AIG_instDecidableEqDecl___redArg(O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl._redArg def (Object, TObject, TObject) : UInt8
+        l_Std_Sat_AIG_instDecidableEqDecl___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl._redArg (boxed)
+        l_Std_Sat_AIG_instDecidableEqDecl_decEq(O, O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl.decEq def (Erased, Object, TObject, TObject) : UInt8
+        l_Std_Sat_AIG_instDecidableEqDecl_decEq___boxed(O, O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl.decEq (boxed)
+        l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg(O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl.decEq._redArg def (Object, TObject, TObject) : UInt8
+        l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl.decEq._redArg (boxed)
+        l_Std_Sat_AIG_instDecidableEqFanin(O, O) -> u8; // Std.Sat.AIG.instDecidableEqFanin def (@& TObject, @& TObject) : UInt8
+        l_Std_Sat_AIG_instDecidableEqFanin___boxed(O, O) -> O; // Std.Sat.AIG.instDecidableEqFanin (boxed)
+        l_Std_Sat_AIG_instHashableDecl(O, O) -> O; // Std.Sat.AIG.instHashableDecl def (Erased, Object) : Object
+        l_Std_Sat_AIG_instHashableDecl___redArg(O) -> O; // Std.Sat.AIG.instHashableDecl._redArg def (Object) : Object
+        l_Std_Sat_AIG_instHashableDecl_hash(O, O, O) -> u64; // Std.Sat.AIG.instHashableDecl.hash def (Erased, Object, TObject) : UInt64
+        l_Std_Sat_AIG_instHashableDecl_hash___boxed(O, O, O) -> O; // Std.Sat.AIG.instHashableDecl.hash (boxed)
+        l_Std_Sat_AIG_instHashableDecl_hash___redArg(O, O) -> u64; // Std.Sat.AIG.instHashableDecl.hash._redArg def (Object, TObject) : UInt64
+        l_Std_Sat_AIG_instHashableDecl_hash___redArg___boxed(O, O) -> O; // Std.Sat.AIG.instHashableDecl.hash._redArg (boxed)
+        l_Std_Sat_AIG_instInhabitedDecl(O) -> O; // Std.Sat.AIG.instInhabitedDecl def (Erased) : TObject
+        l_Std_Sat_AIG_instInhabitedDecl___redArg() -> O; // Std.Sat.AIG.instInhabitedDecl._redArg def (Void) : TObject
+        l_Std_Sat_AIG_instInhabitedDecl___redArg___boxed(O) -> O; // Std.Sat.AIG.instInhabitedDecl._redArg (boxed)
+        l_Std_Sat_AIG_instInhabitedDecl_default(O) -> O; // Std.Sat.AIG.instInhabitedDecl.default def (Erased) : TObject
+        l_Std_Sat_AIG_instInhabitedDecl_default___redArg() -> O; // Std.Sat.AIG.instInhabitedDecl.default._redArg def (Void) : TObject
+        l_Std_Sat_AIG_instInhabitedDecl_default___redArg___boxed(O) -> O; // Std.Sat.AIG.instInhabitedDecl.default._redArg (boxed)
+        l_Std_Sat_AIG_instMembership(O, O, O) -> O; // Std.Sat.AIG.instMembership def (Erased, @& Object, @& Object) : Tagged
+        l_Std_Sat_AIG_instMembership___boxed(O, O, O) -> O; // Std.Sat.AIG.instMembership (boxed)
+        l_Std_Sat_AIG_instMembership___redArg() -> O; // Std.Sat.AIG.instMembership._redArg def (Void) : Tagged
+        l_Std_Sat_AIG_instMembership___redArg___boxed(O) -> O; // Std.Sat.AIG.instMembership._redArg (boxed)
+        l_Std_Sat_AIG_instReprDecl(O, O) -> O; // Std.Sat.AIG.instReprDecl def (Erased, Object) : Object
+        l_Std_Sat_AIG_instReprDecl___redArg(O) -> O; // Std.Sat.AIG.instReprDecl._redArg def (Object) : Object
+        l_Std_Sat_AIG_instReprDecl_repr(O, O, O, O) -> O; // Std.Sat.AIG.instReprDecl.repr def (Erased, Object, TObject, @& TObject) : TObject
+        l_Std_Sat_AIG_instReprDecl_repr___boxed(O, O, O, O) -> O; // Std.Sat.AIG.instReprDecl.repr (boxed)
+        l_Std_Sat_AIG_instReprDecl_repr___redArg(O, O, O) -> O; // Std.Sat.AIG.instReprDecl.repr._redArg def (Object, TObject, @& TObject) : TObject
+        l_Std_Sat_AIG_instReprDecl_repr___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.instReprDecl.repr._redArg (boxed)
+        l_Std_Sat_AIG_isConstant(O, O, O, O, O, u8) -> u8; // Std.Sat.AIG.isConstant def (Erased, @& Object, @& Object, @& Object, @& Object, UInt8) : UInt8
+        l_Std_Sat_AIG_isConstant___boxed(O, O, O, O, O, O) -> O; // Std.Sat.AIG.isConstant (boxed)
+        l_Std_Sat_AIG_isConstant___redArg(O, O, u8) -> u8; // Std.Sat.AIG.isConstant._redArg def (@& Object, @& Object, UInt8) : UInt8
+        l_Std_Sat_AIG_isConstant___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.isConstant._redArg (boxed)
+        l_Std_Sat_AIG_toGraphviz_go(O, O, O, O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toGraphviz.go def (Erased, @& Object, @& Object, @& Object, Object, @& Object, Erased, TObject, Erased, Object) : Object
+        l_Std_Sat_AIG_toGraphviz_go___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toGraphviz.go (boxed)
+        l_Std_Sat_AIG_toGraphviz_go___redArg(O, O, O, O) -> O; // Std.Sat.AIG.toGraphviz.go._redArg def (Object, @& Object, TObject, Object) : Object
+        l_Std_Sat_AIG_toGraphviz_go___redArg___boxed(O, O, O, O) -> O; // Std.Sat.AIG.toGraphviz.go._redArg (boxed)
+        l_Std_Sat_AIG_toGraphviz_invEdgeStyle(u8) -> O; // Std.Sat.AIG.toGraphviz.invEdgeStyle def (UInt8) : Object
+        l_Std_Sat_AIG_toGraphviz_invEdgeStyle___boxed(O) -> O; // Std.Sat.AIG.toGraphviz.invEdgeStyle (boxed)
+        l_Std_Sat_AIG_toGraphviz_toGraphvizString(O, O, O, O, O, O) -> O; // Std.Sat.AIG.toGraphviz.toGraphvizString def (Erased, @& Object, Object, @& Object, @& Object, TObject) : Object
+        l_Std_Sat_AIG_toGraphviz_toGraphvizString___boxed(O, O, O, O, O, O) -> O; // Std.Sat.AIG.toGraphviz.toGraphvizString (boxed)
+        l_Std_Sat_AIG_toGraphviz_toGraphvizString___redArg(O, O, O) -> O; // Std.Sat.AIG.toGraphviz.toGraphvizString._redArg def (Object, @& Object, TObject) : Object
+        l_Std_Sat_AIG_toGraphviz_toGraphvizString___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.toGraphviz.toGraphvizString._redArg (boxed)
+        l_Std_Sat_AIG_unexpandDenote(O, O, O) -> O; // Std.Sat.AIG.unexpandDenote def (TObject, @& TObject, Tagged) : Object
+        l_Std_Sat_AIG_unexpandDenote___boxed(O, O, O) -> O; // Std.Sat.AIG.unexpandDenote (boxed)
+    ];
+    aliases [l_Std_Sat_AIG_instHashableFanin, l_Std_Sat_AIG_instReprFanin];
+    globals [l_Std_Sat_AIG_instInhabitedFanin, l_Std_Sat_AIG_instInhabitedFanin_default, l_Std_Sat_AIG_Cache_empty___auto__1];
+    scalar_globals [];
+    port "Std.Sat.AIG.instDecidableEqFanin.decEq" = crate::derived::std_sat_aig_inst_decidable_eq_fanin_dec_eq {
+        fn l_Std_Sat_AIG_instDecidableEqFanin_decEq(x0: &lean_types::lean_std::sat::aig::basic::Fanin, x1: &lean_types::lean_std::sat::aig::basic::Fanin) -> bool;
+        boxed l_Std_Sat_AIG_instDecidableEqFanin_decEq___boxed;
+    }
+    port "Std.Sat.AIG.instHashableFanin.hash" = crate::derived::std_sat_aig_inst_hashable_fanin_hash {
+        fn l_Std_Sat_AIG_instHashableFanin_hash(x0: &lean_types::lean_std::sat::aig::basic::Fanin) -> u64;
+        boxed l_Std_Sat_AIG_instHashableFanin_hash___boxed;
+    }
+    port "Std.Sat.AIG.instReprFanin.repr" = crate::derived::std_sat_aig_inst_repr_fanin_repr {
+        fn l_Std_Sat_AIG_instReprFanin_repr(x0: lean_types::lean_std::sat::aig::basic::Fanin, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Sat_AIG_instReprFanin_repr___boxed;
+        red_arg l_Std_Sat_AIG_instReprFanin_repr___redArg(x0);
+    }
+    port "Std.Sat.AIG.toGraphviz" = crate::sat::lean_std::sat::aig::basic::to_graphviz {
+        fn l_Std_Sat_AIG_toGraphviz(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>) -> lean_obj::LString;
+        boxed l_Std_Sat_AIG_toGraphviz___boxed;
+        red_arg l_Std_Sat_AIG_toGraphviz___redArg(x2, x4);
+    }
+    port "Std.Sat.AIG.empty._redArg" = crate::gen_constants::d_l_std_sat_aig_empty_redarg {
+        fn l_Std_Sat_AIG_empty___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Std_Sat_AIG_empty___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_cnf = "Std.Sat.AIG.CNF";
+    initializers runtime_initialize_Std_Sat_AIG_CNF, meta_initialize_Std_Sat_AIG_CNF, initialize_Std_Sat_AIG_CNF;
+    imports [
+        Std_Sat_CNF: runtime_initialize_Std_Sat_CNF, initialize_Std_Sat_CNF;
+        Std_Sat_AIG_Lemmas: runtime_initialize_Std_Sat_AIG_Lemmas, initialize_Std_Sat_AIG_Lemmas;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_CNF, runtime_initialize_Std_Sat_AIG_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Std_Sat_AIG_toCNF_State_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
+        l_Std_Sat_AIG_toCNF_State_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.toCNF.State.empty" = crate::sat::lean_std::sat::aig::cnf::empty {
+        fn l_Std_Sat_AIG_toCNF_State_empty(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: &lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::cnf::State<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_toCNF_State_empty___boxed;
+        red_arg l_Std_Sat_AIG_toCNF_State_empty___redArg(x3 borrowed) boxed l_Std_Sat_AIG_toCNF_State_empty___redArg___boxed;
+    }
+    port "Std.Sat.AIG.toCNF'" = crate::sat::lean_std::sat::aig::cnf::to_cnf_prime {
+        fn l_Std_Sat_AIG_toCNF_x27(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::cnf::State<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::cnf::State<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_toCNF_x27___boxed;
+        red_arg l_Std_Sat_AIG_toCNF_x27___redArg(x1 borrowed, x2 borrowed, x3, x4) boxed l_Std_Sat_AIG_toCNF_x27___redArg___boxed;
+    }
+    port "Std.Sat.AIG.toCNF" = crate::sat::lean_std::sat::aig::cnf::to_cnf {
+        fn l_Std_Sat_AIG_toCNF(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>;
+        boxed l_Std_Sat_AIG_toCNF___boxed;
+        red_arg l_Std_Sat_AIG_toCNF___redArg(x1 borrowed, x2 borrowed, x3) boxed l_Std_Sat_AIG_toCNF___redArg___boxed;
+    }
+    port "Std.Sat.AIG.toCNF.State.cast._redArg" = crate::gen_constants::d_l_std_sat_aig_tocnf_state_cast_redarg {
+        fn l_Std_Sat_AIG_toCNF_State_cast___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Sat_AIG_toCNF_State_cast___redArg___boxed;
+    }
+    port "_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg" = crate::gen_constants::d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg {
+        fn l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_cached = "Std.Sat.AIG.Cached";
+    initializers runtime_initialize_Std_Sat_AIG_Cached, meta_initialize_Std_Sat_AIG_Cached, initialize_Std_Sat_AIG_Cached;
+    imports [
+        Std_Sat_AIG_Lemmas: runtime_initialize_Std_Sat_AIG_Lemmas, initialize_Std_Sat_AIG_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_AIG_Lemmas, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.mkAtomCached" = crate::sat::lean_std::sat::aig::cached::mk_atom_cached {
+        fn l_Std_Sat_AIG_mkAtomCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkAtomCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkConstCached" = crate::sat::lean_std::sat::aig::cached::mk_const_cached {
+        fn l_Std_Sat_AIG_mkConstCached(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: &lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: bool) -> lean_types::lean_std::sat::aig::basic::Ref<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_mkConstCached___boxed;
+        red_arg l_Std_Sat_AIG_mkConstCached___redArg(x4) boxed l_Std_Sat_AIG_mkConstCached___redArg___boxed;
+    }
+    port "Std.Sat.AIG.mkGateCached" = crate::sat::lean_std::sat::aig::cached::mk_gate_cached {
+        fn l_Std_Sat_AIG_mkGateCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkGateCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkGateCached.go" = crate::sat::lean_std::sat::aig::cached::go {
+        fn l_Std_Sat_AIG_mkGateCached_go(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkGateCached_go___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_cachedgates = "Std.Sat.AIG.CachedGates";
+    initializers runtime_initialize_Std_Sat_AIG_CachedGates, meta_initialize_Std_Sat_AIG_CachedGates, initialize_Std_Sat_AIG_CachedGates;
+    imports [
+        Std_Sat_AIG_CachedLemmas: runtime_initialize_Std_Sat_AIG_CachedLemmas, initialize_Std_Sat_AIG_CachedLemmas;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_AIG_CachedLemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.mkNotCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_not_cached {
+        fn l_Std_Sat_AIG_mkNotCached(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::Ref<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_mkNotCached___boxed;
+        red_arg l_Std_Sat_AIG_mkNotCached___redArg(x3, x4);
+    }
+    port "Std.Sat.AIG.mkAndCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_and_cached {
+        fn l_Std_Sat_AIG_mkAndCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkAndCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkOrCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_or_cached {
+        fn l_Std_Sat_AIG_mkOrCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkOrCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkXorCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_xor_cached {
+        fn l_Std_Sat_AIG_mkXorCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkXorCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkBEqCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_beq_cached {
+        fn l_Std_Sat_AIG_mkBEqCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkBEqCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.mkImpCached" = crate::sat::lean_std::sat::aig::cached_gates::mk_imp_cached {
+        fn l_Std_Sat_AIG_mkImpCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::BinaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkImpCached___redArg(x1, x2, x3, x4);
+    }
+}
+
+lean_obj::export! {
+    module std_sat_aig_if = "Std.Sat.AIG.If";
+    initializers runtime_initialize_Std_Sat_AIG_If, meta_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+    imports [
+        Std_Sat_AIG_LawfulVecOperator: runtime_initialize_Std_Sat_AIG_LawfulVecOperator, initialize_Std_Sat_AIG_LawfulVecOperator;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Sat_AIG_LawfulVecOperator, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Sat.AIG.mkIfCached" = crate::sat::lean_std::sat::aig::r#if::mk_if_cached {
+        fn l_Std_Sat_AIG_mkIfCached(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::TernaryInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>;
+        red_arg l_Std_Sat_AIG_mkIfCached___redArg(x1, x2, x3, x4);
+    }
+    port "Std.Sat.AIG.RefVec.ite" = crate::sat::lean_std::sat::aig::r#if::ref_vec_ite {
+        fn l_Std_Sat_AIG_RefVec_ite(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_obj::Nat, x4: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x5: lean_types::lean_std::sat::aig::r#if::IfInput<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::RefVecEntry<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_RefVec_ite___boxed;
+        red_arg l_Std_Sat_AIG_RefVec_ite___redArg(x1, x2, x3 borrowed, x4, x5) boxed l_Std_Sat_AIG_RefVec_ite___redArg___boxed;
+    }
+    port "Std.Sat.AIG.RefVec.ite.go" = crate::sat::lean_std::sat::aig::r#if::ref_vec_ite_go {
+        fn l_Std_Sat_AIG_RefVec_ite_go(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_obj::Nat, x4: lean_types::lean_std::sat::aig::basic::AIG<lean_obj::Obj>, x5: lean_obj::Nat, x6: _ O, x7: lean_types::lean_std::sat::aig::basic::Ref<lean_obj::Obj>, x8: &lean_types::lean_std::sat::aig::basic::RefVec<lean_obj::Obj>, x9: &lean_types::lean_std::sat::aig::basic::RefVec<lean_obj::Obj>, x10: lean_types::lean_std::sat::aig::basic::RefVec<lean_obj::Obj>) -> lean_types::lean_std::sat::aig::basic::RefVecEntry<lean_obj::Obj>;
+        boxed l_Std_Sat_AIG_RefVec_ite_go___boxed;
+        red_arg l_Std_Sat_AIG_RefVec_ite_go___redArg(x1, x2, x3 borrowed, x4, x5, x7, x8 borrowed, x9 borrowed, x10) boxed l_Std_Sat_AIG_RefVec_ite_go___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module std_sync_mutex = "Std.Sync.Mutex";
     initializers runtime_initialize_Std_Sync_Mutex, meta_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
     imports [
@@ -2953,6 +3259,311 @@ lean_obj::export! {
     }
     global l___private_Std_Sync_Mutex_0__Std_BaseMutexImpl = crate::gen_constants::c_l_private_std_sync_mutex_0_std_basemuteximpl;
     global l___private_Std_Sync_Mutex_0__Std_CondvarImpl = crate::gen_constants::c_l_private_std_sync_mutex_0_std_condvarimpl;
+}
+
+lean_obj::export! {
+    module std_tactic_bvdecide_bitblast_bvexpr_basic = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic";
+    initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
+    imports [
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Std_Tactic_BVDecide_Bitblast_BoolExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BoolExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BoolExpr_Basic;
+        Init_Data_RArray: runtime_initialize_Init_Data_RArray, initialize_Init_Data_RArray;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+        Init_Data_BitVec_Lemmas: runtime_initialize_Init_Data_BitVec_Lemmas, initialize_Init_Data_BitVec_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BoolExpr_Basic, runtime_initialize_Init_Data_RArray, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Data_BitVec_Lemmas, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Std_Tactic_BVDecide_BVBinOp_add_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.add.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_add_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.add.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_add_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.add.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_add_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.add.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_and_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.and.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_and_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.and.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_and_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.and.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_and_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.and.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_ctorElim(O, O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.ctorElim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_ctorElim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_ctorElim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.ctorElim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_eval(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.eval def (@& TObject, UInt8, @& TObject, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_eval___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.eval (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_mul_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.mul.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_mul_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.mul.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_mul_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.mul.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_mul_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.mul.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_ofNat(O) -> u8; // Std.Tactic.BVDecide.BVBinOp.ofNat def (@& TObject) : UInt8
+        l_Std_Tactic_BVDecide_BVBinOp_ofNat___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.ofNat (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_or_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.or.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_or_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.or.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_or_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.or.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_or_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.or.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_toString(u8) -> O; // Std.Tactic.BVDecide.BVBinOp.toString def (UInt8) : Object
+        l_Std_Tactic_BVDecide_BVBinOp_toString___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.toString (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_udiv_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.udiv.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_udiv_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.udiv.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_udiv_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.udiv.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_udiv_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.udiv.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_umod_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.umod.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_umod_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.umod.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_umod_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.umod.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_umod_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.umod.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_xor_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.xor.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_xor_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinOp.xor.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinOp_xor_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinOp.xor.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinOp_xor_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinOp.xor.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_ctorElim(O, O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinPred_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.ctorElim (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_ctorElim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinPred.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinPred_ctorElim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinPred.ctorElim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_eq_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.eq.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinPred_eq_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.eq.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_eq_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinPred.eq.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinPred_eq_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinPred.eq.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_eval(O, u8, O, O) -> u8; // Std.Tactic.BVDecide.BVBinPred.eval def (@& TObject, UInt8, @& TObject, @& TObject) : UInt8
+        l_Std_Tactic_BVDecide_BVBinPred_eval___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.eval (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_eval___redArg(u8, O, O) -> u8; // Std.Tactic.BVDecide.BVBinPred.eval._redArg def (UInt8, @& TObject, @& TObject) : UInt8
+        l_Std_Tactic_BVDecide_BVBinPred_eval___redArg___boxed(O, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.eval._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_ofNat(O) -> u8; // Std.Tactic.BVDecide.BVBinPred.ofNat def (@& TObject) : UInt8
+        l_Std_Tactic_BVDecide_BVBinPred_ofNat___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinPred.ofNat (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_toString(u8) -> O; // Std.Tactic.BVDecide.BVBinPred.toString def (UInt8) : Object
+        l_Std_Tactic_BVDecide_BVBinPred_toString___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinPred.toString (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_ult_elim(O, u8, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.ult.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinPred_ult_elim___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVBinPred.ult.elim (boxed)
+        l_Std_Tactic_BVDecide_BVBinPred_ult_elim___redArg(O) -> O; // Std.Tactic.BVDecide.BVBinPred.ult.elim._redArg def (@& TObject) : TObject
+        l_Std_Tactic_BVDecide_BVBinPred_ult_elim___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVBinPred.ult.elim._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_Assignment_get(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.Assignment.get def (@& Object, @& TObject) : Object
+        l_Std_Tactic_BVDecide_BVExpr_Assignment_get___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.Assignment.get (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_append___override___redArg(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.append._override._redArg def (TObject, TObject, TObject, Object, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_append_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.append.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_append_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.append.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_append_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.append.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_arithShiftRight___override(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.arithShiftRight._override def (TObject, TObject, Object, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_arithShiftRight_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.arithShiftRight.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_arithShiftRight_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.arithShiftRight.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_arithShiftRight_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.arithShiftRight.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_bin___override(O, O, u8, O) -> O; // Std.Tactic.BVDecide.BVExpr.bin._override def (TObject, Object, UInt8, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_bin___override___boxed(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.bin._override (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_bin_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.bin.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_bin_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.bin.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_bin_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.bin.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_const___override(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.const._override def (TObject, TObject) : Object
+        l_Std_Tactic_BVDecide_BVExpr_const_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.const.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_const_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.const.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_const_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.const.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_ctorElim(O, O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.ctorElim def (Erased, @& TObject, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_ctorElim___boxed(O, O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.ctorElim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_ctorElim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_decEq(O, O, O) -> u8; // Std.Tactic.BVDecide.BVExpr.decEq def (@& TObject, @& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_BVExpr_decEq___boxed(O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.decEq (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_decEq___redArg(O, O) -> u8; // Std.Tactic.BVDecide.BVExpr.decEq._redArg def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_BVExpr_decEq___redArg___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.decEq._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_eval(O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.eval def (TObject, @& Object, Object) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_eval___boxed(O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.eval (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_extract___override(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract._override def (TObject, TObject, TObject, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_extract_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_extract_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_extract_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec(O, O) -> u8; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq(O, O) -> u8; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_instHashable(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable def (@& TObject) : Object
+        l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash(O) -> u64; // Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash def (@& Object) : UInt64
+        l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_instHashable___boxed(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_instHashable___redArg() -> O; // Std.Tactic.BVDecide.BVExpr.instHashable._redArg def (Void) : Object
+        l_Std_Tactic_BVDecide_BVExpr_instHashable___redArg___boxed(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable._redArg (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_instToString(O) -> O; // Std.Tactic.BVDecide.BVExpr.instToString def (TObject) : Object
+        l_Std_Tactic_BVDecide_BVExpr_replicate___override___redArg(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.replicate._override._redArg def (TObject, TObject, TObject, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_replicate_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.replicate.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_replicate_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.replicate.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_replicate_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.replicate.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_shiftLeft___override(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftLeft._override def (TObject, TObject, Object, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_shiftLeft_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftLeft.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_shiftLeft_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftLeft.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_shiftLeft_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftLeft.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_shiftRight___override(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftRight._override def (TObject, TObject, Object, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_shiftRight_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftRight.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_shiftRight_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftRight.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_shiftRight_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.shiftRight.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_toString(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.toString def (TObject, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_un___override(O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.un._override def (TObject, TObject, Object) : Object
+        l_Std_Tactic_BVDecide_BVExpr_un_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.un.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_un_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.un.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_un_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.un.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_var___override(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.var._override def (TObject, TObject) : Object
+        l_Std_Tactic_BVDecide_BVExpr_var_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.var.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVExpr_var_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.var.elim (boxed)
+        l_Std_Tactic_BVDecide_BVExpr_var_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.var.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVLogicalExpr_eval(O, O) -> u8; // Std.Tactic.BVDecide.BVLogicalExpr.eval def (Object, Object) : UInt8
+        l_Std_Tactic_BVDecide_BVLogicalExpr_eval___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVLogicalExpr.eval (boxed)
+        l_Std_Tactic_BVDecide_BVPred_bin_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVPred.bin.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVPred_bin_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVPred.bin.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVPred_ctorElim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVPred.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVPred_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVPred.ctorElim (boxed)
+        l_Std_Tactic_BVDecide_BVPred_ctorElim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVPred.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVPred_eval(O, O) -> u8; // Std.Tactic.BVDecide.BVPred.eval def (@& Object, Object) : UInt8
+        l_Std_Tactic_BVDecide_BVPred_eval___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVPred.eval (boxed)
+        l_Std_Tactic_BVDecide_BVPred_getLsbD_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVPred.getLsbD.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVPred_getLsbD_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVPred.getLsbD.elim._redArg def (Object, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVPred_toString(O) -> O; // Std.Tactic.BVDecide.BVPred.toString def (Object) : Object
+        l_Std_Tactic_BVDecide_BVUnOp_arithShiftRightConst_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.arithShiftRightConst.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_arithShiftRightConst_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.arithShiftRightConst.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_clz_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.clz.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_clz_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.clz.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_cpop_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.cpop.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_cpop_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.cpop.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_ctorElim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.ctorElim (boxed)
+        l_Std_Tactic_BVDecide_BVUnOp_ctorElim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_eval(O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.eval def (TObject, @& TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_eval___boxed(O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.eval (boxed)
+        l_Std_Tactic_BVDecide_BVUnOp_not_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.not.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_not_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.not.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_reverse_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.reverse.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_reverse_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.reverse.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_rotateLeft_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.rotateLeft.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_rotateLeft_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.rotateLeft.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_rotateRight_elim(O, O, O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.rotateRight.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_rotateRight_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVUnOp.rotateRight.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Tactic_BVDecide_BVUnOp_toString(O) -> O; // Std.Tactic.BVDecide.BVUnOp.toString def (TObject) : Object
+        l_Std_Tactic_BVDecide_instDecidableEqBVBinOp(u8, u8) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBinOp def (UInt8, UInt8) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVBinOp___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBinOp (boxed)
+        l_Std_Tactic_BVDecide_instDecidableEqBVBinPred(u8, u8) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBinPred def (UInt8, UInt8) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVBinPred___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBinPred (boxed)
+        l_Std_Tactic_BVDecide_instDecidableEqBVBit(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBit def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBit (boxed)
+        l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBit.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBit.decEq (boxed)
+        l_Std_Tactic_BVDecide_instDecidableEqBVPred(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVPred def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVPred___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVPred (boxed)
+        l_Std_Tactic_BVDecide_instDecidableEqBVPred_decEq(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVPred.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVPred_decEq___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVPred.decEq (boxed)
+        l_Std_Tactic_BVDecide_instDecidableEqBVUnOp(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVUnOp def (@& TObject, @& TObject) : UInt8
+        l_Std_Tactic_BVDecide_instDecidableEqBVUnOp___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVUnOp (boxed)
+        l_Std_Tactic_BVDecide_instHashableBVBit_hash(O) -> u64; // Std.Tactic.BVDecide.instHashableBVBit.hash def (@& Object) : UInt64
+        l_Std_Tactic_BVDecide_instHashableBVBit_hash___boxed(O) -> O; // Std.Tactic.BVDecide.instHashableBVBit.hash (boxed)
+        l_Std_Tactic_BVDecide_instHashableBVPred_hash(O) -> u64; // Std.Tactic.BVDecide.instHashableBVPred.hash def (@& Object) : UInt64
+        l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed(O) -> O; // Std.Tactic.BVDecide.instHashableBVPred.hash (boxed)
+        l_Std_Tactic_BVDecide_instReprBVBit_repr(O, O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr def (Object, @& TObject) : TObject
+        l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed(O, O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr (boxed)
+        l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg(O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Std_Tactic_BVDecide_BVBinOp_instToString, l_Std_Tactic_BVDecide_BVBinPred_instToString, l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec, l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec, l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec_default, l_Std_Tactic_BVDecide_BVPred_instToString, l_Std_Tactic_BVDecide_BVUnOp_instToString, l_Std_Tactic_BVDecide_instHashableBVBinOp, l_Std_Tactic_BVDecide_instHashableBVBinPred, l_Std_Tactic_BVDecide_instHashableBVBit, l_Std_Tactic_BVDecide_instHashableBVPred, l_Std_Tactic_BVDecide_instHashableBVUnOp, l_Std_Tactic_BVDecide_instInhabitedBVBit, l_Std_Tactic_BVDecide_instReprBVBit, l_Std_Tactic_BVDecide_instToStringBVBit];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Tactic.BVDecide.instHashableBVBinOp.hash" = crate::derived::std_tactic_bvdecide_inst_hashable_bvbin_op_hash {
+        fn l_Std_Tactic_BVDecide_instHashableBVBinOp_hash(x0: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinOp) -> u64;
+        boxed l_Std_Tactic_BVDecide_instHashableBVBinOp_hash___boxed;
+    }
+    port "Std.Tactic.BVDecide.instHashableBVBinPred.hash" = crate::derived::std_tactic_bvdecide_inst_hashable_bvbin_pred_hash {
+        fn l_Std_Tactic_BVDecide_instHashableBVBinPred_hash(x0: u8 as lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinPred) -> u64;
+        boxed l_Std_Tactic_BVDecide_instHashableBVBinPred_hash___boxed;
+    }
+    port "Std.Tactic.BVDecide.instDecidableEqBVUnOp.decEq" = crate::derived::std_tactic_bvdecide_inst_decidable_eq_bvun_op_dec_eq {
+        fn l_Std_Tactic_BVDecide_instDecidableEqBVUnOp_decEq(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp) -> bool;
+        boxed l_Std_Tactic_BVDecide_instDecidableEqBVUnOp_decEq___boxed;
+    }
+    port "Std.Tactic.BVDecide.instHashableBVUnOp.hash" = crate::derived::std_tactic_bvdecide_inst_hashable_bvun_op_hash {
+        fn l_Std_Tactic_BVDecide_instHashableBVUnOp_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp) -> u64;
+        boxed l_Std_Tactic_BVDecide_instHashableBVUnOp_hash___boxed;
+    }
+    port "Std.Tactic.BVDecide.instToStringBVBit._lam_0" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_to_string_bv_bit_lam_0 {
+        fn l_Std_Tactic_BVDecide_instToStringBVBit___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    module std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure";
+    initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure;
+    imports [
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Sat_AIG_empty___at___00Std_Tactic_BVDecide_BVLogicalExpr_bitblast_spec__0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0"] meta [];
+    port "Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache {
+        fn l_Std_Tactic_BVDecide_BVLogicalExpr_bitblastWithCache(x0: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred>, x1: lean_types::lean_std::sat::aig::basic::AIG<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit>, x2: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache) -> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::Return;
+    }
+    port "Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.go" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::go {
+        fn l_Std_Tactic_BVDecide_BVLogicalExpr_bitblastWithCache_go(x0: lean_types::lean_std::sat::aig::basic::AIG<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit>, x1: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred>, x2: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache) -> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::Return;
+    }
+    port "Std.Tactic.BVDecide.BVLogicalExpr.bitblast" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast {
+        fn l_Std_Tactic_BVDecide_BVLogicalExpr_bitblast(x0: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred>) -> lean_types::lean_std::sat::aig::basic::Entrypoint<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit>;
+    }
+    global l_Std_Sat_AIG_empty___at___00Std_Tactic_BVDecide_BVLogicalExpr_bitblast_spec__0 = crate::gen_constants::c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0;
+}
+
+lean_obj::export! {
+    module std_tactic_bvdecide_lrat_parser = "Std.Tactic.BVDecide.LRAT.Parser";
+    initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, meta_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
+    imports [
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Std_Tactic_BVDecide_LRAT_Actions: runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, initialize_Std_Tactic_BVDecide_LRAT_Actions;
+        Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
+    ];
+    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, runtime_initialize_Std_Internal_Parsec] meta [];
+    forward [
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillNegOrZero(O, O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillNegOrZero def (Erased, Object, Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillNegOrZero___redArg(O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillNegOrZero._redArg def (Object, Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillZero(O, O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillZero def (Erased, Object, Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillZero___redArg(O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillZero._redArg def (Object, Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseAction(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseAction def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseActions(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseActions def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseClause(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseClause def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseId(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseId def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseIdList(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseIdList def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseLit(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseLit def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseNeg(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseNeg def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parsePos(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parsePos def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseRatHints(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseRatHints def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseRes(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseRes def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Binary_parseZero(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.parseZero def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseAction(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseAction def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseActions(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseActions def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseClause(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseClause def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseDelete(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseDelete def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseId(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseId def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseIdList(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseIdList def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseLit(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseLit def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseNeg(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseNeg def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parsePos(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parsePos def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseRat(O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseRat def (TObject, Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseRes(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseRes def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_parseZero(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.parseZero def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_Text_skipNewline(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Text.skipNewline def (Object) : Object
+        l_Std_Tactic_BVDecide_LRAT_Parser_parseActions(O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.parseActions def (Object) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Tactic.BVDecide.LRAT.loadLRATProof" = crate::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof {
+        fn l_Std_Tactic_BVDecide_LRAT_loadLRATProof(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> eio lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>;
+        boxed l_Std_Tactic_BVDecide_LRAT_loadLRATProof___boxed;
+    }
+    port "Std.Tactic.BVDecide.LRAT.parseLRATProof" = crate::sat::lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof {
+        fn l_Std_Tactic_BVDecide_LRAT_parseLRATProof(x0: lean_types::ByteArray) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>>;
+    }
+    port "Std.Tactic.BVDecide.LRAT.lratProofToString" = crate::sat::lean_std::tactic::bv_decide::lrat::parser::lrat_proof_to_string {
+        fn l_Std_Tactic_BVDecide_LRAT_lratProofToString(x0: &lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>) -> lean_obj::LString;
+        boxed l_Std_Tactic_BVDecide_LRAT_lratProofToString___boxed;
+    }
+    port "Std.Tactic.BVDecide.LRAT.lratProofToBinary" = crate::sat::lean_std::tactic::bv_decide::lrat::parser::lrat_proof_to_binary {
+        fn l_Std_Tactic_BVDecide_LRAT_lratProofToBinary(x0: &lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>) -> lean_types::ByteArray;
+        boxed l_Std_Tactic_BVDecide_LRAT_lratProofToBinary___boxed;
+    }
+    port "Std.Tactic.BVDecide.LRAT.dumpLRATProof" = crate::sat::lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof {
+        fn l_Std_Tactic_BVDecide_LRAT_dumpLRATProof(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>, x2: bool, x3: void) -> eio ();
+        boxed l_Std_Tactic_BVDecide_LRAT_dumpLRATProof___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3340,5 +3951,29 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_dynamic, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sync_mutex];
+    pending std_sat_aig_basic_pending;
+    global l_Std_Sat_AIG_instHashableFanin = crate::derived::std_sat_aig_inst_hashable_fanin;
+    global l_Std_Sat_AIG_instInhabitedFanin = crate::derived::std_sat_aig_inst_inhabited_fanin;
+    global l_Std_Sat_AIG_instInhabitedFanin_default = crate::derived::std_sat_aig_inst_inhabited_fanin_default;
+    global l_Std_Sat_AIG_instReprFanin = crate::derived::std_sat_aig_inst_repr_fanin;
+    global l_Std_Sat_AIG_Cache_empty___auto__1 = crate::gen_constants::c_l_std_sat_aig_cache_empty_auto_1;
+}
+
+lean_obj::export! {
+    pending std_tactic_bvdecide_bitblast_bvexpr_basic_pending;
+    global l_Std_Tactic_BVDecide_instHashableBVBinOp = crate::derived::std_tactic_bvdecide_inst_hashable_bvbin_op;
+    global l_Std_Tactic_BVDecide_instHashableBVBinPred = crate::derived::std_tactic_bvdecide_inst_hashable_bvbin_pred;
+    global l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec = crate::derived::std_tactic_bvdecide_bvexpr_inst_inhabited_packed_bit_vec;
+    global l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec_default = crate::derived::std_tactic_bvdecide_bvexpr_inst_inhabited_packed_bit_vec_default;
+    global l_Std_Tactic_BVDecide_instHashableBVUnOp = crate::derived::std_tactic_bvdecide_inst_hashable_bvun_op;
+    global l_Std_Tactic_BVDecide_BVBinOp_instToString = crate::gen_constants::c_l_std_tactic_bvdecide_bvbinop_insttostring;
+    global l_Std_Tactic_BVDecide_BVBinPred_instToString = crate::gen_constants::c_l_std_tactic_bvdecide_bvbinpred_insttostring;
+    global l_Std_Tactic_BVDecide_BVPred_instToString = crate::gen_constants::c_l_std_tactic_bvdecide_bvpred_insttostring;
+    global l_Std_Tactic_BVDecide_BVUnOp_instToString = crate::gen_constants::c_l_std_tactic_bvdecide_bvunop_insttostring;
+    global l_Std_Tactic_BVDecide_instInhabitedBVBit = crate::gen_constants::c_l_std_tactic_bvdecide_instinhabitedbvbit;
+    global l_Std_Tactic_BVDecide_instToStringBVBit = crate::gen_constants::c_l_std_tactic_bvdecide_insttostringbvbit;
+}
+
+lean_obj::export! {
+    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_dynamic, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
 }
