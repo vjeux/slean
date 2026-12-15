@@ -33,6 +33,16 @@ pub mod init {
                 pub static INST_HASHABLE_NAT: lean_types::init::prelude::Hashable<lean_obj::Nat> = crate::exports::init_data_hashable::l_instHashableNat;
             }
         }
+        pub mod int {
+            pub mod linear {
+                lean_obj::own_global! {
+                    /// `Int.Internal.Linear.instBEqExpr`
+                    pub static INST_B_EQ_EXPR: lean_types::init::prelude::BEq<lean_types::init::data::int::linear::Expr> = crate::exports::init_data_int_linear::l_Int_Internal_Linear_instBEqExpr;
+                    /// `Int.Internal.Linear.instBEqPoly`
+                    pub static INST_B_EQ_POLY: lean_types::init::prelude::BEq<lean_types::init::data::int::linear::Poly> = crate::exports::init_data_int_linear::l_Int_Internal_Linear_instBEqPoly;
+                }
+            }
+        }
         pub mod random {
             lean_obj::own_global! {
                 /// `IO.stdGenRef`
@@ -49,13 +59,33 @@ pub mod init {
         }
     }
     pub mod grind {
+        pub mod ac {
+            lean_obj::own_global! {
+                /// `Lean.Grind.AC.instInhabitedSeq`
+                pub static INST_INHABITED_SEQ: lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Seq> = crate::exports::init_grind_ac::l_Lean_Grind_AC_instInhabitedSeq;
+                /// `Lean.Grind.AC.instInhabitedExpr`
+                pub static INST_INHABITED_EXPR: lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Expr> = crate::exports::init_grind_ac::l_Lean_Grind_AC_instInhabitedExpr;
+            }
+        }
         pub mod ring {
             pub mod comm_solver {
                 lean_obj::own_global! {
+                    /// `Lean.Grind.CommRing.instBEqPoly`
+                    pub static INST_B_EQ_POLY: lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Poly> = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instBEqPoly;
                     /// `Lean.Grind.CommRing.instInhabitedPoly.default`
                     pub static INST_INHABITED_POLY_DEFAULT: lean_types::init::grind::ring::comm_solver::Poly = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instInhabitedPoly_default;
+                    /// `Lean.Grind.CommRing.instBEqExpr`
+                    pub static INST_B_EQ_EXPR: lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Expr> = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instBEqExpr;
+                    /// `Lean.Grind.CommRing.instHashableExpr`
+                    pub static INST_HASHABLE_EXPR: lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Expr> = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instHashableExpr;
+                    /// `Lean.Grind.CommRing.instHashablePoly`
+                    pub static INST_HASHABLE_POLY: lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Poly> = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instHashablePoly;
                     /// `Lean.Grind.CommRing.instInhabitedExpr.default`
                     pub static INST_INHABITED_EXPR_DEFAULT: lean_types::init::grind::ring::comm_solver::Expr = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instInhabitedExpr_default;
+                    /// `Lean.Grind.CommRing.instHashableMon`
+                    pub static INST_HASHABLE_MON: lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Mon> = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instHashableMon;
+                    /// `Lean.Grind.CommRing.instBEqMon`
+                    pub static INST_B_EQ_MON: lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Mon> = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instBEqMon;
                 }
             }
         }
@@ -76,8 +106,12 @@ pub mod init {
     }
     pub mod meta_types {
         lean_obj::own_global! {
+            /// `Lean.Meta.Simp.instInhabitedConfig.default`
+            pub static INST_INHABITED_CONFIG_DEFAULT: lean_types::init::meta_types::SimpConfig = crate::exports::init_metatypes::l_Lean_Meta_Simp_instInhabitedConfig_default;
             /// `Lean.Meta.Simp.neutralConfig`
             pub static NEUTRAL_CONFIG: lean_types::init::meta_types::SimpConfig = crate::exports::init_metatypes::l_Lean_Meta_Simp_neutralConfig;
+            /// `Lean.instInhabitedNameGenerator.default`
+            pub static INST_INHABITED_NAME_GENERATOR_DEFAULT: lean_types::init::meta_types::NameGenerator = crate::exports::init_metatypes::l_Lean_instInhabitedNameGenerator_default;
         }
     }
     pub mod omega {
