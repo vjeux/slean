@@ -99,7 +99,13 @@ impl Environment {
         let k = <lean_types::lean::environment::KernelEnvironment as lean_obj::Value>::cast_ref(
             &self.0,
         );
-        lean_obj::Value::as_obj(k.const2_mod_idx()).clone()
+        // spec 036 FR2: v4.37 removed `const2ModIdx` from `KernelEnvironment` (moved into
+        // `ConstMap.map₁`); `header` is equally immutable across `addDecl`s of one import closure.
+        slean_version::if_else_ge_4_37!({
+            lean_obj::Value::as_obj(k.header()).clone()
+        } else {
+            lean_obj::Value::as_obj(k.const2_mod_idx()).clone()
+        })
     }
 
     /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through

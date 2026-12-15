@@ -1322,6 +1322,14 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             Ok(if failed { None } else { Some(r) })
         }
         ExprView::App { r#fn, arg } => {
+            // spec 036 FR3: Lean v4.37.0 (`src/Lean/Meta/WHNF.lean`, lean4#17079): do not visit
+            // the discarded branch of `Bool.and`/`Bool.or`/`cond`/`ite`/`dite` where a marked
+            // `match` may be stuck.
+            slean_version::if_ge_4_37! {
+                if let Some(reduced) = reduce_smart_unfolding_cond_q(m, e)? {
+                    return su_go(m, &reduced);
+                }
+            }
             let Some(f) = su_go(m, r#fn)? else {
                 return Ok(None);
             };
@@ -1347,6 +1355,133 @@ fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
             }
         }
         _ => Ok(Some(e.clone())),
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `reduceSmartUnfoldingCond? e` (`src/Lean/Meta/WHNF.lean:733`, Lean v4.37.0, lean4#17079):
+    /// `ite`, `dite`, `cond`, `Bool.and`, and `Bool.or` are `match`-expressions in disguise; when
+    /// `e` applies one and its condition reduces to `Bool.true` or `Bool.false`, return the
+    /// selected branch without traversing the discarded one.
+    fn reduce_smart_unfolding_cond_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+        use lean_obj::LeanLazy;
+        use slean_core::rt::names::name;
+        static N_BOOL: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool"]));
+        static N_BOOL_TRUE: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "true"]));
+        static N_BOOL_FALSE: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "false"]));
+        static N_BOOL_AND: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "and"]));
+        static N_BOOL_OR: LeanLazy<Name> = LeanLazy::new(|| name(&["Bool", "or"]));
+        static N_COND: LeanLazy<Name> = LeanLazy::new(|| name(&["cond"]));
+        static N_ITE: LeanLazy<Name> = LeanLazy::new(|| name(&["ite"]));
+        static N_DITE: LeanLazy<Name> = LeanLazy::new(|| name(&["dite"]));
+        static N_DECIDABLE_DECIDE: LeanLazy<Name> =
+            LeanLazy::new(|| name(&["Decidable", "decide"]));
+        static N_EQ_REFL: LeanLazy<Name> = LeanLazy::new(|| name(&["Eq", "refl"]));
+        static N_OF_DECIDE_TRUE: LeanLazy<Name> = LeanLazy::new(|| name(&["of_decide_eq_true"]));
+        static N_OF_DECIDE_FALSE: LeanLazy<Name> = LeanLazy::new(|| name(&["of_decide_eq_false"]));
+
+        fn mk_const0(n: &Name) -> Expr {
+            Expr::r#const(n.clone(), List::nil())
+        }
+        fn mk_decide(c: &Expr, h: &Expr) -> Expr {
+            Expr::app(Expr::app(mk_const0(N_DECIDABLE_DECIDE.get()), c.clone()), h.clone())
+        }
+        fn select(m: &mut MetaM<'_>, c: Expr, t: Expr, f: Expr) -> MetaResult<Option<Expr>> {
+            let c = whnf_imp(m, c)?;
+            if let ExprView::Const { decl_name, .. } = c.view() {
+                if decl_name == N_BOOL_TRUE.get() {
+                    return Ok(Some(t));
+                }
+                if decl_name == N_BOOL_FALSE.get() {
+                    return Ok(Some(f));
+                }
+            }
+            Ok(None)
+        }
+
+        let head = e.get_app_fn();
+        let ExprView::Const { decl_name, .. } = head.view() else {
+            return Ok(None);
+        };
+        if decl_name == N_BOOL_AND.get() {
+            let args = e.get_app_args();
+            if args.len() == 2 {
+                return select(
+                    m,
+                    args[0].clone(),
+                    args[1].clone(),
+                    mk_const0(N_BOOL_FALSE.get()),
+                );
+            }
+            return Ok(None);
+        }
+        if decl_name == N_BOOL_OR.get() {
+            let args = e.get_app_args();
+            if args.len() == 2 {
+                return select(
+                    m,
+                    args[0].clone(),
+                    mk_const0(N_BOOL_TRUE.get()),
+                    args[1].clone(),
+                );
+            }
+            return Ok(None);
+        }
+        if decl_name == N_COND.get() {
+            let args = e.get_app_args();
+            if args.len() == 4 {
+                return select(m, args[1].clone(), args[2].clone(), args[3].clone());
+            }
+            return Ok(None);
+        }
+        if decl_name == N_ITE.get() {
+            let args = e.get_app_args();
+            if args.len() == 5 {
+                return select(
+                    m,
+                    mk_decide(&args[1], &args[2]),
+                    args[3].clone(),
+                    args[4].clone(),
+                );
+            }
+            return Ok(None);
+        }
+        if decl_name == N_DITE.get() {
+            let args = e.get_app_args();
+            if args.len() == 5 {
+                let c = &args[1];
+                let h = &args[2];
+                let d = mk_decide(c, h);
+                let lvl1 = List::cons(Level::succ(Level::zero()), List::nil());
+                let eq_refl_bool = Expr::app(
+                    Expr::r#const(N_EQ_REFL.get().clone(), lvl1),
+                    mk_const0(N_BOOL.get()),
+                );
+                let mk_proof = |dn: &Name, b: Expr| {
+                    let refl = Expr::app(eq_refl_bool.clone(), b);
+                    Expr::app(
+                        Expr::app(Expr::app(mk_const0(dn), c.clone()), h.clone()),
+                        refl,
+                    )
+                };
+                let t_branch = slean_data::vocab::expr2::beta(
+                    args[3].clone(),
+                    LArray::from_vec(vec![mk_proof(
+                        N_OF_DECIDE_TRUE.get(),
+                        mk_const0(N_BOOL_TRUE.get()),
+                    )]),
+                );
+                let e_branch = slean_data::vocab::expr2::beta(
+                    args[4].clone(),
+                    LArray::from_vec(vec![mk_proof(
+                        N_OF_DECIDE_FALSE.get(),
+                        mk_const0(N_BOOL_FALSE.get()),
+                    )]),
+                );
+                return select(m, d, t_branch, e_branch);
+            }
+        }
+        Ok(None)
     }
 }
 

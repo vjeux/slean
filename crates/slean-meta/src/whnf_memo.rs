@@ -405,11 +405,25 @@ fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
         | u64::from(mc.in_type_class_resolution()) << 2
         | u64::from(mc.cache_infer_type()) << 3;
     let cc = m.inner().ctx();
-    parts[7] = cc.to_cold().as_obj().addr() as u64;
-    held.push(cc.to_cold().as_obj().clone());
+    // spec 036 FR2: `Core.Context.toCold` appeared in v4.35, and `optionFlags` / `isRecordingDeps`
+    // in v4.36.
+    slean_version::if_else_ge_4_35!({
+        parts[7] = cc.to_cold().as_obj().addr() as u64;
+        held.push(cc.to_cold().as_obj().clone());
+    } else {
+        parts[7] = cc.options().as_obj().addr() as u64;
+        held.push(cc.options().as_obj().clone());
+    });
     // Not `currRecDepth`: the entry records it, and a hit needs a depth at most that.
-    parts[9] = u64::from(cc.option_flags());
-    parts[10] = u64::from(cc.suppress_elab_errors()) | u64::from(cc.is_recording_deps()) << 1;
+    slean_version::if_else_ge_4_36!({
+        parts[9] = u64::from(cc.option_flags());
+        parts[10] = u64::from(cc.suppress_elab_errors()) | u64::from(cc.is_recording_deps()) << 1;
+    } else {
+        // On v4.35, `options` lives inside `to_cold()` (already keyed in `parts[7]`); on <= v4.34,
+        // `parts[7]` keys `cc.options()` directly.
+        parts[9] = 0;
+        parts[10] = u64::from(cc.suppress_elab_errors());
+    });
     (parts, held)
 }
 

@@ -29,9 +29,8 @@ pub const REV_4_33: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 pub const REV_4_34: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
 /// Tag `v4.35.0` (spec 036 FR5 Layer 3 Milestone 1).
 pub const REV_4_35: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
-/// Tag `v4.37.0-rc2`, the v4.37 release slean targets until v4.37.0 (spec 036 FR5 Layer 3
-/// Milestone 2).
-pub const REV_4_37: &str = "97c12b4b3a30da846df0acb6ea9bedffa21428ea";
+/// Tag `v4.37.0` (spec 036 FR5 Layer 3 Milestone 2).
+pub const REV_4_37: &str = "8ace68f13a4e75a6379035dc8cb6366221ca8c1d";
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(1800);
 
@@ -84,10 +83,10 @@ pub struct LeanTestsV4_35;
 /// Every 15th test of Lean v4.35.0's upstream test suite.
 pub struct LeanTestsSmokeV4_35;
 
-/// Lean v4.37.0-rc2's upstream test suite (spec 036 FR5 Layer 3 Milestone 2).
+/// Lean v4.37.0's upstream test suite (spec 036 FR5 Layer 3 Milestone 2).
 pub struct LeanTestsV4_37;
 
-/// Every 15th test of Lean v4.37.0-rc2's upstream test suite.
+/// Every 15th test of Lean v4.37.0's upstream test suite.
 pub struct LeanTestsSmokeV4_37;
 
 /// A quick subset of [`LeanTests`] for porters: every 15th test in id order (about 300, from
@@ -228,7 +227,7 @@ impl Corpus for LeanTestsSmokeV4_37 {
     }
 
     fn description(&self) -> &'static str {
-        "every 15th test of Lean v4.37.0-rc2's test suite (spec 036 FR5 Layer 3)"
+        "every 15th test of Lean v4.37.0's test suite (spec 036 FR5 Layer 3)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
@@ -242,7 +241,7 @@ impl Corpus for LeanTestsV4_37 {
     }
 
     fn description(&self) -> &'static str {
-        "Lean v4.37.0-rc2's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
+        "Lean v4.37.0's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

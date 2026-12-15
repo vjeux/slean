@@ -1,4 +1,8 @@
 # Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+# <= v4.35 borrows the `String` parameter of `System.Uri.{UriEscape.decodeUri,unescapeUri,fileUriToPath?}` (spec 036 FR2).
+<=4.35 System.Uri.UriEscape.decodeUri = system::init::system::uri::decode_uri_v435
+<=4.35 System.Uri.unescapeUri = system::init::system::uri::unescape_uri_v435
+<=4.35 System.Uri.fileUriToPath? = system::init::system::uri::file_uri_to_path_q_v435
 # v4.37 takes `IO.Process.{output,run}`'s `input?` parameter owned (`TObject`) instead of borrowed (spec 036 FR2).
 >=4.37 IO.Process.output = system::init::system::io::output_v437
 >=4.37 IO.Process.run = system::init::system::io::run_v437
