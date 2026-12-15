@@ -204,16 +204,14 @@ pub fn init_fn_std_gen_ref() -> Result<Obj, IoError> {
         .clone())
 }
 
-lean_obj::own_global! {
-    /// `IO.stdGenRef`: the glue's storage, which the module's initializer fills from
-    /// [`init_fn_std_gen_ref`].
-    pub static STD_GEN_REF: lean_obj::Obj = crate::exports::init_data_random::l_IO_stdGenRef;
-}
-
 /// `IO.stdGenRef`'s reference.
 fn std_gen_ref() -> lean_obj::monad::LeanRef<Obj> {
-    lean_obj::monad::LeanRef::<Obj>::new(STD_GEN_REF.get().clone())
-        .expect("IO.stdGenRef holds an IO.Ref")
+    lean_obj::monad::LeanRef::<Obj>::new(
+        crate::lean_globals::init::data::random::STD_GEN_REF
+            .get()
+            .clone(),
+    )
+    .expect("IO.stdGenRef holds an IO.Ref")
 }
 
 /// `IO.setRandSeed n` (Random.lean:131): `IO.stdGenRef.set (mkStdGen n)`.
