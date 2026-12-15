@@ -19,7 +19,8 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       modules of a store as it exports their .olean files; that a process importing a module
       again after a collection removed its cache entry fills it again; that eight processes
       reading the same uncached modules at once each print the same; and that the `.slean`
-      directories hold no `.olean` file afterwards. PATH defaults to
+      directories hold no `.olean` file afterwards; and that `lake build --olean` leaves its library
+      directory's region archive current, after a build and after a rebuild. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
 
@@ -530,7 +531,71 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ));
         }
     }
-    check_lazy_proofs(lean, dir)
+    check_lazy_proofs(lean, dir)?;
+    check_lake_archives(lean, dir)
+}
+
+/// spec 038 FR7: `lake build --olean` (Lake's `.olean` files in a library directory) brings that
+/// directory's region archive up to date (here under `SLEAN_TUNE=region-archives=build`, which every
+/// file system honours; by default only where copies share blocks): after the build it holds every
+/// region file of the directory, and after a module changes and is rebuilt it does again. (The
+/// native `lake build` returned before its archive refresh: its library directories got none.)
+fn check_lake_archives(lean: &Path, dir: &Path) -> Result<(), String> {
+    let lake = lean.with_file_name("lake");
+    let proj = dir.join("lake-archive");
+    mkdir(&proj.join("Proj"))?;
+    let write = |p: &str, s: &str| {
+        std::fs::write(proj.join(p), s).map_err(|e| format!("{}: {e}", proj.join(p).display()))
+    };
+    write(
+        "lakefile.toml",
+        "name = \"proj\"\ndefaultTargets = [\"Proj\"]\n\n[[lean_lib]]\nname = \"Proj\"\n",
+    )?;
+    write("Proj/A.lean", "def a : Nat := 1\n")?;
+    write("Proj.lean", "import Proj.A\ndef b : Nat := a + 1\n")?;
+    let path = std::env::join_paths(lean.parent().map(Path::to_path_buf).into_iter().chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .map_err(|e| e.to_string())?;
+    let build = || -> Result<(), String> {
+        let o = Command::new(&lake)
+            .args(["build", "--olean"])
+            .current_dir(&proj)
+            .env("PATH", &path)
+            .env("SLEAN_TUNE", "region-archives=build")
+            .env("XDG_CACHE_HOME", dir.join("cache-default"))
+            .env_remove("LEAN_PATH")
+            .env_remove("SLEAN_OLEAN")
+            .output()
+            .map_err(|e| format!("{}: {e}", lake.display()))?;
+        if !o.status.success() {
+            return Err(format!(
+                "lake build --olean: {}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+        Ok(())
+    };
+    let lib = proj.join(".lake").join("build").join("lib").join("lean");
+    build()?;
+    if !slean_olean::archive::is_current(&lib) {
+        return Err(format!(
+            "after `lake build --olean`, {}/.slean-regions is missing or does not hold the \
+             directory's region files",
+            lib.display()
+        ));
+    }
+    write("Proj/A.lean", "def a : Nat := 2\n")?;
+    build()?;
+    if !slean_olean::archive::is_current(&lib) {
+        return Err(format!(
+            "after a module changed and `lake build --olean` rebuilt it, {}/.slean-regions does \
+             not hold the directory's region files",
+            lib.display()
+        ));
+    }
+    Ok(())
 }
 
 /// spec 038 FR4: a module's proofs stay on disk when its importers do not read them. Its region is

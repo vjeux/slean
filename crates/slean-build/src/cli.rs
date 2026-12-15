@@ -192,6 +192,11 @@ pub fn main(args: &[String]) -> i32 {
         }
     }
     let total = start.elapsed();
+    // spec 038 FR7: before the summary, for `lake build` (its Lake output) as for `slean build`: the
+    // `lake build` of a project returned before it, and its library directories got no archive.
+    if report.ok() && report.built > 0 && !opts.dry_run && !opts.no_build {
+        refresh_region_archives(&plan);
+    }
     if opts.lake_output {
         return lake_summary(&plan, &opts, &report);
     }
@@ -207,9 +212,6 @@ pub fn main(args: &[String]) -> i32 {
     if !report.ok() {
         eprintln!("error: build failed");
         return 1;
-    }
-    if report.built > 0 && !opts.dry_run && !opts.no_build {
-        refresh_region_archives(&plan);
     }
     if aot && !aot_now && !opts.dry_run && !opts.no_build {
         if let Err(e) = crate::aot::spawn_update(&plan, &dir, opts.jobs, &targets) {
@@ -241,7 +243,7 @@ pub fn main(args: &[String]) -> i32 {
 /// `archive::refresh`, which only writes where copies share blocks or with
 /// `SLEAN_TUNE=region-archives=build`, and touches no `.olean` or trace): a failure is reported and
 /// the build still succeeds.
-fn refresh_region_archives(plan: &Plan) {
+pub(crate) fn refresh_region_archives(plan: &Plan) {
     let mut dirs: Vec<PathBuf> = plan
         .modules
         .iter()

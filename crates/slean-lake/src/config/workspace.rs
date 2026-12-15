@@ -67,7 +67,8 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::util::lean_options::LeanOptions;
 use lean_types::{Boxed, List, Option as LOption, Prod};
 
-fn packages(ws: &Obj) -> &LArray<Obj> {
+/// `ws.packages`: the workspace's packages.
+pub fn packages(ws: &Obj) -> &LArray<Obj> {
     LArray::cast_ref(field(ws, 4))
 }
 

@@ -1371,7 +1371,33 @@ fn lake_build_loaded(c: &mut Cli, opts: &Obj, ws: &Obj) -> R<()> {
         (None, None) => None,
     };
     let cfg = mk_build_config(&opts, 0, true, outputs_pkg.as_ref());
-    run_build(&ws, build_specs_pap(specs), cfg).map(drop)
+    run_build(&ws, build_specs_pap(specs), cfg)?;
+    refresh_region_archives(&ws);
+    Ok(())
+}
+
+/// spec 038 FR7 (olean/db, the coordinator's go, Dec 15): after a build, each workspace package's
+/// library directory gets its region archive brought up to date when that is cheap
+/// (`slean_olean::archive::refresh`, `Policy::WhenCheap`: a filesystem sharing blocks, or
+/// `SLEAN_TUNE=region-archives=build`), as `slean build` does: later imports map each region from
+/// one file instead of opening five per module (an `import Mathlib` image hit 1.65 s to 0.78 s
+/// wall on a machine whose file system calls are costly). Lake never reads the archive, so no trace
+/// changes; a failure is reported and the build still succeeds.
+fn refresh_region_archives(ws: &Obj) {
+    for pkg in crate::config::workspace::packages(ws).iter() {
+        let dir = std::path::PathBuf::from(
+            crate::config::package::lean_lib_dir(pkg.clone())
+                .to_string()
+                .as_str(),
+        );
+        if !dir.is_dir() {
+            continue;
+        }
+        let policy = slean_olean_abi::archive::Policy::WhenCheap;
+        if let Err(e) = slean_olean_abi::archive::refresh(&dir, policy) {
+            eprintln!("warning: region archive of {}: {e}", dir.display());
+        }
+    }
 }
 
 /// `Lake.lake.checkBuild` (private): exit 0 when the package has default targets.

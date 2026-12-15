@@ -3,7 +3,9 @@
 //! [`slean_olean::archive`]). `SLEAN_OFF=region-archives` turns them off.
 
 use rustc_hash::FxHashMap;
-pub use slean_olean::archive::{Archive, BuildStats, Entry, FILE_NAME, FileId, build};
+pub use slean_olean::archive::{
+    Archive, BuildStats, Entry, FILE_NAME, FileId, Policy, build, refresh,
+};
 use std::sync::{Arc, OnceLock, RwLock};
 
 /// For each directory a looked-up file is in, the archive serving it (the innermost directory up

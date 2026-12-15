@@ -216,6 +216,10 @@ fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
         runner: None,
     };
     let report = plan.build(&opts);
+    // spec 038 FR7: the library directories it built into get their region archives (when cheap).
+    if report.ok() && report.built > 0 && !opts.no_build {
+        crate::cli::refresh_region_archives(plan);
+    }
     if exe && report.ok() {
         return 0;
     }
