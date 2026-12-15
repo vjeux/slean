@@ -195,13 +195,24 @@ fn process_input_as(
         None => {
             // v4.37 adds `startPos := 0`.
             let r = slean_version::if_else_ge_4_37!({
-                lean_calls::lean::parser::module::parse_header( // lean-calls: spec 036 FR4 (v4.37 arity)
-                    input_ctx.clone(),
-                    PosRaw::mk(Nat::small(0)),
-                )
-            } else {
-                lean_calls::lean::parser::module::parse_header(input_ctx.clone())
-            })?;
+                    lean_calls::lean::parser::module::parse_header( // lean-calls: spec 036 FR4 (v4.37 arity)
+                        input_ctx.clone(),
+                        PosRaw::mk(Nat::small(0)),
+                    )
+                } else {
+                    slean_parser::safe::module::parse_header(input_ctx.clone()).map(
+                lean_obj::retype::<
+                    _,
+                    lean_types::Prod<
+                        lean_types::init::prelude::TSyntax,
+                        lean_types::Prod<
+                            lean_types::lean::parser::module::ModuleParserState,
+                            lean_types::lean::message::MessageLog,
+                        >,
+                    >,
+                >,
+            )
+                })?;
             let (header, parser_state, messages) = (
                 r.fst().clone(),
                 r.snd().fst().clone(),
