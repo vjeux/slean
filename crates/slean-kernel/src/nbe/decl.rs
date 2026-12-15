@@ -747,10 +747,17 @@ fn check_nbe_impl<
                 }
             });
         }
+        // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
+        let gate = if threads > 1 {
+            super::heavy::HeavyGate::for_run().map(std::sync::Arc::new)
+        } else {
+            None
+        };
         let mut handles = Vec::new();
         for i in 0..threads {
             let (env, stop, errors, times, todo, stats) =
                 (env, &stop, &errors, &times, &todo, &stats);
+            let gate = gate.clone();
             let (current, started, checked) = (&current[i], &started[i], &checked);
             let h = std::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
@@ -766,6 +773,7 @@ fn check_nbe_impl<
                     };
                     w.set_theorem_values(opts.theorem_values.clone());
                     w.set_stack_room(crate::tc::STACK_SIZE);
+                    w.vk.set_heavy_gate(gate);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
                     // The latest declaration (in file order) this worker checked since it last
                     // dropped what it learnt.
@@ -871,6 +879,7 @@ fn check_nbe_impl<
                             }
                         }
                     }
+                    w.vk.heavy_release();
                     crate::keep_slowest(&mut mine, opts.slowest);
                     times.lock().unwrap_or_else(|p| p.into_inner()).extend(mine);
                     stats

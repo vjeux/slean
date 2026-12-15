@@ -44,6 +44,7 @@ mod decl;
 pub(crate) use decl::decl_terms;
 mod derive;
 mod eval;
+mod heavy;
 mod idtable;
 mod infer;
 mod memomap;
@@ -668,6 +669,8 @@ pub(crate) struct Vk<
     pub(crate) limit_hit: bool,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
+    /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
+    heavy: Option<Box<heavy::Claim>>,
 }
 
 /// Values the checker refers to.
@@ -998,6 +1001,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             cancel: None,
             limit_hit: false,
             keep_levels: false,
+            heavy: None,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1028,6 +1032,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.own_consts.clear();
         }
         self.start_session();
+        self.heavy_release();
     }
 
     fn start_session(&mut self) {
@@ -1334,7 +1339,81 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.limit_hit = true;
             return decline("step budget exhausted");
         }
+        // A worker of under 2^20 values, environment nodes and overlay terms holds well under
+        // [`heavy::HEAVY_FROM`] (a Mathlib check's heaviest, 170 MiB, holds 2^21 values).
+        if self.heavy.is_some()
+            && (self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 20
+        {
+            self.heavy_poll()?;
+        }
         Ok(())
+    }
+
+    /// spec 014 FR28: registers this worker's growth past [`heavy::HEAVY_FROM`] with the run's
+    /// gate, in steps of [`heavy::HEAVY_STEP`], waiting while the run's heavy workers hold its
+    /// budget (unless this declaration is the oldest of theirs).
+    #[cold]
+    #[inline(never)]
+    fn heavy_poll(&mut self) -> R<()> {
+        let held: usize = self.held_bytes().iter().sum();
+        let cancel = self.cancel;
+        let Some(claim) = self.heavy.as_deref_mut() else {
+            return Ok(());
+        };
+        if held < heavy::HEAVY_FROM || held < claim.held + heavy::HEAVY_STEP {
+            return Ok(());
+        }
+        let t = std::time::Instant::now();
+        let more = held - claim.held;
+        // Registered at once: the worker holds those bytes already.
+        claim.held = held;
+        match claim
+            .gate
+            .grow(&mut claim.ticket, more, &|| cancel.is_some_and(|c| c()))
+        {
+            Ok(waited) => {
+                if waited {
+                    let (used, n) = claim.gate.held();
+                    slean_config::logln!(
+                        "nbe-heavy",
+                        "nbe-heavy: a worker holding {} MiB waited {} ms for the run's heavy budget ({} of {} MiB, {n} heavy declarations)",
+                        held >> 20,
+                        t.elapsed().as_millis(),
+                        used >> 20,
+                        claim.gate.budget() >> 20
+                    );
+                }
+                Ok(())
+            }
+            Err(()) => {
+                self.limit_hit = true;
+                decline("cancelled")
+            }
+        }
+    }
+
+    /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
+    /// FR28): its session was reset, its room given back.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn heavy_release(&mut self) {
+        if let Some(claim) = self.heavy.as_deref_mut() {
+            claim.release();
+        }
+    }
+
+    /// Makes this worker one of a run whose heavy declarations share `gate` (spec 014 FR28).
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn set_heavy_gate(&mut self, gate: Option<std::sync::Arc<heavy::HeavyGate>>) {
+        self.heavy_release();
+        self.heavy = gate.map(|gate| {
+            Box::new(heavy::Claim {
+                gate,
+                held: 0,
+                ticket: 0,
+            })
+        });
     }
 
     /// Declares that the current thread's stack has `bytes` of room left.
@@ -1714,6 +1793,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.intern(Node::new(Tag::Sort, false, l.0, 0, 0, 0))
     }
 
+    #[inline(always)]
     fn mk_const(&mut self, c: NameId, ls: LevelsId) -> V {
         self.intern(Node::new(Tag::Const, false, c.0, ls.0, 0, 0))
     }
