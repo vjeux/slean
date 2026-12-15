@@ -99,7 +99,10 @@ impl Env {
         }
         let i = self.entries.len() as u32;
         self.map.insert(n, i);
-        if n.0 < DENSE_NAMES {
+        // The anonymous name is the checkers' placeholder for an unused variable, which must never
+        // resolve (spec 014 FR20): a constant of that name is held (a second one is refused) but
+        // never found ([`Env::get`] answers a dense name from the dense index alone).
+        if n.0 < DENSE_NAMES && n != NameId::ANONYMOUS {
             if self.dense.len() <= n.0 as usize {
                 self.dense.resize(n.0 as usize + 1, u32::MAX);
             }

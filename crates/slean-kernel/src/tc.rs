@@ -583,6 +583,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(loader) = self.loader else {
             return Ok(());
         };
+        // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
+        if n == NameId::ANONYMOUS {
+            self.loaded_consts.insert(n, None);
+            return Ok(());
+        }
         let c = match loader.load_info(n, &mut self.st) {
             Ok(c) => c.map(Rc::new),
             Err(m) => {
@@ -636,7 +641,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.own_consts.clear();
         for (k, d) in decls.iter().enumerate().skip(1) {
             for c in crate::loader::constants_of(d) {
-                self.own_consts.insert(c.name(), (Rc::new(c), k as u32));
+                // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
+                if c.name() != NameId::ANONYMOUS {
+                    self.own_consts.insert(c.name(), (Rc::new(c), k as u32));
+                }
             }
         }
     }

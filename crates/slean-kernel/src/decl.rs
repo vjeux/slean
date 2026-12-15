@@ -13,7 +13,9 @@ use crate::tc::{Checker, R, reject};
 impl Checker<'_> {
     /// `check_constant_val`
     fn check_constant_val(&mut self, cv: &ConstantVal) -> R<()> {
-        self.check_name(cv.name)?;
+        // A constant may have the anonymous name (Lean's parser recovery makes one, and Lean's
+        // kernel accepts it); the environment never resolves that name ([`crate::Env::add`]).
+        self.check_name_free(cv.name)?;
         self.check_duplicated_univ_params(&cv.level_params)?;
         self.check_no_mvar_no_fvar(cv.name, cv.ty)?;
         let s = self.check(cv.ty, &cv.level_params)?;

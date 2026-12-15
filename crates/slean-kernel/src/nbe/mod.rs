@@ -1449,7 +1449,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for (k, d) in decls.iter().enumerate().skip(1) {
             for c in crate::loader::constants_of(d) {
                 let n = c.name();
-                self.own_consts.insert(n, (loading.hold(c), k as u32));
+                // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
+                if n != NameId::ANONYMOUS {
+                    self.own_consts.insert(n, (loading.hold(c), k as u32));
+                }
             }
         }
     }
@@ -1485,7 +1488,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[cold]
     #[inline(never)]
     fn load_const(&mut self, n: NameId) -> R<()> {
-        let Some(loading) = self.loading else {
+        let loading = match self.loading {
+            // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
+            Some(l) if n != NameId::ANONYMOUS => Some(l),
+            _ => None,
+        };
+        let Some(loading) = loading else {
             self.loaded_consts.insert(n, None);
             return Ok(());
         };

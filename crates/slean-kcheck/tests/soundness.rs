@@ -167,3 +167,29 @@ fn a_declaration_its_loader_holds_is_declared_already() {
     let e = r.expect_err("a duplicate");
     assert!(e.contains("already declared"), "{e}");
 }
+
+/// spec 014 FR20: a constant may have the anonymous name (Lean's parser recovery makes one, and
+/// Lean's kernel accepts it), but the name never resolves: it is the checkers' placeholder for an
+/// unused variable, which a declaration must not be able to stand for. So a declaration naming
+/// that constant is rejected, and a second constant of the name is refused as Lean refuses it.
+#[test]
+fn the_anonymous_name_is_declared_but_never_resolves() {
+    let anon = "{\"ie\":0,\"sort\":0}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}\n";
+    let uses = format!(
+        "{anon}{{\"const\":{{\"name\":0,\"us\":[]}},\"ie\":1}}\n{{\"in\":1,\"str\":{{\"pre\":0,\"str\":\"p\"}}}}\n{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":1}}}}\n"
+    );
+    let twice = format!(
+        "{anon}{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}}}\n"
+    );
+    for (text, ok) in [(anon.to_string(), true), (uses, false), (twice, false)] {
+        let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read");
+        let opts = CheckOptions {
+            threads: 1,
+            ..CheckOptions::default()
+        };
+        let nbe = check_export_nbe(&ex.store, &ex.decls, &opts).result;
+        let reference = check_export_with(&ex.store, &ex.decls, &opts).result;
+        assert_eq!(nbe.is_ok(), ok, "{text}: {nbe:?}");
+        assert_eq!(reference.is_ok(), ok, "{text}: {reference:?}");
+    }
+}

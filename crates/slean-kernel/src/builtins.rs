@@ -176,9 +176,11 @@ pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
     }
 }
 
-/// Rejects declaring the anonymous name: the checkers' placeholder for an unused variable or an
-/// exploration's local is the constant of that name, which must never resolve (spec 014 FR20;
-/// a placeholder `dontcare` a file could declare made a proof of `False`).
+/// Rejects an inductive type, constructor or recursor of the anonymous name: the checkers'
+/// placeholder for an unused variable or an exploration's local is the constant of that name,
+/// which must never resolve (spec 014 FR20; a placeholder `dontcare` a file could declare made a
+/// proof of `False`), and a block's constants must resolve while it is checked. Another
+/// constant may have the name, which the environment then never resolves ([`crate::Env::add`]).
 pub fn check_not_anonymous(name: NameId) -> crate::tc::R<()> {
     if name == NameId::ANONYMOUS {
         return crate::tc::reject("invalid declaration name: the anonymous name");

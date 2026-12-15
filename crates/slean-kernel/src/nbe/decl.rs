@@ -41,7 +41,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
-        crate::builtins::check_not_anonymous(cv.name)?;
         // A constant the loader holds is declared already, though the check holds its own copy
         // of the declaration (spec 014 FR20).
         if L::LOADS
