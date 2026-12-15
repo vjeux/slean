@@ -455,17 +455,16 @@ fn sealed_prefix(seal_file: &std::path::Path, bytes: &[u8], key: &[u8; 32]) -> u
 
 /// Seals the log's bytes `bytes` (all of its entries checked), through a file renamed into place.
 fn write_seal(seal_file: &std::path::Path, bytes: &[u8], key: &[u8; 32]) {
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
     let mut s = (bytes.len() as u64).to_le_bytes().to_vec();
     s.extend_from_slice(&prefix_seal(key, bytes));
     let tmp = seal_file.with_extension(format!("seal.{}", std::process::id()));
-    let written = std::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&tmp)
-        .and_then(|mut f| f.write_all(&s));
+    let mut opts = std::fs::OpenOptions::new();
+    opts.create(true).write(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let written = opts.open(&tmp).and_then(|mut f| f.write_all(&s));
     if written.is_err() || std::fs::rename(&tmp, seal_file).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
@@ -734,19 +733,18 @@ pub fn footprint() -> (usize, usize) {
 
 /// Appends `entry` to the log in one write (a new or oversized log starts with the magic).
 fn append(path: &std::path::Path, entry: &[u8]) -> std::io::Result<()> {
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let fresh = len == 0 || len > LOG_MAX;
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .append(!fresh)
-        .truncate(fresh)
-        .mode(0o600)
-        .open(path)?;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.create(true).write(true).append(!fresh).truncate(fresh);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut f = opts.open(path)?;
     let mut buf = Vec::with_capacity(MAGIC.len() + entry.len());
     if fresh {
         buf.extend_from_slice(MAGIC);
