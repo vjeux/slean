@@ -1,0 +1,6 @@
+{"header":{"toolchain":"test","lean":"4.36.0","args":[],"terms":"terms-0.ndjson"}}
+{"class":"whnf","config":{"transparency":1,"zeta":true,"zetaDelta":true,"proj":2,"iota":true,"beta":true,"etaStruct":0,"key":1},"decls":[],"inputs":[5],"result":1,"count":3,"ns":1}
+{"class":"whnf","config":{"transparency":1,"zeta":true,"zetaDelta":true,"proj":2,"iota":true,"beta":true,"etaStruct":0,"key":1},"decls":[{"fvar":0,"userName":5,"type":0,"value":null,"binderInfo":"default"}],"inputs":[8],"result":6,"count":2,"ns":1}
+{"class":"isDefEq","config":{"transparency":1,"zeta":true,"zetaDelta":true,"proj":2,"iota":true,"beta":true,"etaStruct":0,"key":1},"decls":[],"inputs":[5,1],"result":true,"count":4,"ns":1}
+{"class":"whnf","config":{"transparency":1,"zeta":true,"zetaDelta":true,"proj":2,"iota":true,"beta":true,"etaStruct":0,"key":1},"decls":[],"inputs":[5],"result":4,"count":1,"ns":1}
+{"class":"whnfCore","config":{"transparency":1,"zeta":true,"zetaDelta":true,"proj":2,"iota":true,"beta":true,"etaStruct":0,"key":1},"decls":[],"inputs":[5],"result":5,"count":5,"ns":1}

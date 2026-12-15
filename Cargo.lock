@@ -1619,7 +1619,9 @@ name = "slean-kcheck"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "num-bigint",
  "rustc-hash",
+ "serde_json",
  "slean-config",
  "slean-db",
  "slean-kernel",
