@@ -48,6 +48,11 @@ pub fn put(hash: &str, bytes: &[u8]) {
     let _ = std::fs::remove_file(&tmp);
 }
 
+/// The store this process keeps parts in, once set.
+pub fn dir() -> Option<&'static Path> {
+    DIR.get().map(PathBuf::as_path)
+}
+
 /// The kept copy (in `store`) of the part with this hash, if any.
 pub fn get(store: &Path, hash: &str) -> Option<PathBuf> {
     let f = file_of(store, hash);

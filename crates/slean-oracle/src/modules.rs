@@ -179,6 +179,17 @@ pub fn compile_spec(
 }
 
 fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, String> {
+    compile_with(ctx, t, slean_side, false)
+}
+
+/// [`compile`], from the cache unless `fresh` (spec 040 FR58: a side whose `.olean` parts were not
+/// kept runs again).
+fn compile_with(
+    ctx: &Ctx,
+    t: &ModuleTask,
+    slean_side: bool,
+    fresh: bool,
+) -> Result<Compiled, String> {
     let side_id = match (&ctx.slean, slean_side) {
         (Some(sl), true) => KeyBuilder::new("slean-side")
             .hash(sl.id)
@@ -211,7 +222,8 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
     } else {
         "reference-module"
     };
-    if let Some(c) = ctx.cache.get::<Compiled>(ns, &key)
+    if !fresh
+        && let Some(c) = ctx.cache.get::<Compiled>(ns, &key)
         && cacheable(slean_side, &c.exit)
     {
         return Ok(c);
@@ -232,7 +244,16 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
     };
     let mut outputs = vec![];
     for (name, p) in &outs {
-        if p.is_file() {
+        if !p.is_file() {
+            continue;
+        }
+        // spec 040 FR58: an `.olean` part is kept under its hash, to be opened as a module.
+        if name.starts_with("olean") {
+            let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let hex = crate::hash::bytes(&bytes).hex();
+            crate::olean_store::put(&hex, &bytes);
+            outputs.push((name.clone(), hex));
+        } else {
             outputs.push((name.clone(), crate::hash::file(p)?.hex()));
         }
     }
@@ -322,6 +343,53 @@ fn differing_outputs(a: &[(String, String)], b: &[(String, String)]) -> Vec<Stri
         .collect()
 }
 
+/// The end of a difference whose `.olean` parts were not kept on a side.
+const NOT_KEPT: &str = "(no kept copy to compare as a module)";
+
+/// The outputs that differ between two compilations of one module (spec 040 FR58, spec 001
+/// DEC-8): `.olean` parts whose bytes differ are none when `slean_olean::equiv` finds the same
+/// module in the parts kept in `store`; `.ilean` and `.c` compare byte for byte.
+fn module_differences(a: &[(String, String)], b: &[(String, String)], store: &Path) -> Vec<String> {
+    module_differences_with(a, b, store, &crate::olean_store::equivalent_parts)
+}
+
+fn module_differences_with(
+    a: &[(String, String)],
+    b: &[(String, String)],
+    store: &Path,
+    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+) -> Vec<String> {
+    use crate::olean_store::Verdict;
+    let differ = differing_outputs(a, b);
+    if !differ.iter().any(|n| n.starts_with("olean")) {
+        return differ;
+    }
+    let as_map = |v: &[(String, String)]| -> std::collections::BTreeMap<String, String> {
+        v.iter()
+            .filter(|(n, _)| n.starts_with("olean"))
+            .map(|(n, h)| (format!("M.{n}"), h.clone()))
+            .collect()
+    };
+    let verdict =
+        crate::olean_store::compare_modules(&as_map(a), &as_map(b), store, open).remove("M");
+    differ
+        .into_iter()
+        .filter_map(|n| {
+            if !n.starts_with("olean") {
+                return Some(n);
+            }
+            match &verdict {
+                Some(Verdict::Equivalent) => None,
+                Some(Verdict::Different(why)) => {
+                    Some(format!("{n} (not the reference's module: {why})"))
+                }
+                Some(Verdict::Unknown) => Some(format!("{n} {NOT_KEPT}")),
+                None => Some(n),
+            }
+        })
+        .collect()
+}
+
 /// Compiles the module on both sides and compares.
 pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, String> {
     let r = compile(ctx, t, false)?;
@@ -370,7 +438,14 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
             crate::normalize::line_diff(&r.messages, &s.messages, 30)
         ));
     }
-    let differ = differing_outputs(&r.outputs, &s.outputs);
+    let store = ctx.work.join("olean-store");
+    let mut differ = module_differences(&r.outputs, &s.outputs, &store);
+    if differ.iter().any(|d| d.ends_with(NOT_KEPT)) {
+        // spec 040 FR58: a side ran before its parts were kept: both run again, once.
+        let r2 = compile_with(ctx, t, false, true)?;
+        let s2 = compile_with(ctx, t, true, true)?;
+        differ = module_differences(&r2.outputs, &s2.outputs, &store);
+    }
     if !differ.is_empty() {
         problems.push(format!("outputs differ: {}", differ.join(", ")));
     }
@@ -431,6 +506,38 @@ mod tests {
         v.iter()
             .map(|(a, b)| (a.to_string(), b.to_string()))
             .collect()
+    }
+
+    /// spec 040 FR58 (spec 001 DEC-8): a module's `.olean` parts whose bytes differ are no
+    /// difference when they open as the same module, one naming why when not, and one asking
+    /// for another run when a side's parts were not kept; `.ilean` still compares byte for byte
+    /// (positive control: identical outputs differ nowhere).
+    #[test]
+    fn module_olean_parts_compare_as_modules() {
+        let store =
+            std::env::temp_dir().join(format!("slean-oracle-modules-store-{}", std::process::id()));
+        crate::olean_store::set_dir(store.clone());
+        let store = crate::olean_store::dir()
+            .map(Path::to_path_buf)
+            .unwrap_or(store);
+        for h in ["b01", "b02", "b03", "b04"] {
+            crate::olean_store::put(h, h.as_bytes());
+        }
+        let r = outs(&[("olean", "b01"), ("olean.private", "b03"), ("ilean", "1")]);
+        let s = outs(&[("olean", "b02"), ("olean.private", "b04"), ("ilean", "2")]);
+        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(());
+        let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x".to_string());
+        assert_eq!(module_differences_with(&r, &s, &store, &same), ["ilean"]);
+        let d = module_differences_with(&r, &s, &store, &other);
+        assert_eq!(d.len(), 3, "{d:?}");
+        assert!(
+            d.contains(&"olean (not the reference's module: decl x)".to_string()),
+            "{d:?}"
+        );
+        let unkept = outs(&[("olean", "ffff"), ("olean.private", "b03"), ("ilean", "1")]);
+        let d = module_differences_with(&r, &unkept, &store, &same);
+        assert_eq!(d, [format!("olean {NOT_KEPT}")]);
+        assert!(module_differences_with(&r, &r, &store, &other).is_empty());
     }
 
     #[test]
