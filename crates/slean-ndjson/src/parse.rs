@@ -5,6 +5,7 @@
 use crate::BinderInfo;
 use crate::json::{JResult, P};
 use crate::{DefinitionSafety, QuotKind, ReducibilityHints};
+use slean_term::decl::IndFlags;
 
 /// A range of bytes in a chunk's text arena.
 #[derive(Clone, Copy, Debug)]
@@ -71,6 +72,10 @@ pub struct IndRec {
     pub is_rec: bool,
     pub is_unsafe: bool,
     pub is_reflexive: bool,
+    /// Lean 4.38's flags, when the file has them (spec 014 FR27).
+    pub flags: Option<IndFlags>,
+    /// Whether the record wrote `isReflexive` (lean4export 3.1's records have flags and none).
+    pub reflexive_written: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -302,6 +307,8 @@ struct DeclFields {
     k: Option<bool>,
     is_rec: Option<bool>,
     is_reflexive: Option<bool>,
+    /// Lean 4.38's `isImpredicative`, `isK`, `hasProjections`, `hasEta`, `hasLargeElim`.
+    flags: [Option<bool>; 5],
 }
 
 impl DeclFields {
@@ -407,6 +414,11 @@ fn decl_fields(p: &mut P<'_>) -> JResult<DeclFields> {
             "k" => f.k = Some(p.bool()?),
             "isRec" => f.is_rec = Some(p.bool()?),
             "isReflexive" => f.is_reflexive = Some(p.bool()?),
+            "isImpredicative" => f.flags[0] = Some(p.bool()?),
+            "isK" => f.flags[1] = Some(p.bool()?),
+            "hasProjections" => f.flags[2] = Some(p.bool()?),
+            "hasEta" => f.flags[3] = Some(p.bool()?),
+            "hasLargeElim" => f.flags[4] = Some(p.bool()?),
             _ => return p.err(format!("unknown declaration field {k:?}")),
         }
     }
@@ -424,6 +436,13 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
+                        let flags = ind_flags(p, &f)?;
+                        // Lean 4.38's first renovated exports (lean4export 3.1) write no
+                        // `isReflexive`; 3.2's write it again.
+                        let reflexive_written = f.is_reflexive.is_some();
+                        if flags.is_some() && !reflexive_written {
+                            f.is_reflexive = Some(false);
+                        }
                         v.push(IndRec {
                             cval: f.cval(p)?,
                             num_params: need(p, f.num_params, "numParams")?,
@@ -434,6 +453,8 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                             is_rec: need(p, f.is_rec, "isRec")?,
                             is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
                             is_reflexive: need(p, f.is_reflexive, "isReflexive")?,
+                            flags,
+                            reflexive_written,
                         });
                     }
                     types = Some(v);
@@ -759,4 +780,30 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
             Rec::Meta(m)
         }
     })
+}
+
+/// Lean 4.38's flags of an inductive type record: all five, or none (an export from Lean
+/// v4.36), spec 014 FR27.
+fn ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<Option<IndFlags>> {
+    match f.flags {
+        [None, None, None, None, None] => Ok(None),
+        [
+            Some(is_impredicative),
+            Some(is_k),
+            Some(has_projections),
+            Some(has_eta),
+            Some(has_large_elim),
+        ] => Ok(Some(IndFlags {
+            is_impredicative,
+            is_k,
+            has_projections,
+            has_eta,
+            has_large_elim,
+        })),
+        _ => p.err(
+            "an inductive type has some of isImpredicative, isK, hasProjections, hasEta and \
+             hasLargeElim, not all"
+                .to_string(),
+        ),
+    }
 }

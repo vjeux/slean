@@ -14,6 +14,17 @@ pub struct Entry {
     pub order: u32,
 }
 
+/// Lean 4.38's flags of an export's inductive types (spec 014 FR27), which its kernel checks and
+/// obeys (`slean_ndjson::Export::renovation`): an export from Lean v4.36 has none, and is checked
+/// as Lean v4.36 checks it.
+#[derive(Default, Debug, Clone)]
+pub struct Renovation {
+    /// The flags of each inductive type.
+    pub flags: FxHashMap<NameId, IndFlags>,
+    /// The inductive types whose record wrote no `isReflexive` (lean4export 3.1).
+    pub reflexive_unwritten: rustc_hash::FxHashSet<NameId>,
+}
+
 /// The constants known to the kernel.
 #[derive(Default)]
 pub struct Env {
@@ -22,6 +33,8 @@ pub struct Env {
     /// The entry of each name below `dense.len()` (`u32::MAX`: none), indexed by name id:
     /// a store's name ids are dense, so most lookups need no hashing.
     dense: Vec<u32>,
+    /// [`Renovation`], when the export has Lean 4.38's flags.
+    renovation: Option<std::sync::Arc<Renovation>>,
 }
 
 /// The largest name id the dense index covers (larger and local ids use the map).
@@ -31,6 +44,29 @@ impl Env {
     /// An empty environment.
     pub fn new() -> Env {
         Env::default()
+    }
+
+    /// Lean 4.38's flags of the export's inductive types (spec 014 FR27).
+    pub fn set_renovation(&mut self, r: Option<std::sync::Arc<Renovation>>) {
+        self.renovation = r;
+    }
+
+    /// Whether the export has Lean 4.38's flags (its declarations are checked as Lean 4.38
+    /// checks them).
+    pub fn renovated(&self) -> bool {
+        self.renovation.is_some()
+    }
+
+    /// Lean 4.38's flags of inductive type `n`, if the export has them.
+    pub fn ind_flags(&self, n: NameId) -> Option<IndFlags> {
+        self.renovation.as_ref()?.flags.get(&n).copied()
+    }
+
+    /// Whether inductive type `n`'s record wrote `isReflexive`.
+    pub fn reflexive_written(&self, n: NameId) -> bool {
+        self.renovation
+            .as_ref()
+            .is_none_or(|r| !r.reflexive_unwritten.contains(&n))
     }
 
     /// The number of constants.

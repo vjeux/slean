@@ -43,6 +43,8 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 - **Kernel messages and timeouts.** The wording of a kernel error (`(kernel) …`) can differ from stock Lean's, and so can the point at which a long kernel check hits its deterministic timeout.
 - **`Bool.true` with universe levels.** Stock Lean's kernel takes a proof by reflection to `Bool.true` whatever the universe levels of the constant named `Bool.true`, so a file without `Init` that declares a universe-polymorphic `Bool.true.{u}` can prove `False`. slean's kernel takes only `Bool.true` with no universe levels, and rejects such a proof.
 
+- **Lean 4.38's exports.** `slean check` also reads the exports of Lean 4.38 (lean4export 3.1 and 3.2), whose inductive types declare `isImpredicative`, `isK`, `hasProjections`, `hasEta` and `hasLargeElim`, and checks them as Lean 4.38's kernel does: the flags are checked against each declaration and obeyed (projections, eta and large elimination only where declared), and a structure whose fields are all propositions or unit-like is unit-like, as on Lean's master. Stock Lean v4.36 cannot read these files. Exports from Lean v4.36 are checked as before.
+
 ## Heartbeats
 
 `maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command.
