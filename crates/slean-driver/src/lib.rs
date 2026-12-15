@@ -23,7 +23,7 @@ mod daemon;
 mod gc;
 use slean_reuse::lean as daemon_fast;
 mod export;
-#[cfg(feature = "slean-runtime")]
+#[cfg(all(feature = "slean-runtime", target_os = "linux"))]
 mod fork_server;
 mod repl;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
@@ -348,8 +348,9 @@ pub fn main(ported: &'static str) {
         _ => {}
     }
     // spec 030 FR29: the fork-server a native `lake build` runs its modules' `lean` in (slean's
-    // runtime only: elsewhere `lean` rejects the option and the build runs fresh processes).
-    #[cfg(feature = "slean-runtime")]
+    // runtime on Linux only, its children's exits read from a signalfd: elsewhere the build does
+    // not start one).
+    #[cfg(all(feature = "slean-runtime", target_os = "linux"))]
     if args.get(1).is_some_and(|a| a == fork_server::FLAG) {
         let rest: Vec<String> = args[2..]
             .iter()

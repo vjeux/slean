@@ -48,6 +48,11 @@ impl ForkServer {
                 t.write(&format!("fork-server: not started: {why}\n"));
             }
         };
+        // The server is Linux's (slean-driver: its children's exits come from a signalfd).
+        if !cfg!(target_os = "linux") {
+            log("no fork-server on this platform");
+            return None;
+        }
         if let Err(e) = std::fs::create_dir_all(&dir) {
             log(&format!("{}: {e}", dir.display()));
             return None;

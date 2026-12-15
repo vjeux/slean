@@ -9,7 +9,34 @@ pub mod cli_args;
 pub mod config;
 pub mod describe_cache;
 pub mod exe;
+#[cfg(unix)]
 pub mod fork_server;
+/// spec 030 FR29: no fork-server off Unix (no `fork`): every module job runs in a fresh process.
+#[cfg(not(unix))]
+pub mod fork_server {
+    use super::build::LeanRunner;
+    use std::path::Path;
+
+    #[derive(Debug)]
+    pub struct ForkServer;
+
+    impl ForkServer {
+        pub fn start(_: &Path, _: &str, _: &serde_json::Value) -> Option<ForkServer> {
+            None
+        }
+    }
+
+    impl LeanRunner for ForkServer {
+        fn run(
+            &self,
+            _: &Path,
+            _: &[String],
+            _: &[(String, String)],
+        ) -> Option<std::io::Result<std::process::Output>> {
+            None
+        }
+    }
+}
 pub mod hash;
 pub mod header;
 pub mod lean_json;
