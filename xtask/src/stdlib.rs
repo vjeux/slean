@@ -997,11 +997,27 @@ fn pic_shared_library(
 }
 
 /// spec 035 FR10: slean's static runtime for the toolchain's `lib/lean`, `cargo build --release -p
-/// slean-rt-static --features abi` in the tree's own target directory (as `cargo xtask rt` builds
-/// it): no codegen flags of the binary's (PGO, LTO), so that any C toolchain links it.
+/// slean-rt-static --features abi`: no codegen flags of the binary's (PGO, LTO), so that any C
+/// toolchain links it. On Linux it takes initial-exec thread-local storage (spec 010 FR30): its
+/// position-independent code would otherwise reach every thread-local through a `__tls_get_addr`
+/// call, which the linker relaxes away in an executable only after the allocator's fast paths were
+/// compiled around it (three to four registers saved on every allocation and free). The flag is
+/// unstable, so this one build sets RUSTC_BOOTSTRAP, in a target directory of its own
+/// (`target/rt-static`) so that its flags never rebuild the tree's other release builds.
 fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let st = Command::new(cargo)
-        .current_dir(root)
+    let (mut cmd, target) = rt_static_command(cargo, root);
+    let st = cmd.status().map_err(|e| format!("{cargo}: {e}"))?;
+    if !st.success() {
+        return Err("cargo build -p slean-rt-static failed".into());
+    }
+    Ok(target.join("release").join(crate::shared_lib::RT_STATIC))
+}
+
+/// [`build_rt_static`]'s cargo command and target directory.
+fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
+    let target = root.join("target").join("rt-static");
+    let mut cmd = Command::new(cargo);
+    cmd.current_dir(root)
         .args([
             "build",
             "--release",
@@ -1010,18 +1026,19 @@ fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
             "--features",
             "abi",
         ])
-        .env("CARGO_TARGET_DIR", root.join("target"))
+        .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
-        .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .status()
-        .map_err(|e| format!("{cargo}: {e}"))?;
-    if !st.success() {
-        return Err("cargo build -p slean-rt-static failed".into());
+        .env_remove("CARGO_ENCODED_RUSTFLAGS");
+    if INITIAL_EXEC_TLS {
+        cmd.env("CARGO_ENCODED_RUSTFLAGS", "-Ztls-model=initial-exec")
+            .env("RUSTC_BOOTSTRAP", "1");
     }
-    Ok(root
-        .join("target/release")
-        .join(crate::shared_lib::RT_STATIC))
+    (cmd, target)
 }
+
+/// spec 010 FR30: whether the static runtime archive takes initial-exec thread-local storage
+/// (glibc's and musl's executables, and shared libraries loaded with them).
+const INITIAL_EXEC_TLS: bool = cfg!(target_os = "linux");
 
 fn assemble_toolchain(
     built: &[(PathBuf, &str)],
@@ -2794,6 +2811,37 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local
+    /// storage (the unstable flag with RUSTC_BOOTSTRAP for this build only, none of the binary's
+    /// own flags), in a target directory of its own.
+    #[test]
+    fn the_runtime_archive_takes_initial_exec_tls() {
+        let root = std::path::Path::new("/tree");
+        let (cmd, target) = super::rt_static_command("cargo", root);
+        assert_eq!(target, root.join("target/rt-static"));
+        let envs: Vec<(String, Option<String>)> = cmd
+            .get_envs()
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    v.map(|v| v.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        let get = |k: &str| envs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+        assert_eq!(get("RUSTFLAGS"), Some(None), "the binary's flags removed");
+        if cfg!(target_os = "linux") {
+            assert_eq!(
+                get("CARGO_ENCODED_RUSTFLAGS"),
+                Some(Some("-Ztls-model=initial-exec".to_string()))
+            );
+            assert_eq!(get("RUSTC_BOOTSTRAP"), Some(Some("1".to_string())));
+        } else {
+            assert_eq!(get("CARGO_ENCODED_RUSTFLAGS"), Some(None));
+            assert_eq!(get("RUSTC_BOOTSTRAP"), None);
+        }
+    }
 
     /// spec 035 FR7: every objcopy this file runs is [`objcopy_program`]'s, llvm-objcopy on macOS: a
     /// Mac has no GNU objcopy, and the multi-call drivers' copy once ran plain `objcopy` there.
