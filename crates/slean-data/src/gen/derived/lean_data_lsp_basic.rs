@@ -1683,16 +1683,6 @@ pub fn lean_lsp_inst_to_json_progress_params<A2: lean_obj::Value>(x_2: A2) -> le
     );
     x_3
 }
-/// `Lean.Lsp.instToJsonProgressParams._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_inst_to_json_progress_params_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_lsp_insttojsonprogressparams_tojson_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
-}
 /// `Lean.Lsp.instToJsonProgressParams.toJson`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_lsp_inst_to_json_progress_params_to_json<A2: lean_obj::Value, A3: lean_obj::Value>(
     x_2: A2,
@@ -1767,77 +1757,4 @@ pub fn lean_lsp_inst_to_json_progress_params_to_json<A2: lean_obj::Value, A3: le
         }
     };
     x_4
-}
-/// `Lean.Lsp.instToJsonProgressParams.toJson._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_inst_to_json_progress_params_to_json_red_arg<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-    let x_4: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-    let jp_1 = |mut x_5: lean_obj::Obj, x_6: u8| {
-        let x_7: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONPROGRESSPARAMS_TOJSON___REDARG___CLOSED__0
-            .get()
-            .clone();
-        let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_3.clone()], 0).finish();
-        let jp_2 = |x_9: lean_obj::Obj| {
-            let x_10: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_11: lean_obj::Obj =
-                lean_obj::Obj::new_ctor(1, [x_9.clone(), x_10.clone()], 0).finish();
-            let x_12: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONSNIPPETSTRING_TOJSON___CLOSED__0
-                .get()
-                .clone();
-            let x_13: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1.clone())
-                    .apply(vec![x_4.clone()]);
-            let x_14: lean_obj::Obj =
-                lean_obj::Obj::new_ctor(0, [x_12.clone(), x_13.clone()], 0).finish();
-            let x_15: lean_obj::Obj =
-                lean_obj::Obj::new_ctor(1, [x_14.clone(), x_10.clone()], 0).finish();
-            let x_16: lean_obj::Obj =
-                lean_obj::Obj::new_ctor(1, [x_15.clone(), x_10.clone()], 0).finish();
-            let x_17: lean_obj::Obj =
-                lean_obj::Obj::new_ctor(1, [x_11.clone(), x_16.clone()], 0).finish();
-            let x_18: lean_obj::Obj =
-                K_L_LEAN_LSP_INSTTOJSONPROGRESSPARAMS_TOJSON___REDARG___CLOSED__1
-                    .get()
-                    .clone();
-            let x_19: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONLOCATION_TOJSON___CLOSED__2
-                .get()
-                .clone();
-            let x_20: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go(
-                lean_obj::Obj::boxed(0),
-                lean_obj::Obj::boxed(0),
-                x_18.clone(),
-                x_17.clone(),
-                x_19.clone(),
-            );
-            let x_21: lean_obj::Obj = call_l_lean_json_mkobj(&x_20);
-            x_21
-        };
-        match x_6 as usize {
-            0 => {
-                x_5.make_mut().expect("a constructor").set(1, x_8.clone());
-                x_5.make_mut().expect("a constructor").set(0, x_7.clone());
-                jp_2(x_5.clone())
-            }
-            1 => {
-                let x_22: lean_obj::Obj =
-                    lean_obj::Obj::new_ctor(0, [x_7.clone(), x_8.clone()], 0).finish();
-                jp_2(x_22.clone())
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    let x_23: u8 = u8::from(!x_2.is_exclusive());
-    match x_23 as usize {
-        0 => jp_1(x_2.clone(), x_23),
-        1 => jp_1(lean_obj::Obj::boxed(0), x_23),
-        _ => unreachable!("a constructor the case lists"),
-    }
 }

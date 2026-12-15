@@ -194,201 +194,23 @@ pub fn lean_scoped_env_extension_inst_inhabited_scoped_entries_default() -> lean
             .clone();
     x_2
 }
-/// `Lean.ScopedEnvExtension.Entry.global.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_entry_global_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            1 => {
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_5.clone(), i1_6.clone()]);
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.ScopedEnvExtension.Entry.global.elim`: an eliminator (its IR's `case`).
+    pub fn lean_scoped_env_extension_entry_global_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => (0), 1 => (0, 1), _ => unreachable
 }
-/// `Lean.ScopedEnvExtension.Entry.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_entry_ctor_elim<
-    A3: lean_obj::Value,
-    A4: lean_obj::Value,
-    A6: lean_obj::Value,
->(
-    _x_3: &A3,
-    x_4: A4,
-    x_6: A6,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
-    let x_7: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_4.clone(), x_6.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            1 => {
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_5.clone(), i1_6.clone()]);
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_7
+lean_types::lean_elim! {
+    /// `Lean.ScopedEnvExtension.Entry.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_scoped_env_extension_entry_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
+    case x_4 owned, k x_6 owned;
+    0 => (0), 1 => (0, 1), _ => unreachable
 }
-/// `Lean.ScopedEnvExtension.Entry.scoped.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_entry_scoped_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            1 => {
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_5.clone(), i1_6.clone()]);
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
-}
-/// `Lean.ScopedEnvExtension.instInhabitedScopedEntries._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_inst_inhabited_scoped_entries_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSCOPEDENTRIES_DEFAULT___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.ScopedEnvExtension.instInhabitedScopedEntries.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_inst_inhabited_scoped_entries_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSCOPEDENTRIES_DEFAULT___REDARG___CLOSED__4
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.ScopedEnvExtension.instInhabitedStateStack._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_inst_inhabited_state_stack_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSTATESTACK_DEFAULT___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.ScopedEnvExtension.instInhabitedStateStack.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_scoped_env_extension_inst_inhabited_state_stack_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSTATESTACK_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.instInhabitedScopedEnvExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_scoped_env_extension_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj =
-            K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__0
-                .get()
-                .clone();
-        let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
-            pap_l_lean_scopedenvextension_instinhabiteddescr_redarg_lam_1_boxed_1(i1_1.clone()),
-        );
-        let i1_4: lean_obj::Obj =
-            K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__1
-                .get()
-                .clone();
-        let i1_5: lean_obj::Obj =
-            K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__2
-                .get()
-                .clone();
-        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_7: lean_obj::Obj =
-            K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__3
-                .get()
-                .clone();
-        let i1_8: lean_obj::Obj =
-            K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__4
-                .get()
-                .clone();
-        let i1_9: u8 = 0u8;
-        let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let mut i1_11: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [
-                i1_6.clone(),
-                i1_7.clone(),
-                i1_2.clone(),
-                i1_3.clone(),
-                i1_4.clone(),
-                i1_8.clone(),
-                i1_5.clone(),
-                i1_10.clone(),
-            ],
-            2,
-        )
-        .finish();
-        i1_11.make_mut().expect("a new constructor").set_u8(0, i1_9);
-        i1_11.make_mut().expect("a new constructor").set_u8(1, i1_9);
-        let i1_12: lean_obj::Obj =
-            K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__5
-                .get()
-                .clone();
-        let i1_13: lean_obj::Obj =
-            lean_obj::Obj::new_ctor(0, [i1_11.clone(), i1_12.clone()], 0).finish();
-        i1_13
-    };
-    x_2
+lean_types::lean_elim! {
+    /// `Lean.ScopedEnvExtension.Entry.scoped.elim`: an eliminator (its IR's `case`).
+    pub fn lean_scoped_env_extension_entry_scoped_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => (0), 1 => (0, 1), _ => unreachable
 }
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg<A1: lean_obj::Value>(

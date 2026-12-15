@@ -23,21 +23,3 @@ pub fn lean_server_inst_inhabited_server_task_default<A2: lean_obj::Value>(
         lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(x_2.clone()));
     x_3
 }
-/// `Lean.Server.instInhabitedServerTask._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_inst_inhabited_server_task_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj =
-        lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(x_1.clone()));
-    x_2
-}
-/// `Lean.Server.instInhabitedServerTask.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_inst_inhabited_server_task_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj =
-        lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(x_1.clone()));
-    x_2
-}

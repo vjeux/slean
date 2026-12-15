@@ -7,95 +7,21 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
-/// `Lean.Language.SnapshotTree.foldSnaps.Control.done.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_language_snapshot_tree_fold_snaps_control_done_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: &A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_4.clone()]);
-                i1_5
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Language.SnapshotTree.foldSnaps.Control.done.elim`: an eliminator (its IR's `case`).
+    pub fn lean_language_snapshot_tree_fold_snaps_control_done_elim<A2, A4>(x_2: &A2, x_4: A4);
+    case x_2 borrowed, k x_4 owned;
+    0 => k, 1 => ([s u8 0]), _ => unreachable
 }
-/// `Lean.Language.SnapshotTree.foldSnaps.Control.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_language_snapshot_tree_fold_snaps_control_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: &A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: &lean_obj::Obj = lean_obj::Value::as_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_4.clone()]);
-                i1_5
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Language.SnapshotTree.foldSnaps.Control.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_language_snapshot_tree_fold_snaps_control_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: &A3, x_5: A5);
+    case x_3 borrowed, k x_5 owned;
+    0 => k, 1 => ([s u8 0]), _ => unreachable
 }
-/// `Lean.Language.SnapshotTree.foldSnaps.Control.proceed.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_language_snapshot_tree_fold_snaps_control_proceed_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: &A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_4.clone()]);
-                i1_5
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Language.SnapshotTree.foldSnaps.Control.proceed.elim`: an eliminator (its IR's `case`).
+    pub fn lean_language_snapshot_tree_fold_snaps_control_proceed_elim<A2, A4>(x_2: &A2, x_4: A4);
+    case x_2 borrowed, k x_4 owned;
+    0 => k, 1 => ([s u8 0]), _ => unreachable
 }

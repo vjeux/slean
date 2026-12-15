@@ -79,68 +79,11 @@ pub fn lean_inst_repr_local_decl_kind() -> lean_types::init::data::repr::Repr<
         lean_inst_repr_local_decl_kind_closure(),
     ))
 }
-/// `Lean.LocalDecl.ldecl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_local_decl_ldecl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        {
-            let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-            match i1_1
-                .unbox()
-                .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-            {
-                0 => {
-                    let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                    let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                    let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                    let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                    let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                    let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(1);
-                    let i1_9: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-                    let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
-                    let i1_11: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                            .apply(vec![
-                                i1_3.clone(),
-                                i1_4.clone(),
-                                i1_5.clone(),
-                                i1_6.clone(),
-                                i1_9.clone(),
-                                i1_10.clone(),
-                            ]);
-                    i1_11
-                }
-                1 => {
-                    let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                    let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                    let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                    let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                    let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                    let i1_17: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                    let i1_18: u8 = i1_1.ctor().expect("a constructor").u8(1);
-                    let i1_19: lean_obj::Obj = lean_obj::Obj::boxed(i1_17 as usize);
-                    let i1_20: lean_obj::Obj = lean_obj::Obj::boxed(i1_18 as usize);
-                    let i1_21: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                            .apply(vec![
-                                i1_12.clone(),
-                                i1_13.clone(),
-                                i1_14.clone(),
-                                i1_15.clone(),
-                                i1_16.clone(),
-                                i1_19.clone(),
-                                i1_20.clone(),
-                            ]);
-                    i1_21
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.LocalDecl.ldecl.elim`: an eliminator (its IR's `case`).
+    pub fn lean_local_decl_ldecl_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [o 1] [o 2] [o 3] [s u8 0] [s u8 1]), 1 => ([o 0] [o 1] [o 2] [o 3] [o 4] [s u8 0] [s u8 1]), _ => unreachable
 }
 /// `Lean.LocalDeclKind.default.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_local_decl_kind_default_elim<A2, A4: lean_obj::Value>(
@@ -150,69 +93,11 @@ pub fn lean_local_decl_kind_default_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.LocalDecl.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_local_decl_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj =
-        {
-            let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-            match i1_1
-                .unbox()
-                .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-            {
-                0 => {
-                    let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                    let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                    let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                    let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                    let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                    let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(1);
-                    let i1_9: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-                    let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
-                    let i1_11: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                            .apply(vec![
-                                i1_3.clone(),
-                                i1_4.clone(),
-                                i1_5.clone(),
-                                i1_6.clone(),
-                                i1_9.clone(),
-                                i1_10.clone(),
-                            ]);
-                    i1_11
-                }
-                1 => {
-                    let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                    let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                    let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                    let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                    let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                    let i1_17: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                    let i1_18: u8 = i1_1.ctor().expect("a constructor").u8(1);
-                    let i1_19: lean_obj::Obj = lean_obj::Obj::boxed(i1_17 as usize);
-                    let i1_20: lean_obj::Obj = lean_obj::Obj::boxed(i1_18 as usize);
-                    let i1_21: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                            .apply(vec![
-                                i1_12.clone(),
-                                i1_13.clone(),
-                                i1_14.clone(),
-                                i1_15.clone(),
-                                i1_16.clone(),
-                                i1_19.clone(),
-                                i1_20.clone(),
-                            ]);
-                    i1_21
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.LocalDecl.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_local_decl_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => ([o 0] [o 1] [o 2] [o 3] [s u8 0] [s u8 1]), 1 => ([o 0] [o 1] [o 2] [o 3] [o 4] [s u8 0] [s u8 1]), _ => unreachable
 }
 /// `Lean.LocalDeclKind.implDetail.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_local_decl_kind_impl_detail_elim<A2, A4: lean_obj::Value>(
@@ -222,68 +107,11 @@ pub fn lean_local_decl_kind_impl_detail_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.LocalDecl.cdecl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_local_decl_cdecl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        {
-            let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-            match i1_1
-                .unbox()
-                .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-            {
-                0 => {
-                    let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                    let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                    let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                    let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                    let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                    let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(1);
-                    let i1_9: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-                    let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
-                    let i1_11: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                            .apply(vec![
-                                i1_3.clone(),
-                                i1_4.clone(),
-                                i1_5.clone(),
-                                i1_6.clone(),
-                                i1_9.clone(),
-                                i1_10.clone(),
-                            ]);
-                    i1_11
-                }
-                1 => {
-                    let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                    let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                    let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                    let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                    let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                    let i1_17: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                    let i1_18: u8 = i1_1.ctor().expect("a constructor").u8(1);
-                    let i1_19: lean_obj::Obj = lean_obj::Obj::boxed(i1_17 as usize);
-                    let i1_20: lean_obj::Obj = lean_obj::Obj::boxed(i1_18 as usize);
-                    let i1_21: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                            .apply(vec![
-                                i1_12.clone(),
-                                i1_13.clone(),
-                                i1_14.clone(),
-                                i1_15.clone(),
-                                i1_16.clone(),
-                                i1_19.clone(),
-                                i1_20.clone(),
-                            ]);
-                    i1_21
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.LocalDecl.cdecl.elim`: an eliminator (its IR's `case`).
+    pub fn lean_local_decl_cdecl_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [o 1] [o 2] [o 3] [s u8 0] [s u8 1]), 1 => ([o 0] [o 1] [o 2] [o 3] [o 4] [s u8 0] [s u8 1]), _ => unreachable
 }
 /// `Lean.LocalDeclKind.auxDecl.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_local_decl_kind_aux_decl_elim<A2, A4: lean_obj::Value>(

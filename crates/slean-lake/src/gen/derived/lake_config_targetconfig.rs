@@ -55,17 +55,3 @@ pub fn lake_inst_inhabited_target_config_default_red_arg_lam_1(
             .clone();
     x_3
 }
-/// `Lake.instInhabitedTargetConfig._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_target_config_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lake.instInhabitedTargetConfig.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_target_config_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__2
-        .get()
-        .clone();
-    x_2
-}

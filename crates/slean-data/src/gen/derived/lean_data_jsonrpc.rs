@@ -317,35 +317,11 @@ pub fn lean_json_rpc_message_kind_request_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.RequestID.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_request_id_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => i1_2,
-            _ => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.RequestID.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_request_id_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    2 => k, _ => (0)
 }
 /// `Lean.JsonRpc.MessageKind.response.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_message_kind_response_elim<A2, A4: lean_obj::Value>(
@@ -363,60 +339,11 @@ pub fn lean_json_rpc_error_code_invalid_request_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.Message.responseError.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_response_error_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-            2 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_12: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_10.clone(), i1_11.clone()]);
-                i1_12
-            }
-            3 => {
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_14: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(i1_14 as usize);
-                let i1_18: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_13.clone(), i1_17.clone(), i1_15.clone(), i1_16.clone()],
-                    );
-                i1_18
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.Message.responseError.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_response_error_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1), 2 => (0, 1), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.contentModified.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_content_modified_elim<A2, A4: lean_obj::Value>(
@@ -434,30 +361,11 @@ pub fn lean_json_rpc_message_kind_notification_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.RequestID.str.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_request_id_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => i1_2,
-            _ => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.RequestID.str.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_request_id_str_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    2 => k, _ => (0)
 }
 /// `Lean.JsonRpc.MessageDirection.serverToClient.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_message_direction_server_to_client_elim<A2, A4: lean_obj::Value>(
@@ -467,117 +375,17 @@ pub fn lean_json_rpc_message_direction_server_to_client_elim<A2, A4: lean_obj::V
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.Message.request.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_request_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-            2 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_12: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_10.clone(), i1_11.clone()]);
-                i1_12
-            }
-            3 => {
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_14: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(i1_14 as usize);
-                let i1_18: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_13.clone(), i1_17.clone(), i1_15.clone(), i1_16.clone()],
-                    );
-                i1_18
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.Message.request.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_request_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1), 2 => (0, 1), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
-/// `Lean.JsonRpc.MessageMetaData.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_meta_data_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => {
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_8.clone()]);
-                i1_9
-            }
-            3 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_15: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_10.clone(), i1_14.clone(), i1_12.clone(), i1_13.clone()],
-                    );
-                i1_15
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.MessageMetaData.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_meta_data_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => (0, 1), 1 => (0), 2 => (0), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.requestCancelled.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_request_cancelled_elim<A2, A4: lean_obj::Value>(
@@ -587,85 +395,17 @@ pub fn lean_json_rpc_error_code_request_cancelled_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.RequestID.null.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_request_id_null_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => i1_2,
-            _ => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.RequestID.null.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_request_id_null_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    2 => k, _ => (0)
 }
-/// `Lean.JsonRpc.Message.response.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_response_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-            2 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_12: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_10.clone(), i1_11.clone()]);
-                i1_12
-            }
-            3 => {
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_14: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(i1_14 as usize);
-                let i1_18: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_13.clone(), i1_17.clone(), i1_15.clone(), i1_16.clone()],
-                    );
-                i1_18
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.Message.response.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_response_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1), 2 => (0, 1), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.parseError.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_parse_error_elim<A2, A4: lean_obj::Value>(
@@ -675,60 +415,11 @@ pub fn lean_json_rpc_error_code_parse_error_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.Message.notification.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_notification_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-            2 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_12: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_10.clone(), i1_11.clone()]);
-                i1_12
-            }
-            3 => {
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_14: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(i1_14 as usize);
-                let i1_18: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_13.clone(), i1_17.clone(), i1_15.clone(), i1_16.clone()],
-                    );
-                i1_18
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.Message.notification.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_notification_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1), 2 => (0, 1), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.rpcNeedsReconnect.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_rpc_needs_reconnect_elim<A2, A4: lean_obj::Value>(
@@ -746,60 +437,11 @@ pub fn lean_json_rpc_error_code_internal_error_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.MessageMetaData.responseError.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_meta_data_response_error_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => {
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_8.clone()]);
-                i1_9
-            }
-            3 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_15: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_10.clone(), i1_14.clone(), i1_12.clone(), i1_13.clone()],
-                    );
-                i1_15
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.MessageMetaData.responseError.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_meta_data_response_error_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0), 2 => (0), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.workerExited.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_worker_exited_elim<A2, A4: lean_obj::Value>(
@@ -809,30 +451,11 @@ pub fn lean_json_rpc_error_code_worker_exited_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.RequestID.num.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_request_id_num_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => i1_2,
-            _ => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.RequestID.num.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_request_id_num_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    2 => k, _ => (0)
 }
 /// `Lean.JsonRpc.MessageKind.responseError.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_message_kind_response_error_elim<A2, A4: lean_obj::Value>(
@@ -850,60 +473,11 @@ pub fn lean_json_rpc_message_direction_client_to_server_elim<A2, A4: lean_obj::V
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.MessageMetaData.notification.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_meta_data_notification_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => {
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_8.clone()]);
-                i1_9
-            }
-            3 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_15: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_10.clone(), i1_14.clone(), i1_12.clone(), i1_13.clone()],
-                    );
-                i1_15
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.MessageMetaData.notification.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_meta_data_notification_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0), 2 => (0), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.unknownErrorCode.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_unknown_error_code_elim<A2, A4: lean_obj::Value>(
@@ -913,57 +487,11 @@ pub fn lean_json_rpc_error_code_unknown_error_code_elim<A2, A4: lean_obj::Value>
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.MessageMetaData.response.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_meta_data_response_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => {
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_8.clone()]);
-                i1_9
-            }
-            3 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_15: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_10.clone(), i1_14.clone(), i1_12.clone(), i1_13.clone()],
-                    );
-                i1_15
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.MessageMetaData.response.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_meta_data_response_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0), 2 => (0), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.invalidParams.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_invalid_params_elim<A2, A4: lean_obj::Value>(
@@ -991,57 +519,11 @@ pub fn lean_json_rpc_message_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_ob
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
-/// `Lean.JsonRpc.MessageMetaData.request.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_meta_data_request_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => {
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_8.clone()]);
-                i1_9
-            }
-            3 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_15: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_10.clone(), i1_14.clone(), i1_12.clone(), i1_13.clone()],
-                    );
-                i1_15
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.MessageMetaData.request.elim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_meta_data_request_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0), 2 => (0), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.workerCrashed.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_worker_crashed_elim<A2, A4: lean_obj::Value>(
@@ -1059,65 +541,11 @@ pub fn lean_json_rpc_error_code_server_not_initialized_elim<A2, A4: lean_obj::Va
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.JsonRpc.Message.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_message_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-            2 => {
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_12: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_10.clone(), i1_11.clone()]);
-                i1_12
-            }
-            3 => {
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_14: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(i1_14 as usize);
-                let i1_18: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_13.clone(), i1_17.clone(), i1_15.clone(), i1_16.clone()],
-                    );
-                i1_18
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.JsonRpc.Message.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_json_rpc_message_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => (0, 1, 2), 1 => (0, 1), 2 => (0, 1), 3 => ([o 0] [s u8 0] [o 1] [o 2]), _ => unreachable
 }
 /// `Lean.JsonRpc.ErrorCode.methodNotFound.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_error_code_method_not_found_elim<A2, A4: lean_obj::Value>(
@@ -1143,14 +571,6 @@ pub fn lean_json_rpc_inst_beq_notification<A2: lean_obj::Value>(x_2: A2) -> lean
         pap_l_lean_jsonrpc_instbeqnotification_beq_boxed_2(lean_obj::Obj::boxed(0), x_2.clone()),
     );
     x_3
-}
-/// `Lean.JsonRpc.instBEqNotification._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_notification_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_jsonrpc_instbeqnotification_beq_boxed_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
 }
 /// `Lean.JsonRpc.instBEqNotification.beq`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_notification_beq<
@@ -1200,47 +620,6 @@ pub fn lean_json_rpc_inst_beq_notification_beq<
     };
     (x_5) != 0
 }
-/// `Lean.JsonRpc.instBEqNotification.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_notification_beq_red_arg<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-    let x_5: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-    let x_6: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-    let x_7: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-    let x_8: u8 = u8::from(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-        )
-        .as_str()
-            == <lean_obj::LString as lean_obj::Value>::cast_ref(
-                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-            )
-            .as_str(),
-    );
-    match x_8 as usize {
-        0 => x_8,
-        1 => {
-            let x_9: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1.clone())
-                    .apply(vec![x_5.clone(), x_7.clone()]);
-            let x_10: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-                <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_9.clone()),
-            );
-            x_10
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
-}
 /// `Lean.JsonRpc.instBEqRequest`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_request<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -1248,14 +627,6 @@ pub fn lean_json_rpc_inst_beq_request<A2: lean_obj::Value>(x_2: A2) -> lean_obj:
         pap_l_lean_jsonrpc_instbeqrequest_beq_boxed_2(lean_obj::Obj::boxed(0), x_2.clone()),
     );
     x_3
-}
-/// `Lean.JsonRpc.instBEqRequest._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_request_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_jsonrpc_instbeqrequest_beq_boxed_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
 }
 /// `Lean.JsonRpc.instBEqRequest.beq`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_request_beq<
@@ -1317,58 +688,6 @@ pub fn lean_json_rpc_inst_beq_request_beq<
     };
     (x_5) != 0
 }
-/// `Lean.JsonRpc.instBEqRequest.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_request_beq_red_arg<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-    let x_5: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-    let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(2).clone();
-    let x_7: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-    let x_8: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-    let x_9: lean_obj::Obj = x_3.ctor().expect("a constructor").field(2).clone();
-    let x_10: u8 = call_l_lean_jsonrpc_instbeqrequestid_beq(&x_4, &x_7);
-    match x_10 as usize {
-        0 => x_10,
-        1 => {
-            let x_11: u8 = u8::from(
-                <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_5))
-                .as_str()
-                    == <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_8
-                    ))
-                    .as_str(),
-            );
-            match x_11 as usize {
-                0 => x_11,
-                1 => {
-                    let x_12: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1.clone())
-                            .apply(vec![x_6.clone(), x_9.clone()]);
-                    let x_13: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-                        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_12.clone()),
-                    );
-                    x_13
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
-}
 /// `Lean.JsonRpc.instBEqResponse`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_response<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -1376,14 +695,6 @@ pub fn lean_json_rpc_inst_beq_response<A2: lean_obj::Value>(x_2: A2) -> lean_obj
         pap_l_lean_jsonrpc_instbeqresponse_beq_boxed_2(lean_obj::Obj::boxed(0), x_2.clone()),
     );
     x_3
-}
-/// `Lean.JsonRpc.instBEqResponse._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_response_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_jsonrpc_instbeqresponse_beq_boxed_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
 }
 /// `Lean.JsonRpc.instBEqResponse.beq`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_response_beq<
@@ -1422,38 +733,6 @@ pub fn lean_json_rpc_inst_beq_response_beq<
     };
     (x_5) != 0
 }
-/// `Lean.JsonRpc.instBEqResponse.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_response_beq_red_arg<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-    let x_5: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-    let x_6: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-    let x_7: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-    let x_8: u8 = call_l_lean_jsonrpc_instbeqrequestid_beq(&x_4, &x_6);
-    match x_8 as usize {
-        0 => x_8,
-        1 => {
-            let x_9: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1.clone())
-                    .apply(vec![x_5.clone(), x_7.clone()]);
-            let x_10: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-                <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_9.clone()),
-            );
-            x_10
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
-}
 /// `Lean.JsonRpc.instBEqResponseError`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_response_error<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -1461,16 +740,6 @@ pub fn lean_json_rpc_inst_beq_response_error<A2: lean_obj::Value>(x_2: A2) -> le
         pap_l_lean_jsonrpc_instbeqresponseerror_beq_boxed_2(lean_obj::Obj::boxed(0), x_2.clone()),
     );
     x_3
-}
-/// `Lean.JsonRpc.instBEqResponseError._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_response_error_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_jsonrpc_instbeqresponseerror_beq_boxed_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
 }
 /// `Lean.JsonRpc.instBEqResponseError.beq`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_json_rpc_inst_beq_response_error_beq<
@@ -1588,221 +857,6 @@ pub fn lean_json_rpc_inst_beq_response_error_beq<
         }
     };
     (x_5) != 0
-}
-/// `Lean.JsonRpc.instBEqResponseError.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_beq_response_error_beq_red_arg<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-    let x_5: u8 = {
-        let c = x_2.ctor().expect("a constructor");
-        c.u8(8 * (3 - c.num_objs()) + 0)
-    };
-    let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-    let x_7: lean_obj::Obj = x_2.ctor().expect("a constructor").field(2).clone();
-    let x_8: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-    let x_9: u8 = {
-        let c = x_3.ctor().expect("a constructor");
-        c.u8(8 * (3 - c.num_objs()) + 0)
-    };
-    let x_10: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-    let x_11: lean_obj::Obj = x_3.ctor().expect("a constructor").field(2).clone();
-    let x_12: u8 = call_l_lean_jsonrpc_instbeqrequestid_beq(&x_4, &x_8);
-    match x_12 as usize {
-        0 => x_12,
-        1 => {
-            let x_13: u8 = call_l_lean_jsonrpc_instbeqerrorcode_beq(x_5, x_9);
-            match x_13 as usize {
-                0 => x_13,
-                1 => {
-                    let x_14: u8 =
-                        u8::from(
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-                            )
-                            .as_str()
-                                == <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10),
-                                )
-                                .as_str(),
-                        );
-                    match x_14 as usize {
-                        0 => x_14,
-                        1 => {
-                            let x_15: u8 = {
-                                let (i1_1, i1_2, i1_3): (
-                                    lean_obj::Obj,
-                                    lean_obj::Obj,
-                                    lean_obj::Obj,
-                                ) = (x_1.clone(), x_7.clone(), x_11.clone());
-                                match i1_2
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_2.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        match i1_3.unbox().unwrap_or_else(|| {
-                                            usize::from(i1_3.tag().expect("an object"))
-                                        }) {
-                                            0 => {
-                                                let i1_4: u8 = 1u8;
-                                                i1_4
-                                            }
-                                            1 => {
-                                                let i1_5: u8 = 0u8;
-                                                i1_5
-                                            }
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        match i1_3.unbox().unwrap_or_else(|| {
-                                            usize::from(i1_3.tag().expect("an object"))
-                                        }) {
-                                            0 => {
-                                                let i1_6: u8 = 0u8;
-                                                i1_6
-                                            }
-                                            1 => {
-                                                let i1_7: lean_obj::Obj = i1_2
-                                                    .ctor()
-                                                    .expect("a constructor")
-                                                    .field(0)
-                                                    .clone();
-                                                let i1_8: lean_obj::Obj = i1_3
-                                                    .ctor()
-                                                    .expect("a constructor")
-                                                    .field(0)
-                                                    .clone();
-                                                let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_1.clone()).apply(vec![i1_7.clone(), i1_8.clone()]);
-                                                let i1_10: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(<lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&i1_9.clone()));
-                                                i1_10
-                                            }
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            };
-                            x_15
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
-}
-/// `Lean.JsonRpc.instInhabitedNotification._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_notification_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
-            .get()
-            .clone();
-        let i1_3: lean_obj::Obj =
-            lean_obj::Obj::new_ctor(0, [i1_2.clone(), i1_1.clone()], 0).finish();
-        i1_3
-    };
-    x_2
-}
-/// `Lean.JsonRpc.instInhabitedNotification.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_notification_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-}
-/// `Lean.JsonRpc.instInhabitedRequest._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_request_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
-            .get()
-            .clone();
-        let i1_3: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
-            .get()
-            .clone();
-        let i1_4: lean_obj::Obj =
-            lean_obj::Obj::new_ctor(0, [i1_2.clone(), i1_3.clone(), i1_1.clone()], 0).finish();
-        i1_4
-    };
-    x_2
-}
-/// `Lean.JsonRpc.instInhabitedRequest.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_request_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    let x_4: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_1.clone()], 0).finish();
-    x_4
-}
-/// `Lean.JsonRpc.instInhabitedResponse._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_response_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
-            .get()
-            .clone();
-        let i1_3: lean_obj::Obj =
-            lean_obj::Obj::new_ctor(0, [i1_2.clone(), i1_1.clone()], 0).finish();
-        i1_3
-    };
-    x_2
-}
-/// `Lean.JsonRpc.instInhabitedResponse.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_response_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-}
-/// `Lean.JsonRpc.instInhabitedResponseError._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_response_error_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.JsonRpc.instInhabitedResponseError.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_rpc_inst_inhabited_response_error_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    x_2
 }
 /// `Lean.JsonRpc.instOrdRequestID`, from its IR.
 pub fn lean_json_rpc_inst_ord_request_id() -> lean_obj::Obj {

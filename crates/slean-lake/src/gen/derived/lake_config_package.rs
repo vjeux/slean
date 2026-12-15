@@ -33,17 +33,3 @@ pub fn lake_inst_inhabited_post_update_hook_default_red_arg_lam_0(
     let x_6: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_5.clone(), x_3.clone()], 0).finish();
     x_6
 }
-/// `Lake.instInhabitedPostUpdateHook._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_post_update_hook_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lake.instInhabitedPostUpdateHook.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_post_update_hook_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}

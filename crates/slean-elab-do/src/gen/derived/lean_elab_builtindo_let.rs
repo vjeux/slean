@@ -7,116 +7,27 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
-/// `Lean.Elab.Do.LetOrReassign.reassign.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_let_or_reassign_reassign_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Do.LetOrReassign.reassign.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_do_let_or_reassign_reassign_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [s u8 0]), _ => k
 }
-/// `Lean.Elab.Do.LetOrReassign.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_let_or_reassign_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            _ => i1_2,
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Elab.Do.LetOrReassign.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_do_let_or_reassign_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => ([o 0] [s u8 0]), _ => k
 }
-/// `Lean.Elab.Do.LetOrReassign.have.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_let_or_reassign_have_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Do.LetOrReassign.have.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_do_let_or_reassign_have_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [s u8 0]), _ => k
 }
-/// `Lean.Elab.Do.LetOrReassign.let.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_let_or_reassign_let_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Do.LetOrReassign.let.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_do_let_or_reassign_let_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [s u8 0]), _ => k
 }

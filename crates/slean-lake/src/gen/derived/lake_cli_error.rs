@@ -16,125 +16,77 @@ pub fn lake_inst_inhabited_cli_error()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::cli::error::CliError> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::cli::error::CliError> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::error::CliError>>::mk(<lean_types::lake::cli::error::CliError as Inhabited>::default_value())
 }
-/// `Lake.CliError.missingScriptDoc.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_script_doc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingScriptDoc.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_script_doc_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.missingArg.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_arg_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingArg.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_arg_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownCommand.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_command_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownCommand.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_command_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.invalidEnv.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_invalid_env_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.invalidEnv.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_invalid_env_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownFacet.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_facet_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownFacet.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_facet_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.missingRootDir.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_root_dir_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingRootDir.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_root_dir_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.leanRevMismatch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_lean_rev_mismatch_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.leanRevMismatch.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_lean_rev_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.invalidFacet.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_invalid_facet_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.invalidFacet.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_invalid_facet_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownScript.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_script_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownScript.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_script_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownModulePath.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_module_path_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownModulePath.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_module_path_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownTemplate.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_template_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownTemplate.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_template_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownConfigLang.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_config_lang_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownConfigLang.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_config_lang_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
 /// `Lake.CliError.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_cli_error_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
@@ -147,195 +99,119 @@ pub fn lake_cli_error_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: le
     let x_6: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
 }
-/// `Lake.CliError.unknownLongOption.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_long_option_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownLongOption.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_long_option_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unexpectedPlus.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unexpected_plus_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unexpectedPlus.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unexpected_plus_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.missingModule.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_module_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingModule.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_module_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unexpectedArguments.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unexpected_arguments_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unexpectedArguments.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unexpected_arguments_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.missingCommand.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_command_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingCommand.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_command_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.invalidTargetSpec.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_invalid_target_spec_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.invalidTargetSpec.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_invalid_target_spec_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownShortOption.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_short_option_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownShortOption.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_short_option_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.missingTarget.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_target_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingTarget.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_target_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownModule.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_module_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownModule.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_module_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownLakeInstall.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_lake_install_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownLakeInstall.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_lake_install_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.invalidOptArg.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_invalid_opt_arg_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.invalidOptArg.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_invalid_opt_arg_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.missingOptArg.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_missing_opt_arg_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.missingOptArg.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_missing_opt_arg_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.invalidBuildTarget.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_invalid_build_target_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.invalidBuildTarget.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_invalid_build_target_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownExe.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_exe_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownExe.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_exe_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownPackage.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_package_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownPackage.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_package_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownTarget.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_target_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownTarget.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_target_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.outputConfigExists.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_output_config_exists_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.outputConfigExists.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_output_config_exists_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.unknownLeanInstall.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_unknown_lean_install_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.unknownLeanInstall.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_unknown_lean_install_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
-/// `Lake.CliError.invalidScriptSpec.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cli_error_invalid_script_spec_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lake_clierror_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.CliError.invalidScriptSpec.elim`: an eliminator (its IR's `case`).
+    pub fn lake_cli_error_invalid_script_spec_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), 2 => (0), 3 => (0, 1), 4 => (0, 1), 5 => ([s u32 0]), 6 => (0), 7 => (0), 9 => (0), 10 => (0), 11 => (0), 12 => (0), 13 => (0), 14 => (0, 1), 15 => (0), 16 => (0, 1), 17 => (0, 1), 18 => (0), 19 => ([o 0] [s u32 0]), 20 => (0, 1), 21 => (0), 22 => (0), 23 => (0), 24 => (0), 25 => (0), 28 => (0, 1), 29 => (0), 30 => (0), _ => k
 }
 /// `Lake.instReprCliError`, from its IR.
 pub fn lake_inst_repr_cli_error() -> lean_obj::Obj {

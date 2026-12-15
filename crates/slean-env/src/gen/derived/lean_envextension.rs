@@ -30,21 +30,6 @@ pub fn lean_simple_persistent_env_extension_inst_inhabited<A3: lean_obj::Value>(
         .clone();
     x_4
 }
-/// `Lean.instInhabitedMapDeclarationExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_map_declaration_extension_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDMAPDECLARATIONEXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.instInhabitedMapDeclarationExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_INSTINHABITEDMAPDECLARATIONEXTENSION_DEFAULT___REDARG___CLOSED__4
-            .get()
-            .clone();
-    x_2
-}
 /// `Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_0<
     A1: lean_obj::Value,
