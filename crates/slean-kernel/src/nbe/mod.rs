@@ -207,16 +207,27 @@ fn tuned_session() -> Option<usize> {
 /// the arena's four keep 2^18, 40 get 2^16, 192 get 2^14); `SLEAN_TUNE=nbe-session-log2`
 /// overrides it.
 pub fn session_values_for(workers: usize) -> usize {
+    session_values_within(workers, SESSION_BUDGET, MIN_SESSION_VALUES)
+}
+
+/// The smallest session a worker gets within a budget of a check's own
+/// ([`crate::CheckOptions::session_budget`]).
+const MIN_BUDGETED_SESSION_VALUES: usize = 1 << 12;
+
+/// The session of each of `workers` workers keeping `budget` values together (spec 014
+/// FR17): the budget split across them, as a power of two from `min` to [`SESSION_VALUES`];
+/// `SLEAN_TUNE=nbe-session-log2` overrides it.
+pub fn session_values_within(workers: usize, budget: usize, min: usize) -> usize {
     if let Some(v) = tuned_session() {
         return v;
     }
-    let share = SESSION_BUDGET / workers.max(1);
+    let share = budget / workers.max(1);
     let pow = if share == 0 {
         1
     } else {
         1usize << share.ilog2()
     };
-    pow.clamp(MIN_SESSION_VALUES, SESSION_VALUES)
+    pow.clamp(min, SESSION_VALUES)
 }
 
 /// The session of a lone worker.
@@ -744,7 +755,16 @@ impl Buffers {
     /// Fresh buffers for one of `workers` workers checking together: its sessions and indexes
     /// sized to its share of [`SESSION_BUDGET`] ([`session_values_for`], spec 014 FR17).
     pub fn for_workers(workers: usize) -> Buffers {
-        let session = session_values_for(workers);
+        Buffers::for_workers_within(workers, None)
+    }
+
+    /// [`Buffers::for_workers`] with the workers keeping `budget` values together, when given
+    /// ([`crate::CheckOptions::session_budget`]).
+    pub fn for_workers_within(workers: usize, budget: Option<usize>) -> Buffers {
+        let session = match budget {
+            None => session_values_for(workers),
+            Some(b) => session_values_within(workers, b, MIN_BUDGETED_SESSION_VALUES),
+        };
         Buffers {
             keep: session,
             session,
@@ -2594,6 +2614,27 @@ mod buffers_tests {
         assert_eq!(Buffers::for_workers(40).session, 1 << 16);
         assert_eq!(Buffers::new().session, 1 << 18);
         assert_eq!(Buffers::small().session, 1 << 18);
+    }
+
+    /// spec 014 FR17: a check's own budget (`CheckOptions::session_budget`, an `.olean`
+    /// closure's 2^20) splits the same way, down to sessions of 2^12 values.
+    #[test]
+    fn a_budget_of_its_own_sizes_the_sessions() {
+        if tuned_session().is_some() {
+            return; // SLEAN_TUNE=nbe-session-log2 sizes every worker's session
+        }
+        for (workers, log2) in [
+            (1, 18),
+            (4, 18),
+            (16, 16),
+            (40, 14),
+            (192, 12),
+            (100_000, 12),
+        ] {
+            let s = Buffers::for_workers_within(workers, Some(1 << 20)).session;
+            assert_eq!(s, 1 << log2, "{workers} workers");
+        }
+        assert_eq!(Buffers::for_workers_within(40, None).session, 1 << 16);
     }
 
     /// spec 014 FR15: a worker made per declaration hands its buffers to the next: `small` builds

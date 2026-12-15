@@ -726,7 +726,7 @@ fn check_nbe_impl<
                     // Sessions sized to this worker's share (spec 014 FR17); a loader of its own
                     // when the environment does not hold every constant.
                     let loading = make.map(|f| crate::loader::Loading::new(f()));
-                    let buffers = super::Buffers::for_workers(threads);
+                    let buffers = super::Buffers::for_workers_within(threads, opts.session_budget);
                     let mut w = match &loading {
                         Some(l) => Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, l),
                         None => Worker::<OVERLAY, FLAT, L>::with_buffers(store, env, buffers),

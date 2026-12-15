@@ -523,6 +523,7 @@ fn check(args: &[String]) -> i32 {
         keep_going: false,
         theorem_values: None,
         renovation: None,
+        session_budget: None,
     };
     // Only the reference port looks terms up in the store's expression index: it is built
     // beside the workers, and a lookup before it is done waits for it.

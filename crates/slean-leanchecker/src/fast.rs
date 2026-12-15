@@ -65,6 +65,10 @@ pub struct Checked {
     pub decoded: (usize, usize),
 }
 
+/// The threads that read and decode the closure (spec 014 FR17): `leanchecker --fresh
+/// Mathlib.Logic.Relation` takes as long with 40 as with 174, and 480 MiB less memory.
+const DECODE_THREADS: usize = 32;
+
 /// Checks `targets` on the fast kernel: each target's own declarations in the environment of
 /// its imports, or with `fresh` every declaration of the one target's closure. `Ok` means the
 /// reference's replay accepts too; `Err` says why that is not known (the caller replays).
@@ -125,9 +129,17 @@ pub fn check(
                 .or_insert_with(|| package_dir(search, pkg));
         }
     }
-    closure.par_iter().enumerate().try_for_each(|(i, m)| {
-        let dir = m.name.first().and_then(|p| packages[p.as_str()]);
-        read_as_lean_does(search, dir, m, !fresh && is_target[i])
+    // The closure is read and decoded on at most `DECODE_THREADS` threads: on more, each
+    // decoding a module at once, the run is no faster and holds more (spec 014 FR17).
+    let decode_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads.clamp(1, DECODE_THREADS))
+        .build()
+        .map_err(|e| format!("starting the decoding threads: {e}"))?;
+    decode_pool.install(|| {
+        closure.par_iter().enumerate().try_for_each(|(i, m)| {
+            let dir = m.name.first().and_then(|p| packages[p.as_str()]);
+            read_as_lean_does(search, dir, m, !fresh && is_target[i])
+        })
     })?;
     let imports: Vec<Vec<u32>> = closure
         .iter()
@@ -161,16 +173,19 @@ pub fn check(
             proof_refs,
         },
         index,
-    ) = if fresh {
-        (
-            closure_infos_lazy(&closure).map_err(|e| format!("decoding the closure: {e}"))?,
-            None,
-        )
-    } else {
-        let (infos, index) = closure_infos_targets(&closure, &is_target)
-            .map_err(|e| format!("decoding the closure: {e}"))?;
-        (infos, Some(Arc::new(index)))
-    };
+    ) = decode_pool.install(|| -> Result<_, String> {
+        Ok(if fresh {
+            (
+                closure_infos_lazy(&closure).map_err(|e| format!("decoding the closure: {e}"))?,
+                None,
+            )
+        } else {
+            let (infos, index) = closure_infos_targets(&closure, &is_target)
+                .map_err(|e| format!("decoding the closure: {e}"))?;
+            (infos, Some(Arc::new(index)))
+        })
+    })?;
+    drop(decode_pool);
     let name = |n: NameId| store.name_to_string(n);
     let module = |m: u32| mod_name_string(&closure[m as usize].name);
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {

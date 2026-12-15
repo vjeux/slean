@@ -19,6 +19,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+/// The values the fast kernel's workers keep together when they check an `.olean` closure's
+/// declarations (spec 014 FR17): many small declarations, checked as fast with sessions of
+/// 2^12 to 2^14 values as with 2^16, in far less memory.
+const OLEAN_SESSION_BUDGET: usize = 1 << 20;
+
 /// Local terms a worker keeps before starting a new session.
 const SESSION_EXPRS: usize = 1 << 22;
 /// Declarations a worker takes at a time (consecutive, so each worker's order increases).
@@ -98,6 +103,7 @@ pub fn check_records_loading<L: slean_kernel::EnvLoader, F: Fn() -> L + Sync>(
         keep_going: true,
         theorem_values: values,
         renovation: None,
+        session_budget: Some(OLEAN_SESSION_BUDGET),
     };
     Ok(match make {
         Some(make) => slean_kernel::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
@@ -287,6 +293,7 @@ pub fn main(args: &[String]) -> i32 {
             keep_going: true,
             theorem_values: values.clone(),
             renovation: None,
+            session_budget: Some(OLEAN_SESSION_BUDGET),
         };
         let report = slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts);
         let mut f = failures.lock().unwrap_or_else(|p| p.into_inner());
