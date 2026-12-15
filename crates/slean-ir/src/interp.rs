@@ -650,6 +650,12 @@ pub fn with_interpreter<R>(
     enter(env, false, decl, f)
 }
 
+/// Whether an interpreter is active on this thread (the running code is within interpreted or
+/// JIT-compiled user code's dynamic extent; Step 3 census only).
+pub fn interpreter_active() -> bool {
+    CURRENT.with(|c| !c.get().is_null())
+}
+
 /// Runs `f` on the interpreter active on this thread, whatever its environment, or else as
 /// [`with_interpreter`] on `env`'s. For compiled code's calls back into the interpreter
 /// (functions without native code, partial applications, constants): compiled code belongs to

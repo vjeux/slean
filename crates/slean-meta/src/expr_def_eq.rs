@@ -3411,6 +3411,13 @@ fn whnf_core_at_def_eq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 
 /// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`).
 pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+    let (t2, s2) = (t.clone(), s.clone());
+    crate::census::track(m, crate::census::Kind::IsDefEq, &t2, Some(&s2), |m| {
+        is_expr_def_eq_aux_impl_go(m, t, s)
+    })
+}
+
+fn is_expr_def_eq_aux_impl_go(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
     m.with_inc_rec_depth(|m| {
         trace_node_before(
             m,

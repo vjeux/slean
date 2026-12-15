@@ -464,6 +464,10 @@ fn ad_cancel_tk(m: &CoreM<'_>) -> LOption<CancelToken> {
     m.ctx().to_cold().cancel_tk_q().clone()
 }
 
+/// How many `addDecl`s this process has started (Step 3 census only: a declaration's end, for
+/// per-declaration counts).
+pub static DECL_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// `addDecl decl forceExpose`: `addDeclCore`, then each top-level name's environment linter
 /// options snapshot.
 pub fn add_decl(
@@ -471,6 +475,7 @@ pub fn add_decl(
     decl: Declaration,
     force_expose: bool,
 ) -> Result<Obj, CoreException> {
+    DECL_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     add_decl_core(m, decl.clone(), force_expose)?;
     for n in slean_data::vocab::declaration::get_top_level_names(decl).iter() {
         snapshot_env_linter_options(m, n.clone())?;

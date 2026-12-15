@@ -1824,6 +1824,7 @@ dependencies = [
  "slean-env",
  "slean-hash",
  "slean-init",
+ "slean-ir",
  "slean-leanobj",
  "slean-rt",
  "slean-version",

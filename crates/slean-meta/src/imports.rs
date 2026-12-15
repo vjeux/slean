@@ -1019,6 +1019,7 @@ pub const CACHE_DEF_EQ_PERM: usize = 5;
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.
 pub fn modify_meta_cache_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl FnOnce(T) -> T) {
+    crate::census::cache_write(i);
     m.state().update(|s| {
         let mut o = s.into_obj();
         {

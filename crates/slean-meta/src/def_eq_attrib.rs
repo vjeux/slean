@@ -270,6 +270,7 @@ fn set_tag(m: &mut MetaM<'_>, attr: &TagAttribute, decl: Name) -> MetaResult<()>
     let cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
+    crate::whnf_memo::cache_replaced();
     m.state().update(|s| s.with_cache(cache));
     Ok(())
 }

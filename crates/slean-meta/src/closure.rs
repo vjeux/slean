@@ -457,6 +457,7 @@ pub fn with_tracking_zeta_delta<R>(
     let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
+    crate::whnf_memo::cache_replaced();
     m.state().update(|s| s.with_cache(empty));
     let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_track_zeta_delta(true);
     let r = m.with_ctx(&ctx, |m| {
@@ -467,6 +468,7 @@ pub fn with_tracking_zeta_delta<R>(
         m.state().update(|s| s.with_zeta_delta_f_var_ids(saved));
         r
     });
+    crate::whnf_memo::cache_replaced();
     m.state().update(|s| s.with_cache(cache_saved));
     r
 }
