@@ -6,14 +6,18 @@
 //! ([`crate::probe`]). Lake's stock CLI knows no `--slean-describe`, so this entry is what lets it
 //! run Lake's own code everywhere else.
 //!
-//! The load is silent: what it logs is kept. When slean builds (`native`), the entries are printed
-//! first, as Lake's own load would have printed them; otherwise, and when the load fails, the
-//! command goes to Lake's own CLI (`Lake.cli`) with its arguments unchanged but the offer, whose
-//! own load prints what it logs, once.
+//! The workspace is loaded once, as Lake's `build` loads it: its log printed as it comes (on
+//! standard error, at the options' level and ANSI mode), and whether it logged anything recorded
+//! (FR26). A failed load exits with 1, its errors printed. When slean builds (`native`), the
+//! entry exits with 254; otherwise it runs the rest of Lake's `build` itself on the loaded
+//! workspace (Lake/CLI/Main.lean's `build` after `loadWorkspace`: `parseTargetSpecs`, the
+//! empty-targets warning, the buildable check, `Workspace.runBuild (buildSpecs specs)`), so a
+//! load's side effects (a manifest written, dependencies cloned) and its messages happen once.
 //!
 //! The entry runs behind slean-lake's CLI (`SLEAN_DEBUG=lake-runner-entry`) until the flip, and
-//! declines (`None`) a command line it does not load exactly as Lake would: another command, an
-//! option it does not know, or one whose effect on the load it does not reproduce (`-U`, `--old`).
+//! declines (`None`) a command line it does not run exactly as Lake would: another command, an
+//! option it does not know, or one whose effect it does not reproduce (`-U`, `--old`, `-o`,
+//! `--package`).
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -33,13 +37,25 @@ lean_obj::import! {
     fn manifest_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError> = "l_Lake_Manifest_loadEntries";
     /// `Lake.OutStream.logEntry out e minLv ansiMode` (`BaseIO Unit`).
     fn out_stream_log_entry(out: &Obj, e: &Obj, min_lv: u8, ansi: u8) -> Obj = "l_Lake_OutStream_logEntry";
+    /// `Lake.parseTargetSpecs ws specs` (`EIO CliError`).
+    fn parse_target_specs(ws: &Obj, specs: &Obj) -> Result<LArray<Obj>, Obj> = "l_Lake_parseTargetSpecs";
+    /// `Lake.CliError.toString e`.
+    fn cli_error_to_string(e: Obj) -> LString = "l_Lake_CliError_toString";
+    /// `Lake.BuildInfo.key info`.
+    fn build_info_key(info: Obj) -> Obj = "l_Lake_BuildInfo_key";
+    /// `Lake.BuildKey.toSimpleString key`.
+    fn build_key_to_simple_string(key: Obj) -> LString = "l_Lake_BuildKey_toSimpleString";
+    /// `Lake.buildSpecs specs` (`FetchM`: its six arguments).
+    fn build_specs(specs: Obj, a0: Obj, a1: &Obj, a2: &Obj, a3: &Obj, a4: &Obj, a5: Obj) -> Obj = "l_Lake_buildSpecs";
+    /// `Lake.Workspace.runBuild ws build cfg` (`IO`).
+    fn workspace_run_build(alpha: Obj, ws: Obj, build: Obj, cfg: Obj) -> Result<Obj, IoError> = "l_Lake_Workspace_runBuild";
 }
 
 /// The option that makes a command line the offer's (`slean_build::lake::offer::OPTION`).
 pub const OPTION: &str = "--slean-describe";
 
 /// What the entry needs from a command line: the offer's directory, the options that shape the
-/// load, and the command line Lake's own CLI gets (the offer taken out).
+/// load and the build, the targets, and the command line without the offer.
 #[derive(Debug, Default, PartialEq)]
 pub struct Invocation {
     pub dir: String,
@@ -52,46 +68,70 @@ pub struct Invocation {
     pub no_cache: Option<bool>,
     /// `-K key[=value]`: the configuration options (`lakeOpts`), in order.
     pub config_opts: Vec<(String, String)>,
-    /// `Verbosity.minLogLv` (`-q`: warning, `-v`: trace, else info) and `--ansi`/`--no-ansi`
-    /// (`AnsiMode`: 0 auto, 1 ansi, 2 noAnsi): how the kept entries print.
-    pub min_lv: u8,
+    /// `Verbosity` (0 quiet, 1 normal, 2 verbose), `--log-level` (`outLv?`), the fail level
+    /// (`LogLevel`: 0 trace, 1 info, 2 warning, 3 error) and `AnsiMode` (0 auto, 1 ansi,
+    /// 2 noAnsi).
+    pub verbosity: u8,
+    pub out_lv: Option<u8>,
+    pub fail_lv: u8,
     pub ansi: u8,
+    pub no_build: bool,
+    pub fail_fast: bool,
+    pub trust_hash: bool,
+    pub allow_empty: bool,
+    /// The build's target specifications.
+    pub targets: Vec<String>,
     pub rest: Vec<String>,
 }
 
-/// Options without an argument that do not change the load (Lake/CLI/Main.lean,
-/// `lakeLongOption`).
-const PLAIN_LONG: [&str; 17] = [
-    "--quiet",
-    "--verbose",
+impl Invocation {
+    /// `LakeOptions.outLv`: `--log-level`, else `Verbosity.minLogLv`.
+    pub fn out_lv(&self) -> u8 {
+        self.out_lv.unwrap_or(match self.verbosity {
+            0 => 2,
+            1 => 1,
+            _ => 0,
+        })
+    }
+}
+
+/// Options without an argument that change neither the load nor the build (Lake/CLI/Main.lean,
+/// `lakeLongOption`), and slean's own.
+const PLAIN_LONG: [&str; 8] = [
     "--text",
     "--json",
-    "--allow-empty",
-    "--no-build",
-    "--fail-fast",
-    "--rehash",
     "--offline",
-    "--wfail",
-    "--iofail",
     "--no-overwrite",
     "--force-overwrite",
-    "--ansi",
-    "--no-ansi",
     "--no-cdn",
     "--olean",
+    "-J",
 ];
 
+/// `LogLevel.ofString?`.
+fn log_level(s: &str) -> Option<u8> {
+    match s.to_lowercase().as_str() {
+        "trace" => Some(0),
+        "info" | "information" => Some(1),
+        "warn" | "warning" => Some(2),
+        "error" => Some(3),
+        _ => None,
+    }
+}
+
 /// Parses `lake --slean-describe=<dir> build …` (`None` when the entry declines it): the command
-/// must be `build`, and every option one whose effect on the load the entry reproduces.
+/// must be `build`, and every option one whose effect the entry reproduces.
 pub fn parse(args: &[String]) -> Option<Invocation> {
     let mut inv = Invocation {
         root_dir: ".".into(),
         config_file: "lakefile".into(),
-        min_lv: 1,
+        verbosity: 1,
+        fail_lv: 3,
+        trust_hash: true,
         ..Invocation::default()
     };
     let mut command = None;
-    let mut it = args.iter().peekable();
+    let mut it = args.iter();
     let mut dir = None;
     while let Some(a) = it.next() {
         if let Some(d) = a.strip_prefix("--slean-describe=") {
@@ -104,7 +144,12 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
         }
         inv.rest.push(a.clone());
         if a == "--" {
-            inv.rest.extend(it.by_ref().cloned());
+            let tail: Vec<String> = it.by_ref().cloned().collect();
+            inv.rest.extend(tail.iter().cloned());
+            if command.is_none() {
+                return None;
+            }
+            inv.targets.extend(tail);
             break;
         }
         let mut arg = |rest: &mut Vec<String>| -> Option<String> {
@@ -116,9 +161,8 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             "-d" | "--dir" => inv.root_dir = arg(&mut inv.rest)?,
             "-f" | "--file" => inv.config_file = arg(&mut inv.rest)?,
             "--packages" => inv.packages = Some(arg(&mut inv.rest)?),
-            "-o" | "--log-level" | "--fail-level" => {
-                arg(&mut inv.rest)?;
-            }
+            "--log-level" => inv.out_lv = Some(log_level(&arg(&mut inv.rest)?)?),
+            "--fail-level" => inv.fail_lv = log_level(&arg(&mut inv.rest)?)?,
             "-R" | "--reconfigure" => inv.reconfigure = true,
             "-K" => {
                 let kv = arg(&mut inv.rest)?;
@@ -128,15 +172,20 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             "--keep-toolchain" => inv.keep_toolchain = true,
             "--no-cache" => inv.no_cache = Some(true),
             "--try-cache" => inv.no_cache = Some(false),
-            "-q" | "--quiet" => inv.min_lv = 2,
-            "-v" | "--verbose" => inv.min_lv = 0,
+            "-q" | "--quiet" => inv.verbosity = 0,
+            "-v" | "--verbose" => inv.verbosity = 2,
             "--ansi" => inv.ansi = 1,
             "--no-ansi" => inv.ansi = 2,
-            "-H" | "-J" => {}
+            "--wfail" => inv.fail_lv = 2,
+            "--iofail" => inv.fail_lv = 1,
+            "--no-build" => inv.no_build = true,
+            "--fail-fast" => inv.fail_fast = true,
+            "-H" | "--rehash" => inv.trust_hash = false,
+            "--allow-empty" => inv.allow_empty = true,
             o if PLAIN_LONG.contains(&o) => {}
             o if o.starts_with('-') && o.len() > 1 => return None,
             _ if command.is_none() => command = Some(a.clone()),
-            _ => {}
+            _ => inv.targets.push(a.clone()),
         }
     }
     inv.dir = dir?;
@@ -247,41 +296,125 @@ fn load_config(inv: &Invocation, args: &[String]) -> Option<Obj> {
     )
 }
 
-/// The entries a silent load logged (a `LogEntry`'s level byte and message).
-static KEPT: std::sync::Mutex<Vec<(u8, String)>> = std::sync::Mutex::new(Vec::new());
+/// Whether the load logged an entry, at any level (spec 031 FR26: only a quiet load's description
+/// is recorded).
+static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// A logger (`LogEntry → BaseIO Unit`) that keeps what it is given in [`KEPT`].
-fn keeping_logger() -> Obj {
-    Closure::from_fn(2, |a| {
-        let c = a[0].ctor().expect("a LogEntry is a structure");
-        let entry = (c.u8(0), LString::cast_ref(c.field(0)).as_str().to_string());
-        KEPT.lock().expect("the kept log").push(entry);
+/// The load's logger (`LogConfig.getLogger` of the options' `toLogConfig`: standard error, the
+/// options' level and ANSI mode), recording in [`LOGGED`] that it was given an entry.
+fn recording_logger(min_lv: u8, ansi: u8) -> Obj {
+    Closure::from_fn(2, move |a| {
+        LOGGED.store(true, std::sync::atomic::Ordering::Relaxed);
+        out_stream_log_entry(&Obj::boxed(1), &a[0], min_lv, ansi);
         Obj::boxed(0)
     })
     .into_obj()
 }
 
-/// Prints the kept entries on standard error, as Lake's load prints them (`OutStream.stderr`).
-fn print_kept(inv: &Invocation) {
-    for (lv, msg) in KEPT.lock().expect("the kept log").iter() {
-        let e = Obj::new_ctor(0, [LString::new(msg).into_obj()], 1)
-            .u8(0, *lv)
-            .finish();
-        out_stream_log_entry(&Obj::boxed(1), &e, inv.min_lv, inv.ansi);
+/// A `LogEntry` of `level` (`LogLevel`'s byte).
+fn entry(level: u8, msg: &str) -> Obj {
+    Obj::new_ctor(0, [LString::new(msg).into_obj()], 1)
+        .u8(0, level)
+        .finish()
+}
+
+/// `MainM`'s `logError msg` then `exit 1` (its logger: standard error, `info`, ANSI auto): how
+/// Lake's CLI ends on a `CliError` or an `IO` error.
+fn main_error(msg: &str) -> u32 {
+    out_stream_log_entry(&Obj::boxed(1), &entry(3, msg), 1, 0);
+    1
+}
+
+/// `LakeOptions.mkBuildConfig opts (out := .stdout) (showSuccess := true)` (Lake/Build/Context.lean,
+/// v4.36): its `LogConfig` (`out`, then the bytes `failLv`, `outLv`, `ansiMode`), then
+/// `outputsFile?` none, `outputsIdx` 0, `leanOptOverrides` empty, `macosxDeploymentTarget?` none,
+/// and the bytes `oldMode`, `trustHash`, `noBuild`, `failFast`, `verbosity`, `showSuccess`.
+fn build_config(inv: &Invocation) -> Obj {
+    use lean_containers::TreeMapExt;
+    type NameMap =
+        lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>;
+    let log_cfg = Obj::new_ctor(0, [Obj::boxed(0)], 3)
+        .u8(0, inv.fail_lv)
+        .u8(1, inv.out_lv())
+        .u8(2, inv.ansi)
+        .finish();
+    Obj::new_ctor(
+        0,
+        [
+            log_cfg,
+            none(),
+            Nat::from_u64(0).into_obj(),
+            NameMap::empty().into_obj(),
+            none(),
+        ],
+        6,
+    )
+    .u8(0, 0)
+    .u8(1, u8::from(inv.trust_hash))
+    .u8(2, u8::from(inv.no_build))
+    .u8(3, u8::from(inv.fail_fast))
+    .u8(4, inv.verbosity)
+    .u8(5, 1)
+    .finish()
+}
+
+/// `CliError.invalidBuildTarget key` (its constructor index, 18).
+fn invalid_build_target(key: LString) -> Obj {
+    Obj::new_ctor(18, [key.into_obj()], 0).finish()
+}
+
+/// A `List String` of `items`.
+fn string_list(items: &[String]) -> Obj {
+    items.iter().rev().fold(Obj::boxed(0), |tail, a| {
+        Obj::new_ctor(1, [LString::new(a).into_obj(), tail], 0).finish()
+    })
+}
+
+/// The rest of Lake's `build` (Lake/CLI/Main.lean) on the loaded workspace `ws`: its exit code.
+fn build_loaded(inv: &Invocation, ws: Obj) -> u32 {
+    let specs = match parse_target_specs(&ws, &string_list(&inv.targets)) {
+        Ok(s) => s,
+        Err(e) => return main_error(cli_error_to_string(e).as_str()),
+    };
+    if specs.is_empty() && !inv.allow_empty {
+        let warning = "no targets specified and no default targets configured\
+            \n  Note: This will be an error in a future version of Lake.\
+            \n  Hint: This warning (or error) can be suppressed with '--allow-empty'.";
+        out_stream_log_entry(&Obj::boxed(1), &entry(2, warning), 1, 0);
+        if inv.fail_lv <= 2 {
+            return 1;
+        }
+    }
+    for spec in specs.iter() {
+        let c = spec.ctor().expect("a BuildSpec");
+        // `buildable`: the structure's byte; `info` its first field.
+        if c.u8(0) == 0 {
+            let key = build_key_to_simple_string(build_info_key(c.field(0).clone()));
+            return main_error(cli_error_to_string(invalid_build_target(key)).as_str());
+        }
+    }
+    let specs = lean_obj::Shared::new(specs.into_obj());
+    let build = Closure::from_fn(7, move |a| {
+        build_specs(
+            specs.get().clone(),
+            a[0].clone(),
+            &a[1],
+            &a[2],
+            &a[3],
+            &a[4],
+            a[5].clone(),
+        )
+    })
+    .into_obj();
+    match workspace_run_build(Obj::boxed(0), ws, build, build_config(inv)) {
+        Ok(_) => 0,
+        Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
     }
 }
 
-/// The offer's command line handed to Lake's own CLI: its exit code.
-fn lake(rest: &[String]) -> u32 {
-    let list = rest.iter().rev().fold(Obj::boxed(0), |tail, a| {
-        Obj::new_ctor(1, [LString::new(a).into_obj(), tail], 0).finish()
-    });
-    lake_cli(list)
-}
-
 /// The entry, `main`'s way (`args`: Lake's command line, a `List String`): `lake args` itself
-/// when the entry declines the command line, else the offer of the silently loaded workspace,
-/// then `254` when slean builds and Lake's own CLI otherwise. Its exit code (a boxed `UInt32`).
+/// when the entry declines the command line, else the load, the offer, and `254` when slean
+/// builds or the rest of Lake's `build`. Its exit code (a boxed `UInt32`).
 pub fn main(args: Obj) -> Result<Obj, Obj> {
     let mut list = Vec::new();
     let mut l = &args;
@@ -296,21 +429,23 @@ fn run(list: &[String], args: Obj) -> u32 {
     let Some(inv) = parse(list) else {
         return lake_cli(args);
     };
-    let Some(cfg) = load_config(&inv, list) else {
-        return lake(&inv.rest);
+    // Before anything is loaded: Lake's own CLI says what is wrong with the root or the
+    // installation.
+    let Some(cfg) = load_config(&inv, &inv.rest) else {
+        return lake_cli(string_list(&inv.rest));
     };
-    let Ok(ws) = load_workspace(cfg, &keeping_logger()) else {
-        return lake(&inv.rest);
+    LOGGED.store(false, std::sync::atomic::Ordering::Relaxed);
+    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+        // `MainM.runLoggerIO`: the logger printed the errors.
+        return 1;
     };
-    let quiet = KEPT.lock().expect("the kept log").is_empty();
+    let quiet = !LOGGED.load(std::sync::atomic::Ordering::Relaxed);
     let dir = path(&inv.dir);
     let probes = |req: &str| Some(crate::probe::probes(&ws, req));
     match crate::offer::slean_describe(&ws, &dir, None, quiet, probes) {
-        Ok(crate::offer::Verdict::Native) => {
-            print_kept(&inv);
-            254
-        }
-        _ => lake(&inv.rest),
+        Ok(crate::offer::Verdict::Native) => 254,
+        Ok(crate::offer::Verdict::Lake) => build_loaded(&inv, ws),
+        Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
     }
 }
 
@@ -322,10 +457,10 @@ mod tests {
         v.iter().map(|a| a.to_string()).collect()
     }
 
-    /// spec 031 FR25: the entry takes `lake --slean-describe=<dir> build …`, the options that shape
-    /// the load read and the offer taken out of what Lake's own CLI gets.
+    /// spec 031 FR25: the entry takes `lake --slean-describe=<dir> build …`: the options that shape
+    /// the load and the build read, the targets kept, the offer taken out.
     #[test]
-    fn the_entry_reads_the_load_and_hands_the_rest_to_lake() {
+    fn the_entry_reads_the_load_and_the_build() {
         let inv = parse(&s(&[
             "--slean-describe=/tmp/d",
             "-d",
@@ -333,26 +468,54 @@ mod tests {
             "-R",
             "-q",
             "--no-ansi",
+            "--wfail",
             "build",
             "Foo",
+            "--no-build",
+            "Bar:shared",
         ]))
         .expect("taken");
         assert_eq!(inv.dir, "/tmp/d");
         assert_eq!(inv.root_dir, "w");
-        assert!(inv.reconfigure);
-        assert_eq!((inv.min_lv, inv.ansi), (2, 2));
+        assert!(inv.reconfigure && inv.no_build);
+        assert_eq!((inv.verbosity, inv.out_lv(), inv.ansi), (0, 2, 2));
+        assert_eq!(inv.fail_lv, 2);
+        assert_eq!(inv.targets, s(&["Foo", "Bar:shared"]));
         assert_eq!(
             inv.rest,
-            s(&["-d", "w", "-R", "-q", "--no-ansi", "build", "Foo"])
+            s(&[
+                "-d",
+                "w",
+                "-R",
+                "-q",
+                "--no-ansi",
+                "--wfail",
+                "build",
+                "Foo",
+                "--no-build",
+                "Bar:shared"
+            ])
         );
+        let v = parse(&s(&[
+            "--slean-describe=/d",
+            "build",
+            "--log-level",
+            "warn",
+            "-v",
+        ]))
+        .expect("taken");
+        assert_eq!(v.out_lv(), 2);
     }
 
-    /// spec 031 FR25: a command line the entry would not load exactly as Lake does (`-U`, an
-    /// unknown option, another command, no offer) stays Lake's; `-K` is read, attached or not.
+    /// spec 031 FR25: a command line the entry would not run exactly as Lake does (`-U`, `-o`, an
+    /// unknown option or log level, another command, no offer) stays Lake's; `-K` is read,
+    /// attached or not.
     #[test]
-    fn the_entry_declines_what_it_would_load_differently() {
+    fn the_entry_declines_what_it_would_run_differently() {
         assert!(parse(&s(&["--slean-describe=/d", "-U", "build"])).is_none());
+        assert!(parse(&s(&["--slean-describe=/d", "build", "-o", "out.json"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "--zzz", "build"])).is_none());
+        assert!(parse(&s(&["--slean-describe=/d", "build", "--log-level", "loud"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "setup-file", "F.lean"])).is_none());
         assert!(parse(&s(&["build"])).is_none());
         let inv = parse(&s(&[

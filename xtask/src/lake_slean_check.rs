@@ -41,7 +41,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       build and run the executable natively as Lake does; a library's static facet must build
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
       code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does, and
-      answer slean's probes.
+      answer slean's probes, and load once, printing as Lake's own build does.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -1290,6 +1290,76 @@ pub fn run(args: &Args) -> Result<(), String> {
             "first build (exit {}): {}{}\nno-op through the entry (exit {}): {entry_noop}{}{}\nno-op through slean-lake's CLI (exit {}): {}{}",
             p1.code, p1.out, p1.err, p2.code, p2.out, p2.err, c2.code, c2.out, c2.err
         ),
+    );
+    // 30. The entry loads once, printing as Lake's own `build` does (spec 031 FR25): a fresh
+    // workspace with a path dependency and no manifest (whose load writes one and says so), and a
+    // lakefile that logs a warning, through the entry and through slean-lake's CLI, the same
+    // exit code, standard output and error in each case: a first build, a first build with `-q`,
+    // and a build with `--wfail`.
+    let once = |name: &str| -> Result<PathBuf, String> {
+        let ws = scratch.join(name);
+        std::fs::create_dir_all(ws.join("dep")).map_err(|e| e.to_string())?;
+        std::fs::write(
+            ws.join("lakefile.lean"),
+            "import Lake\nopen Lake DSL\n\npackage once\n\nrequire dep from \"dep\"\n\nrun_cmd Lean.logWarning \"careful\"\n\n@[default_target]\nlean_lib Once\n",
+        )
+        .map_err(|e| e.to_string())?;
+        std::fs::write(ws.join("Once.lean"), "def once := 1\n").map_err(|e| e.to_string())?;
+        std::fs::write(
+            ws.join("dep/lakefile.toml"),
+            "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+        )
+        .map_err(|e| e.to_string())?;
+        std::fs::write(ws.join("dep/Dep.lean"), "def dep := 2\n").map_err(|e| e.to_string())?;
+        Ok(ws)
+    };
+    let mut once_wrong = Vec::new();
+    for (label, args) in [
+        ("first build", &["build"][..]),
+        ("first build, -q", &["build", "-q"][..]),
+        ("--wfail", &["build", "--wfail"][..]),
+    ] {
+        let tag = label.replace([' ', ',', '-'], "");
+        let (we, wc) = (
+            once(&format!("once-entry-{tag}"))?,
+            once(&format!("once-cli-{tag}"))?,
+        );
+        let e = run_in(
+            &we,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
+        )?;
+        let c = run_in(&wc, &lake, args, &[native_env[0]])?;
+        let norm = |o: &Outcome, dir: &Path| {
+            let d = dir.to_string_lossy();
+            // Durations aside (` (167ms)`), which no two runs share; streams and order kept.
+            let cut = |s: &str| -> String {
+                s.replace(&*d, "<ws>")
+                    .lines()
+                    .map(|l| match l.rfind(" (") {
+                        Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
+                            l[..i].to_string()
+                        }
+                        _ => l.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            (o.code, cut(&o.out), cut(&o.err))
+        };
+        if norm(&e, &we) != norm(&c, &wc) {
+            once_wrong.push(format!(
+                "{label}: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
+                e.code, e.out, e.err, c.code, c.out, c.err
+            ));
+        }
+    }
+    step(
+        30,
+        "the entry loads once, printing as Lake's own build does",
+        once_wrong.is_empty(),
+        once_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())
