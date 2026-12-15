@@ -1366,14 +1366,11 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
 
 /// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C, its
 /// archives' objects, its CaDiCaL and system libraries): `--toolchain-base` when given and usable,
-/// else elan's release of the Lean version, when it can serve ([`crate::stock_lean::usable`]) and
-/// no Lean build is named with `--lean-build`. Another Lean version links more of Lean's compiled
-/// modules (not all of them are ported for it): the release's archives hold them.
+/// else elan's release of the default Lean version, when it can serve ([`crate::stock_lean::usable`])
+/// and no Lean build is named with `--lean-build`. Another Lean version links Lean's compiled
+/// modules (not all of them are ported), which needs the C of all of them: a Lean build.
 fn stock_toolchain(args: &Args, minor: slean_version::LeanMinor) -> Option<PathBuf> {
-    // Every supported version's release, now that slean builds Lean unpatched (spec 031 FR16): a
-    // Lean build of the version's sources is the same code, so `xtask lean-build` is needed only
-    // when the release is not installed or `--lean-build` names one.
-    if args.value("lean-build").is_some() {
+    if args.value("lean-build").is_some() || !minor.is_default() {
         return None;
     }
     if let Some(base) = args.value("toolchain-base").map(PathBuf::from)
@@ -3185,6 +3182,43 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR30: only the default Lean version builds from its release; another version
+    /// links Lean's compiled modules, which must be compiled against slean's `lean.h` (the
+    /// release's archives are Lean's own build: linked into slean, a 4.37 tactic read a shifted
+    /// argument, Dec 15), so it keeps its Lean build even with a usable release at hand.
+    #[test]
+    fn another_version_keeps_its_lean_build() {
+        let base = std::env::temp_dir().join(format!("slean-stock-minor-{}", std::process::id()));
+        let lean = if cfg!(windows) {
+            "bin/lean.exe"
+        } else {
+            "bin/lean"
+        };
+        for f in [
+            lean,
+            "src/lean/Init.lean",
+            "lib/lean/libLean.a",
+            "lib/lean/libcadical.a",
+        ] {
+            std::fs::create_dir_all(base.join(f).parent().unwrap()).unwrap();
+            std::fs::write(base.join(f), b"").unwrap();
+        }
+        let b = base.to_string_lossy().to_string();
+        let args = |v: &[&str]| {
+            crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["toolchain-base"]).unwrap()
+        };
+        let with_base = args(&["--toolchain-base", &b]);
+        assert_eq!(
+            super::stock_toolchain(&with_base, slean_version::LeanMinor::V4_36),
+            Some(base.clone())
+        );
+        assert_eq!(
+            super::stock_toolchain(&with_base, slean_version::LeanMinor::V4_37),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// spec 002 FR30: zero-C is the default build of the default Lean version on Linux;
     /// `--c-init-std` links the C archives instead; another Lean version keeps them unless
     /// `--cold-tail` asks.
@@ -3204,47 +3238,6 @@ mod tests {
             &args(&["--cold-tail"]),
             LeanMinor::V4_37
         ));
-    }
-
-    /// spec 004 FR30: another Lean version than the default builds from its release too (a usable
-    /// `--toolchain-base`, else elan's), now that slean builds Lean unpatched; a Lean build named
-    /// with `--lean-build` still wins.
-    #[test]
-    fn another_version_builds_from_its_release() {
-        let base = std::env::temp_dir().join(format!("slean-stock-release-{}", std::process::id()));
-        // A toolchain `stock_lean::usable` accepts: its `lean`, sources and archives.
-        let lean = if cfg!(windows) {
-            "bin/lean.exe"
-        } else {
-            "bin/lean"
-        };
-        for f in [
-            lean,
-            "src/lean/Init.lean",
-            "lib/lean/libLean.a",
-            "lib/lean/libcadical.a",
-        ] {
-            std::fs::create_dir_all(base.join(f).parent().unwrap()).unwrap();
-            std::fs::write(base.join(f), b"").unwrap();
-        }
-        let b = base.to_string_lossy().to_string();
-        let args = |v: &[&str]| {
-            crate::util::Args::parse(
-                v.iter().map(|s| s.to_string()),
-                &["toolchain-base", "lean-build"],
-            )
-            .unwrap()
-        };
-        let minor = slean_version::LeanMinor::V4_37;
-        assert_eq!(
-            super::stock_toolchain(&args(&["--toolchain-base", &b]), minor),
-            Some(base.clone())
-        );
-        assert_eq!(
-            super::stock_toolchain(&args(&["--toolchain-base", &b, "--lean-build", "x"]), minor),
-            None
-        );
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 036 FR4: another Lean version's initFn aliases reach each linker in its own form: a linker
