@@ -633,7 +633,7 @@ pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnst
                 comm_ring_pre_ord(m, CR_LE_MUL.get())?
             };
             let vn = int_pow(&val, &n);
-            let p1 = lean_calls::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
+            let p1 = slean_init::tactics::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
             let p1 = mk_ring_poly_decl(m, &p1)?;
             let cp = mk_ring_poly_decl(m, c.p())?;
             let cproof = ring_ineq_cnstr_to_expr_proof(m, &c)?;
@@ -683,7 +683,7 @@ pub fn ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingEqCnstr) -
             let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
             let hp = comm_ring(m, CR_STEPWISE_EQ_MUL.get())?;
             let vn = int_pow(&val, &n);
-            let p1 = lean_calls::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
+            let p1 = slean_init::tactics::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
             let p1 = mk_ring_poly_decl(m, &p1)?;
             let cp = mk_ring_poly_decl(m, c.p())?;
             let cproof = ring_eq_cnstr_to_expr_proof(m, &c)?;
@@ -721,7 +721,7 @@ pub fn ring_diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingDiseqCn
             let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
             let hp = comm_ring_no_nat_div(m, CR_STEPWISE_DISEQ_MUL.get())?;
             let vn = int_pow(&val, &n);
-            let p1 = lean_calls::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
+            let p1 = slean_init::tactics::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
             let p1 = mk_ring_poly_decl(m, &p1)?;
             let cp = mk_ring_poly_decl(m, c.p())?;
             let cproof = ring_diseq_cnstr_to_expr_proof(m, &c)?;

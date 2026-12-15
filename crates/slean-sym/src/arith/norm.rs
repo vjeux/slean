@@ -730,7 +730,7 @@ pub fn shares_monomial(p: &Poly, x: &Nat, y: &Nat) -> bool {
 
 /// `m.degreeOf x`.
 fn degree_of(m: &Mon, x: &Nat) -> Nat {
-    lean_calls::init::grind::ring::comm_solver::degree_of(m, x)
+    slean_init::tactics::init::grind::ring::comm_solver::degree_of(m, x)
 }
 
 /// `invAtomPairs vars p` (private): the pairs `(y, x)` with `vars[y] = vars[x]⁻¹` sharing a
@@ -922,7 +922,7 @@ pub fn common_part(p: &Poly, q: &Poly) -> Poly {
                 v: m2,
                 p: q2,
             },
-        ) => match lean_calls::init::grind::ring::comm_solver::grevlex(m1, m2) {
+        ) => match slean_init::tactics::init::grind::ring::comm_solver::grevlex(m1, m2) {
             1 => Poly::add(
                 if k1 <= k2 { k1.clone() } else { k2.clone() },
                 m1.clone(),
@@ -1071,7 +1071,7 @@ pub fn normalize_dvd_core(
     }
     let k2 = k.ediv(&gi);
     let x2 = crate::arith::poly::poly_to_expr(
-        &lean_calls::init::grind::ring::comm_solver::add_const(q.clone(), &c.ediv(&gi)),
+        &slean_init::tactics::init::grind::ring::comm_solver::add_const(q.clone(), &c.ediv(&gi)),
     );
     let xe = crate::arith::denote_expr::denote_ring_expr_prime(d, vars, &x2)?;
     let e2 = share(
@@ -1494,7 +1494,7 @@ pub fn rename_poly(
         cur = next;
     };
     qsort(&mut terms, |a, b| {
-        lean_calls::init::grind::ring::comm_solver::grevlex(&a.1, &b.1) == 2
+        slean_init::tactics::init::grind::ring::comm_solver::grevlex(&a.1, &b.1) == 2
     });
     terms
         .into_iter()
@@ -1834,7 +1834,7 @@ pub fn normalize_rel_core(
 ) -> Res<CoreResult> {
     use crate::arith::poly::poly_to_expr;
     use crate::arith::to_expr::{int_to_expr, of_poly, of_ring_expr};
-    use lean_calls::init::grind::ring::comm_solver as cs;
+    use slean_init::tactics::init::grind::ring::comm_solver as cs;
     use lean_types::init::grind::ring::comm_solver::ExprView as RV;
     let (eq, le) = (0u8, 1u8);
     let kind = get_kind(d);
@@ -2278,7 +2278,7 @@ fn normalize_rel_core_semiring(
 ) -> Res<CoreResult> {
     use crate::arith::poly::{poly_is_zero, poly_to_expr};
     use crate::arith::to_expr::of_ring_expr;
-    use lean_calls::init::grind::ring::comm_solver as cs;
+    use slean_init::tactics::init::grind::ring::comm_solver as cs;
     use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
     let kind = get_kind(d);
     let sr = get_semiring(d)?;

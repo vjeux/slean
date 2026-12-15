@@ -7,9 +7,9 @@
 
 use super::linear_m::get_struct;
 use crate::handles::Res;
-use lean_calls::init::grind::ring::comm_solver::{cancel_var_prime, mul_const};
+use slean_init::tactics::init::grind::ring::comm_solver::{cancel_var_prime, mul_const};
 slean_version::if_ge_4_36! {
-    use lean_calls::init::grind::ring::comm_solver::max_degree_of;
+    use slean_init::tactics::init::grind::ring::comm_solver::max_degree_of;
 }
 slean_version::if_lt_4_36! {
     fn max_degree_of(p: &RingPoly, x: &Nat) -> Nat {

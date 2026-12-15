@@ -22,7 +22,7 @@ use crate::handles::{Res, panic_m, trace, with_inc_rec_depth};
 use lean_calls::init::grind::ordered::linarith::{
     coeff, combine, expr_norm, inst_b_eq_poly_beq, mul,
 };
-use lean_calls::init::grind::ring::comm_solver::to_poly;
+use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
 use lean_containers::PersistentArrayExt;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -219,7 +219,7 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
         m,
         IneqCnstr::mk(p.clone(), false, IneqCnstrProof::ring_eq(c.clone(), lhs)),
     )?;
-    let cp = lean_calls::init::grind::ring::comm_solver::mul_const(&int(-1), c.p().clone());
+    let cp = slean_init::tactics::init::grind::ring::comm_solver::mul_const(&int(-1), c.p().clone());
     let c = RingEqCnstr::mk(cp, RingEqCnstrProof::symm(c));
     let p = mul(p, &int(-1));
     let lhs = to_int_module_expr(m, c.p().clone(), generation)?;

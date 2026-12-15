@@ -14,7 +14,7 @@ use super::var::ineq_cnstr_denote_expr;
 use super::var::poly_to_int_module_expr as to_int_module_expr;
 use crate::handles::{Res, config, trace};
 use lean_calls::init::grind::ordered::linarith::expr_norm;
-use lean_calls::init::grind::ring::comm_solver::to_poly;
+use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
 use lean_containers::PersistentArrayExt;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
