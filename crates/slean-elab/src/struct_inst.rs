@@ -85,9 +85,10 @@ pub fn is_field_not_solved_q(
     field_name: &Name,
 ) -> Result<LOption<MVarId>> {
     let field_map = m.with_state(|s| s.field_map().clone());
-    let Some(val) = lean_calls::lean::data::name_map::basic::find_q::<Expr>(&field_map, field_name)
-        .get()
-        .cloned()
+    let Some(val) =
+        slean_data::data::name_map::basic::name_map_find_q_as::<Expr>(&field_map, field_name)
+            .get()
+            .cloned()
     else {
         return Ok(LOption::none());
     };
@@ -117,11 +118,8 @@ pub fn add_struct_field_aux(m: &mut StructInstM<'_>, field_name: Name, e: Expr) 
     let s = m.with_state(|s| s.clone());
     let ty = slean_data::vocab::expr::binding_body_bang(s.r#type());
     let fields = s.fields().clone().push(e.clone());
-    let field_map = lean_calls::lean::data::name_map::basic::name_map_insert(
-        s.field_map().clone(),
-        field_name,
-        e,
-    );
+    let field_map =
+        slean_data::data::name_map::basic::name_map_insert_as(s.field_map().clone(), field_name, e);
     let s = s
         .with_type(ty)
         .with_fields(fields)
@@ -355,7 +353,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     );
     let field_map = m.with_state(|s| s.field_map().clone());
     if let Some(field_value) =
-        lean_calls::lean::data::name_map::basic::find_q::<Expr>(&field_map, &field_name)
+        slean_data::data::name_map::basic::name_map_find_q_as::<Expr>(&field_map, &field_name)
             .get()
             .cloned()
     {
@@ -407,7 +405,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
         return r#loop(m);
     }
     let field_views = m.ctx().field_views().clone();
-    if let Some(field) = lean_calls::lean::data::name_map::basic::find_q::<
+    if let Some(field) = slean_data::data::name_map::basic::name_map_find_q_as::<
         lean_types::lean::elab::struct_inst::ExpandedField,
     >(&field_views, &field_name)
     .get()
@@ -839,11 +837,13 @@ pub fn add_source_fields(
     sources: &lean_obj::LArray<lean_types::lean::elab::struct_inst::ExplicitSourceView>,
     fields: Obj,
 ) -> Result<Obj> {
-    use lean_calls::lean::data::name_map::basic::{find_q, name_map_insert};
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::struct_inst::{
         ExpandedField, ExpandedFieldApi, ExpandedFieldVal, ExpandedFieldValApi,
         ExpandedFieldValView, ExplicitSourceViewApi,
+    };
+    use slean_data::data::name_map::basic::{
+        name_map_find_q_as as find_q, name_map_insert_as as name_map_insert,
     };
     let env = m.inner().with_state(|s| s.env().clone());
     let field_names =
@@ -904,13 +904,15 @@ pub fn expand_fields(
     field_views: &lean_obj::LArray<lean_types::lean::elab::struct_inst::FieldView>,
     recover: bool,
 ) -> Result<lean_types::Prod<lean_types::Boxed<bool>, Obj>> {
-    use lean_calls::lean::data::name_map::basic::{find_q, name_map_insert};
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::struct_inst::{
         ExpandedField, ExpandedFieldApi, ExpandedFieldVal, ExpandedFieldValApi,
         ExpandedFieldValView, FieldLHSView, FieldViewApi,
     };
     use lean_types::{BoxedApi, ListApi};
+    use slean_data::data::name_map::basic::{
+        name_map_find_q_as as find_q, name_map_insert_as as name_map_insert,
+    };
     let field_msg = |prefix: &str, name: Name, suffix: &str| {
         MessageData::compose(
             MessageData::compose(
@@ -1900,7 +1902,7 @@ fn reduce_self_projs_replace_parent_proj_in(
 
 /// `m.get! k` on a `NameMap Expr`: the panic's default when missing.
 fn name_map_get_bang(map: &Obj, k: &Name) -> Expr {
-    match lean_calls::lean::data::name_map::basic::find_q::<Expr>(map, k).get() {
+    match slean_data::data::name_map::basic::name_map_find_q_as::<Expr>(map, k).get() {
         Some(v) => v.clone(),
         None => {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
@@ -2685,7 +2687,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
             .collect();
     let field_views = m.ctx().field_views().clone();
     let has_view = |n: &Name| {
-        lean_calls::lean::data::name_map::basic::find_q::<
+        slean_data::data::name_map::basic::name_map_find_q_as::<
             lean_types::lean::elab::struct_inst::ExpandedField,
         >(field_views.as_obj(), n)
         .get()
@@ -2789,7 +2791,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                         )?;
                         let proj = normalize_expr(m, proj, true)?;
                         let field_map = m.with_state(|s| s.field_map().clone());
-                        match lean_calls::lean::data::name_map::basic::find_q::<Expr>(
+                        match slean_data::data::name_map::basic::name_map_find_q_as::<Expr>(
                             &field_map,
                             parent_field,
                         )
@@ -4718,9 +4720,10 @@ fn instantiate_default_value_fn_q(
         } = val.view()
         {
             let (n, d, b) = (binder_name.clone(), binder_type.clone(), body.clone());
-            let Some(v) = lean_calls::lean::data::name_map::basic::find_q::<Expr>(field_map, &n)
-                .get()
-                .cloned()
+            let Some(v) =
+                slean_data::data::name_map::basic::name_map_find_q_as::<Expr>(field_map, &n)
+                    .get()
+                    .cloned()
             else {
                 return Ok(None);
             };

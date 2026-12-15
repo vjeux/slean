@@ -91,7 +91,7 @@ pub fn pred_add_entry(s: Obj, entry: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     let entry = Prod::<Name, Obj>::from_obj(entry);
     let key = entry.fst().clone();
-    let prev: List<Obj> = lean_calls::lean::data::name_map::basic::find_q::<List<Obj>>(&s, &key)
+    let prev: List<Obj> = slean_data::data::name_map::basic::name_map_find_q_as::<List<Obj>>(&s, &key)
         .get()
         .cloned()
         .unwrap_or_else(List::nil);

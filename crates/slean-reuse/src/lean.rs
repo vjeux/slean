@@ -5,7 +5,6 @@
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
 use crate::fast::Changed;
-use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -22,6 +21,7 @@ use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::message::{MessageLog, MessageSeverity};
 use lean_types::prelude::*;
+use slean_data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use slean_record::{ConstPart, Fp, Recording, keyed};
 use std::collections::{HashMap, HashSet};
 
