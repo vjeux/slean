@@ -23,6 +23,8 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       FROM's src) to CRATE would do: the longest chain before and after (crates weighted by their
       Rust source bytes), and the references the move makes direct; a CRATE not in the workspace is a
       new crate on the DEPs (spec 016 FR58).
+      --merge CRATE,CRATE…: what merging the crates into the first would do: the longest chain before and
+      after, the crates a merge would put in a cycle, the references made direct (spec 016 FR58).
       --add-edges-off-critical-path: also those that only lengthen their crate's own chain, the
       longest one (the cold build's critical path) unchanged.
   direct-calls --unwrap-args <callee>[,<callee>...] [--crate <crate>|all]
@@ -2107,6 +2109,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut edges = false;
     let mut move_from: Option<(String, Vec<String>)> = None;
     let mut move_to: Option<String> = None;
+    let mut merge: Option<Vec<String>> = None;
     let mut free_edges = false;
     let mut off_critical = false;
     let mut unwrap: Option<String> = None;
@@ -2141,6 +2144,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 ));
             }
             "--to" => move_to = Some(args.next().ok_or("--to needs a crate")?),
+            "--merge" => {
+                merge = Some(
+                    args.next()
+                        .ok_or("--merge needs CRATE,CRATE…")?
+                        .split(',')
+                        .map(|c| c.trim().to_string())
+                        .collect::<Vec<_>>(),
+                )
+            }
             "--add-free-edges" => free_edges = true,
             "--add-edges-off-critical-path" => off_critical = true,
             "--unwrap-args" => unwrap = Some(args.next().ok_or("--unwrap-args needs callees")?),
@@ -2181,6 +2193,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             } else {
                 " and no crate's own chain longer"
             }
+        );
+        return Ok(());
+    }
+    if let Some(group) = &merge {
+        print!(
+            "{}",
+            crate::direct_calls_classify::merge_report(&util::repo_root(), group)?
         );
         return Ok(());
     }
