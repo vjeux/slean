@@ -395,12 +395,15 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
                 slean_config::logln!(
                     "leanchecker",
                     "leanchecker: the fast kernel accepted {} declarations of {} target modules \
-                     ({} modules read in {:.2?}, checked on {threads} threads in {:.2?}; \
-                     theorems declared again: {} with the same proof, {} with another)",
+                     ({} modules read in {:.2?}, {} of their {} constants decoded before the \
+                     checks, checked on {threads} threads in {:.2?}; theorems declared again: {} \
+                     with the same proof, {} with another)",
                     c.records,
                     targets.len(),
                     c.modules,
                     c.prepare,
+                    c.decoded.0,
+                    c.decoded.1,
                     c.check,
                     c.copies.0,
                     c.copies.1

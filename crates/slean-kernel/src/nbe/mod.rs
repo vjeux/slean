@@ -50,7 +50,7 @@ mod value;
 mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
-pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env};
+pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 
 use hashbrown::HashTable;
 use rustc_hash::FxHashMap;

@@ -55,6 +55,23 @@ pub fn check_records(
     opaque: &rustc_hash::FxHashSet<slean_term::NameId>,
     values: Option<slean_kernel::TheoremSource>,
 ) -> Result<Vec<slean_kernel::CheckError>, slean_kernel::CheckError> {
+    check_records_loading::<slean_kernel::NoLoader, fn() -> slean_kernel::NoLoader>(
+        store, decls, only, threads, opaque, values, None,
+    )
+}
+
+/// [`check_records`], the constants `decls` lack loaded by each worker's loader (`make()`) the
+/// first time a check names one (spec 014 FR16: a few modules of a large closure,
+/// `slean_kernel::nbe::check_nbe_with_loader`).
+pub fn check_records_loading<L: slean_kernel::EnvLoader, F: Fn() -> L + Sync>(
+    store: &slean_term::Frozen,
+    decls: &[ExportDecl],
+    only: Vec<usize>,
+    threads: usize,
+    opaque: &rustc_hash::FxHashSet<slean_term::NameId>,
+    values: Option<slean_kernel::TheoremSource>,
+    make: Option<&F>,
+) -> Result<Vec<slean_kernel::CheckError>, slean_kernel::CheckError> {
     let env = if opaque.is_empty() {
         slean_kernel::build_env(store, decls)?
     } else {
@@ -81,7 +98,11 @@ pub fn check_records(
         keep_going: true,
         theorem_values: values,
     };
-    Ok(slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts).errors)
+    Ok(match make {
+        Some(make) => slean_kernel::nbe::check_nbe_with_loader(store, &env, decls, &opts, make),
+        None => slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts),
+    }
+    .errors)
 }
 
 /// Runs the command; returns the exit code.

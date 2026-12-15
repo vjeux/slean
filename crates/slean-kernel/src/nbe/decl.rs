@@ -544,19 +544,44 @@ pub fn check_nbe_with_env(
     // Only a check with theorem values outside the store reads overlay terms (spec 014 FR12),
     // and a store with its expressions in one block is read with no test of its layout.
     let flat = store.expr_table().flat().is_some();
+    let none: Option<&fn() -> crate::loader::NoLoader> = None;
     match (opts.theorem_values.is_some(), flat) {
-        (true, true) => check_nbe_impl::<true, true>(store, env, decls, opts),
-        (true, false) => check_nbe_impl::<true, false>(store, env, decls, opts),
-        (false, true) => check_nbe_impl::<false, true>(store, env, decls, opts),
-        (false, false) => check_nbe_impl::<false, false>(store, env, decls, opts),
+        (true, true) => check_nbe_impl::<true, true, _, _>(store, env, decls, opts, none),
+        (true, false) => check_nbe_impl::<true, false, _, _>(store, env, decls, opts, none),
+        (false, true) => check_nbe_impl::<false, true, _, _>(store, env, decls, opts, none),
+        (false, false) => check_nbe_impl::<false, false, _, _>(store, env, decls, opts, none),
     }
 }
 
-fn check_nbe_impl<const OVERLAY: bool, const FLAT: bool>(
+/// [`check_nbe_with_env`] in an environment that holds only some of the constants the
+/// declarations name (spec 014 FR16: `leanchecker` on a few modules of a large closure decodes
+/// only theirs): each worker loads the others from a loader of its own (`make()`, wrapped in
+/// a [`crate::Loading`]), as the kernel on `addDecl` does ([`Worker::with_loader`], FR15).
+pub fn check_nbe_with_loader<L: crate::loader::EnvLoader, F: Fn() -> L + Sync>(
     store: &Frozen,
     env: &Env,
     decls: &[ExportDecl],
     opts: &CheckOptions,
+    make: &F,
+) -> CheckReport {
+    if store.expr_table().flat().is_some() {
+        check_nbe_impl::<true, true, L, F>(store, env, decls, opts, Some(make))
+    } else {
+        check_nbe_impl::<true, false, L, F>(store, env, decls, opts, Some(make))
+    }
+}
+
+fn check_nbe_impl<
+    const OVERLAY: bool,
+    const FLAT: bool,
+    L: crate::loader::EnvLoader,
+    F: Fn() -> L + Sync,
+>(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+    make: Option<&F>,
 ) -> CheckReport {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -658,12 +683,14 @@ fn check_nbe_impl<const OVERLAY: bool, const FLAT: bool>(
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    // Sessions sized to this worker's share (spec 014 FR17).
-                    let mut w = Worker::<OVERLAY, FLAT>::with_buffers(
-                        store,
-                        env,
-                        super::Buffers::for_workers(threads),
-                    );
+                    // Sessions sized to this worker's share (spec 014 FR17); a loader of its own
+                    // when the environment does not hold every constant.
+                    let loading = make.map(|f| crate::loader::Loading::new(f()));
+                    let buffers = super::Buffers::for_workers(threads);
+                    let mut w = match &loading {
+                        Some(l) => Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, l),
+                        None => Worker::<OVERLAY, FLAT, L>::with_buffers(store, env, buffers),
+                    };
                     w.set_theorem_values(opts.theorem_values.clone());
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
