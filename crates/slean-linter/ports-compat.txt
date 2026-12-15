@@ -10,6 +10,10 @@
 <=4.33 Lean.Linter.getAllLints = hold
 <=4.33 Lean.Linter.EnvLinter.formatLinterResults = hold
 <=4.33 Lean.withSetOptionIn = hold
+# v4.33's Lean.Linter.PersistentLintLog has one initFn (lintLogExt, another hygiene hash): with v4.36's
+# lintLogExt initFn held there (port-drift), abi-gen matched it to the codeQualityLogExt one, whose port
+# exists from v4.35 only. That one is held too, so v4.33 runs its compiled initFn.
+<=4.33 _private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2 = hold
 # Lean.Linter.CodeQuality.Frontend: v4.34's own (it differs from v4.35's; the Rust module is v4.35+):
 <=4.34 Lean.Linter.CodeQuality.getPackageCheck = hold
 <=4.34 Lean.Linter.CodeQuality.getPackageChecks = hold
