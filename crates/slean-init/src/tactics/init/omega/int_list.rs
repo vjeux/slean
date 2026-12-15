@@ -1,0 +1,124 @@
+//! Port of Lean v4.36.0's `src/Init/Omega/IntList.lean` (Copyright Lean FRO, LLC, Apache 2.0):
+//! `IntList := List Int` as vectors padded with zeroes, the operations `omega` computes with.
+
+use lean_obj::{Int, Nat};
+use lean_types::List;
+use lean_types::prelude::*;
+
+fn zero() -> Int {
+    Int::from_i64(0)
+}
+
+/// `xs.getD`-style indexing: the `i`-th element, `None` past the end (or for an index no list
+/// can reach).
+fn nth(xs: &List<Int>, i: &Nat) -> Option<Int> {
+    let i = usize::try_from(i.to_u64()?).ok()?;
+    xs.iter().nth(i).cloned()
+}
+
+/// `List.zipWithAll f xs ys`, `f` getting `x.getD 0` and `y.getD 0`: as long as the longer list.
+fn zip_with_all(xs: &List<Int>, ys: &List<Int>, f: impl Fn(&Int, &Int) -> Int) -> List<Int> {
+    let (mut a, mut b) = (xs.iter(), ys.iter());
+    let z = zero();
+    let mut out = Vec::new();
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => break,
+            (x, y) => out.push(f(x.unwrap_or(&z), y.unwrap_or(&z))),
+        }
+    }
+    List::from_vec(out)
+}
+
+/// `IntList.get xs i`: `xs[i]?.getD 0`.
+pub fn get(xs: &List<Int>, i: Nat) -> Int {
+    nth(xs, &i).unwrap_or_else(zero)
+}
+
+/// `IntList.set xs i y`: `List.set`, right-padded with zeroes first as necessary.
+pub fn set(xs: List<Int>, i: &Nat, y: Int) -> List<Int> {
+    let i = usize::try_from(i.to_u64().expect("an IntList index fits in memory"))
+        .expect("an IntList index fits in memory");
+    let mut v: Vec<Int> = xs.iter().cloned().collect();
+    if i < v.len() {
+        v[i] = y;
+    } else {
+        v.resize_with(i, zero);
+        v.push(y);
+    }
+    List::from_vec(v)
+}
+
+/// `IntList.leading xs`: the first non-zero entry, `0` if there is none.
+pub fn leading(xs: &List<Int>) -> Int {
+    let z = zero();
+    xs.iter().find(|x| **x != z).cloned().unwrap_or(z)
+}
+
+/// `IntList.add xs ys`: `List.zipWithAll (fun x y => x.getD 0 + y.getD 0) xs ys`.
+pub fn add(xs: List<Int>, ys: List<Int>) -> List<Int> {
+    zip_with_all(&xs, &ys, |x, y| x.add(y))
+}
+
+/// `IntList.mul xs ys`: `List.zipWith (· * ·) xs ys`.
+pub fn mul(xs: &List<Int>, ys: List<Int>) -> List<Int> {
+    List::from_vec(xs.iter().zip(ys.iter()).map(|(x, y)| x.mul(y)).collect())
+}
+
+/// `IntList.neg xs`: `xs.map fun x => -x`.
+pub fn neg(xs: List<Int>) -> List<Int> {
+    List::from_vec(xs.iter().map(Int::neg).collect())
+}
+
+/// `IntList.sub xs ys`: `List.zipWithAll (fun x y => x.getD 0 - y.getD 0) xs ys`.
+pub fn sub(xs: List<Int>, ys: List<Int>) -> List<Int> {
+    zip_with_all(&xs, &ys, |x, y| x.sub(y))
+}
+
+/// `IntList.smul xs i`: `xs.map fun x => i * x`.
+pub fn smul(xs: List<Int>, i: &Int) -> List<Int> {
+    List::from_vec(xs.iter().map(|x| i.mul(x)).collect())
+}
+
+/// `IntList.combo a xs b ys`: `List.zipWithAll (fun x y => a * x.getD 0 + b * y.getD 0) xs ys`.
+pub fn combo(a: &Int, xs: List<Int>, b: &Int, ys: List<Int>) -> List<Int> {
+    zip_with_all(&xs, &ys, |x, y| a.mul(x).add(&b.mul(y)))
+}
+
+/// `IntList.sum xs`: `xs.foldr (· + ·) 0`.
+pub fn sum(xs: &List<Int>) -> Int {
+    let v: Vec<&Int> = xs.iter().collect();
+    v.into_iter().rev().fold(zero(), |acc, x| x.add(&acc))
+}
+
+/// `IntList.dot xs ys`: `(xs * ys).sum`.
+pub fn dot(xs: &List<Int>, ys: List<Int>) -> Int {
+    sum(&mul(xs, ys))
+}
+
+/// `IntList.sdiv xs g`: `xs.map fun x => x / g` (`Int.ediv`).
+pub fn sdiv(xs: List<Int>, g: &Int) -> List<Int> {
+    List::from_vec(xs.iter().map(|x| x.ediv(g)).collect())
+}
+
+/// `IntList.gcd xs`: `xs.foldr (fun x g => Nat.gcd x.natAbs g) 0`.
+pub fn gcd(xs: &List<Int>) -> Nat {
+    let v: Vec<&Int> = xs.iter().collect();
+    v.into_iter()
+        .rev()
+        .fold(Nat::small(0), |g, x| x.nat_abs().gcd(&g))
+}
+
+/// `Int.bmod x m` (src/Init/Data/Int/DivMod/Basic.lean): `x % m`, shifted by `m` into
+/// `[-(m / 2), (m + 1) / 2)`.
+pub(crate) fn int_bmod(x: &Int, m: &Nat) -> Int {
+    let mi = m.to_int();
+    let r = x.emod(&mi);
+    let half = m.add(&Nat::small(1)).div(&Nat::small(2)).to_int();
+    if r < half { r } else { r.sub(&mi) }
+}
+
+/// `IntList.bmod x m`: `x.map (Int.bmod · m)`.
+pub fn bmod(x: List<Int>, m: Nat) -> List<Int> {
+    List::from_vec(x.iter().map(|v| int_bmod(v, &m)).collect())
+}

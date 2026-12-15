@@ -1,0 +1,3 @@
+{"module": "Lake.Config.Script", "types": [
+{"ctors":[{"built_by":{"Lake.Config.Script":2},"ctor":"Lake.Script.mk","field_reads":{"fn":{"Lake.Config.Script":1}},"fields":["name","fn","doc?"],"matched_by":{"Lake.Config.Script":1}}],"type":"Lake.Script"}
+]}

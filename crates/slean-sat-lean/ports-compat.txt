@@ -1,0 +1,8 @@
+# tactics: v4.33.1 (spec 036): ports absent on <= v4.34 (port-drift).
+<=4.34 Std.Tactic.BVDecide.LRAT.Internal.check = hold
+# tactics: v4.35.0 (spec 036): the Rust bitblaster and LRAT checker follow v4.36's Std (Std.Sat.AIG, BVExpr bitblasting); v4.35's
+# compiled bv_decide certifies v4.35's own CNF, which Rust's v4.36 bitblast does not reproduce ("The LRAT certificate could not be
+# verified" on Lean v4.35's bv_* tests). All three ports are held on <= v4.35.
+<=4.35 Std.Tactic.BVDecide.LRAT.Internal.check = hold
+<=4.35 Std.Tactic.BVDecide.Reflect.verifyCert = hold
+<=4.35 Std.Tactic.BVDecide.Reflect.verifyBVExpr = hold

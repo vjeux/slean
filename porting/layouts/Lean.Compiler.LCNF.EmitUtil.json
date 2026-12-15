@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.EmitUtil", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.EmitUtil":5},"ctor":"_private.Lean.Compiler.LCNF.EmitUtil.0.Lean.Compiler.LCNF.CollectUsedDeclsState.mk","field_reads":{"extSigs":{"Lean.Compiler.LCNF.EmitUtil":4},"localDecls":{"Lean.Compiler.LCNF.EmitUtil":4},"visited":{"Lean.Compiler.LCNF.EmitUtil":4}},"fields":["visited","localDecls","extSigs"],"matched_by":{"Lean.Compiler.LCNF.EmitUtil":5}}],"type":"_private.Lean.Compiler.LCNF.EmitUtil.0.Lean.Compiler.LCNF.CollectUsedDeclsState"}
+]}

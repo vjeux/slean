@@ -1,0 +1,86 @@
+//! Lean/LoadDynlib.lean: loading a shared library for the interpreter (`loadDynlib`,
+//! `@[export lean_load_dynlib]`) and a plugin with its initializer (`loadPlugin`,
+//! `@[export lean_load_plugin]`), over the runtime's `Dynlib` externs (`lean_dynlib_load`,
+//! `lean_dynlib_get`, `lean_dynlib_symbol_run_as_init`).
+
+use lean_calls::init::system::io::mark_persistent;
+use lean_calls::lean::load_dynlib::{get_q, load, run_as_init};
+use lean_obj::{LString, Obj};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::prelude::*;
+
+/// `loadDynlib path`: `Dynlib.load path`, the handle then marked persistent (Lean never unloads a
+/// library).
+pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
+    let dynlib = load(&path)?;
+    let _ = mark_persistent(dynlib);
+    Ok(())
+}
+
+/// The default initializer of the plugin at `path` (a real path): `initialize_<stem>`, the stem
+/// without a `lib` prefix and a `_shared` suffix.
+fn default_init_fn(path: &FilePath) -> Result<LString, IoError> {
+    let Some(stem) = lean_calls::init::system::file_path::file_stem(path.clone())
+        .get()
+        .cloned()
+    else {
+        return Err(IoError::user_error(LString::new(&format!(
+            "error, plugin has invalid file name '{}'",
+            path.to_string().as_str()
+        ))));
+    };
+    let s = stem.as_str();
+    let s = s.strip_prefix("lib").unwrap_or(s);
+    let s = s.strip_suffix("_shared").unwrap_or(s);
+    Ok(LString::new(&format!("initialize_{s}")))
+}
+
+/// spec 035 FR10: whether `path` (a real path) is this toolchain's own `libleanshared`, which Lake
+/// names as a plugin under a stock name (`lib/lean/libLake_shared.so`, a link to it): Lean and
+/// Lake are this process, already loaded, their modules initialized as they are imported.
+fn is_own_library(path: &FilePath) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Some(root) = exe.parent().and_then(std::path::Path::parent) else {
+        return false;
+    };
+    let own = root
+        .join("lib")
+        .join("lean")
+        .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
+    std::fs::canonicalize(own)
+        .is_ok_and(|own| own == std::path::Path::new(path.to_string().as_str()))
+}
+
+/// `loadPlugin path initFn?`: loads the library at `path`'s real path and runs its initializer
+/// (`initFn?`, else [`default_init_fn`]), the handle marked persistent first so that what the
+/// initializer stores is never collected with it. This toolchain's own library is this process
+/// (spec 035 FR10): loaded under the name given (which reveals the package it stands for, the
+/// `Dynlib.load` of slean-frontend), its initializer not run: the package's modules are
+/// initialized as they are imported.
+pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
+    let given = path.clone();
+    let path = lean_calls::init::system::io::real_path(path)?;
+    let own = is_own_library(&path);
+    let name = match (own, init_fn.get()) {
+        (true, _) => None,
+        (false, Some(n)) => Some(n.clone()),
+        (false, None) => Some(default_init_fn(&path)?),
+    };
+    let dynlib: Obj = load(if own { &given } else { &path })?;
+    let Some(name) = name else {
+        let _ = mark_persistent(dynlib);
+        return Ok(());
+    };
+    let Some(sym) = get_q(&dynlib, &name).get().cloned() else {
+        return Err(IoError::user_error(LString::new(&format!(
+            "error loading plugin, initializer not found '{}'",
+            name.as_str()
+        ))));
+    };
+    let dynlib = mark_persistent(dynlib);
+    run_as_init(&dynlib, &sym)?;
+    Ok(())
+}

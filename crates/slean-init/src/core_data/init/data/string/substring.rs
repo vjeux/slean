@@ -1,0 +1,233 @@
+//! Init/Data/String/Substring.lean (Lean 4, Apache 2.0): `Substring.Raw`'s exported
+//! implementations (`lean_substring_*`) and the helpers they use (spec 002 FR29), on Lean's raw
+//! byte positions (`String.Pos.Raw.get`/`next`/`prev`/`extract`, the runtime's).
+
+use crate::core_data::init::prelude::panic_message;
+use lean_obj::closure::Closure;
+use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRaw, SubstringRawApi};
+use slean_rt::slean_rt_std::string as rt;
+
+fn pos(n: Nat) -> PosRaw {
+    PosRaw::mk(n)
+}
+
+/// `ss.bsize`: `stop - start` (truncated).
+fn bsize(ss: &SubstringRaw) -> Nat {
+    ss.stop_pos().byte_idx().sub(ss.start_pos().byte_idx())
+}
+
+/// `Substring.Raw.next ss p`: the substring-relative position after `p`, `p` itself at the end.
+fn next(ss: &SubstringRaw, p: &Nat) -> Nat {
+    let b = ss.start_pos().byte_idx();
+    let abs = p.add(b);
+    if &abs == ss.stop_pos().byte_idx() {
+        p.clone()
+    } else {
+        rt::utf8_next(ss.str(), &abs).sub(b)
+    }
+}
+
+/// `Substring.Raw.prev ss p`: the substring-relative position before `p`, `p` itself at the start.
+fn prev(ss: &SubstringRaw, p: &Nat) -> Nat {
+    let b = ss.start_pos().byte_idx();
+    let abs = p.add(b);
+    if &abs == b {
+        p.clone()
+    } else {
+        rt::utf8_prev(ss.str(), &abs).sub(b)
+    }
+}
+
+/// `Substring.Raw.Internal.isEmptyImpl ss` (`lean_substring_isempty`).
+pub fn substring_is_empty_impl(ss: SubstringRaw) -> bool {
+    bsize(&ss).is_zero()
+}
+
+/// `Substring.Raw.Internal.toStringImpl ss` (`lean_substring_tostring`): the region's copy.
+pub fn substring_to_string_impl(ss: SubstringRaw) -> LString {
+    rt::utf8_extract(
+        ss.str(),
+        ss.start_pos().byte_idx(),
+        ss.stop_pos().byte_idx(),
+    )
+}
+
+/// `Substring.Raw.Internal.getImpl ss p` (`lean_substring_get`): the character at `start + p`.
+pub fn substring_get_impl(ss: SubstringRaw, p: PosRaw) -> u32 {
+    rt::utf8_get(ss.str(), &p.byte_idx().add(ss.start_pos().byte_idx()))
+}
+
+/// `Substring.Raw.Internal.prevImpl ss p` (`lean_substring_prev`).
+pub fn substring_prev_impl(ss: SubstringRaw, p: PosRaw) -> PosRaw {
+    pos(prev(&ss, p.byte_idx()))
+}
+
+/// `Substring.Raw.Internal.frontImpl ss` (`lean_substring_front`): `ss.get 0`.
+pub fn substring_front_impl(ss: SubstringRaw) -> u32 {
+    rt::utf8_get(ss.str(), ss.start_pos().byte_idx())
+}
+
+/// `Substring.Raw.nextn ss n p`: `n` characters after `p`, stopping at the end.
+pub fn substring_nextn(ss: &SubstringRaw, n: Nat, p: PosRaw) -> PosRaw {
+    let mut p = p.byte_idx().clone();
+    let mut n = n;
+    while !n.is_zero() {
+        p = next(ss, &p);
+        n = n.sub(&Nat::small(1));
+    }
+    pos(p)
+}
+
+/// `Substring.Raw.Internal.dropImpl ss n` (`lean_substring_drop`): the start moved `n`
+/// characters forward, not past the end.
+pub fn substring_drop_impl(ss: SubstringRaw, n: Nat) -> SubstringRaw {
+    let p = substring_nextn(&ss, n, pos(Nat::small(0)));
+    let b = p.byte_idx().add(ss.start_pos().byte_idx());
+    SubstringRaw::mk(ss.str().clone(), pos(b), ss.stop_pos().clone())
+}
+
+/// `Substring.Raw.Internal.extractImpl ss b' e'` (`lean_substring_extract`): the region between
+/// two substring-relative positions (an empty substring of `""` when `b' ≥ e'`).
+pub fn substring_extract_impl(ss: SubstringRaw, b2: PosRaw, e2: PosRaw) -> SubstringRaw {
+    if b2.byte_idx() >= e2.byte_idx() {
+        return SubstringRaw::mk(LString::new(""), pos(Nat::small(0)), pos(Nat::small(0)));
+    }
+    let (b, e) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
+    let nb = b2.byte_idx().add(b);
+    let ne = e2.byte_idx().add(b);
+    let min = |x: Nat| if e < &x { e.clone() } else { x };
+    SubstringRaw::mk(ss.str().clone(), pos(min(nb)), pos(min(ne)))
+}
+
+/// `Substring.Raw.Internal.allImpl ss p` (`lean_substring_all`): `p` holds for every character,
+/// through `toSlice?.get!` (an invalid substring panics, then reads as empty).
+pub fn substring_all_impl(ss: SubstringRaw, p: Obj) -> bool {
+    let s = ss.str();
+    let (b, e) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
+    if !(rt::is_valid_pos(s, b) && rt::is_valid_pos(s, e) && b <= e) {
+        panic_message("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
+        return true;
+    }
+    let p = Closure::cast_ref(&p);
+    let mut i = b.clone();
+    while &i < e {
+        let c = rt::utf8_get(s, &i);
+        if p.apply1(Obj::boxed(c as usize)).unbox() != Some(1) {
+            return false;
+        }
+        i = rt::utf8_next(s, &i);
+    }
+    true
+}
+
+/// `Substring.Raw.takeWhileAux s stop p i`: the first position from `i` before `stop` whose
+/// character fails `p`, else where the walk stopped.
+fn take_while_aux(s: &LString, stop: &Nat, p: &Closure, mut i: Nat) -> Nat {
+    while &i < stop {
+        let c = rt::utf8_get(s, &i);
+        if p.apply1(Obj::boxed(c as usize)).unbox() != Some(1) {
+            return i;
+        }
+        i = rt::utf8_next(s, &i);
+    }
+    i
+}
+
+/// `Substring.Raw.Internal.takeWhileImpl ss p` (`lean_substring_takewhile`): the longest prefix
+/// whose characters satisfy `p`.
+pub fn substring_take_while_impl(ss: SubstringRaw, p: Obj) -> SubstringRaw {
+    let e = take_while_aux(
+        ss.str(),
+        ss.stop_pos().byte_idx(),
+        Closure::cast_ref(&p),
+        ss.start_pos().byte_idx().clone(),
+    );
+    SubstringRaw::mk(ss.str().clone(), ss.start_pos().clone(), pos(e))
+}
+
+/// `Substring.Raw.repair ss`: each invalid endpoint moved to the string's end.
+pub fn substring_repair(ss: SubstringRaw) -> SubstringRaw {
+    let s = ss.str();
+    let end = Nat::small(s.as_bytes().len());
+    let fix = |p: &Nat| {
+        if rt::is_valid_pos(s, p) {
+            p.clone()
+        } else {
+            end.clone()
+        }
+    };
+    SubstringRaw::mk(
+        s.clone(),
+        pos(fix(ss.start_pos().byte_idx())),
+        pos(fix(ss.stop_pos().byte_idx())),
+    )
+}
+
+/// `String.Pos.Raw.substrEq s1 pos1 s2 pos2 sz`: both regions in bounds and equal character by
+/// character.
+pub fn string_pos_raw_substr_eq(
+    s1: &LString,
+    pos1: PosRaw,
+    s2: &LString,
+    pos2: PosRaw,
+    sz: &Nat,
+) -> bool {
+    let (p1, p2) = (pos1.byte_idx(), pos2.byte_idx());
+    let stop = p1.add(sz);
+    if stop > Nat::small(s1.as_bytes().len()) || p2.add(sz) > Nat::small(s2.as_bytes().len()) {
+        return false;
+    }
+    substr_eq_loop(s1, s2, p1.clone(), p2.clone(), &stop)
+}
+
+/// `Pos.Raw.substrEq.loop s1 s2 off1 off2 stop1` (private): the characters from `off1` up to
+/// `stop1` equal those from `off2`.
+pub fn string_pos_raw_substr_eq_loop(
+    s1: &LString,
+    s2: &LString,
+    off1: PosRaw,
+    off2: PosRaw,
+    stop1: &PosRaw,
+) -> bool {
+    substr_eq_loop(
+        s1,
+        s2,
+        off1.byte_idx().clone(),
+        off2.byte_idx().clone(),
+        stop1.byte_idx(),
+    )
+}
+
+fn substr_eq_loop(s1: &LString, s2: &LString, o1: Nat, o2: Nat, stop: &Nat) -> bool {
+    let (mut o1, mut o2) = (o1, o2);
+    while &o1 < stop {
+        let (c1, c2) = (rt::utf8_get(s1, &o1), rt::utf8_get(s2, &o2));
+        if c1 != c2 {
+            return false;
+        }
+        let w = |c: u32| Nat::small(char::from_u32(c).map_or(1, |c| c.len_utf8()));
+        o1 = o1.add(&w(c1));
+        o2 = o2.add(&w(c2));
+    }
+    true
+}
+
+/// `Substring.Raw.beq ss1 ss2` (`lean_substring_beq` through `beqImpl`): the repaired regions hold
+/// the same characters.
+pub fn substring_beq(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
+    let (a, b) = (substring_repair(ss1), substring_repair(ss2));
+    bsize(&a) == bsize(&b)
+        && string_pos_raw_substr_eq(
+            a.str(),
+            a.start_pos().clone(),
+            b.str(),
+            b.start_pos().clone(),
+            &bsize(&a),
+        )
+}
+
+/// `Substring.Raw.Internal.beqImpl ss1 ss2`.
+pub fn substring_beq_impl(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
+    substring_beq(ss1, ss2)
+}

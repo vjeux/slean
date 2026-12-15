@@ -1,0 +1,2111 @@
+//! Heap images (R3): a snapshot of a Lean object graph, such as the `Environment` that
+//! `importModules` builds, written once and mapped back copy-on-write in later processes.
+//!
+//! An image is a compacted region (format v3: closures allowed) written by slean-olean's
+//! compactor over the live heap, with the imported modules' regions as dependency regions: their
+//! objects are referenced, not copied. Its root pairs a fingerprint with the snapshotted object,
+//! and every object in it is persistent (reference count 0), exactly as Lean's
+//! `Runtime.markPersistent` leaves an imported environment.
+//!
+//! The import cache ([`slean_import_image_load`], [`slean_import_image_save`]) keys an image on
+//! everything `finalizeImport`'s result depends on: the import list, options, trust level, the
+//! caller's flags (import level, `leakEnv`, `loadExts`, ...), the module closure in order, every
+//! region file's identity (path, size, mtime, device, inode) and base address, and the identity
+//! of the running binary and its loaded libraries (sorted, and for a save the ones its import's
+//! lookup saw: see [`key_libs`]). Not the files' change times, which a hard link moves: a save
+//! records them with the files' digests, and a load whose file's change time moved hashes it again
+//! ([`key_files`], spec 011 FR18). Images live in slean-config's cache `images`
+//! (`$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_INTERNAL_IMAGE_DIR` for
+//! tests); `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them.
+//! `SLEAN_LOG=image-stats` says what each image saved or loaded holds and costs,
+//! `SLEAN_LOG=image=<file>` appends one line per lookup and save (hit, miss, reject with its
+//! reason, marker, save, save-failed), and `SLEAN_LOG=image-key=<file>` every part of each key
+//! computed, to find what differs between two keys (spec 007 FR4).
+//! An image is written the second time its key misses (the first miss leaves a marker), so
+//! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory
+//! is kept under `SLEAN_TUNE=image-max-bytes` (default 20 GiB) by evicting the least recently used
+//! images.
+//! A miss, a stale or torn file, or an object graph that cannot be compacted (external objects)
+//! falls back to Lean's own import.
+//! An image is data, never code (spec 003 FR14, spec 011 FR11, [`verify`]): its graph is validated
+//! when it is saved, then sealed with a keyed MAC; a load uses only an image whose MAC verifies and
+//! whose closures point at the exported Lean functions it names; a refused image falls back the
+//! same way.
+
+// `lean.h` names (LeanArray, ...) in patterns.
+#![allow(non_upper_case_globals, clippy::missing_safety_doc)]
+
+use slean_olean::writer::{Compactor, base_address};
+use slean_olean_abi::RegionView;
+use slean_olean_abi::externs::{SaveState, dep_regions, save_part};
+use slean_olean_abi::libs::loaded_libs;
+use slean_olean_abi::reader::read_file_with;
+use slean_olean_abi::validate::Policy;
+use slean_rt::lean::*;
+use std::ffi::CStr;
+use std::hash::Hasher;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// Writes one line to the `image-stats` log (`SLEAN_LOG=image-stats[=<file>]`, spec 007 FR4): what
+/// each image saved or loaded holds and costs.
+macro_rules! stats {
+    ($($arg:tt)*) => {
+        if let Some(t) = slean_config::log("image-stats") {
+            t.write(&format!("{}\n", format_args!($($arg)*)));
+        }
+    };
+}
+
+pub mod key_files;
+pub mod verify;
+
+/// A 128-bit digest: the first 16 bytes of BLAKE3 over the concatenation of what was written.
+/// Writes go to a buffer that feeds the hasher in large chunks: the hash is the same as writing
+/// each piece (BLAKE3 is a function of the concatenated input), without a hasher call per field
+/// (an import key writes ten fields for each of Mathlib's 55,625 region files), and the large
+/// chunks take BLAKE3's SIMD path.
+pub struct Digest {
+    h: blake3::Hasher,
+    buf: Vec<u8>,
+}
+
+impl Default for Digest {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The buffer size at which a digest feeds its streams.
+const DIGEST_CHUNK: usize = 1 << 16;
+
+impl Digest {
+    pub fn new() -> Digest {
+        Digest {
+            h: blake3::Hasher::new(),
+            buf: Vec::with_capacity(DIGEST_CHUNK + 4096),
+        }
+    }
+    fn flush(&mut self) {
+        self.h.update(&self.buf);
+        self.buf.clear();
+    }
+    pub fn bytes(&mut self, s: &[u8]) {
+        self.u64(s.len() as u64);
+        if s.len() > 4096 {
+            self.flush();
+            self.h.update(s);
+        } else {
+            self.buf.extend_from_slice(s);
+            if self.buf.len() >= DIGEST_CHUNK {
+                self.flush();
+            }
+        }
+    }
+    pub fn u64(&mut self, x: u64) {
+        self.buf.extend_from_slice(&x.to_le_bytes());
+        if self.buf.len() >= DIGEST_CHUNK {
+            self.flush();
+        }
+    }
+    /// 32 hex digits.
+    pub fn finish(&self) -> String {
+        let mut h = self.h.clone();
+        h.update(&self.buf);
+        h.finalize().as_bytes()[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    /// The structure of a Lean value: constructor tags, fields, scalar bytes, strings, arrays
+    /// and numbers. Key material is plain data; any other object kind is an error.
+    ///
+    /// # Safety
+    /// `o` is a scalar or a valid Lean object (borrowed), and its graph is not mutated during the
+    /// call.
+    pub unsafe fn object(&mut self, o: b_lean_obj_arg) -> Result<(), String> {
+        // SAFETY: `o` is valid (the caller's contract); fields are read below their object's
+        // `lean_ctor_num_objs`, and scalar, string and array bytes within the object's
+        // `lean_object_byte_size`, the layout the runtime allocated it with.
+        unsafe {
+            if lean_is_scalar(o) {
+                self.u64(1);
+                self.u64(o as usize as u64);
+                return Ok(());
+            }
+            let tag = lean_ptr_tag(o);
+            self.u64(2 + tag as u64);
+            match tag {
+                0..=LeanMaxCtorTag => {
+                    let n = lean_ctor_num_objs(o) as usize;
+                    self.u64(n as u64);
+                    for i in 0..n {
+                        self.object(lean_ctor_get(o, i as u32))?;
+                    }
+                    let size = lean_object_byte_size(o);
+                    let start = 8 + 8 * n;
+                    if size > start {
+                        self.bytes(std::slice::from_raw_parts(
+                            (o as *const u8).add(start),
+                            size - start,
+                        ));
+                    }
+                }
+                LeanArray => {
+                    let n = lean_array_size(o);
+                    self.u64(n as u64);
+                    for i in 0..n {
+                        self.object(lean_array_get_core(o, i))?;
+                    }
+                }
+                LeanScalarArray => {
+                    let n = lean_sarray_size(o) * lean_sarray_elem_size(o) as usize;
+                    self.u64(lean_sarray_elem_size(o) as u64);
+                    self.bytes(std::slice::from_raw_parts(lean_sarray_cptr(o), n));
+                }
+                LeanString => {
+                    self.bytes(std::slice::from_raw_parts(
+                        lean_string_cstr(o),
+                        lean_string_size(o) - 1,
+                    ));
+                }
+                LeanMPZ => {
+                    let m = &*(o as *const mpz_object);
+                    self.u64(m.m_size as i64 as u64);
+                    for i in 0..m.m_size.unsigned_abs() as usize {
+                        self.u64(*m.m_digits.add(i));
+                    }
+                }
+                t => return Err(format!("unexpected object (tag {t}) in an image key")),
+            }
+            Ok(())
+        }
+    }
+
+    /// A file's identity: its path and `(size, mtime, dev, ino)`, or its absence. Not its change
+    /// time, which a hard link made or removed moves: a file rewritten in place with its size and
+    /// modification time restored keeps this identity, and is told apart by its bytes when its
+    /// change time moved (spec 011 FR18, [`key_files`]).
+    pub fn file(&mut self, path: &[u8]) {
+        self.bytes(path);
+        match slean_olean_abi::archive::FileId::of_path(path) {
+            Some(id) => {
+                self.u64(1);
+                self.file_id(&id);
+            }
+            None => self.u64(0),
+        }
+    }
+
+    /// A file identity's fields but its change time (see [`Digest::file`]).
+    pub fn file_id(&mut self, id: &slean_olean_abi::archive::FileId) {
+        self.u64(id.size);
+        self.u64(id.mtime as u64);
+        self.u64(id.mtime_ns);
+        self.u64(id.dev);
+        self.u64(id.ino);
+    }
+
+    /// The running binary and the libraries `libs` (see [`key_libs`]), by file identity.
+    pub fn binary(&mut self, libs: &[String]) {
+        // `current_exe` reads `/proc/self/exe` on Linux and asks dyld on Darwin (spec 035 FR7),
+        // where `/proc` does not exist and the key would otherwise not name the binary at all.
+        let exe = std::env::current_exe().unwrap_or_default();
+        self.file(exe.as_os_str().as_encoded_bytes());
+        self.u64(libs.len() as u64);
+        for l in libs {
+            self.file(l.as_bytes());
+        }
+    }
+}
+
+/// Whether imports write images and markers, given `SLEAN_IMAGES`: not when disabled (`0`), nor
+/// in a process that only reads them (`load`: slean's resident daemon, which may import an import
+/// set again; a second import's snapshot walks the first import's objects too).
+pub fn saving(var: Option<&std::ffi::OsStr>) -> bool {
+    !var.is_some_and(|v| v == "0" || v == "load")
+}
+
+/// The directory of the import cache, or `None` when images are disabled.
+pub fn image_dir() -> Option<PathBuf> {
+    if std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "0") {
+        return None;
+    }
+    if let Some(d) = std::env::var_os("SLEAN_INTERNAL_IMAGE_DIR") {
+        return Some(PathBuf::from(d));
+    }
+    slean_config::cache_dir("images")
+}
+
+/// Which computation of an import's key: before the import (`importImageLoad`) or after it
+/// (`importImageSave`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Stage {
+    Load,
+    Save,
+}
+
+/// The loaded libraries an import key names, sorted: the dynamic loader's order varies between
+/// runs (libm and libgcc_s swap). The save of an import reuses the list its load computed, so a
+/// library loaded during the import (lazily, by unwinding or ahead-of-time code) cannot file the
+/// image under a key later loads never compute. `inputs` identifies the import (every other part
+/// of its key).
+pub fn key_libs(inputs: &str, stage: Stage) -> Vec<String> {
+    static SEEN: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, Vec<String>>>,
+    > = std::sync::OnceLock::new();
+    let seen = SEEN.get_or_init(Default::default);
+    if stage == Stage::Save
+        && let Some(libs) = seen.lock().unwrap_or_else(|e| e.into_inner()).get(inputs)
+    {
+        return libs.clone();
+    }
+    let libs = sorted_lib_ids(loaded_libs().into_iter().map(|l| l.id));
+    if stage == Stage::Load {
+        seen.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(inputs.to_owned(), libs.clone());
+    }
+    libs
+}
+
+/// Library identities (paths) in a canonical order, without the unnamed entries.
+pub fn sorted_lib_ids(ids: impl Iterator<Item = String>) -> Vec<String> {
+    let mut v: Vec<String> = ids.filter(|id| !id.is_empty()).collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// The fingerprint of an import: everything `finalizeImport`'s result depends on (see the crate
+/// documentation). `regions` is the `Array CompactedRegion` of the imported modules' parts.
+/// With it, the files it covers, whose change times it leaves out (spec 011 FR18): the regions it
+/// names by identity (the bytes this process mapped), then the binary and its libraries.
+///
+/// # Safety
+/// The objects are valid and borrowed, of the types `slean_import_image_load` declares
+/// (`Array Import`, `Options`, `Array Name`, `Array CompactedRegion`).
+/// The regions stay mapped for the process's life (the imported parts).
+pub unsafe fn import_fingerprint(
+    imports: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    trust_level: u32,
+    flags: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+    stage: Stage,
+) -> Result<(String, Vec<key_files::KeyFile>), String> {
+    // SAFETY: the objects have the declared types (the caller's contract): a `CompactedRegion`'s
+    // field 0 is its file name, a `String` whose `lean_string_size` counts the trailing NUL.
+    unsafe {
+        let mut d = Digest::new();
+        d.bytes(b"slean import image v4");
+        d.u64(trust_level as u64);
+        d.u64(flags as u64);
+        d.object(imports)?;
+        d.object(opts)?;
+        d.object(module_names)?;
+        let views = dep_regions(regions);
+        for r in &views {
+            d.u64(r.size as u64);
+            d.u64(r.base_addr as u64);
+        }
+        let paths: Vec<&[u8]> = (0..lean_array_size(regions))
+            .map(|i| {
+                let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
+                std::slice::from_raw_parts(lean_string_cstr(fname), lean_string_size(fname) - 1)
+            })
+            .collect();
+        // the identity of the bytes this process mapped (recorded when the region was read),
+        // else the file's current one; a region of a content-addressed archive by its path alone
+        let ids = slean_olean_abi::reader::read_identities(paths.iter().copied());
+        let mut files = Vec::new();
+        for ((path, id), r) in paths.iter().zip(ids).zip(&views) {
+            let content = content_addressed(path);
+            region_identity(&mut d, path, id, content);
+            if !content {
+                files.push(key_files::KeyFile {
+                    path: path.to_vec(),
+                    id: id.or_else(|| slean_olean_abi::archive::FileId::of_path(path)),
+                    // mapped at its base address, unrelocated: the file's bytes as read, mapped for
+                    // the process's life (the imported parts)
+                    mapped: (r.begin == r.base_addr && r.size > 0)
+                        .then(|| std::slice::from_raw_parts(r.begin as *const u8, r.size)),
+                });
+            }
+        }
+        let inputs = d.finish();
+        let libs = key_libs(&inputs, stage);
+        d.binary(&libs);
+        let key = d.finish();
+        let exe = std::env::current_exe().unwrap_or_default();
+        for p in std::iter::once(exe.as_os_str().as_encoded_bytes())
+            .chain(libs.iter().map(|l| l.as_bytes()))
+        {
+            files.push(key_files::KeyFile {
+                path: p.to_vec(),
+                id: slean_olean_abi::archive::FileId::of_path(p),
+                mapped: None,
+            });
+        }
+        if let Some(log) = slean_config::log("image-key") {
+            log_key_parts(&log, &key, &libs, imports, opts, module_names, regions);
+        }
+        Ok((key, files))
+    }
+}
+
+/// spec 011 FR17: whether the region file `path` is mapped from a content-addressed archive (spec 038
+/// DEC-2's region cache: `<cache>/<content id>/m.olean` and its other parts, which have no file of
+/// their own), whose path names its contents.
+fn content_addressed(path: &[u8]) -> bool {
+    std::str::from_utf8(path)
+        .ok()
+        .and_then(slean_olean_abi::archive::lookup)
+        .is_some_and(|(a, _)| a.content_addressed())
+}
+
+/// Adds an imported region file to an import key: its path, then the identity of the bytes this
+/// process mapped (`read`, recorded when the region was read), else the file's current one. A
+/// region of a content-addressed archive is its path alone (spec 011 FR17): the archive's own
+/// identity, which the reader records for its regions, is new whenever the region cache entry is
+/// written again with the same bytes (by another process filling it, or after the cache was
+/// cleared), and a key covering it changed after each such write: the image saved then was never
+/// hit again (oracle, `import Mathlib`: Init, Lean and Std are held natively, in the region cache).
+fn region_identity(
+    d: &mut Digest,
+    path: &[u8],
+    read: Option<slean_olean_abi::archive::FileId>,
+    content_addressed: bool,
+) {
+    if content_addressed {
+        d.bytes(path);
+        d.u64(2);
+        return;
+    }
+    match read {
+        Some(id) => {
+            d.bytes(path);
+            d.u64(1);
+            d.file_id(&id);
+        }
+        None => d.file(path),
+    }
+}
+
+/// Writes the parts of an import key to `log` (`SLEAN_LOG=image-key`), one line each, to find
+/// what differs between two keys.
+///
+/// # Safety
+/// As [`import_fingerprint`].
+unsafe fn log_key_parts(
+    log: &slean_config::LogTarget,
+    key: &str,
+    libs: &[String],
+    imports: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+) {
+    // SAFETY: the objects have the declared types (the caller's contract).
+    unsafe {
+        let mut out = String::new();
+        let pid = std::process::id();
+        let part = |name: &str, f: &mut dyn FnMut(&mut Digest)| {
+            let mut d = Digest::new();
+            f(&mut d);
+            format!("{key} {pid} {name} {}\n", d.finish())
+        };
+        out += &part("binary", &mut |d| d.binary(libs));
+        for l in libs {
+            out += &part(&format!("lib {l}"), &mut |d| d.file(l.as_bytes()));
+        }
+        out += &part("imports", &mut |d| drop(d.object(imports)));
+        out += &part("opts", &mut |d| drop(d.object(opts)));
+        out += &part("module_names", &mut |d| drop(d.object(module_names)));
+        for i in 0..lean_array_size(regions) {
+            let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
+            let path = String::from_utf8_lossy(std::slice::from_raw_parts(
+                lean_string_cstr(fname),
+                lean_string_size(fname) - 1,
+            ))
+            .into_owned();
+            let id = slean_olean_abi::reader::read_identity(&path);
+            let content = content_addressed(path.as_bytes());
+            let src = if content {
+                "content"
+            } else if id.is_some() {
+                "read"
+            } else {
+                "file"
+            };
+            out += &part(&format!("region {src} {path}"), &mut |d| {
+                region_identity(d, path.as_bytes(), id, content)
+            });
+        }
+        log.write(&out);
+    }
+}
+
+/// What a snapshot of `root` holds: objects by kind, and the thunks and tasks that saving would
+/// force or wait for (each changes when, and on which thread, their allocations happen).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Census {
+    pub objects: u64,
+    pub bytes: u64,
+    pub ctors: u64,
+    pub closures: u64,
+    pub refs: u64,
+    pub thunks: u64,
+    pub unevaluated_thunks: u64,
+    pub tasks: u64,
+    pub unfinished_tasks: u64,
+    pub externals: u64,
+    /// References to objects of the dependency regions (not copied).
+    pub dep_refs: u64,
+    /// The code of the unevaluated thunks' closures (symbol names where the loader knows them).
+    pub unevaluated_thunk_code: Vec<String>,
+}
+
+/// What `dladdr` knows of a code address: the file and load address of the object that holds it,
+/// and the exported symbol it falls in (name and start), if any.
+struct DlInfo {
+    file: String,
+    base: usize,
+    symbol: Option<(String, usize)>,
+}
+
+fn dl_info(f: *const core::ffi::c_void) -> Option<DlInfo> {
+    // SAFETY: queries the loaded image containing `f` (`dladdr` on Unix; `GetModuleHandleExW` +
+    // `GetModuleFileNameW` on Windows) into local buffers.
+    unsafe {
+        #[cfg(unix)]
+        {
+            let mut info: libc::Dl_info = std::mem::zeroed();
+            if libc::dladdr(f, &mut info) == 0 {
+                return None;
+            }
+            let s = |p: *const std::ffi::c_char| {
+                (!p.is_null()).then(|| CStr::from_ptr(p).to_string_lossy().into_owned())
+            };
+            Some(DlInfo {
+                file: s(info.dli_fname).unwrap_or_default(),
+                base: info.dli_fbase as usize,
+                symbol: s(info.dli_sname).map(|n| (n, info.dli_saddr as usize)),
+            })
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::LibraryLoader::{
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW,
+                GetModuleHandleExW,
+            };
+            let mut hmod = core::ptr::null_mut();
+            if GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                    | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                f as *const u16,
+                &mut hmod,
+            ) == 0
+                || hmod.is_null()
+            {
+                return None;
+            }
+            let mut buf = vec![0u16; 1024];
+            let n = GetModuleFileNameW(hmod, buf.as_mut_ptr(), buf.len() as u32) as usize;
+            let file = if n > 0 && n < buf.len() {
+                String::from_utf16_lossy(&buf[..n])
+            } else {
+                String::new()
+            };
+            Some(DlInfo {
+                file,
+                base: hmod as usize,
+                symbol: None,
+            })
+        }
+    }
+}
+
+/// The symbol name of a code address (`dladdr`), or the address.
+fn code_name(f: *mut core::ffi::c_void) -> String {
+    {
+        if let Some(info) = dl_info(f) {
+            if let Some((name, _)) = info.symbol {
+                return name;
+            }
+            // a local symbol: its offset in the file, for `nm`
+            return format!("{}+{:#x}", info.file, f as usize - info.base);
+        }
+        // not in a loaded object: name the mapping that holds it
+        let a = f as usize;
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+        for l in maps.lines() {
+            let mut it = l.split_whitespace();
+            let (lo, hi) = it
+                .next()
+                .unwrap_or("0-0")
+                .split_once('-')
+                .unwrap_or(("0", "0"));
+            let lo = usize::from_str_radix(lo, 16).unwrap_or(0);
+            let hi = usize::from_str_radix(hi, 16).unwrap_or(0);
+            if (lo..hi).contains(&a) {
+                let off = usize::from_str_radix(it.nth(1).unwrap_or("0"), 16).unwrap_or(0);
+                let path = it.nth(2).unwrap_or("[anonymous]");
+                return format!("{path}+{:#x}", a - lo + off);
+            }
+        }
+        format!("{f:p} (unmapped)")
+    }
+}
+
+/// spec 003 FR14: the names of the closure functions `code` (addresses in this process), each an
+/// exported Lean function (`l_…`): the executable's, from its `.dynsym`, or a loaded library's.
+/// An image whose closures point anywhere else is not saved.
+/// The executable's exported functions by run-time address (its `.dynsym`), read once.
+fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, String> {
+    static T: std::sync::OnceLock<Result<std::collections::HashMap<u64, String>, String>> =
+        std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        // macOS: no ELF `.dynsym` to read; every address goes through `library_code_name`
+        if cfg!(target_os = "macos") {
+            return Ok(std::collections::HashMap::new());
+        }
+        let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
+        let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
+        let bias = if pie { me.base as u64 } else { 0 };
+        Ok(syms.into_iter().map(|(v, n)| (v + bias, n)).collect())
+    })
+    .as_ref()
+    .map_err(Clone::clone)
+}
+
+/// Whether the code at `f` is an exported Lean function, which an image can name (a thunk of
+/// any other code is forced when saved: [`slean_olean_abi::live::LiveGraph::keep_lazy`]).
+fn exported_code(f: usize) -> bool {
+    if exported_table().is_ok_and(|t| t.get(&(f as u64)).is_some_and(|n| verify::is_code_name(n))) {
+        return true;
+    }
+    // macOS reads every image's table once ([`macho_table`]): no list of libraries per call
+    let libs = if cfg!(target_os = "macos") {
+        Vec::new()
+    } else {
+        loaded_libs()
+    };
+    library_code_name(f as u64, &libs).is_some()
+}
+
+/// macOS: the Lean functions the executable and its dylibs export, by run-time address, and the
+/// run-time code ranges of the images read: read once from their files' Mach-O symbol tables, each
+/// image's header at its load address ([`loaded_libs`]). A lookup per closure, where `dladdr`
+/// searched a symbol table per address (275 ms of an image save on macOS, perf-db Dec 14). A
+/// library loaded after the first read, or whose file cannot be read (dyld's shared cache), goes to
+/// `dladdr`.
+#[cfg(target_os = "macos")]
+struct MachoTable {
+    functions: std::collections::HashMap<u64, String>,
+    ranges: Vec<(u64, u64)>,
+}
+
+#[cfg(target_os = "macos")]
+fn macho_table() -> &'static MachoTable {
+    static T: std::sync::OnceLock<MachoTable> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let cputype = if cfg!(target_arch = "aarch64") {
+            0x0100_000c
+        } else {
+            0x0100_0007
+        };
+        let mut t = MachoTable {
+            functions: Default::default(),
+            ranges: Vec::new(),
+        };
+        for lib in loaded_libs() {
+            let Ok(e) = verify::macho_exported_functions(Path::new(&lib.id), cputype) else {
+                continue;
+            };
+            let base = lib.base_addr as u64;
+            t.ranges.push((base, base + e.text_size));
+            t.functions
+                .extend(e.functions.into_iter().map(|(off, n)| (base + off, n)));
+        }
+        t
+    })
+}
+
+/// macOS (Mach-O, no ELF `.dynsym` to read): the name of exactly `f` when it is a Lean function an
+/// image exports ([`macho_table`], else `dladdr`'s) and `dlsym` gives `f` back for it (the
+/// executable's functions too).
+#[cfg(target_os = "macos")]
+fn library_code_name(f: u64, _libs: &[slean_olean_abi::libs::LibInfo]) -> Option<String> {
+    let t = macho_table();
+    let name = match t.functions.get(&f) {
+        Some(n) => n.clone(),
+        // the code of an image read whole: not a function it exports
+        None if t.ranges.iter().any(|&(lo, hi)| (lo..hi).contains(&f)) => return None,
+        None => match dl_info(f as *const core::ffi::c_void) {
+            Some(DlInfo {
+                symbol: Some((n, start)),
+                ..
+            }) if start as u64 == f && verify::is_code_name(&n) => n,
+            _ => return None,
+        },
+    };
+    let c = std::ffi::CString::new(name.as_str()).ok()?;
+    (lean_obj::dynsym::dlsym_addr(&c) as u64 == f).then_some(name)
+}
+
+#[cfg(not(target_os = "macos"))]
+/// The name of the code at `f` when a loaded library (an ahead-of-time compiled package, a
+/// plugin) exports it as a Lean function, and the process resolves that name to `f`: a load of
+/// the image (whose key holds the same libraries) finds the same code by the name. The library's
+/// `.dynsym` is read once per process ([`library_exports`]), not searched per address as `dladdr`
+/// does (an ahead-of-time compiled Mathlib exports hundreds of thousands of functions).
+fn library_code_name(f: u64, libs: &[slean_olean_abi::libs::LibInfo]) -> Option<String> {
+    // the library loaded highest at or below `f`: the one holding it, if any
+    let lib = libs
+        .iter()
+        .rev()
+        .find(|l| l.base_addr as u64 <= f && !l.id.is_empty())?;
+    let n = library_exports(&lib.id)?
+        .get(&(f - lib.base_addr as u64))?
+        .clone();
+    if !verify::is_code_name(&n) {
+        return None;
+    }
+    let c = std::ffi::CString::new(n.as_str()).ok()?;
+    (lean_obj::dynsym::dlsym_addr(&c) as u64 == f).then_some(n)
+}
+
+/// The functions the library at `path` exports, by offset from its load address, read once.
+#[cfg(not(target_os = "macos"))]
+fn library_exports(path: &str) -> Option<std::sync::Arc<std::collections::HashMap<u64, String>>> {
+    type Exports = std::sync::Arc<std::collections::HashMap<u64, String>>;
+    static LIBS: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, Option<Exports>>>,
+    > = std::sync::OnceLock::new();
+    let libs = LIBS.get_or_init(Default::default);
+    if let Some(e) = libs.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
+        return e.clone();
+    }
+    let e = verify::exported_functions(Path::new(path))
+        .ok()
+        .map(|(syms, _)| std::sync::Arc::new(syms.into_iter().collect()));
+    libs.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(path.to_owned(), e.clone());
+    e
+}
+
+fn code_names(code: &[u64]) -> Result<Vec<String>, String> {
+    if code.is_empty() {
+        return Ok(Vec::new());
+    }
+    let table = exported_table()?;
+    let libs = loaded_libs();
+    code.iter()
+        .map(|&f| match table.get(&f) {
+            Some(n) => Ok(n.clone()),
+            None => library_code_name(f, &libs).ok_or_else(|| {
+                format!(
+                    "closure code {} is not an exported Lean function",
+                    code_name(f as *mut core::ffi::c_void)
+                )
+            }),
+        })
+        .collect()
+}
+
+/// spec 003 FR14: the addresses, in this process, of the closure functions an image names
+/// (sorted): the executable's own symbol table first, then `dlsym`. A name nothing defines refuses
+/// the image.
+fn resolve_code(names: &[String]) -> Result<Vec<u64>, String> {
+    let mut code = Vec::with_capacity(names.len());
+    for n in names {
+        let a = lean_obj::dynsym::lookup(n.as_bytes())
+            .or_else(|| {
+                let c = std::ffi::CString::new(n.as_str()).ok()?;
+                let a = lean_obj::dynsym::dlsym_addr(&c);
+                (a != 0).then_some(a)
+            })
+            .ok_or_else(|| format!("closure code {n} is not defined in this process"))?;
+        code.push(a as u64);
+    }
+    code.sort_unstable();
+    code.dedup();
+    Ok(code)
+}
+
+/// Counts the objects a snapshot of `root` would copy, without forcing or waiting for anything.
+///
+/// # Safety
+/// `root` is a valid Lean object (borrowed) whose graph is not mutated during the call, and
+/// `deps` describe regions mapped for the whole call.
+pub unsafe fn census(root: b_lean_obj_arg, deps: &[RegionView]) -> Census {
+    // SAFETY: every pointer pushed on `todo` is read from a valid object below its kind's count
+    // (constructor fields, array elements, closure arguments, a ref's value, a thunk's value or
+    // closure, a task's value), atomically where the runtime writes concurrently, so it is null
+    // (skipped), a scalar, or a valid object.
+    unsafe {
+        let mut c = Census::default();
+        let mut deps = deps.to_vec();
+        deps.sort_by_key(|d| d.begin);
+        let in_dep = |o: usize| {
+            let i = deps.partition_point(|d| d.begin <= o);
+            i > 0 && o < deps[i - 1].begin + deps[i - 1].size
+        };
+        let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut todo: Vec<*mut lean_object> = vec![root];
+        while let Some(o) = todo.pop() {
+            if o.is_null() || lean_is_scalar(o) {
+                continue;
+            }
+            if !lean_has_rc(o) && in_dep(o as usize) {
+                c.dep_refs += 1;
+                continue;
+            }
+            if !seen.insert(o as usize) {
+                continue;
+            }
+            c.objects += 1;
+            let tag = lean_ptr_tag(o);
+            match tag {
+                0..=LeanMaxCtorTag => {
+                    c.ctors += 1;
+                    c.bytes += lean_object_byte_size(o) as u64;
+                    for i in 0..lean_ctor_num_objs(o) {
+                        todo.push(lean_ctor_get(o, i));
+                    }
+                }
+                LeanArray => {
+                    c.bytes += 16 + 8 * lean_array_capacity(o) as u64;
+                    for i in 0..lean_array_size(o) {
+                        todo.push(lean_array_get_core(o, i));
+                    }
+                }
+                LeanClosure => {
+                    c.closures += 1;
+                    c.bytes += 24 + 8 * lean_closure_num_fixed(o) as u64;
+                    for i in 0..lean_closure_num_fixed(o) {
+                        todo.push(lean_closure_get(o, i));
+                    }
+                }
+                LeanRef => {
+                    c.refs += 1;
+                    c.bytes += 16;
+                    todo.push((*lean_to_ref(o)).m_value);
+                }
+                LeanThunk => {
+                    c.thunks += 1;
+                    c.bytes += 24;
+                    let t = &*lean_to_thunk(o);
+                    let v = t.m_value.load(std::sync::atomic::Ordering::Acquire);
+                    if v.is_null() {
+                        c.unevaluated_thunks += 1;
+                        let clo = t.m_closure.load(std::sync::atomic::Ordering::Acquire);
+                        if !clo.is_null()
+                            && !lean_is_scalar(clo)
+                            && lean_ptr_tag(clo) == LeanClosure
+                        {
+                            c.unevaluated_thunk_code
+                                .push(code_name(lean_closure_fun(clo)));
+                        }
+                        todo.push(clo);
+                    } else {
+                        todo.push(v);
+                    }
+                }
+                LeanTask => {
+                    c.tasks += 1;
+                    c.bytes += 48;
+                    let v = (*lean_to_task(o))
+                        .m_value
+                        .load(std::sync::atomic::Ordering::Acquire);
+                    if v.is_null() {
+                        c.unfinished_tasks += 1;
+                    } else {
+                        todo.push(v);
+                    }
+                }
+                LeanPromise => {
+                    c.bytes += 16;
+                    todo.push((*lean_to_promise(o)).m_result as *mut lean_object);
+                }
+                LeanExternal => c.externals += 1,
+                _ => c.bytes += lean_object_byte_size(o) as u64,
+            }
+        }
+        c
+    }
+}
+
+/// The trailer of an image's relocation table: `[u32 word index]* count:u64 "SLRELOC1"`, after
+/// the region data (the reader ignores bytes past its tables).
+const RELOC_MAGIC: &[u8; 8] = b"SLRELOC1";
+/// File offset of a v3 region's data section: the header, then its size.
+const DATA_OFFSET: usize = slean_olean_abi::reader::HEADER_SIZE + 8;
+
+/// The fields of compacted data (`data`, mapped at `data_base`) that point outside it, i.e. into
+/// a dependency region, as 8-byte word indices into `data`. The object walk is the reader's
+/// (`region_reader`'s layouts).
+fn dep_ref_words(data: &[u8], data_base: u64) -> Result<Vec<u32>, String> {
+    let word = |o: usize| -> Result<u64, String> {
+        data.get(o..o + 8)
+            .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+            .ok_or_else(|| "truncated image".to_string())
+    };
+    let end = data_base + data.len() as u64;
+    let mut out = Vec::new();
+    let field = |o: usize, out: &mut Vec<u32>| -> Result<(), String> {
+        let v = word(o)?;
+        if v & 1 == 0 && v != 0 && !(data_base..end).contains(&v) {
+            out.push(u32::try_from(o / 8).map_err(|_| "image too large")?);
+        }
+        Ok(())
+    };
+    field(0, &mut out)?;
+    let mut next = 8usize;
+    while next < data.len() {
+        let h = word(next)?;
+        let (cs_sz, other, tag) = ((h >> 32) as u16 as usize, (h >> 48) as u8, (h >> 56) as u8);
+        let sz = match tag {
+            0..=243 => {
+                for i in 0..other as usize {
+                    field(next + 8 + 8 * i, &mut out)?;
+                }
+                cs_sz
+            }
+            245 => {
+                let n = ((word(next + 16)? >> 16) & 0xffff) as usize;
+                for i in 0..n {
+                    field(next + 24 + 8 * i, &mut out)?;
+                }
+                24 + 8 * n
+            }
+            246 => {
+                let (n, cap) = (word(next + 8)? as usize, word(next + 16)? as usize);
+                for i in 0..n {
+                    field(next + 24 + 8 * i, &mut out)?;
+                }
+                24 + 8 * cap
+            }
+            248 => 24 + word(next + 16)? as usize * other as usize,
+            249 => 32 + word(next + 16)? as usize,
+            250 => 24 + 8 * ((word(next + 8)? >> 32) as u32 as i32).unsigned_abs() as usize,
+            251 => {
+                // an unevaluated thunk's closure (always in the image), else its value
+                field(next + if word(next + 8)? == 0 { 16 } else { 8 }, &mut out)?;
+                24
+            }
+            252 => {
+                field(next + 8, &mut out)?;
+                24
+            }
+            244 | 253 => {
+                field(next + 8, &mut out)?;
+                16
+            }
+            t => return Err(format!("object with tag {t} in an image")),
+        };
+        if sz == 0 {
+            return Err("object of size 0 in an image".into());
+        }
+        next = sz
+            .checked_next_multiple_of(8)
+            .and_then(|s| next.checked_add(s))
+            .ok_or("object size overflow in an image")?;
+    }
+    Ok(out)
+}
+
+/// Appends the relocation table of a saved image (v3 region bytes).
+fn append_dep_refs(bytes: &mut Vec<u8>) -> Result<(), String> {
+    let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + DATA_OFFSET as u64;
+    let size = u64::from_le_bytes(
+        bytes[slean_olean_abi::reader::HEADER_SIZE..DATA_OFFSET]
+            .try_into()
+            .unwrap(),
+    ) as usize;
+    let words = dep_ref_words(&bytes[DATA_OFFSET..DATA_OFFSET + size], base)?;
+    bytes.reserve(4 * words.len() + 16);
+    for w in &words {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    bytes.extend_from_slice(&(words.len() as u64).to_le_bytes());
+    bytes.extend_from_slice(RELOC_MAGIC);
+    Ok(())
+}
+
+/// Points the image's references into the regions `moved` at where those regions are (their
+/// `begin`), through the relocation table at the end of the image bytes at `buffer`. `false` if
+/// the image has no valid table.
+///
+/// # Safety
+/// `buffer` points to `size` bytes that are writable and not otherwise referenced during the
+/// call (the image being loaded, before any object in it is handed out).
+unsafe fn fix_dep_refs(buffer: *mut u8, size: usize, moved: &[RegionView]) -> bool {
+    // SAFETY: `buffer[..size]` is ours (the caller's contract); the table's word indices are
+    // checked against `data_words`, so every write stays inside the data area before the table.
+    unsafe {
+        let bytes = std::slice::from_raw_parts(buffer, size);
+        if size < DATA_OFFSET + 16 || &bytes[size - 8..] != RELOC_MAGIC {
+            return false;
+        }
+        let n = u64::from_le_bytes(bytes[size - 16..size - 8].try_into().unwrap()) as usize;
+        let Some(table) = (size - 16).checked_sub(4 * n) else {
+            return false;
+        };
+        let data = buffer.add(DATA_OFFSET) as *mut u64;
+        let data_words = (table.saturating_sub(DATA_OFFSET)) / 8;
+        let mut moved = moved.to_vec();
+        moved.sort_by_key(|d| d.base_addr);
+        for i in 0..n {
+            let w = u32::from_le_bytes(bytes[table + 4 * i..table + 4 * i + 4].try_into().unwrap())
+                as usize;
+            if w >= data_words {
+                return false;
+            }
+            let v = *data.add(w) as usize;
+            let j = moved.partition_point(|d| d.base_addr <= v);
+            if let Some(d) = j.checked_sub(1).map(|j| &moved[j])
+                && v < d.base_addr + d.size
+            {
+                *data.add(w) = (d.begin + (v - d.base_addr)) as u64;
+            }
+        }
+        true
+    }
+}
+
+/// spec 011 FR16: the address an image of `fingerprint` is compacted at: the first of its candidate
+/// addresses (`base_address` of the fingerprint's hash, then of its hash with 1, 2, ...) whose
+/// `window` bytes overlap none of the dependency regions `deps` (base address, size). The first
+/// candidate is the one every image had before: a 262 MB `import Mathlib` image at a hash-chosen
+/// address overlapped one of its 8,700 dependency regions for about 1 binary in 50, and could never
+/// be saved (its pointers into the region read as pointers into the image).
+pub fn image_base(
+    fingerprint: &str,
+    deps: &[(usize, usize)],
+    window: usize,
+) -> Result<usize, String> {
+    let (n, base) = (0u64..1 << 16)
+        .map(|n| {
+            let mut h = std::hash::DefaultHasher::new();
+            h.write(fingerprint.as_bytes());
+            if n > 0 {
+                h.write_u64(n);
+            }
+            (n, base_address(h.finish()) as usize)
+        })
+        .find(|&(_, base)| base != 0 && !overlaps(base, window, deps))
+        .ok_or("no address window free of the dependency regions for the image")?;
+    if slean_config::log("image-stats").is_some() {
+        stats!(
+            "slean-image: compacting at candidate {n} ({base:#x}){}",
+            if n > 0 {
+                ": the earlier ones overlap a dependency region"
+            } else {
+                ""
+            }
+        );
+    }
+    Ok(base)
+}
+
+/// Whether `[base, base + len)` overlaps one of the regions `deps` (base address, size).
+fn overlaps(base: usize, len: usize, deps: &[(usize, usize)]) -> bool {
+    deps.iter()
+        .any(|&(b, size)| base < b.saturating_add(size) && b < base.saturating_add(len))
+}
+
+/// Snapshot `root` into the image file `path` (written to a temporary name and renamed into
+/// place), with `fingerprint` checked again on load. Objects of `deps` are referenced, not
+/// copied. Fails on objects that cannot be compacted (external objects).
+///
+/// # Safety
+/// `root` is a valid Lean object (borrowed) whose graph is not mutated during the call, and
+/// `deps` describe regions mapped for the whole call.
+pub unsafe fn save_image(
+    path: &Path,
+    fingerprint: &str,
+    root: b_lean_obj_arg,
+    deps: Vec<RegionView>,
+) -> Result<(), String> {
+    // SAFETY: `pair` is a fresh two-field constructor that owns its fields (`root` retained for
+    // it) and is released once compacted; the compactor reads `root`'s graph, valid by the
+    // caller's contract.
+    unsafe {
+        let mut deps = deps;
+        deps.sort_by_key(|d| d.begin);
+        // where the image's references into the dependencies point: their base addresses
+        let deps_at_base: Vec<(usize, usize)> =
+            deps.iter().map(|d| (d.base_addr, d.size)).collect();
+        // spec 011 FR16: compacted where it overlaps no dependency region, which its pointers into
+        // the dependencies could otherwise not be told from its own: a window of 1 GiB first, then,
+        // should the image be larger and overlap one, a window twice its size
+        let mut window = 1usize << 30;
+        let bytes = loop {
+            let base = image_base(fingerprint, &deps_at_base, window)?;
+            let mut compactor = Compactor::new(base as u64);
+            compactor.allow_closures = true;
+            let mut st = SaveState {
+                compactor,
+                deps: deps.clone(),
+                libs: loaded_libs(),
+                // an unevaluated thunk stays unevaluated: forcing it at save time would move its
+                // evaluation (and allocations, i.e. heartbeats) out of the command that forces it
+                lazy_thunks: true,
+                // except a thunk of code the image cannot name (a Rust closure: spec 017 FR23's
+                // lazy imported states, which restore the heartbeats they use)
+                keep_lazy: exported_code,
+                replacements: Default::default(),
+            };
+            let pair = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(pair, 0, mk_string(fingerprint));
+            lean_inc(root);
+            lean_ctor_set(pair, 1, root);
+            let bytes = save_part(&mut st, pair, true);
+            lean_dec(pair);
+            let bytes = bytes?;
+            if bytes.len() <= window || !overlaps(base, bytes.len(), &deps_at_base) {
+                break bytes;
+            }
+            window = bytes.len() * 2;
+        };
+        let mut bytes = bytes;
+        let t = std::time::Instant::now();
+        append_dep_refs(&mut bytes)?;
+        // spec 003 FR14: the whole graph validated as it will be mapped (at its base address, the
+        // dependencies at theirs), the closures' code by name, then the MAC over the whole file: what
+        // a load authenticates is what was validated here.
+        let size = u64::from_le_bytes(
+            bytes[slean_olean_abi::reader::HEADER_SIZE..DATA_OFFSET]
+                .try_into()
+                .unwrap(),
+        ) as usize;
+        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
+        let data = &bytes[DATA_OFFSET..DATA_OFFSET + size];
+        let code = verify::closure_code(data)?;
+        verify::validate(data, base + DATA_OFFSET, &deps_at_base, &code, None)
+            .map_err(|e| format!("the compacted image fails validation: {e}"))?;
+        verify::append_code_names(&mut bytes, &code_names(&code)?);
+        let key = verify::create_key().ok_or("no image key")?;
+        verify::seal(&mut bytes, &key);
+        if slean_config::log("image-stats").is_some() {
+            stats!("slean-image: relocation table in {:?}", t.elapsed());
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
+        // spec 003 FR14: only this user may write it (a load refuses an image others may write)
+        let written = {
+            let mut opts = std::fs::OpenOptions::new();
+            opts.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o600);
+            }
+            opts.open(&tmp)
+        }
+        .and_then(|mut f| {
+            f.write_all(&bytes)?;
+            f.sync_data()?;
+            #[cfg(unix)]
+            {
+                Ok(f)
+            }
+            #[cfg(windows)]
+            {
+                drop(f);
+                Ok(())
+            }
+        });
+        #[cfg(unix)]
+        let meta = match written.and_then(|f| std::fs::rename(&tmp, path).map(|()| f)) {
+            Ok(f) => f.metadata().ok(),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(format!("{}: {e}", path.display()));
+            }
+        };
+        #[cfg(windows)]
+        let meta = match written.and_then(|()| std::fs::rename(&tmp, path)) {
+            Ok(()) => std::fs::metadata(path).ok(),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(format!("{}: {e}", path.display()));
+            }
+        };
+        if let Some(meta) = meta {
+            write_marker(&marker_path(path), &verify::marker(&key, &meta));
+        }
+        Ok(())
+    }
+}
+
+/// Map the image file `path` back and return its root (owned; persistent objects), or `None`
+/// when the file does not exist, is not a valid image, or was saved under another fingerprint.
+/// The regions `deps` must stay loaded as long as the result is used.
+///
+/// # Safety
+/// As [`load_image_why`].
+pub unsafe fn load_image(
+    path: &Path,
+    fingerprint: &str,
+    deps: Vec<RegionView>,
+) -> Option<*mut lean_object> {
+    // SAFETY: the same contract.
+    unsafe { load_image_why(path, fingerprint, deps).ok() }
+}
+
+/// [`load_image`], with why an image is not loaded.
+///
+/// # Safety
+/// `deps` describe the regions mapped now, and stay mapped as long as the result is used: the
+/// image's references into them are relocated to their `begin`.
+pub unsafe fn load_image_why(
+    path: &Path,
+    fingerprint: &str,
+    deps: Vec<RegionView>,
+) -> Result<*mut lean_object, String> {
+    // SAFETY: `read_file_with` maps or reads the image into a buffer that every failure path below
+    // releases; references into moved dependency regions are rewritten only through a validated
+    // relocation table (`fix_dep_refs`), before any object is read; the root's shape (constructor
+    // 0 with two fields, a `String` key) is checked before its fields are read; the image then
+    // stays mapped for the rest of the process, so the returned objects outlive the call.
+    unsafe {
+        let p = path.to_str().ok_or("image path is not UTF-8")?;
+        if !path.exists() {
+            return Err("no image".into());
+        }
+        // spec 003 FR14: the file's MAC under this user's key, and its closures' code by name,
+        // before anything in it is mapped or trusted.
+        let t_mac = std::time::Instant::now();
+        let key = verify::load_key().ok_or("no image key")?;
+        let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let meta = file
+            .metadata()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        // The image is mapped copy-on-write: a write to the file after it is authenticated would
+        // show in the mapping. Only this user may write it (its owner, not writable by others).
+        #[cfg(unix)]
+        let euid = libc::geteuid();
+        #[cfg(not(unix))]
+        let euid = 0u32;
+        verify::writable_only_by_owner(&meta, euid)?;
+        // Authenticated by its marker (its MAC was checked at this identity before), else by its MAC,
+        // after which the marker is written for later loads.
+        let marker = marker_path(path);
+        let marked = std::fs::read(&marker).is_ok_and(|m| verify::marker_matches(&key, &meta, &m));
+        let (body_len, names) = if marked {
+            verify::open_marked(&file, meta.len())?
+        } else {
+            let r = verify::open_sealed(&file, meta.len(), &key)?;
+            write_marker(&marker, &verify::marker(&key, &meta));
+            r
+        };
+        drop(file);
+        // the file that was authenticated: the reader must map that one (not a replacement), unchanged
+        let authenticated = slean_olean_abi::archive::FileId::of_metadata(&meta);
+        let code = resolve_code(&names)?;
+        let mac_time = t_mac.elapsed();
+        let stats = slean_config::log("image-stats").is_some();
+        let moved: Vec<RegionView> = deps
+            .iter()
+            .filter(|d| d.begin != d.base_addr)
+            .copied()
+            .collect();
+        let ndeps = deps.len();
+        let t = std::time::Instant::now();
+        // With dependency regions away from their base addresses, read as if they were not and
+        // fix just the image's pointers into those (its relocation table), instead of walking
+        // every object.
+        let l = if moved.is_empty() {
+            read_file_with(p, deps, Policy::IMAGE)?
+        } else {
+            let at_base: Vec<RegionView> = deps
+                .iter()
+                .map(|d| RegionView {
+                    begin: d.base_addr,
+                    ..*d
+                })
+                .collect();
+            let l = read_file_with(p, at_base, Policy::IMAGE)?;
+            if !fix_dep_refs(l.buffer, body_len.min(l.size), &moved) {
+                slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+                read_file_with(p, deps, Policy::IMAGE)?
+            } else {
+                l
+            }
+        };
+        if slean_olean_abi::reader::read_identity(p) != Some(authenticated) {
+            slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+            return Err("the image file changed while it was loaded".into());
+        }
+        let moved = moved.len();
+        if stats {
+            stats!(
+                "slean-image: loaded {} bytes in {:?} ({}; {moved} of {ndeps} dependency regions not at their base address)",
+                l.size,
+                t.elapsed(),
+                if l.is_mmap && moved == 0 {
+                    "mapped"
+                } else if l.is_mmap {
+                    "mapped, relocated"
+                } else {
+                    "read, relocated"
+                },
+            );
+        }
+        let t_valid = std::time::Instant::now();
+        // spec 003 FR14: the authenticated graph is the one its save validated; its closures, found
+        // through the region's closure table, must point at the code its names resolve to here.
+        let valid = (|| {
+            let at = |o: usize, n: usize| {
+                o.checked_add(n)
+                    .is_some_and(|e| e <= body_len.min(l.size))
+                    .then(|| std::slice::from_raw_parts(l.buffer.add(o), n))
+            };
+            let size = at(slean_olean_abi::reader::HEADER_SIZE, 8)
+                .map(|b| u64::from_le_bytes(b.try_into().unwrap()) as usize)
+                .ok_or("truncated image")?;
+            let data = at(DATA_OFFSET, size).ok_or("data section out of bounds")?;
+            let table = DATA_OFFSET + size;
+            let n = at(table, 4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize)
+                .ok_or("truncated closure table")?;
+            let offsets = at(table + 4, 8 * n).ok_or("truncated closure table")?;
+            verify::check_closures(data, offsets, &code)
+        })();
+        if let Err(why) = valid {
+            slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+            return Err(why);
+        }
+        if stats {
+            stats!(
+                "slean-image: authenticated in {mac_time:?} ({} closure functions), closures checked in {:?}",
+                code.len(),
+                t_valid.elapsed()
+            );
+        }
+        let pair = l.root;
+        let ok =
+            !lean_is_scalar(pair) && lean_ptr_tag(pair) == 0 && lean_ctor_num_objs(pair) == 2 && {
+                let s = lean_ctor_get(pair, 0);
+                !lean_is_scalar(s)
+                    && lean_ptr_tag(s) == LeanString
+                    && CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_bytes()
+                        == fingerprint.as_bytes()
+            };
+        if !ok {
+            slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+            return Err("the image holds another key".into());
+        }
+        // The image stays mapped for the rest of the process, as imported regions do.
+        Ok(lean_ctor_get(pair, 1))
+    }
+}
+
+/// Whether a shared library that can hold compiled modules was loaded: an ahead-of-time library
+/// ([`load_aot_libraries`]), or one `Lean.loadDynlib` or a plugin loaded ([`note_native_library`]).
+/// Their modules' native initializers run when an import runs them (`runModInit`), so a hit then
+/// runs every module's (lean-patches/0040).
+static NATIVE_LIBRARIES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Records that a shared library that can hold compiled modules was loaded (`Lean.loadDynlib`,
+/// plugins).
+pub fn note_native_library() {
+    NATIVE_LIBRARIES.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// Loads the ahead-of-time libraries of the imported modules (decided once their files are read,
+/// loaded at the first native call otherwise), before an import's key is computed: the key names
+/// them and a saved image's closures point into them.
+fn load_aot_libraries() {
+    if slean_ir::jit::aot::ensure_loaded()
+        .iter()
+        .any(Result::is_ok)
+    {
+        note_native_library();
+    }
+}
+
+/// `importImageNativeInits : IO Bool` (lean-patches/0040): whether an image hit runs every
+/// module's native initializer.
+///
+/// # Safety
+/// Called by compiled Lean (no arguments).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_native_inits() -> lean_obj_res {
+    let b = NATIVE_LIBRARIES.load(std::sync::atomic::Ordering::Acquire);
+    // SAFETY: allocates a fresh `EST.Out` result through the runtime.
+    unsafe { lean_io_result_mk_ok(lean_box(usize::from(b))) }
+}
+
+/// The image file of an import fingerprint.
+pub fn import_image_path(fingerprint: &str) -> Option<PathBuf> {
+    Some(image_dir()?.join(format!("{fingerprint}.img")))
+}
+
+/// Writes `<event> <fingerprint> <pid>` to the `image` log (`SLEAN_LOG=image[=<file>]`), if on (one
+/// `write` in append mode, so concurrent processes do not interleave lines).
+fn log_event(event: &str, fp: &str) {
+    let Some(log) = slean_config::log("image") else {
+        return;
+    };
+    log.write(&format!("{event} {fp} {}\n", std::process::id()));
+}
+
+/// [`log_event`] in the name of process `pid` (the importing process, for a save its child writes).
+fn log_event_pid(event: &str, fp: &str, pid: u32) {
+    let Some(log) = slean_config::log("image") else {
+        return;
+    };
+    log.write(&format!("{event} {fp} {pid}\n"));
+}
+
+/// [`log_event_pid`] with a reason after the pid (`save-failed <fingerprint> <pid> <why>`).
+fn log_event_pid_why(event: &str, fp: &str, pid: u32, why: &str) {
+    let Some(log) = slean_config::log("image") else {
+        return;
+    };
+    let why = why.replace('\n', " ");
+    log.write(&format!("{event} {fp} {pid} {why}\n"));
+}
+
+/// [`log_event`] with a reason after the pid (`reject <fingerprint> <pid> <why>`).
+fn log_event_why(event: &str, fp: &str, why: &str) {
+    let Some(log) = slean_config::log("image") else {
+        return;
+    };
+    let why = why.replace('\n', " ");
+    log.write(&format!("{event} {fp} {} {why}\n", std::process::id()));
+}
+
+/// Marks `path` as just used (its modification time orders eviction).
+fn touch(path: &Path) {
+    if let Ok(f) = std::fs::File::options().append(true).open(path) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// The verification marker file of the image `image` (spec 011 FR11): `<key>.ok`. Its modification
+/// time is also the image's last use, for eviction: touching the image itself would change its
+/// identity, which the marker certifies.
+pub fn marker_path(image: &Path) -> PathBuf {
+    image.with_extension("ok")
+}
+
+/// Writes the marker file `path` (mode 0600, through a temporary name), best effort: without it the
+/// next load checks the image's MAC again.
+fn write_marker(path: &Path, m: &[u8; 32]) {
+    let tmp = path.with_extension(format!("ok.tmp.{}", std::process::id()));
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let written = opts.open(&tmp).and_then(|mut f| f.write_all(m));
+    if written.and_then(|_| std::fs::rename(&tmp, path)).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// Evicts the least recently used images of `dir` until they total at most `max_bytes`, never
+/// `keep`.
+pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut images: Vec<(std::time::SystemTime, u64, PathBuf)> = entries
+        .filter_map(|e| {
+            let e = e.ok()?;
+            let p = e.path();
+            if p.extension()? != "img" {
+                return None;
+            }
+            let m = e.metadata().ok()?;
+            // last use: the marker's time when there is one (loads touch it, not the image)
+            let used = std::fs::metadata(marker_path(&p))
+                .and_then(|o| o.modified())
+                .ok()
+                .max(m.modified().ok())?;
+            Some((used, m.len(), p))
+        })
+        .collect();
+    let mut total: u64 = images.iter().map(|i| i.1).sum();
+    images.sort();
+    for (_, len, p) in images {
+        if total <= max_bytes {
+            break;
+        }
+        if p != keep && std::fs::remove_file(&p).is_ok() {
+            let _ = std::fs::remove_file(marker_path(&p));
+            let _ = std::fs::remove_file(key_files::files_path(&p));
+            total -= len;
+        }
+    }
+}
+
+fn max_bytes() -> u64 {
+    slean_config::tune::<u64>("image-max-bytes")
+        .unwrap_or_else(|| slean_config::lru::budget("images"))
+}
+
+/// `slean gc` (spec 007 FR9): the image directory kept under its budget now.
+pub fn gc() {
+    if let Some(d) = image_dir() {
+        evict(&d, max_bytes(), Path::new(""));
+    }
+}
+
+/// `slean_import_image_load (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
+/// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) :
+/// IO (Option Environment)`: the environment of a previous identical import, mapped back from
+/// the cache, or `none`.
+///
+/// # Safety
+/// Called by compiled Lean with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_load(
+    imports: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    trust_level: u32,
+    flags: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+) -> lean_obj_res {
+    note_import();
+    // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
+    // for the call; the dependency regions are the imported parts, mapped for the process.
+    unsafe {
+        let found = (|| {
+            let dir = image_dir()?;
+            load_aot_libraries();
+            let (fp, files) = import_fingerprint(
+                imports,
+                opts,
+                trust_level,
+                flags,
+                module_names,
+                regions,
+                Stage::Load,
+            )
+            .ok()?;
+            let path = dir.join(format!("{fp}.img"));
+            if !path.exists() {
+                log_event("miss", &fp);
+                return None;
+            }
+            // spec 011 FR18: the files whose change time moved since the save still hold its bytes
+            let checked = verify::load_key()
+                .ok_or_else(|| "no image key".to_string())
+                .and_then(|key| key_files::check(&path, &files, &key));
+            if let Err(why) = checked {
+                log_event_why("reject", &fp, &why);
+                // stale for good under this key: removed, so that the next save writes it again
+                for p in [
+                    key_files::files_path(&path),
+                    marker_path(&path),
+                    path.clone(),
+                ] {
+                    let _ = std::fs::remove_file(p);
+                }
+                return None;
+            }
+            let env = match load_image_why(&path, &fp, dep_regions(regions)) {
+                Ok(env) => env,
+                Err(why) => {
+                    log_event_why("reject", &fp, &why);
+                    return None;
+                }
+            };
+            log_event("hit", &fp);
+            touch(&marker_path(&path));
+            Some(env)
+        })();
+        let r = match found {
+            Some(env) => {
+                let some = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(some, 0, env);
+                some
+            }
+            None => lean_box(0),
+        };
+        lean_io_result_mk_ok(r)
+    }
+}
+
+/// spec 011 FR10: the exclusive right to save one key: `<key>.saving`, created with `O_EXCL` and
+/// removed when dropped. Concurrent processes importing the same set (a parallel build's `lean`
+/// workers) would otherwise each compact and write the same image. A lock older than
+/// [`STALE_LOCK`] (its saver died) is taken over.
+pub struct SaveLock {
+    path: PathBuf,
+}
+
+/// How long a `.saving` lock may stand before another process takes it over.
+const STALE_LOCK: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+impl SaveLock {
+    /// The lock of the image at `image`, unless another process holds it.
+    pub fn acquire(image: &Path) -> Option<SaveLock> {
+        let path = image.with_extension("saving");
+        for _ in 0..2 {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(_) => return Some(SaveLock { path }),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let stale = std::fs::metadata(&path)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok())
+                        .is_some_and(|age| age > STALE_LOCK);
+                    if !stale {
+                        return None;
+                    }
+                    let _ = std::fs::remove_file(&path);
+                }
+                Err(_) => return None,
+            }
+        }
+        None
+    }
+}
+
+impl SaveLock {
+    /// Removes the lock file (what dropping the lock does), for the child that saves in the
+    /// background while the importing process forgets its lock.
+    fn release(&self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+impl Drop for SaveLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// spec 011 FR9: the imports this process started (its `slean_import_image_load` calls). Only a
+/// process's first import saves an image: a later import's environment reaches the objects of
+/// the imports before it, so its snapshot walks them all (a re-import in one process walked
+/// 55,100,874 objects, 1.96 GB, against 1,918,879, 86 MB, for the same set in a fresh process,
+/// and bigger sets ran for many minutes).
+static IMPORTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Records an import starting (its image lookup).
+fn note_import() {
+    IMPORTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the current import is the process's first, the only one that may save an image.
+pub fn first_import() -> bool {
+    IMPORTS.load(std::sync::atomic::Ordering::Relaxed) <= 1
+}
+
+/// Forgets the imports so far, as if the process were new: for tests standing for several
+/// processes.
+#[doc(hidden)]
+pub fn forget_imports() {
+    IMPORTS.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// `slean_import_image_save (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
+/// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
+/// (env : @& Environment) : IO Bool`: snapshot `env` for later identical imports; `false` when
+/// images are disabled or `env` cannot be snapshotted.
+///
+/// # Safety
+/// Called by compiled Lean with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_save(
+    imports: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    trust_level: u32,
+    flags: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+    env: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
+    // for the call (`env` is not mutated while it is snapshotted: the caller holds it).
+    unsafe {
+        let saved = (|| {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
+                return None;
+            }
+            let dir = image_dir()?;
+            load_aot_libraries();
+            let (fp, files) = import_fingerprint(
+                imports,
+                opts,
+                trust_level,
+                flags,
+                module_names,
+                regions,
+                Stage::Save,
+            )
+            .ok()?;
+            let path = dir.join(format!("{fp}.img"));
+            if path.exists() {
+                return Some(());
+            }
+            // spec 011 FR9: a re-import in this process saves nothing.
+            if !first_import() {
+                log_event("reimport", &fp);
+                return None;
+            }
+            // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
+            // spec 011 FR13: a key whose environment cannot be an image is not compacted again
+            let unsaveable = path.with_extension("unsaveable");
+            if unsaveable.exists() {
+                log_event("unsaveable", &fp);
+                return None;
+            }
+            let seen = path.with_extension("seen");
+            let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
+            if !always {
+                // spec 011 FR12: saved on a key's recurrence, not by a second module of the build
+                // that first saw it
+                let build = build_epoch().unwrap_or_default();
+                match recurrence(std::fs::read(&seen).ok().as_deref(), &build) {
+                    Sighting::First => {
+                        std::fs::create_dir_all(seen.parent()?).ok()?;
+                        std::fs::write(&seen, build.as_bytes()).ok()?;
+                        log_event("marker", &fp);
+                        return None;
+                    }
+                    Sighting::SameBuild => {
+                        log_event("same-build", &fp);
+                        return None;
+                    }
+                    Sighting::Recurrence => {}
+                }
+            }
+            // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
+            // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
+            std::fs::create_dir_all(path.parent()?).ok()?;
+            let Some(_lock) = SaveLock::acquire(&path) else {
+                log_event("busy", &fp);
+                return None;
+            };
+            // saved by the previous holder meanwhile
+            if path.exists() {
+                return Some(());
+            }
+            let importer = std::process::id();
+            // writes the image, then logs it as the importing process, removes the key's
+            // first-sighting marker and evicts; an environment that cannot be an image leaves
+            // `unsaveable`
+            let save = || -> Option<()> {
+                if slean_config::log("image-stats").is_some() {
+                    let t = std::time::Instant::now();
+                    let c = census(env, &dep_regions(regions));
+                    stats!("slean-image census ({:?}): {c:?}", t.elapsed());
+                }
+                // spec 011 FR18: the covered files' change times and digests, before the image (a record
+                // without its image is never read)
+                let t = std::time::Instant::now();
+                let recorded = verify::create_key()
+                    .ok_or_else(|| "no image key".to_string())
+                    .and_then(|key| key_files::record(&path, &files, &key));
+                if slean_config::log("image-stats").is_some() {
+                    stats!(
+                        "slean-image: recorded {} files in {:?} ({:?} unknown)",
+                        files.len(),
+                        t.elapsed(),
+                        recorded
+                    );
+                }
+                if let Err(why) = recorded {
+                    log_event_pid_why("save-failed", &fp, importer, &why);
+                    return None;
+                }
+                let t = std::time::Instant::now();
+                if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
+                    log_event_pid_why("save-failed", &fp, importer, &e);
+                    // not a failure to write the file (`<path>: <error>`): the environment itself
+                    // cannot be an image, and will not be at the next import of this key either
+                    if !e.starts_with(&path.display().to_string()) {
+                        let _ = std::fs::write(&unsaveable, e.as_bytes());
+                        let _ = std::fs::remove_file(&seen);
+                    }
+                    if slean_config::log("image-stats").is_some() {
+                        stats!("slean-image: not saved: {e}");
+                    }
+                    return None;
+                }
+                log_event_pid("save", &fp, importer);
+                if slean_config::log("image-stats").is_some() {
+                    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                    stats!("slean-image: saved {size} bytes in {:?}", t.elapsed());
+                }
+                let _ = std::fs::remove_file(&seen);
+                evict(path.parent()?, max_bytes(), &path);
+                Some(())
+            };
+            // spec 011 FR15: written by a child process, off the import's critical path; the
+            // child releases the lock
+            if in_background(&save, &_lock) {
+                std::mem::forget(_lock);
+                return Some(());
+            }
+            save()
+        })();
+        lean_io_result_mk_ok(lean_box(usize::from(saved.is_some())))
+    }
+}
+
+/// spec 011 FR15: runs `save` in a child process, on Linux and unless `SLEAN_DEBUG=image-sync`,
+/// when every other thread of this process is known to hold nothing: whether it did (the caller then
+/// forgets its `lock`, which the child releases once it has saved). The child forks the
+/// one that saves and exits at once, reaped here, so the saving process outlives no wait and leaves
+/// no zombie; it works on a copy-on-write snapshot of this process, whose import goes on as soon
+/// as the first child has exited. Saving an image took the import 1.5 s of CPU and wall time for
+/// `import Lean`. The child that saves dies after 10 minutes, should it wait for a lock a thread
+/// of this process held at the fork.
+fn in_background(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        if slean_config::debug("image-sync") {
+            return false;
+        }
+        // Only when every other thread of the process is known to hold nothing: the task manager's idle
+        // workers and the threads waiting for a task, kept so (its lock held across the fork), and
+        // `lean_main`'s own thread, blocked joining the shell's. Another thread (a busy worker, a pool
+        // of another library) may hold a lock of the C library, its loader or Rust's, which the children
+        // would wait for.
+        slean_rt::task::with_workers_parked(|holding_nothing| {
+            let known = 1 + holding_nothing + usize::from(slean_rt::init::waiting_main_thread());
+            threads() == Some(known) && fork_save(save, lock)
+        })
+        .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (save, lock);
+        false
+    }
+}
+
+/// This process's threads (`/proc/self/status`).
+#[cfg(target_os = "linux")]
+fn threads() -> Option<usize> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("Threads:"))?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// The forks of [`in_background`]: whether the child that saves was started.
+#[cfg(target_os = "linux")]
+fn fork_save(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
+    // SAFETY: the children call only `save` (allocating from this thread's heap, which
+    // `fork_with_allocator` keeps usable, and from the C library, whose own locks `fork` resets)
+    // and `_exit`, which runs no destructor and flushes no stream; `save` takes no lock another
+    // thread of this process may hold (`alarm` ends the child that would wait forever regardless).
+    unsafe {
+        match slean_rt::alloc::fork_with_allocator() {
+            -1 => false,
+            0 => {
+                if slean_rt::alloc::fork_with_allocator() == 0 {
+                    libc::alarm(600);
+                    let _ = save();
+                    lock.release();
+                }
+                libc::_exit(0)
+            }
+            child => {
+                let mut status = 0;
+                while libc::waitpid(child, &mut status, 0) < 0
+                    && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
+                {
+                }
+                true
+            }
+        }
+    }
+}
+
+/// How a save sees its key's first-sighting marker (spec 011 FR12).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Sighting {
+    /// No marker: this is the key's first sighting (the marker is written).
+    First,
+    /// A marker of this process's own Lake build: another module of the build saw the key first.
+    SameBuild,
+    /// A marker from another build, or from outside Lake: the key recurs, the image is saved.
+    Recurrence,
+}
+
+/// The sighting a save of a key makes with the key's marker holding `marker` (`None`: no marker),
+/// in the build `build` ([`build_epoch`], empty outside Lake).
+pub fn recurrence(marker: Option<&[u8]>, build: &str) -> Sighting {
+    match marker {
+        None => Sighting::First,
+        Some(m) if !build.is_empty() && m == build.as_bytes() => Sighting::SameBuild,
+        Some(_) => Sighting::Recurrence,
+    }
+}
+
+/// The Lake build this process belongs to, when its parent is Lake: the parent's pid, its start
+/// time (since boot, in clock ticks) and the boot's id, so that no later process, build or boot
+/// shares it. `None` when the parent is not Lake (`lean` run by hand, the language server): a key
+/// then recurs on its next sighting, as before. Linux only (`/proc`): elsewhere `None`, the second-sighting rule.
+pub fn build_epoch() -> Option<String> {
+    // `/proc/<pid>/stat`: the fields after the command name's closing parenthesis, from the
+    // third (`state`): `ppid` is the fourth field, `starttime` the twenty-second.
+    let fields = |pid: &str| -> Option<Vec<String>> {
+        let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        let rest = s.get(s.rfind(')')? + 1..)?;
+        Some(rest.split_whitespace().map(str::to_owned).collect())
+    };
+    let ppid = fields("self")?.get(1)?.clone();
+    let comm = std::fs::read_to_string(format!("/proc/{ppid}/comm")).ok()?;
+    if comm.trim_end() != "lake" {
+        return None;
+    }
+    let start = fields(&ppid)?.get(19)?.clone();
+    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
+    Some(format!("lake {ppid} {start} {}", boot.trim()))
+}
+
+/// `slean_import_image_load` and `_save`, for a binary that must keep them in its link (in place
+/// of the C defaults of lean-patches/0040).
+pub fn entry_points() -> [*const (); 2] {
+    [
+        slean_import_image_load as *const (),
+        slean_import_image_save as *const (),
+    ]
+}
+
+#[cfg(test)]
+mod import_count_tests {
+    use super::*;
+
+    /// spec 011 FR9: only a process's first import may save: after a second import starts, the
+    /// save is refused (its `reimport` line instead of a marker or an image).
+    #[test]
+    fn only_the_first_import_of_a_process_saves() {
+        forget_imports();
+        assert!(first_import());
+        note_import();
+        assert!(first_import(), "the first import saves");
+        note_import();
+        assert!(!first_import(), "a re-import does not");
+        forget_imports();
+        assert!(first_import());
+    }
+}
+
+#[cfg(test)]
+mod save_lock_tests {
+    use super::*;
+
+    /// spec 011 FR10: at most one process saves a key: of concurrent savers exactly one takes the
+    /// `.saving` lock and the others skip at once; the lock goes with its holder.
+    #[test]
+    fn concurrent_saves_of_one_key_take_one_lock() {
+        let dir = std::env::temp_dir().join(format!("slean-image-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("0123abcd.img");
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(16));
+        let held = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let threads: Vec<_> = (0..16)
+            .map(|_| {
+                let (image, barrier, held) = (image.clone(), barrier.clone(), held.clone());
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let lock = SaveLock::acquire(&image);
+                    if lock.is_some() {
+                        held.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    // hold it until every thread has tried
+                    barrier.wait();
+                    drop(lock);
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert_eq!(held.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(
+            !image.with_extension("saving").exists(),
+            "the lock goes with its holder"
+        );
+        let again = SaveLock::acquire(&image);
+        assert!(again.is_some());
+        assert!(SaveLock::acquire(&image).is_none());
+        drop(again);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod epoch_tests {
+    use super::*;
+
+    /// spec 011 FR12: a key's first sighting writes its marker; another module of the same Lake
+    /// build does not save it; another build, or a run outside Lake, does.
+    #[test]
+    fn a_key_recurs_only_from_another_build() {
+        let a = "lake 4242 777 boot";
+        let b = "lake 4243 778 boot";
+        assert_eq!(recurrence(None, a), Sighting::First);
+        assert_eq!(recurrence(None, ""), Sighting::First);
+        assert_eq!(recurrence(Some(a.as_bytes()), a), Sighting::SameBuild);
+        assert_eq!(recurrence(Some(a.as_bytes()), b), Sighting::Recurrence);
+        assert_eq!(recurrence(Some(a.as_bytes()), ""), Sighting::Recurrence);
+        assert_eq!(recurrence(Some(b""), a), Sighting::Recurrence);
+        // outside Lake (`lean` by hand): the next sighting saves, as before
+        assert_eq!(recurrence(Some(b""), ""), Sighting::Recurrence);
+    }
+
+    /// spec 011 FR12: the build of a process started by Lake is Lake's (its pid first); a process
+    /// whose parent is not Lake has none. The test runs itself as `lake` (a symbolic link of that
+    /// name to its binary), which runs it once more as the child.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn build_epoch_names_a_lake_parent_only() {
+        let me = std::env::current_exe().unwrap();
+        let this = "epoch_tests::build_epoch_names_a_lake_parent_only";
+        let run = |exe: &Path, role: &str| {
+            std::process::Command::new(exe)
+                .args(["--exact", this, "--nocapture", "--test-threads=1"])
+                .env("SLEAN_INTERNAL_EPOCH_ROLE", role)
+                .output()
+                .unwrap()
+        };
+        match std::env::var("SLEAN_INTERNAL_EPOCH_ROLE").as_deref() {
+            Ok("child") => println!("\nEPOCH:{}", build_epoch().unwrap_or_default()),
+            Ok("lake") => {
+                let child = run(&me, "child");
+                let out = String::from_utf8_lossy(&child.stdout);
+                let epoch = out
+                    .lines()
+                    .find_map(|l| l.split_once("EPOCH:").map(|(_, e)| e))
+                    .unwrap_or_else(|| {
+                        panic!("no line: {out} {}", String::from_utf8_lossy(&child.stderr))
+                    });
+                assert!(
+                    epoch.starts_with(&format!("lake {} ", std::process::id())),
+                    "{epoch:?}"
+                );
+            }
+            _ => {
+                assert_eq!(build_epoch(), None, "a test's parent is not Lake");
+                let dir = std::env::temp_dir().join(format!("slean-epoch-{}", std::process::id()));
+                std::fs::create_dir_all(&dir).unwrap();
+                let lake = dir.join("lake");
+                let _ = std::fs::remove_file(&lake);
+                std::os::unix::fs::symlink(&me, &lake).unwrap();
+                let out = run(&lake, "lake");
+                std::fs::remove_dir_all(&dir).unwrap();
+                assert!(
+                    out.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&out.stdout)
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod background_tests {
+    use super::*;
+
+    /// spec 011 FR15: a background save returns at once; a child process runs the save and then
+    /// releases the save lock, while the caller forgets its own; with threads it cannot account for
+    /// alive (a test binary's), the save stays in the process.
+    #[test]
+    fn saves_run_in_a_child_that_releases_the_lock() {
+        let dir = std::env::temp_dir().join(format!("slean-image-bg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("k.img");
+        let out = dir.join("saved");
+        let lock = SaveLock::acquire(&image).unwrap();
+        let lock_path = image.with_extension("saving");
+        let save = || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::fs::write(&out, std::process::id().to_string()).ok()
+        };
+        let t = std::time::Instant::now();
+        // (a test binary runs other threads: `in_background` would save in this process)
+        assert!(
+            !in_background(&save, &lock),
+            "threads the save cannot account for"
+        );
+        assert!(fork_save(&save, &lock));
+        std::mem::forget(lock);
+        assert!(
+            t.elapsed() < std::time::Duration::from_millis(250),
+            "returned at once"
+        );
+        assert!(lock_path.exists(), "the child holds the lock");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while lock_path.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!lock_path.exists(), "released by the child");
+        let saver: u32 = std::fs::read_to_string(&out).unwrap().parse().unwrap();
+        assert_ne!(saver, std::process::id(), "saved by another process");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod region_identity_tests {
+    use super::*;
+    use slean_olean_abi::archive::FileId;
+
+    fn key(path: &[u8], id: FileId, content: bool) -> String {
+        let mut d = Digest::new();
+        region_identity(&mut d, path, Some(id), content);
+        d.finish()
+    }
+
+    /// spec 011 FR17: a region of a content-addressed archive keys by its path alone, so the
+    /// archive written again with the same bytes (a new inode and change time, which the reader
+    /// records as the region's identity) leaves the key unchanged; a region file of its own still
+    /// keys by its identity (the positive control).
+    #[test]
+    fn content_addressed_regions_key_by_their_path() {
+        let path = b"/cache/regions/0123abcd/m.olean";
+        let first = FileId {
+            size: 4096,
+            mtime: 100,
+            mtime_ns: 64,
+            ctime: 100,
+            ctime_ns: 1,
+            dev: 7,
+            ino: 11,
+        };
+        let rewritten = FileId {
+            ctime: 200,
+            ino: 12,
+            ..first
+        };
+        assert_eq!(key(path, first, true), key(path, rewritten, true));
+        assert_ne!(key(path, first, false), key(path, rewritten, false));
+        assert_ne!(
+            key(path, first, true),
+            key(b"/cache/regions/4567ef00/m.olean", first, true),
+            "another content id is another key"
+        );
+    }
+}

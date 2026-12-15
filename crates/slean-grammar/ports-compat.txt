@@ -1,0 +1,53 @@
+# Multi-version C-ABI trampolines for slean-grammar (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 Lean.Parser.Command.docComment = hold
+<=4.35 Lean.Parser.Command.docComment.parenthesizer = manual::command_doc_comment_parenthesizer_v435
+<=4.35 Lean.Parser.Command.docComment.formatter = manual::command_doc_comment_formatter_v435
+<=4.35 Lean.Parser.Command.moduleDoc = hold
+<=4.35 Lean.Parser.Command.moduleDoc.formatter = hold
+<=4.35 Lean.Parser.Command.moduleDoc.parenthesizer = hold
+<=4.35 Lean.Parser.Command.commentBody = hold
+<=4.35 Lean.Parser.Command.commentBody.formatter = hold
+<=4.35 Lean.Parser.Command.commentBody.parenthesizer = hold
+<=4.35 Lean.Parser.Command.versoCommentBody = hold
+<=4.35 Lean.Parser.Command.versoCommentBody._lam_0 = hold
+<=4.35 Lean.Parser.Command.versoCommentBody.formatter = hold
+<=4.35 Lean.Parser.Command.versoCommentBody.parenthesizer = hold
+<=4.35 Lean.Parser.Command.contractDeclVal = manual::command_contract_decl_val_v435
+<=4.34 Lean.Parser.Command.contractDeclVal = hold
+<=4.34 Lean.Parser.Command.declaration.formatter = hold
+<=4.34 Lean.Parser.Command.declaration.parenthesizer = hold
+<=4.34 Lean.Parser.Command.inductive = hold
+<=4.34 Lean.Parser.Command.inductive.formatter = hold
+<=4.34 Lean.Parser.Command.inductive.parenthesizer = hold
+<=4.34 Lean.Parser.Command.coinductive = hold
+<=4.34 Lean.Parser.Command.coinductive.formatter = hold
+<=4.34 Lean.Parser.Command.coinductive.parenthesizer = hold
+<=4.34 Lean.Parser.Command.definition = hold
+<=4.34 Lean.Parser.Command.definition.formatter = hold
+<=4.34 Lean.Parser.Command.definition.parenthesizer = hold
+<=4.34 Lean.Parser.Command.optDeclSig = hold
+<=4.34 Lean.Parser.Command.optDeclSig.formatter = hold
+<=4.34 Lean.Parser.Command.optDeclSig.parenthesizer = hold
+<=4.34 Lean.Parser.Term.subst = hold
+<=4.34 Lean.Parser.Term.subst.formatter = hold
+<=4.34 Lean.Parser.Term.subst.parenthesizer = hold
+<=4.34 Lean.Parser.Term.termFor = hold
+<=4.34 Lean.Parser.Term.termFor.formatter = hold
+<=4.34 Lean.Parser.Term.termFor.parenthesizer = hold
+<=4.34 Lean.Parser.Term.doFor = hold
+<=4.34 Lean.Parser.Term.doWhile = hold
+<=4.34 Lean.Parser.Term.doRepeatUntil = hold
+<=4.34 Lean.Parser.Term.doRepeat = hold
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Parser.Command.deprecatedSyntax = pending
+>=4.37 Lean.Parser.Command.deprecatedSyntax.formatter = pending
+>=4.37 Lean.Parser.Command.deprecatedSyntax.parenthesizer = pending
+>=4.37 Lean.Parser.Term.doReturn = pending
+>=4.37 Lean.Parser.Term.doReturn.formatter = pending
+>=4.37 Lean.Parser.Term.doReturn.parenthesizer = pending
+>=4.37 Lean.Parser.Term.termReturn = pending
+>=4.37 Lean.Parser.Term.termReturn.formatter = pending
+>=4.37 Lean.Parser.Term.termReturn.parenthesizer = pending
+# ---- end of port-drift 4.37 ----

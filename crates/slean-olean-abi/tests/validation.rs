@@ -1,0 +1,314 @@
+//! spec 017 FR22: region files are validated before anything reads through them, through Lean's
+//! `lean_compacted_region_read`: a corrupted `.olean` is refused with a message carrying
+//! [`REFUSED`] (no crash), and a dependency validated in an earlier process (by file identity)
+//! gives its object starts to a part read later on demand, still checking its pointers.
+
+use slean_olean_abi::externs::{lean_compacted_region_free, lean_compacted_region_read};
+use slean_olean_abi::reader::REFUSED;
+use slean_rt::lean::*;
+use std::ffi::CStr;
+use std::path::PathBuf;
+use std::sync::Once;
+
+/// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        let e = lean_alloc_ctor(18, 1, 0);
+        lean_ctor_set(e, 0, s);
+        e
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        lean_dec(s);
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
+    h
+}
+
+fn temp_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("slean-olean-validation-{}", std::process::id()))
+}
+
+/// The runtime, and a validation record and key of this test process's own (set before the
+/// first read, which reads them).
+/// The tests of this file read through one registry and one dependency-view cache: one at a time.
+fn serial() -> std::sync::MutexGuard<'static, ()> {
+    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    L.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn init() {
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let d = temp_dir();
+        std::fs::create_dir_all(&d).unwrap();
+        // SAFETY: before any thread of this process reads the environment.
+        unsafe {
+            std::env::set_var("SLEAN_INTERNAL_OLEAN_VALIDATED", d.join("record"));
+            std::env::set_var("XDG_CONFIG_HOME", d.join("config"));
+            lean_initialize_runtime_module();
+        }
+    });
+}
+
+fn lib_lean() -> PathBuf {
+    let root = match std::env::var_os("LEAN_SYSROOT") {
+        Some(p) => PathBuf::from(p),
+        None => {
+            let out = std::process::Command::new("lean")
+                .arg("--print-prefix")
+                .output()
+                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
+            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+        }
+    };
+    root.join("lib").join("lean")
+}
+
+/// `CompactedRegion.read path deps`: the (root, region) pair, or the error's message.
+unsafe fn read(
+    path: &std::path::Path,
+    deps: &[*mut lean_object],
+) -> Result<*mut lean_object, String> {
+    unsafe {
+        let fname = mk_string(path.to_str().unwrap());
+        let arr = lean_alloc_array(deps.len(), deps.len());
+        for (i, &d) in deps.iter().enumerate() {
+            lean_inc(d);
+            *lean_array_cptr(arr).add(i) = d;
+        }
+        let r = lean_compacted_region_read(fname, arr);
+        lean_dec(fname);
+        lean_dec(arr);
+        if lean_io_result_is_ok(r) {
+            let v = lean_io_result_get_value(r);
+            lean_inc(v);
+            lean_dec(r);
+            Ok(v)
+        } else {
+            let msg = lean_ctor_get(lean_ctor_get(r, 0), 0);
+            let s = CStr::from_ptr(lean_string_cstr(msg) as *const std::ffi::c_char)
+                .to_string_lossy()
+                .into_owned();
+            lean_dec(r);
+            Err(s)
+        }
+    }
+}
+
+/// The region of a (root, region) pair, the pair released.
+unsafe fn region_of(pair: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        let region = lean_ctor_get(pair, 1);
+        lean_inc(region);
+        lean_dec(pair);
+        region
+    }
+}
+
+unsafe fn free(region: *mut lean_object) {
+    unsafe {
+        let r = lean_compacted_region_free(region);
+        assert!(lean_io_result_is_ok(r));
+        lean_dec(r);
+    }
+}
+
+const HEADER: usize = 88;
+
+/// spec 017 FR22: a copy of Init's Prelude reads; with its root pointing outside the region, or
+/// an object's tag made unknown, it is refused with a message carrying `REFUSED`, and nothing
+/// crashes.
+#[test]
+fn a_corrupted_olean_is_refused_cleanly() {
+    let _serial = serial();
+    init();
+    let src = lib_lean().join("Init/Prelude.olean");
+    let bytes = std::fs::read(&src).unwrap();
+    let d = temp_dir();
+    let write = |name: &str, b: &[u8]| {
+        let p = d.join(name);
+        std::fs::write(&p, b).unwrap();
+        p
+    };
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let ok = read(&write("Prelude.olean", &bytes), &[]).expect("a pristine copy reads");
+        free(region_of(ok));
+        let mut root = bytes.clone();
+        root[HEADER..HEADER + 8].copy_from_slice(&0x7777_0000_0000u64.to_le_bytes());
+        let e = read(&write("Root.olean", &root), &[]).unwrap_err();
+        assert!(e.contains(REFUSED) && e.contains("root"), "{e}");
+        let mut tag = bytes.clone();
+        tag[HEADER + 8 + 7] = 255;
+        let e = read(&write("Tag.olean", &tag), &[]).unwrap_err();
+        assert!(e.contains(REFUSED) && e.contains("tag 255"), "{e}");
+        let mut rc = bytes.clone();
+        rc[HEADER + 8..HEADER + 12].copy_from_slice(&1i32.to_le_bytes());
+        let e = read(&write("Count.olean", &rc), &[]).unwrap_err();
+        assert!(e.contains(REFUSED) && e.contains("reference count"), "{e}");
+    }
+}
+
+/// spec 017 FR22: Prelude's main part, validated once (and so recorded), is read again without a
+/// walk; a fresh copy of its server part read with it as a dependency is validated, its pointers
+/// into the main part checked against the main part's object starts, walked on demand: the copy
+/// reads, and with a pointer into the main part moved off an object start it is refused.
+#[test]
+fn a_cached_dependency_gives_its_object_starts_on_demand() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let main = lib.join("Init/Prelude.olean");
+    let server = std::fs::read(lib.join("Init/Prelude.olean.server")).unwrap();
+    let main_bytes = std::fs::read(&main).unwrap();
+    let base = u64::from_le_bytes(main_bytes[80..88].try_into().unwrap());
+    let end = base + main_bytes.len() as u64;
+    let d = temp_dir();
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        // Validated and recorded, then read again: recorded, not walked.
+        free(region_of(read(&main, &[]).expect("Prelude reads")));
+        let m = region_of(read(&main, &[]).expect("Prelude reads again"));
+        let copy = d.join("Prelude.olean.server");
+        std::fs::write(&copy, &server).unwrap();
+        let s = read(&copy, &[m]).expect("the server part reads over the recorded main part");
+        free(region_of(s));
+        // A word of the server part pointing at an object of the main part longer than a word,
+        // moved one word into it.
+        let data_base = base + HEADER as u64;
+        let starts = slean_olean_abi::validate::object_starts(
+            &main_bytes[HEADER..],
+            data_base,
+            slean_olean_abi::validate::Policy::DATA,
+        )
+        .unwrap();
+        let at = (HEADER + 8..server.len() - 8)
+            .step_by(8)
+            .find(|&o| {
+                let v = u64::from_le_bytes(server[o..o + 8].try_into().unwrap());
+                let off = v.wrapping_sub(data_base) as usize;
+                v > data_base && v < end && starts.get(off) && !starts.get(off + 8)
+            })
+            .expect("a pointer into the main part");
+        let mut bad = server.clone();
+        let v = u64::from_le_bytes(bad[at..at + 8].try_into().unwrap());
+        // Aligned, inside the region, and still not an object start: only the starts tell.
+        bad[at..at + 8].copy_from_slice(&(v + 8).to_le_bytes());
+        let copy2 = d.join("Bad.olean.server");
+        std::fs::write(&copy2, &bad).unwrap();
+        let e = read(&copy2, &[m]).unwrap_err();
+        assert!(e.contains(REFUSED), "{e}");
+        free(m);
+    }
+}
+
+/// spec 017 FR22: Lake's check of a module's region files (`parts_validate`, each part over the
+/// earlier ones): Prelude's three parts validate; with its server part corrupted (a pointer into
+/// the main part moved off its object) they do not, and Lake rebuilds the module from source.
+#[test]
+fn lakes_check_of_a_modules_parts() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let main = lib.join("Init/Prelude.olean");
+    let server = lib.join("Init/Prelude.olean.server");
+    let private = lib.join("Init/Prelude.olean.private");
+    let paths = [&main, &server, &private].map(|p| p.to_str().unwrap().to_string());
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
+    let d = temp_dir().join("lake");
+    std::fs::create_dir_all(&d).unwrap();
+    let main_bytes = std::fs::read(&main).unwrap();
+    let mut bad = std::fs::read(&server).unwrap();
+    let data_base = u64::from_le_bytes(main_bytes[80..88].try_into().unwrap()) + HEADER as u64;
+    let end = data_base + (main_bytes.len() - HEADER) as u64;
+    let starts = slean_olean_abi::validate::object_starts(
+        &main_bytes[HEADER..],
+        data_base,
+        slean_olean_abi::validate::Policy::DATA,
+    )
+    .unwrap();
+    let at = (HEADER + 8..bad.len() - 8)
+        .step_by(8)
+        .find(|&o| {
+            let v = u64::from_le_bytes(bad[o..o + 8].try_into().unwrap());
+            let off = v.wrapping_sub(data_base) as usize;
+            v > data_base && v < end && starts.get(off) && !starts.get(off + 8)
+        })
+        .expect("a pointer into the main part");
+    let v = u64::from_le_bytes(bad[at..at + 8].try_into().unwrap());
+    bad[at..at + 8].copy_from_slice(&(v + 8).to_le_bytes());
+    let copies = [
+        (d.join("Prelude.olean"), main_bytes.clone()),
+        (d.join("Prelude.olean.server"), bad),
+        (
+            d.join("Prelude.olean.private"),
+            std::fs::read(&private).unwrap(),
+        ),
+    ];
+    for (p, b) in &copies {
+        std::fs::write(p, b).unwrap();
+    }
+    let paths: Vec<String> = copies
+        .iter()
+        .map(|(p, _)| p.to_str().unwrap().to_string())
+        .collect();
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let e = slean_olean_abi::reader::parts_validate(&refs).unwrap_err();
+    assert!(
+        e.contains(REFUSED) && e.contains("Prelude.olean.server"),
+        "{e}"
+    );
+}
+
+/// spec 017 FR22: regions read with the same dependency list share its views (built once), and
+/// releasing a region invalidates them: a dependency mapped anew at the same address (the same
+/// key) gets its views built again, not the released one's.
+#[test]
+fn dependency_views_are_shared_until_a_region_is_released() {
+    let _serial = serial();
+    init();
+    let lib = lib_lean();
+    let main = lib.join("Init/Prelude.olean");
+    let server = std::fs::read(lib.join("Init/Prelude.olean.server")).unwrap();
+    let d = temp_dir().join("views");
+    std::fs::create_dir_all(&d).unwrap();
+    // SAFETY: the externs on region files of this test.
+    unsafe {
+        let m = region_of(read(&main, &[]).expect("Prelude reads"));
+        // Two fresh copies of the server part (each walked: unknown identities), over `m`.
+        let (a, b) = (d.join("A.olean.server"), d.join("B.olean.server"));
+        std::fs::write(&a, &server).unwrap();
+        std::fs::write(&b, &server).unwrap();
+        let built = slean_olean_abi::reader::dep_views_built();
+        free(region_of(read(&a, &[m]).expect("a copy reads")));
+        free(region_of(read(&b, &[m]).expect("another copy reads")));
+        assert_eq!(
+            slean_olean_abi::reader::dep_views_built() - built,
+            1,
+            "shared"
+        );
+        // Released and mapped again (the same address): the views are built anew.
+        free(m);
+        let m = region_of(read(&main, &[]).expect("Prelude reads again"));
+        let c = d.join("C.olean.server");
+        std::fs::write(&c, &server).unwrap();
+        let built = slean_olean_abi::reader::dep_views_built();
+        free(region_of(read(&c, &[m]).expect("a third copy reads")));
+        assert_eq!(
+            slean_olean_abi::reader::dep_views_built() - built,
+            1,
+            "rebuilt"
+        );
+        free(m);
+    }
+}

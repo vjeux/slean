@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Do.ForwardSyntax", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Do.ForwardSyntax":2},"ctor":"Lean.Elab.Do.ForwardArg.mk","field_reads":{"binders":{"Lean.Elab.BuiltinDo.Forward":1},"body":{"Lean.Elab.BuiltinDo.Forward":1,"Lean.Elab.Do.InferControlInfo":1}},"fields":["binders","body"],"matched_by":{"Lean.Elab.BuiltinDo.Forward":1,"Lean.Elab.Do.InferControlInfo":1}}],"type":"Lean.Elab.Do.ForwardArg"}
+]}

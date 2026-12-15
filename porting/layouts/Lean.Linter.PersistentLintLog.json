@@ -1,0 +1,4 @@
+{"module": "Lean.Linter.PersistentLintLog", "types": [
+{"ctors":[{"built_by":{"Lean.Linter.PersistentLintLog":2},"ctor":"Lean.Linter.CodeQualityLogEntry.mk","field_reads":{},"fields":["linter?","entry"],"matched_by":{}}],"type":"Lean.Linter.CodeQualityLogEntry"},
+{"ctors":[{"built_by":{"Lean.Linter.PersistentLintLog":1},"ctor":"Lean.Linter.LintEntry.mk","field_reads":{},"fields":["linter","message","position?","file"],"matched_by":{}}],"type":"Lean.Linter.LintEntry"}
+]}

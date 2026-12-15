@@ -1,0 +1,12 @@
+//! `Init.*` modules of the core_data lane.
+
+pub mod coe;
+pub mod control;
+pub mod core;
+pub mod data;
+pub mod get_elem;
+pub mod meta;
+pub mod meta_types;
+pub mod prelude;
+pub mod syntax;
+pub mod task;

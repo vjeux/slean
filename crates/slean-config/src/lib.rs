@@ -1,0 +1,273 @@
+//! slean's configuration surface (spec 007): where slean keeps its caches and its secret, read
+//! from the environment in one place.
+//!
+//! - [`cache_root`]: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`. Every cache slean writes
+//!   is a directory of it ([`cache_dir`]: `images`, `regions`, `proofs`, `cdn`, …), so that one
+//!   directory holds them all.
+//! - [`secret_key`]: the keys that authenticate what slean reads back from its caches (import
+//!   images, sealed shared libraries: spec 003 FR14), each derived for its purpose from one
+//!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
+#![forbid(unsafe_code)]
+
+pub mod env;
+pub mod lru;
+pub use env::{LogTarget, debug, log, off, tune};
+pub use lru::evict_lru;
+
+use std::ffi::OsString;
+#[cfg(unix)]
+use std::io::Read;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// `$<xdg>/slean`, else `$HOME/<fallback>/slean`, `var` reading the environment; an empty value
+/// is no value (the XDG base directory rule). On Windows, also falls back to `%LOCALAPPDATA%`
+/// (cache) / `%APPDATA%` (config) or `%USERPROFILE%/<fallback>` (spec 035 FR11).
+fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -> Option<PathBuf> {
+    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = set(xdg).or_else(|| set("HOME").map(|h| h.join(fallback)));
+    #[cfg(windows)]
+    let base = base
+        .or_else(|| {
+            let win_var = if xdg == "XDG_CACHE_HOME" {
+                "LOCALAPPDATA"
+            } else {
+                "APPDATA"
+            };
+            set(win_var)
+        })
+        .or_else(|| set("USERPROFILE").map(|h| h.join(fallback)));
+    base.map(|d| d.join("slean"))
+}
+
+/// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
+/// (`None` with neither).
+pub fn cache_root() -> Option<PathBuf> {
+    user_dir(|v| std::env::var_os(v), "XDG_CACHE_HOME", ".cache")
+}
+
+/// spec 007 FR1: the cache `name`, a directory of [`cache_root`].
+pub fn cache_dir(name: &str) -> Option<PathBuf> {
+    cache_root().map(|r| r.join(name))
+}
+
+/// The root of slean's own configuration: `$XDG_CONFIG_HOME/slean`, else `$HOME/.config/slean`
+/// (`None` with neither).
+pub fn config_root() -> Option<PathBuf> {
+    user_dir(|v| std::env::var_os(v), "XDG_CONFIG_HOME", ".config")
+}
+
+/// A key: 32 bytes.
+pub type Key = [u8; 32];
+
+/// The purpose of the key that authenticates import images (slean-image).
+pub const IMAGE_KEY: &str = "slean 2026-12-14 import image MAC";
+/// The purpose of the key that seals the shared libraries slean-ir caches (AOT libraries,
+/// plugin shims).
+pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
+/// The purpose of the key that seals the record of validated `.olean` files (slean-olean).
+pub const OLEAN_VALIDATED_KEY: &str = "slean 2026-12-14 validated olean record";
+
+/// Where this user's secret lives: `$SLEAN_INTERNAL_KEY_FILE` (for tests), else
+/// [`config_root`]`/key`.
+pub fn key_path() -> Option<PathBuf> {
+    std::env::var_os("SLEAN_INTERNAL_KEY_FILE")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| config_root().map(|c| c.join("key")))
+}
+
+/// spec 007 FR2: the key of `purpose` ([`IMAGE_KEY`], [`SEAL_KEY`]), derived from this user's
+/// secret, which is made when there is none (32 bytes of the system's randomness, readable by
+/// its owner only). Keys of different purposes are unrelated, so that what one authenticates
+/// never passes for another's.
+pub fn secret_key(purpose: &str) -> Result<Key, String> {
+    let path = key_path().ok_or("no place for slean's key: neither XDG_CONFIG_HOME nor HOME")?;
+    secret_at(&path, true).map(|s| derive(purpose, &s))
+}
+
+/// The key of `purpose` when this user's secret already exists (a reader with nothing to check
+/// without one); `None` without it, or when it is refused ([`secret_key`]).
+pub fn existing_secret_key(purpose: &str) -> Option<Key> {
+    secret_at(&key_path()?, false)
+        .ok()
+        .map(|s| derive(purpose, &s))
+}
+
+fn derive(purpose: &str, secret: &Key) -> Key {
+    blake3::derive_key(purpose, secret)
+}
+
+/// The secret at `path`, made first when `make` and there is none. A secret others can read or
+/// write is refused: whoever reads it could forge what it authenticates.
+fn secret_at(path: &Path, make: bool) -> Result<Key, String> {
+    if make && !path.exists() {
+        make_secret(path)?;
+    }
+    let p = path.display();
+    let meta = std::fs::metadata(path).map_err(|e| format!("{p}: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = meta.permissions().mode();
+        if mode & 0o077 != 0 {
+            return Err(format!(
+                "{p}: slean's key is readable or writable by others (mode {:o}); refusing it",
+                mode & 0o777
+            ));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = meta;
+    let bytes = std::fs::read(path).map_err(|e| format!("{p}: {e}"))?;
+    bytes
+        .try_into()
+        .map_err(|_| format!("{p}: slean's key is 32 bytes"))
+}
+
+/// Writes a new secret at `path`, unless another process just did: the complete file is linked
+/// into place, so that no reader sees part of one, and the first link wins.
+fn make_secret(path: &Path) -> Result<(), String> {
+    let dir = path.parent().ok_or("slean's key path has no directory")?;
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder
+        .create(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut secret = [0u8; 32];
+    #[cfg(unix)]
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut secret))
+        .map_err(|e| format!("/dev/urandom: {e}"))?;
+    #[cfg(windows)]
+    getrandom::fill(&mut secret).map_err(|e| format!("system randomness: {e}"))?;
+    let tmp = dir.join(format!(
+        ".key.{}.{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let written = opts.open(&tmp).and_then(|mut f| {
+        f.write_all(&secret)?;
+        f.sync_all()
+    });
+    let linked = written.and_then(|()| std::fs::hard_link(&tmp, path));
+    let _ = std::fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
+        move |name| {
+            vars.iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, v)| OsString::from(v))
+        }
+    }
+
+    /// spec 007 FR1: the cache root is `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`; an
+    /// empty variable counts as unset; with neither there is none.
+    #[test]
+    fn the_cache_root_follows_xdg_then_home() {
+        let root = |vars: &[(&str, &str)]| user_dir(env(vars), "XDG_CACHE_HOME", ".cache");
+        assert_eq!(
+            root(&[("XDG_CACHE_HOME", "/c"), ("HOME", "/h")]),
+            Some(PathBuf::from("/c/slean"))
+        );
+        assert_eq!(
+            root(&[("HOME", "/h")]),
+            Some(PathBuf::from("/h/.cache/slean"))
+        );
+        assert_eq!(
+            root(&[("XDG_CACHE_HOME", ""), ("HOME", "/h")]),
+            Some(PathBuf::from("/h/.cache/slean"))
+        );
+        assert_eq!(root(&[("HOME", "")]), None);
+        assert_eq!(root(&[]), None);
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("slean-config-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    /// spec 007 FR2: the secret is made once (owner-only, 32 bytes) and read back the same;
+    /// each purpose gets its own key from it; a reader that may not make one finds none.
+    #[test]
+    fn one_secret_gives_each_purpose_its_own_key() {
+        let d = scratch("secret");
+        let path = d.join("config/slean/key");
+        assert!(secret_at(&path, false).is_err(), "no secret yet, none made");
+        let s = secret_at(&path, true).unwrap();
+        assert_eq!(
+            secret_at(&path, false).unwrap(),
+            s,
+            "read back, not made again"
+        );
+        assert_eq!(std::fs::read(&path).unwrap().len(), 32);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let image = derive(IMAGE_KEY, &s);
+        let seal = derive(SEAL_KEY, &s);
+        assert_ne!(image, seal);
+        assert_ne!(image, s);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 007 FR2: a secret others can read, or one of the wrong length, is refused.
+    #[cfg(unix)]
+    #[test]
+    fn a_secret_others_can_read_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = scratch("refused");
+        std::fs::create_dir_all(&d).unwrap();
+        let path = d.join("key");
+        std::fs::write(&path, [7u8; 32]).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let e = secret_at(&path, true).unwrap_err();
+        assert!(e.contains("readable or writable by others"), "{e}");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(secret_at(&path, false).unwrap(), [7u8; 32]);
+        std::fs::write(&path, [7u8; 16]).unwrap();
+        assert!(secret_at(&path, false).unwrap_err().contains("32 bytes"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 007 FR2: threads that make the secret at once all get the same one.
+    #[test]
+    fn concurrent_first_uses_agree_on_one_secret() {
+        let d = scratch("race");
+        let path = d.join("key");
+        let keys: Vec<Key> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| secret_at(&path, true).unwrap()))
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        assert!(keys.windows(2).all(|w| w[0] == w[1]));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

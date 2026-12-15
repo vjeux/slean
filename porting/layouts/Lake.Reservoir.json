@@ -1,0 +1,5 @@
+{"module": "Lake.Reservoir", "types": [
+{"ctors":[{"built_by":{"Lake.Reservoir":3},"ctor":"Lake.RegistryPkg.mk","field_reads":{"data":{"Lake.Reservoir":1},"sources":{"Lake.Reservoir":1}},"fields":["name","fullName","sources","data"],"matched_by":{"Lake.Reservoir":2}}],"type":"Lake.RegistryPkg"},
+{"ctors":[{"built_by":{"Lake.Reservoir":3},"ctor":"Lake.RegistrySrc.git","field_reads":{"data":{"Lake.Reservoir":3},"defaultBranch?":{"Lake.Reservoir":1},"githubUrl?":{"Lake.Reservoir":1},"subDir?":{"Lake.Reservoir":1},"url":{"Lake.Reservoir":1}},"fields":["data","url","githubUrl?","defaultBranch?","subDir?"],"matched_by":{"Lake.Reservoir":4}},{"built_by":{"Lake.Reservoir":1},"ctor":"Lake.RegistrySrc.other","field_reads":{"data":{"Lake.Reservoir":3}},"fields":["data"],"matched_by":{"Lake.Reservoir":4}}],"type":"Lake.RegistrySrc"},
+{"ctors":[{"built_by":{"Lake.Reservoir":1},"ctor":"Lake.RegistryVer.mk","field_reads":{},"fields":["version","revision"],"matched_by":{}}],"type":"Lake.RegistryVer"}
+]}

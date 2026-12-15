@@ -1,0 +1,2126 @@
+{
+  "about": {
+    "configurations": {
+      "slean-default": "slean a92eef2 (slean-rt, NbE kernel), import images off (SLEAN_IMAGES=0), no AOT, no JIT; its AOT, JIT and image logs stayed empty",
+      "slean-fast": "EXPERIMENTAL (spec 001 FR8 not yet passed by the JIT and AOT): SLEAN_JIT=1, SLEAN_AOT=1 with a `slean build --aot` library in its own Mathlib copy, import images saved in an untimed warm-up round; core programs at slean a92eef2 (run B), Mathlib programs at b39e59c (run B2, after the image fixes 26cb839 and b39e59c)",
+      "v4.36.0": "Lean v4.36.0 (611c117), the reference",
+      "v4.37.0-rc2": "Lean v4.37.0-rc2 (97c12b4); core programs only (there is no Mathlib for it)"
+    },
+    "date": "2026-12-08",
+    "excluded": {
+      "mathlib/kernel-grh": "the Riemann programs do not build on Lean 4.36",
+      "mathlib/linter-grh": "the Riemann programs do not build on Lean 4.36"
+    },
+    "instructions": "perf stat -e instructions:u around one run of each program per configuration (raw/instructions): every process of the run in user space, including the runner's untimed steps",
+    "machine": "AMD EPYC-Genoa, 40 logical CPUs, 98.1 GiB, CentOS Stream 9, Linux 6.16.1",
+    "outcomes": "every program succeeds in every configuration; `cargo xtask oracle lean-bench` with the same binaries and environments passes slean-default and slean-fast item by item (kernel 18/18, elab 20/20, declarations 18/18, .olean 18/18); v4.37.0-rc2 is checked by exit status (a newer Lean's messages can differ)",
+    "runs": {
+      "A": "v4.36.0, v4.37.0-rc2 and slean-default interleaved (core); v4.36.0 and slean-default interleaved (Mathlib)",
+      "B": "v4.36.0 and slean-fast interleaved, core programs, slean a92eef2",
+      "B-superseded": "the Mathlib programs at slean a92eef2, where import images never hit (the key bug fixed in 26cb839): kept for the record",
+      "B2": "v4.36.0 and slean-fast interleaved, Mathlib programs, slean b39e59c"
+    },
+    "suite": "lean-bench at 05164e8, run by its own runner (lean-bench run): configurations interleaved per program, best of 3 runs, libraries and Mathlib copies warmed once (--no-warm), major page faults recorded per run"
+  },
+  "rows": [
+    {
+      "best_s": 16.551261859,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        10,
+        2
+      ],
+      "ok": true,
+      "program": "core/simp",
+      "run": "A",
+      "runs_s": [
+        16.877416176,
+        16.956804565,
+        16.551261859
+      ]
+    },
+    {
+      "best_s": 10.05917445,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        19,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/grind",
+      "run": "A",
+      "runs_s": [
+        10.541019486,
+        10.05917445,
+        10.578101947
+      ]
+    },
+    {
+      "best_s": 16.585514804,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        1
+      ],
+      "ok": true,
+      "program": "core/omega",
+      "run": "A",
+      "runs_s": [
+        17.040132187,
+        17.066397756,
+        16.585514804
+      ]
+    },
+    {
+      "best_s": 18.095487042,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/decide",
+      "run": "A",
+      "runs_s": [
+        18.715707081,
+        18.804753499,
+        18.095487042
+      ]
+    },
+    {
+      "best_s": 15.568116116,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        452,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/bv-decide",
+      "run": "A",
+      "runs_s": [
+        16.958556886,
+        15.676403745,
+        15.568116116
+      ]
+    },
+    {
+      "best_s": 17.043502908,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        7,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/interpreter",
+      "run": "A",
+      "runs_s": [
+        17.201075444,
+        17.18612636,
+        17.043502908
+      ]
+    },
+    {
+      "best_s": 12.776384487,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/compiled",
+      "run": "A",
+      "runs_s": [
+        12.787503089,
+        12.796716254,
+        12.776384487
+      ]
+    },
+    {
+      "best_s": 16.294417089,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/codegen",
+      "run": "A",
+      "runs_s": [
+        16.294417089,
+        18.192262547,
+        16.892683849
+      ]
+    },
+    {
+      "best_s": 10.926375,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        2603,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/wf-recursion",
+      "run": "A",
+      "runs_s": [
+        16.958818804,
+        10.926375,
+        10.971112287
+      ]
+    },
+    {
+      "best_s": 14.061947184,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structural",
+      "run": "A",
+      "runs_s": [
+        14.280738703,
+        14.061947184,
+        14.310910431
+      ]
+    },
+    {
+      "best_s": 14.540510178,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/deriving",
+      "run": "A",
+      "runs_s": [
+        14.540510178,
+        15.05537081,
+        15.374918388
+      ]
+    },
+    {
+      "best_s": 19.604279548,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/parser-macro",
+      "run": "A",
+      "runs_s": [
+        19.910873087,
+        20.116537125,
+        19.604279548
+      ]
+    },
+    {
+      "best_s": 12.166596628,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structures",
+      "run": "A",
+      "runs_s": [
+        12.166596628,
+        12.295742272,
+        12.191750348
+      ]
+    },
+    {
+      "best_s": 8.572790213,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        7,
+        2,
+        3
+      ],
+      "ok": true,
+      "program": "core/lake-parallel",
+      "run": "A",
+      "runs_s": [
+        9.686124309,
+        8.572790213,
+        8.694160359
+      ]
+    },
+    {
+      "best_s": 15.878745808,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        1,
+        0
+      ],
+      "ok": true,
+      "program": "core/simp",
+      "run": "A",
+      "runs_s": [
+        16.860682856,
+        16.27088314,
+        15.878745808
+      ]
+    },
+    {
+      "best_s": 7.039525321,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/grind",
+      "run": "A",
+      "runs_s": [
+        7.225134989,
+        7.039525321,
+        7.228009899
+      ]
+    },
+    {
+      "best_s": 14.190873977,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/omega",
+      "run": "A",
+      "runs_s": [
+        15.661729662,
+        14.190873977,
+        14.610628891
+      ]
+    },
+    {
+      "best_s": 16.571465747,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/decide",
+      "run": "A",
+      "runs_s": [
+        17.253873485,
+        16.571465747,
+        16.922212374
+      ]
+    },
+    {
+      "best_s": 20.896215546,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/bv-decide",
+      "run": "A",
+      "runs_s": [
+        21.091476959,
+        21.184289803,
+        20.896215546
+      ]
+    },
+    {
+      "best_s": 16.35078566,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/interpreter",
+      "run": "A",
+      "runs_s": [
+        16.486642223,
+        16.353638995,
+        16.35078566
+      ]
+    },
+    {
+      "best_s": 12.591001425,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/compiled",
+      "run": "A",
+      "runs_s": [
+        12.761204938,
+        12.757594896,
+        12.591001425
+      ]
+    },
+    {
+      "best_s": 15.341935813,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/codegen",
+      "run": "A",
+      "runs_s": [
+        15.802294825,
+        15.525666385,
+        15.341935813
+      ]
+    },
+    {
+      "best_s": 9.016133394,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        30,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/wf-recursion",
+      "run": "A",
+      "runs_s": [
+        9.272114016,
+        9.157053832,
+        9.016133394
+      ]
+    },
+    {
+      "best_s": 10.345643125,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        1,
+        1,
+        2
+      ],
+      "ok": true,
+      "program": "core/structural",
+      "run": "A",
+      "runs_s": [
+        10.345643125,
+        10.959088499,
+        10.656446875
+      ]
+    },
+    {
+      "best_s": 11.972765299,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/deriving",
+      "run": "A",
+      "runs_s": [
+        12.414865178,
+        11.972765299,
+        12.34115741
+      ]
+    },
+    {
+      "best_s": 15.104118052,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/parser-macro",
+      "run": "A",
+      "runs_s": [
+        15.11768572,
+        15.104118052,
+        15.160283861
+      ]
+    },
+    {
+      "best_s": 11.311031433,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        5,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structures",
+      "run": "A",
+      "runs_s": [
+        11.311031433,
+        11.461548282,
+        11.483263735
+      ]
+    },
+    {
+      "best_s": 7.467314665,
+      "config": "v4.37.0-rc2",
+      "counted": true,
+      "major_faults": [
+        87,
+        155,
+        8
+      ],
+      "ok": true,
+      "program": "core/lake-parallel",
+      "run": "A",
+      "runs_s": [
+        8.076292391,
+        7.849350067,
+        7.467314665
+      ]
+    },
+    {
+      "best_s": 14.365744932,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        26,
+        12,
+        0
+      ],
+      "ok": true,
+      "program": "core/simp",
+      "run": "A",
+      "runs_s": [
+        15.708597601,
+        14.852026927,
+        14.365744932
+      ]
+    },
+    {
+      "best_s": 9.334116419,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        19,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/grind",
+      "run": "A",
+      "runs_s": [
+        9.71283656,
+        9.334116419,
+        9.496653173
+      ]
+    },
+    {
+      "best_s": 12.340161688,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/omega",
+      "run": "A",
+      "runs_s": [
+        12.815467674,
+        12.340161688,
+        12.579679037
+      ]
+    },
+    {
+      "best_s": 14.489905035,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/decide",
+      "run": "A",
+      "runs_s": [
+        14.849319431,
+        14.489905035,
+        14.692020053
+      ]
+    },
+    {
+      "best_s": 15.017965882,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        5,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/bv-decide",
+      "run": "A",
+      "runs_s": [
+        15.039044573,
+        15.0547989,
+        15.017965882
+      ]
+    },
+    {
+      "best_s": 8.183312784,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        3,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/interpreter",
+      "run": "A",
+      "runs_s": [
+        8.328009709,
+        8.183312784,
+        8.262104285
+      ]
+    },
+    {
+      "best_s": 12.572135285,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/compiled",
+      "run": "A",
+      "runs_s": [
+        12.574777364,
+        12.572135285,
+        12.81494411
+      ]
+    },
+    {
+      "best_s": 15.984390693,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/codegen",
+      "run": "A",
+      "runs_s": [
+        16.03988706,
+        16.874712395,
+        15.984390693
+      ]
+    },
+    {
+      "best_s": 9.318541103,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        3,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/wf-recursion",
+      "run": "A",
+      "runs_s": [
+        9.468402707,
+        9.471536497,
+        9.318541103
+      ]
+    },
+    {
+      "best_s": 11.98351347,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structural",
+      "run": "A",
+      "runs_s": [
+        12.307176721,
+        12.056223094,
+        11.98351347
+      ]
+    },
+    {
+      "best_s": 13.235459775,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/deriving",
+      "run": "A",
+      "runs_s": [
+        13.272720233,
+        13.567285611,
+        13.235459775
+      ]
+    },
+    {
+      "best_s": 19.150074661,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/parser-macro",
+      "run": "A",
+      "runs_s": [
+        19.150074661,
+        19.777547766,
+        19.806790034
+      ]
+    },
+    {
+      "best_s": 12.132022987,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structures",
+      "run": "A",
+      "runs_s": [
+        12.228688688,
+        12.313891296,
+        12.132022987
+      ]
+    },
+    {
+      "best_s": 8.169124448,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        40,
+        14,
+        1
+      ],
+      "ok": true,
+      "program": "core/lake-parallel",
+      "run": "A",
+      "runs_s": [
+        8.884951874,
+        9.668446524,
+        8.169124448
+      ]
+    },
+    {
+      "best_s": 3.587017323,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        4724,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/startup",
+      "run": "A",
+      "runs_s": [
+        22.441742619,
+        3.653152869,
+        3.587017323
+      ]
+    },
+    {
+      "best_s": 55.159786671,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        19,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/typeclass-grh",
+      "run": "A",
+      "runs_s": [
+        55.159786671,
+        56.895725242,
+        55.450115366
+      ]
+    },
+    {
+      "best_s": 19.558901438,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/aesop",
+      "run": "A",
+      "runs_s": [
+        19.577399642,
+        19.558901438,
+        19.591933885
+      ]
+    },
+    {
+      "best_s": 10.624353664,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/tactics",
+      "run": "A",
+      "runs_s": [
+        10.984795158,
+        11.206691718,
+        10.624353664
+      ]
+    },
+    {
+      "best_s": 3.959593547,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        12,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/startup",
+      "run": "A",
+      "runs_s": [
+        5.526130934,
+        4.02035325,
+        3.959593547
+      ]
+    },
+    {
+      "best_s": 50.853440683,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/typeclass-grh",
+      "run": "A",
+      "runs_s": [
+        51.613167724,
+        50.853440683,
+        50.86737052
+      ]
+    },
+    {
+      "best_s": 17.411305439,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/aesop",
+      "run": "A",
+      "runs_s": [
+        17.411305439,
+        17.495544922,
+        17.414805386
+      ]
+    },
+    {
+      "best_s": 9.047110445,
+      "config": "slean-default",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/tactics",
+      "run": "A",
+      "runs_s": [
+        9.23604194,
+        9.409955592,
+        9.047110445
+      ]
+    },
+    {
+      "best_s": 14.997813635,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        109,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/bv-decide",
+      "run": "B",
+      "runs_s": [
+        15.465137678,
+        15.203938229,
+        14.997813635
+      ]
+    },
+    {
+      "best_s": 16.204392635,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/codegen",
+      "run": "B",
+      "runs_s": [
+        16.204392635,
+        17.253209415,
+        16.264386164
+      ]
+    },
+    {
+      "best_s": 12.511441821,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/compiled",
+      "run": "B",
+      "runs_s": [
+        12.723179091,
+        12.537572019,
+        12.511441821
+      ]
+    },
+    {
+      "best_s": 18.124153326,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/decide",
+      "run": "B",
+      "runs_s": [
+        19.480094489,
+        18.124153326,
+        18.205658707
+      ]
+    },
+    {
+      "best_s": 14.478965894,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        4,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/deriving",
+      "run": "B",
+      "runs_s": [
+        14.478965894,
+        14.542649128,
+        14.853803808
+      ]
+    },
+    {
+      "best_s": 9.844949369,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/grind",
+      "run": "B",
+      "runs_s": [
+        9.941724801,
+        9.844949369,
+        10.499293551
+      ]
+    },
+    {
+      "best_s": 16.848974242,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/interpreter",
+      "run": "B",
+      "runs_s": [
+        16.916950261,
+        17.179148558,
+        16.848974242
+      ]
+    },
+    {
+      "best_s": 8.753848171,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        14,
+        19,
+        52
+      ],
+      "ok": true,
+      "program": "core/lake-parallel",
+      "run": "B",
+      "runs_s": [
+        8.753848171,
+        9.275088142,
+        8.967614948
+      ]
+    },
+    {
+      "best_s": 17.0188173,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/omega",
+      "run": "B",
+      "runs_s": [
+        17.095836738,
+        17.0188173,
+        17.459938736
+      ]
+    },
+    {
+      "best_s": 19.274171431,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/parser-macro",
+      "run": "B",
+      "runs_s": [
+        19.274171431,
+        19.52355566,
+        19.397121411
+      ]
+    },
+    {
+      "best_s": 16.103543541,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/simp",
+      "run": "B",
+      "runs_s": [
+        16.275662621,
+        16.103543541,
+        16.614225143
+      ]
+    },
+    {
+      "best_s": 13.72315124,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structural",
+      "run": "B",
+      "runs_s": [
+        14.175263419,
+        13.756333231,
+        13.72315124
+      ]
+    },
+    {
+      "best_s": 11.941986791,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structures",
+      "run": "B",
+      "runs_s": [
+        12.103135716,
+        11.941986791,
+        12.039348544
+      ]
+    },
+    {
+      "best_s": 10.890986424,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1047,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/wf-recursion",
+      "run": "B",
+      "runs_s": [
+        12.739025869,
+        10.890986424,
+        11.054854248
+      ]
+    },
+    {
+      "best_s": 14.632677071,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/bv-decide",
+      "run": "B",
+      "runs_s": [
+        14.809102999,
+        14.632677071,
+        14.676844125
+      ]
+    },
+    {
+      "best_s": 15.679115383,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/codegen",
+      "run": "B",
+      "runs_s": [
+        15.679115383,
+        15.804990839,
+        15.935040035
+      ]
+    },
+    {
+      "best_s": 12.554120752,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 1,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/compiled",
+      "run": "B",
+      "runs_s": [
+        12.730077992,
+        12.554120752,
+        12.761660431
+      ]
+    },
+    {
+      "best_s": 14.174713933,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/decide",
+      "run": "B",
+      "runs_s": [
+        15.302246946,
+        14.294159487,
+        14.174713933
+      ]
+    },
+    {
+      "best_s": 12.688515531,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 21,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/deriving",
+      "run": "B",
+      "runs_s": [
+        12.988045919,
+        12.903579513,
+        12.688515531
+      ]
+    },
+    {
+      "best_s": 9.200330978,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/grind",
+      "run": "B",
+      "runs_s": [
+        9.270374264,
+        9.200330978,
+        9.973275351
+      ]
+    },
+    {
+      "best_s": 1.417357051,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 54,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/interpreter",
+      "run": "B",
+      "runs_s": [
+        1.432534341,
+        1.465431156,
+        1.417357051
+      ]
+    },
+    {
+      "best_s": 9.364366731,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 6,
+        "image_misses": 120,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        29,
+        1344,
+        5
+      ],
+      "ok": true,
+      "program": "core/lake-parallel",
+      "run": "B",
+      "runs_s": [
+        9.873116991,
+        13.459376055,
+        9.364366731
+      ]
+    },
+    {
+      "best_s": 12.900430445,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/omega",
+      "run": "B",
+      "runs_s": [
+        12.943301687,
+        12.989745776,
+        12.900430445
+      ]
+    },
+    {
+      "best_s": 17.101801528,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 603,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/parser-macro",
+      "run": "B",
+      "runs_s": [
+        17.101801528,
+        17.612193214,
+        17.14156731
+      ]
+    },
+    {
+      "best_s": 14.08715114,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        3,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/simp",
+      "run": "B",
+      "runs_s": [
+        14.377787298,
+        14.230548712,
+        14.08715114
+      ]
+    },
+    {
+      "best_s": 11.287048351,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 3,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structural",
+      "run": "B",
+      "runs_s": [
+        11.440482987,
+        11.287048351,
+        11.471879814
+      ]
+    },
+    {
+      "best_s": 11.927139642,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/structures",
+      "run": "B",
+      "runs_s": [
+        12.327177947,
+        11.927139642,
+        12.286968925
+      ]
+    },
+    {
+      "best_s": 9.059391466,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 0,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 18,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "core/wf-recursion",
+      "run": "B",
+      "runs_s": [
+        9.059391466,
+        9.07512482,
+        9.060616839
+      ]
+    },
+    {
+      "best_s": 20.207546824,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/aesop",
+      "run": "B2",
+      "runs_s": [
+        20.207546824,
+        20.25070147,
+        20.991572259
+      ]
+    },
+    {
+      "best_s": 3.598270026,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/startup",
+      "run": "B2",
+      "runs_s": [
+        3.598270026,
+        3.631528274,
+        3.638410611
+      ]
+    },
+    {
+      "best_s": 11.471376155,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        1,
+        0,
+        3
+      ],
+      "ok": true,
+      "program": "mathlib/tactics",
+      "run": "B2",
+      "runs_s": [
+        11.745859623,
+        11.752289627,
+        11.471376155
+      ]
+    },
+    {
+      "best_s": 56.52373848,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/typeclass-grh",
+      "run": "B2",
+      "runs_s": [
+        58.146113642,
+        56.52373848,
+        56.89519099
+      ]
+    },
+    {
+      "best_s": 13.851110198,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        12,
+        0,
+        5
+      ],
+      "ok": true,
+      "program": "mathlib/aesop",
+      "run": "B2",
+      "runs_s": [
+        14.074047865,
+        13.851110198,
+        14.586975081
+      ]
+    },
+    {
+      "best_s": 2.282639553,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/startup",
+      "run": "B2",
+      "runs_s": [
+        2.321787014,
+        2.282639553,
+        2.323942716
+      ]
+    },
+    {
+      "best_s": 6.747937389,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/tactics",
+      "run": "B2",
+      "runs_s": [
+        7.340592128,
+        6.796259549,
+        6.747937389
+      ]
+    },
+    {
+      "best_s": 48.827122956,
+      "config": "slean-fast",
+      "counted": true,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 3,
+        "image_misses": 0,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/typeclass-grh",
+      "run": "B2",
+      "runs_s": [
+        49.254707233,
+        49.153518381,
+        48.827122956
+      ]
+    },
+    {
+      "best_s": 19.522053667,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        7,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/aesop",
+      "run": "B-superseded",
+      "runs_s": [
+        20.116724881,
+        19.522053667,
+        19.828621411
+      ]
+    },
+    {
+      "best_s": 3.660346495,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        16365,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/startup",
+      "run": "B-superseded",
+      "runs_s": [
+        57.12894236,
+        3.660346495,
+        3.701622188
+      ]
+    },
+    {
+      "best_s": 10.676225076,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        2,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/tactics",
+      "run": "B-superseded",
+      "runs_s": [
+        10.825049618,
+        10.676225076,
+        10.682664121
+      ]
+    },
+    {
+      "best_s": 55.744308358,
+      "config": "v4.36.0",
+      "counted": true,
+      "major_faults": [
+        24,
+        0,
+        0
+      ],
+      "ok": true,
+      "program": "mathlib/typeclass-grh",
+      "run": "B-superseded",
+      "runs_s": [
+        56.557914174,
+        56.392615701,
+        55.744308358
+      ]
+    },
+    {
+      "best_s": 15.059829077,
+      "config": "slean-fast",
+      "counted": false,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 0,
+        "image_misses": 3,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "not_counted": "import images hit 0 time(s) in 3 run(s) (3 miss(es), 0 rejection(s))",
+      "ok": true,
+      "program": "mathlib/aesop",
+      "run": "B-superseded",
+      "runs_s": [
+        15.059829077,
+        15.47232622,
+        15.485193283
+      ]
+    },
+    {
+      "best_s": 3.82067189,
+      "config": "slean-fast",
+      "counted": false,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 0,
+        "image_misses": 3,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        1,
+        0,
+        0
+      ],
+      "not_counted": "import images hit 0 time(s) in 3 run(s) (3 miss(es), 0 rejection(s))",
+      "ok": true,
+      "program": "mathlib/startup",
+      "run": "B-superseded",
+      "runs_s": [
+        4.245867668,
+        3.82067189,
+        3.881801465
+      ]
+    },
+    {
+      "best_s": 7.817995206,
+      "config": "slean-fast",
+      "counted": false,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 0,
+        "image_misses": 3,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "not_counted": "import images hit 0 time(s) in 3 run(s) (3 miss(es), 0 rejection(s))",
+      "ok": true,
+      "program": "mathlib/tactics",
+      "run": "B-superseded",
+      "runs_s": [
+        7.946618528,
+        7.817995206,
+        7.829808293
+      ]
+    },
+    {
+      "best_s": 51.325520673,
+      "config": "slean-fast",
+      "counted": false,
+      "engagement": {
+        "aot_loaded": 3,
+        "aot_not_loaded": 0,
+        "image_hits": 0,
+        "image_misses": 3,
+        "image_rejects": 0,
+        "jit_batches": 0,
+        "jit_errors": 0
+      },
+      "major_faults": [
+        0,
+        0,
+        0
+      ],
+      "not_counted": "import images hit 0 time(s) in 3 run(s) (3 miss(es), 0 rejection(s))",
+      "ok": true,
+      "program": "mathlib/typeclass-grh",
+      "run": "B-superseded",
+      "runs_s": [
+        51.875464967,
+        51.325520673,
+        51.724801358
+      ]
+    }
+  ],
+  "totals": {
+    "A:slean-default": {
+      "all_18": {
+        "common_programs": 14,
+        "common_seconds": 176.27646916199998,
+        "left_out": [],
+        "programs": 18,
+        "seconds": 257.54791927599996
+      },
+      "core_14": {
+        "common_programs": 14,
+        "common_seconds": 176.27646916199998,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 176.27646916199998
+      },
+      "mathlib_4": {
+        "common_programs": 0,
+        "common_seconds": 0.0,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 81.271450114
+      },
+      "versions_13": {
+        "common_programs": 13,
+        "common_seconds": 163.70433387699998,
+        "left_out": [],
+        "programs": 13,
+        "seconds": 163.70433387699998
+      }
+    },
+    "A:v4.36.0": {
+      "all_18": {
+        "common_programs": 14,
+        "common_seconds": 202.846357506,
+        "left_out": [],
+        "programs": 18,
+        "seconds": 291.77641660200004
+      },
+      "core_14": {
+        "common_programs": 14,
+        "common_seconds": 202.846357506,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 202.846357506
+      },
+      "mathlib_4": {
+        "common_programs": 0,
+        "common_seconds": 0.0,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 88.930059096
+      },
+      "versions_13": {
+        "common_programs": 13,
+        "common_seconds": 190.069973019,
+        "left_out": [],
+        "programs": 13,
+        "seconds": 190.069973019
+      }
+    },
+    "A:v4.37.0-rc2": {
+      "all_18": {
+        "common_programs": 14,
+        "common_seconds": 184.07755526500003,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 184.07755526500003
+      },
+      "core_14": {
+        "common_programs": 14,
+        "common_seconds": 184.07755526500003,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 184.07755526500003
+      },
+      "versions_13": {
+        "common_programs": 13,
+        "common_seconds": 171.48655384,
+        "left_out": [],
+        "programs": 13,
+        "seconds": 171.48655384
+      }
+    },
+    "B-superseded:slean-fast": {
+      "all_18": {
+        "common_programs": 0,
+        "common_seconds": 0.0,
+        "left_out": [
+          "mathlib/aesop",
+          "mathlib/startup",
+          "mathlib/tactics",
+          "mathlib/typeclass-grh"
+        ],
+        "programs": 0,
+        "seconds": 0.0
+      },
+      "mathlib_4": {
+        "common_programs": 0,
+        "common_seconds": 0.0,
+        "left_out": [
+          "mathlib/aesop",
+          "mathlib/startup",
+          "mathlib/tactics",
+          "mathlib/typeclass-grh"
+        ],
+        "programs": 0,
+        "seconds": 0.0
+      }
+    },
+    "B-superseded:v4.36.0": {
+      "all_18": {
+        "common_programs": 0,
+        "common_seconds": 0.0,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 89.602933596
+      },
+      "mathlib_4": {
+        "common_programs": 0,
+        "common_seconds": 0.0,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 89.602933596
+      }
+    },
+    "B2:slean-fast": {
+      "all_18": {
+        "common_programs": 4,
+        "common_seconds": 71.708810096,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 71.708810096
+      },
+      "mathlib_4": {
+        "common_programs": 4,
+        "common_seconds": 71.708810096,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 71.708810096
+      }
+    },
+    "B2:v4.36.0": {
+      "all_18": {
+        "common_programs": 4,
+        "common_seconds": 91.800931485,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 91.800931485
+      },
+      "mathlib_4": {
+        "common_programs": 4,
+        "common_seconds": 91.800931485,
+        "left_out": [],
+        "programs": 4,
+        "seconds": 91.800931485
+      }
+    },
+    "B:slean-fast": {
+      "all_18": {
+        "common_programs": 14,
+        "common_seconds": 166.074160002,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 166.074160002
+      },
+      "core_14": {
+        "common_programs": 14,
+        "common_seconds": 166.074160002,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 166.074160002
+      },
+      "versions_13": {
+        "common_programs": 13,
+        "common_seconds": 153.52003925,
+        "left_out": [],
+        "programs": 13,
+        "seconds": 153.52003925
+      }
+    },
+    "B:v4.36.0": {
+      "all_18": {
+        "common_programs": 14,
+        "common_seconds": 200.71719582000003,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 200.71719582000003
+      },
+      "core_14": {
+        "common_programs": 14,
+        "common_seconds": 200.71719582000003,
+        "left_out": [],
+        "programs": 14,
+        "seconds": 200.71719582000003
+      },
+      "versions_13": {
+        "common_programs": 13,
+        "common_seconds": 188.205753999,
+        "left_out": [],
+        "programs": 13,
+        "seconds": 188.205753999
+      }
+    }
+  }
+}

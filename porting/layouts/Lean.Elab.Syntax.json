@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Syntax", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Syntax":10},"ctor":"Lean.Elab.Term.ToParserDescrContext.mk","field_reads":{"behavior":{"Lean.Elab.Syntax":8},"catName":{"Lean.Elab.Syntax":9},"first":{"Lean.Elab.Syntax":4},"leftRec":{"Lean.Elab.Syntax":4}},"fields":["catName","first","leftRec","behavior"],"matched_by":{"Lean.Elab.Syntax":10}}],"type":"Lean.Elab.Term.ToParserDescrContext"}
+]}

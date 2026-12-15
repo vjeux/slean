@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.AutoBound", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.AutoBound":4,"Lean.Elab.Term.TermElabM":1},"ctor":"Lean.Elab.AutoBoundImplicitContext.mk","field_reads":{"autoImplicitEnabled":{"Lean.Elab.AutoBound":1,"Lean.Elab.Term.TermElabM":2},"boundVariables":{"Lean.Elab.AutoBound":1,"Lean.Elab.Term.TermElabM":3,"Lean.IdentifierSuggestion":1}},"fields":["autoImplicitEnabled","boundVariables"],"matched_by":{"Lean.Elab.AutoBound":1,"Lean.Elab.Term.TermElabM":5,"Lean.IdentifierSuggestion":1}}],"type":"Lean.Elab.AutoBoundImplicitContext"}
+]}

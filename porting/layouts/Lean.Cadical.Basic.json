@@ -1,0 +1,4 @@
+{"module": "Lean.Cadical.Basic", "types": [
+{"ctors":[{"built_by":{},"ctor":"_private.Lean.Cadical.Basic.0.Lean.Cadical.Solver.ofNative","field_reads":{"solver":{"Lean.Cadical.Basic":16}},"fields":["solver"],"matched_by":{"Lean.Cadical.Basic":16}}],"type":"Lean.Cadical.Solver"},
+{"ctors":[{"built_by":{"Lean.Cadical.Basic":8},"ctor":"Lean.Cadical.Status.satisfiable","field_reads":{},"fields":[],"matched_by":{"Lean.Cadical.Basic":4,"Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec":3}},{"built_by":{"Lean.Cadical.Basic":4},"ctor":"Lean.Cadical.Status.unknown","field_reads":{},"fields":[],"matched_by":{"Lean.Cadical.Basic":4,"Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec":3}},{"built_by":{"Lean.Cadical.Basic":4},"ctor":"Lean.Cadical.Status.unsatisfiable","field_reads":{},"fields":[],"matched_by":{"Lean.Cadical.Basic":4,"Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec":3}}],"type":"Lean.Cadical.Status"}
+]}

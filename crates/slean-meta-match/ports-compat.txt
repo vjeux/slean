@@ -1,0 +1,35 @@
+# Multi-version port overrides for `slean-meta-match` (spec 036 FR4).
+<=4.34 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.loop = match_::match_::private_entries::with_alts_loop_e_v434
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Meta.Match.genMatchCongrEqnsImpl = pending
+>=4.37 Lean.Meta.Match.getEquationsForImpl = pending
+>=4.37 Lean.Meta.Match.proveCondEqThm = pending
+>=4.37 Lean.Meta.Match.simpH = pending
+>=4.37 Lean.Meta.Match.simpH? = pending
+>=4.37 Lean.Meta.MatcherApp.transform = pending
+>=4.37 Lean.Meta.rwMatcher = pending
+>=4.37 _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.3147303576._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processValue = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.2767730534._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.isMatchCongrEqName? = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.proveCondEqThm.go = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.applySubst = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS = pending
+>=4.37 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction = pending
+# ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37's `registerReservedNamePredicate` takes an `isCandidate` filter first: these initFns (held in port-drift's block) pass one, and their `_lam_0` is now that filter (`String → Bool`), so the v4.36 predicate ports are held too and the compiled originals register Lean's own predicates.
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2 = pending
+# ---- elaborator core: redone for v4.37 (spec 036 FR2) ----
+# withCleanLCtxFor keeps the local instances with `eraseAll (!s.contains ·)` instead of a filter on `s.contains`: the same.
+>=4.37 Lean.Meta.Match.withCleanLCtxFor = match_::match_::exports::with_clean_lctx_for
+# injectionAny closes the goal on distinct float literals (`MVarId.closeIfDistinctFloatLits`, v4.37's compiled function).
+>=4.37 _private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny = match_::solve_overlap::exports::injection_any_e

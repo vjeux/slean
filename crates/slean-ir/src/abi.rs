@@ -1,0 +1,1821 @@
+//! The Lean runtime ABI that slean-ir uses, as in Lean v4.36.0's `lean.h`.
+//!
+//! The static-inline functions of `lean.h` are ported here with the same names and semantics
+//! (release configuration: mimalloc, 64-bit). The exported runtime functions they rely on are
+//! resolved at run time with `dlsym`, either from Lean's `libleanshared` (see [`load_toolchain`])
+//! or from the running process when the runtime is linked in (see [`load_process`]).
+//!
+//! This module is temporary: once `slean-rt` provides `slean_rt::lean` with the same names, this
+//! module becomes a re-export of it.
+
+#![allow(non_camel_case_types, clippy::missing_safety_doc)]
+
+use std::ffi::{CString, c_char, c_int, c_void};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// `lean_object`: the header of every heap object.
+#[repr(C)]
+pub struct lean_object {
+    pub m_rc: i32,
+    pub m_cs_sz: u16,
+    pub m_other: u8,
+    pub m_tag: u8,
+}
+
+pub type Obj = *mut lean_object;
+
+pub const LEAN_MAX_CTOR_TAG: u8 = 243;
+pub const LEAN_PROMISE: u8 = 244;
+pub const LEAN_CLOSURE: u8 = 245;
+pub const LEAN_ARRAY: u8 = 246;
+pub const LEAN_STRUCT_ARRAY: u8 = 247;
+pub const LEAN_SCALAR_ARRAY: u8 = 248;
+pub const LEAN_STRING: u8 = 249;
+pub const LEAN_MPZ: u8 = 250;
+pub const LEAN_THUNK: u8 = 251;
+pub const LEAN_TASK: u8 = 252;
+pub const LEAN_REF: u8 = 253;
+pub const LEAN_EXTERNAL: u8 = 254;
+
+pub const LEAN_CLOSURE_MAX_ARGS: usize = 16;
+pub const LEAN_OBJECT_SIZE_DELTA: usize = 8;
+/// `MI_SMALL_SIZE_MAX` of the bundled mimalloc.
+const MI_SMALL_SIZE_MAX: usize = 128 * 8;
+pub const LEAN_MAX_SMALL_NAT: usize = usize::MAX >> 1;
+pub const LEAN_RC_STICKY: i32 = i32::MIN + 0x1000_0000;
+const LEAN_RC_INC_MAX: usize = 0x10000;
+
+macro_rules! runtime_fns {
+    ($($name:ident ( $($a:ident : $t:ty),* ) $(-> $r:ty)? ;)*) => {
+        #[allow(non_snake_case)]
+        struct Fns {
+            $($name: unsafe extern "C-unwind" fn($($t),*) $(-> $r)?,)*
+        }
+
+        fn load_fns(lookup: &dyn Fn(&str) -> *mut c_void) -> Result<Fns, String> {
+            Ok(Fns {
+                $($name: {
+                    let p = lookup(stringify!($name));
+                    if p.is_null() {
+                        return Err(format!("Lean runtime symbol `{}` not found", stringify!($name)));
+                    }
+                    // SAFETY: the symbol has this C signature in lean.h.
+                    unsafe {
+                        std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn($($t),*) $(-> $r)?>(p)
+                    }
+                },)*
+            })
+        }
+
+        $(
+            #[inline]
+            pub unsafe fn $name($($a: $t),*) $(-> $r)? {
+                // SAFETY: the runtime function of this name, bound with lean.h's signature, on
+                // arguments meeting its contract (the caller's).
+                unsafe { (fns().$name)($($a),*) }
+            }
+        )*
+    };
+}
+
+runtime_fns! {
+    lean_initialize_runtime_module();
+    lean_initialize();
+    lean_io_mark_end_initialization();
+    lean_init_task_manager();
+    lean_initialize_thread();
+    lean_finalize_thread();
+    lean_finalize_task_manager();
+    lean_set_panic_messages(flag: bool);
+    lean_inc_heartbeat();
+    lean_alloc_small_object_core(sz: u32) -> Obj;
+    lean_alloc_object(sz: usize) -> Obj;
+    lean_free_object(o: Obj);
+    lean_dec_ref_cold(o: Obj);
+    lean_inc_ref_huge_n(o: Obj, n: usize);
+    lean_mark_persistent(o: Obj);
+    lean_mark_mt(o: Obj);
+    lean_apply_n(f: Obj, n: u32, args: *mut Obj) -> Obj;
+    lean_apply_m(f: Obj, n: u32, args: *mut Obj) -> Obj;
+    lean_mk_string_unchecked(s: *const c_char, sz: usize, len: usize) -> Obj;
+    lean_cstr_to_nat(s: *const c_char) -> Obj;
+    lean_big_usize_to_nat(n: usize) -> Obj;
+    lean_big_uint64_to_nat(n: u64) -> Obj;
+    lean_usize_of_big_nat(a: Obj) -> usize;
+    lean_uint64_of_big_nat(a: Obj) -> u64;
+    lean_float_of_nat(a: Obj) -> f64;
+    lean_float32_of_nat(a: Obj) -> f32;
+    lean_io_result_show_error(r: Obj);
+    lean_mk_io_user_error(s: Obj) -> Obj;
+    lean_compacted_region_read(fname: Obj, deps: Obj, w: Obj) -> Obj;
+    // `profileit` (library/time_task.cpp): `category` and `opts` borrowed, `f` and `decl` owned.
+    lean_profileit(category: Obj, opts: Obj, f: Obj, decl: Obj) -> Obj;
+}
+
+static FNS: OnceLock<Fns> = OnceLock::new();
+
+/// Whether Lean's runtime is loaded in this process (`load_toolchain` or `load_process`).
+pub fn runtime_loaded() -> bool {
+    FNS.get().is_some()
+}
+
+#[inline]
+fn fns() -> &'static Fns {
+    match FNS.get() {
+        Some(f) => f,
+        None => panic!("the Lean runtime is not loaded (call slean_ir::abi::load_toolchain)"),
+    }
+}
+
+unsafe extern "C" {
+    #[cfg(unix)]
+    fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+    #[cfg(unix)]
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    #[cfg(unix)]
+    fn dlerror() -> *mut c_char;
+    fn fflush(stream: *mut c_void) -> c_int;
+}
+
+#[cfg(windows)]
+unsafe fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    type WinSymtabLookup = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+    static SYMTAB: OnceLock<Option<WinSymtabLookup>> = OnceLock::new();
+    // SAFETY: queries Win32 module handle(s) and slean's in-process PE symbol table (spec 035 FR11)
+    // for the NUL-terminated ASCII symbol name `symbol`.
+    unsafe {
+        if !handle.is_null() {
+            return GetProcAddress(handle, symbol.cast())
+                .map_or(std::ptr::null_mut(), |p| p as *mut c_void);
+        }
+        let lookup = *SYMTAB.get_or_init(|| {
+            let main = GetModuleHandleW(std::ptr::null());
+            if main.is_null() {
+                return None;
+            }
+            GetProcAddress(main, c"slean_win_symtab_lookup".as_ptr().cast())
+                .map(|p| std::mem::transmute::<_, WinSymtabLookup>(p))
+        });
+        if let Some(f) = lookup {
+            let p = f(symbol);
+            if !p.is_null() {
+                return p;
+            }
+        }
+        let main = GetModuleHandleW(std::ptr::null());
+        if !main.is_null()
+            && let Some(p) = GetProcAddress(main, symbol.cast())
+        {
+            return p as *mut c_void;
+        }
+        let proc = GetCurrentProcess();
+        let mut mods = [std::ptr::null_mut(); 256];
+        let mut needed: u32 = 0;
+        if EnumProcessModules(
+            proc,
+            mods.as_mut_ptr(),
+            std::mem::size_of_val(&mods) as u32,
+            &mut needed,
+        ) != 0
+        {
+            let count = (needed as usize / std::mem::size_of::<*mut c_void>()).min(mods.len());
+            for &m in &mods[..count] {
+                if !m.is_null()
+                    && let Some(p) = GetProcAddress(m, symbol.cast())
+                {
+                    return p as *mut c_void;
+                }
+            }
+        }
+        std::ptr::null_mut()
+    }
+}
+
+/// Prints an error message on stderr as Lean's C++ code does (`std::cerr << msg`): `std::cerr` is
+/// tied to `std::cout`, which flushes the C `stdout` that Lean's `IO` writes to, so output printed
+/// before the error appears before it.
+pub fn print_error(msg: &str) {
+    // SAFETY: `fflush(NULL)` flushes every output stream.
+    unsafe { fflush(std::ptr::null_mut()) };
+    eprintln!("{msg}");
+}
+
+type GetHeartbeats = unsafe extern "C" fn() -> u64;
+type SetHeartbeats = unsafe extern "C" fn(u64);
+/// `void lean::register_thread_finalizer(void (*)(void *), void *)`: no precondition.
+type RegisterThreadFinalizer = extern "C" fn(extern "C" fn(*mut c_void), *mut c_void);
+
+/// Lean's `lean::get_num_heartbeats`, `lean::set_heartbeats` and
+/// `lean::register_thread_finalizer` (C++ symbols of the runtime, which slean-rt exports too),
+/// each `None` when the process has no such symbol (unit tests link no runtime).
+fn cxx_fns() -> (
+    Option<GetHeartbeats>,
+    Option<SetHeartbeats>,
+    Option<RegisterThreadFinalizer>,
+) {
+    static F: std::sync::OnceLock<(usize, usize, usize)> = std::sync::OnceLock::new();
+    let &(g, s, r) = F.get_or_init(|| {
+        // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and
+        // Windows (LLP64, spec 035 FR7, FR11).
+        #[cfg(any(target_vendor = "apple", target_os = "windows"))]
+        let set = lookup_symbol("_ZN4lean14set_heartbeatsEy") as usize;
+        #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
+        let set = lookup_symbol("_ZN4lean14set_heartbeatsEm") as usize;
+        (
+            lookup_symbol("_ZN4lean18get_num_heartbeatsEv") as usize,
+            set,
+            lookup_symbol("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
+        )
+    });
+    // SAFETY: each address is 0 (`None`: function pointers have the null niche) or the C++
+    // function `uint64_t get_num_heartbeats()`, `void set_heartbeats(uint64_t)` or
+    // `void register_thread_finalizer(void (*)(void *), void *)`.
+    unsafe {
+        (
+            std::mem::transmute::<usize, Option<GetHeartbeats>>(g),
+            std::mem::transmute::<usize, Option<SetHeartbeats>>(s),
+            std::mem::transmute::<usize, Option<RegisterThreadFinalizer>>(r),
+        )
+    }
+}
+
+/// Lean's `lean::get_num_heartbeats` and `lean::set_heartbeats`: the only way to read and restore
+/// the count without allocating. A runtime without them is an error, not a silent change of every
+/// command's heartbeats.
+fn heartbeat_fns() -> (GetHeartbeats, SetHeartbeats) {
+    match cxx_fns() {
+        (Some(get), Some(set), _) => (get, set),
+        _ => panic!(
+            "slean-ir: the Lean runtime of this process does not export lean::get_num_heartbeats and lean::set_heartbeats; heartbeats would not match Lean's"
+        ),
+    }
+}
+
+/// Runs `f(p)` when this thread ends its Lean code (`lean_finalize_thread`, the end of a task
+/// manager thread): Lean's `register_thread_finalizer`, for per-thread state that must be freed
+/// while the runtime is alive. Nothing without a runtime (unit tests).
+pub fn register_thread_finalizer(f: extern "C" fn(*mut c_void), p: *mut c_void) {
+    if let (_, _, Some(register)) = cxx_fns() {
+        register(f, p);
+    }
+}
+
+/// This thread's heartbeats.
+pub fn heartbeats() -> u64 {
+    // SAFETY: reading this thread's count.
+    unsafe { heartbeat_fns().0() }
+}
+
+/// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
+/// slean-ir allocates where Lean's C++ interpreter allocates none (names for lookups, literal
+/// values), so that heartbeat limits behave exactly as with Lean.
+/// spec 002 FR30: whether this process only compiles object code for another (`cargo xtask
+/// cold-tail`): it runs no Lean code, so it has no heartbeats to keep, nor needs Lean's runtime to
+/// export the functions that read them.
+static COMPILE_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Marks this process as only compiling object code ([`COMPILE_ONLY`]).
+pub fn set_compile_only() {
+    COMPILE_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether this process only compiles object code ([`COMPILE_ONLY`]).
+pub fn compile_only() -> bool {
+    COMPILE_ONLY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn without_heartbeats<R>(f: impl FnOnce() -> R) -> R {
+    if COMPILE_ONLY.load(std::sync::atomic::Ordering::Relaxed) && cxx_fns().0.is_none() {
+        return f();
+    }
+    struct Restore(SetHeartbeats, u64);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            // SAFETY: restoring the count read below.
+            unsafe { (self.0)(self.1) }
+        }
+    }
+    let (get, set) = heartbeat_fns();
+    // SAFETY: reading this thread's count.
+    let _restore = Restore(set, unsafe { get() });
+    f()
+}
+
+const RTLD_NOW: c_int = 2;
+/// `RTLD_GLOBAL`: glibc's 0x100, macOS's 0x8.
+#[cfg(not(target_os = "macos"))]
+const RTLD_GLOBAL: c_int = 0x100;
+/// `RTLD_GLOBAL`: glibc's 0x100, macOS's 0x8.
+#[cfg(target_os = "macos")]
+const RTLD_GLOBAL: c_int = 0x8;
+/// `RTLD_NOLOAD`: only a handle of a library already loaded (glibc's 4, macOS's 0x10).
+#[cfg(not(target_os = "macos"))]
+const RTLD_NOLOAD: c_int = 4;
+#[cfg(target_os = "macos")]
+const RTLD_NOLOAD: c_int = 0x10;
+/// `RTLD_DEFAULT`: null with glibc, `(void *)-2` on macOS.
+#[cfg(not(target_os = "macos"))]
+const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
+/// `RTLD_DEFAULT`: null with glibc, `(void *)-2` on macOS.
+#[cfg(target_os = "macos")]
+const RTLD_DEFAULT: *mut c_void = std::ptr::without_provenance_mut(usize::MAX - 1);
+
+/// Whether a shared library named `name` (its SONAME, or the name it was loaded under) is loaded
+/// in this process. The handle `RTLD_NOLOAD` gives stays open: a loaded library stays loaded.
+pub fn is_loaded(name: &str) -> bool {
+    let Ok(c) = CString::new(name) else {
+        return false;
+    };
+    // RTLD_NOLOAD loads nothing.
+    dl_open(&c, RTLD_NOW | RTLD_NOLOAD).is_ok()
+}
+
+/// Runs the module initializer `sym` (`lean_object* sym(uint8_t builtin)`, as `runModInit`
+/// does) if this process has it: `None` when it has not; else whether it succeeded, an error
+/// shown on stderr as Lean shows it.
+pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
+    let p = lookup_symbol(sym);
+    if p.is_null() {
+        return None;
+    }
+    // SAFETY: `p` is a module initializer, `lean_object *(uint8_t)` returning an owned `IO`
+    // result; the runtime is initialized.
+    unsafe {
+        let f = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
+        let r = f(u8::from(builtin));
+        let ok = lean_io_result_is_ok(r);
+        if !ok {
+            lean_io_result_show_error(r);
+        }
+        lean_dec(r);
+        Some(ok)
+    }
+}
+
+/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), and only that: no
+/// heartbeat switch, no listing among the ahead-of-time libraries ([`load_library`]).
+pub fn open_library(path: &Path) -> Result<(), String> {
+    open_global(path).map(|_| ())
+}
+
+/// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own.
+fn registered_symbols() -> &'static std::sync::RwLock<std::collections::HashMap<String, usize>> {
+    static S: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, usize>>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Makes `lookup_symbol(name)` find `addr`.
+pub fn register_symbol(name: &str, addr: usize) {
+    registered_symbols()
+        .write()
+        .unwrap()
+        .insert(name.to_string(), addr);
+}
+
+/// The compiled code this process does not resolve by name (spec 004 FR26): `(exact names,
+/// prefixes)`. The multi-call binary running as one tool hides the packages of the other tools,
+/// which that tool's own executable did not link: their initializers would make the interpreter
+/// and `runModInit` treat those modules as native here (spec 015 FR16) and run their code with
+/// their `builtin_initialize` state never set up.
+static HIDDEN: OnceLock<(Vec<String>, Vec<String>)> = OnceLock::new();
+
+/// Hides `exact` names and names starting with one of `prefixes` from [`lookup_symbol`] (see
+/// [`HIDDEN`]); the first call wins.
+pub fn hide_symbols(exact: Vec<String>, prefixes: Vec<String>) {
+    let _ = HIDDEN.set((exact, prefixes));
+}
+
+/// Whether `name` is one of `exact` or starts with one of `prefixes`.
+pub fn hidden_by(exact: &[String], prefixes: &[String], name: &str) -> bool {
+    exact.iter().any(|e| e == name) || prefixes.iter().any(|p| name.starts_with(p.as_str()))
+}
+
+/// Whether [`hide_symbols`] hides `name` (and no [`reveal_package`] revealed it since).
+pub fn is_hidden(name: &str) -> bool {
+    HIDDEN
+        .get()
+        .is_some_and(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+        && !REVEALED
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+}
+
+/// The names of package `p`'s compiled code that a tool hides (spec 004 FR26): its modules'
+/// initializers (`initialize_P`, `initialize_P_…`, in every phase) and its declarations
+/// (`l_P_…`, `l___private_P_…`), as exact names and prefixes for [`hide_symbols`].
+pub fn package_symbols(p: &str) -> (Vec<String>, Vec<String>) {
+    let mut exact = Vec::new();
+    let mut prefixes = Vec::new();
+    for phase in ["", "runtime_", "meta_"] {
+        exact.push(format!("{phase}initialize_{p}"));
+        prefixes.push(format!("{phase}initialize_{p}_"));
+    }
+    prefixes.push(format!("l_{p}_"));
+    prefixes.push(format!("l___private_{p}_"));
+    (exact, prefixes)
+}
+
+/// The packages [`reveal_package`] revealed, as [`package_symbols`].
+static REVEALED: std::sync::RwLock<Vec<(Vec<String>, Vec<String>)>> =
+    std::sync::RwLock::new(Vec::new());
+
+/// spec 035 FR10: package `p`'s compiled code is visible to [`lookup_symbol`] again, whatever
+/// [`hide_symbols`] hid: the program loaded slean's own library under the package's name (Lake
+/// names the toolchain's `lib/lean/libLake_shared.so`, a link to slean's `libleanshared`, as the
+/// plugin of modules that import Lake). Stock Lean's process then has the package's code linked
+/// and initialized by the plugin; slean's has it in its own executable, which `runModInit` now
+/// initializes module by module (v4.37 treats a module whose initializer it does not find as
+/// having no native code, and every module importing it too: Verso's plugin modules then ran
+/// their `[init]` declarations twice, "Option already exists").
+pub fn reveal_package(p: &str) {
+    let mut revealed = REVEALED.write().unwrap_or_else(|e| e.into_inner());
+    let symbols = package_symbols(p);
+    if !revealed.contains(&symbols) {
+        revealed.push(symbols);
+    }
+}
+
+/// Looks a symbol up among the registered ones, then in the running process and every library it
+/// loaded globally; a name [`hide_symbols`] hides is not found.
+pub fn lookup_symbol(name: &str) -> *mut c_void {
+    if is_hidden(name) {
+        return std::ptr::null_mut();
+    }
+    if let Some(&p) = registered_symbols().read().unwrap().get(name) {
+        return p as *mut c_void;
+    }
+    dynamic_symbol(name)
+}
+
+/// The dynamic linker's process-wide definition of `name` (`dlsym(RTLD_DEFAULT)`), null when none.
+fn dynamic_symbol(name: &str) -> *mut c_void {
+    let Ok(c) = CString::new(name) else {
+        return std::ptr::null_mut();
+    };
+    // SAFETY: dlsym with a valid C string.
+    unsafe { dlsym(RTLD_DEFAULT, c.as_ptr()) }
+}
+
+/// spec 015 FR18: whether a library loaded now can bind `name`: the dynamic linker's definition
+/// (`dlsym(RTLD_DEFAULT)`), whatever [`lookup_symbol`] answers from the functions slean-ir
+/// compiled and registered in this process, which are in no symbol table a library sees.
+pub fn bindable(name: &str) -> bool {
+    !dynamic_symbol(name).is_null()
+}
+
+/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), noted among the objects
+/// whose functions may implement declarations ([`lookup_native`]).
+fn open_global(path: &Path) -> Result<*mut c_void, String> {
+    let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    let h = dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
+        .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
+    allow_native_object(path);
+    Ok(h)
+}
+
+/// The objects besides the executable whose functions may implement declarations by name
+/// ([`lookup_native`]), by canonical path: the libraries slean-ir opened (sealed ahead-of-time
+/// libraries and shims, the toolchain's runtime library) and those the user named (`--plugin`,
+/// `--load-dynlib`, `Lean.loadDynlib`).
+fn native_objects() -> &'static std::sync::RwLock<std::collections::HashSet<PathBuf>> {
+    static S: std::sync::OnceLock<std::sync::RwLock<std::collections::HashSet<PathBuf>>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Notes the shared library `path` (one the user named, about to be loaded) among the objects
+/// whose functions may implement declarations.
+pub fn allow_native_object(path: &Path) {
+    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    native_objects().write().unwrap().insert(p);
+}
+
+/// The math functions of the C library that Lean's own `@[extern]` declarations name (`Float` and
+/// `Float32`: `Init/Data/Float.lean`, `Init/Data/Float32.lean`): functions of floating-point
+/// values only, which may implement a declaration wherever they are defined.
+pub const LIBM_NATIVES: &[&str] = &[
+    "acos", "acosf", "acosh", "acoshf", "asin", "asinf", "asinh", "asinhf", "atan", "atan2",
+    "atan2f", "atanf", "atanh", "atanhf", "cbrt", "cbrtf", "ceil", "ceilf", "cos", "cosf", "cosh",
+    "coshf", "exp", "exp2", "exp2f", "expf", "fabs", "fabsf", "floor", "floorf", "fma", "fmaf",
+    "log", "log10", "log10f", "log2", "log2f", "logf", "pow", "powf", "round", "roundf", "sin",
+    "sinf", "sinh", "sinhf", "sqrt", "sqrtf", "tan", "tanf", "tanh", "tanhf",
+];
+
+/// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
+/// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
+/// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
+/// executable, by a library slean-ir opened or the user named ([`allow_native_object`]), by
+/// slean-ir at run time, or is one of [`LIBM_NATIVES`]: never another function of the C library or
+/// the system's other libraries (`system`, `execve`, `memcpy`, `dlsym`, ...), which IR from a
+/// file must not reach. A refusal is noted in the probe log (`native-refused`).
+pub fn lookup_native(name: &str) -> *mut c_void {
+    // spec 002 FR30: compiling object code for the slean binary in a process without Lean's runtime
+    // (`cargo xtask cold-tail`), every C function is the binary's runtime's or its Init/Std archive's:
+    // object code calls it by symbol, and the binary's link fails on one neither defines. (A
+    // non-null marker, never called: only object code is compiled in such a process.) Still only
+    // Lean's and slean's own names and libm's (spec 003 FR14): never another C library function.
+    if compile_only() && !runtime_loaded() {
+        let ours = ["lean_", "l_", "initialize_", "slean_"]
+            .iter()
+            .any(|p| name.starts_with(p));
+        return if ours || LIBM_NATIVES.contains(&name) {
+            std::ptr::NonNull::<c_void>::dangling().as_ptr()
+        } else {
+            std::ptr::null_mut()
+        };
+    }
+    let p = lookup_symbol(name);
+    if p.is_null()
+        || LIBM_NATIVES.contains(&name)
+        || registered_symbols().read().unwrap().contains_key(name)
+        || in_executable(p as usize)
+    {
+        return p;
+    }
+    // The object that defines it: from `/proc/self/maps` (the kernel's canonical paths), else
+    // (no `/proc`: macOS) from `dladdr`, which scans the object's whole symbol table.
+    let file = match mapped_file(p as usize, false) {
+        Some(file) => file,
+        None => {
+            static EXE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+            let exe =
+                *EXE.get_or_init(|| object_of(lookup_symbol as *const c_void).map_or(0, |o| o.1));
+            let Some((file, base)) = object_of(p) else {
+                return std::ptr::null_mut();
+            };
+            if base == exe {
+                return p;
+            }
+            std::fs::canonicalize(&file).unwrap_or(file)
+        }
+    };
+    // The object holding slean's own code is as trusted as the executable: under a thin launcher
+    // (`bin/lean` a small program over `lib/lean/libleanshared.so`, slean's shared library), the
+    // declarations' compiled code is that library's, not the executable's.
+    static OWN: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    if OWN
+        .get_or_init(|| mapped_file(lookup_symbol as *const () as usize, false))
+        .as_ref()
+        == Some(&file)
+    {
+        return p;
+    }
+    if native_objects().read().unwrap().contains(&file) {
+        return p;
+    }
+    // The mappings read before may be stale: a file mapped then unmapped since (an `.olean` or `.ir`
+    // file read to compile a shim) leaves its addresses to a library loaded later. Read them again
+    // before refusing.
+    if let Some(fresh) = mapped_file(p as usize, true)
+        && fresh != file
+        && native_objects().read().unwrap().contains(&fresh)
+    {
+        return p;
+    }
+    if crate::probe::enabled() {
+        crate::probe::line(&format!("native-refused\t{name}\t{}", file.display()));
+    }
+    std::ptr::null_mut()
+}
+
+/// The process's file mappings as `/proc/self/maps` last gave them ([`mapped_file`]).
+static MAPPINGS: std::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
+    std::sync::RwLock::new(Vec::new());
+
+/// The file mapped at `addr` (its zero-initialized data included), from `/proc/self/maps`, read
+/// again when `addr` is in no mapping read before (a library loaded since); `None` without
+/// `/proc`, or for an address of no file (the heap, compiled code), whose path is empty.
+fn mapped_file(addr: usize, fresh: bool) -> Option<PathBuf> {
+    let find = |maps: &[(usize, usize, PathBuf)]| {
+        let i = maps.partition_point(|m| m.1 <= addr);
+        maps.get(i).filter(|m| m.0 <= addr).map(|m| m.2.clone())
+    };
+    if !fresh && let Some(f) = find(&MAPPINGS.read().unwrap()) {
+        return (!f.as_os_str().is_empty()).then_some(f);
+    }
+    let text = std::fs::read_to_string("/proc/self/maps").ok()?;
+    let mut maps = MAPPINGS.write().unwrap();
+    *maps = file_mappings(&text);
+    find(&maps).filter(|f| !f.as_os_str().is_empty())
+}
+
+/// The mappings of `maps` (`/proc/self/maps`' text) by address, with their files' paths (empty
+/// for an anonymous mapping, but one that starts where a file's ends: its `.bss`, given that
+/// file). A file replaced since it was mapped is named with ` (deleted)`, dropped here.
+fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
+    let mut out: Vec<(usize, usize, PathBuf)> = Vec::new();
+    for line in maps.lines() {
+        // `start-end perms offset dev inode` then the path, which may hold spaces.
+        let mut rest = line;
+        let mut fields = Vec::with_capacity(5);
+        for _ in 0..5 {
+            rest = rest.trim_start();
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            fields.push(&rest[..end]);
+            rest = &rest[end..];
+        }
+        let path = rest.trim().trim_end_matches(" (deleted)");
+        let Some((start, end)) = fields[0].split_once('-').and_then(|(s, e)| {
+            Some((
+                usize::from_str_radix(s, 16).ok()?,
+                usize::from_str_radix(e, 16).ok()?,
+            ))
+        }) else {
+            continue;
+        };
+        let path = if path.is_empty()
+            && let Some(last) = out.last()
+            && last.1 == start
+            && !last.2.as_os_str().is_empty()
+        {
+            last.2.clone()
+        } else if path.starts_with('/') {
+            PathBuf::from(path)
+        } else {
+            // anonymous, or a kernel name (`[heap]`, `[stack]`, `[vdso]`)
+            PathBuf::new()
+        };
+        out.push((start, end, path));
+    }
+    out.sort_by_key(|m| m.0);
+    out
+}
+
+/// Whether `addr` is in the running executable's own segments (its file's, and the
+/// zero-initialized data that follows them), computed once: from its ELF program headers on
+/// Linux ([`auxv_executable_ranges`]), its Mach-O load commands on macOS. A fast test before
+/// `dladdr`, which scans the executable's whole symbol table (hundreds of thousands of exported
+/// symbols in slean's binary: 6% of `core/interpreter`'s cycles when every native lookup asked
+/// it). Where neither applies, always false, and `dladdr` decides.
+fn in_executable(addr: usize) -> bool {
+    static RANGES: std::sync::OnceLock<Vec<(usize, usize)>> = std::sync::OnceLock::new();
+    RANGES
+        .get_or_init(|| {
+            auxv_executable_ranges()
+                .or_else(pe_executable_ranges)
+                .unwrap_or_else(mach_o_executable_ranges)
+        })
+        .iter()
+        .any(|&(start, end)| start <= addr && addr < end)
+}
+
+/// On Windows: the running executable's loaded PE image range via `GetModuleHandleW(NULL)` +
+/// `GetModuleInformation` (spec 035 FR11).
+fn pe_executable_ranges() -> Option<Vec<(usize, usize)>> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows_sys::Win32::System::ProcessStatus::{GetModuleInformation, MODULEINFO};
+        use windows_sys::Win32::System::Threading::GetCurrentProcess;
+        // SAFETY: queries the main executable's own base address and image size.
+        unsafe {
+            let hmod = GetModuleHandleW(std::ptr::null());
+            if hmod.is_null() {
+                return None;
+            }
+            let mut info: MODULEINFO = std::mem::zeroed();
+            if GetModuleInformation(
+                GetCurrentProcess(),
+                hmod,
+                &mut info,
+                std::mem::size_of::<MODULEINFO>() as u32,
+            ) == 0
+                || info.SizeOfImage == 0
+            {
+                return None;
+            }
+            let start = info.lpBaseOfDll as usize;
+            return Some(vec![(start, start + info.SizeOfImage as usize)]);
+        }
+    }
+    #[allow(unreachable_code)]
+    None
+}
+
+/// Without `/proc` (macOS): the executable's segments from its Mach-O load commands (read through
+/// a cache: only the header's pages), slid to where its `__TEXT` landed (`dladdr` once, on a
+/// function of slean-ir's own); `__PAGEZERO`, which maps nothing, left out. Empty elsewhere, or
+/// when the file cannot be read, and `dladdr` decides.
+fn mach_o_executable_ranges() -> Vec<(usize, usize)> {
+    #[cfg(target_vendor = "apple")]
+    {
+        use object::read::{Object, ObjectSegment};
+        let Some((_, base)) = object_of(lookup_symbol as *const c_void) else {
+            return Vec::new();
+        };
+        let Some(file) = std::env::current_exe()
+            .ok()
+            .and_then(|p| std::fs::File::open(p).ok())
+        else {
+            return Vec::new();
+        };
+        let cache = object::read::ReadCache::new(file);
+        let Ok(exe) = object::File::parse(&cache) else {
+            return Vec::new();
+        };
+        let segments: Vec<_> = exe
+            .segments()
+            .filter(|s| s.size() > 0 && s.name().ok().flatten() != Some("__PAGEZERO"))
+            .collect();
+        let Some(text) = segments
+            .iter()
+            .find(|s| s.file_range().0 == 0 && s.file_range().1 > 0)
+        else {
+            return Vec::new();
+        };
+        let slide = base.wrapping_sub(text.address() as usize);
+        return segments
+            .iter()
+            .map(|s| {
+                let start = (s.address() as usize).wrapping_add(slide);
+                (start, start + s.size() as usize)
+            })
+            .collect();
+    }
+    #[allow(unreachable_code)]
+    Vec::new()
+}
+
+/// The executable's loaded segments on Linux: its program headers, read from the file, slid by
+/// where the dynamic loader put them (`AT_PHDR` in `/proc/self/auxv`). Not `/proc/self/maps`,
+/// which holds a line per mapped file: 55k lines (~10 ms to read) once `import Mathlib` mapped its
+/// `.olean` files. `None` without `/proc` or for a file that is not a 64-bit little-endian ELF.
+fn auxv_executable_ranges() -> Option<Vec<(usize, usize)>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let auxv = std::fs::read("/proc/self/auxv").ok()?;
+    // (type, value) pairs of words, ending with AT_NULL; AT_PHDR = 3
+    let phdr = auxv
+        .chunks_exact(16)
+        .map(|kv| {
+            (
+                u64::from_le_bytes(kv[..8].try_into().unwrap()),
+                u64::from_le_bytes(kv[8..].try_into().unwrap()),
+            )
+        })
+        .take_while(|&(k, _)| k != 0)
+        .find(|&(k, _)| k == 3)?
+        .1 as usize;
+    let mut f = std::fs::File::open("/proc/self/exe").ok()?;
+    let mut header = [0u8; 64];
+    f.read_exact(&mut header).ok()?;
+    let phoff = u64::from_le_bytes(header[0x20..0x28].try_into().unwrap());
+    let size = u16::from_le_bytes(header[0x36..0x38].try_into().unwrap()) as usize
+        * u16::from_le_bytes(header[0x38..0x3a].try_into().unwrap()) as usize;
+    let mut phdrs = vec![0u8; size];
+    f.seek(SeekFrom::Start(phoff)).ok()?;
+    f.read_exact(&mut phdrs).ok()?;
+    elf_load_ranges(phdr, &header, &phdrs)
+}
+
+/// The `PT_LOAD` segments' address ranges (`p_vaddr` to `p_vaddr + p_memsz`, so the
+/// zero-initialized data included) of the ELF file whose 64-byte `header` and program headers
+/// `phdrs` were read from it, once loaded with its program headers at address `phdr`: slid by
+/// `phdr` less `PT_PHDR`'s `p_vaddr` (or, without one, less the address of the file's
+/// `e_phoff`).
+fn elf_load_ranges(phdr: usize, header: &[u8], phdrs: &[u8]) -> Option<Vec<(usize, usize)>> {
+    if header.len() < 64 || &header[..4] != b"\x7fELF" || header[4] != 2 || header[5] != 1 {
+        return None;
+    }
+    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap()) as usize;
+    let entsize = u16::from_le_bytes(header[0x36..0x38].try_into().unwrap()) as usize;
+    if entsize < 56 {
+        return None;
+    }
+    let phoff = u64_at(header, 0x20);
+    // (type, offset, vaddr, memsz) of each program header
+    let segments: Vec<(u32, usize, usize, usize)> = phdrs
+        .chunks_exact(entsize)
+        .map(|p| (u32_at(p, 0), u64_at(p, 8), u64_at(p, 16), u64_at(p, 40)))
+        .collect();
+    let phdr_vaddr = segments
+        .iter()
+        .find(|s| s.0 == 6)
+        .map(|s| s.2)
+        .or_else(|| {
+            // the PT_LOAD segment holding the program headers
+            segments
+                .iter()
+                .find(|s| s.0 == 1 && s.1 <= phoff && phoff < s.1 + s.3)
+                .map(|s| s.2 + (phoff - s.1))
+        })?;
+    let base = phdr.wrapping_sub(phdr_vaddr);
+    Some(
+        segments
+            .iter()
+            .filter(|s| s.0 == 1 && s.3 > 0)
+            .map(|s| (base.wrapping_add(s.2), base.wrapping_add(s.2 + s.3)))
+            .collect(),
+    )
+}
+
+/// `dlopen(name, flags)`: the handle, or `dlerror`'s message (on Windows, `GetModuleHandleW` for
+/// `RTLD_NOLOAD` or `LoadLibraryW` otherwise).
+fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
+    #[cfg(unix)]
+    {
+        // SAFETY: dlopen with a valid C string; dlerror returns a C string, or null when nothing
+        // failed (a `RTLD_NOLOAD` miss sets no error).
+        let (h, err) = unsafe {
+            let h = dlopen(name.as_ptr(), flags);
+            let err = h.is_null().then(|| {
+                let e = dlerror();
+                if e.is_null() {
+                    "not loaded".to_string()
+                } else {
+                    std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned()
+                }
+            });
+            (h, err)
+        };
+        match err {
+            Some(e) => Err(e),
+            None => Ok(h),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::GetLastError;
+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+        let s = name.to_string_lossy();
+        let wide: Vec<u16> = std::ffi::OsStr::new(s.as_ref())
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        // SAFETY: `wide` is a NUL-terminated UTF-16 module path/name.
+        let h = unsafe {
+            if flags & RTLD_NOLOAD != 0 {
+                GetModuleHandleW(wide.as_ptr())
+            } else {
+                LoadLibraryW(wide.as_ptr())
+            }
+        };
+        if h.is_null() {
+            // SAFETY: reads thread-local Win32 error code.
+            let code = unsafe { GetLastError() };
+            Err(format!("Win32 error {code}"))
+        } else {
+            Ok(h)
+        }
+    }
+}
+
+/// The handles of the libraries [`load_library`] loaded, in load order.
+fn loaded_libraries() -> &'static std::sync::RwLock<Vec<usize>> {
+    static L: std::sync::RwLock<Vec<usize>> = std::sync::RwLock::new(Vec::new());
+    &L
+}
+
+/// spec 015 FR13: the symbol `name` from the libraries [`load_library`] loaded, the first loaded
+/// first (an overlay, then its base: each handle's lookup covers its dependencies), else from the
+/// whole process: the binding the dynamic loader would give a symbol only those libraries
+/// define, without searching the executable's table first.
+pub fn lookup_loaded_symbol(name: &std::ffi::CStr) -> *mut c_void {
+    let libs = loaded_libraries().read().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: dlsym with handles dlopen returned (never closed) and a valid C string.
+    unsafe {
+        for &h in libs.iter() {
+            let p = dlsym(h as *mut c_void, name.as_ptr());
+            if !p.is_null() {
+                return p;
+            }
+        }
+        dlsym(RTLD_DEFAULT, name.as_ptr())
+    }
+}
+
+/// Set in the environment of the `lean --print-prefix` that [`toolchain_dir`] runs: that process
+/// does not run one in turn.
+const PRINT_PREFIX_PROBE: &str = "SLEAN_INTERNAL_PRINT_PREFIX_PROBE";
+
+/// The directory of the reference Lean toolchain: `$LEAN_SYSROOT`, else the toolchain this
+/// executable is in ([`toolchain_of_exe`]), else `lean --print-prefix`. That last one is never run
+/// from a process it started ([`PRINT_PREFIX_PROBE`]): slean's initializers can need the
+/// toolchain (an `init!` constant computed from IR, spec 016 FR22), and when the `lean` on `PATH`
+/// is this binary, or elan's proxy for it, each `lean --print-prefix` started another one while
+/// initializing, without end (a release's `lean --version` started 13,900 processes).
+pub fn toolchain_dir() -> Result<PathBuf, String> {
+    toolchain_dir_from(
+        std::env::var_os("LEAN_SYSROOT"),
+        std::env::current_exe().ok(),
+        std::env::var_os(PRINT_PREFIX_PROBE).is_some(),
+    )
+}
+
+/// [`toolchain_dir`] given `$LEAN_SYSROOT`, the executable's path and whether this process is a
+/// `lean --print-prefix` that [`toolchain_dir`] started.
+fn toolchain_dir_from(
+    sysroot: Option<std::ffi::OsString>,
+    exe: Option<PathBuf>,
+    in_probe: bool,
+) -> Result<PathBuf, String> {
+    if let Some(p) = sysroot {
+        return Ok(PathBuf::from(p));
+    }
+    if let Some(p) = exe.as_deref().and_then(toolchain_of_exe) {
+        return Ok(p);
+    }
+    if in_probe {
+        return Err(
+            "Lean toolchain not found: set LEAN_SYSROOT (a `lean --print-prefix` does not run another)"
+                .to_string(),
+        );
+    }
+    let out = std::process::Command::new("lean")
+        .arg("--print-prefix")
+        .env(PRINT_PREFIX_PROBE, "1")
+        .output()
+        .map_err(|e| {
+            format!("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH ({e})")
+        })?;
+    if !out.status.success() {
+        return Err("`lean --print-prefix` failed".to_string());
+    }
+    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+}
+
+/// The toolchain an executable at `exe` belongs to: `<prefix>` of `<prefix>/bin/<exe>` when
+/// `<prefix>/lib/lean` is a directory (Lean's own `--print-prefix` is the executable's directory's
+/// parent).
+pub fn toolchain_of_exe(exe: &Path) -> Option<PathBuf> {
+    let prefix = exe.parent()?.parent()?;
+    prefix
+        .join("lib")
+        .join("lean")
+        .is_dir()
+        .then(|| prefix.to_path_buf())
+}
+
+/// Loads the Lean runtime (and all of Lean's compiled code) from `libleanshared` of the toolchain
+/// in `dir`, globally, so that native symbols can be found with [`lookup_symbol`]. Idempotent.
+pub fn load_toolchain(dir: &Path) -> Result<(), String> {
+    if FNS.get().is_some() {
+        return Ok(());
+    }
+    // `libleanshared.so`, `.dylib` on macOS.
+    let lib = dir
+        .join("lib")
+        .join("lean")
+        .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
+    open_global(&lib)?;
+    load_process()
+}
+
+/// spec 035 FR10: whether `path` is slean's own shared library (it exports the multi-call binary's
+/// entry point, `slean_lib_main`): the toolchain's `libleanshared.so` under any of its names, which
+/// a slean process never loads (it would bring a second runtime). Read once per file.
+pub fn is_slean_library(path: &Path) -> bool {
+    use object::read::{Object, ObjectSymbol};
+    static SEEN: std::sync::Mutex<Vec<(PathBuf, bool)>> = std::sync::Mutex::new(Vec::new());
+    let Ok(real) = std::fs::canonicalize(path) else {
+        return false;
+    };
+    if let Some(&(_, own)) = SEEN.lock().unwrap().iter().find(|(p, _)| *p == real) {
+        return own;
+    }
+    let own = std::fs::File::open(&real).is_ok_and(|file| {
+        let cache = object::read::ReadCache::new(file);
+        object::File::parse(&cache).is_ok_and(|f| {
+            // A Mach-O library's exports are in its symbol table, named with a leading underscore;
+            // a PE DLL's exports are in its export table (`f.exports()`).
+            if f.format() == object::BinaryFormat::MachO {
+                f.symbols()
+                    .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "_slean_lib_main"))
+            } else if f.format() == object::BinaryFormat::Pe {
+                f.exports().is_ok_and(|mut ex| {
+                    ex.any(|e| {
+                        e.is_ok_and(|e| {
+                            matches!(e.name(), object::NameOrOrdinal::Name(b"slean_lib_main"))
+                        })
+                    })
+                })
+            } else {
+                f.dynamic_symbols()
+                    .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "slean_lib_main"))
+            }
+        })
+    });
+    SEEN.lock().unwrap().push((real, own));
+    own
+}
+
+/// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's
+/// `loadDynlib`), so that [`lookup_symbol`] finds its symbols.
+pub fn load_library(path: &Path) -> Result<(), String> {
+    let h = open_global(path)?;
+    loaded_libraries()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(h as usize);
+    // Native code from `slean-ir aot` charges the heartbeats the interpreter would spend
+    // unless `SLEAN_OFF=aot-charge` clears the library's switch.
+    if slean_config::off("aot-charge") {
+        // SAFETY: dlsym on a handle dlopen returned; the symbol is a byte of writable data.
+        unsafe {
+            let flag = dlsym(h, c"slean_aot_charge_heartbeats".as_ptr());
+            if !flag.is_null() {
+                *(flag as *mut u8) = 0;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[repr(C)]
+struct DlInfo {
+    dli_fname: *const std::ffi::c_char,
+    dli_fbase: *mut c_void,
+    dli_sname: *const std::ffi::c_char,
+    dli_saddr: *mut c_void,
+}
+
+#[cfg(unix)]
+unsafe extern "C" {
+    fn dladdr(addr: *const c_void, info: *mut DlInfo) -> std::ffi::c_int;
+}
+
+/// The object (its file, as the dynamic loader names it, and its load address) that defines the
+/// address `addr`.
+fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
+    #[cfg(unix)]
+    {
+        let mut info = DlInfo {
+            dli_fname: std::ptr::null(),
+            dli_fbase: std::ptr::null_mut(),
+            dli_sname: std::ptr::null(),
+            dli_saddr: std::ptr::null_mut(),
+        };
+        // SAFETY: dladdr fills `info` for an address of the process; its file name is a C string
+        // owned by the dynamic loader, copied here.
+        unsafe {
+            if dladdr(addr, &mut info) == 0 || info.dli_fname.is_null() {
+                return None;
+            }
+            let file = std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy();
+            Some((PathBuf::from(file.as_ref()), info.dli_fbase as usize))
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::LibraryLoader::{
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            GetModuleFileNameW, GetModuleHandleExW,
+        };
+        // SAFETY: queries the loaded PE module containing `addr` and copies its UTF-16 path.
+        unsafe {
+            let mut hmod = std::ptr::null_mut();
+            if GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                    | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                addr as *const u16,
+                &mut hmod,
+            ) == 0
+                || hmod.is_null()
+            {
+                return None;
+            }
+            let mut buf = vec![0u16; 1024];
+            let n = GetModuleFileNameW(hmod, buf.as_mut_ptr(), buf.len() as u32) as usize;
+            if n == 0 || n >= buf.len() {
+                return None;
+            }
+            Some((
+                PathBuf::from(String::from_utf16_lossy(&buf[..n])),
+                hmod as usize,
+            ))
+        }
+    }
+}
+
+/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`, `.slean.dylib` on
+/// macOS).
+pub fn in_aot_library(addr: usize) -> bool {
+    !in_executable(addr)
+        && object_of(addr as *const c_void).is_some_and(|(file, _)| {
+            file.as_os_str()
+                .as_encoded_bytes()
+                .ends_with(format!(".slean{}", std::env::consts::DLL_SUFFIX).as_bytes())
+        })
+}
+
+/// spec 002 FR30: a runtime function a binary linked without Init's C (B0) lacks: two of them are
+/// Lean definitions of `Init.Data.OfScientific` (`@[export lean_float_of_nat] Float.ofNat`,
+/// `lean_float32_of_nat`), bound to their IR compiled at the first call; null for any other.
+fn from_ir_fallback(name: &str) -> *mut c_void {
+    match name {
+        "lean_float_of_nat" => float_of_nat_from_ir as *mut c_void,
+        "lean_float32_of_nat" => float32_of_nat_from_ir as *mut c_void,
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// The address of `symbol` compiled from its IR, once (aborting when it cannot be: its caller has
+/// no way to report it).
+fn compiled_from_ir(cell: &std::sync::OnceLock<usize>, symbol: &str) -> usize {
+    *cell.get_or_init(|| {
+        crate::jit::resolve::resolve_symbol(symbol).unwrap_or_else(|e| {
+            eprintln!("slean: {symbol} is not linked, and its IR: {e}");
+            std::process::abort()
+        })
+    })
+}
+
+extern "C-unwind" fn float_of_nat_from_ir(a: Obj) -> f64 {
+    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let f = compiled_from_ir(&F, "lean_float_of_nat");
+    // SAFETY: the compiled `Float.ofNat` (`Nat` to `Float`, its C signature), on the caller's `Nat`.
+    unsafe { std::mem::transmute::<usize, extern "C-unwind" fn(Obj) -> f64>(f)(a) }
+}
+
+extern "C-unwind" fn float32_of_nat_from_ir(a: Obj) -> f32 {
+    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let f = compiled_from_ir(&F, "lean_float32_of_nat");
+    // SAFETY: the compiled `Float32.ofNat` (`Nat` to `Float32`, its C signature), on the caller's `Nat`.
+    unsafe { std::mem::transmute::<usize, extern "C-unwind" fn(Obj) -> f32>(f)(a) }
+}
+
+/// Binds the runtime functions from the running process (the runtime is linked in or was loaded
+/// globally). Idempotent.
+pub fn load_process() -> Result<(), String> {
+    if FNS.get().is_some() {
+        return Ok(());
+    }
+    let f = load_fns(&|name| {
+        let p = lookup_symbol(name);
+        if p.is_null() {
+            from_ir_fallback(name)
+        } else {
+            p
+        }
+    })?;
+    let _ = FNS.set(f);
+    Ok(())
+}
+
+// --- lean.h static-inline functions ---
+
+#[inline]
+pub fn lean_is_scalar(o: Obj) -> bool {
+    (o as usize) & 1 == 1
+}
+
+#[inline]
+pub fn lean_box(n: usize) -> Obj {
+    ((n << 1) | 1) as Obj
+}
+
+#[inline]
+pub fn lean_unbox(o: Obj) -> usize {
+    (o as usize) >> 1
+}
+
+#[inline]
+fn lean_align(v: usize, a: usize) -> usize {
+    v.div_ceil(a) * a
+}
+
+pub fn lean_io_mk_world() -> Obj {
+    lean_box(0)
+}
+
+#[cfg(feature = "memcheck")]
+unsafe extern "C" {
+    fn slean_memcheck_bad(o: Obj, op: *const c_char) -> !;
+}
+
+/// `lean_closure_object`.
+#[repr(C)]
+pub struct lean_closure_object {
+    pub m_header: lean_object,
+    pub m_fun: *mut c_void,
+    pub m_arity: u16,
+    pub m_num_fixed: u16,
+}
+
+/// Defines lean.h's static-inline functions, ported with their names and semantics (release
+/// configuration: mimalloc, 64-bit) over the runtime functions bound above: one audited definition
+/// for all of them. Each body is a transliteration of the lean.h function of the same name, and
+/// its contract is lean.h's: the caller passes valid objects of the kinds the C signature names
+/// (owned or borrowed as there), with indices and offsets inside the object.
+macro_rules! lean_h {
+    ($(
+        $(#[$m:meta])*
+        $vis:vis fn $name:ident $(<$($lt:lifetime),*>)? ($($a:ident: $t:ty),* $(,)?) $(-> $r:ty)?
+        $body:block
+    )*) => {
+        $(
+            $(#[$m])*
+            #[inline]
+            #[allow(unused_unsafe)]
+            $vis unsafe fn $name $(<$($lt),*>)? ($($a: $t),*) $(-> $r)? {
+                // SAFETY: lean.h's function of this name, on arguments meeting its contract (the
+                // caller's).
+                unsafe { $body }
+            }
+        )*
+    };
+}
+
+lean_h! {
+    pub fn lean_ptr_tag(o: Obj) -> u8 {
+        (*o).m_tag
+    }
+
+    pub fn lean_ptr_other(o: Obj) -> u8 {
+        (*o).m_other
+    }
+
+    pub fn lean_obj_tag(o: Obj) -> usize {
+        if lean_is_scalar(o) {
+            lean_unbox(o)
+        } else {
+            lean_ptr_tag(o) as usize
+        }
+    }
+
+    fn rc_atomic(o: Obj) -> &'static std::sync::atomic::AtomicI32 {
+        std::sync::atomic::AtomicI32::from_ptr(&raw mut (*o).m_rc)
+    }
+
+    fn get_rc(o: Obj) -> i32 {
+        rc_atomic(o).load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn lean_is_st(o: Obj) -> bool {
+        get_rc(o) > 0
+    }
+
+    pub fn lean_is_persistent(o: Obj) -> bool {
+        get_rc(o) == 0
+    }
+
+    /// With `memcheck`, aborts with slean-rt's report if `o` was freed (poisoned: slean-rt's
+    /// `memcheck::POISON_RC` and tag 255).
+    fn memcheck(o: Obj, op: &std::ffi::CStr) {
+        #[cfg(feature = "memcheck")]
+        {
+            if (*o).m_rc == 0x0DB0_DEAD && (*o).m_tag == 255 && (*o).m_other == 0xDB {
+                slean_memcheck_bad(o, op.as_ptr());
+            }
+        }
+        let _ = (o, op);
+    }
+
+    pub fn lean_inc_ref_n(o: Obj, n: usize) {
+        memcheck(o, c"inc");
+        if n > LEAN_RC_INC_MAX {
+            lean_inc_ref_huge_n(o, n);
+            return;
+        }
+        let rc = get_rc(o);
+        if rc > 0 {
+            (*o).m_rc = (rc as u32).wrapping_add(n as u32) as i32;
+        } else if (rc as u32) > (LEAN_RC_STICKY as u32) {
+            rc_atomic(o).fetch_sub(n as i32, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    pub fn lean_inc_ref(o: Obj) {
+        lean_inc_ref_n(o, 1)
+    }
+
+    pub fn lean_dec_ref(o: Obj) {
+        memcheck(o, c"dec");
+        let rc = get_rc(o);
+        if rc > 1 {
+            (*o).m_rc = rc - 1;
+        } else if rc != 0 {
+            lean_dec_ref_cold(o);
+        }
+    }
+
+    pub fn lean_inc(o: Obj) {
+        if !lean_is_scalar(o) {
+            lean_inc_ref(o)
+        }
+    }
+
+    pub fn lean_inc_n(o: Obj, n: usize) {
+        if !lean_is_scalar(o) {
+            lean_inc_ref_n(o, n)
+        }
+    }
+
+    pub fn lean_dec(o: Obj) {
+        if !lean_is_scalar(o) {
+            lean_dec_ref(o)
+        }
+    }
+
+    pub fn lean_is_exclusive(o: Obj) -> bool {
+        get_rc(o) == 1
+    }
+
+    pub fn lean_del_object(o: Obj) {
+        if !lean_is_scalar(o) {
+            lean_free_object(o)
+        }
+    }
+
+    pub fn lean_alloc_small_object(sz: usize) -> Obj {
+        let sz = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
+        if sz <= MI_SMALL_SIZE_MAX {
+            return lean_alloc_small_object_core(sz as u32);
+        }
+        lean_inc_heartbeat();
+        // `lean_alloc_object` is `mi_malloc` plus `m_cs_sz = 0`; a small object records its size.
+        let o = lean_alloc_object(sz);
+        (*o).m_cs_sz = sz as u16;
+        o
+    }
+
+    pub fn lean_alloc_ctor_memory(sz: usize) -> Obj {
+        let sz1 = lean_align(sz, LEAN_OBJECT_SIZE_DELTA);
+        let r = lean_alloc_small_object(sz);
+        if sz1 > sz {
+            *((r as *mut u8).add(sz1) as *mut usize).sub(1) = 0;
+        }
+        r
+    }
+
+    fn lean_set_st_header(o: Obj, tag: u8, other: u8) {
+        (*o).m_rc = 1;
+        (*o).m_tag = tag;
+        (*o).m_other = other;
+    }
+
+    pub fn lean_alloc_ctor(tag: u32, num_objs: u32, scalar_sz: u32) -> Obj {
+        debug_assert!(tag <= LEAN_MAX_CTOR_TAG as u32 && num_objs <= 255 && scalar_sz <= 1023);
+        let o = lean_alloc_ctor_memory(8 + 8 * num_objs as usize + scalar_sz as usize);
+        lean_set_st_header(o, tag as u8, num_objs as u8);
+        o
+    }
+
+    pub fn lean_ctor_num_objs(o: Obj) -> usize {
+        lean_ptr_other(o) as usize
+    }
+
+    pub fn lean_ctor_obj_cptr(o: Obj) -> *mut Obj {
+        (o as *mut u8).add(8) as *mut Obj
+    }
+
+    pub fn lean_ctor_get(o: Obj, i: usize) -> Obj {
+        *lean_ctor_obj_cptr(o).add(i)
+    }
+
+    pub fn lean_ctor_set(o: Obj, i: usize, v: Obj) {
+        *lean_ctor_obj_cptr(o).add(i) = v
+    }
+
+    pub fn lean_ctor_set_tag(o: Obj, tag: u8) {
+        (*o).m_tag = tag
+    }
+
+    pub fn lean_ctor_release(o: Obj, i: usize) {
+        let p = lean_ctor_obj_cptr(o).add(i);
+        lean_dec(*p);
+        *p = lean_box(0);
+    }
+
+    pub fn lean_ctor_get_usize(o: Obj, i: usize) -> usize {
+        *(lean_ctor_obj_cptr(o).add(i) as *const usize)
+    }
+
+    pub fn lean_ctor_set_usize(o: Obj, i: usize, v: usize) {
+        *(lean_ctor_obj_cptr(o).add(i) as *mut usize) = v
+    }
+
+    pub fn lean_alloc_closure(fun: *mut c_void, arity: u32, num_fixed: u32) -> Obj {
+        debug_assert!(arity > 0 && num_fixed < arity);
+        let o = lean_alloc_object(24 + 8 * num_fixed as usize);
+        lean_set_st_header(o, LEAN_CLOSURE, 0);
+        let c = o as *mut lean_closure_object;
+        (*c).m_fun = fun;
+        (*c).m_arity = arity as u16;
+        (*c).m_num_fixed = num_fixed as u16;
+        o
+    }
+
+    pub fn lean_closure_arg_cptr(o: Obj) -> *mut Obj {
+        (o as *mut u8).add(24) as *mut Obj
+    }
+
+    pub fn lean_closure_set(o: Obj, i: usize, a: Obj) {
+        *lean_closure_arg_cptr(o).add(i) = a
+    }
+
+    pub fn lean_closure_get(o: Obj, i: usize) -> Obj {
+        *lean_closure_arg_cptr(o).add(i)
+    }
+
+    pub fn lean_box_uint32(v: u32) -> Obj {
+        lean_box(v as usize)
+    }
+
+    pub fn lean_unbox_uint32(o: Obj) -> u32 {
+        lean_unbox(o) as u32
+    }
+
+    pub fn lean_box_uint64(v: u64) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_uint64(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_uint64(o: Obj) -> u64 {
+        lean_ctor_get_uint64(o, 0)
+    }
+
+    pub fn lean_box_usize(v: usize) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_usize(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_usize(o: Obj) -> usize {
+        lean_ctor_get_usize(o, 0)
+    }
+
+    pub fn lean_box_float(v: f64) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_float(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_float(o: Obj) -> f64 {
+        lean_ctor_get_float(o, 0)
+    }
+
+    pub fn lean_box_float32(v: f32) -> Obj {
+        let r = lean_alloc_ctor(0, 0, 4);
+        lean_ctor_set_float32(r, 0, v);
+        r
+    }
+
+    pub fn lean_unbox_float32(o: Obj) -> f32 {
+        lean_ctor_get_float32(o, 0)
+    }
+
+    /// `lean_string_object`: header, byte size including the NUL, capacity, UTF-8 length, bytes.
+    pub fn lean_string_size(o: Obj) -> usize {
+        *((o as *const u8).add(8) as *const usize)
+    }
+
+    pub fn lean_string_cstr(o: Obj) -> *const u8 {
+        (o as *const u8).add(32)
+    }
+
+    /// The bytes of a Lean string, without the NUL terminator.
+    pub fn lean_string_bytes<'a>(o: Obj) -> &'a [u8] {
+        std::slice::from_raw_parts(lean_string_cstr(o), lean_string_size(o) - 1)
+    }
+
+    /// A new Lean string with the given contents.
+    pub fn mk_string(s: &str) -> Obj {
+        lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), s.chars().count())
+    }
+
+    pub fn lean_array_size(o: Obj) -> usize {
+        *((o as *const u8).add(8) as *const usize)
+    }
+
+    pub fn lean_alloc_array(size: usize, capacity: usize) -> Obj {
+        let o = lean_alloc_object(24 + 8 * capacity);
+        lean_set_st_header(o, LEAN_ARRAY, 0);
+        *((o as *mut u8).add(8) as *mut usize) = size;
+        *((o as *mut u8).add(16) as *mut usize) = capacity;
+        o
+    }
+
+    pub fn lean_array_cptr(o: Obj) -> *mut Obj {
+        (o as *mut u8).add(24) as *mut Obj
+    }
+
+    pub fn lean_usize_to_nat(n: usize) -> Obj {
+        if n <= LEAN_MAX_SMALL_NAT {
+            lean_box(n)
+        } else {
+            lean_big_usize_to_nat(n)
+        }
+    }
+
+    pub fn lean_uint64_to_nat(n: u64) -> Obj {
+        if n as usize <= LEAN_MAX_SMALL_NAT {
+            lean_box(n as usize)
+        } else {
+            lean_big_uint64_to_nat(n)
+        }
+    }
+
+    pub fn lean_usize_of_nat(a: Obj) -> usize {
+        if lean_is_scalar(a) {
+            lean_unbox(a)
+        } else {
+            lean_usize_of_big_nat(a)
+        }
+    }
+
+    pub fn lean_uint64_of_nat(a: Obj) -> u64 {
+        if lean_is_scalar(a) {
+            lean_unbox(a) as u64
+        } else {
+            lean_uint64_of_big_nat(a)
+        }
+    }
+
+    /// The limbs of a GMP-backed `Nat` object (`mpz_object`: header, `_mp_alloc`, `_mp_size`,
+    /// `_mp_d`).
+    pub fn mpz_limbs<'a>(o: Obj) -> &'a [u64] {
+        let size = *((o as *const u8).add(12) as *const i32);
+        let d = *((o as *const u8).add(16) as *const *const u64);
+        std::slice::from_raw_parts(d, size.unsigned_abs() as usize)
+    }
+
+    pub fn lean_io_result_is_ok(r: Obj) -> bool {
+        lean_ptr_tag(r) == 0
+    }
+
+    pub fn lean_io_result_get_value(r: Obj) -> Obj {
+        lean_ctor_get(r, 0)
+    }
+
+    pub fn lean_io_result_mk_ok(a: Obj) -> Obj {
+        let r = lean_alloc_ctor(0, 1, 0);
+        lean_ctor_set(r, 0, a);
+        r
+    }
+
+    pub fn lean_io_result_mk_error(e: Obj) -> Obj {
+        let r = lean_alloc_ctor(1, 1, 0);
+        lean_ctor_set(r, 0, e);
+        r
+    }
+}
+
+/// The scalar field accessors of constructor objects, as `lean_h!` entries: `lean_ctor_get_*` and
+/// `lean_ctor_set_*` at a byte offset from the start of the object fields.
+macro_rules! scalar_accessors {
+    ($($get:ident, $set:ident: $t:ty;)*) => {
+        lean_h! {
+            $(
+                pub fn $get(o: Obj, offset: usize) -> $t {
+                    ((lean_ctor_obj_cptr(o) as *const u8).add(offset) as *const $t).read_unaligned()
+                }
+                pub fn $set(o: Obj, offset: usize, v: $t) {
+                    ((lean_ctor_obj_cptr(o) as *mut u8).add(offset) as *mut $t).write_unaligned(v)
+                }
+            )*
+        }
+    };
+}
+
+scalar_accessors! {
+    lean_ctor_get_uint8, lean_ctor_set_uint8: u8;
+    lean_ctor_get_uint16, lean_ctor_set_uint16: u16;
+    lean_ctor_get_uint32, lean_ctor_set_uint32: u32;
+    lean_ctor_get_uint64, lean_ctor_set_uint64: u64;
+    lean_ctor_get_float, lean_ctor_set_float: f64;
+    lean_ctor_get_float32, lean_ctor_set_float32: f32;
+}
+
+#[cfg(test)]
+mod native_tests {
+    /// spec 003 FR14 (gap 6): a name chosen by IR reaches no function of the C library but the
+    /// math functions Lean's own `Float` externs use, nor one of the dynamic loader: the process
+    /// has `system`, `execve`, `memcpy` and `dlsym`, and `lookup_native` gives none of them.
+    #[test]
+    fn natives_from_the_system_libraries_are_refused_but_libm_math() {
+        #[cfg(unix)]
+        let refused = ["system", "execve", "memcpy", "dlsym", "mprotect"];
+        #[cfg(windows)]
+        let refused = ["system", "_execve", "memcpy", "VirtualProtect"];
+        for name in refused {
+            assert!(
+                !super::lookup_symbol(name).is_null(),
+                "{name}: in the process"
+            );
+            assert!(super::lookup_native(name).is_null(), "{name}: refused");
+        }
+        // The C library's math functions, loaded here as slean's binary links them (and not
+        // among the libraries slean-ir opened).
+        #[cfg(unix)]
+        let _ = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL);
+        for name in ["sqrt", "sin", "atan2f", "fma"] {
+            assert!(
+                !super::lookup_native(name).is_null(),
+                "{name}: a Float extern"
+            );
+        }
+    }
+
+    /// spec 003 FR14 (gap 6): a native object's function is not refused because the mappings read
+    /// before name another file at its address: they are read again first. A file mapped and
+    /// unmapped earlier (the `.ir` files a shim is compiled from) left a stale mapping where a
+    /// shim loaded later sat, and its functions were refused (`plugin_shim`'s two tests, run
+    /// together, failed 1 run in 3).
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_stale_mapping_does_not_refuse_a_native() {
+        let _ = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL);
+        let p = super::lookup_symbol("lgamma");
+        assert!(!p.is_null(), "lgamma: in the process");
+        let lib = super::mapped_file(p as usize, true).expect("libm's mapping");
+        super::allow_native_object(&lib);
+        assert_eq!(super::lookup_native("lgamma"), p);
+        {
+            let mut maps = super::MAPPINGS.write().unwrap();
+            let i = maps
+                .iter()
+                .position(|m| m.0 <= p as usize && (p as usize) < m.1)
+                .expect("the mapping of lgamma");
+            maps[i].2 = std::path::PathBuf::from("/nonexistent/Stale.ir");
+        }
+        assert_eq!(
+            super::lookup_native("lgamma"),
+            p,
+            "refused on a stale mapping"
+        );
+    }
+
+    /// spec 003 FR14 (gap 6): a function slean-ir registered at run time (compiled code) is a
+    /// native implementation.
+    #[test]
+    fn registered_symbols_are_natives() {
+        super::register_symbol("slean_fr14_registered_probe", 0x1000);
+        assert_eq!(
+            super::lookup_native("slean_fr14_registered_probe") as usize,
+            0x1000
+        );
+    }
+
+    /// spec 015 FR18: a function slean-ir compiled and registered is no definition a loaded library
+    /// can bind (the plugin shim must provide it), while the process's own symbols are.
+    #[test]
+    fn registered_symbols_are_not_bindable() {
+        super::register_symbol("slean_fr18_registered_probe", 0x1000);
+        assert!(!super::lookup_symbol("slean_fr18_registered_probe").is_null());
+        assert!(!super::bindable("slean_fr18_registered_probe"));
+        assert!(super::bindable("malloc"));
+    }
+}
+
+#[cfg(test)]
+mod executable_tests {
+    /// spec 003 FR14 (gap 6): the executable's segments come from its program headers, slid by
+    /// where its `PT_PHDR` was loaded; zero-initialized data (`p_memsz` past `p_filesz`) is
+    /// included, and a file that is not a 64-bit little-endian ELF gives none.
+    #[test]
+    fn elf_load_ranges_slide_the_load_segments() {
+        let mut header = [0u8; 64];
+        header[..4].copy_from_slice(b"\x7fELF");
+        header[4] = 2;
+        header[5] = 1;
+        header[0x20..0x28].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+        header[0x36..0x38].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+        header[0x38..0x3a].copy_from_slice(&3u16.to_le_bytes()); // e_phnum
+        let ph = |ty: u32, off: u64, vaddr: u64, memsz: u64| {
+            let mut p = [0u8; 56];
+            p[..4].copy_from_slice(&ty.to_le_bytes());
+            p[8..16].copy_from_slice(&off.to_le_bytes());
+            p[16..24].copy_from_slice(&vaddr.to_le_bytes());
+            p[40..48].copy_from_slice(&memsz.to_le_bytes());
+            p
+        };
+        let phdrs = [
+            ph(6, 64, 64, 168),            // PT_PHDR
+            ph(1, 0, 0, 0x5000),           // text
+            ph(1, 0x5000, 0x6000, 0x3000), // data + bss
+        ]
+        .concat();
+        let base = 0x55d0_0000_0000usize;
+        assert_eq!(
+            super::elf_load_ranges(base + 64, &header, &phdrs),
+            Some(vec![(base, base + 0x5000), (base + 0x6000, base + 0x9000)])
+        );
+        let mut not_elf = header;
+        not_elf[0] = 0;
+        assert_eq!(super::elf_load_ranges(base + 64, &not_elf, &phdrs), None);
+    }
+
+    /// spec 003 FR14 (gap 6): this process's own code is in its executable, the C library's is
+    /// not.
+    #[test]
+    fn this_code_is_in_the_executable() {
+        assert!(super::in_executable(
+            super::lookup_native as *const () as usize
+        ));
+        assert!(!super::in_executable(
+            super::lookup_symbol("memcpy") as usize
+        ));
+    }
+}
+
+#[cfg(test)]
+mod mapping_tests {
+    use std::path::PathBuf;
+
+    /// spec 003 FR14 (gap 6): `/proc/self/maps` gives each mapping its file, the `.bss` after a
+    /// file included; the heap, the stack and anonymous memory have none.
+    #[test]
+    fn file_mappings_name_each_mapping_s_file() {
+        let maps = "\
+7f0000100000-7f0000101000 rw-p 00000000 00:00 0
+7f0000000000-7f0000100000 r-xp 00000000 00:2a 456 /opt/a lib/libx.so (deleted)
+55d000100000-55d000200000 rw-p 00000000 00:00 0                          [heap]
+7ffd00000000-7ffd00021000 rw-p 00000000 00:00 0                          [stack]
+";
+        let m = super::file_mappings(maps);
+        assert_eq!(m.len(), 4);
+        assert_eq!(m[0], (0x55d000100000, 0x55d000200000, PathBuf::new()));
+        assert_eq!(
+            m[1],
+            (
+                0x7f0000000000,
+                0x7f0000100000,
+                PathBuf::from("/opt/a lib/libx.so")
+            )
+        );
+        assert_eq!(m[3], (0x7ffd00000000, 0x7ffd00021000, PathBuf::new()));
+        // sorted after reading: the anonymous mapping came first in the text, so it is not .bss
+        assert_eq!(m[2].2, PathBuf::new());
+        let bss = "\
+7f0000000000-7f0000100000 r-xp 00000000 00:2a 456 /opt/libx.so
+7f0000100000-7f0000101000 rw-p 00000000 00:00 0
+";
+        assert_eq!(
+            super::file_mappings(bss)[1].2,
+            PathBuf::from("/opt/libx.so")
+        );
+    }
+
+    /// spec 003 FR14 (gap 6): the C library's functions are mapped from its file, which is
+    /// found without `dladdr`.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_c_library_s_functions_are_mapped_from_its_file() {
+        let f = super::mapped_file(super::lookup_symbol("memcpy") as usize, false).expect("a file");
+        assert!(f.to_string_lossy().contains("libc"), "{}", f.display());
+    }
+}
+
+#[cfg(test)]
+mod hidden_tests {
+    /// spec 004 FR26: the multi-call binary running as `lean` hides the other tools' packages
+    /// from by-name lookups: Lake's module initializers (the package's own and its modules', by
+    /// prefix) and declarations, but not a user module whose name merely starts with `Lake`, nor
+    /// Lean's own code.
+    #[test]
+    fn other_tools_packages_are_hidden() {
+        let exact = vec!["initialize_Lake".to_string()];
+        let prefixes = vec!["initialize_Lake_".to_string(), "l_Lake_".to_string()];
+        let hidden = |n: &str| super::hidden_by(&exact, &prefixes, n);
+        assert!(hidden("initialize_Lake"));
+        assert!(hidden("initialize_Lake_Config_Env"));
+        assert!(hidden("l_Lake_cli"));
+        assert!(!hidden("initialize_Lakefile"));
+        assert!(!hidden("initialize_Lean"));
+        assert!(!hidden("l_Lean_Elab_Command_elabCommand"));
+    }
+}
+
+#[cfg(test)]
+mod toolchain_dir_tests {
+    use super::{toolchain_dir_from, toolchain_of_exe};
+    use std::path::PathBuf;
+
+    /// spec 015 FR22: the toolchain is found without starting a process: from `$LEAN_SYSROOT`,
+    /// else from the executable's own toolchain (`<prefix>/bin/lean` beside `<prefix>/lib/lean`),
+    /// and a `lean --print-prefix` that slean started never starts another (a release's `lean`
+    /// on `PATH` started itself from its initializers without end).
+    #[test]
+    fn the_toolchain_is_found_without_running_lean_again() {
+        let root = std::env::temp_dir().join(format!("slean-tc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("bin")).unwrap();
+        std::fs::create_dir_all(root.join("lib").join("lean")).unwrap();
+        let exe = root.join("bin").join("lean");
+        assert_eq!(toolchain_of_exe(&exe), Some(root.clone()));
+        assert_eq!(
+            toolchain_dir_from(None, Some(exe.clone()), true),
+            Ok(root.clone())
+        );
+        assert_eq!(
+            toolchain_dir_from(Some("/sysroot".into()), Some(exe), true),
+            Ok(PathBuf::from("/sysroot"))
+        );
+        // Outside a toolchain, inside a probe: an error, and no process started.
+        let stray = root.join("lib").join("lean").join("lean");
+        assert_eq!(toolchain_of_exe(&stray), None);
+        assert!(toolchain_dir_from(None, Some(stray), true).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

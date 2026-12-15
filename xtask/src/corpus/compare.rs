@@ -1,0 +1,854 @@
+//! Comparing two builds of one prepared tree (spec 041 FR3–FR5): the files each wrote, their
+//! messages as Lake prints them, and the verdict.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// Content hash of a deleted file in an output listing.
+pub const DELETED: &str = "deleted";
+
+/// A file of a tree: size and modification time in nanoseconds.
+pub type Stamp = (u64, i128);
+
+/// Every file under `root` (relative paths, `/`-separated) with its stamp, `.git` directories
+/// left out; symbolic links count as files (their own stamp).
+pub fn listing(root: &Path) -> Result<BTreeMap<String, Stamp>, String> {
+    let mut out = BTreeMap::new();
+    walk(root, "", &mut out)?;
+    Ok(out)
+}
+
+fn walk(dir: &Path, rel: &str, out: &mut BTreeMap<String, Stamp>) -> Result<(), String> {
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for e in rd {
+        let e = e.map_err(|e| e.to_string())?;
+        let name = e.file_name().to_string_lossy().to_string();
+        let r = if rel.is_empty() {
+            name.clone()
+        } else {
+            format!("{rel}/{name}")
+        };
+        let md = std::fs::symlink_metadata(e.path()).map_err(|e| e.to_string())?;
+        if md.is_dir() {
+            if name != ".git" {
+                walk(&e.path(), &r, out)?;
+            }
+        } else {
+            let mtime = md
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos() as i128)
+                .unwrap_or(0);
+            out.insert(r, (md.len(), mtime));
+        }
+    }
+    Ok(())
+}
+
+/// Whether a file's contents are compared after replacing toolchain paths (FR3): Lake's traces
+/// log the `lean` command line, its JSON files may name the toolchain, and the response files of
+/// its links pass the toolchain's library directory.
+fn normalized_kind(rel: &str) -> bool {
+    rel.ends_with(".trace") || rel.ends_with(".json") || rel.ends_with(".rsp")
+}
+
+/// The content hash of a build's output file, with each replacement applied first to the files
+/// [`normalized_kind`] names.
+fn output_hash(
+    path: &Path,
+    rel: &str,
+    replacements: &[(String, String)],
+) -> Result<String, String> {
+    let md = std::fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if md.file_type().is_symlink() {
+        let t = std::fs::read_link(path).map_err(|e| e.to_string())?;
+        return Ok(format!(
+            "symlink:{}",
+            replace_all(&t.to_string_lossy(), replacements)
+        ));
+    }
+    if normalized_kind(rel) {
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if let Ok(text) = String::from_utf8(bytes) {
+            let mut t = replace_all(&text, replacements);
+            // A trace file keeps its build's log, whose heartbeat counts are not compared (spec
+            // 001 FR5, DEC-4).
+            if rel.ends_with(".trace") {
+                t = mask_heartbeats(&t);
+            }
+            return Ok(slean_oracle::hash::bytes(t.as_bytes()).hex());
+        }
+    }
+    Ok(slean_oracle::hash::file(path)?.hex())
+}
+
+/// What a build wrote: every file of `tree` absent from or restamped since the prepared tree's
+/// `base` listing, with its content hash, and every file of the listing it deleted.
+pub fn outputs(
+    base: &BTreeMap<String, Stamp>,
+    tree: &Path,
+    replacements: &[(String, String)],
+) -> Result<BTreeMap<String, String>, String> {
+    let now = listing(tree)?;
+    let mut out = BTreeMap::new();
+    for (rel, st) in &now {
+        if base.get(rel) != Some(st) {
+            out.insert(
+                rel.clone(),
+                output_hash(&tree.join(rel), rel, replacements)?,
+            );
+        }
+    }
+    for rel in base.keys() {
+        if !now.contains_key(rel) {
+            out.insert(rel.clone(), DELETED.to_string());
+        }
+    }
+    Ok(out)
+}
+
+/// Replaces each `from` by its `to`, longest `from` first.
+pub fn replace_all(text: &str, replacements: &[(String, String)]) -> String {
+    let mut r: Vec<&(String, String)> =
+        replacements.iter().filter(|(f, _)| !f.is_empty()).collect();
+    r.sort_by_key(|(f, _)| std::cmp::Reverse(f.len()));
+    let mut s = text.to_string();
+    for (f, t) in r {
+        s = s.replace(f.as_str(), t);
+    }
+    s
+}
+
+/// A build log as the sides are compared on it (FR4).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct NormalizedLog {
+    /// Lake's job blocks (a job line, its counter and time dropped, with the message lines
+    /// after it) and any lines before the first job, sorted: Lake prints jobs as they finish.
+    pub blocks: Vec<String>,
+    /// The closing lines (`Build completed successfully (N jobs).`, `error: build failed`, the
+    /// failed jobs, sorted).
+    pub summary: Vec<String>,
+    /// The job count of `Build completed successfully (N jobs).`, without the job computation
+    /// when Lake counted it ([`JOB_COMPUTATION`]).
+    pub jobs: Option<u64>,
+    /// Whether the log shows the job computation's line (a verbose build), so that `jobs` is
+    /// known without it.
+    #[serde(default)]
+    pub computation_shown: bool,
+    pub warnings: usize,
+    pub errors: usize,
+}
+
+const JOB_MARKS: &[char] = &['✔', '⚠', '✖', 'ℹ'];
+
+/// A Lake job line (`✔ [3/12] Built Foo (1.2s)`) without its counter and time (`✔ Built Foo`),
+/// with its index (3); `None` for other lines.
+fn job_line(l: &str) -> Option<(String, Option<u64>)> {
+    let mut chars = l.chars();
+    let mark = chars.next()?;
+    if !JOB_MARKS.contains(&mark) {
+        return None;
+    }
+    let rest = chars.as_str().trim_start();
+    let (index, rest) = match rest.strip_prefix('[') {
+        Some(r) => {
+            let (counter, text) = r.split_once("] ")?;
+            (counter.split('/').next().and_then(|i| i.parse().ok()), text)
+        }
+        None => (None, rest),
+    };
+    Some((format!("{mark} {}", strip_time(rest)), index))
+}
+
+/// The caption of the job Lake runs to register a build's jobs. Lake counts it among the build's
+/// jobs only when another job finished first (it is then not `[0/N]`), which depends on timing,
+/// so the job count is compared without it.
+const JOB_COMPUTATION: &str = "Ran job computation";
+
+/// `Built Foo (1.2s)` → `Built Foo`: a trailing parenthesized duration (`123ms`, `1.2s`, `2m 3s`).
+fn strip_time(s: &str) -> &str {
+    if let Some(open) = s.rfind(" (")
+        && let Some(inner) = s[open + 2..].strip_suffix(')')
+        && !inner.is_empty()
+        && inner.ends_with('s')
+        && inner
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | 'm' | 's' | ' ' | 'h'))
+    {
+        return &s[..open];
+    }
+    s
+}
+
+pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> NormalizedLog {
+    let text = replace_all(text, replacements);
+    let mut n = NormalizedLog::default();
+    let mut blocks: Vec<String> = vec![];
+    let mut current = String::new();
+    let mut failures: Vec<String> = vec![];
+    let mut in_failures = false;
+    let mut computation_counted = false;
+    for l in text.lines().map(str::trim_end) {
+        if l.starts_with('⣿') || l.is_empty() {
+            continue;
+        }
+        if let Some(rest) = l.strip_prefix("Build completed successfully (") {
+            n.jobs = rest
+                .split(' ')
+                .next()
+                .and_then(|x| x.replace(',', "").parse().ok());
+            n.summary.push("Build completed successfully".to_string());
+            in_failures = false;
+            continue;
+        }
+        if l == "Some required targets logged failures:" {
+            in_failures = true;
+            n.summary.push(l.to_string());
+            continue;
+        }
+        if in_failures && l.starts_with("- ") {
+            failures.push(l.to_string());
+            continue;
+        }
+        in_failures = false;
+        if l.starts_with("error: build failed") {
+            n.summary.push(l.to_string());
+            continue;
+        }
+        if l.starts_with("warning:") || l.contains(": warning:") {
+            n.warnings += 1;
+        }
+        if l.starts_with("error:") || l.contains(": error:") {
+            n.errors += 1;
+        }
+        match job_line(l) {
+            Some((j, index)) => {
+                if j.ends_with(JOB_COMPUTATION) {
+                    n.computation_shown = true;
+                    if index.is_some_and(|i| i > 0) {
+                        computation_counted = true;
+                    }
+                }
+                if !current.is_empty() {
+                    blocks.push(std::mem::take(&mut current));
+                }
+                current = j;
+            }
+            None => {
+                if !current.is_empty() {
+                    current.push('\n');
+                }
+                current.push_str(l);
+            }
+        }
+    }
+    if !current.is_empty() {
+        blocks.push(current);
+    }
+    blocks.sort();
+    failures.sort();
+    n.summary.extend(failures);
+    if computation_counted {
+        n.jobs = n.jobs.map(|j| j.saturating_sub(1));
+    }
+    n.blocks = blocks;
+    n
+}
+
+/// How the two builds of a package compare (FR5).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "kebab-case")]
+pub enum Verdict {
+    /// Both succeeded with equal messages and outputs.
+    Identical,
+    /// Both failed the same way: equal exit codes, messages and outputs.
+    SameFailure,
+    /// They differ (the problems say how).
+    Differs,
+    /// A build timed out.
+    Timeout,
+    /// The package could not be fetched or prepared.
+    NotPrepared,
+    /// Only the reference was built (`--reference-only`).
+    ReferenceOnly,
+    /// `--out-of-the-box` (FR18): both succeeded and Lean's results match (exit status, failing
+    /// targets, every module's messages); outputs are not compared.
+    LeanMatch,
+    /// `--out-of-the-box` (FR18): Lean's results differ (the problems say how).
+    LeanDiffers,
+}
+
+impl Verdict {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Verdict::Identical => "identical",
+            Verdict::SameFailure => "same-failure",
+            Verdict::Differs => "differs",
+            Verdict::Timeout => "timeout",
+            Verdict::NotPrepared => "not-prepared",
+            Verdict::ReferenceOnly => "reference-only",
+            Verdict::LeanMatch => "lean-results-match",
+            Verdict::LeanDiffers => "lean-results-differ",
+        }
+    }
+
+    /// Whether the two builds agree: identical, the same failure, or (out of the box) Lean's
+    /// results match.
+    pub fn agrees(self) -> bool {
+        matches!(
+            self,
+            Verdict::Identical | Verdict::SameFailure | Verdict::LeanMatch
+        )
+    }
+}
+
+/// A job block as Lean's result (FR18): its status mark and target without Lake's verb (`⚠ Built
+/// M` and `⚠ Replayed M` are both `⚠ M`), and its message lines without Lake's command traces;
+/// none for a block that succeeded without messages (a build step, a fetch, a facet).
+pub fn lean_result(block: &str) -> Option<String> {
+    let mut lines = block.lines();
+    let head = lines.next()?;
+    let mark = head.chars().next()?;
+    let target = head
+        .split_once(' ')
+        .map(|(_, rest)| rest)
+        .unwrap_or("")
+        .split_once(' ')
+        .map(|(_, t)| t)
+        .unwrap_or("");
+    let messages: Vec<&str> = lines.filter(|l| !l.starts_with("trace: ")).collect();
+    if mark == '✔' && messages.is_empty() {
+        return None;
+    }
+    let mut out = format!("{mark} {target}");
+    // A package's own target (`pkg/target`: a custom target, an external library, a C object)
+    // logs what its tools print (cmake, make, a C compiler), in whatever order a parallel tool
+    // prints it: not Lean's result. Its status stays compared, its output does not.
+    if target.contains('/') {
+        return (mark != '✔').then_some(out);
+    }
+    for m in messages {
+        out.push('\n');
+        out.push_str(m);
+    }
+    Some(mask_heartbeats(&out))
+}
+
+/// FR18 (`--out-of-the-box`): the builds compared on Lean's results only: exit status, the failing
+/// targets, and every module's messages (heartbeat counts masked). Job counts, Lake's verbs and
+/// command traces, and outputs are slean's own business there (native `.slean` files, the CDN,
+/// the proof-term cache) and are not compared.
+pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
+    use slean_oracle::process::Exit;
+    if r.exit.limit() || s.exit.limit() {
+        return (
+            Verdict::Timeout,
+            vec![format!("reference: {}, slean: {}", r.exit, s.exit)],
+        );
+    }
+    let mut problems = vec![];
+    if r.exit != s.exit {
+        problems.push(format!(
+            "Lean's result differs: the reference's build ends with {}, slean's with {}",
+            r.exit, s.exit
+        ));
+    }
+    if r.log.summary != s.log.summary {
+        problems.push(format!(
+            "the failing targets differ: reference {:?}, slean {:?}",
+            r.log.summary, s.log.summary
+        ));
+    }
+    let results = |l: &NormalizedLog| {
+        let mut v: Vec<String> = l.blocks.iter().filter_map(|b| lean_result(b)).collect();
+        v.sort();
+        v
+    };
+    let (rr, sr) = (results(r.log), results(s.log));
+    let only = |a: &[String], b: &[String]| -> Vec<String> {
+        let mut b: Vec<&String> = b.iter().collect();
+        let mut out = vec![];
+        for x in a {
+            if let Some(i) = b.iter().position(|y| *y == x) {
+                b.remove(i);
+            } else {
+                out.push(x.clone());
+            }
+        }
+        out
+    };
+    let (br, bs) = (only(&rr, &sr), only(&sr, &rr));
+    let shown = |b: &String| b.lines().take(4).collect::<Vec<_>>().join(" ⏎ ");
+    for b in br.iter().take(max) {
+        problems.push(format!("only the reference's Lean reported: {}", shown(b)));
+    }
+    for b in bs.iter().take(max) {
+        problems.push(format!("only slean's Lean reported: {}", shown(b)));
+    }
+    if br.len() + bs.len() > 2 * max {
+        problems.push(format!(
+            "{} module result(s) only in the reference's build, {} only in slean's",
+            br.len(),
+            bs.len()
+        ));
+    }
+    let verdict = if !problems.is_empty() {
+        Verdict::LeanDiffers
+    } else if r.exit == Exit::Code(0) {
+        Verdict::LeanMatch
+    } else {
+        Verdict::SameFailure
+    };
+    (verdict, problems)
+}
+
+/// What one side's build gave, as compared.
+pub struct Side<'a> {
+    pub exit: slean_oracle::process::Exit,
+    pub log: &'a NormalizedLog,
+    pub outputs: &'a BTreeMap<String, String>,
+}
+
+/// The output differences between the sides: (differing, only in the reference's, only in
+/// slean's) file lists.
+pub fn output_differences(
+    r: &BTreeMap<String, String>,
+    s: &BTreeMap<String, String>,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let (mut differ, mut only_r, mut only_s) = (vec![], vec![], vec![]);
+    for (k, h) in r {
+        match s.get(k) {
+            Some(g) if g == h => {}
+            Some(_) => differ.push(k.clone()),
+            None => only_r.push(k.clone()),
+        }
+    }
+    for k in s.keys() {
+        if !r.contains_key(k) {
+            only_s.push(k.clone());
+        }
+    }
+    (differ, only_r, only_s)
+}
+
+/// The verdict and the problems (each one line, lists cut at `max`).
+pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
+    use slean_oracle::process::Exit;
+    if r.exit.limit() || s.exit.limit() {
+        return (
+            Verdict::Timeout,
+            vec![format!("reference: {}, slean: {}", r.exit, s.exit)],
+        );
+    }
+    let mut problems = vec![];
+    if r.exit != s.exit {
+        problems.push(format!(
+            "the reference's build ends with {}, slean's with {}",
+            r.exit, s.exit
+        ));
+    }
+    // A log that does not show the job computation (not verbose) cannot tell whether Lake counted
+    // it, so totals one apart are its count, not a difference.
+    let one_apart = matches!((r.log.jobs, s.log.jobs), (Some(a), Some(b)) if a.abs_diff(b) == 1);
+    let hidden = !r.log.computation_shown || !s.log.computation_shown;
+    if r.log.jobs != s.log.jobs && !(one_apart && hidden) {
+        problems.push(format!(
+            "job counts differ: reference {:?}, slean {:?}",
+            r.log.jobs, s.log.jobs
+        ));
+    }
+    if r.log.summary != s.log.summary {
+        problems.push(format!(
+            "closing lines differ: reference {:?}, slean {:?}",
+            r.log.summary, s.log.summary
+        ));
+    }
+    let only = |a: &[String], b: &[String]| -> Vec<String> {
+        let mut b: Vec<&String> = b.iter().collect();
+        let mut out = vec![];
+        for x in a {
+            if let Some(i) = b.iter().position(|y| *y == x) {
+                b.remove(i);
+            } else {
+                out.push(x.clone());
+            }
+        }
+        out
+    };
+    // Heartbeat counts are not compared until the heartbeat phase (spec 001 FR5, DEC-4).
+    let masked = |v: &[String]| v.iter().map(|b| mask_heartbeats(b)).collect::<Vec<_>>();
+    let (mr, ms) = (masked(&r.log.blocks), masked(&s.log.blocks));
+    let (br, bs) = (only(&mr, &ms), only(&ms, &mr));
+    let first_line = |b: &String| b.lines().take(3).collect::<Vec<_>>().join(" ⏎ ");
+    for b in br.iter().take(max) {
+        problems.push(format!("only the reference printed: {}", first_line(b)));
+    }
+    for b in bs.iter().take(max) {
+        problems.push(format!("only slean printed: {}", first_line(b)));
+    }
+    if br.len() + bs.len() > 2 * max {
+        problems.push(format!(
+            "{} job blocks only in the reference's log, {} only in slean's",
+            br.len(),
+            bs.len()
+        ));
+    }
+    let (differ, only_r, mut only_s) = output_differences(r.outputs, s.outputs);
+    // spec 031 FR18 (spec 003 FR14): slean marks a downloaded build archive it unpacked (after
+    // removing the archive's native code); the marker is slean's policy, not an output.
+    only_s.retain(|f| !is_archive_marker(f));
+    let list = |v: &[String]| {
+        let mut s = v.iter().take(max).cloned().collect::<Vec<_>>().join(", ");
+        if v.len() > max {
+            s.push_str(&format!(", … ({} in all)", v.len()));
+        }
+        s
+    };
+    if !differ.is_empty() {
+        problems.push(format!(
+            "{} output(s) differ: {}",
+            differ.len(),
+            list(&differ)
+        ));
+    }
+    if !only_r.is_empty() {
+        problems.push(format!(
+            "{} output(s) only the reference wrote: {}",
+            only_r.len(),
+            list(&only_r)
+        ));
+    }
+    if !only_s.is_empty() {
+        problems.push(format!(
+            "{} output(s) only slean wrote: {}",
+            only_s.len(),
+            list(&only_s)
+        ));
+    }
+    let verdict = if !problems.is_empty() {
+        Verdict::Differs
+    } else if r.exit == Exit::Code(0) {
+        Verdict::Identical
+    } else {
+        Verdict::SameFailure
+    };
+    (verdict, problems)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_oracle::process::Exit;
+
+    /// spec 041 FR4: job counters, times and completion order, and the toolchain and workspace
+    /// paths, are all that is normalized; the job blocks keep their messages.
+    #[test]
+    fn logs_are_compared_as_lake_prints_them() {
+        let reps = vec![
+            ("/tc/ref".to_string(), "<toolchain>".to_string()),
+            ("/w/pkg".to_string(), "<work>".to_string()),
+        ];
+        let a = "✔ [1/4] Built A (1.2s)\n⚠ [3/5] Built B (312ms)\nwarning: /w/pkg/B.lean:3:4: unused variable `x`\n✔ [4/5] Built C:irArts (2m 3s)\nBuild completed successfully (5 jobs).\n";
+        let b = "⚠ [2/4] Built B (1s)\nwarning: /w/pkg/B.lean:3:4: unused variable `x`\n✔ [3/5] Built C:irArts (0.1s)\n✔ [4/5] Built A (9ms)\nBuild completed successfully (5 jobs).\n";
+        let (na, nb) = (normalize_log(a, &reps), normalize_log(b, &reps));
+        assert_eq!(na, nb);
+        assert_eq!(na.jobs, Some(5));
+        assert_eq!(na.warnings, 1);
+        assert!(
+            na.blocks.contains(
+                &"⚠ Built B\nwarning: <work>/B.lean:3:4: unused variable `x`".to_string()
+            )
+        );
+        // A message moved to another job, or a different message, is a difference.
+        let c = "⚠ [2/4] Built A (1s)\nwarning: /w/pkg/B.lean:3:4: unused variable `x`\n✔ Built B\n✔ Built C:irArts\nBuild completed successfully (5 jobs).\n";
+        assert_ne!(normalize_log(c, &reps), na);
+        let d = a.replace("unused variable", "unused  variable");
+        assert_ne!(normalize_log(&d, &reps), na);
+        // Failures are listed in the order jobs finished: sorted.
+        let f1 = "✖ [2/3] Building A\nerror: A.lean:1:0: x\nSome required targets logged failures:\n- A\n- B\nerror: build failed\n";
+        let f2 = "✖ [2/3] Building A\nerror: A.lean:1:0: x\nSome required targets logged failures:\n- B\n- A\nerror: build failed\n";
+        assert_eq!(normalize_log(f1, &[]), normalize_log(f2, &[]));
+        assert_eq!(normalize_log(f1, &[]).errors, 1);
+        assert_eq!(strip_time("Built Foo (fast)"), "Built Foo (fast)");
+        // Lake counts the job computation only when another job finished first.
+        let lake = "✔ [0/7] Ran p:extraDep\n✔ [2/9] Ran job computation\n✔ [3/3] Built A\nBuild completed successfully (3 jobs).\n";
+        let native = "✔ [0/2] Ran job computation\n✔ [1/2] Ran p:extraDep\n✔ [2/2] Built A\nBuild completed successfully (2 jobs).\n";
+        assert_eq!(normalize_log(lake, &[]).jobs, Some(2));
+        assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
+    }
+
+    /// spec 041 FR18: a package's own target (`pkg/target`) is compared on its status only: what
+    /// its tools print (a parallel `make`'s lines, in any order) is not Lean's result, while its
+    /// failure on one side still differs.
+    #[test]
+    fn package_targets_compare_on_status_only() {
+        let r_log = normalize_log(
+            "ℹ [1/2] Built Pkg/libct2 (9s)\ninfo: stdout:\n[ 1%] a.c.o\n[ 2%] b.c.o\n✔ [2/2] Built A (1s)\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let s_log = normalize_log(
+            "ℹ [1/2] Built Pkg/libct2 (8s)\ninfo: stdout:\n[ 1%] b.c.o\n[ 2%] a.c.o\n✔ [2/2] Built A (1s)\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let none = BTreeMap::new();
+        let side = |exit, log| Side {
+            exit,
+            log,
+            outputs: &none,
+        };
+        let r = side(Exit::Code(0), &r_log);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log), 5);
+        assert_eq!((v, p.len()), (Verdict::LeanMatch, 0), "{p:?}");
+        let fail = normalize_log(
+            "✖ [1/2] Building cvc5/ffi.o\nerror: 'cstdint' file not found\n✔ [2/2] Built A (1s)\nSome required targets logged failures:\n- cvc5/ffi.o\nerror: build failed\n",
+            &[],
+        );
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(
+            p.iter()
+                .any(|l| l == "only slean's Lean reported: ✖ cvc5/ffi.o"),
+            "{p:?}"
+        );
+    }
+
+    /// spec 041 FR18: out of the box, the builds are compared on Lean's results only: equal
+    /// messages with other outputs, verbs, traces and job counts match; a different message or exit
+    /// status does not, and says so plainly.
+    #[test]
+    fn out_of_the_box_compares_lean_results() {
+        let r_log = normalize_log(
+            "✔ [1/3] Built A (1s)\n⚠ [2/3] Built B (2s)\nwarning: B.lean:1:0: unused\n✔ [3/3] Built A:c.o\nBuild completed successfully (3 jobs).\n",
+            &[],
+        );
+        let s_log = normalize_log(
+            "⚠ [1/2] Replayed B (0.1s)\nwarning: B.lean:1:0: unused\n✔ [2/2] Built A (0.5s)\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let (mut ro, mut so) = (BTreeMap::new(), BTreeMap::new());
+        ro.insert("A.olean".to_string(), "h1".to_string());
+        so.insert("A.slean".to_string(), "h2".to_string());
+        let side = |exit, log, outputs| Side { exit, log, outputs };
+        let r = side(Exit::Code(0), &r_log, &ro);
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &s_log, &so), 5);
+        assert_eq!((v, p.len()), (Verdict::LeanMatch, 0), "{p:?}");
+        assert_eq!(v.as_str(), "lean-results-match");
+        assert!(v.agrees());
+        // The byte comparison of the same builds differs (outputs, job counts).
+        assert_eq!(
+            compare(&r, &side(Exit::Code(0), &s_log, &so), 5).0,
+            Verdict::Differs
+        );
+        let other = normalize_log(
+            "⚠ [1/2] Built B\nwarning: B.lean:1:0: unused variable\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(0), &other, &so), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(!v.agrees());
+        assert!(
+            p.iter().any(|l| l.starts_with(
+                "only slean's Lean reported: ⚠ B ⏎ warning: B.lean:1:0: unused variable"
+            )),
+            "{p:?}"
+        );
+        let fail = normalize_log(
+            "✖ [1/1] Building B\ntrace: .> lean B.lean -o B.slean\nerror: B.lean:2:0: unknown identifier\nSome required targets logged failures:\n- B\nerror: build failed\n",
+            &[],
+        );
+        let (v, p) = compare_lean_results(&r, &side(Exit::Code(1), &fail, &so), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(
+            p[0].starts_with("Lean's result differs: the reference's build ends with exit code 0"),
+            "{p:?}"
+        );
+        let fail_r = normalize_log(
+            "✖ [1/1] Building B\ntrace: .> lean B.lean -o B.olean\nerror: B.lean:2:0: unknown identifier\nSome required targets logged failures:\n- B\nerror: build failed\n",
+            &[],
+        );
+        let rf = side(Exit::Code(1), &fail_r, &ro);
+        assert_eq!(
+            compare_lean_results(&rf, &side(Exit::Code(1), &fail, &so), 5).0,
+            Verdict::SameFailure
+        );
+    }
+
+    /// spec 041 FR5: one verdict per package; a failure on both sides with equal messages and
+    /// outputs is a same-failure, not a slean failure.
+    #[test]
+    fn verdicts_tell_failures_apart() {
+        let log = normalize_log(
+            "✔ [1/1] Built A (1s)\nBuild completed successfully (1 jobs).\n",
+            &[],
+        );
+        let mut o = BTreeMap::new();
+        o.insert("x.olean".to_string(), "h1".to_string());
+        let side = |exit, log, outputs| Side { exit, log, outputs };
+        let r = side(Exit::Code(0), &log, &o);
+        assert_eq!(
+            compare(&r, &side(Exit::Code(0), &log, &o), 5).0,
+            Verdict::Identical
+        );
+        let mut o2 = o.clone();
+        o2.insert("x.olean".to_string(), "h2".to_string());
+        let (v, p) = compare(&r, &side(Exit::Code(0), &log, &o2), 5);
+        assert_eq!(v, Verdict::Differs);
+        assert!(p[0].contains("x.olean"), "{p:?}");
+        let fail = normalize_log("✖ [1/1] Building A\nerror: build failed\n", &[]);
+        let rf = side(Exit::Code(1), &fail, &o);
+        assert_eq!(
+            compare(&rf, &side(Exit::Code(1), &fail, &o), 5).0,
+            Verdict::SameFailure
+        );
+        let (v, p) = compare(&r, &side(Exit::Code(1), &fail, &o), 5);
+        assert_eq!(v, Verdict::Differs);
+        assert!(p.iter().any(|l| l.contains("exit code 1")), "{p:?}");
+        assert_eq!(
+            compare(&r, &side(Exit::Timeout, &log, &o), 5).0,
+            Verdict::Timeout
+        );
+        // Without the job computation's line (not verbose), totals one apart are its count.
+        let three = normalize_log(
+            "✔ [1/2] Built A\nBuild completed successfully (3 jobs).\n",
+            &[],
+        );
+        let two = normalize_log(
+            "✔ [1/2] Built A\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let five = normalize_log(
+            "✔ [1/2] Built A\nBuild completed successfully (5 jobs).\n",
+            &[],
+        );
+        let (s3, s2, s5) = (
+            side(Exit::Code(0), &three, &o),
+            side(Exit::Code(0), &two, &o),
+            side(Exit::Code(0), &five, &o),
+        );
+        assert_eq!(compare(&s3, &s2, 5).0, Verdict::Identical);
+        assert_eq!(compare(&s3, &s5, 5).0, Verdict::Differs);
+        // Heartbeat counts are not compared (spec 001 FR5, DEC-4).
+        let hb = |n: u32| {
+            normalize_log(
+                &format!(
+                    "ℹ [1/2] Built A\ninfo: A.lean:3:2: proof: {n} heartbeats\nBuild completed successfully (2 jobs).\n"
+                ),
+                &[],
+            )
+        };
+        let (h1, h2) = (hb(755), hb(422));
+        assert_eq!(
+            compare(
+                &side(Exit::Code(0), &h1, &o),
+                &side(Exit::Code(0), &h2, &o),
+                5
+            )
+            .0,
+            Verdict::Identical
+        );
+        assert_eq!(heartbeat_only_blocks(&h1, &h2), 1);
+        assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
+    }
+
+    /// spec 041 FR3: outputs are the files a build created, restamped or deleted; only traces
+    /// and JSON files are compared with the toolchain path replaced.
+    #[test]
+    fn outputs_are_what_the_build_wrote() {
+        let d = std::env::temp_dir().join(format!("slean-corpus-out-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join(".git")).unwrap();
+        std::fs::write(d.join("kept.lean"), "x").unwrap();
+        std::fs::write(d.join("gone.lean"), "y").unwrap();
+        std::fs::write(d.join(".git").join("HEAD"), "z").unwrap();
+        let base = listing(&d).unwrap();
+        assert!(!base.contains_key(".git/HEAD"));
+        std::fs::remove_file(d.join("gone.lean")).unwrap();
+        std::fs::write(d.join("A.trace"), "{\"log\":\"/tc/a/bin/lean A.lean\"}").unwrap();
+        std::fs::write(d.join("A.olean"), "/tc/a").unwrap();
+        let reps_a = vec![("/tc/a".to_string(), "<toolchain>".to_string())];
+        let out = outputs(&base, &d, &reps_a).unwrap();
+        assert_eq!(out.len(), 3, "{out:?}");
+        assert_eq!(out["gone.lean"], DELETED);
+        std::fs::write(d.join("A.trace"), "{\"log\":\"/tc/b/bin/lean A.lean\"}").unwrap();
+        std::fs::write(d.join("A.olean"), "/tc/b").unwrap();
+        let reps_b = vec![("/tc/b".to_string(), "<toolchain>".to_string())];
+        let out_b = outputs(&base, &d, &reps_b).unwrap();
+        assert_eq!(out["A.trace"], out_b["A.trace"]);
+        assert_ne!(out["A.olean"], out_b["A.olean"]);
+        // A trace's logged heartbeat counts are not compared (spec 001 FR5, DEC-4).
+        std::fs::write(
+            d.join("A.trace"),
+            "{\"log\":\"/tc/b/bin/lean A.lean\",\n\"m\":\"proof: 755 heartbeats\"}",
+        )
+        .unwrap();
+        let hb_a = outputs(&base, &d, &reps_b).unwrap();
+        std::fs::write(
+            d.join("A.trace"),
+            "{\"log\":\"/tc/b/bin/lean A.lean\",\n\"m\":\"proof: 422 heartbeats\"}",
+        )
+        .unwrap();
+        let hb_b = outputs(&base, &d, &reps_b).unwrap();
+        assert_eq!(hb_a["A.trace"], hb_b["A.trace"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+/// spec 001 FR5 (DEC-4): heartbeat counts are not compared until the heartbeat phase, so the
+/// numbers of a line that mentions heartbeats are masked.
+pub fn mask_heartbeats(block: &str) -> String {
+    block
+        .lines()
+        .map(|l| {
+            if !l.to_ascii_lowercase().contains("heartbeat") {
+                return l.to_string();
+            }
+            let mut out = String::new();
+            let mut digits = false;
+            for c in l.chars() {
+                if c.is_ascii_digit() {
+                    if !digits {
+                        out.push('#');
+                    }
+                    digits = true;
+                } else {
+                    out.push(c);
+                    digits = false;
+                }
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The job blocks that differ between the logs only in heartbeat counts.
+pub fn heartbeat_only_blocks(r: &NormalizedLog, s: &NormalizedLog) -> usize {
+    let raw = r.blocks.iter().filter(|b| !s.blocks.contains(b)).count();
+    let ms: Vec<String> = s.blocks.iter().map(|b| mask_heartbeats(b)).collect();
+    let masked = r
+        .blocks
+        .iter()
+        .filter(|b| !ms.contains(&mask_heartbeats(b)))
+        .count();
+    raw - masked
+}
+
+/// spec 031 FR18: the marker slean writes into a package's build directory once it unpacked a
+/// downloaded build archive there (not an output Lake writes).
+pub fn is_archive_marker(rel: &str) -> bool {
+    rel == ".slean-archive" || rel.ends_with("/.slean-archive")
+}
+
+#[cfg(test)]
+mod archive_marker_tests {
+    /// spec 041 FR3 (spec 031 FR18): the marker of an unpacked build archive is not compared.
+    #[test]
+    fn archive_markers_are_not_outputs() {
+        assert!(super::is_archive_marker(
+            ".lake/packages/aesop/.lake/build/.slean-archive"
+        ));
+        assert!(!super::is_archive_marker(".lake/build/lib/lean/A.olean"));
+    }
+}

@@ -1,0 +1,239 @@
+//! Port of `Lean.Server.RequestCancellation` (`src/Lean/Server/RequestCancellation.lean`): the
+//! cancellation tokens of requests (by a `$/cancelRequest` or by an edit) and the `CancellableM`
+//! monad. The monad-generic `CancellableT` functions and the `MonadCancellable` instances work
+//! over the caller's dictionaries.
+//!
+//! `RequestCancellation` is a structure without fields (`box(0)`).
+
+use crate::server::server_task::{PRIO_DEFAULT, task_map};
+use crate::support;
+use lean_calls::init::system::cancel_token as tk_calls;
+use lean_calls::init::system::promise as promise_calls;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::init::system::promise::Promise;
+use lean_types::lean::server::request_cancellation::RequestCancellationToken;
+use lean_types::lean::server::server_task::ServerTask;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+
+/// `Lean.Server.RequestCancellationToken.new` (BaseIO).
+pub fn request_cancellation_token_new() -> RequestCancellationToken {
+    RequestCancellationToken::mk(
+        tk_calls::new(),
+        tk_calls::new(),
+        promise_calls::new(),
+        promise_calls::new(),
+    )
+}
+
+/// `Lean.Server.RequestCancellationToken.cancelByCancelRequest tk` (BaseIO).
+pub fn request_cancellation_token_cancel_by_cancel_request(tk: &RequestCancellationToken) {
+    let _ = tk_calls::set(tk.cancelled_by_cancel_request());
+    let _ = promise_calls::resolve(Obj::boxed(0), tk.request_cancellation_promise());
+}
+
+/// `Lean.Server.RequestCancellationToken.cancelByEdit tk` (BaseIO).
+pub fn request_cancellation_token_cancel_by_edit(tk: &RequestCancellationToken) {
+    let _ = tk_calls::set(tk.cancelled_by_edit());
+    let _ = promise_calls::resolve(Obj::boxed(0), tk.edit_cancellation_promise());
+}
+
+/// `promise.resultD ()`: `promise.result?.map (sync := true) (·.getD ())`.
+fn result_d_unit(p: &Promise<Obj>) -> ServerTask<Obj> {
+    let get_d = crate::support::closure_fn(1, |a| match LOption::<Obj>::cast_ref(&a[0]).get() {
+        Some(x) => x.clone(),
+        None => Obj::boxed(0),
+    });
+    let t = promise_calls::result_q(p);
+    ServerTask::from_obj(
+        task_map(
+            get_d.into_obj(),
+            lean_types::Task::from_obj(t.into_obj()),
+            PRIO_DEFAULT,
+            true,
+        )
+        .into_obj(),
+    )
+}
+
+/// `Lean.Server.RequestCancellationToken.requestCancellationTask tk`.
+pub fn request_cancellation_token_request_cancellation_task(
+    tk: &RequestCancellationToken,
+) -> ServerTask<Obj> {
+    result_d_unit(tk.request_cancellation_promise())
+}
+
+/// `Lean.Server.RequestCancellationToken.editCancellationTask tk`.
+pub fn request_cancellation_token_edit_cancellation_task(
+    tk: &RequestCancellationToken,
+) -> ServerTask<Obj> {
+    result_d_unit(tk.edit_cancellation_promise())
+}
+
+/// `Lean.Server.RequestCancellationToken.cancellationTasks tk`.
+pub fn request_cancellation_token_cancellation_tasks(
+    tk: &RequestCancellationToken,
+) -> List<ServerTask<Obj>> {
+    List::from_vec(vec![
+        request_cancellation_token_request_cancellation_task(tk),
+        request_cancellation_token_edit_cancellation_task(tk),
+    ])
+}
+
+/// `Lean.Server.RequestCancellationToken.wasCancelledByCancelRequest tk` (BaseIO).
+pub fn request_cancellation_token_was_cancelled_by_cancel_request(
+    tk: &RequestCancellationToken,
+) -> bool {
+    tk_calls::is_set(tk.cancelled_by_cancel_request())
+}
+
+/// `Lean.Server.RequestCancellationToken.wasCancelledByEdit tk` (BaseIO).
+pub fn request_cancellation_token_was_cancelled_by_edit(tk: &RequestCancellationToken) -> bool {
+    tk_calls::is_set(tk.cancelled_by_edit())
+}
+
+/// `Lean.Server.RequestCancellationToken.wasCancelled tk` (BaseIO).
+pub fn request_cancellation_token_was_cancelled(tk: &RequestCancellationToken) -> bool {
+    request_cancellation_token_was_cancelled_by_cancel_request(tk)
+        || request_cancellation_token_was_cancelled_by_edit(tk)
+}
+
+/// `Lean.Server.RequestCancellation.requestCancelled`: `{}`.
+pub fn request_cancellation_request_cancelled() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lean.Server.CancellableM.run tk x` (IO): `x tk`.
+pub fn cancellable_m_run(tk: RequestCancellationToken, x: Obj) -> Result<Obj, IoError> {
+    support::run_io(&x, vec![tk.into_obj()]).map_err(IoError::from_obj)
+}
+
+/// `Lean.Server.CancellableM.checkCancelled` (`ReaderT RequestCancellationToken (ExceptT
+/// RequestCancellation IO) Unit`): throws `.requestCancelled` once the request was cancelled
+/// by a `$/cancelRequest`.
+pub fn cancellable_m_check_cancelled(tk: &RequestCancellationToken) -> Result<Obj, IoError> {
+    if request_cancellation_token_was_cancelled_by_cancel_request(tk) {
+        Ok(Except::<Obj, Obj>::error(request_cancellation_request_cancelled()).into_obj())
+    } else {
+        Ok(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
+    }
+}
+
+/// `Lean.Server.CancellableM.run._redArg tk x` (the erased type argument dropped): its `EST.Out`
+/// cell, as compiled callers take it.
+pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
+    lean_obj::closure::est_out(
+        cancellable_m_run(RequestCancellationToken::from_obj(tk), x)
+            .map_err(lean_obj::Value::into_obj),
+    )
+}
+
+// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` dictionary).
+
+/// `tk.wasCancelledByCancelRequest`, a `BaseIO Bool` action (a closure of the world).
+fn was_cancelled_by_cancel_request_action(tk: RequestCancellationToken) -> Closure {
+    Closure::from_fn_with(vec![tk.into_obj()], 1, |c, _| {
+        let tk = RequestCancellationToken::cast_ref(&c[0]);
+        let b = request_cancellation_token_was_cancelled_by_cancel_request(tk);
+        lean_obj::closure::est_out(Ok(Obj::boxed(b as usize)))
+    })
+}
+
+/// `Lean.Server.CancellableT.run tk x`: `x tk`.
+pub fn cancellable_t_run(tk: RequestCancellationToken, x: Obj) -> Obj {
+    Closure::from_obj(x).apply1(tk.into_obj())
+}
+
+/// `Lean.Server.CancellableT.run._redArg`.
+pub fn cancellable_t_run_red_arg(tk: Obj, x: Obj) -> Obj {
+    cancellable_t_run(RequestCancellationToken::from_obj(tk), x)
+}
+
+/// `Lean.Server.CancellableT.checkCancelled tk`: in `m`, `.error .requestCancelled` once the
+/// token was cancelled by a cancel request (asked through the `MonadLiftT BaseIO m` lift), else
+/// `.ok ()`.
+pub fn cancellable_t_check_cancelled(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    tk: &RequestCancellationToken,
+) -> Obj {
+    let d = slean_data::monad::Dict::new(&inst_monad);
+    let lifted = Closure::from_obj(inst_lift.into_obj()).apply2(
+        Obj::boxed(0),
+        was_cancelled_by_cancel_request_action(tk.clone()).into_obj(),
+    );
+    // The instance is the continuation's capture (spec 003 FR13).
+    d.bind_with(lifted, vec![d.inst()], |c, cancelled| {
+        let d = slean_data::monad::Dict::of(&c[0]);
+        if support::to_bool(&cancelled) {
+            // `RequestCancellation.requestCancelled`: the empty structure.
+            d.pure(Except::<Obj, Obj>::error(Obj::boxed(0)).into_obj())
+        } else {
+            d.pure(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
+        }
+    })
+}
+
+/// `Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO`:
+/// `⟨CancellableT.checkCancelled⟩`.
+pub fn inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+) -> lean_types::lean::server::request_cancellation::MonadCancellable<Obj> {
+    Value::from_obj(
+        Closure::from_fn_with(
+            vec![inst_monad.into_obj(), inst_lift.into_obj()],
+            1,
+            |c, a| {
+                cancellable_t_check_cancelled(
+                    Value::from_obj(c[0].clone()),
+                    Value::from_obj(c[1].clone()),
+                    RequestCancellationToken::cast_ref(&a[0]),
+                )
+            },
+        )
+        .into_obj(),
+    )
+}
+
+/// `Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO._redArg`.
+pub fn inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io_red_arg(
+    inst_monad: Obj,
+    inst_lift: Obj,
+) -> Obj {
+    inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io(
+        Value::from_obj(inst_monad),
+        Value::from_obj(inst_lift),
+    )
+    .into_obj()
+}
+
+/// `Lean.Server.instMonadCancellableOfMonadLift`: `⟨liftM MonadCancellable.checkCancelled⟩`.
+pub fn inst_monad_cancellable_of_monad_lift(
+    inst_lift: lean_types::init::prelude::MonadLift<Obj>,
+    inst: lean_types::lean::server::request_cancellation::MonadCancellable<Obj>,
+) -> lean_types::lean::server::request_cancellation::MonadCancellable<Obj> {
+    Value::from_obj(Closure::from_obj(inst_lift.into_obj()).apply2(Obj::boxed(0), inst.into_obj()))
+}
+
+/// `Lean.Server.instMonadCancellableOfMonadLift._redArg`.
+pub fn inst_monad_cancellable_of_monad_lift_red_arg(inst_lift: Obj, inst: Obj) -> Obj {
+    inst_monad_cancellable_of_monad_lift(Value::from_obj(inst_lift), Value::from_obj(inst))
+        .into_obj()
+}
+
+/// `Lean.Server.RequestCancellation.check`: `MonadCancellable.checkCancelled` (the instance's one
+/// field).
+pub fn request_cancellation_check(
+    inst: &lean_types::lean::server::request_cancellation::MonadCancellable<Obj>,
+) -> Obj {
+    inst.as_obj().clone()
+}
+
+/// `Lean.Server.RequestCancellation.check._redArg`.
+pub fn request_cancellation_check_red_arg(inst: &Obj) -> Obj {
+    inst.clone()
+}

@@ -1,0 +1,42 @@
+# slean-sym's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-sym
+# --write --record` (only calls that compiled), read by the crate's generators.
+Array.eraseIdxIfInBounds = slean_init::core_data::init::data::array::basic::array_erase_idx_if_in_bounds
+BitVec.ofNat = slean_init::core_data::init::prelude::bit_vec_of_nat
+Lean.Name.append = slean_init::core_data::init::prelude::name_append
+Lean.Name.appendAfter = slean_init::core_data::init::meta::defs::name_append_after
+Lean.Name.appendIndexAfter = slean_init::core_data::init::meta::defs::name_append_index_after
+Lean.Name.hasMacroScopes = slean_init::core_data::init::prelude::name_has_macro_scopes
+Lean.Name.mkSimple = slean_init::core_data::init::prelude::name_mk_simple
+Lean.Name.mkStr1 = slean_init::core_data::init::prelude::name_mk_str1
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.SourceInfo.fromRef = slean_init::core_data::init::prelude::source_info_from_ref
+Lean.Syntax.getArg = slean_init::core_data::init::prelude::syntax_get_arg
+Lean.Syntax.getArgs = slean_init::core_data::init::prelude::syntax_get_args
+Lean.Syntax.getId = slean_init::core_data::init::prelude::syntax_get_id
+Lean.Syntax.getKind = slean_init::core_data::init::prelude::syntax_get_kind
+Lean.Syntax.getPos? = slean_init::core_data::init::prelude::syntax_get_pos_q
+Lean.Syntax.getTailPos? = slean_init::core_data::init::prelude::syntax_get_tail_pos_q
+Lean.Syntax.isOfKind = slean_init::core_data::init::prelude::syntax_is_of_kind
+Lean.Syntax.mkNameLit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit
+Lean.Syntax.mkStrLit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit
+Lean.Syntax.node1 = slean_init::core_data::init::prelude::syntax_node1
+Lean.TSyntax.getDocString = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string
+Lean.addMacroScope = slean_init::core_data::init::prelude::add_macro_scope
+Lean.mkIdent = slean_init::core_data::init::meta::defs::mk_ident
+Lean.mkIdentFrom = slean_init::core_data::init::meta::defs::mk_ident_from
+Lean.quoteNameMk = slean_init::core_data::init::meta::defs::quote_name_mk
+Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
+List.getLast! = slean_init::core_data::init::data::list::basic_aux::list_get_last_bang
+Nat.reprFast = slean_init::core_data::init::data::repr::nat_repr_fast
+Std.Format.bracketFill = slean_init::core_data::init::data::format::basic::bracket_fill
+Std.Format.pretty = slean_init::core_data::init::data::format::basic::pretty
+Std.HashMap.keys = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_keys
+Std.HashSet.toList = slean_init::core_data::lean_std::data::hash_set::basic::hash_set_to_list
+String.removeLeadingSpaces = slean_init::core_data::init::data::string::extra::string_remove_leading_spaces
+String.toRawSubstring' = slean_init::core_data::init::prelude::string_to_raw_substring_prime
+_private.Init.Meta.Defs.0.Lean.getEscapedNameParts? = slean_init::core_data::init::meta::defs::get_escaped_name_parts_q
+panic = slean_init::core_data::init::prelude::panic
+static init::data::format::basic::DEF_WIDTH = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH
+static init::meta_types::NEUTRAL_CONFIG = slean_init::lean_globals::init::meta_types::NEUTRAL_CONFIG
+static init::system::file_path::EXE_EXTENSION = slean_init::lean_globals::init::system::file_path::EXE_EXTENSION

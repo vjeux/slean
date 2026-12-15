@@ -1,0 +1,2468 @@
+//! The fast kernel on `addDecl` (spec 014 FR15): slean-kernel, the slean-term kernel that
+//! decides definitional equality by evaluation, checks a declaration the elaborator adds.
+//!
+//! - By default (in a batch elaboration as in a long-lived process: the language server's file
+//!   workers, the REPL, `--run`), and with `SLEAN_KERNEL=nbe`: the fast kernel's acceptance
+//!   stands. An accepted
+//!   declaration is added without checking (an inductive block is still added, and so checked, by
+//!   the reference, which generates its constants); a rejected one goes to the reference, whose
+//!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
+//!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
+//! - `SLEAN_KERNEL=ref`, and by default on a Lean version whose kernel rules differ from the fast
+//!   kernel's (v4.37; [`default_mode`]): the reference kernel alone.
+//! - `SLEAN_DEBUG=fast-kernel-check`: the reference's result stands, and the fast kernel checks
+//!   the same declaration beside it; a different verdict (one accepts, the other rejects) goes to
+//!   `SLEAN_LOG`'s `fast-kernel` (standard error when that area is off), as a line
+//!   `slean-kernel disagreement: <decl> reference=<…> fast=<…>`. With
+//!   `SLEAN_LOG=fast-kernel-all[=<file>]`, every checked declaration gets a line, with both times.
+//!
+//! The declaration's own terms are decoded from the live objects into its checker's overlay
+//! ([`decode_own`], through slean-kernel's `Worker::check_decoded` and
+//! `Checker::add_inductive_decoded`), and go with the check; the constants slean-kernel builds
+//! terms with ([`BUILTINS`]) into a slean-term store. Every other constant a
+//! check needs is decoded when the check first needs it ([`Loader`], slean-kernel's `EnvLoader`,
+//! for the evaluation-based checker and for the reference port that checks inductive blocks): its
+//! type, value and rules into the checker's overlay, the constants they name left for their own
+//! first use. A constant loaded is then decoded into the store for the checks after it:
+//! an imported one for good, one of this file's for the checks whose environment holds the same
+//! object. Definitions', theorems' and opaque constants' values are left out of what is loaded and
+//! kept: the kernel asks for one when a check unfolds the constant ([`Loader`]'s
+//! `EnvLoader::value`), decoded into the checker's overlay for that check.
+//!
+//! The stores are shared by the threads that check ([`KNOWNS`]): a check takes one and gives it
+//! back after, so that there are as many as checks run at once, not one per thread that ever
+//! checked.
+
+use crate::declaration::{
+    ConstantInfo as LConstantInfo, ConstantInfoKind, DeclKind, DefinitionSafety as LSafety,
+    HintsKind, constructor_name, constructor_type, decl_kind, decl_val, hints_height, hints_kind,
+    ind_decl_lparams, ind_decl_nparams, ind_decl_types, ind_type_cnstrs, ind_type_name,
+    ind_type_type, rule_cnstr, rule_nfields, rule_rhs,
+};
+use crate::environment::Environment;
+use crate::exception::{KernelError, R};
+use crate::expr::*;
+use crate::level::{LevelKind, level_kind, level_lhs, level_rhs, param_id, succ_of};
+use crate::name::{name_is_anonymous, name_is_string, name_numeral, name_prefix, name_string};
+use crate::nat::Nat;
+use crate::obj::ObjExt as _;
+use crate::obj::{Obj, list_iter, string_to_str};
+
+/// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
+type SharedObj = lean_obj::Shared<Obj>;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
+use slean_term::{
+    BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, MDataId,
+    NameId, NameView, Store, TermsMut,
+};
+use slean_term::{Frozen, Terms};
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
+
+/// Which kernel checks `addDecl`'s declarations.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    /// The reference kernel alone.
+    Off,
+    /// The reference decides; the fast kernel checks beside it and disagreements are logged.
+    Shadow,
+    /// The fast kernel decides.
+    Nbe,
+}
+
+/// The mode the environment asks for, once read ([`mode_from`]); `None`: the default.
+static ASKED: OnceLock<Option<Mode>> = OnceLock::new();
+
+/// Makes `addDecl` use the reference kernel alone in this process, whatever the environment says:
+/// `leanchecker` checks on the fast kernel without the bridge and replays with the reference
+/// kernel when that check has no answer (spec 014 FR16). Before the first `addDecl`.
+pub fn use_reference_kernel() {
+    let _ = ASKED.set(Some(Mode::Off));
+}
+
+/// The mode: what `SLEAN_KERNEL` and `SLEAN_DEBUG=fast-kernel-check` ask for, else
+/// [`default_mode`].
+pub fn mode() -> Mode {
+    let asked = *ASKED.get_or_init(|| {
+        mode_from(
+            std::env::var("SLEAN_KERNEL").ok().as_deref(),
+            slean_config::debug("fast-kernel-check"),
+        )
+    });
+    asked.unwrap_or_else(default_mode)
+}
+
+/// spec 014 FR15: `SLEAN_KERNEL=ref`, the reference alone; `SLEAN_KERNEL=nbe`, the fast kernel
+/// whatever the other says; `SLEAN_DEBUG=fast-kernel-check`, the reference deciding with the fast
+/// kernel beside it; otherwise nothing asked.
+fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
+    match kernel {
+        Some("ref") => Some(Mode::Off),
+        Some("nbe") => Some(Mode::Nbe),
+        _ if shadow => Some(Mode::Shadow),
+        _ => None,
+    }
+}
+
+/// spec 014 FR15: unasked, the fast kernel decides, in a batch elaboration (`lean` on one file,
+/// spec 010 FR17) as in a long-lived process (the language server's file workers, `--run`, the
+/// REPL, the daemon, Lake). A long-lived process kept the reference until Dec 14: the fast
+/// kernel's decoding cache then kept, per thread, every constant it decoded and every declaration
+/// it checked to the end of the process, and doubled its peak (perf-sat, Dec 13: lean-bench
+/// tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 -> 2,916 MiB, a file worker's growth over
+/// an edit session +133 -> +270 MiB). A declaration's own terms now go with its check, loaded
+/// constants come without their values, the stores are pooled across threads and bounded
+/// ([`with_known`]): on main d816b8692 (perf-sat, Dec 14, 88 cores / 176 threads of a shared
+/// machine at load 9-14, both kernels alternating, best of 3, reference -> fast kernel)
+/// tactic-tree peaked at 460 -> 450 MiB, repl-multi-client 1,395 -> 1,535 MiB,
+/// lsp-proof-edit 558 -> 557 MiB and lsp-soak 524 -> 561 MiB, the soak's file worker settling
+/// +96 -> +80 MiB over its 25 edits, for 12-14% less CPU (the same wall time: those runs wait
+/// on the server's round trips).
+///
+/// spec 036 FR3: on a Lean version whose kernel rules differ from the fast kernel's, the reference
+/// alone. The fast kernel decides definitional equality as the kernels up to v4.36 do (it passed
+/// the GRH and oracle runs on v4.35, kernel-perf), while the reference port follows the version
+/// (`slean_version::V4_37` in this crate: v4.37 eta-expands partially applied structure
+/// constructors, checks proof irrelevance before `whnf_core`, and refuses loose bound variables).
+/// So on v4.37 the fast kernel rejected `tests/elab/12520_1.lean`'s examples, which the reference
+/// accepts, and its acceptance of a declaration v4.37 refuses would stand. `SLEAN_KERNEL=nbe`
+/// still asks for it.
+fn default_mode() -> Mode {
+    default_mode_for(fast_kernel_rules_match(slean_version::TARGET.minor()))
+}
+
+/// Whether the fast kernel's definitional-equality rules are those of Lean 4.`minor`'s kernel.
+fn fast_kernel_rules_match(minor: usize) -> bool {
+    minor < 37
+}
+
+fn default_mode_for(rules_match: bool) -> Mode {
+    if rules_match { Mode::Nbe } else { Mode::Off }
+}
+
+/// The fast kernel's verdict on a declaration.
+#[derive(Clone, Debug)]
+pub enum Verdict {
+    Accept,
+    Reject(String),
+    /// A resource limit or a value left out: no verdict.
+    Decline(String),
+    /// A declaration the bridge does not hand to the fast kernel.
+    Unsupported(&'static str),
+}
+
+impl Verdict {
+    fn label(&self) -> String {
+        match self {
+            Verdict::Accept => "accept".into(),
+            Verdict::Reject(m) => format!("reject ({})", one_line(m)),
+            Verdict::Decline(m) => format!("decline ({})", one_line(m)),
+            Verdict::Unsupported(w) => format!("unsupported ({w})"),
+        }
+    }
+}
+
+fn one_line(s: &str) -> String {
+    let s: String = s.chars().map(|c| if c == '\n' { ' ' } else { c }).collect();
+    if s.len() > 200 {
+        let mut end = 200;
+        while !s.is_char_boundary(end) {
+            end -= 1;
+        }
+        format!("{}…", &s[..end])
+    } else {
+        s
+    }
+}
+
+/// Whether a reference error is a verdict (a rejection) rather than a resource limit.
+fn is_rejection(e: &KernelError) -> bool {
+    !matches!(
+        e,
+        KernelError::DeterministicTimeout
+            | KernelError::ExcessiveMemory
+            | KernelError::DeepRecursion
+            | KernelError::Interrupted
+    )
+}
+
+/// A disagreement's line (and, with `SLEAN_LOG=fast-kernel-all`, every declaration's): to
+/// `SLEAN_LOG`'s `fast-kernel` area, on standard error when it is off (a disagreement is never
+/// silent).
+fn log_line(line: &str) {
+    match slean_config::log("fast-kernel") {
+        Some(t) => t.write(&format!("{line}\n")),
+        None => eprintln!("{line}"),
+    }
+}
+
+/// Where `SLEAN_LOG=fast-kernel-all[=<file>]` sends a line for every declaration checked beside
+/// the reference.
+fn log_all() -> Option<&'static slean_config::LogTarget> {
+    static A: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
+    A.get_or_init(|| slean_config::log("fast-kernel-all"))
+        .as_ref()
+}
+
+/// The name of a declaration's first constant, for messages.
+fn decl_label(d: &Obj) -> String {
+    let n = match decl_kind(d) {
+        DeclKind::Quot => return "Quot".into(),
+        DeclKind::MutualDefinition => match list_iter(d.field(0)).next() {
+            Some(v) => crate::declaration::Val(v).get_name().clone(),
+            None => return "(empty mutual block)".into(),
+        },
+        DeclKind::Inductive => match list_iter(ind_decl_types(d)).next() {
+            Some(t) => ind_type_name(t).clone(),
+            None => return "(empty inductive block)".into(),
+        },
+        _ => decl_val(d).get_name().clone(),
+    };
+    crate::name::name_to_string(&n)
+}
+
+/// [`check`], a panic of the fast kernel (a bug in it) logged and taken as no verdict, so that it
+/// never takes the elaborator down.
+fn check_caught(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check_against(env, d, after)
+    })) {
+        Ok(v) => v,
+        Err(p) => {
+            let msg = p
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| p.downcast_ref::<&str>().copied())
+                .unwrap_or("a panic");
+            log_line(&format!(
+                "slean-kernel panic: {}: {}",
+                decl_label(d),
+                one_line(msg)
+            ));
+            Verdict::Decline(format!("panic: {}", one_line(msg)))
+        }
+    }
+}
+
+/// `env.add(d, check)` with the fast kernel as the mode says: `speculated` is the addition a valid
+/// speculative check stands in for (spec 013 FR9; with the fast kernel deciding, the speculation is
+/// slean-kernel's), `reference` the reference kernel's checked addition.
+pub(crate) fn add_checked(
+    env: &Environment,
+    d: &Obj,
+    speculated: impl FnOnce() -> Option<Environment>,
+    reference: impl FnOnce() -> R<Environment>,
+) -> R<Environment> {
+    match mode() {
+        Mode::Off => speculated().map_or_else(reference, Ok),
+        Mode::Shadow => {
+            let t = Instant::now();
+            let r = speculated().map_or_else(reference, Ok);
+            let t_ref = t.elapsed();
+            let t = Instant::now();
+            let v = check_caught(env, d, r.as_ref().ok());
+            let t_fast = t.elapsed();
+            let ref_label = match &r {
+                Ok(_) => "accept".to_string(),
+                Err(e) if is_rejection(e) => "reject".to_string(),
+                Err(_) => "resource".to_string(),
+            };
+            let disagree = matches!(
+                (&r, &v),
+                (Ok(_), Verdict::Reject(_)) | (Err(_), Verdict::Accept)
+            ) && !matches!(&r, Err(e) if !is_rejection(e));
+            if disagree {
+                log_line(&format!(
+                    "slean-kernel disagreement: {} reference={ref_label} fast={}",
+                    decl_label(d),
+                    v.label()
+                ));
+            } else if let Some(t) = log_all() {
+                t.write(&format!(
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={} kept={}\n",
+                    decl_label(d),
+                    v.label(),
+                    t_ref.as_secs_f64() * 1e3,
+                    t_fast.as_secs_f64() * 1e3,
+                    PHASES.with(|p| p.get()[0]),
+                    PHASES.with(|p| p.get()[1]),
+                    PHASES.with(|p| p.get()[2]),
+                    DECODE_PHASES.with(|p| p.get()[0]),
+                    DECODE_PHASES.with(|p| p.get()[1]),
+                    DECODE_PHASES.with(|p| p.get()[2]),
+                    LOADED.with(|n| n.get()),
+                    VALUES.with(|n| n.get()),
+                    HELD.with(|n| n.get()),
+                    STORE.with(|n| n.get()),
+                    KEPT.with(|n| n.get()),
+                ));
+            }
+            r
+        }
+        Mode::Nbe => {
+            // The reference counts unfoldings for `diagnostics` and reports a cancellation
+            // itself.
+            if env.get_diag().is_enabled() || crate::interrupt::cancel_requested() {
+                return reference();
+            }
+            // slean-kernel's own speculative check, valid for this environment.
+            if let Some(e) = speculated() {
+                return Ok(e);
+            }
+            // A rejection is the reference's to decide: its exception and message when it rejects
+            // the declaration too, its acceptance (the disagreement logged) when it does not.
+            let rejected = |m: String, reference: &dyn Fn() -> R<Environment>| match reference() {
+                Err(e) => Err(e),
+                Ok(e) => {
+                    log_line(&format!(
+                        "slean-kernel disagreement: {} reference=accept fast={}",
+                        decl_label(d),
+                        Verdict::Reject(m).label()
+                    ));
+                    Ok(e)
+                }
+            };
+            DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+            let r = if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
+                match nbe_inductive_caught(env, d) {
+                    IndOutcome::Added(e) => Ok(Ok(e)),
+                    IndOutcome::Rejected(m) => Err(Some(m)),
+                    IndOutcome::Unknown => Err(None),
+                }
+            } else {
+                match check_caught(env, d, None) {
+                    Verdict::Accept => Ok(env.add(d, false)),
+                    Verdict::Reject(m) => Err(Some(m)),
+                    _ => Err(None),
+                }
+            };
+            DEPTH_LIMIT.with(|c| c.set(None));
+            let reference = std::cell::RefCell::new(Some(reference));
+            let run = || match reference.borrow_mut().take() {
+                Some(f) => f(),
+                None => Err(crate::exception::exception(
+                    "the reference kernel ran twice",
+                )),
+            };
+            match r {
+                Ok(r) => r,
+                Err(Some(m)) => rejected(m, &run),
+                Err(None) => run(),
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Decoding live objects into a slean-term store.
+
+/// The number with these little-endian 64-bit limbs, in time linear in their count: through
+/// decimal text (as the bridge did), a numeral of 33 M bits (Mathlib's `norm_num` on
+/// `2 ^ 2 ^ 25 % (2 ^ 25 - 1)`) took most of an hour to decode, a check the reference made in
+/// seconds.
+fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
+    let mut digits = Vec::with_capacity(2 * limbs.len());
+    for &l in limbs {
+        digits.push(l as u32);
+        digits.push((l >> 32) as u32);
+    }
+    num_bigint::BigUint::new(digits)
+}
+
+/// A small natural number as a `u32`; `None` past it.
+fn nat_u32(o: &Obj) -> Option<u32> {
+    let k = Nat::view(o);
+    if k.is_small() {
+        u32::try_from(k.get_small_value()).ok()
+    } else {
+        None
+    }
+}
+
+/// What decoding remembers from one declaration to the next: the ids of the objects decoded
+/// (by address), with the objects kept alive while they are in the tables.
+#[derive(Default)]
+struct Memo {
+    names: FxHashMap<usize, NameId>,
+    levels: FxHashMap<usize, LevelId>,
+    exprs: FxHashMap<usize, ExprId>,
+    fvars: FxHashMap<NameId, u32>,
+    mdata: Option<MDataId>,
+    /// Every object the tables key by address (a freed object's address is reused by the next
+    /// allocation: a name made for a lookup and dropped gave its id to another name), marked
+    /// multi-threaded: the stores are shared by the threads that check ([`KNOWNS`]).
+    keep: Vec<SharedObj>,
+}
+
+impl Memo {
+    /// Keeps `o` alive while the tables key it by address; a persistent object (an imported
+    /// module's, reference count 0) is never freed and needs no reference.
+    fn retain(&mut self, o: &Obj) {
+        if o.rc() != 0 {
+            self.keep.push(lean_obj::Shared::new(o.clone()));
+        }
+    }
+}
+
+struct Dec<'s, B: TermsMut> {
+    b: &'s mut B,
+    m: Memo,
+    /// Decode theorems' values too (otherwise left out).
+    theorems: bool,
+    /// The deepest expression decoded (its nesting).
+    max_depth: usize,
+    /// Decoding the declaration's own terms: their memo entries are dropped after it, so the
+    /// objects need not be kept.
+    scratch: bool,
+    /// Definitions' values too: a constant loaded or kept for later checks leaves them out, for
+    /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
+    values: bool,
+    /// Why the decoded terms are not the fast kernel's to check, if they are not (spec 014
+    /// FR15): something the store's terms cannot hold as Lean's objects do, which the reference
+    /// reads as it is, so the check is the reference's. A natural number literal holding a
+    /// negative number (an `Int` cast to `Nat` by `unsafeCast`: lake's
+    /// tests/challenge-olean-issue), which the reference computes with as the runtime does; a
+    /// name's number past 2^64, a variable's or projection's index or a count past 2^32, which
+    /// would be read as another (two names, or two indices, made one).
+    unsupported: Option<&'static str>,
+    /// Constants named by the decoded terms and not yet looked up.
+    pending: Vec<Obj>,
+    /// Constants already queued or looked up.
+    queued: FxHashSet<NameId>,
+}
+
+impl<'s, B: TermsMut> Dec<'s, B> {
+    fn new(b: &'s mut B, m: Memo, theorems: bool) -> Self {
+        Dec {
+            b,
+            m,
+            theorems,
+            max_depth: 0,
+            scratch: false,
+            values: true,
+            unsupported: None,
+            pending: Vec::new(),
+            queued: FxHashSet::default(),
+        }
+    }
+
+    /// A variable's or projection's index, or a block's parameter count (a natural number
+    /// object): past 2^32, not one the store's terms hold ([`Dec::unsupported`]).
+    fn index(&mut self, o: &Obj) -> u32 {
+        nat_u32(o).unwrap_or_else(|| {
+            self.unsupported.get_or_insert(BIG_INDEX);
+            0
+        })
+    }
+
+    /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
+    /// the store's records hold ([`Dec::unsupported`]).
+    fn count(&mut self, v: usize) -> u32 {
+        u32::try_from(v).unwrap_or_else(|_| {
+            self.unsupported.get_or_insert(BIG_INDEX);
+            0
+        })
+    }
+
+    fn name(&mut self, n: &Obj) -> NameId {
+        if name_is_anonymous(n) {
+            return NameId::ANONYMOUS;
+        }
+        if let Some(&id) = self.m.names.get(&n.addr()) {
+            return id;
+        }
+        // The chain of prefixes, outermost last.
+        let mut chain: Vec<&Obj> = vec![n];
+        let mut p = name_prefix(n);
+        while !name_is_anonymous(p) && !self.m.names.contains_key(&p.addr()) {
+            chain.push(p);
+            p = name_prefix(p);
+        }
+        let mut id = if name_is_anonymous(p) {
+            NameId::ANONYMOUS
+        } else {
+            self.m.names[&p.addr()]
+        };
+        for c in chain.into_iter().rev() {
+            id = if name_is_string(c) {
+                let s = string_to_str(name_string(c));
+                let sid = self.b.intern_str(s);
+                self.b.intern_name(NameView::Str(id, sid))
+            } else {
+                let k = Nat::view(name_numeral(c));
+                let v = if k.is_small() {
+                    k.get_small_value() as u64
+                } else {
+                    // A numeral past a machine word in a name: past 2^64 it is not one the
+                    // store's names hold (two such would be one).
+                    k.to_string().parse::<u64>().unwrap_or_else(|_| {
+                        self.unsupported.get_or_insert(BIG_NAME_NUMBER);
+                        u64::MAX
+                    })
+                };
+                self.b.intern_name(NameView::Num(id, v))
+            };
+            self.m.names.insert(c.addr(), id);
+            self.m.retain(c);
+        }
+        id
+    }
+
+    fn names(&mut self, l: &Obj) -> Vec<NameId> {
+        list_iter(l).map(|n| self.name(n)).collect()
+    }
+
+    fn level(&mut self, l: &Obj) -> LevelId {
+        if let Some(&id) = self.m.levels.get(&l.addr()) {
+            return id;
+        }
+        let v = match level_kind(l) {
+            LevelKind::Zero => LevelView::Zero,
+            LevelKind::Succ => LevelView::Succ(self.level(succ_of(l))),
+            LevelKind::Max => {
+                let (a, b) = (self.level(level_lhs(l)), self.level(level_rhs(l)));
+                LevelView::Max(a, b)
+            }
+            LevelKind::IMax => {
+                let (a, b) = (self.level(level_lhs(l)), self.level(level_rhs(l)));
+                LevelView::IMax(a, b)
+            }
+            LevelKind::Param => LevelView::Param(self.name(param_id(l))),
+            LevelKind::MVar => LevelView::MVar(self.name(crate::level::level_id(l))),
+        };
+        let id = self.b.intern_level(v);
+        self.m.levels.insert(l.addr(), id);
+        self.m.retain(l);
+        id
+    }
+
+    /// Children first, with an explicit stack; a node's children's ids are the last ones on the
+    /// `done` stack when it is built. A node with one reference (Lean's `is_likely_unshared`) has
+    /// one parent, so a walk reaches it once: it is neither looked up nor entered in the memo.
+    fn expr(&mut self, root: &Obj) -> ExprId {
+        if let Some(&id) = self.m.exprs.get(&root.addr()) {
+            return id;
+        }
+        let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
+        let mut done: Vec<ExprId> = Vec::new();
+        while let Some((e, expanded)) = stack.pop() {
+            if !expanded {
+                self.max_depth = self.max_depth.max(stack.len() + 1);
+                if !e.is_likely_unshared()
+                    && let Some(&id) = self.m.exprs.get(&e.addr())
+                {
+                    done.push(id);
+                    continue;
+                }
+                stack.push((e, true));
+                let kids: [Option<&Obj>; 3] = match expr_kind(e) {
+                    ExprKind::App => [Some(app_fn(e)), Some(app_arg(e)), None],
+                    ExprKind::Lambda | ExprKind::Pi => {
+                        [Some(binding_domain(e)), Some(binding_body(e)), None]
+                    }
+                    ExprKind::Let => [Some(let_type(e)), Some(let_value(e)), Some(let_body(e))],
+                    ExprKind::MData => [Some(mdata_expr(e)), None, None],
+                    ExprKind::Proj => [Some(proj_expr(e)), None, None],
+                    _ => [None, None, None],
+                };
+                for k in kids.into_iter().flatten().rev() {
+                    stack.push((k, false));
+                }
+                continue;
+            }
+            let kind = expr_kind(e);
+            let n = match kind {
+                ExprKind::App | ExprKind::Lambda | ExprKind::Pi => 2,
+                ExprKind::Let => 3,
+                ExprKind::MData | ExprKind::Proj => 1,
+                _ => 0,
+            };
+            let base = done.len() - n;
+            let mut k = [ExprId::NONE; 3];
+            k[..n].copy_from_slice(&done[base..]);
+            done.truncate(base);
+            let v = match kind {
+                ExprKind::BVar => ExprView::BVar(self.index(bvar_idx(e))),
+                ExprKind::FVar => {
+                    let n = self.name(fvar_name(e));
+                    let next = self.m.fvars.len() as u32;
+                    ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
+                }
+                ExprKind::MVar => ExprView::MVar(self.name(mvar_name(e))),
+                ExprKind::Sort => ExprView::Sort(self.level(sort_level(e))),
+                ExprKind::Const => {
+                    let n = self.name(const_name(e));
+                    if n == NameId::ANONYMOUS {
+                        // The fast kernel's placeholder (spec 014 FR20), never a constant of the
+                        // environment's to it: the check is the reference kernel's.
+                        self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
+                    } else if self.queued.insert(n) {
+                        self.pending.push(const_name(e).clone());
+                    }
+                    let ls: Vec<LevelId> =
+                        list_iter(const_levels(e)).map(|l| self.level(l)).collect();
+                    ExprView::Const(n, self.b.intern_levels(&ls))
+                }
+                ExprKind::App => ExprView::App(k[0], k[1]),
+                ExprKind::Lambda | ExprKind::Pi => {
+                    let n = self.name(binding_name(e));
+                    let bi = match binding_info(e) {
+                        BinderInfo::Default => TBinderInfo::Default,
+                        BinderInfo::Implicit => TBinderInfo::Implicit,
+                        BinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
+                        BinderInfo::InstImplicit => TBinderInfo::InstImplicit,
+                    };
+                    if kind == ExprKind::Lambda {
+                        ExprView::Lam(n, k[0], k[1], bi)
+                    } else {
+                        ExprView::Pi(n, k[0], k[1], bi)
+                    }
+                }
+                ExprKind::Let => {
+                    let n = self.name(let_name(e));
+                    ExprView::Let(n, k[0], k[1], k[2], let_nondep(e))
+                }
+                ExprKind::Lit => {
+                    let l = lit_value(e);
+                    if literal_is_nat(l) {
+                        let k = Nat::view(lit_value_nat(l));
+                        match k.limbs() {
+                            None => ExprView::NatSmall(k.get_small_value() as u64),
+                            Some(_) if k.is_negative() => {
+                                self.unsupported.get_or_insert(NEGATIVE_LITERAL);
+                                ExprView::NatSmall(0)
+                            }
+                            // Below 2^64 (a big number object from 2^63 on): the store's
+                            // literals below 2^64 are small ones, as the kernel's arithmetic
+                            // makes them, so that equal literals are one term.
+                            Some(&[v]) => ExprView::NatSmall(v),
+                            Some(limbs) => {
+                                ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs)))
+                            }
+                        }
+                    } else {
+                        ExprView::Str(self.b.intern_str(string_to_str(lit_value_string(l))))
+                    }
+                }
+                ExprKind::MData => {
+                    // The kernel reads through metadata: its contents never matter.
+                    let m = match self.m.mdata {
+                        Some(m) => m,
+                        None => {
+                            let m = self.b.intern_mdata(KVMap(Vec::new()));
+                            self.m.mdata = Some(m);
+                            m
+                        }
+                    };
+                    ExprView::MData(m, k[0])
+                }
+                ExprKind::Proj => {
+                    let s = self.name(proj_sname(e));
+                    if s == NameId::ANONYMOUS {
+                        self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
+                    } else if self.queued.insert(s) {
+                        self.pending.push(proj_sname(e).clone());
+                    }
+                    ExprView::Proj(s, self.index(proj_idx(e)), k[0])
+                }
+            };
+            let id = self.b.intern_expr(v);
+            if !e.is_likely_unshared() {
+                self.m.exprs.insert(e.addr(), id);
+                if !self.scratch {
+                    self.m.retain(e);
+                }
+            }
+            done.push(id);
+        }
+        done.pop().expect("the root's id")
+    }
+
+    fn queue_name(&mut self, n: &Obj) {
+        let id = self.name(n);
+        if self.queued.insert(id) {
+            self.pending.push(n.clone());
+        }
+    }
+
+    fn cval(&mut self, v: crate::declaration::Val<'_>) -> td::ConstantVal {
+        td::ConstantVal {
+            name: self.name(v.get_name()),
+            level_params: self.names(v.get_lparams()),
+            ty: self.expr(v.get_type()),
+        }
+    }
+
+    fn safety(s: LSafety) -> td::DefinitionSafety {
+        match s {
+            LSafety::Unsafe => td::DefinitionSafety::Unsafe,
+            LSafety::Safe => td::DefinitionSafety::Safe,
+            LSafety::Partial => td::DefinitionSafety::Partial,
+        }
+    }
+
+    fn hints(h: &Obj) -> td::ReducibilityHints {
+        match hints_kind(h) {
+            HintsKind::Opaque => td::ReducibilityHints::Opaque,
+            HintsKind::Abbreviation => td::ReducibilityHints::Abbrev,
+            HintsKind::Regular => td::ReducibilityHints::Regular(hints_height(h)),
+        }
+    }
+
+    /// A definition value (`DefinitionVal`).
+    fn defn(&mut self, o: &Obj, with_value: bool) -> td::DefinitionVal {
+        let v = crate::declaration::Val(o);
+        td::DefinitionVal {
+            cval: self.cval(v),
+            value: if with_value && self.values {
+                self.expr(v.get_value())
+            } else {
+                ExprId::NONE
+            },
+            hints: Self::hints(v.get_hints()),
+            safety: Self::safety(v.get_safety()),
+            all: self.names(o.field(3)),
+        }
+    }
+
+    /// A constant of the environment (its value left out for a theorem or opaque constant;
+    /// the constants its inductive block holds queued).
+    fn constant(&mut self, ci: &LConstantInfo) -> ConstantInfo {
+        let o = ci.0.field(0);
+        let v = crate::declaration::Val(o);
+        match ci.kind() {
+            ConstantInfoKind::Axiom => ConstantInfo::Axiom(td::AxiomVal {
+                cval: self.cval(v),
+                is_unsafe: v.axiom_is_unsafe(),
+            }),
+            ConstantInfoKind::Definition => ConstantInfo::Defn(self.defn(o, true)),
+            ConstantInfoKind::Theorem => ConstantInfo::Thm(td::TheoremVal {
+                cval: self.cval(v),
+                value: if self.theorems && self.values {
+                    self.expr(v.get_value())
+                } else {
+                    ExprId::NONE
+                },
+                all: self.names(o.field(2)),
+            }),
+            ConstantInfoKind::Opaque => ConstantInfo::Opaque(td::OpaqueVal {
+                cval: self.cval(v),
+                value: ExprId::NONE,
+                is_unsafe: v.opaque_is_unsafe(),
+                all: self.names(o.field(2)),
+            }),
+            ConstantInfoKind::Quot => {
+                let cval = self.cval(v);
+                let s = crate::name::name_to_string(v.get_name());
+                let kind = match s.as_str() {
+                    "Quot.mk" => td::QuotKind::Ctor,
+                    "Quot.lift" => td::QuotKind::Lift,
+                    "Quot.ind" => td::QuotKind::Ind,
+                    _ => td::QuotKind::Type,
+                };
+                ConstantInfo::Quot(td::QuotVal { cval, kind })
+            }
+            ConstantInfoKind::Inductive => {
+                for n in list_iter(v.ind_all()) {
+                    self.queue_name(n);
+                }
+                for n in list_iter(v.ind_cnstrs()) {
+                    self.queue_name(n);
+                }
+                ConstantInfo::Induct(td::InductiveVal {
+                    cval: self.cval(v),
+                    num_params: self.count(v.ind_nparams()),
+                    num_indices: self.count(v.ind_nindices()),
+                    all: self.names(v.ind_all()),
+                    ctors: self.names(v.ind_cnstrs()),
+                    num_nested: self.count(v.ind_nnested()),
+                    is_rec: v.inductive_is_rec(),
+                    is_unsafe: v.inductive_is_unsafe(),
+                    is_reflexive: v.inductive_is_reflexive(),
+                })
+            }
+            ConstantInfoKind::Constructor => {
+                self.queue_name(v.ctor_induct());
+                ConstantInfo::Ctor(td::ConstructorVal {
+                    cval: self.cval(v),
+                    induct: self.name(v.ctor_induct()),
+                    cidx: self.count(v.ctor_cidx()),
+                    num_params: self.count(v.ctor_nparams()),
+                    num_fields: self.count(v.ctor_nfields()),
+                    is_unsafe: v.constructor_is_unsafe(),
+                })
+            }
+            ConstantInfoKind::Recursor => {
+                for n in list_iter(v.rec_all()) {
+                    self.queue_name(n);
+                }
+                let rules = list_iter(v.rec_rules())
+                    .map(|r| {
+                        self.queue_name(rule_cnstr(r));
+                        td::RecursorRule {
+                            ctor: self.name(rule_cnstr(r)),
+                            nfields: self.count(rule_nfields(r)),
+                            rhs: self.expr(rule_rhs(r)),
+                        }
+                    })
+                    .collect();
+                ConstantInfo::Rec(td::RecursorVal {
+                    cval: self.cval(v),
+                    all: self.names(v.rec_all()),
+                    num_params: self.count(v.rec_nparams()),
+                    num_indices: self.count(v.rec_nindices()),
+                    num_motives: self.count(v.rec_nmotives()),
+                    num_minors: self.count(v.rec_nminors()),
+                    rules,
+                    k: v.rec_is_k(),
+                    is_unsafe: v.recursor_is_unsafe(),
+                })
+            }
+        }
+    }
+
+    /// Looks up the constants queued now in `env` and brings `known` up to date with each, not with
+    /// those they name (the fast kernel loads those when a check first needs one, [`Loader`]): a
+    /// constant decoded before from the same object is kept; one new or changed is decoded; one
+    /// `env` no longer has is hidden.
+    fn bring_queued(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>) {
+        for n in std::mem::take(&mut self.pending) {
+            self.bring(env, known, skip, &n);
+        }
+        self.pending.clear();
+    }
+
+    /// Brings `known` up to date with the constant `n` of `env`. A constant of this file (not
+    /// persistent: one Lean's elaborator can take back, or declare again in another branch) is
+    /// kept for the current check only ([`Known::locals`]).
+    fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Obj) {
+        let id = self.name(n);
+        if id == NameId::ANONYMOUS {
+            // Never a constant of the fast kernel's environment (spec 014 FR20).
+            self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
+            return;
+        }
+        if skip.contains(&id) {
+            return;
+        }
+        match env.find(n) {
+            Some(ci) => {
+                if known.objs.get(&id).is_some_and(|o| o.get().ptr_eq(&ci.0)) {
+                    return;
+                }
+                let c = self.constant(&ci);
+                if known.env.get(id).is_some() {
+                    known.env.replace(c);
+                } else {
+                    known.env.add(c, 0);
+                }
+                if ci.0.rc() != 0 {
+                    known.locals.push(id);
+                }
+                known.objs.insert(id, lean_obj::Shared::new(ci.0.clone()));
+            }
+            None => {
+                if known.objs.remove(&id).is_some() {
+                    known.env.hide(id);
+                }
+            }
+        }
+    }
+}
+
+/// spec 014 FR15: the constants a check names that the store does not hold, decoded
+/// from Lean's environment into the checker's overlay when the fast kernel first needs one (its
+/// type to infer a term's, its value to unfold it), not before: a declaration's constants reach,
+/// through definitions' values, much of what it imports.
+struct Loader<'e> {
+    env: &'e Environment,
+    /// Theorems' values too ([`Known::theorems`]).
+    theorems: bool,
+    /// The declaration's own constants: never loaded (the check holds them).
+    skip: &'e FxHashSet<NameId>,
+    /// This file's constants decoded into the store by earlier checks ([`Known::locals_held`]).
+    held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    /// Their serials ([`Known::serials`]), and the objects of the constants the store's environment
+    /// holds ([`Known::objs`]).
+    serials: &'e FxHashMap<NameId, u64>,
+    objs: &'e FxHashMap<NameId, SharedObj>,
+    /// The serials of the constants this check loaded that the loader vouches for
+    /// ([`slean_kernel::EnvLoader::serial`]).
+    vouched: std::cell::RefCell<FxHashMap<NameId, u64>>,
+    /// Lean's names of the store's name ids ([`Known::names`]).
+    names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
+    /// The imported constants loaded (persistent objects, which their names keep for the rest of
+    /// the process), for the store after the check.
+    imported: std::cell::RefCell<Vec<Obj>>,
+    /// This file's constants loaded without one held for their object, for the store
+    /// after the check (name, constant).
+    fresh: std::cell::RefCell<Vec<(Obj, Obj)>>,
+    /// The values the kernel asked for ([`Loader::value`], for `SLEAN_LOG=fast-kernel-all`).
+    values: std::cell::Cell<usize>,
+    /// Their constants (name, constant), for the store after the check.
+    asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
+}
+
+impl<'e> Loader<'e> {
+    fn new(
+        env: &'e Environment,
+        theorems: bool,
+        skip: &'e FxHashSet<NameId>,
+        held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+        serials: &'e FxHashMap<NameId, u64>,
+        objs: &'e FxHashMap<NameId, SharedObj>,
+        names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
+    ) -> Loader<'e> {
+        Loader {
+            env,
+            theorems,
+            skip,
+            held,
+            serials,
+            objs,
+            vouched: Default::default(),
+            names,
+            imported: Default::default(),
+            fresh: Default::default(),
+            values: Default::default(),
+            asked: Default::default(),
+        }
+    }
+}
+
+/// Lean's name for `n`, made from its components in `t`: the store's names (whose ids stay what
+/// they are for the life of the store) kept in `cache`, the overlay's made again each
+/// time (the checker may start a new session between two loads, which drops its overlay's ids).
+fn lean_name<T: Terms>(
+    n: NameId,
+    t: &T,
+    cache: &std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
+) -> Obj {
+    let held = n.0 & slean_term::LOCAL_BIT == 0;
+    if held && let Some(o) = cache.borrow().get(&n) {
+        return o.get().clone();
+    }
+    let o = match t.name(n).view() {
+        NameView::Anonymous => Obj::nil(),
+        NameView::Str(p, s) => crate::name::name_mk_str(&lean_name(p, t, cache), t.str(s)),
+        NameView::Num(p, k) => {
+            crate::name::name_mk_num_obj(&lean_name(p, t, cache), &Nat::from_u64(k))
+        }
+    };
+    if held {
+        cache
+            .borrow_mut()
+            .insert(n, lean_obj::Shared::new(o.clone()));
+    }
+    o
+}
+
+impl slean_kernel::EnvLoader for Loader<'_> {
+    fn load(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String> {
+        // The fast kernel's placeholder never resolves, whatever the environment declares
+        // (spec 014 FR20).
+        if name == NameId::ANONYMOUS || self.skip.contains(&name) {
+            return Ok(None);
+        }
+        let n = lean_name(name, &*local, self.names);
+        let Some(ci) = self.env.find(&n) else {
+            return Ok(None);
+        };
+        // One of this file's constants decoded by an earlier check, from the object the
+        // environment holds now (another branch's constant of the same name is another object).
+        let local_const = ci.0.rc() != 0;
+        if local_const
+            && let Some((o, c)) = self.held.get(&name)
+            && o.get().ptr_eq(&ci.0)
+        {
+            if let Some(&s) = self.serials.get(&name) {
+                self.vouched.borrow_mut().insert(name, s);
+            }
+            return Ok(Some(c.clone()));
+        }
+        // A memo of this load's own: the overlay's ids may not outlive the session.
+        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        dec.scratch = true;
+        dec.values = false;
+        let c = dec.constant(&ci);
+        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
+            && dec.max_depth > limit / 2
+        {
+            return Err("a term nested near the reference's depth limit".into());
+        }
+        if let Some(why) = dec.unsupported {
+            return Err(why.into());
+        }
+        if local_const {
+            self.fresh.borrow_mut().push((n, ci.0.clone()));
+        } else {
+            // An imported constant is the same for the life of the process.
+            self.vouched.borrow_mut().insert(name, 0);
+            self.imported.borrow_mut().push(n);
+        }
+        Ok(Some(c))
+    }
+
+    /// spec 014 FR23: 0 for an imported constant (fixed for the process); for one of this file's
+    /// constants held in the store, the serial its object got when it was held: a constant Lean
+    /// declares again (another branch, an edit) is another object, decoded afresh, with no serial
+    /// until it is held under a new one.
+    fn serial(&self, name: NameId) -> Option<u64> {
+        if self.skip.contains(&name) {
+            return None;
+        }
+        if let Some(&s) = self.vouched.borrow().get(&name) {
+            return Some(s);
+        }
+        self.objs
+            .get(&name)
+            .filter(|o| o.get().rc() == 0)
+            .map(|_| 0)
+    }
+
+    /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
+    /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
+    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        let n = lean_name(name, &*local, self.names);
+        let Some(ci) = self.env.find(&n) else {
+            return Err("a value of a constant the environment no longer has".into());
+        };
+        if !matches!(
+            ci.kind(),
+            ConstantInfoKind::Definition | ConstantInfoKind::Theorem | ConstantInfoKind::Opaque
+        ) {
+            return Err("a value of a constant without one".into());
+        }
+        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        dec.scratch = true;
+        let e = dec.expr(crate::declaration::Val(ci.0.field(0)).get_value());
+        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
+            && dec.max_depth > limit / 2
+        {
+            return Err("a term nested near the reference's depth limit".into());
+        }
+        if let Some(why) = dec.unsupported {
+            return Err(why.into());
+        }
+        self.values.set(self.values.get() + 1);
+        self.asked.borrow_mut().push((n, ci.0.clone()));
+        Ok(e)
+    }
+}
+
+/// The names slean-kernel builds terms with (literals, `Nat` and `String` operations,
+/// quotients): looked up whenever the environment has them.
+/// The constants of the quotient package, in the order `add_quot` declares them.
+const QUOT_NAMES: [&[&str]; 4] = [
+    &["Quot"],
+    &["Quot", "mk"],
+    &["Quot", "lift"],
+    &["Quot", "ind"],
+];
+
+const BUILTINS: &[&[&str]] = &[
+    &["Nat"],
+    &["Nat", "zero"],
+    &["Nat", "succ"],
+    &["Bool"],
+    &["Bool", "true"],
+    &["Bool", "false"],
+    &["String"],
+    &["String", "ofList"],
+    &["String", "mk"],
+    &["Char"],
+    &["Char", "ofNat"],
+    &["List", "nil"],
+    &["List", "cons"],
+    &["Eq"],
+];
+
+/// The constants decoded so far, in a slean-term store that grows from one declaration to the
+/// next (the imports a file's declarations name are decoded once), with the slean-kernel
+/// environment over them: every constant at order 0, the declaration checked after them.
+struct Known {
+    /// Frozen between checks; thawed to decode more.
+    store: Option<Frozen>,
+    /// Theorems are decoded with their values.
+    theorems: bool,
+    memo: Memo,
+    env: slean_kernel::Env,
+    /// The object each constant was decoded from (kept alive), by name.
+    objs: FxHashMap<NameId, SharedObj>,
+    /// The last worker's large allocations, for the next ([`slean_kernel::nbe::Buffers`]).
+    buffers: Option<slean_kernel::nbe::Buffers>,
+    /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
+    epoch: u64,
+    /// Every constant of [`BUILTINS`] is decoded.
+    builtins: bool,
+    /// The constants of this file decoded for the current check ([`Dec::bring`]), hidden after it.
+    locals: Vec<NameId>,
+    /// The imported constants the last checks loaded ([`Loader`]), decoded into the store before
+    /// the next check (their own constants still loaded when needed).
+    persist: Vec<SharedObj>,
+    /// This file's constants decoded into the store, by name, with the object each was decoded
+    /// from: a check loads one from here when its environment holds the same object.
+    locals_held: FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    /// A serial for each of them, new each time one is held (spec 014 FR23: a constant's value
+    /// the fast kernel kept stays good while the constant keeps its serial), and the last given.
+    serials: FxHashMap<NameId, u64>,
+    next_serial: u64,
+    /// This file's constants the last checks loaded with none held for their object (name,
+    /// constant), decoded into the store before the next check.
+    locals_next: Vec<(SharedObj, SharedObj)>,
+    /// The constants whose values the last checks' kernel asked for (name, constant): each value
+    /// decoded into the store before the next check, with its constant's record there.
+    values_next: Vec<(SharedObj, SharedObj)>,
+    /// Lean's names of the store's name ids, made for the loads ([`Loader`]).
+    names: std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
+    /// The imports the store's constants are of ([`Environment::imports_identity`]).
+    imports: Option<SharedObj>,
+}
+
+/// [`slean_env::free_regions::REGIONS_FREED`] now.
+fn regions_epoch() -> u64 {
+    slean_env::free_regions::REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+impl Drop for Known {
+    /// After the imports' regions are freed (`Environment.freeRegions`: leanchecker, between
+    /// modules), the objects held here may point into unmapped memory, and releasing one reads
+    /// it: they are forgotten instead.
+    fn drop(&mut self) {
+        if self.epoch != regions_epoch() {
+            std::mem::forget(std::mem::take(&mut self.objs));
+            std::mem::forget(std::mem::take(&mut self.memo));
+            std::mem::forget(std::mem::take(&mut self.persist));
+            std::mem::forget(std::mem::take(&mut self.locals_held));
+            std::mem::forget(std::mem::take(&mut self.locals_next));
+            std::mem::forget(std::mem::take(&mut self.values_next));
+            std::mem::forget(std::mem::take(self.names.get_mut()));
+            std::mem::forget(self.imports.take());
+        }
+    }
+}
+
+thread_local! {
+    /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
+    /// `SLEAN_LOG=fast-kernel-all`).
+    static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
+    /// Within the last decoding: thawing the store, decoding, freezing it (milliseconds).
+    static DECODE_PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
+    /// The constants the last check loaded ([`Loader`], for `SLEAN_LOG=fast-kernel-all`).
+    static LOADED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The values of constants the last check asked for ([`Loader::value`], for
+    /// `SLEAN_LOG=fast-kernel-all`).
+    static VALUES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The constants the store held after the last check (for
+    /// `SLEAN_LOG=fast-kernel-all`).
+    static HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The expressions the store held after the last check (for
+    /// `SLEAN_LOG=fast-kernel-all`): a check decodes its declaration's own terms into its checker's
+    /// overlay, so only the constants it loaded grow it.
+    static STORE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The objects of this file the store's memo kept alive after the last check (for
+    /// `SLEAN_LOG=fast-kernel-all`).
+    static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
+    /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
+    static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    /// Why the current check's own terms are not the fast kernel's to check, if they are not
+    /// ([`Dec::unsupported`]).
+    static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+/// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
+/// check takes one (a new one when every store is in use) and gives it back after, so that there are
+/// as many as checks have run at once, not one per thread that ever checked (up to 8 elaboration
+/// and 8 speculation threads, each with its own copy of what the file's checks load). The Lean
+/// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
+static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+
+/// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
+/// unless it grew past [`Known::too_big`].
+fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
+    let free = KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).pop();
+    let mut known = free.unwrap_or_else(|| Known::new(false));
+    let r = f(&mut known);
+    if known.too_big() {
+        if let Some(t) = log_all() {
+            t.write(&format!(
+                "slean-kernel: a store dropped: exprs={} kept={}\n",
+                known.store.as_ref().map_or(0, |s| s.expr_capacity()),
+                known.memo.keep.len()
+            ));
+        }
+    } else {
+        KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).push(known);
+    }
+    r
+}
+
+/// The most expressions a pooled store holds, and the most objects of this file its memo keeps
+/// alive, before it is dropped for a new one: a long-lived process (the language server's file
+/// workers, the REPL) elaborates version after version of its files, whose constants the checks
+/// load and keep, and would otherwise keep every version's to the end. A batch elaboration's
+/// stores stay far below (lean-bench generated-data-heavy: 0.57 M expressions over all its
+/// stores; Mathlib's `RingTheory.LaurentSeries`: 0.12 M).
+const STORE_EXPRS_MAX: u32 = 1 << 22;
+const KEPT_MAX: usize = 1 << 20;
+
+impl Known {
+    /// Whether this store is past what a pooled store may hold ([`STORE_EXPRS_MAX`],
+    /// [`KEPT_MAX`]).
+    fn too_big(&self) -> bool {
+        self.store
+            .as_ref()
+            .is_some_and(|s| s.expr_capacity() > STORE_EXPRS_MAX)
+            || self.memo.keep.len() > KEPT_MAX
+    }
+}
+impl Known {
+    fn new(theorems: bool) -> Known {
+        Known {
+            store: Some(Store::new().freeze()),
+            theorems,
+            memo: Memo::default(),
+            env: slean_kernel::Env::new(),
+            objs: FxHashMap::default(),
+            buffers: None,
+            builtins: false,
+            epoch: regions_epoch(),
+            locals: Vec::new(),
+            persist: Vec::new(),
+            locals_held: FxHashMap::default(),
+            serials: FxHashMap::default(),
+            next_serial: 0,
+            locals_next: Vec::new(),
+            values_next: Vec::new(),
+            names: Default::default(),
+            imports: None,
+        }
+    }
+
+    /// What a check loaded, for the store before the next check: the imported constants', this
+    /// file's constants' and the asked values' objects, marked multi-threaded (the stores go from
+    /// one checking thread to another, [`KNOWNS`]).
+    fn keep_loaded(&mut self, imported: Vec<Obj>, fresh: Vec<(Obj, Obj)>, asked: Vec<(Obj, Obj)>) {
+        let pair = |(n, o): (Obj, Obj)| (lean_obj::Shared::new(n), lean_obj::Shared::new(o));
+        self.persist
+            .extend(imported.into_iter().map(lean_obj::Shared::new));
+        self.locals_next.extend(fresh.into_iter().map(pair));
+        self.values_next.extend(asked.into_iter().map(pair));
+    }
+}
+
+/// The fast kernel's verdict on adding `d` to `env`.
+pub fn check(env: &Environment, d: &Obj) -> Verdict {
+    check_against(env, d, None)
+}
+
+/// [`check`], with `after`, the environment the reference kernel made from `d`: an inductive
+/// declaration's constants slean-kernel generates must be the reference's, exactly (binder names
+/// and infos included); a difference is logged as `slean-kernel inductive mismatch`.
+pub fn check_against(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verdict {
+    let kind = decl_kind(d);
+    if kind == DeclKind::Quot && env.is_quot_initialized() {
+        return Verdict::Accept;
+    }
+    let v = with_known(|known| check_with(known, env, d, kind, after));
+    match v {
+        // A check without the values of theorems can miss an unfolding Lean's kernel does: a
+        // rejection is checked again with every value (once, from scratch; rejections are rare).
+        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind, after),
+        v => v,
+    }
+}
+
+fn check_with(
+    known: &mut Known,
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    after: Option<&Environment>,
+) -> Verdict {
+    let t0 = Instant::now();
+    let (decoded, expected) = prepare(known, env, d, kind, after);
+    let t_decode = t0.elapsed();
+    let setup = std::cell::Cell::new(std::time::Duration::ZERO);
+    let skip = match decoded {
+        Ok(x) => x,
+        Err(v) => return v,
+    };
+    let frozen = known.store.as_ref().expect("frozen");
+    let env_ref = &known.env;
+    let theorems = known.theorems;
+    // spec 014 FR15: the constants the check names beyond its own, loaded when it needs one.
+    let loading = slean_kernel::Loading::new(Loader::new(
+        env,
+        theorems,
+        &skip,
+        &known.locals_held,
+        &known.serials,
+        &known.objs,
+        &known.names,
+    ));
+    let buffers = known.buffers.take().unwrap_or_else(|| {
+        // spec 014 FR23: a closed constant's value one check computed, for the checks after it.
+        let mut b = slean_kernel::nbe::Buffers::small();
+        b.keep_closed_values();
+        b
+    });
+    let quot = kind == DeclKind::Quot;
+    // The deepest of the declaration's own terms, as the checker decodes them.
+    let depth = std::cell::Cell::new(0usize);
+    UNSUPPORTED.with(|c| c.set(None));
+    // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
+    // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
+    // needs more stack than is left declines.
+    let room = crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+    let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
+                    if room < slean_kernel::tc::STACK_MARGIN {
+                        return (
+                            slean_kernel::tc::decline("no stack room for the check"),
+                            Some(buffers),
+                            None,
+                        );
+                    }
+                    if kind == DeclKind::Inductive || quot {
+                        let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
+                        tc.set_stack_room(room);
+                        let r = if quot {
+                            tc.add_quot()
+                        } else {
+                            tc.add_inductive_decoded(|local| {
+                                decode_own_into(d, kind, theorems, local, &depth)
+                                    .1
+                                    .expect("an inductive block")
+                            })
+                        };
+                        let mismatch = match (&r, &expected) {
+                            (Ok(generated), Some(expected)) => generated_mismatch(
+                                &tc.st,
+                                generated,
+                                expected,
+                            ),
+                            _ => None,
+                        };
+                        return (r.map(|_| ()), Some(buffers), mismatch);
+                    }
+                    let t1 = Instant::now();
+                    let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                        frozen, env_ref, buffers, &loading,
+                    );
+                    w.set_stack_room(room);
+                    // A runaway check stops (past the scope's heartbeat limit, counted in
+                    // slean-kernel's steps) and a cancelled one too, both without a verdict: the
+                    // reference then times out or stops as Lean does.
+                    w.set_limits(
+                        crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                        Some(crate::interrupt::cancel_requested),
+                    );
+                    setup.set(t1.elapsed());
+                    // The declaration's constants, decoded into the worker's overlay at orders 1..
+                    // (index 0 is never checked), and gone with the check.
+                    let r = w.check_decoded(|local| {
+                        let (own, _) = decode_own_into(d, kind, theorems, local, &depth);
+                        let mut decls = vec![own[0].clone()];
+                        decls.extend(own);
+                        decls
+                    });
+                    (r, Some(w.into_buffers()), None)
+    };
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+    let total = t0.elapsed();
+    PHASES.with(|p| {
+        p.set([
+            ms(t_decode),
+            ms(setup.get()),
+            ms(total.saturating_sub(t_decode + setup.get())),
+        ])
+    });
+    // The imported constants the check loaded go to the store before the next.
+    LOADED.with(|n| n.set(loading.loaded()));
+    VALUES.with(|n| n.set(loading.loader().values.get()));
+    HELD.with(|n| n.set(known.objs.len()));
+    STORE.with(|n| n.set(frozen.expr_capacity() as usize));
+    KEPT.with(|n| n.set(known.memo.keep.len()));
+    let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+    let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
+    let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+    drop(loading);
+    known.keep_loaded(imported, fresh, asked);
+    let r = match r {
+        Ok((r, buffers, mismatch)) => {
+            // What one large check grew the buffers to is not kept for every check after it.
+            known.buffers = buffers.map(|mut b| {
+                b.trim();
+                b
+            });
+            if let Some(m) = mismatch {
+                log_line(&format!(
+                    "slean-kernel inductive mismatch: {}: {m}",
+                    decl_label(d)
+                ));
+            }
+            r
+        }
+        Err(p) => std::panic::resume_unwind(p),
+    };
+    // A term nested near the reference's recursion limit: the check is the reference's, which
+    // reports `deepRecursion` where the fast kernel would not.
+    if too_deep_for_the_reference(depth.get()) {
+        return Verdict::Unsupported("a term nested near the reference's depth limit");
+    }
+    if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
+        return Verdict::Unsupported(why);
+    }
+    match r {
+        Ok(()) => Verdict::Accept,
+        Err(e) => match e.failure {
+            slean_kernel::Failure::Reject => Verdict::Reject(e.msg.clone()),
+            slean_kernel::Failure::Decline => Verdict::Decline(e.msg.clone()),
+        },
+    }
+}
+
+/// Brings `known` up to date for a check of `d` (into the store): the constants
+/// slean-kernel builds terms with and those earlier checks loaded; the names `d` declares, which
+/// the loader leaves out, as the set it returns; a verdict when one is known without checking.
+/// `d`'s own terms are not decoded here: the checker decodes them into its overlay for the check
+/// ([`decode_own`]), and they go with it.
+fn decode(
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    store: &Store,
+    known: &mut Known,
+) -> Result<FxHashSet<NameId>, Verdict> {
+    let mut b = store.builder();
+    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    dec.values = false;
+    let r = decode_with(env, d, kind, &mut dec, known);
+    known.memo = std::mem::take(&mut dec.m);
+    // The builder reserved blocks of ids (up to 1,024 expressions): what this check did not use
+    // goes back, so that the frozen store keeps no zeroed slots for it.
+    b.give_back();
+    r
+}
+
+/// The names of the constants `d` declares: an inductive block's types, their recursors and
+/// constructors; the quotient package's four.
+fn own_names(d: &Obj, kind: DeclKind) -> Vec<Obj> {
+    match kind {
+        DeclKind::Axiom | DeclKind::Definition | DeclKind::Theorem | DeclKind::Opaque => {
+            vec![decl_val(d).get_name().clone()]
+        }
+        DeclKind::MutualDefinition => list_iter(d.field(0))
+            .map(|o| crate::declaration::Val(o).get_name().clone())
+            .collect(),
+        DeclKind::Inductive => {
+            let mut names = Vec::new();
+            for t in list_iter(ind_decl_types(d)) {
+                names.push(ind_type_name(t).clone());
+                names.push(crate::name::name_mk_str(ind_type_name(t), "rec"));
+                for c in list_iter(ind_type_cnstrs(t)) {
+                    names.push(constructor_name(c).clone());
+                }
+            }
+            names
+        }
+        DeclKind::Quot => QUOT_NAMES.iter().map(|p| crate::name::mk_name(p)).collect(),
+    }
+}
+
+/// Decodes `d`'s own constants, or its inductive block, with `dec` (spec 014 FR15: into the
+/// checker's overlay, with a memo of their own, the terms gone with the check: keeping every
+/// declaration's terms for the rest of the file only grew the process). Nothing for the quotient
+/// package, whose constants slean-kernel builds.
+#[allow(clippy::type_complexity)]
+fn decode_own<B: TermsMut>(
+    d: &Obj,
+    kind: DeclKind,
+    dec: &mut Dec<'_, B>,
+) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
+    let mut own: Vec<ExportDecl> = Vec::new();
+    let mut ind: Option<slean_kernel::inductive::IndDecl> = None;
+    match kind {
+        DeclKind::Axiom => {
+            let v = decl_val(d);
+            own.push(ExportDecl::Constant(ConstantInfo::Axiom(td::AxiomVal {
+                cval: dec.cval(v),
+                is_unsafe: v.axiom_is_unsafe(),
+            })));
+        }
+        DeclKind::Definition => {
+            own.push(ExportDecl::Constant(ConstantInfo::Defn(
+                dec.defn(d.field(0), true),
+            )));
+        }
+        DeclKind::Theorem => {
+            let o = d.field(0);
+            let v = crate::declaration::Val(o);
+            let cval = dec.cval(v);
+            own.push(ExportDecl::Constant(ConstantInfo::Thm(td::TheoremVal {
+                cval,
+                value: dec.expr(v.get_value()),
+                all: dec.names(o.field(2)),
+            })));
+        }
+        DeclKind::Opaque => {
+            let o = d.field(0);
+            let v = crate::declaration::Val(o);
+            let cval = dec.cval(v);
+            own.push(ExportDecl::Constant(ConstantInfo::Opaque(td::OpaqueVal {
+                cval,
+                value: dec.expr(v.get_value()),
+                is_unsafe: v.opaque_is_unsafe(),
+                all: dec.names(o.field(2)),
+            })));
+        }
+        DeclKind::MutualDefinition => {
+            for o in list_iter(d.field(0)) {
+                own.push(ExportDecl::Constant(ConstantInfo::Defn(dec.defn(o, true))));
+            }
+        }
+        DeclKind::Inductive => {
+            let lparams = dec.names(ind_decl_lparams(d));
+            let nparams = dec.index(ind_decl_nparams(d));
+            let mut types = Vec::new();
+            for t in list_iter(ind_decl_types(d)) {
+                let mut ctors = Vec::new();
+                for c in list_iter(ind_type_cnstrs(t)) {
+                    ctors.push(slean_kernel::inductive::IndCtor {
+                        name: dec.name(constructor_name(c)),
+                        ty: dec.expr(constructor_type(c)),
+                    });
+                }
+                types.push(slean_kernel::inductive::IndType {
+                    name: dec.name(ind_type_name(t)),
+                    ty: dec.expr(ind_type_type(t)),
+                    ctors,
+                    // Lean v4.36's declarations have no flags (spec 014 FR27).
+                    flags: None,
+                });
+            }
+            ind = Some(slean_kernel::inductive::IndDecl {
+                lparams,
+                nparams,
+                types,
+                is_unsafe: crate::declaration::decl_is_unsafe(d),
+            });
+        }
+        DeclKind::Quot => {}
+    }
+    (own, ind)
+}
+
+/// [`decode_own`] into a checker's overlay, the deepest term's nesting kept in `depth`.
+#[allow(clippy::type_complexity)]
+fn decode_own_into(
+    d: &Obj,
+    kind: DeclKind,
+    theorems: bool,
+    local: &mut slean_term::Local<'_>,
+    depth: &std::cell::Cell<usize>,
+) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
+    let mut dec = Dec::new(local, Memo::default(), theorems);
+    dec.scratch = true;
+    let r = decode_own(d, kind, &mut dec);
+    depth.set(depth.get().max(dec.max_depth));
+    if let Some(why) = dec.unsupported {
+        UNSUPPORTED.with(|c| c.set(Some(why)));
+    }
+    r
+}
+
+/// Why a check whose terms hold a natural number literal with a negative number is the
+/// reference's ([`Dec::unsupported`]).
+const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
+/// Why a check whose terms hold a name with a number past 2^64 is the reference's
+/// ([`Dec::unsupported`]).
+const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
+/// Why a check whose terms hold an index or a count past 2^32 is the reference's
+/// ([`Dec::unsupported`]).
+const BIG_INDEX: &str = "an index or a count past 2^32";
+/// Why a declaration of the anonymous name, or a check whose terms name the constant of that
+/// name, is the reference's: Lean's kernel declares it (a declaration the parser recovered
+/// without its name), while the fast kernel's placeholder for an unused variable is that
+/// constant, which must never resolve (spec 014 FR20).
+const ANONYMOUS_CONSTANT: &str = "the anonymous name as a constant";
+
+/// Whether a term nested `depth` deep is near the reference's recursion limit, which reports
+/// `deepRecursion` where the fast kernel would not: such a check is the reference's.
+fn too_deep_for_the_reference(depth: usize) -> bool {
+    DEPTH_LIMIT
+        .with(|c| c.get())
+        .is_some_and(|limit| depth > limit / 2)
+}
+
+fn decode_with<B: TermsMut>(
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    dec: &mut Dec<'_, B>,
+    known: &mut Known,
+) -> Result<FxHashSet<NameId>, Verdict> {
+    let own_names = own_names(d, kind);
+    if kind == DeclKind::MutualDefinition && own_names.is_empty() {
+        return Err(Verdict::Unsupported("an empty mutual block"));
+    }
+    // A mutual block, and an unsafe or partial definition, are the reference kernel's
+    // (`add_mutual`, `add_definition`): it checks a block's safety and universe parameters, every
+    // member's type before any member is visible, and lets only an unsafe definition name
+    // itself; the fast kernel checks a block's members one after another, each seeing those
+    // before it.
+    if kind == DeclKind::MutualDefinition {
+        return Err(Verdict::Unsupported("a mutual block"));
+    }
+    if kind == DeclKind::Definition
+        && crate::declaration::Val(d.field(0)).get_safety()
+            != crate::declaration::DefinitionSafety::Safe
+    {
+        return Err(Verdict::Unsupported("an unsafe or partial definition"));
+    }
+    // A name the environment already has: Lean's kernel rejects the declaration.
+    for n in &own_names {
+        if env.find(n).is_some() {
+            return Err(Verdict::Reject(format!(
+                "already declared '{}'",
+                crate::name::name_to_string(n)
+            )));
+        }
+    }
+    let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.name(n)).collect();
+    if skip.contains(&NameId::ANONYMOUS) {
+        return Err(Verdict::Unsupported(ANONYMOUS_CONSTANT));
+    }
+    // A block that declares a name twice: Lean's kernel rejects it (`add_mutual`'s duplicate
+    // check), with its own message.
+    if skip.len() < own_names.len() {
+        return Err(Verdict::Reject(
+            "a duplicate declaration name in the block".into(),
+        ));
+    }
+    // A constant decoded for an earlier declaration under one of these names (one the elaborator
+    // added then took back) is out of reach.
+    for &n in &skip {
+        if known.objs.remove(&n).is_some() {
+            known.env.hide(n);
+            known.builtins = false;
+        }
+    }
+    // spec 014 FR15: the constants the declaration names are loaded when its check first needs one
+    // ([`Loader`], inductive blocks' through slean-kernel's reference port): only the constants
+    // slean-kernel builds terms with, and those earlier checks loaded, are decoded here, without
+    // what they name.
+    dec.pending.clear();
+    dec.queued.clear();
+    // The constants slean-kernel builds terms with, until every one is known.
+    let builtins: Vec<NameId> = if known.builtins {
+        Vec::new()
+    } else {
+        BUILTINS
+            .iter()
+            .map(|path| {
+                let n = crate::name::mk_name(path);
+                dec.queue_name(&n);
+                dec.name(&n)
+            })
+            .collect()
+    };
+    for n in std::mem::take(&mut known.persist) {
+        dec.queue_name(n.get());
+    }
+    dec.bring_queued(env, known, &skip);
+    // This file's constants the last checks loaded go to the store, for the checks after this one
+    // to load from it while their environment holds the same objects.
+    for (n, o) in std::mem::take(&mut known.locals_next) {
+        let id = dec.name(n.get());
+        if skip.contains(&id) {
+            continue;
+        }
+        let c = dec.constant(&LConstantInfo(o.get().clone()));
+        known.locals_held.insert(id, (o, c));
+        known.next_serial += 1;
+        known.serials.insert(id, known.next_serial);
+    }
+    // The values the last checks' kernel asked for go to the store with their constants' records,
+    // for the checks after this one to unfold them without decoding them again: a value the
+    // kernel needed once it tends to need again, and most it never needs.
+    for (n, o) in std::mem::take(&mut known.values_next) {
+        let id = dec.name(n.get());
+        if skip.contains(&id) {
+            continue;
+        }
+        let imported = known.objs.get(&id).is_some_and(|h| h.get().ptr_eq(o.get()));
+        let local = known
+            .locals_held
+            .get(&id)
+            .is_some_and(|(h, _)| h.get().ptr_eq(o.get()));
+        if !imported && !local {
+            continue;
+        }
+        let value = dec.expr(crate::declaration::Val(o.get().field(0)).get_value());
+        if imported {
+            if let Some(e) = known.env.get(id) {
+                let mut c = e.info.clone();
+                set_value(&mut c, value);
+                known.env.replace(c);
+            }
+        } else if let Some((_, c)) = known.locals_held.get_mut(&id) {
+            set_value(c, value);
+        }
+    }
+    dec.pending.clear();
+    if !known.builtins && builtins.iter().all(|n| known.objs.contains_key(n)) {
+        known.builtins = true;
+    }
+    Ok(skip)
+}
+
+/// `c`'s value, for a definition, theorem or opaque constant.
+fn set_value(c: &mut ConstantInfo, value: ExprId) {
+    match c {
+        ConstantInfo::Defn(d) => d.value = value,
+        ConstantInfo::Thm(t) => t.value = value,
+        ConstantInfo::Opaque(o) => o.value = value,
+        _ => {}
+    }
+}
+
+/// The constants the reference kernel generated for the inductive declaration `d`, found in
+/// `after` (the environment it made): the types, their constructors, their recursors and the
+/// auxiliary recursors of nested occurrences (`rec_1`, …). `None` when one is missing.
+fn decode_generated(
+    after: &Environment,
+    d: &Obj,
+    store: &Store,
+    known: &mut Known,
+) -> Option<Vec<ConstantInfo>> {
+    let mut b = store.builder();
+    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    let mut names: Vec<Obj> = Vec::new();
+    let quot = decl_kind(d) == DeclKind::Quot;
+    if quot {
+        names.extend(QUOT_NAMES.iter().map(|p| crate::name::mk_name(p)));
+    }
+    let types: Vec<Obj> = if quot {
+        Vec::new()
+    } else {
+        list_iter(ind_decl_types(d)).cloned().collect()
+    };
+    for t in &types {
+        names.push(ind_type_name(t).clone());
+        for c in list_iter(ind_type_cnstrs(t)) {
+            names.push(constructor_name(c).clone());
+        }
+        names.push(crate::name::name_mk_str(ind_type_name(t), "rec"));
+        for i in 1.. {
+            let n = crate::name::name_mk_str(ind_type_name(t), &format!("rec_{i}"));
+            if after.find(&n).is_none() {
+                break;
+            }
+            names.push(n);
+        }
+    }
+    let mut out = Vec::with_capacity(names.len());
+    let mut complete = true;
+    for n in &names {
+        match after.find(n) {
+            Some(ci) => out.push(dec.constant(&ci)),
+            None => complete = false,
+        }
+    }
+    known.memo = std::mem::take(&mut dec.m);
+    b.give_back();
+    complete.then_some(out)
+}
+
+/// The first difference between the constants slean-kernel generated and the reference's, by
+/// name: a missing or extra constant, or the part of one that differs.
+fn generated_mismatch<T: Terms>(
+    t: &T,
+    generated: &[ConstantInfo],
+    expected: &[ConstantInfo],
+) -> Option<String> {
+    let by_name: FxHashMap<NameId, &ConstantInfo> =
+        expected.iter().map(|c| (c.name(), c)).collect();
+    for g in generated {
+        let Some(e) = by_name.get(&g.name()) else {
+            return Some(format!(
+                "{}: not generated by the reference",
+                t.name_to_string(g.name())
+            ));
+        };
+        if g == *e {
+            continue;
+        }
+        let part = if std::mem::discriminant(g) != std::mem::discriminant(*e) {
+            "kind".to_string()
+        } else if g.cval().level_params != e.cval().level_params {
+            "universe parameters".to_string()
+        } else if g.cval().ty != e.cval().ty {
+            format!(
+                "type {}",
+                expr_diff(t, g.cval().ty, e.cval().ty).unwrap_or_default()
+            )
+        } else {
+            match (g, *e) {
+                (ConstantInfo::Rec(g), ConstantInfo::Rec(e)) if g.rules != e.rules => {
+                    let d = g.rules.iter().zip(&e.rules).find(|(a, b)| a != b);
+                    match d {
+                        Some((a, b)) if a.rhs != b.rhs => format!(
+                            "rule {} {}",
+                            t.name_to_string(a.ctor),
+                            expr_diff(t, a.rhs, b.rhs).unwrap_or_default()
+                        ),
+                        _ => "rules".to_string(),
+                    }
+                }
+                _ => "fields".to_string(),
+            }
+        };
+        return Some(format!("{}: {part} differs", t.name_to_string(g.name())));
+    }
+    if generated.len() != expected.len() {
+        let mine: FxHashSet<NameId> = generated.iter().map(|c| c.name()).collect();
+        if let Some(e) = expected.iter().find(|e| !mine.contains(&e.name())) {
+            return Some(format!(
+                "{}: not generated by slean-kernel",
+                t.name_to_string(e.name())
+            ));
+        }
+    }
+    None
+}
+
+/// Where two terms first differ: the binders on the way down, then the two differing nodes.
+fn expr_diff<T: Terms>(t: &T, a: ExprId, b: ExprId) -> Option<String> {
+    use slean_term::ExprView as V;
+    let mut stack = vec![(a, b, String::new())];
+    while let Some((a, b, path)) = stack.pop() {
+        if a == b {
+            continue;
+        }
+        let at = |p: &str| -> String {
+            let p = p.trim_start();
+            let skip = p.len().saturating_sub(160);
+            let skip = (skip..p.len())
+                .find(|&i| p.is_char_boundary(i))
+                .unwrap_or(0);
+            p[skip..].to_string()
+        };
+        match (t.expr_view(a), t.expr_view(b)) {
+            (V::App(f1, x1), V::App(f2, x2)) => {
+                stack.push((x1, x2, format!("{path} @arg")));
+                stack.push((f1, f2, path));
+            }
+            (V::Lam(n1, t1, b1, i1), V::Lam(n2, t2, b2, i2))
+            | (V::Pi(n1, t1, b1, i1), V::Pi(n2, t2, b2, i2)) => {
+                let (s1, s2) = (t.name_to_string(n1), t.name_to_string(n2));
+                if n1 != n2 {
+                    return Some(format!("at [{}]: binder name {s1} vs {s2}", at(&path)));
+                }
+                if i1 != i2 {
+                    return Some(format!("at [{}]: binder {s1}: {i1:?} vs {i2:?}", at(&path)));
+                }
+                stack.push((b1, b2, format!("{path} {s1}")));
+                stack.push((t1, t2, format!("{path} ({s1} :)")));
+            }
+            (V::Let(n1, t1, v1, b1, d1), V::Let(n2, t2, v2, b2, d2)) if n1 == n2 && d1 == d2 => {
+                let s = t.name_to_string(n1);
+                stack.push((b1, b2, format!("{path} let {s}")));
+                stack.push((v1, v2, format!("{path} (let {s} :=)")));
+                stack.push((t1, t2, format!("{path} (let {s} :)")));
+            }
+            (V::Proj(s1, i1, e1), V::Proj(s2, i2, e2)) if s1 == s2 && i1 == i2 => {
+                stack.push((e1, e2, format!("{path} .{i1}")));
+            }
+            (x, y) => {
+                let show = |v: &V| match *v {
+                    V::Const(c, _) => t.name_to_string(c),
+                    V::Lam(n, ..) => format!("fun {}", t.name_to_string(n)),
+                    V::Pi(n, ..) => format!("pi {}", t.name_to_string(n)),
+                    V::Let(n, ..) => format!("let {}", t.name_to_string(n)),
+                    ref v => format!("{v:?}"),
+                };
+                return Some(format!("at [{}]: {} vs {}", at(&path), show(&x), show(&y)));
+            }
+        }
+    }
+    None
+}
+
+/// Lean objects for slean-term terms: the constants slean-kernel generates for an inductive
+/// declaration, added to the environment by the fast kernel (spec 014 FR15). `None` for a
+/// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
+/// past 2^64).
+struct Enc<'t, T: Terms> {
+    t: &'t T,
+    names: FxHashMap<NameId, Obj>,
+    levels: FxHashMap<LevelId, Obj>,
+    exprs: FxHashMap<ExprId, Obj>,
+}
+
+impl<'t, T: Terms> Enc<'t, T> {
+    fn new(t: &'t T) -> Self {
+        Enc {
+            t,
+            names: FxHashMap::default(),
+            levels: FxHashMap::default(),
+            exprs: FxHashMap::default(),
+        }
+    }
+
+    fn name(&mut self, n: NameId) -> Obj {
+        if let Some(o) = self.names.get(&n) {
+            return o.clone();
+        }
+        let o = match self.t.name_view(n) {
+            NameView::Anonymous => Obj::nil(),
+            NameView::Str(p, s) => {
+                let p = self.name(p);
+                crate::name::name_mk_str(&p, self.t.str(s))
+            }
+            NameView::Num(p, k) => {
+                let p = self.name(p);
+                match u32::try_from(k) {
+                    Ok(k) => crate::name::name_mk_num(&p, k),
+                    Err(_) => crate::name::name_mk_num_obj(&p, &Nat::from_u64(k)),
+                }
+            }
+        };
+        self.names.insert(n, o.clone());
+        o
+    }
+
+    fn names(&mut self, ns: &[NameId]) -> Obj {
+        let v: Vec<Obj> = ns.iter().map(|&n| self.name(n)).collect();
+        crate::obj::list_of(&v)
+    }
+
+    fn level(&mut self, l: LevelId) -> Option<Obj> {
+        if let Some(o) = self.levels.get(&l) {
+            return Some(o.clone());
+        }
+        let o = match self.t.level_view(l) {
+            LevelView::Zero => crate::level::mk_level_zero().clone(),
+            LevelView::Succ(a) => crate::level::mk_succ(&self.level(a)?),
+            LevelView::Max(a, b) => {
+                let (a, b) = (self.level(a)?, self.level(b)?);
+                crate::level::mk_max_core(&a, &b)
+            }
+            LevelView::IMax(a, b) => {
+                let (a, b) = (self.level(a)?, self.level(b)?);
+                crate::level::mk_imax_core(&a, &b)
+            }
+            LevelView::Param(n) => crate::level::mk_univ_param(&self.name(n)),
+            LevelView::MVar(_) => return None,
+        };
+        self.levels.insert(l, o.clone());
+        Some(o)
+    }
+
+    fn levels(&mut self, ls: slean_term::LevelsId) -> Option<Obj> {
+        let ids = self.t.levels(ls).to_vec();
+        let mut v = Vec::with_capacity(ids.len());
+        for l in ids {
+            v.push(self.level(l)?);
+        }
+        Some(crate::obj::list_of(&v))
+    }
+
+    fn binder(bi: TBinderInfo) -> BinderInfo {
+        match bi {
+            TBinderInfo::Default => BinderInfo::Default,
+            TBinderInfo::Implicit => BinderInfo::Implicit,
+            TBinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
+            TBinderInfo::InstImplicit => BinderInfo::InstImplicit,
+        }
+    }
+
+    /// Children first, with an explicit stack (generated types nest as deep as their inputs).
+    fn expr(&mut self, root: ExprId) -> Option<Obj> {
+        let mut stack = vec![(root, false)];
+        while let Some((e, expanded)) = stack.pop() {
+            if self.exprs.contains_key(&e) {
+                continue;
+            }
+            let v = self.t.expr_view(e);
+            if !expanded {
+                stack.push((e, true));
+                match v {
+                    ExprView::App(f, a) => {
+                        stack.push((a, false));
+                        stack.push((f, false));
+                    }
+                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                        stack.push((b, false));
+                        stack.push((t, false));
+                    }
+                    ExprView::Let(_, t, val, b, _) => {
+                        stack.push((b, false));
+                        stack.push((val, false));
+                        stack.push((t, false));
+                    }
+                    ExprView::Proj(_, _, s) => stack.push((s, false)),
+                    _ => {}
+                }
+                continue;
+            }
+            let get = |m: &FxHashMap<ExprId, Obj>, x: ExprId| m.get(&x).cloned();
+            let o = match v {
+                ExprView::BVar(i) => mk_bvar(&Nat::from_u64(u64::from(i))),
+                ExprView::Sort(l) => mk_sort(&self.level(l)?),
+                ExprView::Const(c, ls) => {
+                    let n = self.name(c);
+                    mk_const(&n, &self.levels(ls)?)
+                }
+                ExprView::App(f, a) => mk_app(&get(&self.exprs, f)?, &get(&self.exprs, a)?),
+                ExprView::Lam(n, t, b, bi) => {
+                    let n = self.name(n);
+                    mk_lambda(
+                        &n,
+                        &get(&self.exprs, t)?,
+                        &get(&self.exprs, b)?,
+                        Self::binder(bi),
+                    )
+                }
+                ExprView::Pi(n, t, b, bi) => {
+                    let n = self.name(n);
+                    mk_pi(
+                        &n,
+                        &get(&self.exprs, t)?,
+                        &get(&self.exprs, b)?,
+                        Self::binder(bi),
+                    )
+                }
+                ExprView::Let(n, t, val, b, nondep) => {
+                    let n = self.name(n);
+                    mk_let(
+                        &n,
+                        &get(&self.exprs, t)?,
+                        &get(&self.exprs, val)?,
+                        &get(&self.exprs, b)?,
+                        nondep,
+                    )
+                }
+                ExprView::NatSmall(k) => mk_lit(&mk_literal_nat(Nat::from_u64(k))),
+                ExprView::Str(s) => {
+                    mk_lit(&Obj::mk_cnstr(1, &[&crate::obj::mk_string(self.t.str(s))]))
+                }
+                ExprView::Proj(s, i, x) => {
+                    let s = self.name(s);
+                    mk_proj(&s, &Nat::from_u64(u64::from(i)), &get(&self.exprs, x)?)
+                }
+                _ => return None,
+            };
+            self.exprs.insert(e, o);
+        }
+        self.exprs.get(&root).cloned()
+    }
+
+    /// A generated constant as Lean's `ConstantInfo`.
+    fn constant(&mut self, c: &ConstantInfo) -> Option<crate::declaration::ConstantInfo> {
+        let cv = c.cval();
+        let n = self.name(cv.name);
+        let lps = self.names(&cv.level_params);
+        let ty = self.expr(cv.ty)?;
+        let u = |x: u32| x as usize;
+        Some(match c {
+            ConstantInfo::Induct(v) => {
+                let all = self.names(&v.all);
+                let ctors = self.names(&v.ctors);
+                crate::declaration::ConstantInfo::of_inductive_val(
+                    &crate::declaration::mk_inductive_val(
+                        &n,
+                        &lps,
+                        &ty,
+                        u(v.num_params),
+                        u(v.num_indices),
+                        &all,
+                        &ctors,
+                        u(v.num_nested),
+                        v.is_rec,
+                        v.is_unsafe,
+                        v.is_reflexive,
+                    ),
+                )
+            }
+            ConstantInfo::Ctor(v) => {
+                let induct = self.name(v.induct);
+                crate::declaration::ConstantInfo::of_constructor_val(
+                    &crate::declaration::mk_constructor_val(
+                        &n,
+                        &lps,
+                        &ty,
+                        &induct,
+                        u(v.cidx),
+                        u(v.num_params),
+                        u(v.num_fields),
+                        v.is_unsafe,
+                    ),
+                )
+            }
+            ConstantInfo::Quot(v) => {
+                crate::declaration::ConstantInfo::of_quot_val(&crate::declaration::mk_quot_val(
+                    &n,
+                    &lps,
+                    &ty,
+                    match v.kind {
+                        td::QuotKind::Type => crate::declaration::QuotKind::Type,
+                        td::QuotKind::Ctor => crate::declaration::QuotKind::Mk,
+                        td::QuotKind::Lift => crate::declaration::QuotKind::Lift,
+                        td::QuotKind::Ind => crate::declaration::QuotKind::Ind,
+                    },
+                ))
+            }
+            ConstantInfo::Rec(v) => {
+                let all = self.names(&v.all);
+                let mut rules = Vec::with_capacity(v.rules.len());
+                for r in &v.rules {
+                    let ctor = self.name(r.ctor);
+                    let rhs = self.expr(r.rhs)?;
+                    rules.push(crate::declaration::mk_recursor_rule(
+                        &ctor,
+                        u(r.nfields),
+                        &rhs,
+                    ));
+                }
+                let rules = crate::obj::list_of(&rules);
+                crate::declaration::ConstantInfo::of_recursor_val(
+                    &crate::declaration::mk_recursor_val(
+                        &n,
+                        &lps,
+                        &ty,
+                        &all,
+                        u(v.num_params),
+                        u(v.num_indices),
+                        u(v.num_motives),
+                        u(v.num_minors),
+                        &rules,
+                        v.k,
+                        v.is_unsafe,
+                    ),
+                )
+            }
+            _ => return None,
+        })
+    }
+}
+
+/// Decodes `d` into `known` (its store thawed for the purpose and frozen again), with, given
+/// `after`, the constants the reference generated for an inductive block.
+#[allow(clippy::type_complexity)]
+fn prepare(
+    known: &mut Known,
+    env: &Environment,
+    d: &Obj,
+    kind: DeclKind,
+    after: Option<&Environment>,
+) -> (
+    Result<FxHashSet<NameId>, Verdict>,
+    Option<Vec<ConstantInfo>>,
+) {
+    // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
+    if known.epoch != regions_epoch() {
+        *known = Known::new(known.theorems);
+    }
+    // A store holds the constants of one set of imports: a check uses an imported constant it
+    // holds without asking the environment for it, so an environment of other imports (another
+    // `importModules` or `mkEmptyEnvironment`: the REPL, a program's own environments) starts
+    // afresh (spec 014 FR15).
+    let imports = env.imports_identity();
+    if !known
+        .imports
+        .as_ref()
+        .is_some_and(|i| i.get().ptr_eq(&imports))
+    {
+        *known = Known::new(known.theorems);
+        known.imports = Some(lean_obj::Shared::new(imports));
+    }
+    // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
+    // one may hold others under their names, which are loaded when needed.
+    if !known.locals.is_empty() {
+        for id in std::mem::take(&mut known.locals) {
+            if known.objs.remove(&id).is_some() {
+                known.env.hide(id);
+            }
+        }
+        known.builtins = false;
+    }
+    let t0 = Instant::now();
+    let store = match known.store.take().map(Frozen::thaw) {
+        Some(Ok(s)) => s,
+        _ => {
+            *known = Known::new(known.theorems);
+            known
+                .store
+                .take()
+                .expect("a new store")
+                .thaw()
+                .ok()
+                .expect("a heap store thaws")
+        }
+    };
+    let t_thaw = t0.elapsed();
+    let decoded = decode(env, d, kind, &store, known);
+    let t_decode = t0.elapsed();
+    // The reference's own constants for an inductive block, to hold slean-kernel's against.
+    let expected = match (&decoded, after) {
+        (Ok(_), Some(after)) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => {
+            let e = decode_generated(after, d, &store, known);
+            if e.is_none() {
+                log_line(&format!(
+                    "slean-kernel inductive mismatch: {}: a constant is missing from the reference's environment",
+                    decl_label(d)
+                ));
+            }
+            e
+        }
+        _ => None,
+    };
+    known.store = Some(store.freeze());
+    let t_all = t0.elapsed();
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+    DECODE_PHASES.with(|p| {
+        p.set([
+            ms(t_thaw),
+            ms(t_decode.saturating_sub(t_thaw)),
+            ms(t_all.saturating_sub(t_decode)),
+        ])
+    });
+    (decoded, expected)
+}
+
+/// What slean-kernel makes of an inductive declaration when it decides.
+enum IndOutcome {
+    /// Checked, and its generated constants added to the environment.
+    Added(Environment),
+    /// Rejected, with slean-kernel's message.
+    Rejected(String),
+    /// Left to the reference kernel.
+    Unknown,
+}
+
+/// With the fast kernel deciding, checks the inductive declaration `d` (or the quotient package) with
+/// slean-kernel and adds the constants it generates (spec 014 FR15), on this thread: Lean objects
+/// are made here.
+fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
+    let kind = decl_kind(d);
+    if kind == DeclKind::Quot && env.is_quot_initialized() {
+        return IndOutcome::Added(env.clone());
+    }
+    with_known(|known| {
+        let (decoded, _) = prepare(known, env, d, kind, None);
+        let skip = match decoded {
+            Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
+            Ok(_) => return IndOutcome::Unknown,
+            Err(Verdict::Reject(m)) => return IndOutcome::Rejected(m),
+            Err(_) => return IndOutcome::Unknown,
+        };
+        let Some(frozen) = known.store.as_ref() else {
+            return IndOutcome::Unknown;
+        };
+        // spec 014 FR15: the constants the block names, loaded when the check first needs one;
+        // the block's own terms decoded into the checker's overlay, gone with the check.
+        let theorems = known.theorems;
+        let depth = std::cell::Cell::new(0usize);
+        UNSUPPORTED.with(|c| c.set(None));
+        let loading = slean_kernel::Loading::new(Loader::new(
+            env,
+            theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+        ));
+        let outcome = {
+            let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
+            // This thread's own stack: a check that needs more declines.
+            tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
+            let r = if kind == DeclKind::Quot {
+                tc.add_quot()
+            } else {
+                tc.add_inductive_decoded(|local| {
+                    decode_own_into(d, kind, theorems, local, &depth)
+                        .1
+                        .expect("an inductive block")
+                })
+            };
+            let r = if too_deep_for_the_reference(depth.get()) {
+                slean_kernel::tc::decline("a term nested near the reference's depth limit")
+            } else if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
+                slean_kernel::tc::decline(why)
+            } else {
+                r
+            };
+            match r {
+                Ok(generated) => {
+                    let mut enc = Enc::new(&tc.st);
+                    let mut out = env.clone();
+                    let mut all = true;
+                    for c in &generated {
+                        match enc.constant(c) {
+                            Some(ci) => out.add_core(&ci),
+                            None => {
+                                all = false;
+                                break;
+                            }
+                        }
+                    }
+                    if !all {
+                        IndOutcome::Unknown
+                    } else {
+                        if kind == DeclKind::Quot {
+                            out.mark_quot_initialized_pub();
+                        }
+                        IndOutcome::Added(out)
+                    }
+                }
+                Err(e) if e.failure == slean_kernel::Failure::Reject => {
+                    IndOutcome::Rejected(e.msg.clone())
+                }
+                Err(_) => IndOutcome::Unknown,
+            }
+        };
+        // What the check loaded goes to the store before the next, as for any other check.
+        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+        let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        drop(loading);
+        known.keep_loaded(imported, fresh, asked);
+        outcome
+    })
+}
+
+/// [`nbe_inductive`], with a panic logged and taken as no verdict.
+fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| nbe_inductive(env, d))) {
+        Ok(o) => o,
+        Err(p) => {
+            let msg = p
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| p.downcast_ref::<&str>().copied())
+                .unwrap_or("a panic");
+            log_line(&format!(
+                "slean-kernel panic: {}: {}",
+                decl_label(d),
+                one_line(msg)
+            ));
+            IndOutcome::Unknown
+        }
+    }
+}
+
+/// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
+/// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
+/// scope: whether it accepts.
+pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
+    if decl_kind(d) == DeclKind::Inductive {
+        return false;
+    }
+    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    let v = check_caught(env, d, None);
+    DEPTH_LIMIT.with(|c| c.set(None));
+    matches!(v, Verdict::Accept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR15: unasked, the fast kernel decides, in a batch elaboration as in a long-lived
+    /// process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without `SLEAN_KERNEL=nbe`,
+    /// `SLEAN_DEBUG=fast-kernel-check` runs the reference with the fast kernel beside it.
+    #[test]
+    fn the_fast_kernel_is_the_default() {
+        assert_eq!(mode_from(None, false), None);
+        assert_eq!(mode_from(Some(""), false), None);
+        assert_eq!(default_mode_for(true), Mode::Nbe);
+        assert_eq!(mode_from(Some("nbe"), false), Some(Mode::Nbe));
+        assert_eq!(mode_from(Some("ref"), false), Some(Mode::Off));
+        assert_eq!(mode_from(Some("ref"), true), Some(Mode::Off));
+        assert_eq!(mode_from(None, true), Some(Mode::Shadow));
+        assert_eq!(mode_from(Some("nbe"), true), Some(Mode::Nbe));
+        assert!(
+            slean_config::env::DEBUG_FLAGS
+                .iter()
+                .any(|f| f.name == "fast-kernel-check")
+        );
+    }
+
+    /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the fast
+    /// kernel's (v4.37), the reference kernel alone checks unasked (v4.37's
+    /// tests/elab/12520_1.lean); up to v4.36 the fast kernel is the default.
+    #[test]
+    fn the_reference_alone_is_the_default_where_the_kernel_rules_differ() {
+        for minor in 33..=36 {
+            assert!(fast_kernel_rules_match(minor), "4.{minor}");
+        }
+        assert!(!fast_kernel_rules_match(37));
+        assert_eq!(default_mode_for(true), Mode::Nbe);
+        assert_eq!(default_mode_for(false), Mode::Off);
+        assert_eq!(
+            default_mode(),
+            if slean_version::TARGET.minor() < 37 {
+                Mode::Nbe
+            } else {
+                Mode::Off
+            }
+        );
+    }
+
+    /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.
+    #[test]
+    fn big_numerals_are_decoded_from_their_limbs() {
+        use num_bigint::BigUint;
+        assert_eq!(big_of_limbs(&[0, 1]), BigUint::from(1u128 << 64));
+        assert_eq!(
+            big_of_limbs(&[u64::MAX, 3]),
+            (BigUint::from(3u64) << 64u32) + BigUint::from(u64::MAX)
+        );
+        let n = (BigUint::from(1u64) << 4096u32) + BigUint::from(12345u64);
+        assert_eq!(big_of_limbs(&n.to_u64_digits()), n);
+    }
+
+    /// spec 014 FR15: a store given back after a check is the next check's, whichever thread it
+    /// runs on (the stores are as many as the checks running at once).
+    #[test]
+    fn a_store_goes_from_one_checking_thread_to_the_next() {
+        let marker = NameId(0x1234_5678);
+        std::thread::spawn(move || with_known(|k| k.locals.push(marker)))
+            .join()
+            .expect("the first thread");
+        let found = std::thread::spawn(move || {
+            with_known(|k| {
+                let found = k.locals.contains(&marker);
+                k.locals.retain(|&n| n != marker);
+                found
+            })
+        })
+        .join()
+        .expect("the second thread");
+        assert!(found, "the second thread made a new store");
+    }
+
+    /// spec 014 FR15: a pooled store that grew past what one may hold is dropped rather than
+    /// given back (a long-lived process would otherwise keep every version of its files'
+    /// constants); a new one is not.
+    #[test]
+    fn a_store_past_its_bound_is_not_kept() {
+        let mut known = Known::new(false);
+        assert!(!known.too_big());
+        known
+            .memo
+            .keep
+            .extend((0..=KEPT_MAX).map(|_| lean_obj::Shared::new(Obj::boxed(0))));
+        assert!(known.too_big());
+    }
+}

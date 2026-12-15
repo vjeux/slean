@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Open", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.BuiltinCommand":3,"Lean.Elab.BuiltinTerm":2,"Lean.Elab.Open":3,"Lean.Elab.Tactic.BuiltinTactic":2},"ctor":"Lean.Elab.OpenDecl.State.mk","field_reads":{"currNamespace":{"Lean.Elab.BuiltinCommand":4,"Lean.Elab.BuiltinTerm":4,"Lean.Elab.Open":2,"Lean.Elab.Tactic.BuiltinTactic":4},"openDecls":{"Lean.Elab.BuiltinCommand":5,"Lean.Elab.BuiltinTerm":5,"Lean.Elab.Open":3,"Lean.Elab.Tactic.BuiltinTactic":5}},"fields":["openDecls","currNamespace"],"matched_by":{"Lean.Elab.BuiltinCommand":8,"Lean.Elab.BuiltinTerm":8,"Lean.Elab.Open":4,"Lean.Elab.Tactic.BuiltinTactic":8}}],"type":"Lean.Elab.OpenDecl.State"}
+]}

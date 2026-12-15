@@ -1,0 +1,3 @@
+{"module": "Lake.Build.Library", "types": [
+{"ctors":[{"built_by":{"Lake.Build.Library":6},"ctor":"_private.Lake.Build.Library.0.Lake.ModuleCollection.mk","field_reads":{"hasErrors":{"Lake.Build.Library":3},"modSet":{"Lake.Build.Library":2},"mods":{"Lake.Build.Library":3}},"fields":["mods","modSet","hasErrors"],"matched_by":{"Lake.Build.Library":3}}],"type":"_private.Lake.Build.Library.0.Lake.ModuleCollection"}
+]}

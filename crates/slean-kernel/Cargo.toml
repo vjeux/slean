@@ -1,0 +1,25 @@
+[package]
+name = "slean-kernel"
+description = "The slean type checker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Operation counters of the evaluation-based checker (SLEAN_NBE_STATS); off by default
+# because they cost instructions on its hottest paths.
+nbe-stats = []
+
+[dependencies]
+hashbrown = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+num-bigint = { workspace = true }
+num-traits = { workspace = true }
+num-integer = { workspace = true }
+slean-config = { path = "../slean-config" }
+slean-term = { path = "../slean-term" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true }

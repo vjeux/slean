@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Level", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Level":2,"Lean.Elab.Term.TermElabM":1},"ctor":"Lean.Elab.Level.Context.mk","field_reads":{"autoBoundImplicit":{"Lean.Elab.Level":2},"options":{"Lean.Elab.Level":4},"ref":{"Lean.Elab.Level":3}},"fields":["options","ref","autoBoundImplicit"],"matched_by":{"Lean.Elab.Level":6}}],"type":"Lean.Elab.Level.Context"},
+{"ctors":[{"built_by":{"Lean.Elab.Level":4,"Lean.Elab.Term.TermElabM":1},"ctor":"Lean.Elab.Level.State.mk","field_reads":{"levelNames":{"Lean.Elab.Level":4,"Lean.Elab.Term.TermElabM":1},"mctx":{"Lean.Elab.Level":4,"Lean.Elab.Term.TermElabM":1},"ngen":{"Lean.Elab.Level":4,"Lean.Elab.Term.TermElabM":1}},"fields":["ngen","mctx","levelNames"],"matched_by":{"Lean.Elab.Level":5,"Lean.Elab.Term.TermElabM":1}}],"type":"Lean.Elab.Level.State"}
+]}

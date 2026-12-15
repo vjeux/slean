@@ -1,0 +1,127 @@
+name: release
+
+# Release archives built and verified on GitHub's runners, every platform in parallel (spec 035
+# FR1, DEC-7). By hand only (Actions, "Run workflow"): vjeux, Dec 14, "can we use github actions to
+# build all the releases except for the one we are actively working on?" and "can we run all the
+# prod builds in parallel to github". Each platform's job uploads its verified archive and
+# bootstrapper as an artifact and never publishes: publishing stays ours, with `gh run download`
+# and `cargo xtask release publish --tag TAG --attach ARCHIVE`.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, for example v4.35.0-slean.1.4.0"
+        required: true
+      lean_version:
+        description: "The tag's Lean version, for example 4.35.0"
+        required: true
+        default: "4.36.0"
+      commit:
+        description: "The commit to build (the release draft's); empty: the run's ref"
+        required: false
+        default: ""
+      platforms:
+        description: "The platforms to build, as a JSON list"
+        required: false
+        default: '["linux", "darwin_aarch64"]'
+      core_store:
+        description: "Hold the Lean core as a value store (lib/lean/.store.slean)"
+        type: boolean
+        default: true
+
+# Read-only: no job writes to the repository or its releases.
+permissions:
+  contents: read
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    # linux: profile-guided optimization (PGO); darwin_aarch64: thin LTO, on Apple Silicon.
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || 'ubuntu-24.04' }}
+    # GitHub's limit is 6 hours: slean's optimized build on a runner's few cores takes most of it,
+    # and a Lean version other than 4.36.0 first builds Lean itself.
+    timeout-minutes: 355
+    env:
+      CARGO_INCREMENTAL: 0
+      TAG: ${{ inputs.tag }}
+      LEAN: ${{ inputs.lean_version }}
+      PLATFORM: ${{ matrix.platform }}
+      PROFILE: ${{ matrix.platform == 'linux' && 'pgo' || 'release' }}
+      CORE_STORE: ${{ inputs.core_store && '--core-store' || '' }}
+    steps:
+      # Disk for the builds. macOS: the image's Android SDK, and the Xcodes other than the selected
+      # one. Linux: the image's .NET, Android, GHC and CodeQL, and `target` on the runner's second
+      # disk (/mnt).
+      - if: runner.os == 'macOS'
+        run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
+      - if: runner.os == 'Linux'
+        run: df -h / /mnt && sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && sudo mkdir -p /mnt/target && sudo chown "$USER" /mnt/target && df -h / /mnt
+      # Linux: `release verify` hides this machine's home and checkout in a private mount namespace,
+      # which Ubuntu 24.04 refuses to unprivileged processes (AppArmor; "unshare: write failed
+      # /proc/self/uid_map", Dec 15).
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Memory for the PGO build's links: the runner has 16 GB, and the first run lost its runner after
+      # 73 minutes of `release build` (Dec 15). 24 GB of swap on /mnt, and three jobs.
+      - if: runner.os == 'Linux'
+        run: sudo swapoff -a && sudo rm -f /mnt/swapfile && sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && free -h
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+      - if: runner.os == 'Linux'
+        run: ln -s /mnt/target target
+      - uses: dtolnay/rust-toolchain@stable
+      # macOS: llvm-objcopy, which renames symbols in Mach-O objects (a Mac has no GNU objcopy).
+      # Linux: llvm-profdata, which merges a PGO build's profiles.
+      - run: |
+          rustup component add llvm-tools
+          echo "$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin" >> "$GITHUB_PATH"
+      # Linux PGO: a clang of rustc's LLVM version (one profile format for Rust and C).
+      - if: runner.os == 'Linux'
+        run: cargo xtask release llvm --out "$RUNNER_TEMP/llvm" >> "$GITHUB_PATH"
+      # The stock Lean the archive is made from (`release build --stock`).
+      - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+      - run: sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+      - run: ~/.elan/bin/elan toolchain install "leanprover/lean4:v$LEAN"
+      - run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v$LEAN" >> "$GITHUB_ENV"
+      - run: zstd --version && (llvm-objcopy --version || objcopy --version) | head -2
+      # Linux PGO trains on every eighth file of Lean's tests/elab (`xtask slean --pgo`): for 4.36.0, whose
+      # Lean is the stock one, Lean's sources at its tag; another version's come with its build.
+      - if: runner.os == 'Linux' && inputs.lean_version == '4.36.0'
+        run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
+      # Another Lean version than 4.36.0 links Lean's compiled modules (not all of them are ported):
+      # Lean built from its sources, and that version's interface generated (spec 036 FR2).
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask lean-deps --lean-version "$LEAN"
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask lean-build --lean-version "$LEAN"
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --safe --calls --lean-version "$LEAN"
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --constants --lean-version "$LEAN"
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --encoders --lean-version "$LEAN"
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --decoders --lean-version "$LEAN"
+      - if: inputs.lean_version != '4.36.0'
+        run: cargo xtask abi-gen --exports --lean-version "$LEAN"
+      - run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --stock "$LEAN_SYSROOT" --jobs 3
+      - run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
+      - if: always()
+        run: df -h / && ls -l target/slean-release || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slean-${{ env.TAG }}-${{ matrix.platform }}
+          # The archive and the bootstrapper, each with its .sha256 and .verified.json.
+          path: |
+            target/slean-release/slean-*-${{ matrix.platform }}.tar.zst*
+            target/slean-release/slean-install-${{ matrix.platform }}*
+          if-no-files-found: error
+          # The archive is zstd already.
+          compression-level: 0
+          retention-days: 30

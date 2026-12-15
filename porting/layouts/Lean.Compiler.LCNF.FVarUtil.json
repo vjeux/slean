@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.FVarUtil", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.FVarUtil":10},"ctor":"Lean.Compiler.LCNF.TraverseFVar.mk","field_reads":{"forFVarM":{"Lean.Compiler.LCNF.FVarUtil":2}},"fields":["mapFVarM","forFVarM"],"matched_by":{"Lean.Compiler.LCNF.FVarUtil":2}}],"type":"Lean.Compiler.LCNF.TraverseFVar"}
+]}
