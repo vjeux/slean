@@ -95,6 +95,14 @@ pub fn warm_page_cache(dir: &Path) -> Result<u64, String> {
     Ok(total)
 }
 
+/// The lock of one source checkout (`name@commit`), shared by every fetch of it in this process.
+fn source_lock(key: &str) -> std::sync::Arc<std::sync::Mutex<()>> {
+    type Locks = std::sync::Mutex<BTreeMap<String, std::sync::Arc<std::sync::Mutex<()>>>>;
+    static LOCKS: std::sync::LazyLock<Locks> = std::sync::LazyLock::new(Default::default);
+    let mut locks = LOCKS.lock().unwrap_or_else(|e| e.into_inner());
+    locks.entry(key.to_string()).or_default().clone()
+}
+
 /// The checkout of `pkg` at its commit under `<cache>/src` (fetched alone, without history;
 /// submodules too), made once.
 pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String> {
@@ -105,6 +113,10 @@ pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String
     );
     let dest = cache.join("src").join(&key);
     let marker = cache.join("src").join(format!("{key}.rev"));
+    // Packages of one repository at one commit (its subdirectories) share this checkout: a
+    // concurrent fetch of it waits for the first and then finds it made.
+    let lock = source_lock(&key);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
     if dest.is_dir() && std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == pkg.rev) {
         return Ok(dest);
     }
@@ -1005,5 +1017,19 @@ mod ab_cache_tests {
             super::cache_home_for(c, "1", "slean-ab", true),
             super::cache_home_for(c, "2", "slean-ab", true)
         );
+    }
+}
+
+#[cfg(test)]
+mod source_lock_tests {
+    /// spec 041 FR2: packages that share a checkout (one repository's subdirectories at one
+    /// commit) share its fetch lock, so concurrent fetches do not race on it.
+    #[test]
+    fn subdirectories_of_one_checkout_share_its_fetch_lock() {
+        let a = super::source_lock("org--repo@0123456789ab");
+        let b = super::source_lock("org--repo@0123456789ab");
+        let c = super::source_lock("org--other@0123456789ab");
+        assert!(std::sync::Arc::ptr_eq(&a, &b));
+        assert!(!std::sync::Arc::ptr_eq(&a, &c));
     }
 }
