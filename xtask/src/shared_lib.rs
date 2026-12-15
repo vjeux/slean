@@ -62,6 +62,14 @@ pub fn invoked_as_wrapper() -> bool {
 /// failing link's status.
 pub fn wrapper_main() -> ! {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    // (local experiment: the executable keeps its relocations, for BOLT)
+    let exe_args: Vec<OsString> = if std::env::var_os("SLEAN_EMIT_RELOCS").is_some() {
+        let mut a = args.clone();
+        a.push("-Wl,--emit-relocs".into());
+        a
+    } else {
+        args.clone()
+    };
     let cc = std::env::var_os(CC_ENV).unwrap_or_else(|| "cc".into());
     let run = |a: &[OsString]| -> i32 {
         match Command::new(&cc).args(a).status() {
@@ -73,7 +81,7 @@ pub fn wrapper_main() -> ! {
             }
         }
     };
-    let code = run(&args);
+    let code = run(&exe_args);
     if code != 0 {
         std::process::exit(code);
     }
