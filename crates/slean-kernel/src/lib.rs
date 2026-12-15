@@ -79,6 +79,7 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
                     error: KernelError {
                         failure: Failure::Reject,
                         msg: format!("already declared '{}'", store.name_to_string(n)),
+                        detail: None,
                     },
                 });
             }
@@ -130,6 +131,7 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
                         "'{}' is a name of the quotient package and is declared as something else",
                         store.name_to_string(n)
                     ),
+                    detail: None,
                 },
             });
         }
@@ -392,6 +394,7 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
                         error: KernelError {
                             failure: Failure::Decline,
                             msg: "internal error: the kernel panicked".into(),
+                            detail: None,
                         },
                     });
             }

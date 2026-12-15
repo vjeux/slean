@@ -29,6 +29,41 @@ pub enum Failure {
     Decline,
 }
 
+/// What Lean's kernel exception holds for a rejection (spec 014 FR31): its kind and its terms, in the
+/// checker's store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Detail {
+    UnknownConstant(NameId),
+    AlreadyDeclared(NameId),
+    /// `declTypeMismatch`: the declaration's value has this type.
+    DeclTypeMismatch(ExprId),
+    DeclHasMVars(NameId, ExprId),
+    DeclHasFVars(NameId, ExprId),
+    FunExpected(ExprId),
+    TypeExpected(ExprId),
+    /// `letTypeMismatch`: the variable, its value's type, its declared type.
+    LetTypeMismatch(NameId, ExprId, ExprId),
+    /// `exprTypeMismatch`: the term, its expected type.
+    ExprTypeMismatch(ExprId, ExprId),
+    /// `appTypeMismatch`: the application, its function's type, its argument's type.
+    AppTypeMismatch(ExprId, ExprId, ExprId),
+    InvalidProj(ExprId),
+    ThmTypeIsNotProp(NameId, ExprId),
+    /// `other`: the message (the error's) as Lean's kernel words it.
+    Other,
+}
+
+/// A rejection as Lean's kernel reports it (spec 014 FR31).
+#[derive(Clone, Debug)]
+pub struct Rejection {
+    pub detail: Detail,
+    /// The local context then: the variables of the binders being checked, outermost first.
+    pub lctx: Vec<(u32, LocalDecl)>,
+    /// Raised while a value was checked with its own declaration visible (an unsafe definition,
+    /// a mutual block): Lean's exception then holds the environment with the declaration.
+    pub in_value: bool,
+}
+
 /// A kernel error.
 #[derive(Clone, Debug)]
 pub struct KernelError {
@@ -36,6 +71,9 @@ pub struct KernelError {
     pub failure: Failure,
     /// What went wrong.
     pub msg: String,
+    /// Lean's exception for a rejection whose report is Lean's (spec 014 FR31); `None` when the
+    /// rejection is slean's own or not yet reported as Lean reports it.
+    pub detail: Option<Box<Rejection>>,
 }
 
 impl std::fmt::Display for KernelError {
@@ -52,6 +90,21 @@ pub fn reject<T>(msg: impl Into<String>) -> R<T> {
     Err(Box::new(KernelError {
         failure: Failure::Reject,
         msg: msg.into(),
+        detail: None,
+    }))
+}
+
+/// A rejection Lean's kernel reports as `Kernel.Exception.other msg`, with this message (spec 014
+/// FR31).
+pub fn reject_other<T>(msg: impl Into<String>) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Reject,
+        msg: msg.into(),
+        detail: Some(Box::new(Rejection {
+            detail: Detail::Other,
+            lctx: Vec::new(),
+            in_value: false,
+        })),
     }))
 }
 
@@ -60,6 +113,7 @@ pub fn decline<T>(msg: impl Into<String>) -> R<T> {
     Err(Box::new(KernelError {
         failure: Failure::Decline,
         msg: msg.into(),
+        detail: None,
     }))
 }
 
@@ -185,6 +239,14 @@ pub struct Checker<'a, C = Kernel> {
     pub lctx: Vec<LocalDecl>,
     /// For each free variable: its expression and whether a binder scope has it open.
     fvar_exprs: Vec<(ExprId, bool)>,
+    /// The free variables binder scopes have open, outermost first: the local context Lean's kernel
+    /// reports with a rejection (spec 014 FR31).
+    open: Vec<u32>,
+    /// The variables an inductive block's check made (its parameters, indices, fields), outermost
+    /// first: Lean's inductive module keeps them in the local context it checks with (spec 014 FR31).
+    pub ambient: Vec<u32>,
+    /// A value is being checked with its own declaration visible ([`Rejection::in_value`]).
+    pub in_value: bool,
     /// Canonical free variables by (binder node, instantiated domain).
     fvar_cache: FxHashMap<(u32, u32), u32>,
     /// Universe parameters allowed in the declaration being checked (`None`: any).
@@ -291,6 +353,26 @@ impl<'a> Checker<'a, Kernel> {
         c
     }
 
+    /// The declarations `decode` writes into this checker's overlay (at orders 1.., index 0 never
+    /// checked), checked one after another by the reference port alone: the check whose rejection
+    /// the bridge reports as Lean's kernel does (spec 014 FR31).
+    pub fn check_own_decoded(
+        &mut self,
+        decode: impl FnOnce(&mut Local<'a>) -> Vec<ExportDecl>,
+    ) -> R<()> {
+        let decls = decode(&mut self.st);
+        self.set_own(&decls);
+        let mut r = Ok(());
+        for k in 1..decls.len() {
+            r = crate::check_decl(self, &decls, k);
+            if r.is_err() {
+                break;
+            }
+        }
+        self.clear_own();
+        r
+    }
+
     /// [`Checker::add_inductive`] of the block `decode` writes into this checker's overlay (its
     /// terms dropped with the session; spec 014 FR15).
     pub fn add_inductive_decoded(
@@ -317,6 +399,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             overlay: FxHashMap::default(),
             lctx: Vec::new(),
             fvar_exprs: Vec::new(),
+            open: Vec::new(),
+            ambient: Vec::new(),
+            in_value: false,
             fvar_cache: FxHashMap::default(),
             lparams: None,
             safety: DefinitionSafety::Safe,
@@ -433,6 +518,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.builtins = None;
         self.lctx.clear();
         self.fvar_exprs.clear();
+        self.open.clear();
+        self.ambient.clear();
+        self.in_value = false;
         self.fvar_cache.clear();
         self.overlay.clear();
         self.loaded.clear();
@@ -684,7 +772,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub fn get_const(&self, n: NameId) -> R<CRef<'a>> {
         match self.find_const(n) {
             Some(c) => Ok(c),
-            None => reject(format!("unknown constant '{}'", self.st.name_to_string(n))),
+            None => self.reject_at(
+                format!("unknown constant '{}'", self.st.name_to_string(n)),
+                Detail::UnknownConstant(n),
+            ),
         }
     }
 
@@ -985,6 +1076,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let i = i as usize;
             if !self.fvar_exprs[i].1 && self.lctx[i].value == value {
                 self.fvar_exprs[i].1 = true;
+                self.open.push(i as u32);
                 return self.fvar_exprs[i].0;
             }
             let fv = match value {
@@ -992,6 +1084,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 None => self.mk_local_decl(name, dom, bi),
             };
             self.fvar_exprs.last_mut().expect("pushed").1 = true;
+            self.open.push((self.fvar_exprs.len() - 1) as u32);
             return fv;
         }
         let fv = match value {
@@ -1000,6 +1093,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         let i = self.fvar_exprs.len() - 1;
         self.fvar_exprs[i].1 = true;
+        self.open.push(i as u32);
         self.fvar_cache.insert(key, i as u32);
         fv
     }
@@ -1011,8 +1105,30 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 && let Some(slot) = self.fvar_exprs.get_mut(i as usize)
             {
                 slot.1 = false;
+                if let Some(p) = self.open.iter().rposition(|&j| j == i) {
+                    self.open.remove(p);
+                }
             }
         }
+    }
+
+    /// A rejection Lean's kernel reports as `detail` says, with the local context of the binders
+    /// being checked (spec 014 FR31).
+    pub fn reject_at<T>(&self, msg: impl Into<String>, detail: Detail) -> R<T> {
+        Err(Box::new(KernelError {
+            failure: Failure::Reject,
+            msg: msg.into(),
+            detail: Some(Box::new(Rejection {
+                detail,
+                lctx: self
+                    .ambient
+                    .iter()
+                    .chain(&self.open)
+                    .map(|&i| (i, self.lctx[i as usize]))
+                    .collect(),
+                in_value: self.in_value,
+            })),
+        }))
     }
 
     /// The local declaration of a free variable expression: the checker's own, or with
@@ -1129,7 +1245,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let Some(ps) = &self.lparams
             && let Some(p) = self.st.undef_param(l, ps)
         {
-            return reject(format!(
+            return reject_other(format!(
                 "invalid reference to undefined universe level parameter '{}'",
                 self.st.name_to_string(p)
             ));
@@ -1163,10 +1279,38 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
+    /// [`Checker::ensure_sort`] of the type of `s`: Lean's `typeExpected` names `s` (spec 014 FR31).
+    pub fn ensure_sort_for(&mut self, e: ExprId, s: ExprId) -> R<ExprId> {
+        if self.kind(e) == ExprKind::Sort {
+            return Ok(e);
+        }
+        let n = self.whnf(e)?;
+        if self.kind(n) == ExprKind::Sort {
+            Ok(n)
+        } else {
+            self.reject_at("type expected", Detail::TypeExpected(s))
+        }
+    }
+
+    /// [`Checker::ensure_pi`] of the type of the term `s` makes: Lean's `funExpected` names it (spec 014
+    /// FR31).
+    fn ensure_pi_or(&mut self, e: ExprId, s: impl FnOnce(&mut Self) -> ExprId) -> R<ExprId> {
+        if self.kind(e) == ExprKind::Pi {
+            return Ok(e);
+        }
+        let n = self.whnf(e)?;
+        if self.kind(n) == ExprKind::Pi {
+            Ok(n)
+        } else {
+            let s = s(self);
+            self.reject_at("function expected", Detail::FunExpected(s))
+        }
+    }
+
     /// `ensure_type`: the sort of the type of `e`.
     pub fn ensure_type(&mut self, e: ExprId) -> R<ExprId> {
         let t = self.infer(e)?;
-        self.ensure_sort(t)
+        self.ensure_sort_for(t, e)
     }
 
     fn sort_level(&self, s: ExprId) -> LevelId {
@@ -1179,7 +1323,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn infer_core(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
         let node = *self.st.expr(e);
         if node.loose_bvar_range() > 0 {
-            return reject(
+            return reject_other(
                 "type checker does not support loose bound variables, replace them with free variables before invoking it",
             );
         }
@@ -1213,7 +1357,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::Proj(..) => self.infer_proj(e, infer_only),
             ExprView::FVar(_) => match self.local_decl(e) {
                 Some(d) => Ok(d.ty),
-                None => reject("unknown free variable"),
+                None => reject_other("unknown free variable"),
             },
             ExprView::MVar(_) => {
                 if C::MVARS
@@ -1221,7 +1365,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 {
                     return Ok(t);
                 }
-                reject("kernel type checker does not support meta variables")
+                reject_other("kernel type checker does not support meta variables")
             }
             ExprView::BVar(_) => unreachable!("loose bound variables are rejected above"),
             ExprView::Sort(l) => {
@@ -1248,7 +1392,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         let cv = info.cval();
         if cv.level_params.len() != ls.len() {
-            return reject(format!(
+            return reject_other(format!(
                 "incorrect number of universe levels parameters for '{}', #{} expected, #{} provided",
                 self.st.name_to_string(c),
                 cv.level_params.len(),
@@ -1257,7 +1401,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         if !infer_only {
             if info.is_unsafe() && self.safety != DefinitionSafety::Unsafe {
-                return reject(format!(
+                return reject_other(format!(
                     "invalid declaration, it uses unsafe declaration '{}'",
                     self.st.name_to_string(c)
                 ));
@@ -1266,7 +1410,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 && d.safety == DefinitionSafety::Partial
                 && self.safety == DefinitionSafety::Safe
             {
-                return reject(format!(
+                return reject_other(format!(
                     "invalid declaration, safe declaration must not contain partial declaration '{}'",
                     self.st.name_to_string(c)
                 ));
@@ -1297,7 +1441,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let d = instantiate_rev(&mut self.st, d, fvars);
             if !infer_only {
                 let t = self.infer_core(d, infer_only)?;
-                self.ensure_sort(t)?;
+                self.ensure_sort_for(t, d)?;
             }
             let fv = self.open_binder(cur, n, d, bi, None);
             fvars.push(fv);
@@ -1322,7 +1466,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         while let ExprView::Pi(n, d, b, bi) = self.view(cur) {
             let d = instantiate_rev(&mut self.st, d, fvars);
             let t = self.infer_core(d, infer_only)?;
-            let t1 = self.ensure_sort(t)?;
+            let t1 = self.ensure_sort_for(t, d)?;
             us.push(self.sort_level(t1));
             let fv = self.open_binder(cur, n, d, bi, None);
             fvars.push(fv);
@@ -1330,7 +1474,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let body = instantiate_rev(&mut self.st, cur, fvars);
         let t = self.infer_core(body, infer_only)?;
-        let s = self.ensure_sort(t)?;
+        let s = self.ensure_sort_for(t, body)?;
         let mut r = self.sort_level(s);
         for &u in us.iter().rev() {
             r = self.st.mk_imax_simp(u, r);
@@ -1356,7 +1500,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             for i in 0..args.len() {
                 if self.kind(cur) != ExprKind::Pi {
                     cur = instantiate_rev(&mut self.st, cur, &args[j..i]);
-                    cur = self.ensure_pi(cur)?;
+                    cur = self.ensure_pi_or(cur, |tc| tc.st.mk_apps(f, &args[..=i]))?;
                     j = i;
                 }
                 let ExprView::Pi(_, dom, body, _) = self.view(cur) else {
@@ -1375,12 +1519,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 };
                 if !ok {
                     let app = self.st.mk_apps(f, &args[..=i]);
-                    return reject(format!(
-                        "application type mismatch: {}\nargument has type {}\nbut is expected to have type {}",
-                        self.pp(app),
-                        self.pp(a_type),
-                        self.pp(d_type)
-                    ));
+                    // Lean's `appTypeMismatch` holds the function's type, instantiated.
+                    let f_type = instantiate_rev(&mut self.st, cur, &args[j..i]);
+                    return self.reject_at(
+                        format!(
+                            "application type mismatch: {}\nargument has type {}\nbut is expected to have type {}",
+                            self.pp(app),
+                            self.pp(a_type),
+                            self.pp(d_type)
+                        ),
+                        Detail::AppTypeMismatch(app, f_type, a_type),
+                    );
                 }
                 cur = body;
             }
@@ -1417,13 +1566,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let val = instantiate_rev(&mut self.st, v, fvars);
             if !infer_only {
                 let tt = self.infer_core(ty, infer_only)?;
-                self.ensure_sort(tt)?;
+                self.ensure_sort_for(tt, ty)?;
                 let vt = self.infer_core(val, infer_only)?;
                 if !self.is_def_eq(vt, ty)? {
-                    return reject(format!(
-                        "type mismatch at let-declaration '{}'",
-                        self.st.name_to_string(n)
-                    ));
+                    return self.reject_at(
+                        format!(
+                            "type mismatch at let-declaration '{}'",
+                            self.st.name_to_string(n)
+                        ),
+                        Detail::LetTypeMismatch(n, vt, ty),
+                    );
                 }
             }
             let fv = self.open_binder(cur, n, ty, BinderInfo::Default, Some(val));
@@ -1444,24 +1596,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ty = self.whnf(xt)?;
         let (i_head, args) = self.spine(ty);
         let ExprView::Const(i_name, i_levels) = self.view(i_head) else {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         };
         if i_name != sname {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         }
         self.ensure(i_name)?;
         let i_info = self.get_const(i_name)?;
         let ConstantInfo::Induct(i_val) = &*i_info else {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         };
         // Lean 4.38 (spec 014 FR27): only a type declaring projections has them, and its
         // fields are no larger than it (an impredicative type cannot declare them).
         let renovated = self.flags_of(i_name);
         if renovated.is_some_and(|f| !f.has_projections) {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         }
         if i_val.ctors.len() != 1 || args.len() != (i_val.num_params + i_val.num_indices) as usize {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         }
         let nparams = i_val.num_params as usize;
         let c_info = self.get_const(i_val.ctors[0])?;
@@ -1471,7 +1623,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         for &arg in args.iter().take(nparams) {
             r = self.whnf(r)?;
             let ExprView::Pi(_, _, b, _) = self.view(r) else {
-                return reject("invalid projection");
+                return self.reject_at("invalid projection", Detail::InvalidProj(e));
             };
             r = instantiate1(&mut self.st, b, arg);
         }
@@ -1479,11 +1631,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         for i in 0..idx {
             r = self.whnf(r)?;
             let ExprView::Pi(_, d, b, _) = self.view(r) else {
-                return reject("invalid projection");
+                return self.reject_at("invalid projection", Detail::InvalidProj(e));
             };
             if self.st.expr(b).loose_bvar_range() > 0 {
                 if is_prop_type && !self.is_prop(d)? {
-                    return reject("invalid projection");
+                    return self.reject_at("invalid projection", Detail::InvalidProj(e));
                 }
                 let p = self.st.mk_proj(i_name, i, x);
                 r = instantiate1(&mut self.st, b, p);
@@ -1493,10 +1645,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         r = self.whnf(r)?;
         let ExprView::Pi(_, d, _, _) = self.view(r) else {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         };
         if is_prop_type && !self.is_prop(d)? {
-            return reject("invalid projection");
+            return self.reject_at("invalid projection", Detail::InvalidProj(e));
         }
         Ok(d)
     }
@@ -1504,7 +1656,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Whether `e` is a proposition (its type normalizes to `Prop`).
     pub fn is_prop(&mut self, e: ExprId) -> R<bool> {
         let t = self.infer(e)?;
-        let s = self.ensure_sort(t)?;
+        let s = self.ensure_sort_for(t, t)?;
         let l = self.sort_level(s);
         Ok(self.st.normalizes_to_zero(l))
     }
@@ -1686,10 +1838,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         cheap_rec: bool,
         cheap_proj: bool,
     ) -> R<Option<ExprId>> {
-        if self.quot_initialized()
-            && let Some(r) = self.quot_reduce_rec(e)?
+        // The quotient package's rule, for its eliminators: its constants loaded before they are
+        // looked up (a lookup no load answered makes a rejection no verdict, [`Checker::loaded_verdict`]).
+        if let ExprView::Const(c, _) = self.view(self.st.app_head(e))
+            && (c == self.names.quot_lift || c == self.names.quot_ind)
         {
-            return Ok(Some(r));
+            self.ensure(self.names.quot)?;
+            self.ensure(c)?;
+            if self.quot_initialized()
+                && let Some(r) = self.quot_reduce_rec(e)?
+            {
+                return Ok(Some(r));
+            }
         }
         self.inductive_reduce_rec(e, cheap_rec, cheap_proj)
     }

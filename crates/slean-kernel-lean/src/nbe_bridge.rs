@@ -298,6 +298,13 @@ pub(crate) fn add_checked(
                 (&r, &v),
                 (Ok(_), Verdict::Reject(_)) | (Err(_), Verdict::Accept)
             ) && !matches!(&r, Err(e) if !is_rejection(e));
+            // spec 014 FR31: slean's report of a rejection, held against the reference's exception.
+            if let Err(e) = &r
+                && is_rejection(e)
+                && !matches!(v, Verdict::Accept)
+            {
+                compare_rejection(env, d, e);
+            }
             if disagree {
                 log_line(&format!(
                     "slean-kernel disagreement: {} reference={ref_label} fast={}",
@@ -374,9 +381,6 @@ pub(crate) fn add_checked(
                     }
                 }
             };
-            if let Err(Some(m)) = &r {
-                census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
-            }
             DEPTH_LIMIT.with(|c| c.set(None));
             let reference = std::cell::RefCell::new(Some(reference));
             let run = || match reference.borrow_mut().take() {
@@ -387,7 +391,14 @@ pub(crate) fn add_checked(
             };
             match r {
                 Ok(r) => r,
-                Err(Some(m)) => rejected(m, &run),
+                // spec 014 FR31: Lean's exception, as the reference raises it.
+                Err(Some(m)) => match lean_rejection(env, d) {
+                    Some(ex) => Err(ex),
+                    None => {
+                        census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
+                        rejected(m, &run)
+                    }
+                },
                 Err(None) => run(),
             }
         }
@@ -2556,6 +2567,10 @@ pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
             match nbe_inductive_caught(env, d) {
                 IndOutcome::Added(e) => return Ok(e),
                 IndOutcome::Rejected(m) => {
+                    // spec 014 FR31: Lean's exception, as the reference raises it.
+                    if let Some(ex) = lean_rejection(env, d) {
+                        return Err(ex);
+                    }
                     census(|| (decl_label(d), Verdict::Reject(m).label()));
                 }
                 IndOutcome::Unknown => {
@@ -2594,7 +2609,12 @@ impl Query {
 /// reference's: with `SLEAN_KERNEL=ref`, a metavariable in the terms it reads, a free variable
 /// `lctx` does not declare, an error (the reference's exception and message stand), a
 /// decline, or an answer slean-term's terms cannot give back.
-pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj]) -> Option<Obj> {
+pub(crate) fn kernel_query(
+    env: &Environment,
+    lctx: &Obj,
+    q: Query,
+    args: &[&Obj],
+) -> Option<Result<Obj, Box<crate::exception::KernelError>>> {
     if mode() == Mode::Off || args.iter().any(|a| crate::expr::has_mvar(a)) {
         return None;
     }
@@ -2619,7 +2639,7 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
         let env_ref = &known.env;
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
-        let run = || -> Option<Obj> {
+        let run = || -> Option<Result<Obj, Box<crate::exception::KernelError>>> {
             if room < slean_kernel::tc::STACK_MARGIN {
                 return None;
             }
@@ -2674,20 +2694,29 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
                 mdatas = dec.mdatas.take();
                 ids
             };
+            let kvs = mdatas.map(|(v, _)| v).unwrap_or_default();
             let answer = match q {
-                Query::Whnf => tc.whnf(ids[0]).ok().map(Ok),
-                Query::Check => tc.check_ignore_undefined_universes(ids[0]).ok().map(Ok),
-                Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).ok().map(Err),
-            }?;
+                Query::Whnf => tc.whnf(ids[0]).map(Ok),
+                Query::Check => tc.check_ignore_undefined_universes(ids[0]).map(Ok),
+                Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).map(Err),
+            };
             match answer {
-                Ok(e) => {
+                Ok(Ok(e)) => {
                     let mut enc = Enc::new(&tc.st);
                     enc.exprs = by_id;
                     enc.fvars = fvars;
-                    enc.mdatas = mdatas.map(|(v, _)| v).unwrap_or_default();
-                    enc.expr(e)
+                    enc.mdatas = kvs;
+                    enc.expr(e).map(Ok)
                 }
-                Err(b) => Some(Obj::boxed(usize::from(b))),
+                Ok(Err(b)) => Some(Ok(Obj::boxed(usize::from(b)))),
+                // spec 014 FR31: Lean's exception, in the query's local context with the binders
+                // opened after it.
+                Err(e) if e.failure == slean_kernel::Failure::Reject => {
+                    let rej = e.detail.as_deref()?;
+                    let base = Some((lctx, fvars));
+                    encode_rejection(env, None, &tc.st, &e.msg, rej, by_id, kvs, base).map(Err)
+                }
+                Err(_) => None,
             }
         };
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
@@ -2780,10 +2809,25 @@ fn decode_query(
 
 /// spec 014 FR29: with `SLEAN_DEBUG=fast-kernel-check`, a query slean-kernel answered and the
 /// reference's answer `reference` (an `Except`), a different answer reported as a disagreement.
-pub(crate) fn compare_query(q: Query, fast: Option<&Obj>, reference: &Obj) {
-    let Some(fast) = fast else {
-        return;
+pub(crate) fn compare_query(
+    q: Query,
+    fast: Option<Result<Obj, Box<crate::exception::KernelError>>>,
+    reference: &Obj,
+) {
+    let fast = match fast {
+        None => return,
+        Some(Ok(v)) => v,
+        Some(Err(ex)) => {
+            if let Some(m) = exception_obj_mismatch(&ex.into_except(), reference) {
+                log_line(&format!(
+                    "slean-kernel exception mismatch: {} {m}",
+                    q.label()
+                ));
+            }
+            return;
+        }
     };
+    let fast = &fast;
     let same = reference.obj_tag() == 1 && {
         let r = reference.field(0);
         match q {
@@ -2801,6 +2845,438 @@ pub(crate) fn compare_query(q: Query, fast: Option<&Obj>, reference: &Obj) {
                 "exception"
             }
         ));
+    }
+}
+
+/// spec 014 FR31: Lean's kernel exception for a declaration the fast kernel rejects, as the
+/// reference kernel raises it: the check run again by slean-kernel's reference port alone (in
+/// the order of Lean's checks), its rejection's kind, terms and local context given back as
+/// Lean's objects. `None` when that check does not reject with a report of Lean's (a rejection of
+/// slean's own, a decline, an acceptance: the reference then decides) or a term cannot be given
+/// back.
+fn lean_rejection(env: &Environment, d: &Obj) -> Option<Box<crate::exception::KernelError>> {
+    lean_rejection_or_why(env, d).ok()
+}
+
+/// [`lean_rejection`], or why there is none.
+fn lean_rejection_or_why(
+    env: &Environment,
+    d: &Obj,
+) -> Result<Box<crate::exception::KernelError>, String> {
+    let kind = decl_kind(d);
+    if kind == DeclKind::Quot {
+        return Err("the quotient package".into());
+    }
+    // A name the environment has: `check_name`, the first check of a declaration's (an inductive
+    // block checks its types before its constructors' names: the reference reports those).
+    if matches!(
+        kind,
+        DeclKind::Axiom | DeclKind::Definition | DeclKind::Theorem | DeclKind::Opaque
+    ) {
+        let n = decl_val(d).get_name();
+        if env.find(n).is_some() {
+            return Ok(crate::exception::KernelError::already_declared(env, n));
+        }
+    }
+    with_known(|known| {
+        let (decoded, _) = prepare(known, env, d, kind, None);
+        let skip = decoded.map_err(|v| format!("decoding: {}", v.label()))?;
+        let frozen = known.store.as_ref().ok_or("no store")?;
+        let theorems = known.theorems;
+        let loading = slean_kernel::Loading::new(Loader::new(
+            env,
+            theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+        ));
+        let env_ref = &known.env;
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        let run = || -> Result<Box<crate::exception::KernelError>, String> {
+            if room < slean_kernel::tc::STACK_MARGIN {
+                return Err("no stack room".into());
+            }
+            let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
+            tc.set_stack_room(room);
+            // The declaration's terms, their objects and metadata kept for the report.
+            let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
+            let mut kvs: Vec<Obj> = Vec::new();
+            let mut unsupported = None;
+            let mut decode = |local: &mut slean_term::Local<'_>| {
+                let mut dec = Dec::new(local, Memo::default(), theorems);
+                dec.scratch = true;
+                dec.by_id = Some(FxHashMap::default());
+                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                let r = decode_own(d, kind, &mut dec);
+                unsupported = dec.unsupported;
+                by_id = dec.by_id.take().unwrap_or_default();
+                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                r
+            };
+            let r = if kind == DeclKind::Inductive {
+                tc.add_inductive_decoded(|local| decode(local).1.expect("an inductive block"))
+                    .map(|_| ())
+            } else {
+                tc.check_own_decoded(|local| {
+                    let (own, _) = decode(local);
+                    let mut decls = vec![own[0].clone()];
+                    decls.extend(own);
+                    decls
+                })
+            };
+            if let Some(why) = unsupported {
+                return Err(format!("unsupported ({why})"));
+            }
+            let e = match r {
+                Ok(()) => return Err("the reference port accepts".into()),
+                Err(e) => e,
+            };
+            if e.failure != slean_kernel::Failure::Reject {
+                return Err(format!(
+                    "the reference port declines ({})",
+                    one_line(&e.msg)
+                ));
+            }
+            let Some(rej) = e.detail.as_deref() else {
+                return Err(format!("no report of Lean's ({})", one_line(&e.msg)));
+            };
+            encode_rejection(env, Some(d), &tc.st, &e.msg, rej, by_id, kvs, None)
+                .ok_or_else(|| "a term not given back".into())
+        };
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
+            .unwrap_or_else(|_| Err("a panic".into()));
+        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+        let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        drop(loading);
+        known.keep_loaded(imported, fresh, asked);
+        r
+    })
+}
+
+/// Lean's exception for slean-kernel's rejection `rej` of `d` (its terms in `t`, the objects they
+/// were decoded from in `by_id`, its metadata in `kvs`): the local context's variables named as the
+/// reference names its own (`_kernel_fresh.<n>`), the environment with `d` for a rejection of a
+/// value checked with its declaration visible.
+#[allow(clippy::too_many_arguments)]
+fn encode_rejection<T: Terms>(
+    env: &Environment,
+    d: Option<&Obj>,
+    t: &T,
+    msg: &str,
+    rej: &slean_kernel::tc::Rejection,
+    by_id: FxHashMap<ExprId, Obj>,
+    kvs: Vec<Obj>,
+    base: Option<(&Obj, FxHashMap<u32, Obj>)>,
+) -> Option<Box<crate::exception::KernelError>> {
+    use crate::exception::KernelError as K;
+    use slean_kernel::tc::Detail as D;
+    let mut enc = Enc::new(t);
+    enc.exprs = by_id;
+    enc.mdatas = kvs;
+    let ex_env = if rej.in_value {
+        env.add(d?, false).ok()?
+    } else {
+        env.clone()
+    };
+    // A query's local context holds the variables of the binders it opened after its own (spec 014
+    // FR29), a declaration's only those.
+    let mut lctx = match &base {
+        Some((l, _)) => crate::local_ctx::LocalCtx::from_obj((*l).clone()),
+        None => crate::local_ctx::LocalCtx::new(),
+    };
+    if let Some((_, fvars)) = base {
+        enc.fvars = fvars;
+    }
+    let mut ngen = crate::name::NameGenerator::new(&crate::name::mk_name(&["_kernel_fresh"]));
+    for &(i, ld) in &rej.lctx {
+        let n = ngen.next();
+        let un = enc.name(ld.name);
+        let ty = enc.expr(ld.ty)?;
+        match ld.value {
+            Some(v) => {
+                let v = enc.expr(v)?;
+                lctx.mk_let_decl_core(&n, &un, &ty, &v);
+            }
+            None => {
+                lctx.mk_local_decl_core(&n, &un, &ty, Enc::<'_, T>::binder(ld.bi));
+            }
+        }
+        enc.fvars.insert(i, mk_fvar(&n));
+    }
+    Some(match rej.detail {
+        D::UnknownConstant(n) => K::unknown_constant(&ex_env, &enc.name(n)),
+        D::AlreadyDeclared(n) => K::already_declared(&ex_env, &enc.name(n)),
+        D::DeclTypeMismatch(g) => K::definition_type_mismatch(&ex_env, d?, &enc.expr(g)?),
+        D::DeclHasMVars(n, e) => K::declaration_has_metavars(&ex_env, &enc.name(n), &enc.expr(e)?),
+        D::DeclHasFVars(n, e) => K::declaration_has_free_vars(&ex_env, &enc.name(n), &enc.expr(e)?),
+        D::FunExpected(e) => K::function_expected(&ex_env, &lctx, &enc.expr(e)?),
+        D::TypeExpected(e) => K::type_expected(&ex_env, &lctx, &enc.expr(e)?),
+        D::LetTypeMismatch(n, g, x) => {
+            let (n, g, x) = (enc.name(n), enc.expr(g)?, enc.expr(x)?);
+            K::def_type_mismatch(&ex_env, &lctx, &n, &g, &x)
+        }
+        D::ExprTypeMismatch(e, x) => {
+            let (e, x) = (enc.expr(e)?, enc.expr(x)?);
+            K::expr_type_mismatch(&ex_env, &lctx, &e, &x)
+        }
+        D::AppTypeMismatch(e, f, a) => {
+            let (e, f, a) = (enc.expr(e)?, enc.expr(f)?, enc.expr(a)?);
+            K::app_type_mismatch(&ex_env, &lctx, &e, &f, &a)
+        }
+        D::InvalidProj(e) => K::invalid_proj(&ex_env, &lctx, &enc.expr(e)?),
+        D::ThmTypeIsNotProp(n, ty) => {
+            K::theorem_type_is_not_prop(&ex_env, &enc.name(n), &enc.expr(ty)?)
+        }
+        D::Other => crate::exception::other(&ex_env, msg),
+    })
+}
+
+/// spec 014 FR31: how slean's exception `ours` differs from the reference kernel's `theirs`, if it
+/// does: another kind, message, name or term. The terms are compared with each free variable
+/// read as its place in its exception's local context, with its name and type there.
+fn exception_mismatch(
+    ours: &crate::exception::KernelError,
+    theirs: &crate::exception::KernelError,
+) -> Option<String> {
+    use crate::exception::KernelError as K;
+    let name = |a: &Obj, b: &Obj| crate::name::name_eq(a, b);
+    let term = |la: Option<&Obj>, a: &Obj, lb: Option<&Obj>, b: &Obj| {
+        let (a, b) = (canonical_fvars(la, a), canonical_fvars(lb, b));
+        a.is_some() && b.is_some() && crate::instantiate::is_equal(&a.unwrap(), &b.unwrap())
+    };
+    let ok = match (ours, theirs) {
+        (K::UnknownConstant { name: a, .. }, K::UnknownConstant { name: b, .. })
+        | (K::AlreadyDeclared { name: a, .. }, K::AlreadyDeclared { name: b, .. }) => name(a, b),
+        (K::DeclTypeMismatch { given_type: a, .. }, K::DeclTypeMismatch { given_type: b, .. }) => {
+            term(None, a, None, b)
+        }
+        (
+            K::DeclHasMVars {
+                name: n, expr: a, ..
+            },
+            K::DeclHasMVars {
+                name: m, expr: b, ..
+            },
+        )
+        | (
+            K::DeclHasFVars {
+                name: n, expr: a, ..
+            },
+            K::DeclHasFVars {
+                name: m, expr: b, ..
+            },
+        ) => name(n, m) && crate::instantiate::is_equal(a, b),
+        (
+            K::FunExpected {
+                lctx: la, expr: a, ..
+            },
+            K::FunExpected {
+                lctx: lb, expr: b, ..
+            },
+        )
+        | (
+            K::TypeExpected {
+                lctx: la, expr: a, ..
+            },
+            K::TypeExpected {
+                lctx: lb, expr: b, ..
+            },
+        )
+        | (
+            K::InvalidProj {
+                lctx: la, proj: a, ..
+            },
+            K::InvalidProj {
+                lctx: lb, proj: b, ..
+            },
+        ) => term(Some(la), a, Some(lb), b),
+        (
+            K::LetTypeMismatch {
+                lctx: la,
+                name: n,
+                given_type: ga,
+                expected_type: xa,
+                ..
+            },
+            K::LetTypeMismatch {
+                lctx: lb,
+                name: m,
+                given_type: gb,
+                expected_type: xb,
+                ..
+            },
+        ) => name(n, m) && term(Some(la), ga, Some(lb), gb) && term(Some(la), xa, Some(lb), xb),
+        (
+            K::ExprTypeMismatch {
+                lctx: la,
+                expr: ea,
+                expected_type: xa,
+                ..
+            },
+            K::ExprTypeMismatch {
+                lctx: lb,
+                expr: eb,
+                expected_type: xb,
+                ..
+            },
+        ) => term(Some(la), ea, Some(lb), eb) && term(Some(la), xa, Some(lb), xb),
+        (
+            K::AppTypeMismatch {
+                lctx: la,
+                app: ea,
+                fun_type: fa,
+                arg_type: aa,
+                ..
+            },
+            K::AppTypeMismatch {
+                lctx: lb,
+                app: eb,
+                fun_type: fb,
+                arg_type: ab,
+                ..
+            },
+        ) => {
+            term(Some(la), ea, Some(lb), eb)
+                && term(Some(la), fa, Some(lb), fb)
+                && term(Some(la), aa, Some(lb), ab)
+        }
+        (
+            K::ThmTypeIsNotProp { name: n, ty: a, .. },
+            K::ThmTypeIsNotProp { name: m, ty: b, .. },
+        ) => name(n, m) && term(None, a, None, b),
+        (K::Other(a), K::Other(b)) => a == b,
+        _ => false,
+    };
+    (!ok).then(|| {
+        format!(
+            "ours={} reference={}",
+            exception_kind(ours),
+            exception_kind(theirs)
+        )
+    })
+}
+
+/// spec 014 FR31: how the `Except.error` object `ours` differs from the reference's answer
+/// `theirs`, if it does: not an exception, another kind, message, name or term (the terms
+/// compared as [`exception_mismatch`] compares them).
+fn exception_obj_mismatch(ours: &Obj, theirs: &Obj) -> Option<String> {
+    if theirs.obj_tag() != 0 {
+        return Some("reference=answer".into());
+    }
+    let (a, b) = (ours.field(0), theirs.field(0));
+    if a.is_scalar() || b.is_scalar() {
+        return (!(a.is_scalar() && b.is_scalar() && a.unbox() == b.unbox()))
+            .then(|| "another resource exception".into());
+    }
+    let tag = a.obj_tag();
+    if tag != b.obj_tag() {
+        return Some(format!("ours=#{tag} reference=#{}", b.obj_tag()));
+    }
+    let name = |i: usize| crate::name::name_eq(a.field(i), b.field(i));
+    let term = |l: Option<usize>, i: usize| {
+        let (la, lb) = (l.map(|l| a.field(l)), l.map(|l| b.field(l)));
+        match (
+            canonical_fvars(la, a.field(i)),
+            canonical_fvars(lb, b.field(i)),
+        ) {
+            (Some(x), Some(y)) => crate::instantiate::is_equal(&x, &y),
+            _ => false,
+        }
+    };
+    let ok = match tag {
+        0 | 1 => name(1),
+        2 => term(None, 2),
+        3 | 4 => name(1) && crate::instantiate::is_equal(a.field(2), b.field(2)),
+        5 | 6 | 10 => term(Some(1), 2),
+        7 => name(2) && term(Some(1), 3) && term(Some(1), 4),
+        8 => term(Some(1), 2) && term(Some(1), 3),
+        9 => term(Some(1), 2) && term(Some(1), 3) && term(Some(1), 4),
+        11 => name(1) && term(None, 2),
+        12 => crate::obj::string_to_str(a.field(0)) == crate::obj::string_to_str(b.field(0)),
+        _ => false,
+    };
+    (!ok).then(|| format!("exception #{tag} differs"))
+}
+
+/// The constructor of a kernel exception, for messages.
+fn exception_kind(e: &crate::exception::KernelError) -> String {
+    use crate::exception::KernelError as K;
+    match e {
+        K::UnknownConstant { .. } => "unknownConstant".into(),
+        K::AlreadyDeclared { .. } => "alreadyDeclared".into(),
+        K::DeclTypeMismatch { .. } => "declTypeMismatch".into(),
+        K::DeclHasMVars { .. } => "declHasMVars".into(),
+        K::DeclHasFVars { .. } => "declHasFVars".into(),
+        K::FunExpected { .. } => "funExpected".into(),
+        K::TypeExpected { .. } => "typeExpected".into(),
+        K::LetTypeMismatch { .. } => "letTypeMismatch".into(),
+        K::ExprTypeMismatch { .. } => "exprTypeMismatch".into(),
+        K::AppTypeMismatch { .. } => "appTypeMismatch".into(),
+        K::InvalidProj { .. } => "invalidProj".into(),
+        K::ThmTypeIsNotProp { .. } => "thmTypeIsNotProp".into(),
+        K::Other(m) => format!("other ({})", one_line(m)),
+        K::DeterministicTimeout => "deterministicTimeout".into(),
+        K::ExcessiveMemory => "excessiveMemory".into(),
+        K::DeepRecursion => "deepRecursion".into(),
+        K::Interrupted => "interrupted".into(),
+    }
+}
+
+/// `e` with each free variable of `lctx` read as its place there and its name and type: a constant
+/// `_lctx.<index>.<user name>` applied to its type, read the same way; `None` for a variable `lctx`
+/// does not declare.
+fn canonical_fvars(lctx: Option<&Obj>, e: &Obj) -> Option<Obj> {
+    if !crate::expr::has_fvar(e) {
+        return Some(e.clone());
+    }
+    let l = crate::local_ctx::LocalCtx::from_obj(lctx?.clone());
+    let mut missing = false;
+    let r = crate::instantiate::replace_offset(e, &mut |x, _| {
+        if !crate::expr::has_fvar(x) {
+            return Some(x.clone());
+        }
+        if expr_kind(x) != ExprKind::FVar {
+            return None;
+        }
+        let Some(dcl) = l.find_local_decl(fvar_name(x)) else {
+            missing = true;
+            return Some(x.clone());
+        };
+        let k = Nat::view(dcl.0.field(0));
+        let idx = if k.is_small() {
+            k.get_small_value() as u32
+        } else {
+            u32::MAX
+        };
+        let n = crate::name::name_mk_num(&crate::name::mk_name(&["_lctx"]), idx);
+        let n = crate::name::name_mk_str(&n, &crate::name::name_to_string(dcl.get_user_name()));
+        let ty = canonical_fvars(lctx, dcl.get_type()).unwrap_or_else(|| dcl.get_type().clone());
+        Some(mk_app(&mk_const(&n, &Obj::nil()), &ty))
+    });
+    (!missing).then_some(r)
+}
+
+/// spec 014 FR31: with `SLEAN_DEBUG=fast-kernel-check`, slean's report of a rejection held against
+/// the reference's exception `theirs`, a difference logged.
+fn compare_rejection(env: &Environment, d: &Obj, theirs: &crate::exception::KernelError) {
+    match lean_rejection_or_why(env, d) {
+        Ok(ours) => {
+            if let Some(m) = exception_mismatch(&ours, theirs) {
+                log_line(&format!(
+                    "slean-kernel exception mismatch: {} {m}",
+                    decl_label(d)
+                ));
+            }
+        }
+        Err(why) => log_line(&format!(
+            "slean-kernel exception missing: {} reference={} why={why}",
+            decl_label(d),
+            exception_kind(theirs)
+        )),
     }
 }
 

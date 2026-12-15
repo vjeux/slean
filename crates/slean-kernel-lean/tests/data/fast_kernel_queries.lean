@@ -3,20 +3,22 @@ open Lean Meta
 
 /-! `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` (spec 014 FR29) are answered by the fast
 kernel as the reference kernel answers them, in a local context of variables and `let`
-variables, metadata included; an ill-typed term and a variable outside the context are the
-reference's. -/
+variables, metadata included, and their errors with Lean's exceptions; a variable outside the context is
+the reference's. -/
 
 def double (n : Nat) : Nat := n + n
+
+def plus (a b : Nat) : Nat := a + b
 
 def showE (r : Except Kernel.Exception Expr) : MetaM Unit := do
   match r with
   | .ok e => logInfo m!"{e}"
-  | .error _ => logInfo "error"
+  | .error ex => logInfo m!"error: {ex.toMessageData {}}"
 
 def showB (r : Except Kernel.Exception Bool) : MetaM Unit := do
   match r with
   | .ok b => logInfo m!"{b}"
-  | .error _ => logInfo "error"
+  | .error ex => logInfo m!"error: {ex.toMessageData {}}"
 
 run_meta do
   withLocalDeclD `x (mkConst ``Nat) fun x => do
@@ -36,6 +38,8 @@ run_meta do
     showE (Kernel.whnf env lctx (.mdata {} (dbl y)))
     showE (Kernel.whnf env lctx (mkApp (.mdata (KVMap.empty.insert `k (.ofBool true)) (mkConst ``double)) x))
     showE (Kernel.whnf env lctx (mkProj ``String 0 (mkStrLit "ab")))
-    -- The reference's: an ill-typed term, a variable outside the context.
+    -- An ill-typed term: Lean's exception, in the query's local context.
     showE (Kernel.check env lctx (mkApp x x))
+    showE (Kernel.check env lctx (.lam `z (mkConst ``Nat) (mkApp2 (mkConst ``plus) (.bvar 0) (mkConst ``Bool.true)) .default))
+    -- The reference's: a variable outside the context.
     showE (Kernel.whnf env {} (dbl x))

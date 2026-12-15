@@ -19,7 +19,7 @@ impl Checker<'_> {
         self.check_duplicated_univ_params(&cv.level_params)?;
         self.check_no_mvar_no_fvar(cv.name, cv.ty)?;
         let s = self.check(cv.ty, &cv.level_params)?;
-        self.ensure_sort(s)?;
+        self.ensure_sort_for(s, cv.ty)?;
         Ok(())
     }
 
@@ -27,10 +27,13 @@ impl Checker<'_> {
         self.check_no_mvar_no_fvar(cv.name, value)?;
         let vt = self.check(value, &cv.level_params)?;
         if !self.is_def_eq(vt, cv.ty)? {
-            return reject(format!(
-                "declaration type mismatch, '{}'",
-                self.st.name_to_string(cv.name)
-            ));
+            return self.reject_at(
+                format!(
+                    "declaration type mismatch, '{}'",
+                    self.st.name_to_string(cv.name)
+                ),
+                crate::tc::Detail::DeclTypeMismatch(vt),
+            );
         }
         Ok(())
     }
@@ -73,7 +76,11 @@ impl Checker<'_> {
                     for b in block {
                         self.overlay.insert(b.name(), std::rc::Rc::new(b.clone()));
                     }
+                    // Lean's exception for the value holds the environment with the block (spec 014
+                    // FR31).
+                    self.in_value = true;
                     let r = self.check_value(&d.cval, d.value);
+                    self.in_value = false;
                     self.overlay.clear();
                     // What the check learnt about the block's members holds only while they
                     // are visible (spec 014 FR20).
@@ -89,10 +96,13 @@ impl Checker<'_> {
                 self.begin_declaration(None, DefinitionSafety::Safe);
                 self.check_constant_val(&t.cval)?;
                 if !self.is_prop(t.cval.ty)? {
-                    return reject(format!(
-                        "theorem type is not Prop, '{}'",
-                        self.st.name_to_string(t.cval.name)
-                    ));
+                    return self.reject_at(
+                        format!(
+                            "theorem type is not Prop, '{}'",
+                            self.st.name_to_string(t.cval.name)
+                        ),
+                        crate::tc::Detail::ThmTypeIsNotProp(t.cval.name, t.cval.ty),
+                    );
                 }
                 let v = self.theorem_value(t.cval.name, t.value)?;
                 self.check_value(&t.cval, v)

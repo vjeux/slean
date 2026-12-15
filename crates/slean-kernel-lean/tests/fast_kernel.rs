@@ -24,6 +24,7 @@ const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
 const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
 const QUERIES: &str = "fast_kernel_queries.lean";
+const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -199,8 +200,9 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
 
 /// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` in a local context of
 /// variables and `let` variables (metadata included) are answered by the fast kernel, with the
-/// reference's answers; an ill-typed term and a variable outside the context are the reference's
-/// (two queries of the census); held against the reference, no answer differs.
+/// reference's answers, and ill-typed terms with its exceptions (spec 014 FR31); a variable outside
+/// the context is the reference's (one query of the census); held against the reference, no answer
+/// differs.
 #[test]
 fn kernel_queries_are_the_fast_kernels() {
     let Some(lean) = lean() else {
@@ -239,7 +241,56 @@ fn kernel_queries_are_the_fast_kernels() {
     let _ = std::fs::remove_file(&shadow);
     assert!(disagreements.is_empty(), "{disagreements}");
     let queries: Vec<&str> = left.lines().filter(|l| l.contains("Kernel.")).collect();
-    assert_eq!(queries.len(), 2, "{left}");
+    assert_eq!(queries.len(), 1, "{left}");
+}
+
+/// spec 014 FR31: the fast kernel's rejections are reported as the reference kernel reports them:
+/// each kind of Lean's kernel exception (mismatched declaration, application and `let` types, a
+/// projection, a theorem that is not a proposition, a type and a function expected under binders of
+/// one name, unknown and declared constants, free variables, an unsafe constant, an undefined
+/// universe, an unsafe definition's value, an inductive type) with the reference's output; none
+/// left to the reference (the census), none different from the reference's (held against it).
+#[test]
+fn rejections_are_reported_as_the_reference_reports_them() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let tmp = |what: &str| {
+        std::env::temp_dir().join(format!(
+            "slean-fast-kernel-{what}-{}.log",
+            std::process::id()
+        ))
+    };
+    let (census, shadow) = (tmp("exceptions"), tmp("exceptions-shadow"));
+    let _ = std::fs::remove_file(&census);
+    let _ = std::fs::remove_file(&shadow);
+    let nbe = run(
+        &lean,
+        EXCEPTIONS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", census.display()))],
+    );
+    let reference = run(&lean, EXCEPTIONS, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(
+        nbe.contains("function expected") && nbe.contains("invalid return type"),
+        "{nbe}"
+    );
+    let both = run(
+        &lean,
+        EXCEPTIONS,
+        &[
+            ("SLEAN_DEBUG", "fast-kernel-check".into()),
+            ("SLEAN_LOG", format!("fast-kernel={}", shadow.display())),
+        ],
+    );
+    assert_eq!(both, reference);
+    let left = std::fs::read_to_string(&census).unwrap_or_default();
+    let differences = std::fs::read_to_string(&shadow).unwrap_or_default();
+    let _ = std::fs::remove_file(&census);
+    let _ = std::fs::remove_file(&shadow);
+    assert!(differences.is_empty(), "{differences}");
+    assert!(!left.contains(" reject ("), "{left}");
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): the fast kernel keeps the imported

@@ -962,6 +962,7 @@ fn check_nbe_impl<
                         error: KernelError {
                             failure: Failure::Decline,
                             msg: "internal error: the kernel panicked".into(),
+                            detail: None,
                         },
                     });
             }
