@@ -77,6 +77,7 @@ fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
 /// Records that the environment extension with index `idx` was made by one of the pure
 /// constructors (called by their registration ports).
 pub fn note_pure(idx: Option<u64>) {
+    participate();
     if let Some(i) = idx {
         pure_exts().lock().unwrap().insert(i as usize);
     }
@@ -316,5 +317,81 @@ impl Prefetch {
             return Some(s);
         }
         Some(r)
+    }
+}
+
+// ----- spec 011 FR19: this registry in an import image's initializers' state -----
+
+/// Registers the pure extensions' indices with the initializers' state (once, from the first
+/// [`note_pure`]): saved when a miss's recording ends, put back on a hit that restores the state
+/// instead of running the `[init]` declarations that registered the extensions.
+fn participate() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
+            name: "slean-env.parallel-import",
+            save: save_state,
+            restore: restore_state,
+        })
+    });
+}
+
+/// The indices, sorted: a count, then each as 8 little-endian bytes.
+fn save_state() -> Vec<u8> {
+    let mut idxs: Vec<usize> = pure_exts()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .copied()
+        .collect();
+    idxs.sort_unstable();
+    let mut out = Vec::with_capacity(4 + 8 * idxs.len());
+    crate::lazy_import::put_u32(&mut out, idxs.len());
+    for i in idxs {
+        out.extend_from_slice(&(i as u64).to_le_bytes());
+    }
+    out
+}
+
+/// [`save_state`]'s bytes put back, added to this process's own; false (nothing changed) for bytes
+/// it did not write.
+fn restore_state(b: &[u8]) -> bool {
+    let mut rest = b;
+    let Some(count) = crate::lazy_import::take_u32(&mut rest) else {
+        return false;
+    };
+    if rest.len() != count.saturating_mul(8) {
+        return false;
+    }
+    let idxs: Vec<usize> = rest
+        .chunks_exact(8)
+        .map(|c| {
+            let mut w = [0u8; 8];
+            w.copy_from_slice(c);
+            u64::from_le_bytes(w) as usize
+        })
+        .collect();
+    pure_exts()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .extend(idxs);
+    true
+}
+
+#[cfg(test)]
+mod participant_tests {
+    use super::*;
+
+    /// spec 011 FR19: the pure extensions' indices round-trip through their saved state, and
+    /// bytes it did not write are refused.
+    #[test]
+    fn the_pure_extension_indices_round_trip_through_their_saved_state() {
+        pure_exts().lock().unwrap().insert(123_456);
+        let saved = save_state();
+        pure_exts().lock().unwrap().remove(&123_456);
+        assert!(!restore_state(&saved[..saved.len() - 1]));
+        assert!(!is_pure(123_456));
+        assert!(restore_state(&saved));
+        assert!(is_pure(123_456));
     }
 }

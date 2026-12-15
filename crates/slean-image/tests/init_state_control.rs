@@ -31,6 +31,11 @@ fn module_source(name: &str, ext: bool) -> String {
         s.push_str(&format!(
             "initialize {name}Mutex : Std.Mutex Nat ← Std.Mutex.new 7\n"
         ));
+        // A pure scoped extension: its registration port marks it in slean-env's registries (its
+        // state may be a thunk), which the state puts back on a hit (their participants).
+        s.push_str(&format!(
+            "initialize {name}Scoped : SimpleScopedEnvExtension Name NameSet ←\n  registerSimpleScopedEnvExtension {{ addEntry := fun s n => s.insert n, initial := {{}} }}\n"
+        ));
     }
     s
 }
@@ -46,6 +51,9 @@ fn use_source(name: &str, ext: bool) -> String {
         ));
         s.push_str(&format!(
             "#eval show IO Unit from do IO.println s!\"mutex {{← {name}Mutex.atomically (return (← get))}}\"\n"
+        ));
+        s.push_str(&format!(
+            "#eval show CoreM Unit from do\n  modifyEnv ({name}Scoped.addEntry · `a)\n  modifyEnv ({name}Ext.addEntry · `b)\n  IO.println s!\"scoped {{({name}Scoped.getState (← getEnv)).toList}} persistent {{({name}Ext.getState (← getEnv)).toList}}\"\n"
         ));
     }
     s
@@ -134,8 +142,8 @@ fn an_image_hit_restores_what_the_initializers_made() {
             !ext || hit.contains("rerun: 1"),
             "{name}: the hit did not run the mutex's initializer again: {hit}"
         );
-        // without the opt-in (SLEAN_DEBUG=image-init-restore), a hit runs the initializers: the
-        // Rust-side registries they write are not part of the state yet
+        // without the opt-in (SLEAN_DEBUG=image-init-restore), a hit runs the initializers (until
+        // the restore matches images-off on MathlibTest)
         let log = dir.join("stats-default.txt");
         let (ok, out) = run_with(&lean, &dir, &["Use.lean"], Some(&log), "image-sync");
         assert!(ok, "{name}, default: {out}");
