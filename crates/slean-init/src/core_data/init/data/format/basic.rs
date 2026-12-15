@@ -87,18 +87,6 @@ pub fn prefix_join(inst: ToFormat<lean_obj::Obj>, pre: Format, xs: List<lean_obj
     })
 }
 
-static TO_FORMAT_STRING: LeanLazy<ToFormat<LString>> = LeanLazy::new(|| {
-    let f = Closure::from_fn(1, |mut args| {
-        Format::text(LString::from_obj(args.remove(0))).into_obj()
-    });
-    ToFormat::mk(f.into_obj())
-});
-
-/// `Std.instToFormatString`: `⟨Format.text⟩`.
-pub fn inst_to_format_string() -> ToFormat<LString> {
-    TO_FORMAT_STRING.get().clone()
-}
-
 // ----- The renderer -----
 
 /// Lean's `Int` as the renderer's indentation arithmetic sees it (indentations are small;

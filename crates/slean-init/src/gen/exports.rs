@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2af31e34263ebcd9
+//! ports.txt fingerprint: 32ca399949a40296
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -3083,6 +3083,8 @@ lean_obj::export! {
         l_instReprNat___lam__0___boxed(O, O) -> O; // instReprNat._lam_0 (boxed)
         l_instReprOption(O, O) -> O; // instReprOption def (Erased, Object) : Object
         l_instReprOption___redArg(O) -> O; // instReprOption._redArg def (Object) : Object
+        l_instReprProdOfReprTuple(O, O, O, O) -> O; // instReprProdOfReprTuple def (Erased, Erased, Object, Object) : Object
+        l_instReprProdOfReprTuple___redArg(O, O) -> O; // instReprProdOfReprTuple._redArg def (Object, Object) : Object
         l_instReprSigma(O, O, O, O) -> O; // instReprSigma def (Erased, Erased, Object, Object) : Object
         l_instReprSigma___redArg(O, O) -> O; // instReprSigma._redArg def (Object, Object) : Object
         l_instReprSourceInfo_repr(O, O) -> O; // instReprSourceInfo.repr def (TObject, @& TObject) : TObject
@@ -3091,6 +3093,8 @@ lean_obj::export! {
         l_instReprSubtype___redArg(O) -> O; // instReprSubtype._redArg def (Object) : Object
         l_instReprSum(O, O, O, O) -> O; // instReprSum def (Erased, Erased, Object, Object) : Object
         l_instReprSum___redArg(O, O) -> O; // instReprSum._redArg def (Object, Object) : Object
+        l_instReprTupleOfRepr(O, O) -> O; // instReprTupleOfRepr def (Erased, Object) : Object
+        l_instReprTupleOfRepr___redArg(O) -> O; // instReprTupleOfRepr._redArg def (Object) : Object
         l_instReprTupleProdOfRepr(O, O, O, O) -> O; // instReprTupleProdOfRepr def (Erased, Erased, Object, Object) : Object
         l_instReprTupleProdOfRepr___redArg(O, O) -> O; // instReprTupleProdOfRepr._redArg def (Object, Object) : Object
         l_instReprULift(O, O) -> O; // instReprULift def (Erased, Object) : Object
@@ -3126,14 +3130,6 @@ lean_obj::export! {
     port "repr" = crate::core_data::init::data::repr::repr {
         fn l_repr(x0: _ O, x1: lean_types::init::data::repr::Repr<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::init::data::format::basic::Format;
         red_arg l_repr___redArg(x1, x2);
-    }
-    port "instReprTupleOfRepr" = crate::core_data::init::data::repr::inst_repr_tuple_of_repr {
-        fn l_instReprTupleOfRepr(x0: _ O, x1: lean_types::init::data::repr::Repr<lean_obj::Obj>) -> lean_types::init::data::repr::ReprTuple<lean_obj::Obj>;
-        red_arg l_instReprTupleOfRepr___redArg(x1);
-    }
-    port "instReprProdOfReprTuple" = crate::core_data::init::data::repr::inst_repr_prod_of_repr_tuple {
-        fn l_instReprProdOfReprTuple(x0: _ O, x1: _ O, x2: lean_types::init::data::repr::Repr<lean_obj::Obj>, x3: lean_types::init::data::repr::ReprTuple<lean_obj::Obj>) -> lean_types::init::data::repr::Repr<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
-        red_arg l_instReprProdOfReprTuple___redArg(x2, x3);
     }
     port "instReprTupleOfRepr._redArg._lam_0" = crate::gen_constants::d_l_instreprtupleofrepr_redarg_lam_0 {
         fn l_instReprTupleOfRepr___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
@@ -4838,7 +4834,7 @@ lean_obj::export! {
         l_Lean_Internal_hasLLVMBackend___boxed = lean_internal_has_llvm_backend(O) -> u8; // Lean.Internal.hasLLVMBackend (boxed, over its extern symbol)
         l_Lean_getGithash___boxed = lean_get_githash(O) -> O; // Lean.getGithash (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Syntax_instBEq, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved, l_Lean_TSyntax_instCoeCharLitTerm, l_Lean_TSyntax_instCoeIdentLevel, l_Lean_TSyntax_instCoeIdentTerm, l_Lean_TSyntax_instCoeNameLitTerm, l_Lean_TSyntax_instCoeNumLitPrec, l_Lean_TSyntax_instCoeNumLitPrio, l_Lean_TSyntax_instCoeNumLitTerm, l_Lean_TSyntax_instCoeScientificLitTerm, l_Lean_TSyntax_instCoeStrLitTerm, l_Lean_instQuoteBoolMkStr1, l_Lean_instQuoteCharCharLitKind, l_Lean_instQuoteNatNumLitKind, l_Lean_instQuoteRawMkStr1, l_Lean_instQuoteStringStrLitKind, l_Lean_instQuoteTermMkStr1, l_Lean_origin];
+    aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Name_instRepr, l_Lean_Syntax_instBEq, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved, l_Lean_TSyntax_instCoeCharLitTerm, l_Lean_TSyntax_instCoeIdentLevel, l_Lean_TSyntax_instCoeIdentTerm, l_Lean_TSyntax_instCoeNameLitTerm, l_Lean_TSyntax_instCoeNumLitPrec, l_Lean_TSyntax_instCoeNumLitPrio, l_Lean_TSyntax_instCoeNumLitTerm, l_Lean_TSyntax_instCoeScientificLitTerm, l_Lean_TSyntax_instCoeStrLitTerm, l_Lean_instQuoteBoolMkStr1, l_Lean_instQuoteCharCharLitKind, l_Lean_instQuoteNameMkStr1, l_Lean_instQuoteNatNumLitKind, l_Lean_instQuoteRawMkStr1, l_Lean_instQuoteStringStrLitKind, l_Lean_instQuoteTermMkStr1, l_Lean_origin];
     globals [l_Lean_toolchain, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l_Lean_Syntax_decodeQuotedChar___boxed__const__1, l_Lean_Syntax_decodeQuotedChar___boxed__const__2, l_Lean_Syntax_decodeQuotedChar___boxed__const__3, l_Lean_Syntax_decodeQuotedChar___boxed__const__4, l_Lean_Syntax_decodeQuotedChar___boxed__const__5, l_Lean_Syntax_decodeQuotedChar___boxed__const__6, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2];
     scalar_globals [l_Lean_idBeginEscape: u32, l_Lean_idEndEscape: u32, l_Lean_version_isRelease: u8];
     port "Lean.isLetterLike" = crate::core_data::init::meta::defs::is_letter_like {
@@ -5123,8 +5119,6 @@ lean_obj::export! {
         fn l_Lean_Name_reprPrec(x0: lean_types::init::prelude::Name, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Name_reprPrec___boxed;
     }
-    global l_Lean_Name_instRepr = crate::core_data::init::meta::defs::name_inst_repr;
-    global l_Lean_instQuoteNameMkStr1 = crate::core_data::init::meta::defs::inst_quote_name_mk_str1;
     port "Lean.mkFreshId" = crate::core_data::init::meta::defs::mk_fresh_id {
         fn l_Lean_mkFreshId(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_mkFreshId___redArg(x1, x2);
@@ -5946,6 +5940,8 @@ lean_obj::export! {
         l_inferInstance___boxed(O, O) -> O; // inferInstance (boxed)
         l_inferInstance___redArg(O) -> O; // inferInstance._redArg def (@& TObject) : TObject
         l_inferInstance___redArg___boxed(O) -> O; // inferInstance._redArg (boxed)
+        l_instBEqOfDecidableEq(O, O) -> O; // instBEqOfDecidableEq def (Erased, Object) : Object
+        l_instBEqOfDecidableEq___redArg(O) -> O; // instBEqOfDecidableEq._redArg def (Object) : Object
         l_instDecidableEqBitVec(O, O, O) -> u8; // instDecidableEqBitVec def (@& TObject, @& TObject, @& TObject) : UInt8
         l_instDecidableEqBitVec___boxed(O, O, O) -> O; // instDecidableEqBitVec (boxed)
         l_instDecidableEqBitVec___redArg(O, O) -> u8; // instDecidableEqBitVec._redArg def (@& TObject, @& TObject) : UInt8
@@ -6162,7 +6158,7 @@ lean_obj::export! {
         l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
         l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
+    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_Name_instBEq, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instHashableName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instHashableString, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
     globals [l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedSourceInfo, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
     scalar_globals [l_instInhabitedBool: u8, l_instInhabitedBool_default: u8, l_instInhabitedUInt16: u16, l_instInhabitedUInt32: u32, l_instInhabitedUInt64: u64, l_instInhabitedUInt8: u8, l_instInhabitedUSize: usize];
     global l_Lean_choiceKind = crate::core_data::init::prelude::choice_kind;
@@ -6372,15 +6368,8 @@ lean_obj::export! {
         fn l_Lean_Syntax_matchesIdent(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Syntax_matchesIdent___boxed;
     }
-    global l_instHashableString = crate::core_data::init::prelude::inst_hashable_string;
-    global l_Lean_instHashableName = crate::core_data::init::prelude::inst_hashable_name;
-    global l_Lean_Name_instBEq = crate::core_data::init::prelude::name_inst_beq;
     global l_Lean_instInhabitedName = crate::core_data::init::prelude::inst_inhabited_name;
     global l_Lean_instInhabitedSyntax = crate::core_data::init::prelude::inst_inhabited_syntax;
-    port "instBEqOfDecidableEq" = crate::core_data::init::prelude::inst_beq_of_decidable_eq {
-        fn l_instBEqOfDecidableEq(x0: _ O, x1: lean_obj::Obj) -> lean_types::init::prelude::BEq<lean_obj::Obj>;
-        red_arg l_instBEqOfDecidableEq___redArg(x1);
-    }
     port "panic" = crate::core_data::init::prelude::panic {
         fn l_panic(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::LString) -> lean_obj::Obj;
         boxed l_panic___boxed;
@@ -10872,6 +10861,7 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_meta_defs_pending;
+    global l_Lean_Name_instRepr = crate::gen_constants::c_l_lean_name_instrepr;
     global l_Lean_Syntax_instBEq = crate::gen_constants::c_l_lean_syntax_instbeq;
     global l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil;
     global l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil;
@@ -10888,6 +10878,7 @@ lean_obj::export! {
     global l_Lean_idEndEscape: u32 = crate::gen_constants::c_l_lean_idendescape;
     global l_Lean_instQuoteBoolMkStr1 = crate::gen_constants::c_l_lean_instquoteboolmkstr1;
     global l_Lean_instQuoteCharCharLitKind = crate::gen_constants::c_l_lean_instquotecharcharlitkind;
+    global l_Lean_instQuoteNameMkStr1 = crate::gen_constants::c_l_lean_instquotenamemkstr1;
     global l_Lean_instQuoteNatNumLitKind = crate::gen_constants::c_l_lean_instquotenatnumlitkind;
     global l_Lean_instQuoteRawMkStr1 = crate::gen_constants::c_l_lean_instquoterawmkstr1;
     global l_Lean_instQuoteStringStrLitKind = crate::gen_constants::c_l_lean_instquotestringstrlitkind;
@@ -10960,9 +10951,11 @@ lean_obj::export! {
     global l_Lean_Macro_instMonadQuotationMacroM = crate::gen_constants::c_l_lean_macro_instmonadquotationmacrom;
     global l_Lean_Macro_instMonadRefMacroM = crate::gen_constants::c_l_lean_macro_instmonadrefmacrom;
     global l_Lean_Name_anonymous___override = crate::gen_constants::c_l_lean_name_anonymous_override;
+    global l_Lean_Name_instBEq = crate::gen_constants::c_l_lean_name_instbeq;
     global l_Lean_PrettyPrinter_instMonadQuotationUnexpandM = crate::gen_constants::c_l_lean_prettyprinter_instmonadquotationunexpandm;
     global l_Lean_defaultMaxRecDepth = crate::gen_constants::c_l_lean_defaultmaxrecdepth;
     global l_Lean_instAppendName = crate::gen_constants::c_l_lean_instappendname;
+    global l_Lean_instHashableName = crate::gen_constants::c_l_lean_insthashablename;
     global l_Lean_instInhabitedMacroScopesView = crate::gen_constants::c_l_lean_instinhabitedmacroscopesview;
     global l_Lean_instInhabitedParserDescr = crate::gen_constants::c_l_lean_instinhabitedparserdescr;
     global l_Lean_instInhabitedSourceInfo = crate::gen_constants::c_l_lean_instinhabitedsourceinfo;
@@ -10975,6 +10968,7 @@ lean_obj::export! {
     global l_UInt8_size = crate::gen_constants::c_l_uint8_size;
     global l_Unit_unit = crate::gen_constants::c_l_unit_unit;
     global l_instAddNat = crate::gen_constants::c_l_instaddnat;
+    global l_instHashableString = crate::gen_constants::c_l_insthashablestring;
     global l_instInhabitedNat = crate::gen_constants::c_l_instinhabitednat;
     global l_instInhabitedNonemptyType = crate::gen_constants::c_l_instinhabitednonemptytype;
     global l_instInhabitedRaw = crate::gen_constants::c_l_instinhabitedraw;
