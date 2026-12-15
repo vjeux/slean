@@ -4165,6 +4165,12 @@ pub fn lean_version_line(lean: &Path, cache: Option<&Path>) -> Result<String, St
         if std::fs::write(&tmp, &v).is_ok() && std::fs::rename(&tmp, e).is_err() {
             let _ = std::fs::remove_file(&tmp);
         }
+        // spec 007 FR9: a new answer keeps the directory under its budget, the oldest first
+        slean_config::evict_lru(
+            dir,
+            slean_config::lru::lean_version_budget(),
+            &[e.as_path()],
+        );
     }
     Ok(v)
 }

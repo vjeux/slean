@@ -40,26 +40,46 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     (bytes, used)
 }
 
-/// spec 007 FR9: the caches' shares of their total budget, in 50ths: regions 24, library-search
-/// indexes 10, images 6, proof terms 6, unpacked compact databases 2, CDN objects 1, plugin shims 1 (of
-/// the default 25 GiB: 12, 5, 3, 3, 1, 0.5 and 0.5 GiB). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
+/// spec 007 FR9: the caches' shares of their total budget, in 100ths: regions 47, library-search
+/// indexes 20, images 12, proof terms 12, unpacked compact databases 4, CDN objects 2, plugin shims 2,
+/// module summaries 1 (of the default 25 GiB: 11.75, 5, 3, 3, 1, 0.5, 0.5 and 0.25 GiB; the module
+/// summaries, slean-olean's records of the module files a region import maps, take their share from
+/// the regions'; it also holds the `lean --version` answers, [`lean_version_budget`]). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
 /// and a second toolchain's core, so that the bound bites across toolchains and projects, never
 /// within one closure; images keep about 11 `import Mathlib` sets (0.26 GB each, runtime); proof terms
 /// most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib` index sets with their
 /// slices (about 4 GB each, the first never read again once the import image exists: elaborator
 /// core).
 pub const SHARES: &[(&str, u64)] = &[
-    ("regions", 24),
-    ("exact-index", 10),
-    ("images", 6),
-    ("proofs", 6),
-    ("unpacked-db", 2),
-    ("cdn", 1),
-    ("plugin-shims", 1),
+    ("regions", 47),
+    ("exact-index", 20),
+    ("images", 12),
+    ("proofs", 12),
+    ("unpacked-db", 4),
+    ("cdn", 2),
+    ("plugin-shims", 2),
+    ("module-summaries", 1),
 ];
 
 /// The denominator of [`SHARES`].
-const PARTS: u64 = 50;
+const PARTS: u64 = 100;
+
+/// spec 007 FR9: the module summaries' budget (`module-summaries/`, slean-olean's logs of what an
+/// import reads of each module file): their share, less the `lean --version` answers' 256th of it,
+/// unless `SLEAN_TUNE=module-summaries-max-bytes`.
+pub fn module_summaries_budget() -> u64 {
+    crate::tune("module-summaries-max-bytes").unwrap_or_else(|| {
+        let share = budget("module-summaries");
+        share - share / 256
+    })
+}
+
+/// spec 007 FR9: the budget of the `lean --version` answers (`lean-version/`, a line per `lean`
+/// binary Lake has asked, by the binary's identity): a 256th of the module summaries' share (1 MiB
+/// of the default 25 GiB), unless `SLEAN_TUNE=lean-version-max-bytes`.
+pub fn lean_version_budget() -> u64 {
+    crate::tune("lean-version-max-bytes").unwrap_or_else(|| budget("module-summaries") / 256)
+}
 
 /// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 25 GiB.
 pub fn total_budget() -> u64 {
@@ -231,12 +251,21 @@ mod tests {
         let total = 25u64 << 30;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
         assert_eq!(sum, total);
-        assert_eq!(budget_of("regions", total), 12 << 30);
+        assert_eq!(budget_of("regions", total), 47 << 28);
         assert_eq!(budget_of("images", total), 3 << 30);
+        assert_eq!(budget_of("proofs", total), 3 << 30);
         assert_eq!(budget_of("exact-index", total), 5 << 30);
         assert_eq!(budget_of("unpacked-db", total), 1 << 30);
+        assert_eq!(budget_of("cdn", total), 1 << 29);
         assert_eq!(budget_of("plugin-shims", total), 1 << 29);
+        assert_eq!(budget_of("module-summaries", total), 1 << 28);
         assert_eq!(budget_of("durations", total), 0);
+        // the module summaries' share holds the `lean --version` answers too: 1 MiB of it
+        assert_eq!(
+            module_summaries_budget() + lean_version_budget(),
+            budget("module-summaries")
+        );
+        assert_eq!(lean_version_budget(), budget("module-summaries") / 256);
     }
 
     /// spec 007 FR9: `slean gc` removes the dead directories, the root's old `lean --version`

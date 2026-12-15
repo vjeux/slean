@@ -630,6 +630,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The plugin shims' cache budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
     e(
+        "module-summaries-max-bytes",
+        "The module summaries' cache budget (default: its share less the `lean --version` answers', about 0.25 GiB; spec 007 FR9).",
+    ),
+    e(
+        "lean-version-max-bytes",
+        "The budget of the `lean --version` answers Lake keeps (default: a 256th of the module summaries' share, 1 MiB; spec 007 FR9).",
+    ),
+    e(
         "par-kernel-workers",
         "The most threads that run speculative kernel checks (spec 013 FR9; default: half the CPUs, at most 8; 0: none).",
     ),

@@ -16,6 +16,7 @@ const CACHES: &[&str] = &[
     "delegated",
     "durations",
     "lean-version",
+    "module-summaries",
 ];
 
 fn human(bytes: u64) -> String {
@@ -92,11 +93,24 @@ pub fn main(args: &[String]) -> i32 {
             .unwrap_or_else(|| slean_config::lru::budget("plugin-shims")),
         &[],
     );
-    println!("{:<14} {:>12} {:>12}", "cache", "before", "after");
+    // slean-olean's module summaries (a log and its seal per library; either may go alone: a log
+    // without its seal is checked entry by entry, a seal without its log seals nothing) and Lake's
+    // `lean --version` answers (each written again by the next `lake build` that needs it)
+    slean_config::evict_lru(
+        &root.join("module-summaries"),
+        slean_config::lru::module_summaries_budget(),
+        &[],
+    );
+    slean_config::evict_lru(
+        &root.join("lean-version"),
+        slean_config::lru::lean_version_budget(),
+        &[],
+    );
+    println!("{:<16} {:>12} {:>12}", "cache", "before", "after");
     for (c, b) in CACHES.iter().zip(&before) {
         let a = slean_config::lru::usage(&root.join(c));
         if *b > 0 || a > 0 {
-            println!("{c:<14} {:>12} {:>12}", human(*b), human(a));
+            println!("{c:<16} {:>12} {:>12}", human(*b), human(a));
         }
     }
     if !stale.is_empty() {

@@ -499,11 +499,18 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         }
         file("plugin-shims/a/libshim.so", 1 << 20)?;
         file("unpacked-db/a.db", 1 << 20)?;
+        // module summaries: two libraries' logs (and a seal); `lean --version` answers
+        file("module-summaries/0123456789abcdef.v4.log", 64 << 10)?;
+        file("module-summaries/0123456789abcdef.v4.seal", 40)?;
+        file("module-summaries/fedcba9876543210.v4.log", 64 << 10)?;
+        for i in 0..3 {
+            file(&format!("lean-version/lean-version-{i}-2-3-4.5-6.7"), 100)?;
+        }
         // entries no version reads
         file("lean-version-1-2-3-4.5-6.7", 10)?;
         file("olean-validated-v1/x", 10)?;
         file("olean-validated-v1.idx", 10)?;
-        Ok("4 images, a plugin shim and a database of 1 MiB, 3 dead entries".into())
+        Ok("4 images, a plugin shim and a database of 1 MiB, 2 module summary logs of 64 KiB, 3 `lean --version` answers, 3 dead entries".into())
     });
     if !ok {
         return steps;
@@ -548,9 +555,16 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
                 })
                 .sum()
         };
-        // budgets of 1 MiB in total: 6/50 for images, 1/50 for plugin shims, 2/50 for databases
-        for (d, share) in [("images", 6u64), ("plugin-shims", 1), ("unpacked-db", 2)] {
-            let budget = (1u64 << 20) / 50 * share;
+        // budgets of 1 MiB in total: 12/100 for images, 2/100 for plugin shims, 4/100 for
+        // databases, 1/100 for module summaries and `lean --version` answers (a 256th of it)
+        let hundredth = (1u64 << 20) / 100;
+        for (d, budget) in [
+            ("images", hundredth * 12),
+            ("plugin-shims", hundredth * 2),
+            ("unpacked-db", hundredth * 4),
+            ("module-summaries", hundredth - hundredth / 256),
+            ("lean-version", hundredth / 256),
+        ] {
             if size(d) > budget {
                 return Err(format!(
                     "{d}: {} bytes left, budget {budget}\n{text}",
@@ -568,7 +582,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             }
         }
         Ok(format!(
-            "images, plugin shims and databases under budget, 3 dead entries removed ({} lines)",
+            "images, plugin shims, databases, module summaries and `lean --version` answers under budget, 3 dead entries removed ({} lines)",
             text.lines().count()
         ))
     });

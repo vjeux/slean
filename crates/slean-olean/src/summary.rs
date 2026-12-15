@@ -506,6 +506,10 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                         let _ = std::fs::remove_file(e.path());
                     }
                 }
+                // spec 007 FR9: a new library's log brings the directory under its budget, least
+                // recently written logs first (perf-snapshot, at olean/db's crate: a small
+                // interface addition)
+                slean_config::evict_lru(dir, slean_config::lru::module_summaries_budget(), &[]);
             }
         }
         let mut bytes = read.unwrap_or_default();
