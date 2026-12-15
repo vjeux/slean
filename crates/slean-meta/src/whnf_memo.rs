@@ -22,8 +22,10 @@
 //!
 //! Only without a heartbeat limit (`maxHeartbeats` 0): a replayed count is the recorded call's,
 //! which an allocation-counted rerun need not match, so with a limit the memo stays out of the
-//! way of where it is hit. A term is recorded only once it was seen taking at least
-//! `whnf-memo-min-ns` (`SLEAN_TUNE`, default 4,000): a cheaper call costs less than its entry.
+//! way of where it is hit. `SLEAN_TUNE=whnf-memo-limited=1` lets it run under a limit too, while
+//! at least an eighth of the limit is left (off by default, for measurements). A term is recorded only once it was seen making at least
+//! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 16): a cheaper call costs less
+//! than its entry.
 //! Entries per thread: two generations of `CAP / 2`, a hit in the old one moving to the young one.
 //! `SLEAN_OFF=whnf-memo` turns it off; `SLEAN_LOG=whnf-memo` reports each thread's counts.
 
@@ -52,19 +54,36 @@ const PER_KEY: usize = 4;
 /// each frame copying its callees') are not held.
 const MAX_INSERTS: usize = 1024;
 
-/// The fewest nanoseconds a call must take to be recorded (`SLEAN_TUNE=whnf-memo-min-ns`): a
-/// cheaper call costs less than recording it and checking its entry. Time, not heartbeats: the
-/// calls worth replaying (37427's) allocate little and compute much.
+/// The fewest Meta core entries a call must make (its own included: [`tick`]) to be recorded
+/// (`SLEAN_TUNE=whnf-memo-min-work`): a cheaper call costs less than recording it and checking
+/// its entry. Entries, not heartbeats: the calls worth replaying (37427's) allocate little and
+/// compute much; and not time, which a loaded machine would make decide differently.
 fn min_cost() -> u64 {
     static MIN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-ns").unwrap_or(4000))
+    *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work").unwrap_or(16))
+}
+
+thread_local! {
+    /// The Meta core entries this thread made ([`tick`]).
+    static WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts an entry of `whnf` or `isExprDefEqAux` (the two memos' own entries; hooks on hotter
+/// functions cost more than they told, a thread-local access each): the memos' deterministic
+/// measure of what a call costs.
+fn tick() {
+    WORK.with(|w| w.set(w.get().wrapping_add(1)));
+}
+
+fn work() -> u64 {
+    WORK.with(|w| w.get())
 }
 
 /// The cost table's size (direct-mapped by `Expr.Data`).
 const COST_SLOTS: usize = 1 << 16;
 
 thread_local! {
-    /// The heartbeats each term (by `Expr.Data`, direct-mapped) took the last time it was
+    /// The Meta core entries each term (by `Expr.Data`, direct-mapped) made the last time it was
     /// reduced: a term first seen, or last seen cheap, is reduced with no bookkeeping beyond
     /// this, so that the memo costs nothing where it cannot pay (a call's bookkeeping holds its
     /// term, which also costs the term's in-place updates).
@@ -351,15 +370,23 @@ fn replayable(a: &Snap, b: &Snap, inserts: &[Insert]) -> bool {
             .all(|i| i.field == CACHE_WHNF || i.field == CACHE_INFER_TYPE)
 }
 
-/// Whether the call runs without a heartbeat limit (`maxHeartbeats` 0).
+/// Whether the call runs without a heartbeat limit (`maxHeartbeats` 0), or, with
+/// `SLEAN_TUNE=whnf-memo-limited=1` (off by default), with at least an eighth of its limit left:
+/// below that, real work decides where the limit is hit.
 fn unlimited(m: &MetaM<'_>) -> bool {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    m.inner()
-        .ctx()
-        .to_cold()
-        .max_heartbeats()
-        .to_u64()
-        .is_some_and(|max| max == 0)
+    let cold = m.inner().ctx().to_cold();
+    let max = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
+    if max == 0 {
+        return true;
+    }
+    static LIMITED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*LIMITED.get_or_init(|| slean_config::tune::<u64>("whnf-memo-limited") == Some(1)) {
+        return false;
+    }
+    let init = cold.init_heartbeats().to_u64().unwrap_or(0);
+    let used = crate::exact_index::heartbeats().saturating_sub(init);
+    max.saturating_sub(used) >= max / 8
 }
 
 /// Makes `ins` again (and records it for the calls being recorded).
@@ -427,6 +454,7 @@ pub fn whnf(
     e: Expr,
     f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::imports::MetaResult<Expr>,
 ) -> crate::imports::MetaResult<Expr> {
+    tick();
     if !enabled() || !e.has_fvar() || e.has_expr_mvar() || e.has_level_mvar() || !unlimited(m) {
         return f(m, e);
     }
@@ -441,9 +469,9 @@ pub fn whnf(
     // A term first seen, or last seen cheap: reduce it, noting what it took.
     let data = e.data();
     if known_cost(data).is_none_or(|c| c < min_cost()) {
-        let t = std::time::Instant::now();
+        let w0 = work();
         let r = f(m, e);
-        note_cost(data, t.elapsed().as_nanos() as u64);
+        note_cost(data, work().wrapping_sub(w0));
         return r;
     }
     let env = m.inner().with_state(|s| s.env().as_obj().addr());
@@ -533,7 +561,7 @@ pub fn whnf(
     // A recorded call.
     let before = snap(m);
     let hb = crate::exact_index::heartbeats();
-    let t0 = std::time::Instant::now();
+    let w0 = work();
     LOG.with(|l| l.borrow_mut().push(Some(Vec::new())));
     let held = e.clone();
     let r = f(m, e);
@@ -554,7 +582,7 @@ pub fn whnf(
         Ok(result) => {
             let after = snap(m);
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
-            let took = t0.elapsed().as_nanos() as u64;
+            let took = work().wrapping_sub(w0);
             note_cost(data, took);
             let pure = inserts
                 .as_ref()
@@ -734,6 +762,7 @@ pub fn is_def_eq(
     s: Expr,
     f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
 ) -> crate::imports::MetaResult<bool> {
+    tick();
     if !enabled()
         || !(t.has_fvar() || s.has_fvar())
         || t.has_expr_mvar()
@@ -755,9 +784,9 @@ pub fn is_def_eq(
     // A pair first seen, or last seen cheap: decide it, noting what it took.
     let data = pair_data(&t, &s);
     if known_cost(data).is_none_or(|c| c < min_cost()) {
-        let t0 = std::time::Instant::now();
+        let w0 = work();
         let r = f(m, t, s);
-        note_cost(data, t0.elapsed().as_nanos() as u64);
+        note_cost(data, work().wrapping_sub(w0));
         return r;
     }
     let env = m.inner().with_state(|st| st.env().as_obj().addr());
@@ -833,7 +862,7 @@ pub fn is_def_eq(
     // A recorded call.
     let before = snap(m);
     let hb = crate::exact_index::heartbeats();
-    let t0 = std::time::Instant::now();
+    let w0 = work();
     LOG.with(|l| l.borrow_mut().push(Some(Vec::new())));
     let (held_t, held_s) = (t.clone(), s.clone());
     let r = f(m, t, s);
@@ -854,7 +883,7 @@ pub fn is_def_eq(
         Ok(result) => {
             let after = snap(m);
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
-            let took = t0.elapsed().as_nanos() as u64;
+            let took = work().wrapping_sub(w0);
             note_cost(data, took);
             let pure = inserts
                 .as_ref()
