@@ -805,6 +805,10 @@ fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
 /// The `llvm-profdata` of rustc's LLVM (rustup's `llvm-tools`), after checking that the C compiler
 /// has the same LLVM major version (its profiles must be readable by both).
 fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
+    // (local experiment: an LLVM toolchain of rustc's major version at hand, outside rustup)
+    if let Some(p) = std::env::var_os("SLEAN_LLVM_PROFDATA") {
+        return Ok(PathBuf::from(p));
+    }
     let run = |cmd: &str, args: &[&str]| -> Result<String, String> {
         let o = Command::new(cmd)
             .args(args)
