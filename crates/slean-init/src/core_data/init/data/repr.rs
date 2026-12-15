@@ -4,7 +4,7 @@
 use crate::core_data::init::data::format::basic::paren;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::Format;
+use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
 
 /// `Nat.digitChar n`: `0`-`9`, `a`-`f`, else `*`.
@@ -88,4 +88,95 @@ fn repr_prec_with(inst: &Obj, a: Obj, prec: u64) -> Format {
 /// `repr a`: `reprPrec a 0`.
 pub fn repr(inst: Repr<Obj>, a: Obj) -> Format {
     repr_prec_with(inst.as_obj(), a, 0)
+}
+
+// ----- Compiled lambdas of Init.Data.Repr's instances (untyped, as compiled lambdas are) -----
+
+/// `Format.text s` as an object.
+fn text(s: LString) -> lean_obj::Obj {
+    Format::text(s).into_obj()
+}
+
+/// `instReprChar`'s `reprPrec c _` (`_lam_0`): `Char.quote c`.
+pub fn inst_repr_char_lam(c: u32, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(char_quote(char::from_u32(c).unwrap_or('\u{0}')))
+}
+
+/// `instReprEmpty`'s `reprPrec` (`_lam_0`): unreachable, `Empty` having no values.
+pub fn inst_repr_empty_lam(_x: u8, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    unreachable!("instReprEmpty: unreachable code has been reached")
+}
+
+/// `instReprPUnit`'s `reprPrec` (`_lam_0`): `PUnit.unit`.
+pub fn inst_repr_punit_lam(_x: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(LString::new("PUnit.unit"))
+}
+
+/// `instReprUnit`'s `reprPrec` (`_lam_0`): `()`.
+pub fn inst_repr_unit_lam(_x: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(LString::new("()"))
+}
+
+/// `instReprRaw` (`String.Pos.Raw`)'s `reprPrec p _` (`_lam_0`): `{ byteIdx := n }`.
+pub fn inst_repr_pos_raw_lam(n: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    let f = Format::append(
+        Format::append(
+            Format::text(LString::new("{ byteIdx := ")),
+            Format::text(nat_repr_fast(Nat::from_obj(n))),
+        ),
+        Format::text(LString::new(" }")),
+    );
+    f.into_obj()
+}
+
+/// `instReprRaw_1` (`Substring.Raw`)'s `reprPrec s _` (`_lam_0`): `"<s>".toRawSubstring`.
+pub fn inst_repr_substring_raw_lam(ss: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::prelude::{PosRawApi, SubstringRaw, SubstringRawApi};
+    let ss = SubstringRaw::from_obj(ss);
+    let bytes = ss.str().as_bytes();
+    let b = ss
+        .start_pos()
+        .byte_idx()
+        .to_small()
+        .unwrap_or(0)
+        .min(bytes.len());
+    let e = ss
+        .stop_pos()
+        .byte_idx()
+        .to_small()
+        .unwrap_or(0)
+        .clamp(b, bytes.len());
+    let s = LString::new(&String::from_utf8_lossy(&bytes[b..e]));
+    let q = string_quote(s);
+    text(LString::new(&format!("{}.toRawSubstring", q.as_str())))
+}
+
+/// `instReprString`'s `reprPrec s _` (`_lam_0`): `String.quote s`.
+pub fn inst_repr_string_lam(s: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(string_quote(LString::from_obj(s)))
+}
+
+/// `instReprUInt8`'s `reprPrec` (`_lam_0`): the decimal digits.
+pub fn inst_repr_uint8_lam(x: u8, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(nat_repr_fast(Nat::from_u64(x as u64)))
+}
+
+/// `instReprUInt16`'s `reprPrec` (`_lam_0`).
+pub fn inst_repr_uint16_lam(x: u16, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(nat_repr_fast(Nat::from_u64(x as u64)))
+}
+
+/// `instReprUInt32`'s `reprPrec` (`_lam_0`).
+pub fn inst_repr_uint32_lam(x: u32, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(nat_repr_fast(Nat::from_u64(x as u64)))
+}
+
+/// `instReprUInt64`'s `reprPrec` (`_lam_0`).
+pub fn inst_repr_uint64_lam(x: u64, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(nat_repr_fast(Nat::from_u64(x)))
+}
+
+/// `instReprUSize`'s `reprPrec` (`_lam_0`).
+pub fn inst_repr_usize_lam(x: usize, _prec: &lean_obj::Obj) -> lean_obj::Obj {
+    text(nat_repr_fast(Nat::from_u64(x as u64)))
 }

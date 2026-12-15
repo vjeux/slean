@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d75a39132acc8ee9
+//! ports.txt fingerprint: 759cc4f008045b08
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -3130,6 +3130,54 @@ lean_obj::export! {
     port "repr" = crate::core_data::init::data::repr::repr {
         fn l_repr(x0: _ O, x1: lean_types::init::data::repr::Repr<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::init::data::format::basic::Format;
         red_arg l_repr___redArg(x1, x2);
+    }
+    port "instReprChar._lam_0" = crate::core_data::init::data::repr::inst_repr_char_lam {
+        fn l_instReprChar___lam__0(x0: u32, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprChar___lam__0___boxed;
+    }
+    port "instReprEmpty._lam_0" = crate::core_data::init::data::repr::inst_repr_empty_lam {
+        fn l_instReprEmpty___lam__0(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprEmpty___lam__0___boxed;
+    }
+    port "instReprPUnit._lam_0" = crate::core_data::init::data::repr::inst_repr_punit_lam {
+        fn l_instReprPUnit___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprPUnit___lam__0___boxed;
+    }
+    port "instReprUnit._lam_0" = crate::core_data::init::data::repr::inst_repr_unit_lam {
+        fn l_instReprUnit___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprUnit___lam__0___boxed;
+    }
+    port "instReprRaw._lam_0" = crate::core_data::init::data::repr::inst_repr_pos_raw_lam {
+        fn l_instReprRaw___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprRaw___lam__0___boxed;
+    }
+    port "instReprRaw_1._lam_0" = crate::core_data::init::data::repr::inst_repr_substring_raw_lam {
+        fn l_instReprRaw__1___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprRaw__1___lam__0___boxed;
+    }
+    port "instReprString._lam_0" = crate::core_data::init::data::repr::inst_repr_string_lam {
+        fn l_instReprString___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprString___lam__0___boxed;
+    }
+    port "instReprUInt8._lam_0" = crate::core_data::init::data::repr::inst_repr_uint8_lam {
+        fn l_instReprUInt8___lam__0(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprUInt8___lam__0___boxed;
+    }
+    port "instReprUInt16._lam_0" = crate::core_data::init::data::repr::inst_repr_uint16_lam {
+        fn l_instReprUInt16___lam__0(x0: u16, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprUInt16___lam__0___boxed;
+    }
+    port "instReprUInt32._lam_0" = crate::core_data::init::data::repr::inst_repr_uint32_lam {
+        fn l_instReprUInt32___lam__0(x0: u32, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprUInt32___lam__0___boxed;
+    }
+    port "instReprUInt64._lam_0" = crate::core_data::init::data::repr::inst_repr_uint64_lam {
+        fn l_instReprUInt64___lam__0(x0: u64, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprUInt64___lam__0___boxed;
+    }
+    port "instReprUSize._lam_0" = crate::core_data::init::data::repr::inst_repr_usize_lam {
+        fn l_instReprUSize___lam__0(x0: usize, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instReprUSize___lam__0___boxed;
     }
     port "instReprTupleOfRepr._redArg._lam_0" = crate::gen_constants::d_l_instreprtupleofrepr_redarg_lam_0 {
         fn l_instReprTupleOfRepr___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
