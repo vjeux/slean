@@ -355,6 +355,8 @@ pub fn mk_instance_cmds(
     type_names: &[Name],
     use_anon_ctor: bool,
 ) -> MetaResult<Vec<Syntax>> {
+    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
+    // reached there and needs no `if_ge_4_37!` dispatch.
     let mut instances = Vec::new();
     for (i, ind_val) in ctx.type_infos().iter().enumerate() {
         let name = ind_name(ind_val);

@@ -466,6 +466,7 @@ pub fn eval_refine_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 
 /// `evalSpecialize`: `specialize h a₁ ... aₙ`.
 pub fn eval_specialize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    // `MSG_SPECIALIZE` is v4.36's wording or v4.35's (`if_else_ge_4_36!` where it is set).
     with_main_context(t, |t| {
         if !syntax::is_node_of(stx, KIND_SPECIALIZE.get(), 2) {
             return throw_unsupported_syntax();

@@ -1440,6 +1440,7 @@ fn split_first(stx: &Syntax, unset: bool) -> (Syntax, Syntax) {
 /// `evalSepTactics`: a tactic sequence with separators, tactic by tactic, each step with its
 /// incremental snapshots.
 pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    // v4.34's trailing-whitespace handling is gated in `sep_go_even` (`if_else_ge_4_34!`).
     sep_go_even(t, stx)
 }
 

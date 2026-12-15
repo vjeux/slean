@@ -762,6 +762,8 @@ pub fn mk_inhabited_instance_using(
     ctor_name: &Name,
     add_hypotheses: bool,
 ) -> MetaResult<bool> {
+    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
+    // reached there and needs no `if_ge_4_37!` dispatch.
     let u = Using {
         inductive_type_name: inductive_type_name.clone(),
         ctor_name: ctor_name.clone(),

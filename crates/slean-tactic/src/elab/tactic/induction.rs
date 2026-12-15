@@ -1720,6 +1720,7 @@ slean_version::if_ge_4_37! {
 /// elaborated term.
 #[allow(unreachable_code)]
 pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> TacticResult<Expr> {
+    // `no_fun_ind_theorem`'s message is v4.35's wording or v4.34's (`if_else_ge_4_35!`).
     // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
     // original.
     slean_version::if_ge_4_37! {
@@ -1771,6 +1772,7 @@ pub fn elab_fun_target(
     cases: bool,
     stx: &Syntax,
 ) -> TacticResult<(ElimInfo, Vec<Expr>)> {
+    // `no_fun_ind_theorem`'s message is v4.35's wording or v4.34's (`if_else_ge_4_35!`).
     use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfoApi;
     t.with_ref_tactic(stx, |t| {
         with_main_context(t, |t| {

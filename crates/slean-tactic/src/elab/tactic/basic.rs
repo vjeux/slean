@@ -893,6 +893,8 @@ pub fn throw_exs(
     stx: &Syntax,
     failures: &LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
 ) -> TacticResult<()> {
+    // Reached only through `eval_tactic_impl`, which v4.37 does not run (`if_else_ge_4_37!` in
+    // `eval_tactic`: the port is held there).
     use lean_types::lean::elab::tactic::basic::EvalTacticFailureApi;
     match failures.iter().last() {
         Some(fail) => {
@@ -995,6 +997,8 @@ pub fn eval(
     eval_fns: &List<TacticFn>,
     failures: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
 ) -> TacticResult<()> {
+    // Reached only through `eval_tactic_impl`, which v4.37 does not run (`if_else_ge_4_37!` in
+    // `eval_tactic`: the port is held there).
     use lean_obj::Value;
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     let (eval_fn, rest) = match eval_fns.view() {
@@ -1896,7 +1900,11 @@ pub mod exports {
 
     pub fn eval_tactic_export(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
-        super::eval_tactic_impl(t, &stx)
+        // Through `eval_tactic`, so that Rust callers reach v4.37's compiled original, where the port
+        // is held (`if_else_ge_4_37!`). The port's own version breaks are gated in
+        // `eval_tactic_body`: v4.34's `checkDeprecated` test (`if_else_ge_4_34!`) and v4.36's
+        // deprecated-tactic switch (`if_else_ge_4_36!`).
+        super::eval_tactic(t, stx)
     }
 
     /// [`eval_tactic_export`] with lean-calls' signature (its unit result an object), for Rust callers

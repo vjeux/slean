@@ -621,6 +621,7 @@ fn init_discharge_names() {
 pub fn get_simp_context(
     m: &mut MetaM<'_>,
 ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    // The theorem names are v4.34's or v4.33's (`if_else_ge_4_34!` in `init_discharge_names`).
     use lean_types::init::meta_types::SimpConfigApi as _;
     let mut s =
         slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT

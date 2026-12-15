@@ -1594,6 +1594,8 @@ fn eval_suggest_attempt_all_par(
     ctx: &TryCtx,
     tacs: &[Syntax],
 ) -> TacticResult<TSyntax> {
+    // v4.37 holds `try?`'s suggestion evaluators as a family, with every Rust caller
+    // (ports-compat.txt), so this port is not reached there and needs no `if_ge_4_37!` dispatch.
     use lean_types::ProdApi as _;
     use lean_types::lean::elab::tactic::r#try::CtxApi as _;
     if !ctx.terminal() {
@@ -1641,6 +1643,8 @@ fn eval_suggest_first_par(
     ctx: &TryCtx,
     tacs: &[Syntax],
 ) -> TacticResult<TSyntax> {
+    // v4.37 holds `try?`'s suggestion evaluators as a family, with every Rust caller
+    // (ports-compat.txt), so this port is not reached there and needs no `if_ge_4_37!` dispatch.
     use lean_types::lean::elab::tactic::r#try::CtxApi as _;
     if !ctx.terminal() {
         let msg = m!(
@@ -1786,6 +1790,8 @@ fn eval_suggest_exact_tac(
 /// `evalSuggestImpl tac` (`evalSuggestCore`): `tac` through its `@[try_tactic]` handlers, or run
 /// as an atomic tactic.
 fn eval_suggest_impl(t: &mut TacticM<'_>, ctx: &TryCtx, tac: &TSyntax) -> TacticResult<TSyntax> {
+    // v4.37 holds `try?`'s suggestion evaluators as a family, with every Rust caller
+    // (ports-compat.txt), so this port is not reached there and needs no `if_ge_4_37!` dispatch.
     trace_try_debug(t, || {
         m!("", slean_core::rt::message::of_syntax(raw(tac)), "")
     })?;

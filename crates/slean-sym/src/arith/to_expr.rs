@@ -135,6 +135,8 @@ fn nat_arg_expr(n: &Nat) -> Expr {
 
 /// `ofPower p`: `Power.mk x k`.
 pub fn of_power(p: Power) -> Expr {
+    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
+    // (`if_else_ge_4_37!`).
     apps(
         konst(POWER_MK.get()),
         [nat_arg_expr(p.x()), nat_arg_expr(p.k())],
@@ -155,6 +157,8 @@ fn mon_expr(m: &Mon) -> Expr {
 
 /// `ofPoly p`.
 pub fn of_poly(p: Poly) -> Expr {
+    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
+    // (`if_else_ge_4_37!`).
     poly_expr(&p)
 }
 
@@ -170,6 +174,8 @@ fn poly_expr(p: &Poly) -> Expr {
 
 /// `ofRingExpr e`.
 pub fn of_ring_expr(e: RExpr) -> Expr {
+    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
+    // (`if_else_ge_4_37!`).
     ring_expr(&e)
 }
 

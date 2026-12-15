@@ -796,6 +796,8 @@ pub fn mk_beq_instance_cmds(
     ctx: &Context,
     decl_name: &Name,
 ) -> MetaResult<Vec<Syntax>> {
+    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
+    // reached there and needs no `if_ge_4_37!` dispatch.
     let mut cmds = vec![mk_mutual_block(m, ctx)?];
     cmds.extend(u::mk_instance_cmds(
         m,
@@ -856,6 +858,8 @@ pub fn mk_beq_instance(
     c: &mut lean_types::monad::CommandM<'_>,
     decl_name: &Name,
 ) -> MetaResult<()> {
+    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
+    // reached there and needs no `if_ge_4_37!` dispatch.
     let n = decl_name.clone();
     super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
         let ctx: Context =

@@ -335,6 +335,9 @@ pub fn apply(
             } else {
                 Some(calls::forall_meta_telescope_reducing(m, e_type.clone(), Some(lower))?.2)
             };
+            // `throw_apply_error` renders under `approx`'s configuration from v4.36 only
+            // (`if_else_ge_4_36!` there); v4.35's parenthesized ranges above change nothing (no
+            // `if_else_ge_4_35!`).
             return throw_apply_error(m, mvar_id, e_type, conclusion, target, term, cfg.approx());
         };
         postprocess_app_mvars(

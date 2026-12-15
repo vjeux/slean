@@ -1782,6 +1782,8 @@ mod def_deriving {
         is_noncomputable: bool,
         cmd_ref: lean_types::Option<Syntax>,
     ) -> R<()> {
+        // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
+        // reached there and needs no `if_ge_4_37!` dispatch.
         let caps = vec![
             classes.into_obj(),
             decls.into_obj(),

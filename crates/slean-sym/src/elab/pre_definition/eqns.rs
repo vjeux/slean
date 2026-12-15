@@ -1199,6 +1199,8 @@ pub fn split_match_q(
     mvar_id: MVarId,
     decl_names: LArray<Name>,
 ) -> Res<lean_types::Option<lean_types::List<MVarId>>> {
+    // v4.37 holds this port; its Rust caller (`mk_eqn_types_go`) reaches the compiled original
+    // there (`if_else_ge_4_37!` at the call).
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let saved = m.save_state()?;
     let r = (|| -> Res<Option<lean_types::List<MVarId>>> {
@@ -1426,6 +1428,8 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
 
 /// `mkEqnProof`, as exported.
 pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
+    // v4.37 holds this port together with its Rust callers (`realizeEqn`, `mkEqns`), so it is not
+    // reached there and needs no `if_ge_4_37!` dispatch.
     mk_eqn_proof(m, &decl_name, &ty)
 }
 
