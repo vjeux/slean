@@ -11,6 +11,9 @@
 <=4.35 System.Uri.UriEscape.decodeUri = system::init::system::uri::decode_uri_borrowed
 <=4.35 System.Uri.unescapeUri = system::init::system::uri::unescape_uri_borrowed
 <=4.35 System.Uri.fileUriToPath? = system::init::system::uri::file_uri_to_path_q_borrowed
+# Lean 4.34 and earlier pass `guard`'s condition as `Decidable` and `escapeUri`'s string owned (spec 036 FR2).
+<=4.34 guard = core_data::init::control::basic::guard_le_4_34
+<=4.34 System.Uri.escapeUri = system::init::system::uri::escape_uri_owned
 
 # ---- sat (perf-sat): built for v4.36 only (crates/slean-init/src/sat/mod.rs); held elsewhere ----
 # Std.Sat.AIG.CNF takes `AIG Nat` on <= v4.35 (generic `AIG α` from v4.36), and Std.Sat.AIG.Basic,

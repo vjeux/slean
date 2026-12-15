@@ -12,9 +12,14 @@ pub fn is_osx() -> u8 {
     lean_calls::init::system::platform::get_is_osx(lean_obj::Obj::boxed(0)) as u8
 }
 
-/// `System.Platform.isLinux` (a constant): `getIsLinux ()`.
+/// `System.Platform.isLinux` (a constant): `getIsLinux ()` (spec 036 FR2: `getIsLinux` was added in
+/// v4.34; on v4.33 report the target OS directly).
 pub fn is_linux() -> u8 {
-    lean_calls::init::system::platform::get_is_linux(lean_obj::Obj::boxed(0)) as u8
+    slean_version::if_else_ge_4_34!({
+        lean_calls::init::system::platform::get_is_linux(lean_obj::Obj::boxed(0)) as u8
+    } else {
+        cfg!(target_os = "linux") as u8
+    })
 }
 
 /// `System.Platform.isEmscripten` (a constant): `getIsEmscripten ()`.

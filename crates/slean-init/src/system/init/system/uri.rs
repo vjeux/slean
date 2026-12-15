@@ -208,6 +208,11 @@ pub fn unescape_uri_borrowed(s: &LString) -> LString {
     unescape_uri(s.clone())
 }
 
+/// spec 036 FR2: `System.Uri.escapeUri` for Lean 4.34 and earlier, where the string is owned.
+pub fn escape_uri_owned(uri: LString) -> LString {
+    escape_uri(&uri)
+}
+
 /// spec 036 FR2: `System.Uri.fileUriToPath?` for Lean 4.35 and earlier (the string borrowed).
 pub fn file_uri_to_path_q_borrowed(uri: &LString) -> Option<FilePath> {
     file_uri_to_path_q(uri.clone())

@@ -80,6 +80,20 @@ pub fn guard(alternative: Alternative<Obj>, p: bool) -> Obj {
     }
 }
 
+slean_version::if_else_ge_4_35!({} else {
+    /// spec 036 FR2: `guard` for Lean 4.34 and earlier, where the condition parameter has ABI type
+    /// `Decidable` instead of `Bool`.
+    pub fn guard_le_4_34(
+        alternative: Alternative<Obj>,
+        p: lean_types::init::prelude::Decidable,
+    ) -> Obj {
+        guard(
+            alternative,
+            matches!(p, lean_types::init::prelude::Decidable::IsTrue),
+        )
+    }
+});
+
 /// `optional x := some <$> x <|> pure none`.
 pub fn optional(alternative: Alternative<Obj>, x: Obj) -> Obj {
     let alternative = alternative.into_obj();
