@@ -436,8 +436,19 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprintln!("lsp-replay: {} ({} versions)", rel.display(), texts.len());
         // The server's own account of its fast reports (spec 030 FR24).
         let log = scratch.join(format!("server-{}.log", versions.len()));
-        let mut session_env = env.clone();
-        session_env.push(("SLEAN_LOG".to_string(), "server-fast".to_string()));
+        // Added to the areas an `--env SLEAN_LOG=…` names, not in their place.
+        let mut session_env: Vec<(String, String)> = env
+            .iter()
+            .filter(|(k, _)| k != "SLEAN_LOG")
+            .cloned()
+            .collect();
+        let logs: Vec<&str> = env
+            .iter()
+            .filter(|(k, _)| k == "SLEAN_LOG")
+            .map(|(_, v)| v.as_str())
+            .chain(["server-fast"])
+            .collect();
+        session_env.push(("SLEAN_LOG".to_string(), logs.join(",")));
         let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
         lsp.initialize(&scratch, timeout)?;
         let mut session_versions = Vec::new();
@@ -726,4 +737,101 @@ mod children_tests {
         let _ = sleep.wait();
         assert!(found >= 1, "{found}");
     }
+}
+
+pub const OPEN_USAGE: &str = "  lsp-open --slean BIN --file FILE [--lean-path PATH] [--env K=V]... [--runs N] [--timeout SECS]
+      spec 038 FR6: how long the language server takes to process FILE once opened (didOpen to
+      the file progress report's end), alternating the server without the proof-term cache's
+      reads (SLEAN_OFF=server-proof-cache) and with them, N runs each (default 3); the
+      diagnostics of the two must be equal. FILE's directory is the server's root; --env sets
+      the servers' environment (SLEAN_PROOF_CACHE=DIR, for one).
+";
+
+/// `cargo xtask lsp-open` ([`OPEN_USAGE`]).
+pub fn open_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let with_values = ["slean", "file", "lean-path", "env", "runs", "timeout"];
+    let args = Args::parse(args, &with_values)?;
+    args.check(&with_values)
+        .map_err(|e| format!("{e}\n{OPEN_USAGE}"))?;
+    let bin = PathBuf::from(args.value("slean").ok_or(OPEN_USAGE)?);
+    let file = PathBuf::from(args.value("file").ok_or(OPEN_USAGE)?);
+    let file = file
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let root = file.parent().ok_or("no directory")?.to_path_buf();
+    let runs: usize = args
+        .value("runs")
+        .map_or(Ok(3), |v| v.parse().map_err(|_| format!("--runs: {v}")))?;
+    let timeout = Duration::from_secs(args.value("timeout").map_or(Ok(1800), |v| {
+        v.parse().map_err(|_| format!("--timeout: {v}"))
+    })?);
+    let mut env: Vec<(String, String)> = args
+        .value("lean-path")
+        .map(|lp| vec![("LEAN_PATH".to_string(), lp.to_string())])
+        .unwrap_or_default();
+    for (k, v) in &args.flags {
+        if k == "env"
+            && let Some(v) = v
+        {
+            let (name, value) = v
+                .split_once('=')
+                .ok_or(format!("--env {v}: not KEY=VALUE"))?;
+            env.push((name.to_string(), value.to_string()));
+        }
+    }
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let uri = format!("file://{}", file.display());
+    let mut plain_env = env.clone();
+    plain_env.push(("SLEAN_OFF".to_string(), "server-proof-cache".to_string()));
+    let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    let mut diags: [Option<Value>; 2] = [None, None];
+    for run in 0..runs {
+        for (i, e) in [&plain_env, &env].into_iter().enumerate() {
+            let mut lsp = Lsp::start(&bin, &[], &root, e, None)?;
+            lsp.initialize(&root, timeout)?;
+            let since = Instant::now();
+            lsp.notify(
+                "textDocument/didOpen",
+                json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+            )?;
+            let (took, d) = lsp.processed(&uri, 1, since, timeout)?;
+            lsp.stop();
+            eprintln!(
+                "lsp-open: run {} {}: {:.2} s, {} diagnostics",
+                run + 1,
+                ["uncached", "served"][i],
+                took.as_secs_f64(),
+                d.as_array().map_or(0, Vec::len)
+            );
+            times[i].push(took.as_secs_f64());
+            match &diags[i] {
+                None => diags[i] = Some(d),
+                Some(prev) if *prev != d => {
+                    return Err(format!(
+                        "run {}: the diagnostics changed between runs",
+                        run + 1
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    if diags[0] != diags[1] {
+        return Err(format!(
+            "the diagnostics differ: uncached {}, served {}",
+            diags[0].as_ref().map_or(Value::Null, Clone::clone),
+            diags[1].as_ref().map_or(Value::Null, Clone::clone)
+        ));
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let (a, b) = (median(&mut times[0]), median(&mut times[1]));
+    println!(
+        "lsp-open: {}: uncached {a:.2} s, served {b:.2} s (median of {runs}; {:.2}x), diagnostics equal",
+        file.display(),
+        a / b
+    );
+    Ok(())
 }

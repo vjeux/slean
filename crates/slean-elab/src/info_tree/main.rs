@@ -1583,7 +1583,7 @@ pub fn with_info_tree_context_red_arg(
     ])
 }
 
-mod run_core_m_imports {
+pub(crate) mod run_core_m_imports {
     lean_obj::import! {
         /// `Lean.Core.CoreM.toIO x ctx s` (compiled): `x` run with the context's heartbeats
         /// started now; the result and the final state, an exception as a user error.

@@ -1482,6 +1482,16 @@ fn elab_fun_value_telescope(
             None
         };
         if let Some((v, children)) = probe.as_ref().and_then(|p| p.hit(m)) {
+            // No tactic of the body runs: its incremental tactic snapshot is the dummy a body
+            // without tactics gets (`mkTacTask`), not a promise left to its holder (in the language
+            // server, a deferred body keeps the header alive, and the reporter would wait for it).
+            if let Some(bundle) = header.tac_snap_q().get() {
+                use lean_types::lean::language::basic::SnapshotBundleApi as _;
+                let dflt = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+                    .get()
+                    .clone();
+                lean_calls::init::system::promise::resolve(dflt, bundle.new());
+            }
             // The body's info node with its value (the unused-variables linter reads the value's
             // free variables from it) and, as children, the references its elaboration left
             // (what `.ilean` reads).
@@ -1500,7 +1510,8 @@ fn elab_fun_value_telescope(
             }
             v
         } else {
-            if let Some(p) = &probe {
+            // A process that only reads the cache elaborates a miss as without it.
+            if let Some(p) = probe.as_ref().filter(|_| !crate::proof_cache::read_only()) {
                 let marks = p.marks(m);
                 let (v, realized) = slean_meta::realize::recording_realized(|| {
                     elab_fun_value_body_term(m, header, &val_stx, &ty)
@@ -4035,6 +4046,10 @@ fn elab_async_body(
     let async_env = async_res.async_env().clone();
     crate::port_util::meta_modify_env(m.inner_mut(), move |_| async_env);
     let headers = LArray::from_vec(vec![header.clone()]);
+    // spec 038 FR6 in the language server: the body's elaboration as it starts, run again when a
+    // request needs the info trees of a body served from the cache.
+    let deferred = deferred_finish_elab(m, header, vars, sc, views, &headers);
+    let hits_before = crate::proof_cache::hits();
     // `try finishElab #[header] finally ...`
     let r =
         elab_mutual_def_finish_elab(m, vars.clone(), sc.clone(), views.clone(), headers.clone());
@@ -4044,10 +4059,15 @@ fn elab_async_body(
         let tn = crate::lean_globals::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
             .get()
             .clone();
-        let dynamic = lean_types::Prod::new(tn.into_obj(), lean_obj::Obj::boxed(0));
+        let dynamic = match deferred {
+            Some(run) if crate::proof_cache::hits() > hits_before => {
+                crate::proof_cache::deferred_body(run)
+            }
+            _ => lean_types::Prod::new(tn.into_obj(), lean_obj::Obj::boxed(0)).into_obj(),
+        };
         let info = Info::of_custom_info(CustomInfo::mk(
             header.to_def_view().value().clone(),
-            dynamic.into_obj(),
+            dynamic,
         ));
         let ctx = crate::info_tree::main::command_context_info_save_meta(m.inner());
         let trees = {
@@ -4071,6 +4091,134 @@ fn elab_async_body(
     slean_env::environment::commit_check_env(async_res.clone(), env)
         .map_err(|e| crate::port_util::io_err_t(m, e))?;
     Ok(())
+}
+
+use lean_types::lean::elab::info_tree::types::InfoTree as DeferredTree;
+
+/// spec 038 FR6 in the language server (a process that only reads the cache, `Elab.inServer`):
+/// `finishElab #[header]` as it would run now, kept to run later without hits from the states of
+/// now (the core, meta and term contexts and states, as `Term.wrapAsyncAsSnapshot` captures them,
+/// without forking the name generators: nothing of this run reaches the declaration), giving the
+/// body's info tree as [`elab_async_body`] makes it; `None` elsewhere.
+fn deferred_finish_elab(
+    m: &mut TermM<'_>,
+    header: &DefViewElabHeader,
+    vars: &LArray<Expr>,
+    sc: &lean_types::lean::elab::command::scope::Scope,
+    views: &LArray<DefView>,
+    headers: &LArray<DefViewElabHeader>,
+) -> Option<Box<crate::proof_cache::DeferredRun>> {
+    use lean_obj::Shared;
+    if !crate::proof_cache::read_only() || crate::proof_cache::dir().is_none() {
+        return None;
+    }
+    let opts = {
+        use slean_core::rt::CoreOps as _;
+        m.inner_mut().inner_mut().options().clone()
+    };
+    if !slean_data::data::options::get_bool(&opts, &name_of(&["Elab", "inServer"]), false) {
+        return None;
+    }
+    // the elaboration runs on a request's thread: what it captures is shared (PORTING.md)
+    let core_ctx = Shared::new(m.inner().inner().ctx().clone());
+    let core_st = Shared::new(m.inner().inner().get_state());
+    let meta_ctx = Shared::new(m.inner().ctx().clone());
+    let meta_st = Shared::new(m.inner().with_state(|s| s.clone()));
+    let term_ctx = Shared::new(m.ctx().clone());
+    let term_st = Shared::new(m.with_state(|s| s.clone()));
+    // The headers without their snapshot promises: the run reports nothing, and holding them
+    // would keep them from resolving to their defaults.
+    let headers: LArray<DefViewElabHeader> = LArray::from_vec(
+        headers
+            .iter()
+            .map(|h| {
+                h.clone()
+                    .with_tac_snap_q(LOption::none())
+                    .with_body_snap_q(LOption::none())
+            })
+            .collect(),
+    );
+    let parts = Shared::new(lean_types::Prod::new(
+        lean_types::Prod::new(vars.clone(), sc.clone()),
+        lean_types::Prod::new(views.clone(), headers),
+    ));
+    let value = Shared::new(header.to_def_view().value().clone());
+    Some(Box::new(move || {
+        let out: std::sync::Arc<std::sync::Mutex<Option<Shared<DeferredTree>>>> =
+            std::sync::Arc::new(std::sync::Mutex::new(None));
+        let (o2, meta_ctx, meta_st, term_ctx, term_st, parts, value) = (
+            out.clone(),
+            meta_ctx.clone(),
+            meta_st.clone(),
+            term_ctx.clone(),
+            term_st.clone(),
+            parts.clone(),
+            value.clone(),
+        );
+        let body = Shared::new(Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            0,
+            move |m, _| deferred_run(m, parts.get(), value.get(), &o2),
+        ));
+        let act = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, move |core, _| {
+            use lean_obj::monad::{Layer, MonadHandle as _};
+            let (meta_ctx, term_ctx) = (meta_ctx.get().clone(), term_ctx.get().clone());
+            let (r, _) = Layer::run(&meta_ctx, meta_st.get().clone(), core.reborrow(), |meta| {
+                let (r, _) =
+                    Layer::run(&term_ctx, term_st.get().clone(), meta.reborrow(), |term| {
+                        body.get().call(term, vec![])
+                    });
+                r
+            });
+            r
+        });
+        let _ = crate::info_tree::main::run_core_m_imports::core_m_to_io(
+            act.into_obj(),
+            core_ctx.get().clone().into_obj(),
+            core_st.get().clone().into_obj(),
+        );
+        out.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }))
+}
+
+/// The deferred elaboration itself ([`deferred_finish_elab`]): `finishElab` without hits, its info
+/// trees wrapped as [`elab_async_body`] wraps them, into `out`.
+fn deferred_run(
+    m: &mut TermM<'_>,
+    parts: &lean_types::Prod<
+        lean_types::Prod<LArray<Expr>, lean_types::lean::elab::command::scope::Scope>,
+        lean_types::Prod<LArray<DefView>, LArray<DefViewElabHeader>>,
+    >,
+    value: &lean_types::init::prelude::Syntax,
+    out: &std::sync::Mutex<Option<lean_obj::Shared<DeferredTree>>>,
+) -> core::result::Result<lean_obj::Obj, lean_obj::Obj> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CustomInfo, CustomInfoApi, Info, InfoApi, InfoStateApi, InfoTreeApi as _,
+        PartialContextInfo, PartialContextInfoApi,
+    };
+    let (vars, sc) = (parts.fst().fst().clone(), parts.fst().snd().clone());
+    let (views, headers) = (parts.snd().fst().clone(), parts.snd().snd().clone());
+    let r = crate::proof_cache::without_hits(|| {
+        elab_mutual_def_finish_elab(m, vars, sc, views, headers)
+    });
+    let tn = crate::lean_globals::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
+        .get()
+        .clone();
+    let info = Info::of_custom_info(CustomInfo::mk(
+        value.clone(),
+        lean_types::Prod::new(tn.into_obj(), lean_obj::Obj::boxed(0)).into_obj(),
+    ));
+    let ctx = crate::info_tree::main::command_context_info_save_meta(m.inner());
+    let trees = {
+        use lean_types::lean::core_m::StateApi as CoreStateApi;
+        m.inner().inner().get_state().info_state().trees().clone()
+    };
+    *out.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(lean_obj::Shared::new(DeferredTree::context(
+            PartialContextInfo::command_ctx(ctx),
+            DeferredTree::node(info, trees),
+        )));
+    r.map(|_| lean_obj::Obj::boxed(0)).map_err(|e| e.into_obj())
 }
 
 /// `failedToInferDefTypeErrorName := `lean.inferDefTypeFailed`.

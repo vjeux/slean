@@ -326,6 +326,14 @@ pub const OFF_FEATURES: &[Entry] = &[
         "The REPL's cache of imported headers: every request imports again.",
     ),
     e(
+        "server-proof-cache",
+        "The language server's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
+    ),
+    e(
+        "repl-proof-cache",
+        "The REPL's reads of the proof-term cache: every theorem is elaborated (spec 038 FR6).",
+    ),
+    e(
         "exact-index",
         "The library-search index: neither read nor saved (spec 027 FR6).",
     ),

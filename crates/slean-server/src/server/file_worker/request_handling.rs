@@ -1344,9 +1344,10 @@ pub mod handlers {
                 )
                 .into_obj();
             };
+            // spec 038 FR6: a body served from the proof-term cache, elaborated for its goals.
             let goals = slean_elab::info_tree::util::goals_at_q(
                 text.get().clone(),
-                info_tree.clone(),
+                slean_elab::proof_cache::force_deferred(info_tree),
                 hover_pos.get().clone(),
             );
             let optimal_snap_range = SyntaxRange::mk(pos.get().clone(), tail_pos.get().clone());

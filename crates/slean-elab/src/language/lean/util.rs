@@ -271,8 +271,10 @@ fn find_info_tree_in(
                             LOption::<Obj>::none().into_obj(),
                             Control::proceed(true).into_obj(),
                         ),
+                        // spec 038 FR6: a body served from the proof-term cache, elaborated for
+                        // the request.
                         Some(t) => pair(
-                            LOption::some(t.clone()).into_obj(),
+                            LOption::some(crate::proof_cache::force_deferred(t)).into_obj(),
                             Control::done().into_obj(),
                         ),
                     }
@@ -575,7 +577,7 @@ fn find_cmd_data_at_pos_info_tree(
     match s.to_snapshot().info_tree_q().get() {
         Some(t) => LOption::some(Prod::<Syntax, InfoTree>::new(
             cmd_parsed.stx().clone(),
-            t.clone(),
+            crate::proof_cache::force_deferred(t),
         ))
         .into_obj(),
         None => {

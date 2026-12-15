@@ -82,13 +82,65 @@ fn process_commands_with_info_trees(
     Ok((s, messages, trees))
 }
 
+/// The options of `s`'s innermost scope, changed by `f`.
+fn with_scope_opts(
+    s: CommandState,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+) -> CommandState {
+    use lean_types::containers::ListView;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let scopes = s.scopes().clone();
+    match scopes.view() {
+        ListView::Cons { head, tail } => {
+            let head = head.clone().with_opts(f(head.opts().clone()));
+            s.with_scopes(lean_types::List::cons(head, tail.clone()))
+        }
+        ListView::Nil => s,
+    }
+}
+
 /// `Lean.Elab.IO.processInput input cmdState? opts fileName?` (REPL/Frontend.lean), with the
 /// default options and file name `<input>`: a new environment from the input's header when
-/// there is no command state, else the commands on top of it.
-pub fn process_input(
+/// there is no command state, else the commands on top of it. The proof-term cache's hits are off
+/// when `hits` is false (spec 038 FR6: a command whose answer reads its info trees, `allTactics`,
+/// `rootGoals` or `infotree`, elaborates every proof; the option does not stay in the resulting
+/// environment).
+pub fn process_input_with(
     input: &str,
     cmd_state: Option<&CommandState>,
     publish: Option<&Publish<'_>>,
+    hits: bool,
+) -> Result<Processed, IoError> {
+    let off = slean_elab::proof_cache::hits_option();
+    let hits_off = |s: CommandState| {
+        if hits {
+            s
+        } else {
+            with_scope_opts(s, |o| {
+                slean_data::data::options::set_bool(o, off.clone(), false)
+            })
+        }
+    };
+    let restore = |mut p: Processed| {
+        if !hits {
+            p.after = with_scope_opts(p.after, |o| slean_data::data::options::erase(o, &off));
+        }
+        p
+    };
+    process_input_inner(
+        input,
+        cmd_state.cloned().map(hits_off).as_ref(),
+        publish,
+        &hits_off,
+    )
+    .map(restore)
+}
+
+fn process_input_inner(
+    input: &str,
+    cmd_state: Option<&CommandState>,
+    publish: Option<&Publish<'_>>,
+    hits_off: &dyn Fn(CommandState) -> CommandState,
 ) -> Result<Processed, IoError> {
     // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
     // requests on no environment checked in parallel) lose each other's modules. The search path
@@ -164,7 +216,7 @@ pub fn process_input(
             let (after, messages, trees) = process_commands_with_info_trees(
                 input_ctx,
                 parser_state,
-                header_only.clone(),
+                hits_off(header_only.clone()),
                 publish,
             )?;
             Ok(Processed {
@@ -267,7 +319,10 @@ pub fn compute_command(
     publish: Option<&Publish<'_>>,
     cheat: bool,
 ) -> CommandOutcome {
-    let processed = match process_input(cmd, snapshot.map(|s| &s.cmd_state), publish) {
+    // spec 038 FR6: an answer that reads the info trees elaborates every proof.
+    let hits =
+        opts.all_tactics != Some(true) && opts.root_goals != Some(true) && opts.infotree.is_none();
+    let processed = match process_input_with(cmd, snapshot.map(|s| &s.cmd_state), publish, hits) {
         Ok(p) => p,
         Err(e) => {
             let msg = slean_init::system::init::system::io_error::to_string(e);

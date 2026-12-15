@@ -18,8 +18,16 @@
 //! only when accepted; anything else elaborates the body as without the cache, so soundness
 //! rests on the kernel alone (the declaration is checked again when it is added). Messages and
 //! the `.olean` stay those of an uncached build; the body's info trees do not (a hit records
-//! only its `BodyInfo` node), which is why the cache is off in the language server and in the
-//! oracle's parity runs.
+//! only its `BodyInfo` node), which is why the cache is off in the oracle's parity runs.
+//!
+//! The language server and the REPL only read the cache ([`set_read_only`]): no entry is written
+//! there. In the server, a body served from the cache keeps, in its info node, its elaboration
+//! as it would have started ([`deferred_body`]); the first request that needs the info trees of
+//! that command runs it ([`force_deferred`]), so goals, hovers and definitions inside it are the
+//! uncached body's, while opening a file elaborates no proof the cache holds. The requests that
+//! cover a whole file (semantic tokens, inlay hints) run none: they read the bodies requests
+//! already elaborated ([`forced_so_far`]). A REPL command whose answer reads its info trees
+//! (`allTactics`, `rootGoals`, `infotree`) turns the hits off ([`hits_option`]).
 
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
@@ -36,6 +44,50 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 038 FR6 (DEC-3), its interactive half: the language server and the REPL read the cache
+/// ([`set_read_only`]): a theorem whose entry the kernel accepts is not elaborated, and no entry
+/// is written there (their bodies are elaborated with info trees for the editor, and a stored
+/// entry is a batch build's).
+static READ_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// This process reads the cache and writes no entry (the language server's file worker, the
+/// REPL).
+pub fn set_read_only() {
+    READ_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether this process only reads the cache ([`set_read_only`]).
+pub fn read_only() -> bool {
+    READ_ONLY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+thread_local! {
+    /// How many hits this thread had ([`hits`]).
+    static HITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many [`without_hits`] calls are running on this thread.
+    static NO_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// `f` with no hit on this thread: every body it reaches is elaborated (a deferred body's
+/// elaboration for the editor, [`force_deferred`]).
+pub fn without_hits<R>(f: impl FnOnce() -> R) -> R {
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            NO_HITS.with(|c| c.set(c.get() - 1));
+        }
+    }
+    NO_HITS.with(|c| c.set(c.get() + 1));
+    let _restore = Restore;
+    f()
+}
+
+/// How many bodies this thread served from the cache so far: an elaboration that raised it used
+/// an entry.
+pub fn hits() -> u64 {
+    HITS.with(std::cell::Cell::get)
+}
 
 /// `--no-proof-cache` (read by the driver before anything elaborates): the cache off for this
 /// process.
@@ -102,6 +154,9 @@ fn precheck() -> bool {
 slean_core::static_name! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
+    // `false` turns the cache's hits off where it is set (a REPL command asking for info trees, a
+    // deferred body elaborated again for the editor): an internal option, set by slean only.
+    PROOF_CACHE_HITS = "slean.proofCacheHits";
     CMDLINE_SNAPSHOTS = "internal.cmdlineSnapshots";
 }
 
@@ -1864,11 +1919,19 @@ pub fn probe(
     {
         use slean_core::rt::CoreOps as _;
         let opts = m.inner_mut().inner_mut().options().clone();
-        if !slean_data::data::options::get_bool(&opts, ELAB_ASYNC.get(), false) {
+        if NO_HITS.with(std::cell::Cell::get) > 0
+            || !slean_data::data::options::get_bool(&opts, PROOF_CACHE_HITS.get(), true)
+        {
             return None;
         }
-        // In the language server a hit's missing info trees would show (hovers, references).
-        if slean_data::data::options::get_bool(&opts, ELAB_IN_SERVER.get(), false) {
+        // A process that only reads the cache needs no linter messages to decide on a write.
+        if !read_only() && !slean_data::data::options::get_bool(&opts, ELAB_ASYNC.get(), false) {
+            return None;
+        }
+        // In the language server a hit's missing info trees would show (hovers, references),
+        // unless it only reads the cache: then the body is elaborated again when a request needs
+        // its info trees ([`deferred_body`]).
+        if !read_only() && slean_data::data::options::get_bool(&opts, ELAB_IN_SERVER.get(), false) {
             return None;
         }
     }
@@ -2209,6 +2272,7 @@ impl Probe {
             return None;
         }
         log("hit", &self.decl, start.elapsed().as_micros());
+        HITS.with(|c| c.set(c.get() + 1));
         if log_enabled() {
             // Where the hit's time went (microseconds): the entry's lookup, the replays and checks
             // before the kernel's, the kernel's scratch environment and check, what was added after.
@@ -2330,6 +2394,9 @@ impl Probe {
     /// left no metavariable, `sorry` or free variable outside the telescope.
     pub fn store(&self, m: &mut TermM<'_>, val: &Expr, marks: Marks, realized: &[Name]) {
         use lean_types::expr_data::ExprDataApi as _;
+        if read_only() {
+            return;
+        }
         let us = marks.start.elapsed().as_micros();
         // A body elaborated faster than a hit would serve it is not worth an entry.
         if us < min_elab_us() {
@@ -3848,7 +3915,17 @@ fn options_digest(opts: &lean_types::lean::data::options::Options) -> Option<[u8
             continue;
         }
         let k = Name::from_obj(k.clone());
-        if &k == CMDLINE_SNAPSHOTS.get() {
+        // What decides how a body is elaborated, not the term it gives: the command line's
+        // snapshots, asynchronous elaboration, the language server (so that the server and the REPL
+        // read the entries a build wrote), and the hits' own switch.
+        if [
+            CMDLINE_SNAPSHOTS.get(),
+            ELAB_ASYNC.get(),
+            ELAB_IN_SERVER.get(),
+            PROOF_CACHE_HITS.get(),
+        ]
+        .contains(&&k)
+        {
             continue;
         }
         hash_name(&mut h, &k);
@@ -4204,5 +4281,133 @@ fn replay_thm_side(
             lean_types::compat::write_log_missing(),
         );
         core.modify_env(|_| env);
+    }
+}
+
+/// The option that turns hits off where it is set to `false` ([`PROOF_CACHE_HITS`]): a REPL
+/// command asking for info trees sets it, and a deferred body's elaboration.
+pub fn hits_option() -> Name {
+    PROOF_CACHE_HITS.get().clone()
+}
+
+/// spec 038 FR6, in the language server: a theorem whose body was served from the cache, with the
+/// elaboration that gives its info trees, run the first time a request needs them
+/// ([`force_deferred`]). It lives in the info tree's `CustomInfo` node that holds the hit's own
+/// trees, so it goes with the snapshot that holds it.
+pub struct DeferredBody {
+    /// The elaboration, from the states it would have started from: the body's info tree, as the
+    /// uncached body gives it (`None` when it gave none).
+    run: Box<DeferredRun>,
+    /// The forced tree (`None`: the hit's trees stay).
+    forced: OnceLock<Option<lean_obj::Shared<InfoTree>>>,
+}
+
+/// A deferred body's elaboration.
+pub type DeferredRun = dyn Fn() -> Option<lean_obj::Shared<InfoTree>> + Send + Sync;
+
+impl lean_obj::external::ExternalValue for DeferredBody {
+    // A compacted info tree keeps the hit's own trees.
+    fn compact_as(&self) -> Option<Obj> {
+        Some(Obj::boxed(0))
+    }
+}
+
+fn deferred_class() -> lean_obj::external::ExternalClass<DeferredBody> {
+    static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<DeferredBody>> =
+        std::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
+    *CLASS
+}
+
+slean_core::static_name! {
+    DEFERRED_BODY_TYPE = "Slean.ProofCache.DeferredBody";
+}
+
+/// The `CustomInfo` value (a `Dynamic`: its type name and the value) of a deferred body whose
+/// elaboration is `run`.
+pub fn deferred_body(run: Box<DeferredRun>) -> Obj {
+    ANY_DEFERRED.store(true, std::sync::atomic::Ordering::Relaxed);
+    let ext = deferred_class().wrap(DeferredBody {
+        run,
+        forced: OnceLock::new(),
+    });
+    Prod::new(DEFERRED_BODY_TYPE.get().clone().into_obj(), ext).into_obj()
+}
+
+/// The deferred body of an info node, if it is one.
+fn deferred_of(info: &lean_types::lean::elab::info_tree::types::Info) -> Option<&DeferredBody> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::info_tree::types::{CustomInfoApi as _, InfoView};
+    let InfoView::OfCustomInfo { i } = info.view() else {
+        return None;
+    };
+    let value = Prod::<Name, Obj>::cast_ref(i.value());
+    if !lean_calls::init::prelude::name_beq(value.fst(), DEFERRED_BODY_TYPE.get()) {
+        return None;
+    }
+    deferred_class().get(value.snd())
+}
+
+/// Whether this process made a deferred body ([`deferred_body`]): until it does, no info tree
+/// holds one, and [`force_deferred`] has nothing to walk.
+static ANY_DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `t` with each deferred body's node replaced by the tree its elaboration gives, which it runs
+/// now if no request ran it before (spec 038 FR6: a request inside a body served from the cache
+/// sees the info trees the uncached body has); `t` itself when it holds none.
+pub fn force_deferred(t: &InfoTree) -> InfoTree {
+    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Relaxed) {
+        return t.clone();
+    }
+    force_tree(t, true).unwrap_or_else(|| t.clone())
+}
+
+/// `t` with the deferred bodies that a request already elaborated replaced by their trees, the
+/// others left as served ([`force_deferred`] without running any): what the requests that cover
+/// a whole file read.
+pub fn forced_so_far(t: &InfoTree) -> InfoTree {
+    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Relaxed) {
+        return t.clone();
+    }
+    force_tree(t, false).unwrap_or_else(|| t.clone())
+}
+
+fn force_tree(t: &InfoTree, run: bool) -> Option<InfoTree> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::info_tree::types::{InfoTreeApi as _, InfoTreeView};
+    match t.view() {
+        InfoTreeView::Context { i, t: inner } => {
+            force_tree(inner, run).map(|inner| InfoTree::context(i.clone(), inner))
+        }
+        InfoTreeView::Node { i, children } => {
+            if let Some(d) = deferred_of(i) {
+                let forced = if run {
+                    Some(d.forced.get_or_init(|| (d.run)()))
+                } else {
+                    d.forced.get()
+                };
+                if let Some(Some(full)) = forced {
+                    return Some(full.get().clone());
+                }
+            }
+            let mut changed = false;
+            let kids: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
+                v.push(match force_tree(c, run) {
+                    Some(n) => {
+                        changed = true;
+                        n
+                    }
+                    None => c.clone(),
+                });
+                v
+            });
+            changed.then(|| {
+                InfoTree::node(
+                    i.clone(),
+                    kids.into_iter()
+                        .fold(PersistentArray::<InfoTree>::empty(), |a, k| a.push(k)),
+                )
+            })
+        }
+        InfoTreeView::Hole { .. } => None,
     }
 }

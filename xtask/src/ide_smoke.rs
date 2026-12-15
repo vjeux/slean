@@ -1,13 +1,17 @@
 //! `cargo xtask ide-smoke`: a new user's first hour with the toolchain, end to end, in seconds
-//! (spec 004 FR29). Two parts run at once:
+//! (spec 004 FR29). Three parts run at once:
 //! - an editor's session with the language server (`lean --server`): `initialize`, `didOpen`
 //!   and its diagnostics, three proof edits (`didChange`) and theirs, `hover`, `definition`,
 //!   `completion`, a cancelled request, `didClose`, `shutdown` and `exit`, every answer checked,
 //!   and the file worker's peak resident memory bounded;
+//! - the proof-term cache in the language server and the REPL (spec 038 FR6): a file whose proofs
+//!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
+//!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
+//!   elaborates them for `allTactics` and `infotree`, its answers the uncached REPL's;
 //! - Lake's day-1 commands in a new package: `lake new`, `lake build`, `lake exe`, `lake test`,
 //!   `lake clean` and `lake env lean --version`.
 //!
-//! Neither needs Mathlib or the network, so it runs in gates and CI.
+//! None needs Mathlib or the network, so it runs in gates and CI.
 
 use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
@@ -23,7 +27,9 @@ pub const USAGE: &str =
       hover, definition, completion, a cancelled request, didClose, shutdown, exit: every answer
       checked, the file worker's peak RSS at most N MiB, default 2048), and, at the same time,
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
-      clean, env lean --version). Each step must finish within SECS (default 60). Fails on any
+      clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
+      stored, opened in the server and checked in the REPL with them served, every answer the
+      uncached one (spec 038 FR6). Each step must finish within SECS (default 60). Fails on any
       failed step. BIN defaults to target/slean-toolchain/bin/lean; the scratch directory is
       removed unless --keep.
 ";
@@ -353,6 +359,234 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
 
 /// Inserts `testDriver = "<exe>"` among a `lakefile.toml`'s top-level keys (after its first line,
 /// `name = …`), so that `lake test` runs that executable.
+/// The file the proof-term cache part opens: a tactic proof (whose goal `$/lean/plainGoal`
+/// shows) and a term proof (whose constant `hover` shows), both stored by a batch build first.
+const CACHED_FILE: &str = "theorem add_comm' (a b : Nat) : a + b = b + a := by
+  omega
+
+theorem add_zero' (n : Nat) : n + 0 = n := Nat.add_zero n
+";
+
+/// What one server session answers on [`CACHED_FILE`]: its diagnostics, the goal before `omega`,
+/// and the hover of `Nat.add_zero`.
+fn cached_answers(
+    bin: &Path,
+    dir: &Path,
+    env: &[(String, String)],
+    timeout: Duration,
+) -> Result<(Value, Value, Value), String> {
+    let file = dir.join("Cached.lean");
+    let uri = format!("file://{}", file.display());
+    let log = dir.join(format!("server-{}.log", env.len()));
+    let mut lsp = Lsp::start(bin, &[], dir, env, Some(&log))?;
+    let mut diags: Vec<(Option<u64>, Value)> = Vec::new();
+    let r = (|| {
+        let id = lsp.request(
+            "initialize",
+            json!({"processId": null, "rootUri": format!("file://{}", dir.display()), "capabilities": {}}),
+        )?;
+        answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        lsp.notify("initialized", json!({}))?;
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": CACHED_FILE}}),
+        )?;
+        let d = wait_version(&mut lsp, &uri, 1, timeout, &mut diags)
+            .map_err(|e| format!("waitForDiagnostics: {e}"))?;
+        let goal = {
+            let id = lsp.request(
+                "$/lean/plainGoal",
+                json!({"textDocument": {"uri": uri}, "position": {"line": 1, "character": 2}}),
+            )?;
+            answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)
+                .map_err(|e| format!("plainGoal: {e}"))?["result"]
+                .clone()
+        };
+        let col = CACHED_FILE
+            .lines()
+            .nth(3)
+            .and_then(|l| l.find("Nat.add_zero"))
+            .ok_or("no Nat.add_zero")?;
+        let hover = {
+            let id = lsp.request(
+                "textDocument/hover",
+                json!({"textDocument": {"uri": uri}, "position": {"line": 3, "character": col + 4}}),
+            )?;
+            answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?["result"].clone()
+        };
+        Ok((d, goal, hover))
+    })();
+    let _ = lsp.shutdown(timeout);
+    r
+}
+
+/// A REPL session on [`CACHED_FILE`]'s theorems: the commands alone (served from the cache), with
+/// `allTactics` and with `infotree` (both elaborated, spec 038 FR6).
+const CACHED_REPL_SESSION: &str = "{\"cmd\": \"theorem add_comm' (a b : Nat) : a + b = b + a := by\\n  omega\\n\\ntheorem add_zero' (n : Nat) : n + 0 = n := Nat.add_zero n\\n\"}
+
+{\"cmd\": \"theorem add_comm' (a b : Nat) : a + b = b + a := by\\n  omega\\n\", \"allTactics\": true}
+
+{\"cmd\": \"theorem add_zero' (n : Nat) : n + 0 = n := Nat.add_zero n\\n\", \"infotree\": \"original\"}
+
+";
+
+/// The REPL's answers to [`CACHED_REPL_SESSION`] with `env` added to its environment.
+fn repl_answers(bin: &Path, dir: &Path, env: &[(String, String)]) -> Result<String, String> {
+    use std::io::Write as _;
+    let mut cmd = Command::new(bin);
+    cmd.arg("repl")
+        .current_dir(dir)
+        .env_remove("LEAN_SYSROOT")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    child
+        .stdin
+        .take()
+        .ok_or("no stdin")?
+        .write_all(CACHED_REPL_SESSION.as_bytes())
+        .map_err(|e| e.to_string())?;
+    let o = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !o.status.success() {
+        return Err(format!(
+            "repl exited {}: {}",
+            o.status,
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// spec 038 FR6 in the language server: a file whose proofs a batch build stored opens with them
+/// served from the cache, and the goal and hover inside them are what the uncached session
+/// answers (the bodies elaborated again on demand).
+fn cache_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let file = dir.join("Cached.lean");
+    let proofs = dir.join("proofs");
+    if let Err(e) =
+        std::fs::create_dir_all(&proofs).and_then(|()| std::fs::write(&file, CACHED_FILE))
+    {
+        step(&mut steps, "cache: scratch file", || Err(e.to_string()));
+        return steps;
+    }
+    let cache = (
+        "SLEAN_PROOF_CACHE".to_string(),
+        proofs.display().to_string(),
+    );
+    let tune = ("SLEAN_TUNE".to_string(), "proof-cache-min-ms=0".to_string());
+    let ok = step(&mut steps, "cache: batch build stores the proofs", || {
+        let log = dir.join("batch.log");
+        let o = Command::new(bin)
+            .arg(&file)
+            .current_dir(dir)
+            .env_remove("LEAN_SYSROOT")
+            .env(&cache.0, &cache.1)
+            .env(&tune.0, &tune.1)
+            .env("SLEAN_LOG", format!("proof-cache={}", log.display()))
+            .output()
+            .map_err(|e| e.to_string())?;
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        let stored = text.lines().filter(|l| l.contains("stored")).count();
+        if !o.status.success() || stored < 2 {
+            return Err(format!("exit {}, {stored} stored:\n{text}", o.status));
+        }
+        Ok(format!("{stored} proofs stored"))
+    });
+    if !ok {
+        return steps;
+    }
+    let off = vec![
+        cache.clone(),
+        ("SLEAN_OFF".to_string(), "server-proof-cache".to_string()),
+    ];
+    let mut plain = None;
+    let ok = step(&mut steps, "cache: uncached session", || {
+        let a = cached_answers(bin, dir, &off, timeout)?;
+        plain = Some(a);
+        Ok("diagnostics, goal and hover".into())
+    });
+    if !ok {
+        return steps;
+    }
+    let log = dir.join("server-cache.log");
+    let on = vec![
+        cache.clone(),
+        (
+            "SLEAN_LOG".to_string(),
+            format!("proof-cache={}", log.display()),
+        ),
+    ];
+    step(&mut steps, "cache: served session answers alike", || {
+        let served = cached_answers(bin, dir, &on, timeout)?;
+        let hits = std::fs::read_to_string(&log)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| l.contains(" hit "))
+            .count();
+        if hits < 2 {
+            return Err(format!(
+                "{hits} hits: the server served no proof from the cache"
+            ));
+        }
+        let plain = plain.as_ref().ok_or("no uncached answers")?;
+        for (what, a, b) in [
+            ("diagnostics", &plain.0, &served.0),
+            ("goal", &plain.1, &served.1),
+            ("hover", &plain.2, &served.2),
+        ] {
+            if a != b {
+                return Err(format!("{what} differ: uncached {a}, served {b}"));
+            }
+            if what != "diagnostics" && a.is_null() {
+                return Err(format!("no {what}"));
+            }
+        }
+        Ok(format!("{hits} hits; diagnostics, goal and hover equal"))
+    });
+    step(&mut steps, "cache: REPL answers alike", || {
+        let log = dir.join("repl-cache.log");
+        let plain = repl_answers(
+            bin,
+            dir,
+            &[
+                (cache.0.clone(), cache.1.clone()),
+                ("SLEAN_OFF".to_string(), "repl-proof-cache".to_string()),
+            ],
+        )?;
+        let served = repl_answers(
+            bin,
+            dir,
+            &[
+                (cache.0.clone(), cache.1.clone()),
+                (
+                    "SLEAN_LOG".to_string(),
+                    format!("proof-cache={}", log.display()),
+                ),
+            ],
+        )?;
+        let hits = std::fs::read_to_string(&log)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| l.contains(" hit "))
+            .count();
+        // The plain command's two theorems only: the commands asking for tactics or info trees
+        // elaborate theirs.
+        if hits != 2 {
+            return Err(format!("{hits} hits, 2 expected"));
+        }
+        if plain != served {
+            return Err(format!("answers differ: uncached {plain}, served {served}"));
+        }
+        Ok("2 hits; every answer equal".into())
+    });
+    steps
+}
+
 fn with_test_driver(lakefile: &str, exe: &str) -> String {
     match lakefile.split_once('\n') {
         Some((first, rest)) => format!("{first}\ntestDriver = \"{exe}\"\n{rest}"),
@@ -483,13 +717,24 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("slean-ide-smoke-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     let started = Instant::now();
-    let (lsp_dir, lake_dir) = (scratch.join("lsp"), scratch.join("lake"));
+    let (lsp_dir, lake_dir, cache_dir) = (
+        scratch.join("lsp"),
+        scratch.join("lake"),
+        scratch.join("cache"),
+    );
     let lsp_bin = bin.clone();
     let lsp = std::thread::spawn(move || lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
+    let cache_bin = bin.clone();
+    let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let lake_steps = lake_workflow(&lake, &lake_dir, timeout);
-    let lsp_steps = lsp
+    let mut lsp_steps = lsp
         .join()
         .map_err(|_| "the language server part panicked")?;
+    lsp_steps.extend(
+        cache
+            .join()
+            .map_err(|_| "the proof-term cache part panicked")?,
+    );
     let mut failed = 0;
     for s in lsp_steps.iter().chain(&lake_steps) {
         let (mark, what) = match &s.outcome {

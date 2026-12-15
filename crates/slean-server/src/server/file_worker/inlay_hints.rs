@@ -361,7 +361,7 @@ pub mod hints {
                 pre.into_obj(),
                 post.into_obj(),
                 LOption::none(),
-                snapshot_info_tree(s.clone()),
+                crate::server::snapshots::snapshot_info_tree_unforced(s.clone()),
             );
             lift_io(support::run_io(&act, vec![]).map_err(IoError::from_obj))?;
         }

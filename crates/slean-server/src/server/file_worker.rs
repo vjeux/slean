@@ -2278,6 +2278,11 @@ pub fn init_and_run_worker(
 ) -> Result<Obj, IoError> {
     // spec 030 FR24: whether the fast report is wanted (recording starts at the first change).
     fast_report::init();
+    // spec 038 FR6: the worker reads the proof-term cache: a theorem whose entry the kernel accepts
+    // is not elaborated until a request needs its info trees.
+    if !slean_config::off("server-proof-cache") {
+        slean_elab::proof_cache::set_read_only();
+    }
     use lean_calls::lean::data::lsp as lsp_calls;
     let init_params = lsp_calls::communication::read_lsp_request_as::<
         lean_types::lean::data::lsp::init_shutdown::InitializeParams,

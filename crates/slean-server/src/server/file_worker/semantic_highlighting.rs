@@ -7,7 +7,7 @@
 use crate::server::async_list::{get_finished_prefix_with_timeout, wait_until};
 use crate::server::request_cancellation::request_cancellation_token_cancellation_tasks;
 use crate::server::requests::{request_m_check_cancelled, request_m_map_task_costly};
-use crate::server::snapshots::{snapshot_end_pos, snapshot_info_tree};
+use crate::server::snapshots::{snapshot_end_pos, snapshot_info_tree_unforced};
 use crate::support;
 use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
@@ -329,7 +329,7 @@ pub fn compute_semantic_tokens(
             );
         let info_based =
             crate::server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens(
-                snapshot_info_tree(s.clone()),
+                snapshot_info_tree_unforced(s.clone()),
             );
         lean_tokens.extend(syntax_based.iter().cloned());
         lean_tokens.extend(info_based.iter().cloned());

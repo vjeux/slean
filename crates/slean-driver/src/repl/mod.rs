@@ -561,6 +561,7 @@ pub fn main(args: &[String]) -> i32 {
         };
         let _ = SERVE_PATH.set(std::path::PathBuf::from(path));
         crate::verify_batch::link_ports();
+        read_proof_cache();
         slean_build::aot::load_from_env();
         slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
         let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
@@ -576,11 +577,20 @@ pub fn main(args: &[String]) -> i32 {
         return supervise::main(args);
     }
     crate::verify_batch::link_ports();
+    read_proof_cache();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     slean_build::aot::load_from_env();
     slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     lean_obj::lean_main::run_lean_main_with_args(cargs, crate::verify_batch::init, repl_main)
+}
+
+/// spec 038 FR6: the REPL reads the proof-term cache (a theorem whose entry the kernel accepts is not
+/// elaborated; nothing is written), unless `SLEAN_OFF=repl-proof-cache`.
+fn read_proof_cache() {
+    if !slean_config::off("repl-proof-cache") {
+        slean_elab::proof_cache::set_read_only();
+    }
 }
 
 /// The reference REPL's `main`: `initSearchPath (← Lean.findSysroot)`, then the loop. An

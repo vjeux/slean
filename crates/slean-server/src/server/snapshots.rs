@@ -32,8 +32,22 @@ pub fn snapshot_msg_log(s: &Snapshot) -> MessageLog {
 }
 
 /// `Lean.Server.Snapshots.Snapshot.infoTree s`: the command's one info tree, its lazy parts
-/// substituted.
+/// substituted, and the bodies served from the proof-term cache elaborated again for their info
+/// trees (spec 038 FR6), so that a request inside one sees what the uncached body gives.
 pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
+    slean_elab::proof_cache::force_deferred(&snapshot_info_tree_raw(s))
+}
+
+/// [`snapshot_info_tree`] with the bodies served from the proof-term cache left as served (their
+/// info trees elaborated again only if a request already needed them): what the requests that
+/// cover a whole file (semantic tokens, inlay hints) read, so that opening a file elaborates no
+/// body the cache served.
+pub fn snapshot_info_tree_unforced(s: Snapshot) -> InfoTree {
+    slean_elab::proof_cache::forced_so_far(&snapshot_info_tree_raw(s))
+}
+
+/// The command's one info tree, its lazy parts substituted.
+fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
     let st = slean_elab::info_tree::basic::info_state_substitute_lazy(
         s.cmd_state().info_state().clone(),
     );
