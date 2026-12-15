@@ -2231,9 +2231,7 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
         return h.clone();
     }
     let found = (|| {
-        let recorded = slean_olean::summary::lookup(&path, &id)
-            .and_then(|s| s.ir.clone())
-            .filter(|ir| ir.at == at as u64);
+        let recorded = slean_olean::summary::lookup_ir(&path, &id).filter(|ir| ir.at == at as u64);
         let hashes = match recorded {
             Some(ir) => ir.hashes,
             None => {

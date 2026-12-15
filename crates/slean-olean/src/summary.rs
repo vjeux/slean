@@ -167,8 +167,9 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 /// Bumped when a summary's content or encoding changes: a log of another version is not read.
 /// Version 2: each import record starts with its length. Version 3: an IR file's declarations
 /// ([`IrDecls`]). Version 4: an entry's payload starts with its file path's hash, so that a
-/// library's log keeps only each path's last summary when it is compacted ([`shard`]).
-const VERSION: u32 = 4;
+/// library's log keeps only each path's last summary when it is compacted ([`shard`]). Version 5:
+/// an IR file's declarations are kept in a log of their own ([`ir_library`]).
+const VERSION: u32 = 5;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
@@ -311,6 +312,32 @@ fn logs_dir() -> Option<PathBuf> {
 /// The library a module file belongs to, whose log holds its summary: the path up to its last
 /// `/lib/lean/` (a package's build output, the toolchain's library), else its directory. An
 /// import of `Init` alone reads the toolchain's log only.
+/// The key of the log of the IR files of `path`'s library ([`library_of`]): their declarations'
+/// hashes ([`IrDecls`]) are kept apart, read only by the lookups that use them ([`lookup_ir`]), so
+/// that a process that uses none reads none (a Lean toolchain's took its log from 0.7 to 2.9 MB, and
+/// `lean` on an empty file read and hashed all of it: 4 M instructions).
+fn ir_library(path: &[u8]) -> Vec<u8> {
+    let mut l = library_of(path).to_vec();
+    l.extend_from_slice(b"\0ir");
+    l
+}
+
+/// The declarations recorded for the IR file `path` of identity `id` ([`note_ir`]), if any.
+pub fn lookup_ir(path: &[u8], id: &FileId) -> Option<IrDecls> {
+    let w = words(id);
+    let mut r = record().lock().unwrap();
+    r.key?;
+    let s = shard(&mut r, &ir_library(path));
+    if let Some(k) = s.known.get(&w) {
+        return k.ir.clone();
+    }
+    let (start, end, _) = *s.index.get(&w)?;
+    // Checked when the log was read; past the path's hash.
+    let sum = std::sync::Arc::new(decode(s.bytes.get(start + 8..end)?)?);
+    s.known.insert(w, sum.clone());
+    sum.ir.clone()
+}
+
 fn library_of(path: &[u8]) -> &[u8] {
     // Each `/` from the end: the directory up to it, when that ends in `/lib/lean/`.
     let dir = match path.iter().rposition(|&c| c == b'/') {
@@ -620,7 +647,7 @@ pub fn note_ir(path: &[u8], id: &FileId, ir: IrDecls) -> std::sync::Arc<Summary>
     let w = words(id);
     let mut r = record().lock().unwrap();
     let key = r.key;
-    let sh = shard(&mut r, library_of(path));
+    let sh = shard(&mut r, &ir_library(path));
     let mut s = match sh.known.get(&w) {
         Some(k) => (**k).clone(),
         None => match sh.index.get(&w) {
