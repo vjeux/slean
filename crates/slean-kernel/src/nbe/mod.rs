@@ -996,7 +996,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // A session's terms go; its universe levels (and their substitution caches) are mostly
         // the next session's, and stay until the overlay holds `LEVEL_KEEP` of them. An overlay
         // a session grew past four normal sessions' terms gives its room back (spec 014 FR17).
-        let values = self.session.max(INITIAL_VALUES);
+        let values = self.session;
         if self.st.num_local_exprs() > 4 * values {
             self.st.clear_and_shrink(values);
         } else if self.st.num_local_levels() < LEVEL_KEEP {
@@ -1124,7 +1124,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 m.shrink_to(n);
             }
         }
-        let values = self.session.max(INITIAL_VALUES);
+        let values = self.session;
         vec(&mut self.vals, values);
         vec(&mut self.memo, values);
         vec(&mut self.spine, values);

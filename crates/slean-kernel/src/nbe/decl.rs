@@ -276,12 +276,25 @@ pub struct Worker<
     pub(crate) tc: Checker<'a>,
 }
 
-/// Local terms the reference port keeps before starting a new session.
+/// Local terms the reference port keeps before starting a new session, at most.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Worker<'a, OVERLAY, FLAT, L>
 {
+    /// The local terms past which the worker's reference port starts a new session: four of the
+    /// evaluation-based checker's sessions, from 2^20 to [`REF_SESSION_EXPRS`] (spec 014 FR17:
+    /// on the RH export, at 2^22 for every worker, each kept a 227 MiB reference overlay).
+    fn ref_limit(&self) -> usize {
+        (4 * self.vk.session).clamp(1 << 20, REF_SESSION_EXPRS)
+    }
+
+    /// The local terms the reference port keeps room for after a session it grew past
+    /// [`Worker::ref_limit`].
+    fn ref_keep(&self) -> usize {
+        self.vk.session.max(1 << 18)
+    }
+
     /// A worker for the declarations of `env` (built by [`crate::build_env`]).
     pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a, OVERLAY, FLAT, L> {
         Worker {
@@ -360,10 +373,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if let ExportDecl::Inductive { types, ctors, recs } = &decls[k] {
             // The reference port checks the block; the evaluation-based checker type-checks
             // the block's own terms for it, with its session's caches.
-            if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
+            if self.tc.st.num_local_exprs() > self.ref_limit() {
                 // Giving back what a heavy block grew the overlay and caches to (gruszka-verify on
                 // FLT: 0.86 GiB held after them).
-                self.tc.reset_declaration(REF_SESSION_EXPRS);
+                self.tc.reset_declaration(self.ref_keep());
             }
             #[cfg(feature = "nbe-stats")]
             let t = std::time::Instant::now();
@@ -425,10 +438,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r => r,
             }
         } else {
-            if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
+            if self.tc.st.num_local_exprs() > self.ref_limit() {
                 // Giving back what a heavy block grew the overlay and caches to (gruszka-verify on
                 // FLT: 0.86 GiB held after them).
-                self.tc.reset_declaration(REF_SESSION_EXPRS);
+                self.tc.reset_declaration(self.ref_keep());
             }
             #[cfg(feature = "nbe-stats")]
             let t = std::time::Instant::now();
@@ -527,7 +540,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r => return r,
             }
         }
-        if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
+        if self.tc.st.num_local_exprs() > self.ref_limit() {
             self.tc.reset_session();
         }
         if !matches!(port, Some((_, e)) if *e == self.tc.epoch) {
