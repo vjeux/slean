@@ -20,4 +20,5 @@ slean-init = { path = "../slean-init" }
 slean-data = { path = "../slean-data" }
 # `ModuleHeader`'s `ToJson` (setup-file's header), ported there.
 slean-env = { path = "../slean-env" }
+slean-version = { path = "../slean-version" }
 serde_json = { workspace = true }

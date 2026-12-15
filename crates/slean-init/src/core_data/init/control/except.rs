@@ -55,7 +55,6 @@ lean_obj::import! {
     pap fn p_try_catch_lam_0() -> Closure = "l_ExceptT_tryCatch___redArg___lam__0" / 3;
     pap fn p_orelse_lam_0_boxed() -> Closure = "l_MonadExcept_orelse_x27___redArg___lam__0___boxed" / 4;
     pap fn p_orelse_lam_1_boxed() -> Closure = "l_MonadExcept_orelse_x27___redArg___lam__1___boxed" / 5;
-    pap fn p_attach_except_lam_0() -> Closure = "l_instMonadAttachExcept___redArg___lam__0" / 2;
     pap fn p_attach_lam_0() -> Closure = "l_instMonadAttachExceptTOfMonad___redArg___lam__0" / 1;
     pap fn p_attach_lam_1() -> Closure = "l_instMonadAttachExceptTOfMonad___redArg___lam__1" / 5;
     pap fn p_control_lam_0_boxed() -> Closure = "l_instMonadControlExceptTOfMonad___redArg___lam__0___boxed" / 2;
@@ -768,9 +767,16 @@ pub fn finally_lam_2(finally: Obj, bind: Obj, k: Obj, x: Obj, h: Obj) -> Obj {
     app_bind(&bind, r, k)
 }
 
-/// `instance : MonadAttach (Except ε)`: `attach x` is `x` (the proofs are erased).
-pub fn inst_monad_attach_except() -> MonadAttach<Except<Obj, Obj>> {
-    MonadAttach::from_obj({ p_attach_except_lam_0().into_obj() })
+slean_version::if_ge_4_35! {
+    lean_obj::import! {
+        pap fn p_attach_except_lam_0() -> Closure = "l_instMonadAttachExcept___redArg___lam__0" / 2;
+    }
+
+    /// `instance : MonadAttach (Except ε)`: `attach x` is `x` (the proofs are erased; added in
+    /// v4.35, spec 036 FR4).
+    pub fn inst_monad_attach_except() -> MonadAttach<Except<Obj, Obj>> {
+        MonadAttach::from_obj({ p_attach_except_lam_0().into_obj() })
+    }
 }
 
 /// `attach x` (its `_redArg._lam_0`).

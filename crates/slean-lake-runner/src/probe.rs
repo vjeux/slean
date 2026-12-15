@@ -32,8 +32,6 @@ lean_obj::import! {
     fn build_info_fetch(alpha: Obj, info: Obj, inst: Obj, a0: Obj, a1: &Obj, a2: &Obj, a3: &Obj, a4: &Obj, a5: Obj) -> Obj = "l_Lake_BuildInfo_fetch";
     /// `Lake.mkJobQueue` (`BaseIO`).
     fn mk_job_queue() -> Obj = "l_Lake_mkJobQueue";
-    /// `Lake.mkBuildContext ws cfg jobs cancelTk?` (Lake/Build/Run.lean, private; `BaseIO`).
-    fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel: Obj) -> Obj = "l___private_Lake_Build_Run_0__Lake_mkBuildContext";
     /// `Lake.Workspace.startBuild bctx build caption` (Lake/Build/Run.lean, private; `BaseIO`).
     fn start_build(alpha: Obj, bctx: &Obj, build: Obj, caption: Obj) -> Obj = "l___private_Lake_Build_Run_0__Lake_Workspace_startBuild";
     /// `Lake.Job.wait job` (`BaseIO`).
@@ -48,6 +46,24 @@ lean_obj::import! {
     fn st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
     /// `System.FilePath.pathExists p`.
     fn path_exists(p: &FilePath) -> bool = "l_System_FilePath_pathExists";
+}
+
+// spec 036 FR4: Lean 4.35 renamed private `Lake.mkBuildContext'` (3 args) to `Lake.mkBuildContext`
+// (4 args, adding `cancelTk?`).
+slean_version::if_ge_4_35! {
+    lean_obj::import! {
+        /// `Lake.mkBuildContext ws cfg jobs cancelTk?` (Lake/Build/Run.lean, private; `BaseIO`).
+        fn mk_build_context_raw(ws: Obj, cfg: Obj, jobs: Obj, cancel: Obj) -> Obj = "l___private_Lake_Build_Run_0__Lake_mkBuildContext";
+    }
+    fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj) -> Obj {
+        mk_build_context_raw(ws, cfg, jobs, Obj::boxed(0))
+    }
+}
+slean_version::if_lt_4_35! {
+    lean_obj::import! {
+        /// `Lake.mkBuildContext' ws cfg jobs` (Lake/Build/Run.lean <= v4.34, private; `BaseIO`).
+        fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj) -> Obj = "l___private_Lake_Build_Run_0__Lake_mkBuildContext_x27";
+    }
 }
 
 /// `Lake.Hash.nil` (Lake/Build/Trace.lean: `mk 1723`, as `Name.anonymous`).
@@ -114,7 +130,7 @@ fn probe(ws: &Obj, lib: &Obj) -> serde_json::Map<String, serde_json::Value> {
     })
     .into_obj();
     let jobs = mk_job_queue();
-    let bctx = mk_build_context(ws.clone(), no_build_config(), jobs.clone(), Obj::boxed(0));
+    let bctx = mk_build_context(ws.clone(), no_build_config(), jobs.clone());
     let root = start_build(
         Obj::boxed(0),
         &bctx,
