@@ -11,7 +11,7 @@
 //! hash, buckets, insertion, growth and fold order (Std/Data/DHashMap/Internal/Defs.lean).
 //!
 //! A run gives up ([`Abort`]) where it would leave the integers or the pure algorithm: a value
-//! past `i128`, a hard equality (whose `bmod` term is a new atom, in `OmegaM`), or Lean's
+//! past `i64`, a hard equality (whose `bmod` term is a new atom, in `OmegaM`), or Lean's
 //! `data[0]!` on an empty selection (a panic message); the caller then runs Lean's.
 
 #![forbid(unsafe_code)]
@@ -86,7 +86,7 @@ pub struct Fact {
 /// Why a run gave up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Abort {
-    /// A value past `i128`.
+    /// A value past `i64`.
     Overflow,
     /// A hard equality: `dealWithHardEquality` adds an atom (`OmegaM`).
     HardEquality,
@@ -105,21 +105,28 @@ pub enum Outcome {
 
 type R<T> = Result<T, Abort>;
 
+/// A value of the run: within `i64`, whose proof literals are boxed natural numbers in Lean (a
+/// bigger one's literal is a number object, whose identity the .olean shows: spec 001 FR3).
+fn small(v: Option<i128>) -> R<i128> {
+    v.filter(|v| i64::try_from(*v).is_ok())
+        .ok_or(Abort::Overflow)
+}
+
 fn add(a: i128, b: i128) -> R<i128> {
-    a.checked_add(b).ok_or(Abort::Overflow)
+    small(a.checked_add(b))
 }
 
 fn mul(a: i128, b: i128) -> R<i128> {
-    a.checked_mul(b).ok_or(Abort::Overflow)
+    small(a.checked_mul(b))
 }
 
 fn neg(a: i128) -> R<i128> {
-    a.checked_neg().ok_or(Abort::Overflow)
+    small(a.checked_neg())
 }
 
 /// `Int./` (`Int.ediv`): rounded so that the remainder is nonnegative.
 fn ediv(a: i128, b: i128) -> R<i128> {
-    a.checked_div_euclid(b).ok_or(Abort::Overflow)
+    small(a.checked_div_euclid(b))
 }
 
 /// `Nat.gcd a.natAbs b`.

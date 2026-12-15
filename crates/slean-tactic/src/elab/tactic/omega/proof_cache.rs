@@ -69,6 +69,14 @@ struct Run {
     /// recorded that it contains, as its index in `branches` (-1: none). A hypothesis pushed later
     /// can't occur in it, so [`lambda_branch`] skips it.
     depths: FxHashMap<usize, (Expr, i32)>,
+    /// By address (the term kept alive here): whether the term holds a big natural number literal
+    /// ([`holds_big_literal`]).
+    big: FxHashMap<usize, (Expr, bool)>,
+    /// The big number objects every build reaches as the same object: those of the local context
+    /// and of the atoms, by address ([`note_preexisting`]).
+    preexisting: FxHashMap<usize, Obj>,
+    /// The terms [`note_preexisting`] walked, by address.
+    noted: FxHashMap<usize, Expr>,
 }
 
 thread_local! {
@@ -95,8 +103,12 @@ fn with_top<R>(f: impl FnOnce(&mut Run) -> R) -> Option<R> {
     RUNS.with(|r| r.borrow_mut().last_mut().map(f))
 }
 
-/// `build` once per value of `i` in the current run.
+/// `build` once per value of `i` in the current run, when `i` fits an `i64`: a bigger one's term
+/// holds a big number object, which Lean builds afresh (see [`holds_big_literal`]).
 pub fn int_expr(i: &Int, build: impl FnOnce() -> Expr) -> Expr {
+    if i.to_i64().is_none() {
+        return build();
+    }
     let k = int_key(i);
     if let Some(Some(e)) = with_top(|r| r.ints.get(&k).cloned()) {
         return e;
@@ -106,9 +118,9 @@ pub fn int_expr(i: &Int, build: impl FnOnce() -> Expr) -> Expr {
     e
 }
 
-/// `build` once per value of `c` in the current run.
+/// `build` once per value of `c` in the current run, when its integers fit an `i64`.
 pub fn coeffs_expr(c: &Coeffs, build: impl FnOnce() -> Expr) -> Expr {
-    if with_top(|_| ()).is_none() {
+    if with_top(|_| ()).is_none() || c.iter().any(|a| a.to_i64().is_none()) {
         return build();
     }
     let k = coeffs_key(c);
@@ -120,10 +132,14 @@ pub fn coeffs_expr(c: &Coeffs, build: impl FnOnce() -> Expr) -> Expr {
     e
 }
 
-/// `build` once per value of `s` in the current run.
+/// `build` once per value of `s` in the current run, when its bounds fit an `i64`.
 pub fn constraint_expr(s: &Constraint, build: impl FnOnce() -> Expr) -> Expr {
     use lean_types::init::omega::constraint::ConstraintApi;
-    if with_top(|_| ()).is_none() {
+    if with_top(|_| ()).is_none()
+        || [s.lower_bound(), s.upper_bound()]
+            .iter()
+            .any(|b| b.get().is_some_and(|a| a.to_i64().is_none()))
+    {
         return build();
     }
     let k = (
@@ -214,9 +230,9 @@ pub trait FreshNames {
 }
 
 /// The proof `build` gives for `key`, built once per run and shared. Lean builds it at every use:
-/// each later use draws from the name generator what Lean's build would. The second build is
-/// done (its term dropped) to measure that, and every later one skips that many names. A
-/// failure is not remembered. Outside a run, `build` is called.
+/// each later use draws from the name generator what Lean's build would. When the first build
+/// drew names, the second is done (its term dropped) to measure what a later one draws, and every
+/// later one skips that many names. A failure is not remembered. Outside a run, `build` is called.
 pub fn memo<M: FreshNames, E>(
     m: &mut M,
     key: Key,
@@ -262,10 +278,23 @@ pub fn memo<M: FreshNames, E>(
             Ok(t)
         }
         Hit::Miss => {
+            let (p0, i0) = m.fresh_state();
             let t = build(m)?;
-            // A proof with metavariables may read differently once they are assigned: rebuilt.
-            let draws = if t.has_mvar() {
+            let (p1, i1) = m.fresh_state();
+            // Rebuilt at each use: a proof with metavariables (it may read differently once they are
+            // assigned), and one with a big literal (spec 001 FR3: the .olean holds one copy of each
+            // big number object, not shared by structure, so Lean's fresh one at each build shows).
+            // A build that drew no fresh name needs no second build to measure it: Meta's caches only
+            // grow during the run, so a later build does a part of this one's work.
+            if matches!(key, Key::Atoms(_)) {
+                // The atoms are kept in the state: each build reaches the same objects.
+                note_preexisting(&t);
+            }
+            let big = with_top(|r| holds_big_literal(r, &t)).unwrap_or(true);
+            let draws = if t.has_mvar() || big {
                 Draws::Always
+            } else if i1 == i0 && slean_leanobj::obj::name_eq(&p0, &p1) {
+                Draws::Again(0)
             } else {
                 Draws::Unknown
             };
@@ -339,6 +368,85 @@ fn record_depths(r: &mut Run, e: &Expr) -> i32 {
         r.depths.insert(addr(x.as_obj()), (x.clone(), d));
     }
     known(r, e).unwrap_or(-1)
+}
+
+/// The number object of `Literal.natVal n` (constructor 0) when `n` is one, not a boxed scalar.
+fn big_number(lit: &Obj) -> Option<&Obj> {
+    let l = lit.ctor()?;
+    let v = l.fields().first()?;
+    (l.tag() == 0 && !v.is_scalar()).then_some(v)
+}
+
+/// Records the big number objects `e` reaches as ones every build reaches as the same object (`e`
+/// is of the local context, or the atoms term): a cached proof holding them is shared.
+pub fn note_preexisting(e: &Expr) {
+    use slean_leanobj::obj::{ExprKind, ExprNode};
+    with_top(|r| {
+        let mut todo = vec![e.clone()];
+        while let Some(x) = todo.pop() {
+            if r.noted.insert(addr(x.as_obj()), x.clone()).is_some() {
+                continue;
+            }
+            let n = ExprNode::of(&x);
+            match n.kind {
+                ExprKind::App => todo.extend([n.expr(0).clone(), n.expr(1).clone()]),
+                ExprKind::Lambda | ExprKind::Pi => {
+                    todo.extend([n.expr(1).clone(), n.expr(2).clone()])
+                }
+                ExprKind::Let => {
+                    todo.extend([n.expr(1).clone(), n.expr(2).clone(), n.expr(3).clone()])
+                }
+                ExprKind::MData => todo.push(n.expr(1).clone()),
+                ExprKind::Proj => todo.push(n.expr(2).clone()),
+                ExprKind::Lit => {
+                    if let Some(v) = big_number(&n.fields[0]) {
+                        r.preexisting.insert(addr(v), v.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
+}
+
+/// Whether `e` holds a natural number literal past the boxed range (an `mpz` object): Lean's
+/// .olean compactor shares every other object by its bytes, but writes each big number object
+/// it reaches as its own copy (`insert_mpz`, src/runtime/compact.cpp), so which of them are one
+/// object shows in the file. Each distinct subterm is walked once per run.
+fn holds_big_literal(r: &mut Run, e: &Expr) -> bool {
+    use slean_leanobj::obj::{ExprKind, ExprNode};
+    let known = |r: &Run, x: &Expr| r.big.get(&addr(x.as_obj())).map(|(_, b)| *b);
+    let mut todo: Vec<(Expr, bool)> = vec![(e.clone(), false)];
+    while let Some((x, expanded)) = todo.pop() {
+        if known(r, &x).is_some() {
+            continue;
+        }
+        let n = ExprNode::of(&x);
+        let kids: Vec<&Expr> = match n.kind {
+            ExprKind::App => vec![n.expr(0), n.expr(1)],
+            ExprKind::Lambda | ExprKind::Pi => vec![n.expr(1), n.expr(2)],
+            ExprKind::Let => vec![n.expr(1), n.expr(2), n.expr(3)],
+            ExprKind::MData => vec![n.expr(1)],
+            ExprKind::Proj => vec![n.expr(2)],
+            _ => vec![],
+        };
+        if !expanded && kids.iter().any(|k| known(r, k).is_none()) {
+            todo.push((x.clone(), true));
+            for k in kids {
+                if known(r, k).is_none() {
+                    todo.push((k.clone(), false));
+                }
+            }
+            continue;
+        }
+        let big = if n.kind == ExprKind::Lit {
+            big_number(&n.fields[0]).is_some_and(|v| !r.preexisting.contains_key(&addr(v)))
+        } else {
+            kids.iter().any(|k| known(r, k).unwrap_or(true))
+        };
+        r.big.insert(addr(x.as_obj()), (x.clone(), big));
+    }
+    known(r, e).unwrap_or(true)
 }
 
 /// Runs `f` in the case split's branch that assumes `h`.
