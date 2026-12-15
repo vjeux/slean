@@ -7,18 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Term.instInhabitedMatchAltView.default`.
-pub fn lean_elab_term_inst_inhabited_match_alt_view_default<P0>(
-    _p0: P0,
-) -> lean_types::lean::elab::match_alt_view::MatchAltView {
+pub fn lean_elab_term_inst_inhabited_match_alt_view_default<P0>(_p0: P0,
+        ) -> lean_types::lean::elab::match_alt_view::MatchAltView {
     <lean_types::lean::elab::match_alt_view::MatchAltView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedMatchAltView`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_inst_inhabited_match_alt_view<A1: lean_obj::Value>(
-    _x_1: &A1,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_ELAB_TERM_INSTINHABITEDMATCHALTVIEW_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+pub fn lean_elab_term_inst_inhabited_match_alt_view<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_ELAB_TERM_INSTINHABITEDMATCHALTVIEW_DEFAULT___CLOSED__0.get().clone();
     x_2
+}
 }

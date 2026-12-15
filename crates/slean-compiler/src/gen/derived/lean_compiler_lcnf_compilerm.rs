@@ -7,43 +7,33 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default`.
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context_default()
--> lean_types::lean::compiler::lcnf::compiler_m::Context {
+pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context_default() -> lean_types::lean::compiler::lcnf::compiler_m::Context {
     <lean_types::lean::compiler::lcnf::compiler_m::Context as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::Context> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::Context>>::mk(<lean_types::lean::compiler::lcnf::compiler_m::Context as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::Context> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::Context>>::mk(
+        <lean_types::lean::compiler::lcnf::compiler_m::Context as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.CompilerM.instInhabitedState.default`.
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_state_default()
--> lean_types::lean::compiler::lcnf::compiler_m::State {
+pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_state_default() -> lean_types::lean::compiler::lcnf::compiler_m::State {
     <lean_types::lean::compiler::lcnf::compiler_m::State as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.CompilerM.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::State>>::mk(<lean_types::lean::compiler::lcnf::compiler_m::State as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::State>>::mk(
+        <lean_types::lean::compiler::lcnf::compiler_m::State as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedNormFVarResult.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default()
--> lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult {
+pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default() -> lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult {
     <lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedNormFVarResult`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult,
-    >>::mk(
-        <lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult>>::mk(
+        <lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedPhase.default`: a scalar constant.
 pub fn lean_compiler_lcnf_inst_inhabited_phase_default() -> u8 {
@@ -54,46 +44,24 @@ pub fn lean_compiler_lcnf_inst_inhabited_phase() -> u8 {
     lean_compiler_lcnf_inst_inhabited_phase_default()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCacheExtension`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_inst_inhabited_cache_extension<
-    A3: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    _x_3: &A3,
-    _x_4: &A4,
-) -> lean_obj::Obj {
-    let x_5: lean_obj::Obj =
-        K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
+pub fn lean_compiler_lcnf_inst_inhabited_cache_extension<A3: lean_obj::Value, A4: lean_obj::Value>(_x_3: &A3,
+        _x_4: &A4) -> lean_obj::Obj {
+    let x_5: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_5
 }
 /// `Lean.Compiler.LCNF.instInhabitedCacheExtension.default`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_inst_inhabited_cache_extension_default<
-    A3: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    _x_3: &A3,
-    _x_4: &A4,
-) -> lean_obj::Obj {
-    let x_5: lean_obj::Obj =
-        K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
+pub fn lean_compiler_lcnf_inst_inhabited_cache_extension_default<A3: lean_obj::Value, A4: lean_obj::Value>(_x_3: &A3,
+        _x_4: &A4) -> lean_obj::Obj {
+    let x_5: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_5
 }
 /// `Lean.Compiler.LCNF.Phase.impure.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_impure_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_phase_impure_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.LCNF.Phase.mono.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_mono_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_phase_mono_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -104,10 +72,7 @@ lean_types::lean_elim! {
     0 => (0), 1 => k, _ => unreachable
 }
 /// `Lean.Compiler.LCNF.Phase.base.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_base_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_phase_base_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -124,42 +89,26 @@ lean_types::lean_elim! {
     0 => (0), 1 => k, _ => unreachable
 }
 /// `Lean.Compiler.LCNF.Phase.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_phase_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Compiler.LCNF.instDecidableEqPhase`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_inst_decidable_eq_phase<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
->(
-    x_1: A1,
-    x_2: A2,
-) -> bool {
+pub fn lean_compiler_lcnf_inst_decidable_eq_phase<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
+        x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
     let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
-    let x_7: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_4,
-        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-        ),
-    );
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
+    let x_7: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)));
     (x_7) != 0
+}
 }

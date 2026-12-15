@@ -7,21 +7,23 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.instInhabitedTraceElem.default`.
 pub fn lean_inst_inhabited_trace_elem_default() -> lean_types::lean::util::trace::TraceElem {
     <lean_types::lean::util::trace::TraceElem as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedTraceElem`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_trace_elem()
--> lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceElem> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceElem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::trace::TraceElem>>::mk(<lean_types::lean::util::trace::TraceElem as Inhabited>::default_value())
+pub fn lean_inst_inhabited_trace_elem() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceElem> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceElem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::trace::TraceElem>>::mk(
+        <lean_types::lean::util::trace::TraceElem as Inhabited>::default_value())
 }
 /// `Lean.instInhabitedTraceState.default`.
 pub fn lean_inst_inhabited_trace_state_default() -> lean_types::lean::util::trace::TraceState {
     <lean_types::lean::util::trace::TraceState as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedTraceState`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_trace_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::trace::TraceState>>::mk(<lean_types::lean::util::trace::TraceState as Inhabited>::default_value())
+pub fn lean_inst_inhabited_trace_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::trace::TraceState>>::mk(
+        <lean_types::lean::util::trace::TraceState as Inhabited>::default_value())
+}
 }

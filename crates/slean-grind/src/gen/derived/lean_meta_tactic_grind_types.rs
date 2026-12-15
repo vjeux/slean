@@ -7,22 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.instInhabitedActionResult.default`.
-pub fn lean_meta_grind_inst_inhabited_action_result_default()
--> lean_types::lean::meta::tactic::grind::types::ActionResult {
+pub fn lean_meta_grind_inst_inhabited_action_result_default() -> lean_types::lean::meta::tactic::grind::types::ActionResult {
     <lean_types::lean::meta::tactic::grind::types::ActionResult as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedActionResult`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_action_result()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult>
-{
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ActionResult>>::mk(<lean_types::lean::meta::tactic::grind::types::ActionResult as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_action_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ActionResult>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::ActionResult as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instBEqCanonArgKey.beq`.
-pub fn lean_meta_grind_inst_beq_canon_arg_key_beq(
-    a: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
-    b: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
-) -> bool {
+pub fn lean_meta_grind_inst_beq_canon_arg_key_beq(a: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
+        b: &lean_types::lean::meta::tactic::grind::types::CanonArgKey) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -30,14 +27,13 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqCanonArgKey`: the closure over its one method.
-pub fn lean_meta_grind_inst_beq_canon_arg_key()
--> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_beq_canon_arg_key_closure()))
+pub fn lean_meta_grind_inst_beq_canon_arg_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
+        lean_obj::Value::into_obj(lean_meta_grind_inst_beq_canon_arg_key_closure()))
 }
 /// `Lean.Meta.Grind.instHashableCanonArgKey.hash`.
 pub fn lean_meta_grind_inst_hashable_canon_arg_key_hash(
-    x: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
-) -> u64 {
+        x: &lean_types::lean::meta::tactic::grind::types::CanonArgKey) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -45,209 +41,157 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_hashable_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.instHashableCanonArgKey`: the closure over its one method.
-pub fn lean_meta_grind_inst_hashable_canon_arg_key()
--> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_canon_arg_key_closure()))
+pub fn lean_meta_grind_inst_hashable_canon_arg_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
+        lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_canon_arg_key_closure()))
 }
 /// `Lean.Meta.Grind.instInhabitedCaseTrace.default`.
-pub fn lean_meta_grind_inst_inhabited_case_trace_default()
--> lean_types::lean::meta::tactic::grind::types::CaseTrace {
+pub fn lean_meta_grind_inst_inhabited_case_trace_default() -> lean_types::lean::meta::tactic::grind::types::CaseTrace {
     <lean_types::lean::meta::tactic::grind::types::CaseTrace as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedCaseTrace`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_case_trace()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CaseTrace>>::mk(<lean_types::lean::meta::tactic::grind::types::CaseTrace as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_case_trace() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CaseTrace>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::CaseTrace as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.Clean.instInhabitedState.default`.
-pub fn lean_meta_grind_clean_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::grind::types::CleanState {
+pub fn lean_meta_grind_clean_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::CleanState {
     <lean_types::lean::meta::tactic::grind::types::CleanState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Clean.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_clean_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CleanState>>::mk(<lean_types::lean::meta::tactic::grind::types::CleanState as Inhabited>::default_value())
+pub fn lean_meta_grind_clean_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CleanState>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::CleanState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedCounters.default`.
-pub fn lean_meta_grind_inst_inhabited_counters_default()
--> lean_types::lean::meta::tactic::grind::types::Counters {
+pub fn lean_meta_grind_inst_inhabited_counters_default() -> lean_types::lean::meta::tactic::grind::types::Counters {
     <lean_types::lean::meta::tactic::grind::types::Counters as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedCounters`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_counters()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::Counters>>::mk(<lean_types::lean::meta::tactic::grind::types::Counters as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_counters() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::Counters>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::Counters as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default`.
-pub fn lean_meta_grind_inst_inhabited_delayed_theorem_instance_default()
--> lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance {
+pub fn lean_meta_grind_inst_inhabited_delayed_theorem_instance_default() -> lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance {
     <lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_delayed_theorem_instance()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance>>::mk(<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_delayed_theorem_instance() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedState.default`.
-pub fn lean_meta_grind_ematch_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::grind::types::EMatchState {
+pub fn lean_meta_grind_ematch_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::EMatchState {
     <lean_types::lean::meta::tactic::grind::types::EMatchState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_ematch_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchState>>::mk(<lean_types::lean::meta::tactic::grind::types::EMatchState as Inhabited>::default_value())
+pub fn lean_meta_grind_ematch_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchState>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::EMatchState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default`.
-pub fn lean_meta_grind_inst_inhabited_ematch_diag_info_default()
--> lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo {
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_info_default() -> lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo {
     <lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_ematch_diag_info() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo,
-    >>::mk(
-        <lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode.default`.
-pub fn lean_meta_grind_inst_inhabited_ematch_diag_node_default()
--> lean_types::lean::meta::tactic::grind::types::EMatchDiagNode {
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_node_default() -> lean_types::lean::meta::tactic::grind::types::EMatchDiagNode {
     <lean_types::lean::meta::tactic::grind::types::EMatchDiagNode as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_ematch_diag_node() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::types::EMatchDiagNode,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::grind::types::EMatchDiagNode,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::grind::types::EMatchDiagNode,
-    >>::mk(
-        <lean_types::lean::meta::tactic::grind::types::EMatchDiagNode as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_node() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagNode> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagNode> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchDiagNode>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::EMatchDiagNode as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default`.
-pub fn lean_meta_grind_inst_inhabited_ematch_diag_source_default()
--> lean_types::lean::meta::tactic::grind::types::EMatchDiagSource {
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_source_default() -> lean_types::lean::meta::tactic::grind::types::EMatchDiagSource {
     <lean_types::lean::meta::tactic::grind::types::EMatchDiagSource as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_ematch_diag_source() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::types::EMatchDiagSource,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource>>::mk(<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_source() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::EMatchDiagSource as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedENode.default`.
-pub fn lean_meta_grind_inst_inhabited_enode_default()
--> lean_types::lean::meta::tactic::grind::types::ENode {
+pub fn lean_meta_grind_inst_inhabited_enode_default() -> lean_types::lean::meta::tactic::grind::types::ENode {
     <lean_types::lean::meta::tactic::grind::types::ENode as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedENode`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_enode()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ENode>>::mk(<lean_types::lean::meta::tactic::grind::types::ENode as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_enode() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ENode>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::ENode as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedGoal.default`.
-pub fn lean_meta_grind_inst_inhabited_goal_default()
--> lean_types::lean::meta::tactic::grind::types::Goal {
+pub fn lean_meta_grind_inst_inhabited_goal_default() -> lean_types::lean::meta::tactic::grind::types::Goal {
     <lean_types::lean::meta::tactic::grind::types::Goal as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedGoal`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_goal()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::Goal>>::mk(<lean_types::lean::meta::tactic::grind::types::Goal as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_goal() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::Goal>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::Goal as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedGoalState.default`.
-pub fn lean_meta_grind_inst_inhabited_goal_state_default()
--> lean_types::lean::meta::tactic::grind::types::GoalState {
+pub fn lean_meta_grind_inst_inhabited_goal_state_default() -> lean_types::lean::meta::tactic::grind::types::GoalState {
     <lean_types::lean::meta::tactic::grind::types::GoalState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedGoalState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_goal_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::GoalState>>::mk(<lean_types::lean::meta::tactic::grind::types::GoalState as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_goal_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::GoalState>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::GoalState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.Injective.instInhabitedState.default`.
-pub fn lean_meta_grind_injective_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::grind::types::InjectiveState {
+pub fn lean_meta_grind_injective_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::InjectiveState {
     <lean_types::lean::meta::tactic::grind::types::InjectiveState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Injective.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_injective_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::types::InjectiveState,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::grind::types::InjectiveState,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::grind::types::InjectiveState,
-    >>::mk(
-        <lean_types::lean::meta::tactic::grind::types::InjectiveState as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_meta_grind_injective_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::InjectiveState>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::InjectiveState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedInjectiveInfo.default`.
-pub fn lean_meta_grind_inst_inhabited_injective_info_default()
--> lean_types::lean::meta::tactic::grind::types::InjectiveInfo {
+pub fn lean_meta_grind_inst_inhabited_injective_info_default() -> lean_types::lean::meta::tactic::grind::types::InjectiveInfo {
     <lean_types::lean::meta::tactic::grind::types::InjectiveInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedInjectiveInfo`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_injective_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveInfo>
-{
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::grind::types::InjectiveInfo,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::grind::types::InjectiveInfo,
-    >>::mk(
-        <lean_types::lean::meta::tactic::grind::types::InjectiveInfo as Inhabited>::default_value(),
-    )
+pub fn lean_meta_grind_inst_inhabited_injective_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::InjectiveInfo>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::InjectiveInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedNewRawFact.default`.
-pub fn lean_meta_grind_inst_inhabited_new_raw_fact_default()
--> lean_types::lean::meta::tactic::grind::types::NewRawFact {
+pub fn lean_meta_grind_inst_inhabited_new_raw_fact_default() -> lean_types::lean::meta::tactic::grind::types::NewRawFact {
     <lean_types::lean::meta::tactic::grind::types::NewRawFact as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedNewRawFact`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_new_raw_fact()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::NewRawFact>>::mk(<lean_types::lean::meta::tactic::grind::types::NewRawFact as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_new_raw_fact() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::NewRawFact>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::NewRawFact as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedParentSet.default`.
-pub fn lean_meta_grind_inst_inhabited_parent_set_default()
--> lean_types::lean::meta::tactic::grind::types::ParentSet {
+pub fn lean_meta_grind_inst_inhabited_parent_set_default() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
     <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedParentSet`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_parent_set()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(<lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_parent_set() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedSolverTerms.default`.
-pub fn lean_meta_grind_inst_inhabited_solver_terms_default()
--> lean_types::lean::meta::tactic::grind::types::SolverTerms {
+pub fn lean_meta_grind_inst_inhabited_solver_terms_default() -> lean_types::lean::meta::tactic::grind::types::SolverTerms {
     <lean_types::lean::meta::tactic::grind::types::SolverTerms as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedSolverTerms`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_solver_terms()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(<lean_types::lean::meta::tactic::grind::types::SolverTerms as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_solver_terms() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::SolverTerms as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instReprSolverTerms.repr`.
-pub fn lean_meta_grind_inst_repr_solver_terms_repr(
-    x: lean_types::lean::meta::tactic::grind::types::SolverTerms,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_meta_grind_inst_repr_solver_terms_repr(x: lean_types::lean::meta::tactic::grind::types::SolverTerms,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -255,178 +199,108 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_solver_terms_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprSolverTerms`: the closure over its one method.
-pub fn lean_meta_grind_inst_repr_solver_terms()
--> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_solver_terms_closure()))
+pub fn lean_meta_grind_inst_repr_solver_terms() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(
+        lean_obj::Value::into_obj(lean_meta_grind_inst_repr_solver_terms_closure()))
 }
 /// `Lean.Meta.Grind.Split.instInhabitedState.default`.
-pub fn lean_meta_grind_split_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::grind::types::SplitState {
+pub fn lean_meta_grind_split_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::SplitState {
     <lean_types::lean::meta::tactic::grind::types::SplitState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Split.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_split_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitState>>::mk(<lean_types::lean::meta::tactic::grind::types::SplitState as Inhabited>::default_value())
+pub fn lean_meta_grind_split_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitState>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::SplitState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedSplitInfo.default`.
-pub fn lean_meta_grind_inst_inhabited_split_info_default()
--> lean_types::lean::meta::tactic::grind::types::SplitInfo {
+pub fn lean_meta_grind_inst_inhabited_split_info_default() -> lean_types::lean::meta::tactic::grind::types::SplitInfo {
     <lean_types::lean::meta::tactic::grind::types::SplitInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedSplitInfo`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_split_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitInfo>>::mk(<lean_types::lean::meta::tactic::grind::types::SplitInfo as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_split_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitInfo>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::SplitInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedSplitSource.default`.
-pub fn lean_meta_grind_inst_inhabited_split_source_default()
--> lean_types::lean::meta::tactic::grind::types::SplitSource {
+pub fn lean_meta_grind_inst_inhabited_split_source_default() -> lean_types::lean::meta::tactic::grind::types::SplitSource {
     <lean_types::lean::meta::tactic::grind::types::SplitSource as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedSplitSource`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_split_source()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitSource>>::mk(<lean_types::lean::meta::tactic::grind::types::SplitSource as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_split_source() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitSource>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::SplitSource as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedTheoremGuard.default`.
-pub fn lean_meta_grind_inst_inhabited_theorem_guard_default()
--> lean_types::lean::meta::tactic::grind::types::TheoremGuard {
+pub fn lean_meta_grind_inst_inhabited_theorem_guard_default() -> lean_types::lean::meta::tactic::grind::types::TheoremGuard {
     <lean_types::lean::meta::tactic::grind::types::TheoremGuard as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedTheoremGuard`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_theorem_guard()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard>
-{
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::TheoremGuard>>::mk(<lean_types::lean::meta::tactic::grind::types::TheoremGuard as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_theorem_guard() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::TheoremGuard>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::TheoremGuard as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`.
-pub fn lean_meta_grind_unit_like_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::grind::types::UnitLikeState {
+pub fn lean_meta_grind_unit_like_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::UnitLikeState {
     <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.UnitLike.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_unit_like_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState>
-{
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::grind::types::UnitLikeState,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::grind::types::UnitLikeState,
-    >>::mk(
-        <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value(),
-    )
+pub fn lean_meta_grind_unit_like_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::UnitLikeState>>::mk(
+        <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-    _x_3: &lean_obj::Obj,
-    _x_4: &lean_obj::Obj,
-    _x_5: &lean_obj::Obj,
-    _x_6: &lean_obj::Obj,
-    _x_7: &lean_obj::Obj,
-    _x_8: &lean_obj::Obj,
-    _x_9: &lean_obj::Obj,
-    _x_10: &lean_obj::Obj,
-    _x_11: &lean_obj::Obj,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
+        _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
+        _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
     let x_13: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_13.clone()], 0).finish();
     x_14
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_inst_inhabited_solver_extension() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-    _x_3: &lean_obj::Obj,
-    _x_4: &lean_obj::Obj,
-    _x_5: &lean_obj::Obj,
-    _x_6: &lean_obj::Obj,
-    _x_7: &lean_obj::Obj,
-    _x_8: &lean_obj::Obj,
-    _x_9: &lean_obj::Obj,
-    _x_10: &lean_obj::Obj,
-    _x_11: &lean_obj::Obj,
-    _x_12: &lean_obj::Obj,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
+        _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
+        _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj,
+        _x_12: &lean_obj::Obj) -> lean_obj::Obj {
     let x_14: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_14.clone()], 0).finish();
     x_15
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_4`: a derived default's closure (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_4(
-    x_1: u8,
-    _x_2: &lean_obj::Obj,
-    _x_3: &lean_obj::Obj,
-    _x_4: &lean_obj::Obj,
-    _x_5: &lean_obj::Obj,
-    _x_6: &lean_obj::Obj,
-    _x_7: &lean_obj::Obj,
-    _x_8: &lean_obj::Obj,
-    _x_9: &lean_obj::Obj,
-    _x_10: &lean_obj::Obj,
-    _x_11: &lean_obj::Obj,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_4(x_1: u8, _x_2: &lean_obj::Obj,
+        _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
+        _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
     let x_13: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
     let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_13.clone()], 0).finish();
     x_14
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_5`: a derived default's closure (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_5(
-    x_1: lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-    _x_3: &lean_obj::Obj,
-    _x_4: &lean_obj::Obj,
-    _x_5: &lean_obj::Obj,
-    _x_6: &lean_obj::Obj,
-    _x_7: &lean_obj::Obj,
-    _x_8: &lean_obj::Obj,
-    _x_9: &lean_obj::Obj,
-    _x_10: &lean_obj::Obj,
-    _x_11: &lean_obj::Obj,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_5(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj,
+        _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
+        _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
     let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
     x_13
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2`: a derived default's closure (its IR, straight-line).
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_2() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1
-            .get()
-            .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
     x_3
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-    _x_3: &lean_obj::Obj,
-    _x_4: &lean_obj::Obj,
-    _x_5: &lean_obj::Obj,
-    _x_6: &lean_obj::Obj,
-    _x_7: &lean_obj::Obj,
-    _x_8: &lean_obj::Obj,
-    _x_9: &lean_obj::Obj,
-    _x_10: &lean_obj::Obj,
-    _x_11: &lean_obj::Obj,
-    _x_12: &lean_obj::Obj,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
+        _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
+        _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj,
+        _x_12: &lean_obj::Obj) -> lean_obj::Obj {
     let x_14: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_14.clone()], 0).finish();
     x_15
@@ -439,13 +313,15 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_ctor_elim<A2, A3, A5>(
+        _x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0, 1, 2, 3), 2 => (0, 1, 2), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData.eq.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_eq_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_eq_elim<A2, A4>(
+        x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0, 1, 2, 3), 2 => (0, 1, 2), _ => unreachable
 }
@@ -474,20 +350,14 @@ lean_types::lean_elim! {
     0 => k, 1 => (0, 1, 2), _ => unreachable
 }
 /// `Lean.Meta.Grind.ActionResult.closed.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_action_result_closed_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_action_result_closed_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_5
 }
 lean_types::lean_elim! {
@@ -503,25 +373,14 @@ lean_types::lean_elim! {
     1 => (0), 2 => (0, 1, 2), 6 => k, _ => (0)
 }
 /// `Lean.Meta.Grind.ActionResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_action_result_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_action_result_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
+        x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_6
 }
 lean_types::lean_elim! {
@@ -555,55 +414,26 @@ lean_types::lean_elim! {
     0 => k, 1 => (0, 1), _ => unreachable
 }
 /// `Lean.Meta.Grind.SplitInfo.imp.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_split_info_imp_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_split_info_imp_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_11.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                        ],
-                    );
-                i1_14
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 } 1 => { let i1_6: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_8: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
+        i1_8 } 2 => { let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+        let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+        let i1_14: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone(), i1_13.clone()]); i1_14 } _ => unreachable!(
+        "a constructor the case lists") } };
     x_5
 }
 lean_types::lean_elim! {
@@ -613,20 +443,14 @@ lean_types::lean_elim! {
     0 => (0, 1), 1 => k, _ => unreachable
 }
 /// `Lean.Meta.Grind.ActionResult.stuck.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_action_result_stuck_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_action_result_stuck_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_5
 }
 lean_types::lean_elim! {
@@ -654,60 +478,27 @@ lean_types::lean_elim! {
     0 => (0, 1), 1 => k, _ => unreachable
 }
 /// `Lean.Meta.Grind.SplitInfo.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_split_info_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_split_info_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
+        x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_11.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                        ],
-                    );
-                i1_14
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 } 1 => { let i1_6: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_8: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
+        i1_8 } 2 => { let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+        let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+        let i1_14: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone(), i1_13.clone()]); i1_14 } _ => unreachable!(
+        "a constructor the case lists") } };
     x_6
 }
 lean_types::lean_elim! {
@@ -748,66 +539,39 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData.diseqs.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_diseqs_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_diseqs_elim<A2, A4>(
+        x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0, 1, 2, 3), 2 => (0, 1, 2), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData.nil.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_nil_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_tactic_grind_types_0_lean_meta_grind_pending_solver_propagations_data_nil_elim<A2, A4>(
+        x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0, 1, 2, 3), 2 => (0, 1, 2), _ => unreachable
 }
 /// `Lean.Meta.Grind.SplitInfo.arg.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_split_info_arg_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_split_info_arg_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_11.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                        ],
-                    );
-                i1_14
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 } 1 => { let i1_6: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_8: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
+        i1_8 } 2 => { let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+        let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+        let i1_14: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone(), i1_13.clone()]); i1_14 } _ => unreachable!(
+        "a constructor the case lists") } };
     x_5
 }
 lean_types::lean_elim! {
@@ -823,55 +587,27 @@ lean_types::lean_elim! {
     0 => ([o 0] [o 1] [o 2] [s u8 0]), 1 => (0, 1, 2), 2 => (0), _ => (0, 1, 2)
 }
 /// `Lean.Meta.Grind.SplitInfo.default.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_split_info_default_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_grind_split_info_default_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_11.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                        ],
-                    );
-                i1_14
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 } 1 => { let i1_6: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_8: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_6.clone(), lean_obj::Obj::boxed(0), i1_7.clone()]);
+        i1_8 } 2 => { let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+        let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+        let i1_14: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone(), i1_13.clone()]); i1_14 } _ => unreachable!(
+        "a constructor the case lists") } };
     x_5
 }
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode`, from its IR.
@@ -879,10 +615,8 @@ pub fn lean_meta_grind_inst_beq_ematch_diag_node() -> lean_obj::Obj {
     K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE.get().clone()
 }
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode.beq`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_inst_beq_ematch_diag_node_beq<A1: lean_obj::Value, A2: lean_obj::Value>(
-    x_1: &A1,
-    x_2: &A2,
-) -> bool {
+pub fn lean_meta_grind_inst_beq_ematch_diag_node_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
+        x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -891,30 +625,14 @@ pub fn lean_meta_grind_inst_beq_ematch_diag_node_beq<A1: lean_obj::Value, A2: le
     let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
     let x_7: lean_obj::Obj = call_l_lean_meta_grind_origin_key(&x_3);
     let x_8: lean_obj::Obj = call_l_lean_meta_grind_origin_key(&x_5);
-    let x_9: u8 = u8::from(lean_types::derive::BEq::beq(
-        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-            lean_obj::Obj,
-        >::borrow(&x_7)),
-        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-            lean_obj::Obj,
-        >::borrow(&x_8)),
-    ));
-    (match x_9 as usize {
-        0 => x_9,
-        1 => {
-            let x_10: u8 =
-                u8::from(lean_types::derive::BEq::beq(
-                    <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                    ),
-                    <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-                    ),
-                ));
-            x_10
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }) != 0
+    let x_9: u8 = u8::from(lean_types::derive::BEq::beq(<lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+        <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_8))));
+    (match x_9 as usize { 0 => {  x_9 } 1 => { let x_10: u8 = u8::from(lean_types::derive::BEq::beq(
+        <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)),
+        <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))));
+        x_10 } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Meta.Grind.instHashableEMatchDiagNode`, from its IR.
 pub fn lean_meta_grind_inst_hashable_ematch_diag_node() -> lean_obj::Obj {
@@ -926,27 +644,11 @@ pub fn lean_meta_grind_inst_hashable_ematch_diag_node_hash<A1: lean_obj::Value>(
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
     let x_4: u64 = 0u64;
-    let jp_1 = |x_5: u64| {
-        let x_6: u64 = lean_types::hash_eq::mix_hash(x_4, x_5);
-        let x_7: u64 = call_l_lean_expr_hash(&x_3);
-        let x_8: u64 = lean_types::hash_eq::mix_hash(x_6, x_7);
-        x_8
-    };
+    let jp_1 = |x_5: u64| { let x_6: u64 = lean_types::hash_eq::mix_hash(x_4, x_5); let x_7: u64 = call_l_lean_expr_hash(
+        &x_3); let x_8: u64 = lean_types::hash_eq::mix_hash(x_6, x_7); x_8 };
     let x_9: lean_obj::Obj = call_l_lean_meta_grind_origin_key(&x_2);
-    match x_9
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_9.tag().expect("an object")))
-    {
-        0 => {
-            let x_10: u64 = 1723u64;
-            jp_1(x_10)
-        }
-        _ => {
-            let x_11: u64 = {
-                let c = x_9.ctor().expect("a constructor");
-                c.u64(8 * (2 - c.num_objs()) + 0)
-            };
-            jp_1(x_11)
-        }
-    }
+    match x_9.unbox().unwrap_or_else(|| usize::from(x_9.tag().expect("an object"))) { 0 => { let x_10: u64 = 1723u64;
+        jp_1(x_10) } _ => { let x_11: u64 = { let c = x_9.ctor().expect("a constructor"); c.u64(8 * (
+        2 - c.num_objs()) + 0) }; jp_1(x_11) } }
+}
 }

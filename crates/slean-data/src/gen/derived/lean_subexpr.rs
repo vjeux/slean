@@ -7,20 +7,20 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.instInhabitedSubExpr.default`.
 pub fn lean_inst_inhabited_sub_expr_default() -> lean_types::lean::sub_expr::SubExpr {
     <lean_types::lean::sub_expr::SubExpr as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedSubExpr`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_sub_expr()
--> lean_types::init::prelude::Inhabited<lean_types::lean::sub_expr::SubExpr> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::sub_expr::SubExpr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::sub_expr::SubExpr>>::mk(<lean_types::lean::sub_expr::SubExpr as Inhabited>::default_value())
+pub fn lean_inst_inhabited_sub_expr() -> lean_types::init::prelude::Inhabited<lean_types::lean::sub_expr::SubExpr> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::sub_expr::SubExpr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::sub_expr::SubExpr>>::mk(
+        <lean_types::lean::sub_expr::SubExpr as Inhabited>::default_value())
 }
 /// `Lean.SubExpr.instFromJsonGoalLocation.fromJson`.
 pub fn lean_sub_expr_inst_from_json_goal_location_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::sub_expr::GoalLocation>
-{
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::sub_expr::GoalLocation> {
     except(<lean_types::lean::sub_expr::GoalLocation as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -28,22 +28,13 @@ lean_obj::import! {
     pap fn lean_sub_expr_inst_from_json_goal_location_closure() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instFromJsonGoalLocation_fromJson" / 1;
 }
 /// `Lean.SubExpr.instFromJsonGoalLocation`: the closure over its one method.
-pub fn lean_sub_expr_inst_from_json_goal_location()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::sub_expr::GoalLocation,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::sub_expr::GoalLocation,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::sub_expr::GoalLocation,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_sub_expr_inst_from_json_goal_location_closure(),
-    ))
+pub fn lean_sub_expr_inst_from_json_goal_location() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::sub_expr::GoalLocation> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::sub_expr::GoalLocation> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::sub_expr::GoalLocation>>::mk(
+        lean_obj::Value::into_obj(lean_sub_expr_inst_from_json_goal_location_closure()))
 }
 /// `Lean.SubExpr.instToJsonGoalLocation.toJson`.
 pub fn lean_sub_expr_inst_to_json_goal_location_to_json(
-    x: lean_types::lean::sub_expr::GoalLocation,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::sub_expr::GoalLocation) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -51,23 +42,14 @@ lean_obj::import! {
     pap fn lean_sub_expr_inst_to_json_goal_location_closure() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instToJsonGoalLocation_toJson" / 1;
 }
 /// `Lean.SubExpr.instToJsonGoalLocation`: the closure over its one method.
-pub fn lean_sub_expr_inst_to_json_goal_location()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::sub_expr::GoalLocation,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::sub_expr::GoalLocation,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::sub_expr::GoalLocation,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_sub_expr_inst_to_json_goal_location_closure(),
-    ))
+pub fn lean_sub_expr_inst_to_json_goal_location() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::sub_expr::GoalLocation> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::sub_expr::GoalLocation> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::sub_expr::GoalLocation>>::mk(
+        lean_obj::Value::into_obj(lean_sub_expr_inst_to_json_goal_location_closure()))
 }
 /// `Lean.SubExpr.instFromJsonGoalsLocation.fromJson`.
 pub fn lean_sub_expr_inst_from_json_goals_location_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::sub_expr::GoalsLocation>
-{
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::sub_expr::GoalsLocation> {
     except(<lean_types::lean::sub_expr::GoalsLocation as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -75,22 +57,13 @@ lean_obj::import! {
     pap fn lean_sub_expr_inst_from_json_goals_location_closure() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instFromJsonGoalsLocation_fromJson" / 1;
 }
 /// `Lean.SubExpr.instFromJsonGoalsLocation`: the closure over its one method.
-pub fn lean_sub_expr_inst_from_json_goals_location()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::sub_expr::GoalsLocation,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::sub_expr::GoalsLocation,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::sub_expr::GoalsLocation,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_sub_expr_inst_from_json_goals_location_closure(),
-    ))
+pub fn lean_sub_expr_inst_from_json_goals_location() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::sub_expr::GoalsLocation> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::sub_expr::GoalsLocation> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::sub_expr::GoalsLocation>>::mk(
+        lean_obj::Value::into_obj(lean_sub_expr_inst_from_json_goals_location_closure()))
 }
 /// `Lean.SubExpr.instToJsonGoalsLocation.toJson`.
 pub fn lean_sub_expr_inst_to_json_goals_location_to_json(
-    x: lean_types::lean::sub_expr::GoalsLocation,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::sub_expr::GoalsLocation) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -98,17 +71,9 @@ lean_obj::import! {
     pap fn lean_sub_expr_inst_to_json_goals_location_closure() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instToJsonGoalsLocation_toJson" / 1;
 }
 /// `Lean.SubExpr.instToJsonGoalsLocation`: the closure over its one method.
-pub fn lean_sub_expr_inst_to_json_goals_location()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::sub_expr::GoalsLocation,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::sub_expr::GoalsLocation,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::sub_expr::GoalsLocation,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_sub_expr_inst_to_json_goals_location_closure(),
-    ))
+pub fn lean_sub_expr_inst_to_json_goals_location() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::sub_expr::GoalsLocation> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::sub_expr::GoalsLocation> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::sub_expr::GoalsLocation>>::mk(
+        lean_obj::Value::into_obj(lean_sub_expr_inst_to_json_goals_location_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.SubExpr.GoalLocation.hyp.elim`: an eliminator (its IR's `case`).
@@ -139,4 +104,5 @@ lean_types::lean_elim! {
     pub fn lean_sub_expr_goal_location_hyp_type_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0, 1), _ => (0)
+}
 }

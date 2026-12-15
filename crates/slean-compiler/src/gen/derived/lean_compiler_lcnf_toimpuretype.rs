@@ -7,34 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info_default()
--> lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo {
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info_default() -> lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo {
     <lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo>>::mk(<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo>>::mk(
+        <lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorLayout.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout_default()
--> lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout {
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout_default() -> lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout {
     <lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCtorLayout`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
-    >>::mk(
-        <lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_compiler_lcnf_inst_inhabited_ctor_layout() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout>>::mk(
+        <lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Compiler.LCNF.CtorFieldInfo.erased.elim`: an eliminator (its IR's `case`).
@@ -77,4 +67,5 @@ lean_types::lean_elim! {
     pub fn lean_compiler_lcnf_ctor_field_info_spilled_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => (0, 1), 2 => (0), 3 => (0, 1, 2), 5 => (0, 1, 2), _ => k
+}
 }

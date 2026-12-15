@@ -7,14 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedCaseArraySizesSubgoal.default`.
-pub fn lean_meta_inst_inhabited_case_array_sizes_subgoal_default()
--> lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal {
+pub fn lean_meta_inst_inhabited_case_array_sizes_subgoal_default() -> lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal {
     <lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedCaseArraySizesSubgoal`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_case_array_sizes_subgoal() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal>>::mk(<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_case_array_sizes_subgoal() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal>>::mk(
+        <lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal as Inhabited>::default_value())
+}
 }

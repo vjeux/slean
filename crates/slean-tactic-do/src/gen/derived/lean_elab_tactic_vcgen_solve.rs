@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.VCGen.SolveResult.StopReason.outOfFuel.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_vcgen_solve_result_stop_reason_out_of_fuel_elim<A2, A4>(x_2: A2, x_4: A4);
@@ -60,4 +61,5 @@ lean_types::lean_elim! {
     pub fn lean_elab_tactic_vcgen_solve_result_stop_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0), _ => unreachable
+}
 }

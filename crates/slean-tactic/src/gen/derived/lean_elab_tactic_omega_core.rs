@@ -7,51 +7,57 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Tactic.Omega.Problem.instInhabitedFourierMotzkinData.default`.
-pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data_default()
--> lean_types::lean::elab::tactic::omega::core::FourierMotzkinData {
+pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data_default() -> lean_types::lean::elab::tactic::omega::core::FourierMotzkinData {
     <lean_types::lean::elab::tactic::omega::core::FourierMotzkinData as Inhabited>::default_value()
 }
 /// `Lean.Elab.Tactic.Omega.Problem.instInhabitedFourierMotzkinData`: its default (a one-field class is its field).
-pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::tactic::omega::core::FourierMotzkinData,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData>>::mk(<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData as Inhabited>::default_value())
+pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData>>::mk(
+        <lean_types::lean::elab::tactic::omega::core::FourierMotzkinData as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.tidy.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_omega_justification_tidy_elim<A2, A3, A4, A6>(_x_2: &A2, _x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
-    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4), _ => unreachable
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4),
+        _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_omega_justification_ctor_elim<A2, A3, A4, A5, A7>(_x_2: &A2, _x_3: &A3, _x_4: &A4, x_5: A5, x_7: A7);
+    pub fn lean_elab_tactic_omega_justification_ctor_elim<A2, A3, A4, A5, A7>(_x_2: &A2, _x_3: &A3, _x_4: &A4, x_5: A5,
+        x_7: A7);
     case x_5 owned, k x_7 owned;
-    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4), _ => unreachable
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4),
+        _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.bmod.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_omega_justification_bmod_elim<A2, A3, A4, A6>(_x_2: &A2, _x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
-    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4), _ => unreachable
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4),
+        _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.assumption.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_omega_justification_assumption_elim<A2, A3, A4, A6>(_x_2: &A2, _x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
-    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4), _ => unreachable
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4),
+        _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.combo.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_omega_justification_combo_elim<A2, A3, A4, A6>(_x_2: &A2, _x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
-    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4), _ => unreachable
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4),
+        _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.combine.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_omega_justification_combine_elim<A2, A3, A4, A6>(_x_2: &A2, _x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
-    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4), _ => unreachable
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3, 4), 3 => (0, 1, 2, 3, 4, 5, 6, 7), 4 => (0, 1, 2, 3, 4),
+        _ => unreachable
+}
 }

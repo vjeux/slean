@@ -7,52 +7,42 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.EMatch.instInhabitedChoice.default`.
-pub fn lean_meta_grind_ematch_inst_inhabited_choice_default()
--> lean_types::lean::meta::tactic::grind::e_match::Choice {
+pub fn lean_meta_grind_ematch_inst_inhabited_choice_default() -> lean_types::lean::meta::tactic::grind::e_match::Choice {
     <lean_types::lean::meta::tactic::grind::e_match::Choice as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedChoice`: its default (a one-field class is its field).
-pub fn lean_meta_grind_ematch_inst_inhabited_choice()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Choice> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Choice> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Choice>>::mk(<lean_types::lean::meta::tactic::grind::e_match::Choice as Inhabited>::default_value())
+pub fn lean_meta_grind_ematch_inst_inhabited_choice() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Choice> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Choice> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Choice>>::mk(
+        <lean_types::lean::meta::tactic::grind::e_match::Choice as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedCnstr.default`.
-pub fn lean_meta_grind_ematch_inst_inhabited_cnstr_default()
--> lean_types::lean::meta::tactic::grind::e_match::Cnstr {
+pub fn lean_meta_grind_ematch_inst_inhabited_cnstr_default() -> lean_types::lean::meta::tactic::grind::e_match::Cnstr {
     <lean_types::lean::meta::tactic::grind::e_match::Cnstr as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedCnstr`: its default (a one-field class is its field).
-pub fn lean_meta_grind_ematch_inst_inhabited_cnstr()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Cnstr> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Cnstr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Cnstr>>::mk(<lean_types::lean::meta::tactic::grind::e_match::Cnstr as Inhabited>::default_value())
+pub fn lean_meta_grind_ematch_inst_inhabited_cnstr() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Cnstr> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Cnstr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Cnstr>>::mk(
+        <lean_types::lean::meta::tactic::grind::e_match::Cnstr as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedContext.default`.
-pub fn lean_meta_grind_ematch_inst_inhabited_context_default()
--> lean_types::lean::meta::tactic::grind::e_match::Context {
+pub fn lean_meta_grind_ematch_inst_inhabited_context_default() -> lean_types::lean::meta::tactic::grind::e_match::Context {
     <lean_types::lean::meta::tactic::grind::e_match::Context as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedContext`: its default (a one-field class is its field).
-pub fn lean_meta_grind_ematch_inst_inhabited_context()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Context> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Context>>::mk(<lean_types::lean::meta::tactic::grind::e_match::Context as Inhabited>::default_value())
+pub fn lean_meta_grind_ematch_inst_inhabited_context() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Context> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Context>>::mk(
+        <lean_types::lean::meta::tactic::grind::e_match::Context as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedSearchState.default`.
-pub fn lean_meta_grind_ematch_inst_inhabited_search_state_default()
--> lean_types::lean::meta::tactic::grind::e_match::SearchState {
+pub fn lean_meta_grind_ematch_inst_inhabited_search_state_default() -> lean_types::lean::meta::tactic::grind::e_match::SearchState {
     <lean_types::lean::meta::tactic::grind::e_match::SearchState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.EMatch.instInhabitedSearchState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_ematch_inst_inhabited_search_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::SearchState>
-{
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::grind::e_match::SearchState,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::grind::e_match::SearchState,
-    >>::mk(
-        <lean_types::lean::meta::tactic::grind::e_match::SearchState as Inhabited>::default_value(),
-    )
+pub fn lean_meta_grind_ematch_inst_inhabited_search_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::SearchState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::SearchState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::SearchState>>::mk(
+        <lean_types::lean::meta::tactic::grind::e_match::SearchState as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.EMatch.Cnstr.match.elim`: an eliminator (its IR's `case`).
@@ -77,4 +67,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_grind_ematch_cnstr_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0, 1, 2), 1 => (0, 1, 2, 3), 2 => (0), _ => unreachable
+}
 }

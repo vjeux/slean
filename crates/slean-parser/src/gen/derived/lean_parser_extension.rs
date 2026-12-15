@@ -7,35 +7,33 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Parser.ParserExtension.instInhabitedEntry.default`.
-pub fn lean_parser_parser_extension_inst_inhabited_entry_default()
--> lean_types::lean::parser::extension::Entry {
+pub fn lean_parser_parser_extension_inst_inhabited_entry_default() -> lean_types::lean::parser::extension::Entry {
     <lean_types::lean::parser::extension::Entry as Inhabited>::default_value()
 }
 /// `Lean.Parser.ParserExtension.instInhabitedEntry`: its default (a one-field class is its field).
-pub fn lean_parser_parser_extension_inst_inhabited_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::Entry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::Entry>>::mk(<lean_types::lean::parser::extension::Entry as Inhabited>::default_value())
+pub fn lean_parser_parser_extension_inst_inhabited_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::Entry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::Entry>>::mk(
+        <lean_types::lean::parser::extension::Entry as Inhabited>::default_value())
 }
 /// `Lean.Parser.ParserExtension.instInhabitedOLeanEntry.default`.
-pub fn lean_parser_parser_extension_inst_inhabited_olean_entry_default()
--> lean_types::lean::parser::extension::OLeanEntry {
+pub fn lean_parser_parser_extension_inst_inhabited_olean_entry_default() -> lean_types::lean::parser::extension::OLeanEntry {
     <lean_types::lean::parser::extension::OLeanEntry as Inhabited>::default_value()
 }
 /// `Lean.Parser.ParserExtension.instInhabitedOLeanEntry`: its default (a one-field class is its field).
-pub fn lean_parser_parser_extension_inst_inhabited_olean_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::OLeanEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::OLeanEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::OLeanEntry>>::mk(<lean_types::lean::parser::extension::OLeanEntry as Inhabited>::default_value())
+pub fn lean_parser_parser_extension_inst_inhabited_olean_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::OLeanEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::OLeanEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::OLeanEntry>>::mk(
+        <lean_types::lean::parser::extension::OLeanEntry as Inhabited>::default_value())
 }
 /// `Lean.Parser.ParserExtension.instInhabitedState.default`.
-pub fn lean_parser_parser_extension_inst_inhabited_state_default()
--> lean_types::lean::parser::extension::State {
+pub fn lean_parser_parser_extension_inst_inhabited_state_default() -> lean_types::lean::parser::extension::State {
     <lean_types::lean::parser::extension::State as Inhabited>::default_value()
 }
 /// `Lean.Parser.ParserExtension.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_parser_parser_extension_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::State>>::mk(<lean_types::lean::parser::extension::State as Inhabited>::default_value())
+pub fn lean_parser_parser_extension_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::State>>::mk(
+        <lean_types::lean::parser::extension::State as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Parser.ParserExtension.Entry.kind.elim`: an eliminator (its IR's `case`).
@@ -50,20 +48,13 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0), 2 => ([o 0] [o 1] [s u8 0]), 3 => (0, 1, 2), _ => unreachable
 }
 /// `Lean.Parser.AliasValue.unary.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_alias_value_unary_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_parser_alias_value_unary_elim<A3: lean_obj::Value, A5: lean_obj::Value>(x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_6
 }
 lean_types::lean_elim! {
@@ -73,25 +64,14 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0), 2 => ([o 0] [o 1] [s u8 0]), 3 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), _ => unreachable
 }
 /// `Lean.Parser.AliasValue.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_alias_value_ctor_elim<
-    A3: lean_obj::Value,
-    A4: lean_obj::Value,
-    A6: lean_obj::Value,
->(
-    _x_3: &A3,
-    x_4: A4,
-    x_6: A6,
-) -> lean_obj::Obj {
+pub fn lean_parser_alias_value_ctor_elim<A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(_x_3: &A3,
+        x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
     let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
-    let x_7: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_4.clone(), x_6.clone());
+    let x_7: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_4.clone(), x_6.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_7
 }
 lean_types::lean_elim! {
@@ -125,20 +105,13 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0), 2 => ([o 0] [o 1] [s u8 0]), 3 => (0, 1, 2), _ => unreachable
 }
 /// `Lean.Parser.AliasValue.binary.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_alias_value_binary_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_parser_alias_value_binary_elim<A3: lean_obj::Value, A5: lean_obj::Value>(x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_6
 }
 lean_types::lean_elim! {
@@ -154,20 +127,13 @@ lean_types::lean_elim! {
     0 => (0), 1 => ([o 0] [s u8 0]), 2 => (0), _ => unreachable
 }
 /// `Lean.Parser.AliasValue.const.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_alias_value_const_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_parser_alias_value_const_elim<A3: lean_obj::Value, A5: lean_obj::Value>(x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_6
 }
 lean_types::lean_elim! {
@@ -193,4 +159,5 @@ lean_types::lean_elim! {
     pub fn lean_parser_parser_extension_entry_category_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0), 2 => ([o 0] [o 1] [s u8 0]), 3 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), _ => unreachable
+}
 }

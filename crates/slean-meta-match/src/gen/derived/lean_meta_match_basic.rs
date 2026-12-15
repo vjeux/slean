@@ -7,44 +7,42 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Match.instInhabitedAlt.default`.
 pub fn lean_meta_match_inst_inhabited_alt_default() -> lean_types::lean::meta::r#match::basic::Alt {
     <lean_types::lean::meta::r#match::basic::Alt as Inhabited>::default_value()
 }
 /// `Lean.Meta.Match.instInhabitedAlt`: its default (a one-field class is its field).
-pub fn lean_meta_match_inst_inhabited_alt()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Alt> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::Alt>>::mk(<lean_types::lean::meta::r#match::basic::Alt as Inhabited>::default_value())
+pub fn lean_meta_match_inst_inhabited_alt() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Alt> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::Alt>>::mk(
+        <lean_types::lean::meta::r#match::basic::Alt as Inhabited>::default_value())
 }
 /// `Lean.Meta.Match.instInhabitedAltLHS.default`.
-pub fn lean_meta_match_inst_inhabited_alt_lhs_default()
--> lean_types::lean::meta::r#match::basic::AltLHS {
+pub fn lean_meta_match_inst_inhabited_alt_lhs_default() -> lean_types::lean::meta::r#match::basic::AltLHS {
     <lean_types::lean::meta::r#match::basic::AltLHS as Inhabited>::default_value()
 }
 /// `Lean.Meta.Match.instInhabitedAltLHS`: its default (a one-field class is its field).
-pub fn lean_meta_match_inst_inhabited_alt_lhs()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::AltLHS> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::AltLHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::AltLHS>>::mk(<lean_types::lean::meta::r#match::basic::AltLHS as Inhabited>::default_value())
+pub fn lean_meta_match_inst_inhabited_alt_lhs() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::AltLHS> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::AltLHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::AltLHS>>::mk(
+        <lean_types::lean::meta::r#match::basic::AltLHS as Inhabited>::default_value())
 }
 /// `Lean.Meta.Match.instInhabitedPattern.default`.
-pub fn lean_meta_match_inst_inhabited_pattern_default()
--> lean_types::lean::meta::r#match::basic::Pattern {
+pub fn lean_meta_match_inst_inhabited_pattern_default() -> lean_types::lean::meta::r#match::basic::Pattern {
     <lean_types::lean::meta::r#match::basic::Pattern as Inhabited>::default_value()
 }
 /// `Lean.Meta.Match.instInhabitedPattern`: its default (a one-field class is its field).
-pub fn lean_meta_match_inst_inhabited_pattern()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Pattern> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Pattern> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::Pattern>>::mk(<lean_types::lean::meta::r#match::basic::Pattern as Inhabited>::default_value())
+pub fn lean_meta_match_inst_inhabited_pattern() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Pattern> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Pattern> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::Pattern>>::mk(
+        <lean_types::lean::meta::r#match::basic::Pattern as Inhabited>::default_value())
 }
 /// `Lean.Meta.Match.instInhabitedProblem.default`.
-pub fn lean_meta_match_inst_inhabited_problem_default()
--> lean_types::lean::meta::r#match::basic::Problem {
+pub fn lean_meta_match_inst_inhabited_problem_default() -> lean_types::lean::meta::r#match::basic::Problem {
     <lean_types::lean::meta::r#match::basic::Problem as Inhabited>::default_value()
 }
 /// `Lean.Meta.Match.instInhabitedProblem`: its default (a one-field class is its field).
-pub fn lean_meta_match_inst_inhabited_problem()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Problem> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Problem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::Problem>>::mk(<lean_types::lean::meta::r#match::basic::Problem as Inhabited>::default_value())
+pub fn lean_meta_match_inst_inhabited_problem() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Problem> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::basic::Problem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::basic::Problem>>::mk(
+        <lean_types::lean::meta::r#match::basic::Problem as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Match.Example.arrayLit.elim`: an eliminator (its IR's `case`).
@@ -123,4 +121,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_match_example_underscore_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     1 => k, 2 => (0, 1), 3 => (0), _ => (0)
+}
 }

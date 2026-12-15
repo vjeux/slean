@@ -7,30 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.PrettyPrinter.Delaborator.instInhabitedAppImplicitArg.default`.
-pub fn lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg_default()
--> lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg {
+pub fn lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg_default() -> lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg {
     <lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg as Inhabited>::default_value()
 }
 /// `Lean.PrettyPrinter.Delaborator.instInhabitedAppImplicitArg`: its default (a one-field class is its field).
-pub fn lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg>>::mk(<lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg as Inhabited>::default_value())
+pub fn lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg() -> lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg>>::mk(
+        <lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg as Inhabited>::default_value())
 }
 /// `Lean.PrettyPrinter.Delaborator.instInhabitedParamKind.default`.
-pub fn lean_pretty_printer_delaborator_inst_inhabited_param_kind_default()
--> lean_types::lean::pretty_printer::delaborator::builtins::ParamKind {
-    <lean_types::lean::pretty_printer::delaborator::builtins::ParamKind as Inhabited>::default_value(
-    )
+pub fn lean_pretty_printer_delaborator_inst_inhabited_param_kind_default() -> lean_types::lean::pretty_printer::delaborator::builtins::ParamKind {
+    <lean_types::lean::pretty_printer::delaborator::builtins::ParamKind as Inhabited>::default_value()
 }
 /// `Lean.PrettyPrinter.Delaborator.instInhabitedParamKind`: its default (a one-field class is its field).
-pub fn lean_pretty_printer_delaborator_inst_inhabited_param_kind()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::pretty_printer::delaborator::builtins::ParamKind,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind>>::mk(<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind as Inhabited>::default_value())
+pub fn lean_pretty_printer_delaborator_inst_inhabited_param_kind() -> lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::pretty_printer::delaborator::builtins::ParamKind>>::mk(
+        <lean_types::lean::pretty_printer::delaborator::builtins::ParamKind as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim`: an eliminator (its IR's `case`).
@@ -61,4 +55,5 @@ lean_types::lean_elim! {
     pub fn lean_pretty_printer_delaborator_app_implicit_arg_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 2 => (0, 1), _ => (0)
+}
 }

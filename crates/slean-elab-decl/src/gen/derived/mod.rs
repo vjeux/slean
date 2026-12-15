@@ -15,18 +15,21 @@ mod lean_elab_patternvar;
 pub use lean_elab_patternvar::*;
 mod lean_elab_structure;
 pub use lean_elab_structure::*;
+lean_types::lean_items! {
 /// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ELAB_COMMAND_INSTINHABITEDINDUCTIVEELABSTEP1_DEFAULT___LAM__0___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_ELAB_COMMAND_INSTINHABITEDINDUCTIVEELABSTEP1_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 lean_obj::import! {
-    fn call_l_lean_elab_command_structure_instdecidableeqstructfieldkind_deceq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind_decEq";
+    fn call_l_lean_elab_command_structure_instdecidableeqstructfieldkind_deceq(a0: &lean_obj::Obj,
+        a1: &lean_obj::Obj) -> u8 = "l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind_decEq";
 }
 lean_obj::global! {
     /// The constant `l_Lean_instInhabitedMessageData_default`.
     pub static G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedMessageData_default";
+}
 }

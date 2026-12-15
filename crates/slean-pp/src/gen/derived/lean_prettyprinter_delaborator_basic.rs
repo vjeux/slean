@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim`: an eliminator (its IR's `case`).
     pub fn lean_pretty_printer_delaborator_omission_reason_deep_elim<A2, A4>(x_2: A2, x_4: A4);
@@ -36,4 +37,5 @@ lean_types::lean_elim! {
     pub fn lean_pretty_printer_delaborator_omission_reason_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     3 => (0), _ => k
+}
 }

@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Term.instInhabitedCalcStepView.default`.
-pub fn lean_elab_term_inst_inhabited_calc_step_view_default()
--> lean_types::lean::elab::calc::CalcStepView {
+pub fn lean_elab_term_inst_inhabited_calc_step_view_default() -> lean_types::lean::elab::calc::CalcStepView {
     <lean_types::lean::elab::calc::CalcStepView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedCalcStepView`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_calc_step_view()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::calc::CalcStepView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::calc::CalcStepView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::calc::CalcStepView>>::mk(<lean_types::lean::elab::calc::CalcStepView as Inhabited>::default_value())
+pub fn lean_elab_term_inst_inhabited_calc_step_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::calc::CalcStepView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::calc::CalcStepView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::calc::CalcStepView>>::mk(
+        <lean_types::lean::elab::calc::CalcStepView as Inhabited>::default_value())
+}
 }

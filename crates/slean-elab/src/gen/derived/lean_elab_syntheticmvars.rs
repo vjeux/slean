@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Term.instBEqPostponeBehavior.beq`.
-pub fn lean_elab_term_inst_beq_postpone_behavior_beq(
-    a: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
-    b: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
-) -> bool {
+pub fn lean_elab_term_inst_beq_postpone_behavior_beq(a: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
+        b: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,16 +18,9 @@ lean_obj::import! {
     pap fn lean_elab_term_inst_beq_postpone_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed" / 2;
 }
 /// `Lean.Elab.Term.instBEqPostponeBehavior`: the closure over its one method.
-pub fn lean_elab_term_inst_beq_postpone_behavior() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_elab_term_inst_beq_postpone_behavior_closure(),
-    ))
+pub fn lean_elab_term_inst_beq_postpone_behavior() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>>>::mk(
+        lean_obj::Value::into_obj(lean_elab_term_inst_beq_postpone_behavior_closure()))
 }
 /// `Lean.Elab.Term.instInhabitedPostponeBehavior.default`: a scalar constant.
 pub fn lean_elab_term_inst_inhabited_postpone_behavior_default() -> u8 {
@@ -39,10 +31,8 @@ pub fn lean_elab_term_inst_inhabited_postpone_behavior() -> u8 {
     lean_elab_term_inst_inhabited_postpone_behavior_default()
 }
 /// `Lean.Elab.Term.instReprPostponeBehavior.repr`.
-pub fn lean_elab_term_inst_repr_postpone_behavior_repr(
-    x: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_elab_term_inst_repr_postpone_behavior_repr(x: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -50,47 +40,29 @@ lean_obj::import! {
     pap fn lean_elab_term_inst_repr_postpone_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed" / 2;
 }
 /// `Lean.Elab.Term.instReprPostponeBehavior`: the closure over its one method.
-pub fn lean_elab_term_inst_repr_postpone_behavior() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_elab_term_inst_repr_postpone_behavior_closure(),
-    ))
+pub fn lean_elab_term_inst_repr_postpone_behavior() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>>>::mk(
+        lean_obj::Value::into_obj(lean_elab_term_inst_repr_postpone_behavior_closure()))
 }
 /// `Lean.Elab.Term.PostponeBehavior.no.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_postpone_behavior_no_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_term_postpone_behavior_no_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Term.PostponeBehavior.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_postpone_behavior_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_term_postpone_behavior_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Elab.Term.PostponeBehavior.partial.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_postpone_behavior_partial_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_term_postpone_behavior_partial_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Term.PostponeBehavior.yes.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_postpone_behavior_yes_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_term_postpone_behavior_yes_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

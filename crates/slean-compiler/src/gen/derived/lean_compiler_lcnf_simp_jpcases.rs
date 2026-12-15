@@ -7,22 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default`.
-pub fn lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default()
--> lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo {
+pub fn lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default() -> lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo {
     <lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo,
-    >>::mk(
-        <lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo>>::mk(
+        <lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo as Inhabited>::default_value())
+}
 }

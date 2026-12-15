@@ -7,26 +7,23 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.Simp.instInhabitedSymSimpVariant.default`.
-pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant_default()
--> lean_types::lean::meta::sym::simp::variant::SymSimpVariant {
+pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant_default() -> lean_types::lean::meta::sym::simp::variant::SymSimpVariant {
     <lean_types::lean::meta::sym::simp::variant::SymSimpVariant as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedSymSimpVariant`: its default (a one-field class is its field).
-pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>
-{
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariant> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>>::mk(<lean_types::lean::meta::sym::simp::variant::SymSimpVariant as Inhabited>::default_value())
+pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariant> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariant> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::variant::SymSimpVariant>>::mk(
+        <lean_types::lean::meta::sym::simp::variant::SymSimpVariant as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedSymSimpVariantEntry.default`.
-pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry_default()
--> lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry {
+pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry_default() -> lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry {
     <lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedSymSimpVariantEntry`: its default (a one-field class is its field).
-pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry>>::mk(<lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry as Inhabited>::default_value())
+pub fn lean_meta_sym_simp_inst_inhabited_sym_simp_variant_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry>>::mk(
+        <lean_types::lean::meta::sym::simp::variant::SymSimpVariantEntry as Inhabited>::default_value())
+}
 }

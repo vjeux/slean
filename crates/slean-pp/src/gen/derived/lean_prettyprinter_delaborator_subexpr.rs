@@ -7,15 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.PrettyPrinter.Delaborator.SubExpr.instInhabitedHoleIterator.default`.
-pub fn lean_pretty_printer_delaborator_sub_expr_inst_inhabited_hole_iterator_default()
--> lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator {
+pub fn lean_pretty_printer_delaborator_sub_expr_inst_inhabited_hole_iterator_default() -> lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator {
     <lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator as Inhabited>::default_value()
 }
 /// `Lean.PrettyPrinter.Delaborator.SubExpr.instInhabitedHoleIterator`: its default (a one-field class is its field).
-pub fn lean_pretty_printer_delaborator_sub_expr_inst_inhabited_hole_iterator()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator> as lean_types::init::prelude::InhabitedApi<lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator>>::mk(<lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator as Inhabited>::default_value())
+pub fn lean_pretty_printer_delaborator_sub_expr_inst_inhabited_hole_iterator() -> lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator> as lean_types::init::prelude::InhabitedApi<lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator>>::mk(
+        <lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator as Inhabited>::default_value())
+}
 }

@@ -7,80 +7,53 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.Simp.instInhabitedTheorem.default`.
-pub fn lean_meta_sym_simp_inst_inhabited_theorem_default()
--> lean_types::lean::meta::sym::simp::theorems::Theorem {
+pub fn lean_meta_sym_simp_inst_inhabited_theorem_default() -> lean_types::lean::meta::sym::simp::theorems::Theorem {
     <lean_types::lean::meta::sym::simp::theorems::Theorem as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedTheorem`: its default (a one-field class is its field).
-pub fn lean_meta_sym_simp_inst_inhabited_theorem()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorem> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::theorems::Theorem>>::mk(<lean_types::lean::meta::sym::simp::theorems::Theorem as Inhabited>::default_value())
+pub fn lean_meta_sym_simp_inst_inhabited_theorem() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorem> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::theorems::Theorem>>::mk(
+        <lean_types::lean::meta::sym::simp::theorems::Theorem as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedTheorems.default`.
-pub fn lean_meta_sym_simp_inst_inhabited_theorems_default()
--> lean_types::lean::meta::sym::simp::theorems::Theorems {
+pub fn lean_meta_sym_simp_inst_inhabited_theorems_default() -> lean_types::lean::meta::sym::simp::theorems::Theorems {
     <lean_types::lean::meta::sym::simp::theorems::Theorems as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedTheorems`: its default (a one-field class is its field).
-pub fn lean_meta_sym_simp_inst_inhabited_theorems()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorems> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::theorems::Theorems>>::mk(<lean_types::lean::meta::sym::simp::theorems::Theorems as Inhabited>::default_value())
+pub fn lean_meta_sym_simp_inst_inhabited_theorems() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorems> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::theorems::Theorems>>::mk(
+        <lean_types::lean::meta::sym::simp::theorems::Theorems as Inhabited>::default_value())
 }
 /// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_ctor_elim<A2: lean_obj::Value, A3,
+        A5: lean_obj::Value>(_x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.iff.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_iff_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_iff_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eqFalse.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_false_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_false_elim<A2, A4: lean_obj::Value>(
+        _x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eqTrue.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_true_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_true_elim<A2, A4: lean_obj::Value>(
+        _x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eq.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

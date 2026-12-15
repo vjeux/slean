@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Elab.Term.Quotation.HeadCheck.other.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_term_quotation_head_check_other_elim<A2, A4>(x_2: A2, x_4: A4);
@@ -60,4 +61,5 @@ lean_types::lean_elim! {
     pub fn lean_elab_term_quotation_match_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => ([o 0] [s u8 0]), _ => k
+}
 }

@@ -7,111 +7,79 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure`.
-pub fn lean_elab_tactic_guard_msgs_inst_impl_lean_elab_guard_msgs_1707083452_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("Tactic")), lean_obj::LString::new("GuardMsgs")), lean_obj::LString::new("GuardMsgFailure"))
+pub fn lean_elab_tactic_guard_msgs_inst_impl_lean_elab_guard_msgs_1707083452_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
+        "Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("Tactic")), lean_obj::LString::new(
+        "GuardMsgs")), lean_obj::LString::new("GuardMsgFailure"))
 }
 /// `Lean.Elab.Tactic.GuardMsgs.FilterSpec.drop.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_filter_spec_drop_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_filter_spec_drop_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.MessageOrdering.exact.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_message_ordering_exact_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_message_ordering_exact_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.exact.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_whitespace_mode_exact_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_whitespace_mode_exact_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.FilterSpec.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_filter_spec_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_filter_spec_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
+        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.FilterSpec.check.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_filter_spec_check_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_filter_spec_check_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.normalized.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_whitespace_mode_normalized_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_whitespace_mode_normalized_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_whitespace_mode_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_whitespace_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
+        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.FilterSpec.pass.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_filter_spec_pass_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_filter_spec_pass_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_whitespace_mode_lax_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_whitespace_mode_lax_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.MessageOrdering.sorted.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_message_ordering_sorted_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_message_ordering_sorted_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.Tactic.GuardMsgs.MessageOrdering.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_tactic_guard_msgs_message_ordering_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_tactic_guard_msgs_message_ordering_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
+        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
+}
 }

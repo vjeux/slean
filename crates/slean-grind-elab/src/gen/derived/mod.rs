@@ -13,39 +13,52 @@ mod lean_elab_tactic_grind_config;
 pub use lean_elab_tactic_grind_config::*;
 mod lean_elab_tactic_grind_norm;
 pub use lean_elab_tactic_grind_norm::*;
+lean_types::lean_items! {
 /// `Lean.Elab.ConfigEval.throwUnsupportedExpr._at_._private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ELAB_CONFIGEVAL_THROWUNSUPPORTEDEXPR___AT___00__PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_ELAB_CONFIGEVAL_THROWUNSUPPORTEDEXPR___AT___00__PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = G_L_LEAN_ELAB_CONFIGEVAL_UNSUPPORTEDEXPREXCEPTIONID.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("mk"));
     x_1
 });
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("failed"));
     x_1
 });
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0._closed_2`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_ELAB_TACTIC_GRIND_CONFIG_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__1.get().clone();
     let x_2: lean_obj::Obj = call_l_lean_stringtomessagedata(x_1.clone());
     x_2
 });
 lean_obj::import! {
-    fn call_l_lean_elab_configeval_evalexpr_evalboolexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalBoolExpr";
-    fn call_l_lean_elab_configeval_evalexpr_evalnatexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalNatExpr";
-    fn call_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
+    fn call_l_lean_elab_configeval_evalexpr_evalboolexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj,
+        a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalBoolExpr";
+    fn call_l_lean_elab_configeval_evalexpr_evalnatexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj,
+        a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalNatExpr";
+    fn call_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj,
+        a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
     fn call_l_lean_stringtomessagedata(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_stringToMessageData";
-    fn call_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig_evalexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr";
-    fn call_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig_evalexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprNoopConfig_evalExpr";
+    fn call_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig_evalexpr(a0: lean_obj::Obj,
+        a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj,
+        a4: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr";
+    fn call_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprnoopconfig_evalexpr(a0: lean_obj::Obj,
+        a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj,
+        a4: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprNoopConfig_evalExpr";
     fn st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
 }
 lean_obj::global! {
     /// The constant `l_Lean_Elab_ConfigEval_unsupportedExprExceptionId`.
     pub static G_L_LEAN_ELAB_CONFIGEVAL_UNSUPPORTEDEXPREXCEPTIONID: lean_obj::Obj = "l_Lean_Elab_ConfigEval_unsupportedExprExceptionId";
+}
 }

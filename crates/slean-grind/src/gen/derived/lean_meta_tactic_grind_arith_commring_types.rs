@@ -7,71 +7,63 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState.default`.
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state_default()
--> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState {
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state_default() -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState {
     <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value())
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState>>::mk(
+        <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState.default`.
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state_default()
--> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState {
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state_default() -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState {
     <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value())
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState>>::mk(
+        <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedSemiringState.default`.
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state_default()
--> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState {
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state_default() -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState {
     <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedSemiringState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value())
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState>>::mk(
+        <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedState.default`.
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State {
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State {
     <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Arith.CommRing.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value())
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State>>::mk(
+        <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_mul_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_div_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.coreS.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_core_s_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step.elim`: an eliminator (its IR's `case`).
@@ -95,19 +87,22 @@ lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_gcd_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_superpose_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.ctorElim`: an eliminator (its IR's `case`).
@@ -119,17 +114,21 @@ lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_simp_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.core.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_core_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.numEq0.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_arith_comm_ring_eq_cnstr_proof_num_eq0_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0, 1, 2), _ => (0, 1)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3, 4, 5), 2 => (0, 1, 2, 3, 4, 5), 3 => (0, 1, 2, 3, 4), 6 => (0, 1, 2, 3), 7 => (0,
+        1, 2), _ => (0, 1)
+}
 }

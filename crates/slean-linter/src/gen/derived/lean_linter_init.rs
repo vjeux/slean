@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Linter.instInhabitedLinterSetsState.default`.
-pub fn lean_linter_inst_inhabited_linter_sets_state_default()
--> lean_types::lean::linter::init::LinterSetsState {
+pub fn lean_linter_inst_inhabited_linter_sets_state_default() -> lean_types::lean::linter::init::LinterSetsState {
     <lean_types::lean::linter::init::LinterSetsState as Inhabited>::default_value()
 }
 /// `Lean.Linter.instInhabitedLinterSetsState`: its default (a one-field class is its field).
-pub fn lean_linter_inst_inhabited_linter_sets_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::linter::init::LinterSetsState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::linter::init::LinterSetsState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::linter::init::LinterSetsState>>::mk(<lean_types::lean::linter::init::LinterSetsState as Inhabited>::default_value())
+pub fn lean_linter_inst_inhabited_linter_sets_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::linter::init::LinterSetsState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::linter::init::LinterSetsState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::linter::init::LinterSetsState>>::mk(
+        <lean_types::lean::linter::init::LinterSetsState as Inhabited>::default_value())
+}
 }

@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.ExtractLets.instInhabitedState.default`.
-pub fn lean_meta_extract_lets_inst_inhabited_state_default()
--> lean_types::lean::meta::tactic::lets::State {
+pub fn lean_meta_extract_lets_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::lets::State {
     <lean_types::lean::meta::tactic::lets::State as Inhabited>::default_value()
 }
 /// `Lean.Meta.ExtractLets.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_extract_lets_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::lets::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::lets::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::lets::State>>::mk(<lean_types::lean::meta::tactic::lets::State as Inhabited>::default_value())
+pub fn lean_meta_extract_lets_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::lets::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::lets::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::lets::State>>::mk(
+        <lean_types::lean::meta::tactic::lets::State as Inhabited>::default_value())
+}
 }

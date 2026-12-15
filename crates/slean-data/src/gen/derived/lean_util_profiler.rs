@@ -7,11 +7,11 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.Firefox.instFromJsonCategory.fromJson`.
 pub fn lean_firefox_inst_from_json_category_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::Category>
-{
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::Category> {
     except(<lean_types::lean::util::profiler::Category as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -19,22 +19,13 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_category_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonCategory_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonCategory`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_category()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::Category,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::Category,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::Category,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_category_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_category() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Category> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Category> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::Category>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_category_closure()))
 }
 /// `Lean.Firefox.instToJsonCategory.toJson`.
 pub fn lean_firefox_inst_to_json_category_to_json(
-    x: lean_types::lean::util::profiler::Category,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::util::profiler::Category) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -42,25 +33,14 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_category_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonCategory_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonCategory`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_category()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::Category,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::Category,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::Category,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_category_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_category() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Category> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Category> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::Category>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_category_closure()))
 }
 /// `Lean.Firefox.instFromJsonFrameTable.fromJson`.
 pub fn lean_firefox_inst_from_json_frame_table_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::util::profiler::FrameTable,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::FrameTable> {
     except(<lean_types::lean::util::profiler::FrameTable as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -68,32 +48,22 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_frame_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonFrameTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonFrameTable`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_frame_table()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::FrameTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::FrameTable,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::FrameTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_frame_table_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_frame_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FrameTable> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FrameTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::FrameTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_frame_table_closure()))
 }
 /// `Lean.Firefox.instInhabitedFrameTable.default`.
-pub fn lean_firefox_inst_inhabited_frame_table_default()
--> lean_types::lean::util::profiler::FrameTable {
+pub fn lean_firefox_inst_inhabited_frame_table_default() -> lean_types::lean::util::profiler::FrameTable {
     <lean_types::lean::util::profiler::FrameTable as Inhabited>::default_value()
 }
 /// `Lean.Firefox.instInhabitedFrameTable`: its default (a one-field class is its field).
-pub fn lean_firefox_inst_inhabited_frame_table()
--> lean_types::init::prelude::Inhabited<lean_types::lean::util::profiler::FrameTable> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::profiler::FrameTable> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::profiler::FrameTable>>::mk(<lean_types::lean::util::profiler::FrameTable as Inhabited>::default_value())
+pub fn lean_firefox_inst_inhabited_frame_table() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::profiler::FrameTable> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::util::profiler::FrameTable> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::profiler::FrameTable>>::mk(
+        <lean_types::lean::util::profiler::FrameTable as Inhabited>::default_value())
 }
 /// `Lean.Firefox.instToJsonFrameTable.toJson`.
 pub fn lean_firefox_inst_to_json_frame_table_to_json(
-    x: lean_types::lean::util::profiler::FrameTable,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::util::profiler::FrameTable) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -101,23 +71,14 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_frame_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonFrameTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonFrameTable`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_frame_table()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::FrameTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::FrameTable,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::FrameTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_frame_table_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_frame_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FrameTable> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FrameTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::FrameTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_frame_table_closure()))
 }
 /// `Lean.Firefox.instFromJsonFuncTable.fromJson`.
 pub fn lean_firefox_inst_from_json_func_table_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::FuncTable>
-{
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::FuncTable> {
     except(<lean_types::lean::util::profiler::FuncTable as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -125,22 +86,13 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_func_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonFuncTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonFuncTable`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_func_table()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::FuncTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::FuncTable,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::FuncTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_func_table_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_func_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FuncTable> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FuncTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::FuncTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_func_table_closure()))
 }
 /// `Lean.Firefox.instToJsonFuncTable.toJson`.
 pub fn lean_firefox_inst_to_json_func_table_to_json(
-    x: lean_types::lean::util::profiler::FuncTable,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::util::profiler::FuncTable) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -148,17 +100,9 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_func_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonFuncTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonFuncTable`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_func_table()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::FuncTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::FuncTable,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::FuncTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_func_table_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_func_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FuncTable> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FuncTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::FuncTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_func_table_closure()))
 }
 /// `Lean.Firefox.instInhabitedMilliseconds.default`: a scalar constant.
 pub fn lean_firefox_inst_inhabited_milliseconds_default() -> f64 {
@@ -170,11 +114,8 @@ pub fn lean_firefox_inst_inhabited_milliseconds() -> f64 {
 }
 /// `Lean.Firefox.instFromJsonRawMarkerTable.fromJson`.
 pub fn lean_firefox_inst_from_json_raw_marker_table_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::util::profiler::RawMarkerTable,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::RawMarkerTable> {
     except(<lean_types::lean::util::profiler::RawMarkerTable as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -182,22 +123,13 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_raw_marker_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonRawMarkerTable`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_raw_marker_table()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::RawMarkerTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::RawMarkerTable,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::RawMarkerTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_raw_marker_table_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_raw_marker_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::RawMarkerTable> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::RawMarkerTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::RawMarkerTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_raw_marker_table_closure()))
 }
 /// `Lean.Firefox.instToJsonRawMarkerTable.toJson`.
 pub fn lean_firefox_inst_to_json_raw_marker_table_to_json(
-    x: lean_types::lean::util::profiler::RawMarkerTable,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::util::profiler::RawMarkerTable) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -205,25 +137,14 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_raw_marker_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonRawMarkerTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonRawMarkerTable`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_raw_marker_table()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::RawMarkerTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::RawMarkerTable,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::RawMarkerTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_raw_marker_table_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_raw_marker_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::RawMarkerTable> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::RawMarkerTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::RawMarkerTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_raw_marker_table_closure()))
 }
 /// `Lean.Firefox.instFromJsonResourceTable.fromJson`.
 pub fn lean_firefox_inst_from_json_resource_table_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::util::profiler::ResourceTable,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::ResourceTable> {
     except(<lean_types::lean::util::profiler::ResourceTable as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -231,22 +152,13 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_resource_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonResourceTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonResourceTable`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_resource_table()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::ResourceTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::ResourceTable,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::ResourceTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_resource_table_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_resource_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ResourceTable> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ResourceTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::ResourceTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_resource_table_closure()))
 }
 /// `Lean.Firefox.instToJsonResourceTable.toJson`.
 pub fn lean_firefox_inst_to_json_resource_table_to_json(
-    x: lean_types::lean::util::profiler::ResourceTable,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::util::profiler::ResourceTable) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -254,25 +166,14 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_resource_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonResourceTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonResourceTable`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_resource_table()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::ResourceTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::ResourceTable,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::ResourceTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_resource_table_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_resource_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ResourceTable> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ResourceTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::ResourceTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_resource_table_closure()))
 }
 /// `Lean.Firefox.instFromJsonSampleUnits.fromJson`.
 pub fn lean_firefox_inst_from_json_sample_units_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::util::profiler::SampleUnits,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::SampleUnits> {
     except(<lean_types::lean::util::profiler::SampleUnits as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -280,22 +181,13 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_sample_units_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonSampleUnits_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonSampleUnits`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_sample_units()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::SampleUnits,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::SampleUnits,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::SampleUnits,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_sample_units_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_sample_units() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SampleUnits> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SampleUnits> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::SampleUnits>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_sample_units_closure()))
 }
 /// `Lean.Firefox.instToJsonSampleUnits.toJson`.
 pub fn lean_firefox_inst_to_json_sample_units_to_json(
-    x: &lean_types::lean::util::profiler::SampleUnits,
-) -> lean_types::lean::data::json::basic::Json {
+        x: &lean_types::lean::util::profiler::SampleUnits) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
@@ -303,25 +195,14 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_sample_units_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed" / 1;
 }
 /// `Lean.Firefox.instToJsonSampleUnits`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_sample_units()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::SampleUnits,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::SampleUnits,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::SampleUnits,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_sample_units_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_sample_units() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SampleUnits> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SampleUnits> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::SampleUnits>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_sample_units_closure()))
 }
 /// `Lean.Firefox.instFromJsonStackTable.fromJson`.
 pub fn lean_firefox_inst_from_json_stack_table_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::util::profiler::StackTable,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::util::profiler::StackTable> {
     except(<lean_types::lean::util::profiler::StackTable as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -329,22 +210,13 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_stack_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonStackTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonStackTable`: the closure over its one method.
-pub fn lean_firefox_inst_from_json_stack_table()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::util::profiler::StackTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::util::profiler::StackTable,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::util::profiler::StackTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_from_json_stack_table_closure(),
-    ))
+pub fn lean_firefox_inst_from_json_stack_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::StackTable> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::StackTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::StackTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_from_json_stack_table_closure()))
 }
 /// `Lean.Firefox.instToJsonStackTable.toJson`.
 pub fn lean_firefox_inst_to_json_stack_table_to_json(
-    x: lean_types::lean::util::profiler::StackTable,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::util::profiler::StackTable) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -352,1233 +224,399 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_stack_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonStackTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonStackTable`: the closure over its one method.
-pub fn lean_firefox_inst_to_json_stack_table()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::util::profiler::StackTable,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::util::profiler::StackTable,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::util::profiler::StackTable,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_firefox_inst_to_json_stack_table_closure(),
-    ))
+pub fn lean_firefox_inst_to_json_stack_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::StackTable> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::StackTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::StackTable>>::mk(
+        lean_obj::Value::into_obj(lean_firefox_inst_to_json_stack_table_closure()))
 }
 /// `Lean.Firefox.instFromJsonProfile`, from its IR.
 pub fn lean_firefox_inst_from_json_profile() -> lean_obj::Obj {
     K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE.get().clone()
 }
 /// `Lean.Firefox.instFromJsonProfile.fromJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_firefox_inst_from_json_profile_from_json<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_firefox_inst_from_json_profile_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_1.clone(), x_2.clone());
+    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__0.get().clone();
+    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_2.clone(),);
         let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj =
-            call_l_lean_firefox_instfromjsonprofilemeta_fromjson(i1_3.clone());
-        i1_4
-    };
-    match x_3
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-    {
-        0 => {
-            let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let jp_1 = |mut x_5: lean_obj::Obj, x_6: u8| {
-                let x_7: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__8
-                    .get()
-                    .clone();
-                let x_8: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let jp_2 = |x_9: lean_obj::Obj| x_9;
-                match x_6 as usize {
-                    0 => {
-                        x_5.make_mut().expect("a constructor").set(0, x_8.clone());
-                        jp_2(x_5.clone())
-                    }
-                    1 => {
-                        let x_10: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                        jp_2(x_10.clone())
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            let x_11: u8 = u8::from(!x_3.is_exclusive());
-            match x_11 as usize {
-                0 => jp_1(x_3.clone(), x_11),
-                1 => jp_1(lean_obj::Obj::boxed(0), x_11),
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__9
-                .get()
-                .clone();
-            let x_14: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_1.clone(), x_13.clone());
-                let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                let i1_4: lean_obj::Obj = call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4(i1_3.clone());
-                i1_4
-            };
-            match x_14
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
-            {
-                0 => {
-                    let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let jp_3 = |mut x_16: lean_obj::Obj, x_17: u8| {
-                        let x_18: lean_obj::Obj =
-                            K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__13
-                                .get()
-                                .clone();
-                        let x_19: lean_obj::Obj =
-                            lean_obj::Value::into_obj(lean_obj::LString::new(
-                                &[
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
-                                    )
-                                    .as_str(),
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
-                                    )
-                                    .as_str(),
-                                ]
-                                .concat(),
-                            ));
-                        let jp_4 = |x_20: lean_obj::Obj| x_20;
-                        match x_17 as usize {
-                            0 => {
-                                x_16.make_mut().expect("a constructor").set(0, x_19.clone());
-                                jp_4(x_16.clone())
-                            }
-                            1 => {
-                                let x_21: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish();
-                                jp_4(x_21.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_22: u8 = u8::from(!x_14.is_exclusive());
-                    match x_22 as usize {
-                        0 => jp_3(x_14.clone(), x_22),
-                        1 => jp_3(lean_obj::Obj::boxed(0), x_22),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let x_24: lean_obj::Obj =
-                        K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__14
-                            .get()
-                            .clone();
-                    let x_25: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofile_fromjson_spec_1(x_1.clone(), &x_24);
-                    match x_25
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_25.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_26: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let jp_5 = |mut x_27: lean_obj::Obj, x_28: u8| {
-                                let x_29: lean_obj::Obj =
-                                    K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__18
-                                        .get()
-                                        .clone();
-                                let x_30: lean_obj::Obj =
-                                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &[
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
-                                            )
-                                            .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_26),
-                                            )
-                                            .as_str(),
-                                        ]
-                                        .concat(),
-                                    ));
-                                let jp_6 = |x_31: lean_obj::Obj| x_31;
-                                match x_28 as usize {
-                                    0 => {
-                                        x_27.make_mut()
-                                            .expect("a constructor")
-                                            .set(0, x_30.clone());
-                                        jp_6(x_27.clone())
-                                    }
-                                    1 => {
-                                        let x_32: lean_obj::Obj =
-                                            lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish();
-                                        jp_6(x_32.clone())
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            };
-                            let x_33: u8 = u8::from(!x_25.is_exclusive());
-                            match x_33 as usize {
-                                0 => jp_5(x_25.clone(), x_33),
-                                1 => jp_5(lean_obj::Obj::boxed(0), x_33),
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        1 => {
-                            let x_34: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let jp_7 = |mut x_35: lean_obj::Obj, x_36: u8| {
-                                let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(
-                                    0,
-                                    [x_12.clone(), x_23.clone(), x_34.clone()],
-                                    0,
-                                )
-                                .finish();
-                                let jp_8 = |x_38: lean_obj::Obj| x_38;
-                                match x_36 as usize {
-                                    0 => {
-                                        x_35.make_mut()
-                                            .expect("a constructor")
-                                            .set(0, x_37.clone());
-                                        jp_8(x_35.clone())
-                                    }
-                                    1 => {
-                                        let x_39: lean_obj::Obj =
-                                            lean_obj::Obj::new_ctor(1, [x_37.clone()], 0).finish();
-                                        jp_8(x_39.clone())
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            };
-                            let x_40: u8 = u8::from(!x_25.is_exclusive());
-                            match x_40 as usize {
-                                0 => jp_7(x_25.clone(), x_40),
-                                1 => jp_7(lean_obj::Obj::boxed(0), x_40),
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonprofilemeta_fromjson(i1_3.clone()); i1_4 };
+    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
+        "an object"))) { 0 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |mut x_5: lean_obj::Obj,
+        x_6: u8| { let x_7: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__8.get().clone();
+        let x_8: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)).as_str()].concat())); let jp_2 = |x_9: lean_obj::Obj| {  x_9 };
+        match x_6 as usize { 0 => { x_5.make_mut().expect("a constructor").set(0, x_8.clone()); jp_2(
+        x_5.clone()) } 1 => { let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_10.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_11: u8 = u8::from(
+        !x_3.is_exclusive()); match x_11 as usize { 0 => {  jp_1(x_3.clone(), x_11) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_11) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
+        0).clone(); let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__9.get().clone();
+        let x_14: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_13.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4(
+        i1_3.clone()); i1_4 }; match x_14.unbox().unwrap_or_else(|| usize::from(x_14.tag().expect(
+        "an object"))) { 0 => { let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
+        let jp_3 = |mut x_16: lean_obj::Obj,
+        x_17: u8| { let x_18: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__13.get().clone();
+        let x_19: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_15)).as_str()].concat())); let jp_4 = |x_20: lean_obj::Obj| {  x_20 };
+        match x_17 as usize { 0 => { x_16.make_mut().expect("a constructor").set(0, x_19.clone()); jp_4(
+        x_16.clone()) } 1 => { let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish(); jp_4(
+        x_21.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_22: u8 = u8::from(
+        !x_14.is_exclusive()); match x_22 as usize { 0 => {  jp_3(x_14.clone(), x_22) } 1 => {  jp_3(lean_obj::Obj::boxed(
+        0), x_22) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(
+        0).clone(); let x_24: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__14.get().clone();
+        let x_25: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofile_fromjson_spec_1(
+        x_1.clone(), &x_24); match x_25.unbox().unwrap_or_else(|| usize::from(x_25.tag().expect(
+        "an object"))) { 0 => { let x_26: lean_obj::Obj = x_25.ctor().expect("a constructor").field(0).clone();
+        let jp_5 = |mut x_27: lean_obj::Obj,
+        x_28: u8| { let x_29: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__18.get().clone();
+        let x_30: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_26)).as_str()].concat())); let jp_6 = |x_31: lean_obj::Obj| {  x_31 };
+        match x_28 as usize { 0 => { x_27.make_mut().expect("a constructor").set(0, x_30.clone()); jp_6(
+        x_27.clone()) } 1 => { let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish(); jp_6(
+        x_32.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_33: u8 = u8::from(
+        !x_25.is_exclusive()); match x_33 as usize { 0 => {  jp_5(x_25.clone(), x_33) } 1 => {  jp_5(lean_obj::Obj::boxed(
+        0), x_33) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_34: lean_obj::Obj = x_25.ctor().expect("a constructor").field(
+        0).clone(); let jp_7 = |mut x_35: lean_obj::Obj, x_36: u8| { let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [x_12.clone(), x_23.clone(), x_34.clone()], 0).finish(); let jp_8 = |x_38: lean_obj::Obj| {  x_38 };
+        match x_36 as usize { 0 => { x_35.make_mut().expect("a constructor").set(0, x_37.clone()); jp_8(
+        x_35.clone()) } 1 => { let x_39: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_37.clone()], 0).finish(); jp_8(
+        x_39.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_40: u8 = u8::from(
+        !x_25.is_exclusive()); match x_40 as usize { 0 => {  jp_7(x_25.clone(), x_40) } 1 => {  jp_7(lean_obj::Obj::boxed(
+        0), x_40) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") }
 }
 /// `Lean.Firefox.instFromJsonProfileMeta`, from its IR.
 pub fn lean_firefox_inst_from_json_profile_meta() -> lean_obj::Obj {
     K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA.get().clone()
 }
 /// `Lean.Firefox.instFromJsonProfileMeta.fromJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_firefox_inst_from_json_profile_meta_from_json<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_firefox_inst_from_json_profile_meta_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_1.clone(), x_2.clone());
+    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__0.get().clone();
+    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_2.clone(),);
         let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone());
-        match i1_4
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_4.tag().expect("an object")))
-        {
-            0 => {
-                let i1_5: lean_obj::Obj = i1_4.ctor().expect("a constructor").field(0).clone();
-                let jp_1 = |i1_6: lean_obj::Obj, i1_7: u8| {
-                    let jp_2 = |i1_8: lean_obj::Obj| i1_8;
-                    match i1_7 as usize {
-                        0 => jp_2(i1_6.clone()),
-                        1 => {
-                            let i1_9: lean_obj::Obj =
-                                lean_obj::Obj::new_ctor(0, [i1_5.clone()], 0).finish();
-                            jp_2(i1_9.clone())
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                let i1_10: u8 = u8::from(!i1_4.is_exclusive());
-                match i1_10 as usize {
-                    0 => jp_1(i1_4.clone(), i1_10),
-                    1 => jp_1(lean_obj::Obj::boxed(0), i1_10),
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            }
-            1 => {
-                let i1_11: lean_obj::Obj = i1_4.ctor().expect("a constructor").field(0).clone();
-                let jp_3 = |i1_12: lean_obj::Obj, i1_13: u8| {
-                    let jp_4 = |i1_14: lean_obj::Obj| i1_14;
-                    match i1_13 as usize {
-                        0 => jp_4(i1_12.clone()),
-                        1 => {
-                            let i1_15: lean_obj::Obj =
-                                lean_obj::Obj::new_ctor(1, [i1_11.clone()], 0).finish();
-                            jp_4(i1_15.clone())
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                let i1_16: u8 = u8::from(!i1_4.is_exclusive());
-                match i1_16 as usize {
-                    0 => jp_3(i1_4.clone(), i1_16),
-                    1 => jp_3(lean_obj::Obj::boxed(0), i1_16),
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    match x_3
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-    {
-        0 => {
-            let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let jp_1 = |mut x_5: lean_obj::Obj, x_6: u8| {
-                let x_7: lean_obj::Obj =
-                    K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__8
-                        .get()
-                        .clone();
-                let x_8: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let jp_2 = |x_9: lean_obj::Obj| x_9;
-                match x_6 as usize {
-                    0 => {
-                        x_5.make_mut().expect("a constructor").set(0, x_8.clone());
-                        jp_2(x_5.clone())
-                    }
-                    1 => {
-                        let x_10: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                        jp_2(x_10.clone())
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            let x_11: u8 = u8::from(!x_3.is_exclusive());
-            match x_11 as usize {
-                0 => jp_1(x_3.clone(), x_11),
-                1 => jp_1(lean_obj::Obj::boxed(0), x_11),
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__9
-                .get()
-                .clone();
-            let x_14: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_1.clone(), x_13.clone());
-                let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone());
-                match i1_4
-                    .unbox()
-                    .unwrap_or_else(|| usize::from(i1_4.tag().expect("an object")))
-                {
-                    0 => {
-                        let i1_5: lean_obj::Obj =
-                            i1_4.ctor().expect("a constructor").field(0).clone();
-                        let jp_1 = |i1_6: lean_obj::Obj, i1_7: u8| {
-                            let jp_2 = |i1_8: lean_obj::Obj| i1_8;
-                            match i1_7 as usize {
-                                0 => jp_2(i1_6.clone()),
-                                1 => {
-                                    let i1_9: lean_obj::Obj =
-                                        lean_obj::Obj::new_ctor(0, [i1_5.clone()], 0).finish();
-                                    jp_2(i1_9.clone())
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        let i1_10: u8 = u8::from(!i1_4.is_exclusive());
-                        match i1_10 as usize {
-                            0 => jp_1(i1_4.clone(), i1_10),
-                            1 => jp_1(lean_obj::Obj::boxed(0), i1_10),
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    }
-                    1 => {
-                        let i1_11: lean_obj::Obj =
-                            i1_4.ctor().expect("a constructor").field(0).clone();
-                        let jp_3 = |i1_12: lean_obj::Obj, i1_13: u8| {
-                            let jp_4 = |i1_14: lean_obj::Obj| i1_14;
-                            match i1_13 as usize {
-                                0 => jp_4(i1_12.clone()),
-                                1 => {
-                                    let i1_15: lean_obj::Obj =
-                                        lean_obj::Obj::new_ctor(1, [i1_11.clone()], 0).finish();
-                                    jp_4(i1_15.clone())
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        let i1_16: u8 = u8::from(!i1_4.is_exclusive());
-                        match i1_16 as usize {
-                            0 => jp_3(i1_4.clone(), i1_16),
-                            1 => jp_3(lean_obj::Obj::boxed(0), i1_16),
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            match x_14
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
-            {
-                0 => {
-                    let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let jp_3 = |mut x_16: lean_obj::Obj, x_17: u8| {
-                        let x_18: lean_obj::Obj =
-                            K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__13
-                                .get()
-                                .clone();
-                        let x_19: lean_obj::Obj =
-                            lean_obj::Value::into_obj(lean_obj::LString::new(
-                                &[
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
-                                    )
-                                    .as_str(),
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
-                                    )
-                                    .as_str(),
-                                ]
-                                .concat(),
-                            ));
-                        let jp_4 = |x_20: lean_obj::Obj| x_20;
-                        match x_17 as usize {
-                            0 => {
-                                x_16.make_mut().expect("a constructor").set(0, x_19.clone());
-                                jp_4(x_16.clone())
-                            }
-                            1 => {
-                                let x_21: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish();
-                                jp_4(x_21.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_22: u8 = u8::from(!x_14.is_exclusive());
-                    match x_22 as usize {
-                        0 => jp_3(x_14.clone(), x_22),
-                        1 => jp_3(lean_obj::Obj::boxed(0), x_22),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let x_24: lean_obj::Obj =
-                        K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__14
-                            .get()
-                            .clone();
-                    let x_25: lean_obj::Obj = {
-                        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                            (x_1.clone(), x_24.clone());
-                        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                        let i1_4: lean_obj::Obj = call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_1_spec_1(i1_3.clone());
-                        i1_4
-                    };
-                    match x_25
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_25.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_26: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let jp_5 = |mut x_27: lean_obj::Obj, x_28: u8| {
-                                let x_29: lean_obj::Obj =
-                                    K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__18
-                                        .get()
-                                        .clone();
-                                let x_30: lean_obj::Obj =
-                                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &[
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
-                                            )
-                                            .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_26),
-                                            )
-                                            .as_str(),
-                                        ]
-                                        .concat(),
-                                    ));
-                                let jp_6 = |x_31: lean_obj::Obj| x_31;
-                                match x_28 as usize {
-                                    0 => {
-                                        x_27.make_mut()
-                                            .expect("a constructor")
-                                            .set(0, x_30.clone());
-                                        jp_6(x_27.clone())
-                                    }
-                                    1 => {
-                                        let x_32: lean_obj::Obj =
-                                            lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish();
-                                        jp_6(x_32.clone())
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            };
-                            let x_33: u8 = u8::from(!x_25.is_exclusive());
-                            match x_33 as usize {
-                                0 => jp_5(x_25.clone(), x_33),
-                                1 => jp_5(lean_obj::Obj::boxed(0), x_33),
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        1 => {
-                            let x_34: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let x_35: lean_obj::Obj =
-                                K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19
-                                    .get()
-                                    .clone();
-                            let x_36: lean_obj::Obj = {
-                                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                    (x_1.clone(), x_35.clone());
-                                let i1_3: lean_obj::Obj =
-                                    call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                                let i1_4: lean_obj::Obj = call_l_lean_json_getnat_x3f(i1_3.clone());
-                                i1_4
-                            };
-                            match x_36
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_36.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_37: lean_obj::Obj =
-                                        x_36.ctor().expect("a constructor").field(0).clone();
-                                    let jp_7 = |mut x_38: lean_obj::Obj, x_39: u8| {
-                                        let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__23.get().clone();
-                                        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_37)).as_str()].concat()));
-                                        let jp_8 = |x_42: lean_obj::Obj| x_42;
-                                        match x_39 as usize {
-                                            0 => {
-                                                x_38.make_mut()
-                                                    .expect("a constructor")
-                                                    .set(0, x_41.clone());
-                                                jp_8(x_38.clone())
-                                            }
-                                            1 => {
-                                                let x_43: lean_obj::Obj =
-                                                    lean_obj::Obj::new_ctor(0, [x_41.clone()], 0)
-                                                        .finish();
-                                                jp_8(x_43.clone())
-                                            }
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    };
-                                    let x_44: u8 = u8::from(!x_36.is_exclusive());
-                                    match x_44 as usize {
-                                        0 => jp_7(x_36.clone(), x_44),
-                                        1 => jp_7(lean_obj::Obj::boxed(0), x_44),
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                }
-                                1 => {
-                                    let x_45: lean_obj::Obj =
-                                        x_36.ctor().expect("a constructor").field(0).clone();
-                                    let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__24.get().clone();
-                                    let x_47: lean_obj::Obj = {
-                                        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                            (x_1.clone(), x_46.clone());
-                                        let i1_3: lean_obj::Obj =
-                                            call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                                        let i1_4: lean_obj::Obj =
-                                            call_l_lean_json_getstr_x3f(i1_3.clone());
-                                        i1_4
-                                    };
-                                    match x_47.unbox().unwrap_or_else(|| {
-                                        usize::from(x_47.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_48: lean_obj::Obj = x_47
-                                                .ctor()
-                                                .expect("a constructor")
-                                                .field(0)
-                                                .clone();
-                                            let jp_9 = |mut x_49: lean_obj::Obj, x_50: u8| {
-                                                let x_51: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__28.get().clone();
-                                                let x_52: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_48)).as_str()].concat()));
-                                                let jp_10 = |x_53: lean_obj::Obj| x_53;
-                                                match x_50 as usize {
-                                                    0 => {
-                                                        x_49.make_mut()
-                                                            .expect("a constructor")
-                                                            .set(0, x_52.clone());
-                                                        jp_10(x_49.clone())
-                                                    }
-                                                    1 => {
-                                                        let x_54: lean_obj::Obj =
-                                                            lean_obj::Obj::new_ctor(
-                                                                0,
-                                                                [x_52.clone()],
-                                                                0,
-                                                            )
-                                                            .finish();
-                                                        jp_10(x_54.clone())
-                                                    }
-                                                    _ => {
-                                                        unreachable!("a constructor the case lists")
-                                                    }
-                                                }
-                                            };
-                                            let x_55: u8 = u8::from(!x_47.is_exclusive());
-                                            match x_55 as usize {
-                                                0 => jp_9(x_47.clone(), x_55),
-                                                1 => jp_9(lean_obj::Obj::boxed(0), x_55),
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        }
-                                        1 => {
-                                            let x_56: lean_obj::Obj = x_47
-                                                .ctor()
-                                                .expect("a constructor")
-                                                .field(0)
-                                                .clone();
-                                            let x_57: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__29.get().clone();
-                                            let x_58: lean_obj::Obj = {
-                                                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                                    (x_1.clone(), x_57.clone());
-                                                let i1_3: lean_obj::Obj =
-                                                    call_l_lean_json_getobjvald(
-                                                        i1_1.clone(),
-                                                        &i1_2,
-                                                    );
-                                                let i1_4: lean_obj::Obj =
-                                                    call_l_lean_json_getnat_x3f(i1_3.clone());
-                                                i1_4
-                                            };
-                                            match x_58.unbox().unwrap_or_else(|| {
-                                                usize::from(x_58.tag().expect("an object"))
-                                            }) {
-                                                0 => {
-                                                    let x_59: lean_obj::Obj = x_58
-                                                        .ctor()
-                                                        .expect("a constructor")
-                                                        .field(0)
-                                                        .clone();
-                                                    let jp_11 =
-                                                        |mut x_60: lean_obj::Obj, x_61: u8| {
-                                                            let x_62: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__33.get().clone();
-                                                            let x_63: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_62)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_59)).as_str()].concat()));
-                                                            let jp_12 = |x_64: lean_obj::Obj| x_64;
-                                                            match x_61 as usize {
-                                                                0 => {
-                                                                    x_60.make_mut()
-                                                                        .expect("a constructor")
-                                                                        .set(0, x_63.clone());
-                                                                    jp_12(x_60.clone())
-                                                                }
-                                                                1 => {
-                                                                    let x_65: lean_obj::Obj =
-                                                                        lean_obj::Obj::new_ctor(
-                                                                            0,
-                                                                            [x_63.clone()],
-                                                                            0,
-                                                                        )
-                                                                        .finish();
-                                                                    jp_12(x_65.clone())
-                                                                }
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        };
-                                                    let x_66: u8 = u8::from(!x_58.is_exclusive());
-                                                    match x_66 as usize {
-                                                        0 => jp_11(x_58.clone(), x_66),
-                                                        1 => jp_11(lean_obj::Obj::boxed(0), x_66),
-                                                        _ => unreachable!(
-                                                            "a constructor the case lists"
-                                                        ),
-                                                    }
-                                                }
-                                                1 => {
-                                                    let x_67: lean_obj::Obj = x_58
-                                                        .ctor()
-                                                        .expect("a constructor")
-                                                        .field(0)
-                                                        .clone();
-                                                    let x_68: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__34.get().clone();
-                                                    let x_69: lean_obj::Obj = {
-                                                        let (i1_1, i1_2): (
-                                                            lean_obj::Obj,
-                                                            lean_obj::Obj,
-                                                        ) = (x_1.clone(), x_68.clone());
-                                                        let i1_3: lean_obj::Obj =
-                                                            call_l_lean_json_getobjvald(
-                                                                i1_1.clone(),
-                                                                &i1_2,
-                                                            );
-                                                        let i1_4: lean_obj::Obj = call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4(i1_3.clone());
-                                                        i1_4
-                                                    };
-                                                    match x_69.unbox().unwrap_or_else(|| {
-                                                        usize::from(x_69.tag().expect("an object"))
-                                                    }) {
-                                                        0 => {
-                                                            let x_70: lean_obj::Obj = x_69
-                                                                .ctor()
-                                                                .expect("a constructor")
-                                                                .field(0)
-                                                                .clone();
-                                                            let jp_13 = |mut x_71: lean_obj::Obj, x_72: u8| { let x_73: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__38.get().clone(); let x_74: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_73)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_70)).as_str()].concat())); let jp_14 = |x_75: lean_obj::Obj| {  x_75 }; match x_72 as usize { 0 => { x_71.make_mut().expect("a constructor").set(0, x_74.clone()); jp_14(x_71.clone()) } 1 => { let x_76: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_74.clone()], 0).finish(); jp_14(x_76.clone()) } _ => unreachable!("a constructor the case lists") } };
-                                                            let x_77: u8 =
-                                                                u8::from(!x_69.is_exclusive());
-                                                            match x_77 as usize {
-                                                                0 => jp_13(x_69.clone(), x_77),
-                                                                1 => jp_13(
-                                                                    lean_obj::Obj::boxed(0),
-                                                                    x_77,
-                                                                ),
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        }
-                                                        1 => {
-                                                            let x_78: lean_obj::Obj = x_69
-                                                                .ctor()
-                                                                .expect("a constructor")
-                                                                .field(0)
-                                                                .clone();
-                                                            let x_79: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__39.get().clone();
-                                                            let x_80: lean_obj::Obj = {
-                                                                let (i1_1, i1_2): (
-                                                                    lean_obj::Obj,
-                                                                    lean_obj::Obj,
-                                                                ) = (x_1.clone(), x_79.clone());
-                                                                let i1_3: lean_obj::Obj =
-                                                                    call_l_lean_json_getobjvald(
-                                                                        i1_1.clone(),
-                                                                        &i1_2,
-                                                                    );
-                                                                let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonsampleunits_fromjson(i1_3.clone());
-                                                                i1_4
-                                                            };
-                                                            match x_80.unbox().unwrap_or_else(
-                                                                || {
-                                                                    usize::from(
-                                                                        x_80.tag()
-                                                                            .expect("an object"),
-                                                                    )
-                                                                },
-                                                            ) {
-                                                                0 => {
-                                                                    let x_81: lean_obj::Obj = x_80
-                                                                        .ctor()
-                                                                        .expect("a constructor")
-                                                                        .field(0)
-                                                                        .clone();
-                                                                    let jp_15 = |mut x_82: lean_obj::Obj, x_83: u8| { let x_84: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__43.get().clone(); let x_85: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_84)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_81)).as_str()].concat())); let jp_16 = |x_86: lean_obj::Obj| {  x_86 }; match x_83 as usize { 0 => { x_82.make_mut().expect("a constructor").set(0, x_85.clone()); jp_16(x_82.clone()) } 1 => { let x_87: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_85.clone()], 0).finish(); jp_16(x_87.clone()) } _ => unreachable!("a constructor the case lists") } };
-                                                                    let x_88: u8 = u8::from(
-                                                                        !x_80.is_exclusive(),
-                                                                    );
-                                                                    match x_88 as usize {
-                                                                        0 => jp_15(
-                                                                            x_80.clone(),
-                                                                            x_88,
-                                                                        ),
-                                                                        1 => jp_15(
-                                                                            lean_obj::Obj::boxed(0),
-                                                                            x_88,
-                                                                        ),
-                                                                        _ => unreachable!(
-                                                                            "a constructor the case lists"
-                                                                        ),
-                                                                    }
-                                                                }
-                                                                1 => {
-                                                                    let x_89: lean_obj::Obj = x_80
-                                                                        .ctor()
-                                                                        .expect("a constructor")
-                                                                        .field(0)
-                                                                        .clone();
-                                                                    let jp_17 = |mut x_90: lean_obj::Obj, x_91: u8| { let mut x_92: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_34.clone(), x_45.clone(), x_56.clone(), x_67.clone(), x_78.clone(), x_89.clone()], 16).finish(); let x_93: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(<lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_12.clone())); x_92.make_mut().expect("a new constructor").set_f64(0, x_93); let x_94: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(<lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_23.clone())); x_92.make_mut().expect("a new constructor").set_f64(8, x_94); let jp_18 = |x_95: lean_obj::Obj| {  x_95 }; match x_91 as usize { 0 => { x_90.make_mut().expect("a constructor").set(0, x_92.clone()); jp_18(x_90.clone()) } 1 => { let x_96: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_92.clone()], 0).finish(); jp_18(x_96.clone()) } _ => unreachable!("a constructor the case lists") } };
-                                                                    let x_97: u8 = u8::from(
-                                                                        !x_80.is_exclusive(),
-                                                                    );
-                                                                    match x_97 as usize {
-                                                                        0 => jp_17(
-                                                                            x_80.clone(),
-                                                                            x_97,
-                                                                        ),
-                                                                        1 => jp_17(
-                                                                            lean_obj::Obj::boxed(0),
-                                                                            x_97,
-                                                                        ),
-                                                                        _ => unreachable!(
-                                                                            "a constructor the case lists"
-                                                                        ),
-                                                                    }
-                                                                }
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        }
-                                                        _ => unreachable!(
-                                                            "a constructor the case lists"
-                                                        ),
-                                                    }
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        }
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone()); match i1_4.unbox().unwrap_or_else(
+        || usize::from(i1_4.tag().expect("an object"))) { 0 => { let i1_5: lean_obj::Obj = i1_4.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |i1_6: lean_obj::Obj,
+        i1_7: u8| { let jp_2 = |i1_8: lean_obj::Obj| {  i1_8 }; match i1_7 as usize { 0 => {  jp_2(
+        i1_6.clone()) } 1 => { let i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_5.clone()], 0).finish(); jp_2(
+        i1_9.clone()) } _ => unreachable!("a constructor the case lists") } }; let i1_10: u8 = u8::from(
+        !i1_4.is_exclusive()); match i1_10 as usize { 0 => {  jp_1(i1_4.clone(), i1_10) } 1 => {  jp_1(
+        lean_obj::Obj::boxed(0), i1_10) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_11: lean_obj::Obj = i1_4.ctor().expect("a constructor").field(
+        0).clone(); let jp_3 = |i1_12: lean_obj::Obj, i1_13: u8| { let jp_4 = |i1_14: lean_obj::Obj| {  i1_14 };
+        match i1_13 as usize { 0 => {  jp_4(i1_12.clone()) } 1 => { let i1_15: lean_obj::Obj = lean_obj::Obj::new_ctor(1,
+        [i1_11.clone()], 0).finish(); jp_4(i1_15.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let i1_16: u8 = u8::from(!i1_4.is_exclusive()); match i1_16 as usize { 0 => {  jp_3(i1_4.clone(),
+        i1_16) } 1 => {  jp_3(lean_obj::Obj::boxed(0), i1_16) } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } };
+    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
+        "an object"))) { 0 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |mut x_5: lean_obj::Obj,
+        x_6: u8| { let x_7: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__8.get().clone();
+        let x_8: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)).as_str()].concat())); let jp_2 = |x_9: lean_obj::Obj| {  x_9 };
+        match x_6 as usize { 0 => { x_5.make_mut().expect("a constructor").set(0, x_8.clone()); jp_2(
+        x_5.clone()) } 1 => { let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_10.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_11: u8 = u8::from(
+        !x_3.is_exclusive()); match x_11 as usize { 0 => {  jp_1(x_3.clone(), x_11) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_11) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
+        0).clone(); let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__9.get().clone();
+        let x_14: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_13.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone()); match i1_4.unbox().unwrap_or_else(
+        || usize::from(i1_4.tag().expect("an object"))) { 0 => { let i1_5: lean_obj::Obj = i1_4.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |i1_6: lean_obj::Obj,
+        i1_7: u8| { let jp_2 = |i1_8: lean_obj::Obj| {  i1_8 }; match i1_7 as usize { 0 => {  jp_2(
+        i1_6.clone()) } 1 => { let i1_9: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_5.clone()], 0).finish(); jp_2(
+        i1_9.clone()) } _ => unreachable!("a constructor the case lists") } }; let i1_10: u8 = u8::from(
+        !i1_4.is_exclusive()); match i1_10 as usize { 0 => {  jp_1(i1_4.clone(), i1_10) } 1 => {  jp_1(
+        lean_obj::Obj::boxed(0), i1_10) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_11: lean_obj::Obj = i1_4.ctor().expect("a constructor").field(
+        0).clone(); let jp_3 = |i1_12: lean_obj::Obj, i1_13: u8| { let jp_4 = |i1_14: lean_obj::Obj| {  i1_14 };
+        match i1_13 as usize { 0 => {  jp_4(i1_12.clone()) } 1 => { let i1_15: lean_obj::Obj = lean_obj::Obj::new_ctor(1,
+        [i1_11.clone()], 0).finish(); jp_4(i1_15.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let i1_16: u8 = u8::from(!i1_4.is_exclusive()); match i1_16 as usize { 0 => {  jp_3(i1_4.clone(),
+        i1_16) } 1 => {  jp_3(lean_obj::Obj::boxed(0), i1_16) } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } };
+        match x_14.unbox().unwrap_or_else(|| usize::from(x_14.tag().expect(
+        "an object"))) { 0 => { let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
+        let jp_3 = |mut x_16: lean_obj::Obj,
+        x_17: u8| { let x_18: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__13.get().clone();
+        let x_19: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_15)).as_str()].concat())); let jp_4 = |x_20: lean_obj::Obj| {  x_20 };
+        match x_17 as usize { 0 => { x_16.make_mut().expect("a constructor").set(0, x_19.clone()); jp_4(
+        x_16.clone()) } 1 => { let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish(); jp_4(
+        x_21.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_22: u8 = u8::from(
+        !x_14.is_exclusive()); match x_22 as usize { 0 => {  jp_3(x_14.clone(), x_22) } 1 => {  jp_3(lean_obj::Obj::boxed(
+        0), x_22) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(
+        0).clone();
+        let x_24: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__14.get().clone();
+        let x_25: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_24.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_1_spec_1(
+        i1_3.clone()); i1_4 }; match x_25.unbox().unwrap_or_else(|| usize::from(x_25.tag().expect(
+        "an object"))) { 0 => { let x_26: lean_obj::Obj = x_25.ctor().expect("a constructor").field(0).clone();
+        let jp_5 = |mut x_27: lean_obj::Obj,
+        x_28: u8| { let x_29: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__18.get().clone();
+        let x_30: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_26)).as_str()].concat())); let jp_6 = |x_31: lean_obj::Obj| {  x_31 };
+        match x_28 as usize { 0 => { x_27.make_mut().expect("a constructor").set(0, x_30.clone()); jp_6(
+        x_27.clone()) } 1 => { let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish(); jp_6(
+        x_32.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_33: u8 = u8::from(
+        !x_25.is_exclusive()); match x_33 as usize { 0 => {  jp_5(x_25.clone(), x_33) } 1 => {  jp_5(lean_obj::Obj::boxed(
+        0), x_33) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_34: lean_obj::Obj = x_25.ctor().expect("a constructor").field(
+        0).clone();
+        let x_35: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19.get().clone();
+        let x_36: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_35.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getnat_x3f(i1_3.clone()); i1_4 }; match x_36.unbox().unwrap_or_else(
+        || usize::from(x_36.tag().expect("an object"))) { 0 => { let x_37: lean_obj::Obj = x_36.ctor().expect(
+        "a constructor").field(0).clone(); let jp_7 = |mut x_38: lean_obj::Obj,
+        x_39: u8| { let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__23.get().clone();
+        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_37)).as_str()].concat())); let jp_8 = |x_42: lean_obj::Obj| {  x_42 };
+        match x_39 as usize { 0 => { x_38.make_mut().expect("a constructor").set(0, x_41.clone()); jp_8(
+        x_38.clone()) } 1 => { let x_43: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_41.clone()], 0).finish(); jp_8(
+        x_43.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_44: u8 = u8::from(
+        !x_36.is_exclusive()); match x_44 as usize { 0 => {  jp_7(x_36.clone(), x_44) } 1 => {  jp_7(lean_obj::Obj::boxed(
+        0), x_44) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_45: lean_obj::Obj = x_36.ctor().expect("a constructor").field(
+        0).clone();
+        let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__24.get().clone();
+        let x_47: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_46.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone()); i1_4 }; match x_47.unbox().unwrap_or_else(
+        || usize::from(x_47.tag().expect("an object"))) { 0 => { let x_48: lean_obj::Obj = x_47.ctor().expect(
+        "a constructor").field(0).clone(); let jp_9 = |mut x_49: lean_obj::Obj,
+        x_50: u8| { let x_51: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__28.get().clone();
+        let x_52: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_48)).as_str()].concat())); let jp_10 = |x_53: lean_obj::Obj| {  x_53 };
+        match x_50 as usize { 0 => { x_49.make_mut().expect("a constructor").set(0, x_52.clone()); jp_10(
+        x_49.clone()) } 1 => { let x_54: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_52.clone()], 0).finish(); jp_10(
+        x_54.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_55: u8 = u8::from(
+        !x_47.is_exclusive()); match x_55 as usize { 0 => {  jp_9(x_47.clone(), x_55) } 1 => {  jp_9(lean_obj::Obj::boxed(
+        0), x_55) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_56: lean_obj::Obj = x_47.ctor().expect("a constructor").field(
+        0).clone();
+        let x_57: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__29.get().clone();
+        let x_58: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_57.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getnat_x3f(i1_3.clone()); i1_4 }; match x_58.unbox().unwrap_or_else(
+        || usize::from(x_58.tag().expect("an object"))) { 0 => { let x_59: lean_obj::Obj = x_58.ctor().expect(
+        "a constructor").field(0).clone(); let jp_11 = |mut x_60: lean_obj::Obj,
+        x_61: u8| { let x_62: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__33.get().clone();
+        let x_63: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_62)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_59)).as_str()].concat())); let jp_12 = |x_64: lean_obj::Obj| {  x_64 };
+        match x_61 as usize { 0 => { x_60.make_mut().expect("a constructor").set(0, x_63.clone()); jp_12(
+        x_60.clone()) } 1 => { let x_65: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_63.clone()], 0).finish(); jp_12(
+        x_65.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_66: u8 = u8::from(
+        !x_58.is_exclusive()); match x_66 as usize { 0 => {  jp_11(x_58.clone(), x_66) } 1 => {  jp_11(
+        lean_obj::Obj::boxed(0), x_66) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_67: lean_obj::Obj = x_58.ctor().expect("a constructor").field(
+        0).clone();
+        let x_68: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__34.get().clone();
+        let x_69: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_68.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4(
+        i1_3.clone()); i1_4 }; match x_69.unbox().unwrap_or_else(|| usize::from(x_69.tag().expect(
+        "an object"))) { 0 => { let x_70: lean_obj::Obj = x_69.ctor().expect("a constructor").field(0).clone();
+        let jp_13 = |mut x_71: lean_obj::Obj,
+        x_72: u8| { let x_73: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__38.get().clone();
+        let x_74: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_73)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_70)).as_str()].concat())); let jp_14 = |x_75: lean_obj::Obj| {  x_75 };
+        match x_72 as usize { 0 => { x_71.make_mut().expect("a constructor").set(0, x_74.clone()); jp_14(
+        x_71.clone()) } 1 => { let x_76: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_74.clone()], 0).finish(); jp_14(
+        x_76.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_77: u8 = u8::from(
+        !x_69.is_exclusive()); match x_77 as usize { 0 => {  jp_13(x_69.clone(), x_77) } 1 => {  jp_13(
+        lean_obj::Obj::boxed(0), x_77) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_78: lean_obj::Obj = x_69.ctor().expect("a constructor").field(
+        0).clone();
+        let x_79: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__39.get().clone();
+        let x_80: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_79.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonsampleunits_fromjson(i1_3.clone()); i1_4 };
+        match x_80.unbox().unwrap_or_else(|| usize::from(x_80.tag().expect(
+        "an object"))) { 0 => { let x_81: lean_obj::Obj = x_80.ctor().expect("a constructor").field(0).clone();
+        let jp_15 = |mut x_82: lean_obj::Obj,
+        x_83: u8| { let x_84: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__43.get().clone();
+        let x_85: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_84)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_81)).as_str()].concat())); let jp_16 = |x_86: lean_obj::Obj| {  x_86 };
+        match x_83 as usize { 0 => { x_82.make_mut().expect("a constructor").set(0, x_85.clone()); jp_16(
+        x_82.clone()) } 1 => { let x_87: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_85.clone()], 0).finish(); jp_16(
+        x_87.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_88: u8 = u8::from(
+        !x_80.is_exclusive()); match x_88 as usize { 0 => {  jp_15(x_80.clone(), x_88) } 1 => {  jp_15(
+        lean_obj::Obj::boxed(0), x_88) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_89: lean_obj::Obj = x_80.ctor().expect("a constructor").field(
+        0).clone(); let jp_17 = |mut x_90: lean_obj::Obj,
+        x_91: u8| { let mut x_92: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_34.clone(), x_45.clone(), x_56.clone(),
+        x_67.clone(), x_78.clone(), x_89.clone()], 16).finish();
+        let x_93: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_12.clone())); x_92.make_mut().expect(
+        "a new constructor").set_f64(0, x_93); let x_94: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_23.clone())); x_92.make_mut().expect(
+        "a new constructor").set_f64(8, x_94); let jp_18 = |x_95: lean_obj::Obj| {  x_95 };
+        match x_91 as usize { 0 => { x_90.make_mut().expect("a constructor").set(0, x_92.clone()); jp_18(
+        x_90.clone()) } 1 => { let x_96: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_92.clone()], 0).finish(); jp_18(
+        x_96.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_97: u8 = u8::from(
+        !x_80.is_exclusive()); match x_97 as usize { 0 => {  jp_17(x_80.clone(), x_97) } 1 => {  jp_17(
+        lean_obj::Obj::boxed(0), x_97) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Firefox.instFromJsonSamplesTable`, from its IR.
 pub fn lean_firefox_inst_from_json_samples_table() -> lean_obj::Obj {
     K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE.get().clone()
 }
 /// `Lean.Firefox.instFromJsonSamplesTable.fromJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_firefox_inst_from_json_samples_table_from_json<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_firefox_inst_from_json_samples_table_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj =
-        call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonstacktable_fromjson_spec_0(
-            x_1.clone(),
-            &x_2,
-        );
-    match x_3
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-    {
-        0 => {
-            let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let jp_1 = |mut x_5: lean_obj::Obj, x_6: u8| {
-                let x_7: lean_obj::Obj =
-                    K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__8
-                        .get()
-                        .clone();
-                let x_8: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let jp_2 = |x_9: lean_obj::Obj| x_9;
-                match x_6 as usize {
-                    0 => {
-                        x_5.make_mut().expect("a constructor").set(0, x_8.clone());
-                        jp_2(x_5.clone())
-                    }
-                    1 => {
-                        let x_10: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                        jp_2(x_10.clone())
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            let x_11: u8 = u8::from(!x_3.is_exclusive());
-            match x_11 as usize {
-                0 => jp_1(x_3.clone(), x_11),
-                1 => jp_1(lean_obj::Obj::boxed(0), x_11),
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__0
-                .get()
-                .clone();
-            let x_14: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0(x_1.clone(), &x_13);
-            match x_14
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
-            {
-                0 => {
-                    let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let jp_3 = |mut x_16: lean_obj::Obj, x_17: u8| {
-                        let x_18: lean_obj::Obj =
-                            K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__10
-                                .get()
-                                .clone();
-                        let x_19: lean_obj::Obj =
-                            lean_obj::Value::into_obj(lean_obj::LString::new(
-                                &[
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
-                                    )
-                                    .as_str(),
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
-                                    )
-                                    .as_str(),
-                                ]
-                                .concat(),
-                            ));
-                        let jp_4 = |x_20: lean_obj::Obj| x_20;
-                        match x_17 as usize {
-                            0 => {
-                                x_16.make_mut().expect("a constructor").set(0, x_19.clone());
-                                jp_4(x_16.clone())
-                            }
-                            1 => {
-                                let x_21: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish();
-                                jp_4(x_21.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_22: u8 = u8::from(!x_14.is_exclusive());
-                    match x_22 as usize {
-                        0 => jp_3(x_14.clone(), x_22),
-                        1 => jp_3(lean_obj::Obj::boxed(0), x_22),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let x_24: lean_obj::Obj =
-                        K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__11
-                            .get()
-                            .clone();
-                    let x_25: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0(x_1.clone(), &x_24);
-                    match x_25
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_25.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_26: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let jp_5 = |mut x_27: lean_obj::Obj, x_28: u8| {
-                                let x_29: lean_obj::Obj =
-                                    K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__15
-                                        .get()
-                                        .clone();
-                                let x_30: lean_obj::Obj =
-                                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &[
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
-                                            )
-                                            .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_26),
-                                            )
-                                            .as_str(),
-                                        ]
-                                        .concat(),
-                                    ));
-                                let jp_6 = |x_31: lean_obj::Obj| x_31;
-                                match x_28 as usize {
-                                    0 => {
-                                        x_27.make_mut()
-                                            .expect("a constructor")
-                                            .set(0, x_30.clone());
-                                        jp_6(x_27.clone())
-                                    }
-                                    1 => {
-                                        let x_32: lean_obj::Obj =
-                                            lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish();
-                                        jp_6(x_32.clone())
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            };
-                            let x_33: u8 = u8::from(!x_25.is_exclusive());
-                            match x_33 as usize {
-                                0 => jp_5(x_25.clone(), x_33),
-                                1 => jp_5(lean_obj::Obj::boxed(0), x_33),
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        1 => {
-                            let x_34: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let x_35: lean_obj::Obj =
-                                K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__16
-                                    .get()
-                                    .clone();
-                            let x_36: lean_obj::Obj = {
-                                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                    (x_1.clone(), x_35.clone());
-                                let i1_3: lean_obj::Obj =
-                                    call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                                let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone());
-                                i1_4
-                            };
-                            match x_36
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_36.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_37: lean_obj::Obj =
-                                        x_36.ctor().expect("a constructor").field(0).clone();
-                                    let jp_7 = |mut x_38: lean_obj::Obj, x_39: u8| {
-                                        let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__20.get().clone();
-                                        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_37)).as_str()].concat()));
-                                        let jp_8 = |x_42: lean_obj::Obj| x_42;
-                                        match x_39 as usize {
-                                            0 => {
-                                                x_38.make_mut()
-                                                    .expect("a constructor")
-                                                    .set(0, x_41.clone());
-                                                jp_8(x_38.clone())
-                                            }
-                                            1 => {
-                                                let x_43: lean_obj::Obj =
-                                                    lean_obj::Obj::new_ctor(0, [x_41.clone()], 0)
-                                                        .finish();
-                                                jp_8(x_43.clone())
-                                            }
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    };
-                                    let x_44: u8 = u8::from(!x_36.is_exclusive());
-                                    match x_44 as usize {
-                                        0 => jp_7(x_36.clone(), x_44),
-                                        1 => jp_7(lean_obj::Obj::boxed(0), x_44),
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                }
-                                1 => {
-                                    let x_45: lean_obj::Obj =
-                                        x_36.ctor().expect("a constructor").field(0).clone();
-                                    let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__14.get().clone();
-                                    let x_47: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_1(x_1.clone(), &x_46);
-                                    match x_47.unbox().unwrap_or_else(|| {
-                                        usize::from(x_47.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_48: lean_obj::Obj = x_47
-                                                .ctor()
-                                                .expect("a constructor")
-                                                .field(0)
-                                                .clone();
-                                            let jp_9 = |mut x_49: lean_obj::Obj, x_50: u8| {
-                                                let x_51: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__22.get().clone();
-                                                let x_52: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_48)).as_str()].concat()));
-                                                let jp_10 = |x_53: lean_obj::Obj| x_53;
-                                                match x_50 as usize {
-                                                    0 => {
-                                                        x_49.make_mut()
-                                                            .expect("a constructor")
-                                                            .set(0, x_52.clone());
-                                                        jp_10(x_49.clone())
-                                                    }
-                                                    1 => {
-                                                        let x_54: lean_obj::Obj =
-                                                            lean_obj::Obj::new_ctor(
-                                                                0,
-                                                                [x_52.clone()],
-                                                                0,
-                                                            )
-                                                            .finish();
-                                                        jp_10(x_54.clone())
-                                                    }
-                                                    _ => {
-                                                        unreachable!("a constructor the case lists")
-                                                    }
-                                                }
-                                            };
-                                            let x_55: u8 = u8::from(!x_47.is_exclusive());
-                                            match x_55 as usize {
-                                                0 => jp_9(x_47.clone(), x_55),
-                                                1 => jp_9(lean_obj::Obj::boxed(0), x_55),
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        }
-                                        1 => {
-                                            let x_56: lean_obj::Obj = x_47
-                                                .ctor()
-                                                .expect("a constructor")
-                                                .field(0)
-                                                .clone();
-                                            let x_57: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSTACKTABLE_FROMJSON___CLOSED__24.get().clone();
-                                            let x_58: lean_obj::Obj = {
-                                                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                                    (x_1.clone(), x_57.clone());
-                                                let i1_3: lean_obj::Obj =
-                                                    call_l_lean_json_getobjvald(
-                                                        i1_1.clone(),
-                                                        &i1_2,
-                                                    );
-                                                let i1_4: lean_obj::Obj =
-                                                    call_l_lean_json_getnat_x3f(i1_3.clone());
-                                                i1_4
-                                            };
-                                            match x_58.unbox().unwrap_or_else(|| {
-                                                usize::from(x_58.tag().expect("an object"))
-                                            }) {
-                                                0 => {
-                                                    let x_59: lean_obj::Obj = x_58
-                                                        .ctor()
-                                                        .expect("a constructor")
-                                                        .field(0)
-                                                        .clone();
-                                                    let jp_11 =
-                                                        |mut x_60: lean_obj::Obj, x_61: u8| {
-                                                            let x_62: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__24.get().clone();
-                                                            let x_63: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_62)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_59)).as_str()].concat()));
-                                                            let jp_12 = |x_64: lean_obj::Obj| x_64;
-                                                            match x_61 as usize {
-                                                                0 => {
-                                                                    x_60.make_mut()
-                                                                        .expect("a constructor")
-                                                                        .set(0, x_63.clone());
-                                                                    jp_12(x_60.clone())
-                                                                }
-                                                                1 => {
-                                                                    let x_65: lean_obj::Obj =
-                                                                        lean_obj::Obj::new_ctor(
-                                                                            0,
-                                                                            [x_63.clone()],
-                                                                            0,
-                                                                        )
-                                                                        .finish();
-                                                                    jp_12(x_65.clone())
-                                                                }
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        };
-                                                    let x_66: u8 = u8::from(!x_58.is_exclusive());
-                                                    match x_66 as usize {
-                                                        0 => jp_11(x_58.clone(), x_66),
-                                                        1 => jp_11(lean_obj::Obj::boxed(0), x_66),
-                                                        _ => unreachable!(
-                                                            "a constructor the case lists"
-                                                        ),
-                                                    }
-                                                }
-                                                1 => {
-                                                    let x_67: lean_obj::Obj = x_58
-                                                        .ctor()
-                                                        .expect("a constructor")
-                                                        .field(0)
-                                                        .clone();
-                                                    let jp_13 =
-                                                        |mut x_68: lean_obj::Obj, x_69: u8| {
-                                                            let x_70: lean_obj::Obj =
-                                                                lean_obj::Obj::new_ctor(
-                                                                    0,
-                                                                    [
-                                                                        x_12.clone(),
-                                                                        x_23.clone(),
-                                                                        x_34.clone(),
-                                                                        x_45.clone(),
-                                                                        x_56.clone(),
-                                                                        x_67.clone(),
-                                                                    ],
-                                                                    0,
-                                                                )
-                                                                .finish();
-                                                            let jp_14 = |x_71: lean_obj::Obj| x_71;
-                                                            match x_69 as usize {
-                                                                0 => {
-                                                                    x_68.make_mut()
-                                                                        .expect("a constructor")
-                                                                        .set(0, x_70.clone());
-                                                                    jp_14(x_68.clone())
-                                                                }
-                                                                1 => {
-                                                                    let x_72: lean_obj::Obj =
-                                                                        lean_obj::Obj::new_ctor(
-                                                                            1,
-                                                                            [x_70.clone()],
-                                                                            0,
-                                                                        )
-                                                                        .finish();
-                                                                    jp_14(x_72.clone())
-                                                                }
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        };
-                                                    let x_73: u8 = u8::from(!x_58.is_exclusive());
-                                                    match x_73 as usize {
-                                                        0 => jp_13(x_58.clone(), x_73),
-                                                        1 => jp_13(lean_obj::Obj::boxed(0), x_73),
-                                                        _ => unreachable!(
-                                                            "a constructor the case lists"
-                                                        ),
-                                                    }
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        }
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__0.get().clone();
+    let x_3: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonstacktable_fromjson_spec_0(
+        x_1.clone(), &x_2);
+    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
+        "an object"))) { 0 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |mut x_5: lean_obj::Obj,
+        x_6: u8| { let x_7: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__8.get().clone();
+        let x_8: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)).as_str()].concat())); let jp_2 = |x_9: lean_obj::Obj| {  x_9 };
+        match x_6 as usize { 0 => { x_5.make_mut().expect("a constructor").set(0, x_8.clone()); jp_2(
+        x_5.clone()) } 1 => { let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_10.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_11: u8 = u8::from(
+        !x_3.is_exclusive()); match x_11 as usize { 0 => {  jp_1(x_3.clone(), x_11) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_11) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
+        0).clone(); let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__0.get().clone();
+        let x_14: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0(
+        x_1.clone(), &x_13); match x_14.unbox().unwrap_or_else(|| usize::from(x_14.tag().expect(
+        "an object"))) { 0 => { let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
+        let jp_3 = |mut x_16: lean_obj::Obj,
+        x_17: u8| { let x_18: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__10.get().clone();
+        let x_19: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_15)).as_str()].concat())); let jp_4 = |x_20: lean_obj::Obj| {  x_20 };
+        match x_17 as usize { 0 => { x_16.make_mut().expect("a constructor").set(0, x_19.clone()); jp_4(
+        x_16.clone()) } 1 => { let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish(); jp_4(
+        x_21.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_22: u8 = u8::from(
+        !x_14.is_exclusive()); match x_22 as usize { 0 => {  jp_3(x_14.clone(), x_22) } 1 => {  jp_3(lean_obj::Obj::boxed(
+        0), x_22) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(
+        0).clone();
+        let x_24: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__11.get().clone();
+        let x_25: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0(
+        x_1.clone(), &x_24); match x_25.unbox().unwrap_or_else(|| usize::from(x_25.tag().expect(
+        "an object"))) { 0 => { let x_26: lean_obj::Obj = x_25.ctor().expect("a constructor").field(0).clone();
+        let jp_5 = |mut x_27: lean_obj::Obj,
+        x_28: u8| { let x_29: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__15.get().clone();
+        let x_30: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_26)).as_str()].concat())); let jp_6 = |x_31: lean_obj::Obj| {  x_31 };
+        match x_28 as usize { 0 => { x_27.make_mut().expect("a constructor").set(0, x_30.clone()); jp_6(
+        x_27.clone()) } 1 => { let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish(); jp_6(
+        x_32.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_33: u8 = u8::from(
+        !x_25.is_exclusive()); match x_33 as usize { 0 => {  jp_5(x_25.clone(), x_33) } 1 => {  jp_5(lean_obj::Obj::boxed(
+        0), x_33) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_34: lean_obj::Obj = x_25.ctor().expect("a constructor").field(
+        0).clone();
+        let x_35: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__16.get().clone();
+        let x_36: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_35.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone()); i1_4 }; match x_36.unbox().unwrap_or_else(
+        || usize::from(x_36.tag().expect("an object"))) { 0 => { let x_37: lean_obj::Obj = x_36.ctor().expect(
+        "a constructor").field(0).clone(); let jp_7 = |mut x_38: lean_obj::Obj,
+        x_39: u8| { let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__20.get().clone();
+        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_37)).as_str()].concat())); let jp_8 = |x_42: lean_obj::Obj| {  x_42 };
+        match x_39 as usize { 0 => { x_38.make_mut().expect("a constructor").set(0, x_41.clone()); jp_8(
+        x_38.clone()) } 1 => { let x_43: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_41.clone()], 0).finish(); jp_8(
+        x_43.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_44: u8 = u8::from(
+        !x_36.is_exclusive()); match x_44 as usize { 0 => {  jp_7(x_36.clone(), x_44) } 1 => {  jp_7(lean_obj::Obj::boxed(
+        0), x_44) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_45: lean_obj::Obj = x_36.ctor().expect("a constructor").field(
+        0).clone();
+        let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__14.get().clone();
+        let x_47: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_1(
+        x_1.clone(), &x_46); match x_47.unbox().unwrap_or_else(|| usize::from(x_47.tag().expect(
+        "an object"))) { 0 => { let x_48: lean_obj::Obj = x_47.ctor().expect("a constructor").field(0).clone();
+        let jp_9 = |mut x_49: lean_obj::Obj,
+        x_50: u8| { let x_51: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__22.get().clone();
+        let x_52: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_48)).as_str()].concat())); let jp_10 = |x_53: lean_obj::Obj| {  x_53 };
+        match x_50 as usize { 0 => { x_49.make_mut().expect("a constructor").set(0, x_52.clone()); jp_10(
+        x_49.clone()) } 1 => { let x_54: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_52.clone()], 0).finish(); jp_10(
+        x_54.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_55: u8 = u8::from(
+        !x_47.is_exclusive()); match x_55 as usize { 0 => {  jp_9(x_47.clone(), x_55) } 1 => {  jp_9(lean_obj::Obj::boxed(
+        0), x_55) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_56: lean_obj::Obj = x_47.ctor().expect("a constructor").field(
+        0).clone(); let x_57: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSTACKTABLE_FROMJSON___CLOSED__24.get().clone();
+        let x_58: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_57.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getnat_x3f(i1_3.clone()); i1_4 }; match x_58.unbox().unwrap_or_else(
+        || usize::from(x_58.tag().expect("an object"))) { 0 => { let x_59: lean_obj::Obj = x_58.ctor().expect(
+        "a constructor").field(0).clone(); let jp_11 = |mut x_60: lean_obj::Obj,
+        x_61: u8| { let x_62: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__24.get().clone();
+        let x_63: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_62)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_59)).as_str()].concat())); let jp_12 = |x_64: lean_obj::Obj| {  x_64 };
+        match x_61 as usize { 0 => { x_60.make_mut().expect("a constructor").set(0, x_63.clone()); jp_12(
+        x_60.clone()) } 1 => { let x_65: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_63.clone()], 0).finish(); jp_12(
+        x_65.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_66: u8 = u8::from(
+        !x_58.is_exclusive()); match x_66 as usize { 0 => {  jp_11(x_58.clone(), x_66) } 1 => {  jp_11(
+        lean_obj::Obj::boxed(0), x_66) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_67: lean_obj::Obj = x_58.ctor().expect("a constructor").field(
+        0).clone(); let jp_13 = |mut x_68: lean_obj::Obj, x_69: u8| { let x_70: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [x_12.clone(), x_23.clone(), x_34.clone(), x_45.clone(), x_56.clone(), x_67.clone()], 0).finish();
+        let jp_14 = |x_71: lean_obj::Obj| {  x_71 }; match x_69 as usize { 0 => { x_68.make_mut().expect(
+        "a constructor").set(0, x_70.clone()); jp_14(
+        x_68.clone()) } 1 => { let x_72: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_70.clone()], 0).finish(); jp_14(
+        x_72.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_73: u8 = u8::from(
+        !x_58.is_exclusive()); match x_73 as usize { 0 => {  jp_13(x_58.clone(), x_73) } 1 => {  jp_13(
+        lean_obj::Obj::boxed(0), x_73) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Firefox.instFromJsonThread`, from its IR.
 pub fn lean_firefox_inst_from_json_thread() -> lean_obj::Obj {
@@ -1587,525 +625,218 @@ pub fn lean_firefox_inst_from_json_thread() -> lean_obj::Obj {
 /// `Lean.Firefox.instFromJsonThread.fromJson`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_firefox_inst_from_json_thread_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_1.clone(), x_2.clone());
+    let x_2: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON___CLOSED__0.get().clone();
+    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_2.clone(),);
         let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone());
-        i1_4
-    };
-    match x_3
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-    {
-        0 => {
-            let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let jp_1 = |mut x_5: lean_obj::Obj, x_6: u8| {
-                let x_7: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__5
-                    .get()
-                    .clone();
-                let x_8: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let jp_2 = |x_9: lean_obj::Obj| x_9;
-                match x_6 as usize {
-                    0 => {
-                        x_5.make_mut().expect("a constructor").set(0, x_8.clone());
-                        jp_2(x_5.clone())
-                    }
-                    1 => {
-                        let x_10: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                        jp_2(x_10.clone())
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            let x_11: u8 = u8::from(!x_3.is_exclusive());
-            match x_11 as usize {
-                0 => jp_1(x_3.clone(), x_11),
-                1 => jp_1(lean_obj::Obj::boxed(0), x_11),
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-            let x_13: lean_obj::Obj =
-                K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19
-                    .get()
-                    .clone();
-            let x_14: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_1.clone(), x_13.clone());
-                let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone());
-                i1_4
-            };
-            match x_14
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
-            {
-                0 => {
-                    let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let jp_3 = |mut x_16: lean_obj::Obj, x_17: u8| {
-                        let x_18: lean_obj::Obj =
-                            K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__7
-                                .get()
-                                .clone();
-                        let x_19: lean_obj::Obj =
-                            lean_obj::Value::into_obj(lean_obj::LString::new(
-                                &[
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
-                                    )
-                                    .as_str(),
-                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
-                                    )
-                                    .as_str(),
-                                ]
-                                .concat(),
-                            ));
-                        let jp_4 = |x_20: lean_obj::Obj| x_20;
-                        match x_17 as usize {
-                            0 => {
-                                x_16.make_mut().expect("a constructor").set(0, x_19.clone());
-                                jp_4(x_16.clone())
-                            }
-                            1 => {
-                                let x_21: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish();
-                                jp_4(x_21.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_22: u8 = u8::from(!x_14.is_exclusive());
-                    match x_22 as usize {
-                        0 => jp_3(x_14.clone(), x_22),
-                        1 => jp_3(lean_obj::Obj::boxed(0), x_22),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-                    let x_24: lean_obj::Obj =
-                        K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__8
-                            .get()
-                            .clone();
-                    let x_25: lean_obj::Obj = {
-                        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                            (x_1.clone(), x_24.clone());
-                        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                        let i1_4: lean_obj::Obj = call_l_lean_json_getbool_x3f(&i1_3);
-                        i1_4
-                    };
-                    match x_25
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(x_25.tag().expect("an object")))
-                    {
-                        0 => {
-                            let x_26: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let jp_5 = |mut x_27: lean_obj::Obj, x_28: u8| {
-                                let x_29: lean_obj::Obj =
-                                    K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__12
-                                        .get()
-                                        .clone();
-                                let x_30: lean_obj::Obj =
-                                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                                        &[
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
-                                            )
-                                            .as_str(),
-                                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_26),
-                                            )
-                                            .as_str(),
-                                        ]
-                                        .concat(),
-                                    ));
-                                let jp_6 = |x_31: lean_obj::Obj| x_31;
-                                match x_28 as usize {
-                                    0 => {
-                                        x_27.make_mut()
-                                            .expect("a constructor")
-                                            .set(0, x_30.clone());
-                                        jp_6(x_27.clone())
-                                    }
-                                    1 => {
-                                        let x_32: lean_obj::Obj =
-                                            lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish();
-                                        jp_6(x_32.clone())
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            };
-                            let x_33: u8 = u8::from(!x_25.is_exclusive());
-                            match x_33 as usize {
-                                0 => jp_5(x_25.clone(), x_33),
-                                1 => jp_5(lean_obj::Obj::boxed(0), x_33),
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        1 => {
-                            let x_34: lean_obj::Obj =
-                                x_25.ctor().expect("a constructor").field(0).clone();
-                            let x_35: lean_obj::Obj =
-                                K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__13
-                                    .get()
-                                    .clone();
-                            let x_36: lean_obj::Obj = {
-                                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                    (x_1.clone(), x_35.clone());
-                                let i1_3: lean_obj::Obj =
-                                    call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                                let i1_4: lean_obj::Obj =
-                                    call_l_lean_firefox_instfromjsonsamplestable_fromjson(
-                                        i1_3.clone(),
-                                    );
-                                i1_4
-                            };
-                            match x_36
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(x_36.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let x_37: lean_obj::Obj =
-                                        x_36.ctor().expect("a constructor").field(0).clone();
-                                    let jp_7 = |mut x_38: lean_obj::Obj, x_39: u8| {
-                                        let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__17.get().clone();
-                                        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_37)).as_str()].concat()));
-                                        let jp_8 = |x_42: lean_obj::Obj| x_42;
-                                        match x_39 as usize {
-                                            0 => {
-                                                x_38.make_mut()
-                                                    .expect("a constructor")
-                                                    .set(0, x_41.clone());
-                                                jp_8(x_38.clone())
-                                            }
-                                            1 => {
-                                                let x_43: lean_obj::Obj =
-                                                    lean_obj::Obj::new_ctor(0, [x_41.clone()], 0)
-                                                        .finish();
-                                                jp_8(x_43.clone())
-                                            }
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    };
-                                    let x_44: u8 = u8::from(!x_36.is_exclusive());
-                                    match x_44 as usize {
-                                        0 => jp_7(x_36.clone(), x_44),
-                                        1 => jp_7(lean_obj::Obj::boxed(0), x_44),
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                }
-                                1 => {
-                                    let x_45: lean_obj::Obj =
-                                        x_36.ctor().expect("a constructor").field(0).clone();
-                                    let x_46: lean_obj::Obj =
-                                        K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__18
-                                            .get()
-                                            .clone();
-                                    let x_47: lean_obj::Obj = {
-                                        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                            (x_1.clone(), x_46.clone());
-                                        let i1_3: lean_obj::Obj =
-                                            call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                                        let i1_4: lean_obj::Obj =
-                                            call_l_lean_firefox_instfromjsonrawmarkertable_fromjson(
-                                                i1_3.clone(),
-                                            );
-                                        i1_4
-                                    };
-                                    match x_47.unbox().unwrap_or_else(|| {
-                                        usize::from(x_47.tag().expect("an object"))
-                                    }) {
-                                        0 => {
-                                            let x_48: lean_obj::Obj = x_47
-                                                .ctor()
-                                                .expect("a constructor")
-                                                .field(0)
-                                                .clone();
-                                            let jp_9 = |mut x_49: lean_obj::Obj, x_50: u8| {
-                                                let x_51: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__22.get().clone();
-                                                let x_52: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_48)).as_str()].concat()));
-                                                let jp_10 = |x_53: lean_obj::Obj| x_53;
-                                                match x_50 as usize {
-                                                    0 => {
-                                                        x_49.make_mut()
-                                                            .expect("a constructor")
-                                                            .set(0, x_52.clone());
-                                                        jp_10(x_49.clone())
-                                                    }
-                                                    1 => {
-                                                        let x_54: lean_obj::Obj =
-                                                            lean_obj::Obj::new_ctor(
-                                                                0,
-                                                                [x_52.clone()],
-                                                                0,
-                                                            )
-                                                            .finish();
-                                                        jp_10(x_54.clone())
-                                                    }
-                                                    _ => {
-                                                        unreachable!("a constructor the case lists")
-                                                    }
-                                                }
-                                            };
-                                            let x_55: u8 = u8::from(!x_47.is_exclusive());
-                                            match x_55 as usize {
-                                                0 => jp_9(x_47.clone(), x_55),
-                                                1 => jp_9(lean_obj::Obj::boxed(0), x_55),
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        }
-                                        1 => {
-                                            let x_56: lean_obj::Obj = x_47
-                                                .ctor()
-                                                .expect("a constructor")
-                                                .field(0)
-                                                .clone();
-                                            let x_57: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__23.get().clone();
-                                            let x_58: lean_obj::Obj = {
-                                                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) =
-                                                    (x_1.clone(), x_57.clone());
-                                                let i1_3: lean_obj::Obj =
-                                                    call_l_lean_json_getobjvald(
-                                                        i1_1.clone(),
-                                                        &i1_2,
-                                                    );
-                                                let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonstacktable_fromjson(i1_3.clone());
-                                                i1_4
-                                            };
-                                            match x_58.unbox().unwrap_or_else(|| {
-                                                usize::from(x_58.tag().expect("an object"))
-                                            }) {
-                                                0 => {
-                                                    let x_59: lean_obj::Obj = x_58
-                                                        .ctor()
-                                                        .expect("a constructor")
-                                                        .field(0)
-                                                        .clone();
-                                                    let jp_11 =
-                                                        |mut x_60: lean_obj::Obj, x_61: u8| {
-                                                            let x_62: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__27.get().clone();
-                                                            let x_63: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_62)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_59)).as_str()].concat()));
-                                                            let jp_12 = |x_64: lean_obj::Obj| x_64;
-                                                            match x_61 as usize {
-                                                                0 => {
-                                                                    x_60.make_mut()
-                                                                        .expect("a constructor")
-                                                                        .set(0, x_63.clone());
-                                                                    jp_12(x_60.clone())
-                                                                }
-                                                                1 => {
-                                                                    let x_65: lean_obj::Obj =
-                                                                        lean_obj::Obj::new_ctor(
-                                                                            0,
-                                                                            [x_63.clone()],
-                                                                            0,
-                                                                        )
-                                                                        .finish();
-                                                                    jp_12(x_65.clone())
-                                                                }
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        };
-                                                    let x_66: u8 = u8::from(!x_58.is_exclusive());
-                                                    match x_66 as usize {
-                                                        0 => jp_11(x_58.clone(), x_66),
-                                                        1 => jp_11(lean_obj::Obj::boxed(0), x_66),
-                                                        _ => unreachable!(
-                                                            "a constructor the case lists"
-                                                        ),
-                                                    }
-                                                }
-                                                1 => {
-                                                    let x_67: lean_obj::Obj = x_58
-                                                        .ctor()
-                                                        .expect("a constructor")
-                                                        .field(0)
-                                                        .clone();
-                                                    let x_68: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__28.get().clone();
-                                                    let x_69: lean_obj::Obj = {
-                                                        let (i1_1, i1_2): (
-                                                            lean_obj::Obj,
-                                                            lean_obj::Obj,
-                                                        ) = (x_1.clone(), x_68.clone());
-                                                        let i1_3: lean_obj::Obj =
-                                                            call_l_lean_json_getobjvald(
-                                                                i1_1.clone(),
-                                                                &i1_2,
-                                                            );
-                                                        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonframetable_fromjson(i1_3.clone());
-                                                        i1_4
-                                                    };
-                                                    match x_69.unbox().unwrap_or_else(|| {
-                                                        usize::from(x_69.tag().expect("an object"))
-                                                    }) {
-                                                        0 => {
-                                                            let x_70: lean_obj::Obj = x_69
-                                                                .ctor()
-                                                                .expect("a constructor")
-                                                                .field(0)
-                                                                .clone();
-                                                            let jp_13 = |mut x_71: lean_obj::Obj, x_72: u8| { let x_73: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__32.get().clone(); let x_74: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_73)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_70)).as_str()].concat())); let jp_14 = |x_75: lean_obj::Obj| {  x_75 }; match x_72 as usize { 0 => { x_71.make_mut().expect("a constructor").set(0, x_74.clone()); jp_14(x_71.clone()) } 1 => { let x_76: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_74.clone()], 0).finish(); jp_14(x_76.clone()) } _ => unreachable!("a constructor the case lists") } };
-                                                            let x_77: u8 =
-                                                                u8::from(!x_69.is_exclusive());
-                                                            match x_77 as usize {
-                                                                0 => jp_13(x_69.clone(), x_77),
-                                                                1 => jp_13(
-                                                                    lean_obj::Obj::boxed(0),
-                                                                    x_77,
-                                                                ),
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        }
-                                                        1 => {
-                                                            let x_78: lean_obj::Obj = x_69
-                                                                .ctor()
-                                                                .expect("a constructor")
-                                                                .field(0)
-                                                                .clone();
-                                                            let x_79: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__33.get().clone();
-                                                            let x_80: lean_obj::Obj = {
-                                                                let (i1_1, i1_2): (
-                                                                    lean_obj::Obj,
-                                                                    lean_obj::Obj,
-                                                                ) = (x_1.clone(), x_79.clone());
-                                                                let i1_3: lean_obj::Obj =
-                                                                    call_l_lean_json_getobjvald(
-                                                                        i1_1.clone(),
-                                                                        &i1_2,
-                                                                    );
-                                                                let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonresourcetable_fromjson(i1_3.clone());
-                                                                i1_4
-                                                            };
-                                                            match x_80.unbox().unwrap_or_else(
-                                                                || {
-                                                                    usize::from(
-                                                                        x_80.tag()
-                                                                            .expect("an object"),
-                                                                    )
-                                                                },
-                                                            ) {
-                                                                0 => {
-                                                                    let x_81: lean_obj::Obj = x_80
-                                                                        .ctor()
-                                                                        .expect("a constructor")
-                                                                        .field(0)
-                                                                        .clone();
-                                                                    let jp_15 = |mut x_82: lean_obj::Obj, x_83: u8| { let x_84: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__37.get().clone(); let x_85: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_84)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_81)).as_str()].concat())); let jp_16 = |x_86: lean_obj::Obj| {  x_86 }; match x_83 as usize { 0 => { x_82.make_mut().expect("a constructor").set(0, x_85.clone()); jp_16(x_82.clone()) } 1 => { let x_87: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_85.clone()], 0).finish(); jp_16(x_87.clone()) } _ => unreachable!("a constructor the case lists") } };
-                                                                    let x_88: u8 = u8::from(
-                                                                        !x_80.is_exclusive(),
-                                                                    );
-                                                                    match x_88 as usize {
-                                                                        0 => jp_15(
-                                                                            x_80.clone(),
-                                                                            x_88,
-                                                                        ),
-                                                                        1 => jp_15(
-                                                                            lean_obj::Obj::boxed(0),
-                                                                            x_88,
-                                                                        ),
-                                                                        _ => unreachable!(
-                                                                            "a constructor the case lists"
-                                                                        ),
-                                                                    }
-                                                                }
-                                                                1 => {
-                                                                    let x_89: lean_obj::Obj = x_80
-                                                                        .ctor()
-                                                                        .expect("a constructor")
-                                                                        .field(0)
-                                                                        .clone();
-                                                                    let x_90: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__38.get().clone();
-                                                                    let x_91: lean_obj::Obj = {
-                                                                        let (i1_1, i1_2): (
-                                                                            lean_obj::Obj,
-                                                                            lean_obj::Obj,
-                                                                        ) = (
-                                                                            x_1.clone(),
-                                                                            x_90.clone(),
-                                                                        );
-                                                                        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-                                                                        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonresourcetable_fromjson(i1_3.clone());
-                                                                        i1_4
-                                                                    };
-                                                                    match x_91
-                                                                        .unbox()
-                                                                        .unwrap_or_else(|| {
-                                                                            usize::from(
-                                                                                x_91.tag().expect(
-                                                                                    "an object",
-                                                                                ),
-                                                                            )
-                                                                        }) {
-                                                                        0 => {
-                                                                            let x_92: lean_obj::Obj = x_91.ctor().expect("a constructor").field(0).clone();
-                                                                            let jp_17 = |mut x_93: lean_obj::Obj, x_94: u8| { let x_95: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__42.get().clone(); let x_96: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_95)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_92)).as_str()].concat())); let jp_18 = |x_97: lean_obj::Obj| {  x_97 }; match x_94 as usize { 0 => { x_93.make_mut().expect("a constructor").set(0, x_96.clone()); jp_18(x_93.clone()) } 1 => { let x_98: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_96.clone()], 0).finish(); jp_18(x_98.clone()) } _ => unreachable!("a constructor the case lists") } };
-                                                                            let x_99: u8 = u8::from(
-                                                                                !x_91
-                                                                                    .is_exclusive(),
-                                                                            );
-                                                                            match x_99 as usize { 0 => {  jp_17(x_91.clone(), x_99) } 1 => {  jp_17(lean_obj::Obj::boxed(0), x_99) } _ => unreachable!("a constructor the case lists") }
-                                                                        }
-                                                                        1 => {
-                                                                            let x_100: lean_obj::Obj = x_91.ctor().expect("a constructor").field(0).clone();
-                                                                            let x_101: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__43.get().clone();
-                                                                            let x_102: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsoncategory_fromjson_spec_2(x_1.clone(), &x_101);
-                                                                            match x_102.unbox().unwrap_or_else(|| usize::from(x_102.tag().expect("an object"))) { 0 => { let x_103: lean_obj::Obj = x_102.ctor().expect("a constructor").field(0).clone(); let jp_19 = |mut x_104: lean_obj::Obj, x_105: u8| { let x_106: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__47.get().clone(); let x_107: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_106)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_103)).as_str()].concat())); let jp_20 = |x_108: lean_obj::Obj| {  x_108 }; match x_105 as usize { 0 => { x_104.make_mut().expect("a constructor").set(0, x_107.clone()); jp_20(x_104.clone()) } 1 => { let x_109: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_107.clone()], 0).finish(); jp_20(x_109.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_110: u8 = u8::from(!x_102.is_exclusive()); match x_110 as usize { 0 => {  jp_19(x_102.clone(), x_110) } 1 => {  jp_19(lean_obj::Obj::boxed(0), x_110) } _ => unreachable!("a constructor the case lists") } } 1 => { let x_111: lean_obj::Obj = x_102.ctor().expect("a constructor").field(0).clone(); let x_112: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__48.get().clone(); let x_113: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_112.clone(),); let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2); let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonfunctable_fromjson(i1_3.clone()); i1_4 }; match x_113.unbox().unwrap_or_else(|| usize::from(x_113.tag().expect("an object"))) { 0 => { let x_114: lean_obj::Obj = x_113.ctor().expect("a constructor").field(0).clone(); let jp_21 = |mut x_115: lean_obj::Obj, x_116: u8| { let x_117: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__52.get().clone(); let x_118: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(&[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_117)).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_114)).as_str()].concat())); let jp_22 = |x_119: lean_obj::Obj| {  x_119 }; match x_116 as usize { 0 => { x_115.make_mut().expect("a constructor").set(0, x_118.clone()); jp_22(x_115.clone()) } 1 => { let x_120: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_118.clone()], 0).finish(); jp_22(x_120.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_121: u8 = u8::from(!x_113.is_exclusive()); match x_121 as usize { 0 => {  jp_21(x_113.clone(), x_121) } 1 => {  jp_21(lean_obj::Obj::boxed(0), x_121) } _ => unreachable!("a constructor the case lists") } } 1 => { let x_122: lean_obj::Obj = x_113.ctor().expect("a constructor").field(0).clone(); let jp_23 = |mut x_123: lean_obj::Obj, x_124: u8| { let mut x_125: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_12.clone(), x_23.clone(), x_45.clone(), x_56.clone(), x_67.clone(), x_78.clone(), x_89.clone(), x_100.clone(), x_111.clone(), x_122.clone()], 1).finish(); let x_126: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(<lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_34.clone())); x_125.make_mut().expect("a new constructor").set_u8(0, x_126); let jp_24 = |x_127: lean_obj::Obj| {  x_127 }; match x_124 as usize { 0 => { x_123.make_mut().expect("a constructor").set(0, x_125.clone()); jp_24(x_123.clone()) } 1 => { let x_128: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_125.clone()], 0).finish(); jp_24(x_128.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_129: u8 = u8::from(!x_113.is_exclusive()); match x_129 as usize { 0 => {  jp_23(x_113.clone(), x_129) } 1 => {  jp_23(lean_obj::Obj::boxed(0), x_129) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
-                                                                        }
-                                                                        _ => unreachable!(
-                                                                            "a constructor the case lists"
-                                                                        ),
-                                                                    }
-                                                                }
-                                                                _ => unreachable!(
-                                                                    "a constructor the case lists"
-                                                                ),
-                                                            }
-                                                        }
-                                                        _ => unreachable!(
-                                                            "a constructor the case lists"
-                                                        ),
-                                                    }
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        }
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone()); i1_4 };
+    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
+        "an object"))) { 0 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |mut x_5: lean_obj::Obj,
+        x_6: u8| { let x_7: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__5.get().clone();
+        let x_8: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)).as_str()].concat())); let jp_2 = |x_9: lean_obj::Obj| {  x_9 };
+        match x_6 as usize { 0 => { x_5.make_mut().expect("a constructor").set(0, x_8.clone()); jp_2(
+        x_5.clone()) } 1 => { let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_10.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_11: u8 = u8::from(
+        !x_3.is_exclusive()); match x_11 as usize { 0 => {  jp_1(x_3.clone(), x_11) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_11) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
+        0).clone();
+        let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19.get().clone();
+        let x_14: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_13.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_3.clone()); i1_4 }; match x_14.unbox().unwrap_or_else(
+        || usize::from(x_14.tag().expect("an object"))) { 0 => { let x_15: lean_obj::Obj = x_14.ctor().expect(
+        "a constructor").field(0).clone(); let jp_3 = |mut x_16: lean_obj::Obj,
+        x_17: u8| { let x_18: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__7.get().clone();
+        let x_19: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_15)).as_str()].concat())); let jp_4 = |x_20: lean_obj::Obj| {  x_20 };
+        match x_17 as usize { 0 => { x_16.make_mut().expect("a constructor").set(0, x_19.clone()); jp_4(
+        x_16.clone()) } 1 => { let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish(); jp_4(
+        x_21.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_22: u8 = u8::from(
+        !x_14.is_exclusive()); match x_22 as usize { 0 => {  jp_3(x_14.clone(), x_22) } 1 => {  jp_3(lean_obj::Obj::boxed(
+        0), x_22) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(
+        0).clone(); let x_24: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__8.get().clone();
+        let x_25: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_24.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_json_getbool_x3f(&i1_3); i1_4 }; match x_25.unbox().unwrap_or_else(
+        || usize::from(x_25.tag().expect("an object"))) { 0 => { let x_26: lean_obj::Obj = x_25.ctor().expect(
+        "a constructor").field(0).clone(); let jp_5 = |mut x_27: lean_obj::Obj,
+        x_28: u8| { let x_29: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__12.get().clone();
+        let x_30: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_26)).as_str()].concat())); let jp_6 = |x_31: lean_obj::Obj| {  x_31 };
+        match x_28 as usize { 0 => { x_27.make_mut().expect("a constructor").set(0, x_30.clone()); jp_6(
+        x_27.clone()) } 1 => { let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish(); jp_6(
+        x_32.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_33: u8 = u8::from(
+        !x_25.is_exclusive()); match x_33 as usize { 0 => {  jp_5(x_25.clone(), x_33) } 1 => {  jp_5(lean_obj::Obj::boxed(
+        0), x_33) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_34: lean_obj::Obj = x_25.ctor().expect("a constructor").field(
+        0).clone(); let x_35: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__13.get().clone();
+        let x_36: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_35.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonsamplestable_fromjson(i1_3.clone()); i1_4 };
+        match x_36.unbox().unwrap_or_else(|| usize::from(x_36.tag().expect(
+        "an object"))) { 0 => { let x_37: lean_obj::Obj = x_36.ctor().expect("a constructor").field(0).clone();
+        let jp_7 = |mut x_38: lean_obj::Obj,
+        x_39: u8| { let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__17.get().clone();
+        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_37)).as_str()].concat())); let jp_8 = |x_42: lean_obj::Obj| {  x_42 };
+        match x_39 as usize { 0 => { x_38.make_mut().expect("a constructor").set(0, x_41.clone()); jp_8(
+        x_38.clone()) } 1 => { let x_43: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_41.clone()], 0).finish(); jp_8(
+        x_43.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_44: u8 = u8::from(
+        !x_36.is_exclusive()); match x_44 as usize { 0 => {  jp_7(x_36.clone(), x_44) } 1 => {  jp_7(lean_obj::Obj::boxed(
+        0), x_44) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_45: lean_obj::Obj = x_36.ctor().expect("a constructor").field(
+        0).clone(); let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__18.get().clone();
+        let x_47: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_46.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonrawmarkertable_fromjson(i1_3.clone()); i1_4 };
+        match x_47.unbox().unwrap_or_else(|| usize::from(x_47.tag().expect(
+        "an object"))) { 0 => { let x_48: lean_obj::Obj = x_47.ctor().expect("a constructor").field(0).clone();
+        let jp_9 = |mut x_49: lean_obj::Obj,
+        x_50: u8| { let x_51: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__22.get().clone();
+        let x_52: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_48)).as_str()].concat())); let jp_10 = |x_53: lean_obj::Obj| {  x_53 };
+        match x_50 as usize { 0 => { x_49.make_mut().expect("a constructor").set(0, x_52.clone()); jp_10(
+        x_49.clone()) } 1 => { let x_54: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_52.clone()], 0).finish(); jp_10(
+        x_54.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_55: u8 = u8::from(
+        !x_47.is_exclusive()); match x_55 as usize { 0 => {  jp_9(x_47.clone(), x_55) } 1 => {  jp_9(lean_obj::Obj::boxed(
+        0), x_55) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_56: lean_obj::Obj = x_47.ctor().expect("a constructor").field(
+        0).clone(); let x_57: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__23.get().clone();
+        let x_58: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_57.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonstacktable_fromjson(i1_3.clone()); i1_4 };
+        match x_58.unbox().unwrap_or_else(|| usize::from(x_58.tag().expect(
+        "an object"))) { 0 => { let x_59: lean_obj::Obj = x_58.ctor().expect("a constructor").field(0).clone();
+        let jp_11 = |mut x_60: lean_obj::Obj,
+        x_61: u8| { let x_62: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__27.get().clone();
+        let x_63: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_62)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_59)).as_str()].concat())); let jp_12 = |x_64: lean_obj::Obj| {  x_64 };
+        match x_61 as usize { 0 => { x_60.make_mut().expect("a constructor").set(0, x_63.clone()); jp_12(
+        x_60.clone()) } 1 => { let x_65: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_63.clone()], 0).finish(); jp_12(
+        x_65.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_66: u8 = u8::from(
+        !x_58.is_exclusive()); match x_66 as usize { 0 => {  jp_11(x_58.clone(), x_66) } 1 => {  jp_11(
+        lean_obj::Obj::boxed(0), x_66) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_67: lean_obj::Obj = x_58.ctor().expect("a constructor").field(
+        0).clone(); let x_68: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__28.get().clone();
+        let x_69: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_68.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonframetable_fromjson(i1_3.clone()); i1_4 };
+        match x_69.unbox().unwrap_or_else(|| usize::from(x_69.tag().expect(
+        "an object"))) { 0 => { let x_70: lean_obj::Obj = x_69.ctor().expect("a constructor").field(0).clone();
+        let jp_13 = |mut x_71: lean_obj::Obj,
+        x_72: u8| { let x_73: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__32.get().clone();
+        let x_74: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_73)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_70)).as_str()].concat())); let jp_14 = |x_75: lean_obj::Obj| {  x_75 };
+        match x_72 as usize { 0 => { x_71.make_mut().expect("a constructor").set(0, x_74.clone()); jp_14(
+        x_71.clone()) } 1 => { let x_76: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_74.clone()], 0).finish(); jp_14(
+        x_76.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_77: u8 = u8::from(
+        !x_69.is_exclusive()); match x_77 as usize { 0 => {  jp_13(x_69.clone(), x_77) } 1 => {  jp_13(
+        lean_obj::Obj::boxed(0), x_77) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_78: lean_obj::Obj = x_69.ctor().expect("a constructor").field(
+        0).clone(); let x_79: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__33.get().clone();
+        let x_80: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_79.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonresourcetable_fromjson(i1_3.clone()); i1_4 };
+        match x_80.unbox().unwrap_or_else(|| usize::from(x_80.tag().expect(
+        "an object"))) { 0 => { let x_81: lean_obj::Obj = x_80.ctor().expect("a constructor").field(0).clone();
+        let jp_15 = |mut x_82: lean_obj::Obj,
+        x_83: u8| { let x_84: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__37.get().clone();
+        let x_85: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_84)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_81)).as_str()].concat())); let jp_16 = |x_86: lean_obj::Obj| {  x_86 };
+        match x_83 as usize { 0 => { x_82.make_mut().expect("a constructor").set(0, x_85.clone()); jp_16(
+        x_82.clone()) } 1 => { let x_87: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_85.clone()], 0).finish(); jp_16(
+        x_87.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_88: u8 = u8::from(
+        !x_80.is_exclusive()); match x_88 as usize { 0 => {  jp_15(x_80.clone(), x_88) } 1 => {  jp_15(
+        lean_obj::Obj::boxed(0), x_88) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_89: lean_obj::Obj = x_80.ctor().expect("a constructor").field(
+        0).clone(); let x_90: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__38.get().clone();
+        let x_91: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_90.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonresourcetable_fromjson(i1_3.clone()); i1_4 };
+        match x_91.unbox().unwrap_or_else(|| usize::from(x_91.tag().expect(
+        "an object"))) { 0 => { let x_92: lean_obj::Obj = x_91.ctor().expect("a constructor").field(0).clone();
+        let jp_17 = |mut x_93: lean_obj::Obj,
+        x_94: u8| { let x_95: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__42.get().clone();
+        let x_96: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_95)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_92)).as_str()].concat())); let jp_18 = |x_97: lean_obj::Obj| {  x_97 };
+        match x_94 as usize { 0 => { x_93.make_mut().expect("a constructor").set(0, x_96.clone()); jp_18(
+        x_93.clone()) } 1 => { let x_98: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_96.clone()], 0).finish(); jp_18(
+        x_98.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_99: u8 = u8::from(
+        !x_91.is_exclusive()); match x_99 as usize { 0 => {  jp_17(x_91.clone(), x_99) } 1 => {  jp_17(
+        lean_obj::Obj::boxed(0), x_99) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_100: lean_obj::Obj = x_91.ctor().expect("a constructor").field(
+        0).clone(); let x_101: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__43.get().clone();
+        let x_102: lean_obj::Obj = call_l_lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsoncategory_fromjson_spec_2(
+        x_1.clone(), &x_101); match x_102.unbox().unwrap_or_else(|| usize::from(x_102.tag().expect(
+        "an object"))) { 0 => { let x_103: lean_obj::Obj = x_102.ctor().expect("a constructor").field(0).clone();
+        let jp_19 = |mut x_104: lean_obj::Obj,
+        x_105: u8| { let x_106: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__47.get().clone();
+        let x_107: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_106)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_103)).as_str()].concat())); let jp_20 = |x_108: lean_obj::Obj| {  x_108 };
+        match x_105 as usize { 0 => { x_104.make_mut().expect("a constructor").set(0, x_107.clone()); jp_20(
+        x_104.clone()) } 1 => { let x_109: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_107.clone()], 0).finish(); jp_20(
+        x_109.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_110: u8 = u8::from(
+        !x_102.is_exclusive()); match x_110 as usize { 0 => {  jp_19(x_102.clone(), x_110) } 1 => {  jp_19(
+        lean_obj::Obj::boxed(0), x_110) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_111: lean_obj::Obj = x_102.ctor().expect("a constructor").field(
+        0).clone(); let x_112: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__48.get().clone();
+        let x_113: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_112.clone(),);
+        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
+        let i1_4: lean_obj::Obj = call_l_lean_firefox_instfromjsonfunctable_fromjson(i1_3.clone()); i1_4 };
+        match x_113.unbox().unwrap_or_else(|| usize::from(x_113.tag().expect(
+        "an object"))) { 0 => { let x_114: lean_obj::Obj = x_113.ctor().expect("a constructor").field(0).clone();
+        let jp_21 = |mut x_115: lean_obj::Obj,
+        x_116: u8| { let x_117: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__52.get().clone();
+        let x_118: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_117)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_114)).as_str()].concat())); let jp_22 = |x_119: lean_obj::Obj| {  x_119 };
+        match x_116 as usize { 0 => { x_115.make_mut().expect("a constructor").set(0, x_118.clone()); jp_22(
+        x_115.clone()) } 1 => { let x_120: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_118.clone()], 0).finish(); jp_22(
+        x_120.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_121: u8 = u8::from(
+        !x_113.is_exclusive()); match x_121 as usize { 0 => {  jp_21(x_113.clone(), x_121) } 1 => {  jp_21(
+        lean_obj::Obj::boxed(0), x_121) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_122: lean_obj::Obj = x_113.ctor().expect("a constructor").field(
+        0).clone(); let jp_23 = |mut x_123: lean_obj::Obj,
+        x_124: u8| { let mut x_125: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_12.clone(), x_23.clone(), x_45.clone(),
+        x_56.clone(), x_67.clone(), x_78.clone(), x_89.clone(), x_100.clone(), x_111.clone(), x_122.clone()], 1).finish();
+        let x_126: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
+        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_34.clone())); x_125.make_mut().expect(
+        "a new constructor").set_u8(0, x_126); let jp_24 = |x_127: lean_obj::Obj| {  x_127 };
+        match x_124 as usize { 0 => { x_123.make_mut().expect("a constructor").set(0, x_125.clone()); jp_24(
+        x_123.clone()) } 1 => { let x_128: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_125.clone()], 0).finish(); jp_24(
+        x_128.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_129: u8 = u8::from(
+        !x_113.is_exclusive()); match x_129 as usize { 0 => {  jp_23(x_113.clone(), x_129) } 1 => {  jp_23(
+        lean_obj::Obj::boxed(0), x_129) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") }
 }
 /// `Lean.Firefox.instToJsonProfile`, from its IR.
 pub fn lean_firefox_inst_to_json_profile() -> lean_obj::Obj {
@@ -2117,149 +848,58 @@ pub fn lean_firefox_inst_to_json_profile_to_json<A1: lean_obj::Value>(x_1: A1) -
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
     let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-    let x_5: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__0
-        .get()
-        .clone();
+    let x_5: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__0.get().clone();
     let x_6: lean_obj::Obj = call_l_lean_firefox_insttojsonprofilemeta_tojson(x_2.clone());
     let x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_5.clone(), x_6.clone()], 0).finish();
     let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_7.clone(), x_8.clone()], 0).finish();
-    let x_10: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__9
-        .get()
-        .clone();
-    let x_11: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(i1_2, i1_3, i1_1.clone());
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_10: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__9.get().clone();
+    let x_11: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(
+        i1_2, i1_3, i1_1.clone()); let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
+        i1_5 };
     let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_10.clone(), x_11.clone()], 0).finish();
     let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_12.clone(), x_8.clone()], 0).finish();
-    let x_14: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__14
-        .get()
-        .clone();
-    let x_15: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofile_tojson_spec_0_spec_0(i1_2, i1_3, i1_1.clone());
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_14: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILE_FROMJSON___CLOSED__14.get().clone();
+    let x_15: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofile_tojson_spec_0_spec_0(
+        i1_2, i1_3, i1_1.clone()); let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
+        i1_5 };
     let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_14.clone(), x_15.clone()], 0).finish();
     let x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_16.clone(), x_8.clone()], 0).finish();
     let x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_17.clone(), x_8.clone()], 0).finish();
     let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_13.clone(), x_18.clone()], 0).finish();
     let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_9.clone(), x_19.clone()], 0).finish();
-    let x_21: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_22: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_20.clone(), x_21.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                    lean_obj::Obj,
-                > as lean_types::ListApi<lean_obj::Obj>>::from_vec(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                    )
-                    .iter()
-                    .cloned()
-                    .collect(),
-                ));
-                i1_3
-            }
-            1 => {
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_6: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_2.clone(), i1_4.clone());
-                    match i2_2
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                    {
-                        0 => i2_1,
-                        1 => {
-                            let i2_3: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(0).clone();
-                            let i2_4: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(1).clone();
-                            let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    i2_1.clone(),
-                                )
-                                .push(i2_3.clone()),
-                            );
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_5.clone(),
-                                    i2_4.clone(),
-                                );
-                            i2_6
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                let i1_7: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_5.clone(), i1_6.clone());
-                    match i2_1
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
-                    {
-                        0 => {
-                            let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                                lean_obj::Obj,
-                            > as lean_types::ListApi<
-                                lean_obj::Obj,
-                            >>::from_vec(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2),
-                                )
-                                .iter()
-                                .cloned()
-                                .collect(),
-                            ));
-                            i2_3
-                        }
-                        1 => {
-                            let i2_4: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(0).clone();
-                            let i2_5: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(1).clone();
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_2.clone(),
-                                    i2_4.clone(),
-                                );
-                            let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(i2_5.clone(), i2_6.clone());
-                            i2_7
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_21: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0.get().clone();
+    let x_22: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_20.clone(), x_21.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_2)).iter().cloned().collect())); i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_2.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; let i1_7: lean_obj::Obj = { let (i2_1, i2_2,): (
+        lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_6.clone(),);  match i2_1.unbox().unwrap_or_else(|| usize::from(
+        i2_1.tag().expect("an object"))) { 0 => { let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_2)).iter().cloned().collect())); i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect(
+        "a constructor").field(0).clone(); let i2_5: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(1).clone();
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_2.clone(), i2_4.clone());
+        let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(
+        i2_5.clone(), i2_6.clone()); i2_7 } _ => unreachable!("a constructor the case lists") } };
+        i1_7 } _ => unreachable!("a constructor the case lists") } };
     let x_23: lean_obj::Obj = call_l_lean_json_mkobj(&x_22);
     x_23
 }
@@ -2268,98 +908,58 @@ pub fn lean_firefox_inst_to_json_profile_meta() -> lean_obj::Obj {
     K_L_LEAN_FIREFOX_INSTTOJSONPROFILEMETA.get().clone()
 }
 /// `Lean.Firefox.instToJsonProfileMeta.toJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_firefox_inst_to_json_profile_meta_to_json<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_firefox_inst_to_json_profile_meta_to_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: f64 = {
-        let c = x_1.ctor().expect("a constructor");
-        c.f64(8 * (6 - c.num_objs()) + 0)
-    };
-    let x_3: f64 = {
-        let c = x_1.ctor().expect("a constructor");
-        c.f64(8 * (6 - c.num_objs()) + 8)
-    };
+    let x_2: f64 = { let c = x_1.ctor().expect("a constructor"); c.f64(8 * (6 - c.num_objs()) + 0) };
+    let x_3: f64 = { let c = x_1.ctor().expect("a constructor"); c.f64(8 * (6 - c.num_objs()) + 8) };
     let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
     let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
     let x_7: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
     let x_8: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
     let x_9: lean_obj::Obj = x_1.ctor().expect("a constructor").field(5).clone();
-    let x_10: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__0
-        .get()
-        .clone();
+    let x_10: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__0.get().clone();
     let x_11: lean_obj::Obj = call_l_lean_float_tojson(x_2);
     let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_10.clone(), x_11.clone()], 0).finish();
     let x_13: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_12.clone(), x_13.clone()], 0).finish();
-    let x_15: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__9
-        .get()
-        .clone();
+    let x_15: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__9.get().clone();
     let x_16: lean_obj::Obj = call_l_lean_float_tojson(x_3);
     let x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_16.clone()], 0).finish();
     let x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_17.clone(), x_13.clone()], 0).finish();
-    let x_19: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__14
-        .get()
-        .clone();
-    let x_20: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_0_spec_0(i1_2, i1_3, i1_1.clone());
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_19: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__14.get().clone();
+    let x_20: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_0_spec_0(
+        i1_2, i1_3, i1_1.clone()); let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
+        i1_5 };
     let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone(), x_20.clone()], 0).finish();
     let x_22: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_21.clone(), x_13.clone()], 0).finish();
-    let x_23: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19
-        .get()
-        .clone();
+    let x_23: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19.get().clone();
     let x_24: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(x_5.clone());
     let x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_24.clone()], 0).finish();
     let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_23.clone(), x_25.clone()], 0).finish();
     let x_27: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_26.clone(), x_13.clone()], 0).finish();
-    let x_28: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__24
-        .get()
-        .clone();
+    let x_28: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__24.get().clone();
     let x_29: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_6.clone()], 0).finish();
     let x_30: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_28.clone(), x_29.clone()], 0).finish();
     let x_31: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_30.clone(), x_13.clone()], 0).finish();
-    let x_32: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__29
-        .get()
-        .clone();
+    let x_32: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__29.get().clone();
     let x_33: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(x_7.clone());
     let x_34: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_33.clone()], 0).finish();
     let x_35: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_32.clone(), x_34.clone()], 0).finish();
     let x_36: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_35.clone(), x_13.clone()], 0).finish();
-    let x_37: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__34
-        .get()
-        .clone();
-    let x_38: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_8.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(i1_2, i1_3, i1_1.clone());
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_37: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__34.get().clone();
+    let x_38: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_8.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(
+        i1_2, i1_3, i1_1.clone()); let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
+        i1_5 };
     let x_39: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_37.clone(), x_38.clone()], 0).finish();
     let x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_39.clone(), x_13.clone()], 0).finish();
-    let x_41: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__39
-        .get()
-        .clone();
+    let x_41: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__39.get().clone();
     let x_42: lean_obj::Obj = call_l_lean_firefox_insttojsonsampleunits_tojson(&x_9);
     let x_43: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_41.clone(), x_42.clone()], 0).finish();
     let x_44: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_43.clone(), x_13.clone()], 0).finish();
@@ -2371,101 +971,32 @@ pub fn lean_firefox_inst_to_json_profile_meta_to_json<A1: lean_obj::Value>(
     let x_50: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_22.clone(), x_49.clone()], 0).finish();
     let x_51: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_18.clone(), x_50.clone()], 0).finish();
     let x_52: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_14.clone(), x_51.clone()], 0).finish();
-    let x_53: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_54: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_52.clone(), x_53.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                    lean_obj::Obj,
-                > as lean_types::ListApi<lean_obj::Obj>>::from_vec(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                    )
-                    .iter()
-                    .cloned()
-                    .collect(),
-                ));
-                i1_3
-            }
-            1 => {
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_6: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_2.clone(), i1_4.clone());
-                    match i2_2
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                    {
-                        0 => i2_1,
-                        1 => {
-                            let i2_3: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(0).clone();
-                            let i2_4: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(1).clone();
-                            let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    i2_1.clone(),
-                                )
-                                .push(i2_3.clone()),
-                            );
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_5.clone(),
-                                    i2_4.clone(),
-                                );
-                            i2_6
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                let i1_7: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_5.clone(), i1_6.clone());
-                    match i2_1
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
-                    {
-                        0 => {
-                            let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                                lean_obj::Obj,
-                            > as lean_types::ListApi<
-                                lean_obj::Obj,
-                            >>::from_vec(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2),
-                                )
-                                .iter()
-                                .cloned()
-                                .collect(),
-                            ));
-                            i2_3
-                        }
-                        1 => {
-                            let i2_4: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(0).clone();
-                            let i2_5: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(1).clone();
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_2.clone(),
-                                    i2_4.clone(),
-                                );
-                            let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(i2_5.clone(), i2_6.clone());
-                            i2_7
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_53: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0.get().clone();
+    let x_54: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_52.clone(), x_53.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_2)).iter().cloned().collect())); i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_2.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; let i1_7: lean_obj::Obj = { let (i2_1, i2_2,): (
+        lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_6.clone(),);  match i2_1.unbox().unwrap_or_else(|| usize::from(
+        i2_1.tag().expect("an object"))) { 0 => { let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_2)).iter().cloned().collect())); i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect(
+        "a constructor").field(0).clone(); let i2_5: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(1).clone();
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_2.clone(), i2_4.clone());
+        let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(
+        i2_5.clone(), i2_6.clone()); i2_7 } _ => unreachable!("a constructor the case lists") } };
+        i1_7 } _ => unreachable!("a constructor the case lists") } };
     let x_55: lean_obj::Obj = call_l_lean_json_mkobj(&x_54);
     x_55
 }
@@ -2474,9 +1005,7 @@ pub fn lean_firefox_inst_to_json_samples_table() -> lean_obj::Obj {
     K_L_LEAN_FIREFOX_INSTTOJSONSAMPLESTABLE.get().clone()
 }
 /// `Lean.Firefox.instToJsonSamplesTable.toJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_firefox_inst_to_json_samples_table_to_json<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_firefox_inst_to_json_samples_table_to_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
@@ -2484,504 +1013,170 @@ pub fn lean_firefox_inst_to_json_samples_table_to_json<A1: lean_obj::Value>(
     let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
     let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
     let x_7: lean_obj::Obj = x_1.ctor().expect("a constructor").field(5).clone();
-    let x_8: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_9: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = {
-            let (i2_1, i2_2, i2_3): (usize, usize, lean_obj::Obj) = (i1_2, i1_3, i1_1.clone());
-            let i2_4: u8 = u8::from(i2_2 < i2_1);
-            match i2_4 as usize {
-                0 => i2_3,
-                1 => {
-                    let i2_5: lean_obj::Obj =
-                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3),
-                        )
-                        .get(i2_2)
-                        .expect("an index in bounds")
-                        .clone();
-                    let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let i2_7: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_6,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_8: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(i2_5.clone());
-                    let i2_9: lean_obj::Obj =
-                        lean_obj::Obj::new_ctor(2, [i2_8.clone()], 0).finish();
-                    let i2_10: usize = 1usize;
-                    let i2_11: usize = i2_2.wrapping_add(i2_10);
-                    let i2_12: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_7,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_9,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_13: lean_obj::Obj = {
-                        let (i3_1, i3_2, i3_3): (usize, usize, lean_obj::Obj) =
-                            (i2_1, i2_11, i2_12.clone());
-                        let i3_4: u8 = u8::from(i3_2 < i3_1);
-                        match i3_4 as usize {
-                            0 => i3_3,
-                            1 => {
-                                let i3_5: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3),
-                                    )
-                                    .get(i3_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                let i3_7: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_8: lean_obj::Obj =
-                                    call_l_lean_jsonnumber_fromnat(i3_5.clone());
-                                let i3_9: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(2, [i3_8.clone()], 0).finish();
-                                let i3_10: usize = 1usize;
-                                let i3_11: usize = i3_2.wrapping_add(i3_10);
-                                let i3_12: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonstacktable_tojson_spec_0_spec_0(i3_1, i3_11, i3_12.clone());
-                                i3_13
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    i2_13
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_8: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__0.get().clone();
+    let x_9: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = { let (i2_1, i2_2, i2_3,): (usize, usize, lean_obj::Obj,) = (i1_2, i1_3, i1_1.clone(),);
+        let i2_4: u8 = u8::from(i2_2 < i2_1);
+        match i2_4 as usize { 0 => {  i2_3 } 1 => { let i2_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3)).get(i2_2).expect("an index in bounds").clone();
+        let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i2_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_6))); lean_obj::Value::into_obj(arr) };
+        let i2_8: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(i2_5.clone());
+        let i2_9: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [i2_8.clone()], 0).finish(); let i2_10: usize = 1usize;
+        let i2_11: usize = i2_2.wrapping_add(i2_10);
+        let i2_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_7))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_9))); lean_obj::Value::into_obj(arr) };
+        let i2_13: lean_obj::Obj = { let (i3_1, i3_2, i3_3,): (usize, usize, lean_obj::Obj,) = (i2_1, i2_11,
+        i2_12.clone(),); let i3_4: u8 = u8::from(i3_2 < i3_1);
+        match i3_4 as usize { 0 => {  i3_3 } 1 => { let i3_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)).get(i3_2).expect("an index in bounds").clone();
+        let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i3_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6))); lean_obj::Value::into_obj(arr) };
+        let i3_8: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(i3_5.clone());
+        let i3_9: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [i3_8.clone()], 0).finish(); let i3_10: usize = 1usize;
+        let i3_11: usize = i3_2.wrapping_add(i3_10);
+        let i3_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9))); lean_obj::Value::into_obj(arr) };
+        let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonstacktable_tojson_spec_0_spec_0(
+        i3_1, i3_11, i3_12.clone()); i3_13 } _ => unreachable!("a constructor the case lists") } };
+        i2_13 } _ => unreachable!("a constructor the case lists") } }; let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        4, [i1_4.clone()], 0).finish(); i1_5 };
     let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone(), x_9.clone()], 0).finish();
     let x_11: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_10.clone(), x_11.clone()], 0).finish();
-    let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_14: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = {
-            let (i2_1, i2_2, i2_3): (usize, usize, lean_obj::Obj) = (i1_2, i1_3, i1_1.clone());
-            let i2_4: u8 = u8::from(i2_2 < i2_1);
-            match i2_4 as usize {
-                0 => i2_3,
-                1 => {
-                    let i2_5: lean_obj::Obj =
-                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3),
-                        )
-                        .get(i2_2)
-                        .expect("an index in bounds")
-                        .clone();
-                    let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let i2_7: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_6,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i2_5.clone()),
-                    );
-                    let i2_9: lean_obj::Obj = call_l_lean_float_tojson(i2_8);
-                    let i2_10: usize = 1usize;
-                    let i2_11: usize = i2_2.wrapping_add(i2_10);
-                    let i2_12: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_7,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_9,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_13: lean_obj::Obj = {
-                        let (i3_1, i3_2, i3_3): (usize, usize, lean_obj::Obj) =
-                            (i2_1, i2_11, i2_12.clone());
-                        let i3_4: u8 = u8::from(i3_2 < i3_1);
-                        match i3_4 as usize {
-                            0 => i3_3,
-                            1 => {
-                                let i3_5: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3),
-                                    )
-                                    .get(i3_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                let i3_7: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_8: f64 =
-                                    <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                                        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(
-                                            &i3_5.clone(),
-                                        ),
-                                    );
-                                let i3_9: lean_obj::Obj = call_l_lean_float_tojson(i3_8);
-                                let i3_10: usize = 1usize;
-                                let i3_11: usize = i3_2.wrapping_add(i3_10);
-                                let i3_12: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(i3_1, i3_11, i3_12.clone());
-                                i3_13
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    i2_13
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__0.get().clone();
+    let x_14: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = { let (i2_1, i2_2, i2_3,): (usize, usize, lean_obj::Obj,) = (i1_2, i1_3, i1_1.clone(),);
+        let i2_4: u8 = u8::from(i2_2 < i2_1);
+        match i2_4 as usize { 0 => {  i2_3 } 1 => { let i2_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3)).get(i2_2).expect("an index in bounds").clone();
+        let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i2_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_6))); lean_obj::Value::into_obj(arr) };
+        let i2_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i2_5.clone()));
+        let i2_9: lean_obj::Obj = call_l_lean_float_tojson(i2_8); let i2_10: usize = 1usize;
+        let i2_11: usize = i2_2.wrapping_add(i2_10);
+        let i2_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_7))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_9))); lean_obj::Value::into_obj(arr) };
+        let i2_13: lean_obj::Obj = { let (i3_1, i3_2, i3_3,): (usize, usize, lean_obj::Obj,) = (i2_1, i2_11,
+        i2_12.clone(),); let i3_4: u8 = u8::from(i3_2 < i3_1);
+        match i3_4 as usize { 0 => {  i3_3 } 1 => { let i3_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)).get(i3_2).expect("an index in bounds").clone();
+        let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i3_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6))); lean_obj::Value::into_obj(arr) };
+        let i3_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i3_5.clone()));
+        let i3_9: lean_obj::Obj = call_l_lean_float_tojson(i3_8); let i3_10: usize = 1usize;
+        let i3_11: usize = i3_2.wrapping_add(i3_10);
+        let i3_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9))); lean_obj::Value::into_obj(arr) };
+        let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(
+        i3_1, i3_11, i3_12.clone()); i3_13 } _ => unreachable!("a constructor the case lists") } };
+        i2_13 } _ => unreachable!("a constructor the case lists") } }; let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        4, [i1_4.clone()], 0).finish(); i1_5 };
     let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_13.clone(), x_14.clone()], 0).finish();
     let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_15.clone(), x_11.clone()], 0).finish();
-    let x_17: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__11
-        .get()
-        .clone();
-    let x_18: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = {
-            let (i2_1, i2_2, i2_3): (usize, usize, lean_obj::Obj) = (i1_2, i1_3, i1_1.clone());
-            let i2_4: u8 = u8::from(i2_2 < i2_1);
-            match i2_4 as usize {
-                0 => i2_3,
-                1 => {
-                    let i2_5: lean_obj::Obj =
-                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3),
-                        )
-                        .get(i2_2)
-                        .expect("an index in bounds")
-                        .clone();
-                    let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let i2_7: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_6,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i2_5.clone()),
-                    );
-                    let i2_9: lean_obj::Obj = call_l_lean_float_tojson(i2_8);
-                    let i2_10: usize = 1usize;
-                    let i2_11: usize = i2_2.wrapping_add(i2_10);
-                    let i2_12: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_7,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_9,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_13: lean_obj::Obj = {
-                        let (i3_1, i3_2, i3_3): (usize, usize, lean_obj::Obj) =
-                            (i2_1, i2_11, i2_12.clone());
-                        let i3_4: u8 = u8::from(i3_2 < i3_1);
-                        match i3_4 as usize {
-                            0 => i3_3,
-                            1 => {
-                                let i3_5: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3),
-                                    )
-                                    .get(i3_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                let i3_7: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_8: f64 =
-                                    <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                                        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(
-                                            &i3_5.clone(),
-                                        ),
-                                    );
-                                let i3_9: lean_obj::Obj = call_l_lean_float_tojson(i3_8);
-                                let i3_10: usize = 1usize;
-                                let i3_11: usize = i3_2.wrapping_add(i3_10);
-                                let i3_12: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(i3_1, i3_11, i3_12.clone());
-                                i3_13
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    i2_13
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_17: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__11.get().clone();
+    let x_18: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = { let (i2_1, i2_2, i2_3,): (usize, usize, lean_obj::Obj,) = (i1_2, i1_3, i1_1.clone(),);
+        let i2_4: u8 = u8::from(i2_2 < i2_1);
+        match i2_4 as usize { 0 => {  i2_3 } 1 => { let i2_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3)).get(i2_2).expect("an index in bounds").clone();
+        let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i2_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_6))); lean_obj::Value::into_obj(arr) };
+        let i2_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i2_5.clone()));
+        let i2_9: lean_obj::Obj = call_l_lean_float_tojson(i2_8); let i2_10: usize = 1usize;
+        let i2_11: usize = i2_2.wrapping_add(i2_10);
+        let i2_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_7))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_9))); lean_obj::Value::into_obj(arr) };
+        let i2_13: lean_obj::Obj = { let (i3_1, i3_2, i3_3,): (usize, usize, lean_obj::Obj,) = (i2_1, i2_11,
+        i2_12.clone(),); let i3_4: u8 = u8::from(i3_2 < i3_1);
+        match i3_4 as usize { 0 => {  i3_3 } 1 => { let i3_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)).get(i3_2).expect("an index in bounds").clone();
+        let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i3_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6))); lean_obj::Value::into_obj(arr) };
+        let i3_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i3_5.clone()));
+        let i3_9: lean_obj::Obj = call_l_lean_float_tojson(i3_8); let i3_10: usize = 1usize;
+        let i3_11: usize = i3_2.wrapping_add(i3_10);
+        let i3_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9))); lean_obj::Value::into_obj(arr) };
+        let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(
+        i3_1, i3_11, i3_12.clone()); i3_13 } _ => unreachable!("a constructor the case lists") } };
+        i2_13 } _ => unreachable!("a constructor the case lists") } }; let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        4, [i1_4.clone()], 0).finish(); i1_5 };
     let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_17.clone(), x_18.clone()], 0).finish();
     let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_19.clone(), x_11.clone()], 0).finish();
-    let x_21: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__16
-        .get()
-        .clone();
+    let x_21: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLESTABLE_FROMJSON___CLOSED__16.get().clone();
     let x_22: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_5.clone()], 0).finish();
     let x_23: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_21.clone(), x_22.clone()], 0).finish();
     let x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_23.clone(), x_11.clone()], 0).finish();
-    let x_25: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__14
-        .get()
-        .clone();
-    let x_26: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_6.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = {
-            let (i2_1, i2_2, i2_3): (usize, usize, lean_obj::Obj) = (i1_2, i1_3, i1_1.clone());
-            let i2_4: u8 = u8::from(i2_2 < i2_1);
-            match i2_4 as usize {
-                0 => i2_3,
-                1 => {
-                    let i2_5: lean_obj::Obj =
-                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3),
-                        )
-                        .get(i2_2)
-                        .expect("an index in bounds")
-                        .clone();
-                    let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let i2_7: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_6,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i2_5.clone()),
-                    );
-                    let i2_9: lean_obj::Obj = call_l_lean_float_tojson(i2_8);
-                    let i2_10: usize = 1usize;
-                    let i2_11: usize = i2_2.wrapping_add(i2_10);
-                    let i2_12: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i2_7,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            i2_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &i2_9,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let i2_13: lean_obj::Obj = {
-                        let (i3_1, i3_2, i3_3): (usize, usize, lean_obj::Obj) =
-                            (i2_1, i2_11, i2_12.clone());
-                        let i3_4: u8 = u8::from(i3_2 < i3_1);
-                        match i3_4 as usize {
-                            0 => i3_3,
-                            1 => {
-                                let i3_5: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3),
-                                    )
-                                    .get(i3_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                let i3_7: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_8: f64 =
-                                    <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                                        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(
-                                            &i3_5.clone(),
-                                        ),
-                                    );
-                                let i3_9: lean_obj::Obj = call_l_lean_float_tojson(i3_8);
-                                let i3_10: usize = 1usize;
-                                let i3_11: usize = i3_2.wrapping_add(i3_10);
-                                let i3_12: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7)));
-                                    arr.make_mut().set(
-                                        i3_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_1_spec_2(i3_1, i3_11, i3_12.clone());
-                                i3_13
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    i2_13
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        };
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_25: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSAMPLEUNITS_FROMJSON___CLOSED__14.get().clone();
+    let x_26: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_6.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = { let (i2_1, i2_2, i2_3,): (usize, usize, lean_obj::Obj,) = (i1_2, i1_3, i1_1.clone(),);
+        let i2_4: u8 = u8::from(i2_2 < i2_1);
+        match i2_4 as usize { 0 => {  i2_3 } 1 => { let i2_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3)).get(i2_2).expect("an index in bounds").clone();
+        let i2_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i2_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_3))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_6))); lean_obj::Value::into_obj(arr) };
+        let i2_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i2_5.clone()));
+        let i2_9: lean_obj::Obj = call_l_lean_float_tojson(i2_8); let i2_10: usize = 1usize;
+        let i2_11: usize = i2_2.wrapping_add(i2_10);
+        let i2_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_7))); arr.make_mut().set(i2_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_9))); lean_obj::Value::into_obj(arr) };
+        let i2_13: lean_obj::Obj = { let (i3_1, i3_2, i3_3,): (usize, usize, lean_obj::Obj,) = (i2_1, i2_11,
+        i2_12.clone(),); let i3_4: u8 = u8::from(i3_2 < i3_1);
+        match i3_4 as usize { 0 => {  i3_3 } 1 => { let i3_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3)).get(i3_2).expect("an index in bounds").clone();
+        let i3_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i3_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_3))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_6))); lean_obj::Value::into_obj(arr) };
+        let i3_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&i3_5.clone()));
+        let i3_9: lean_obj::Obj = call_l_lean_float_tojson(i3_8); let i3_10: usize = 1usize;
+        let i3_11: usize = i3_2.wrapping_add(i3_10);
+        let i3_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_7))); arr.make_mut().set(i3_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_9))); lean_obj::Value::into_obj(arr) };
+        let i3_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_1_spec_2(
+        i3_1, i3_11, i3_12.clone()); i3_13 } _ => unreachable!("a constructor the case lists") } };
+        i2_13 } _ => unreachable!("a constructor the case lists") } }; let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        4, [i1_4.clone()], 0).finish(); i1_5 };
     let x_27: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_25.clone(), x_26.clone()], 0).finish();
     let x_28: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_27.clone(), x_11.clone()], 0).finish();
-    let x_29: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSTACKTABLE_FROMJSON___CLOSED__24
-        .get()
-        .clone();
+    let x_29: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONSTACKTABLE_FROMJSON___CLOSED__24.get().clone();
     let x_30: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(x_7.clone());
     let x_31: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_30.clone()], 0).finish();
     let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_31.clone()], 0).finish();
@@ -2992,101 +1187,32 @@ pub fn lean_firefox_inst_to_json_samples_table_to_json<A1: lean_obj::Value>(
     let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_20.clone(), x_36.clone()], 0).finish();
     let x_38: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_16.clone(), x_37.clone()], 0).finish();
     let x_39: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_12.clone(), x_38.clone()], 0).finish();
-    let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_41: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_39.clone(), x_40.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                    lean_obj::Obj,
-                > as lean_types::ListApi<lean_obj::Obj>>::from_vec(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                    )
-                    .iter()
-                    .cloned()
-                    .collect(),
-                ));
-                i1_3
-            }
-            1 => {
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_6: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_2.clone(), i1_4.clone());
-                    match i2_2
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                    {
-                        0 => i2_1,
-                        1 => {
-                            let i2_3: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(0).clone();
-                            let i2_4: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(1).clone();
-                            let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    i2_1.clone(),
-                                )
-                                .push(i2_3.clone()),
-                            );
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_5.clone(),
-                                    i2_4.clone(),
-                                );
-                            i2_6
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                let i1_7: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_5.clone(), i1_6.clone());
-                    match i2_1
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
-                    {
-                        0 => {
-                            let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                                lean_obj::Obj,
-                            > as lean_types::ListApi<
-                                lean_obj::Obj,
-                            >>::from_vec(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2),
-                                )
-                                .iter()
-                                .cloned()
-                                .collect(),
-                            ));
-                            i2_3
-                        }
-                        1 => {
-                            let i2_4: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(0).clone();
-                            let i2_5: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(1).clone();
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_2.clone(),
-                                    i2_4.clone(),
-                                );
-                            let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(i2_5.clone(), i2_6.clone());
-                            i2_7
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_40: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0.get().clone();
+    let x_41: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_39.clone(), x_40.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_2)).iter().cloned().collect())); i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_2.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; let i1_7: lean_obj::Obj = { let (i2_1, i2_2,): (
+        lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_6.clone(),);  match i2_1.unbox().unwrap_or_else(|| usize::from(
+        i2_1.tag().expect("an object"))) { 0 => { let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_2)).iter().cloned().collect())); i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect(
+        "a constructor").field(0).clone(); let i2_5: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(1).clone();
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_2.clone(), i2_4.clone());
+        let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(
+        i2_5.clone(), i2_6.clone()); i2_7 } _ => unreachable!("a constructor the case lists") } };
+        i1_7 } _ => unreachable!("a constructor the case lists") } };
     let x_42: lean_obj::Obj = call_l_lean_json_mkobj(&x_41);
     x_42
 }
@@ -3099,10 +1225,7 @@ pub fn lean_firefox_inst_to_json_thread_to_json<A1: lean_obj::Value>(x_1: A1) ->
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-    let x_4: u8 = {
-        let c = x_1.ctor().expect("a constructor");
-        c.u8(8 * (10 - c.num_objs()) + 0)
-    };
+    let x_4: u8 = { let c = x_1.ctor().expect("a constructor"); c.u8(8 * (10 - c.num_objs()) + 0) };
     let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
     let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
     let x_7: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
@@ -3111,84 +1234,54 @@ pub fn lean_firefox_inst_to_json_thread_to_json<A1: lean_obj::Value>(x_1: A1) ->
     let x_10: lean_obj::Obj = x_1.ctor().expect("a constructor").field(7).clone();
     let x_11: lean_obj::Obj = x_1.ctor().expect("a constructor").field(8).clone();
     let x_12: lean_obj::Obj = x_1.ctor().expect("a constructor").field(9).clone();
-    let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON___CLOSED__0
-        .get()
-        .clone();
+    let x_13: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON___CLOSED__0.get().clone();
     let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_2.clone()], 0).finish();
     let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_13.clone(), x_14.clone()], 0).finish();
     let x_16: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_15.clone(), x_16.clone()], 0).finish();
-    let x_18: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19
-        .get()
-        .clone();
+    let x_18: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONPROFILEMETA_FROMJSON___CLOSED__19.get().clone();
     let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_3.clone()], 0).finish();
     let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_18.clone(), x_19.clone()], 0).finish();
     let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_20.clone(), x_16.clone()], 0).finish();
-    let x_22: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__8
-        .get()
-        .clone();
+    let x_22: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__8.get().clone();
     let mut x_23: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [], 1).finish();
     x_23.make_mut().expect("a new constructor").set_u8(0, x_4);
     let x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_22.clone(), x_23.clone()], 0).finish();
     let x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_24.clone(), x_16.clone()], 0).finish();
-    let x_26: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__13
-        .get()
-        .clone();
+    let x_26: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__13.get().clone();
     let x_27: lean_obj::Obj = call_l_lean_firefox_insttojsonsamplestable_tojson(x_5.clone());
     let x_28: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_26.clone(), x_27.clone()], 0).finish();
     let x_29: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_28.clone(), x_16.clone()], 0).finish();
-    let x_30: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__18
-        .get()
-        .clone();
+    let x_30: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__18.get().clone();
     let x_31: lean_obj::Obj = call_l_lean_firefox_insttojsonrawmarkertable_tojson(x_6.clone());
     let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_30.clone(), x_31.clone()], 0).finish();
     let x_33: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_32.clone(), x_16.clone()], 0).finish();
-    let x_34: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__23
-        .get()
-        .clone();
+    let x_34: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__23.get().clone();
     let x_35: lean_obj::Obj = call_l_lean_firefox_insttojsonstacktable_tojson(x_7.clone());
     let x_36: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_34.clone(), x_35.clone()], 0).finish();
     let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_36.clone(), x_16.clone()], 0).finish();
-    let x_38: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__28
-        .get()
-        .clone();
+    let x_38: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__28.get().clone();
     let x_39: lean_obj::Obj = call_l_lean_firefox_insttojsonframetable_tojson(x_8.clone());
     let x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_38.clone(), x_39.clone()], 0).finish();
     let x_41: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_40.clone(), x_16.clone()], 0).finish();
-    let x_42: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__33
-        .get()
-        .clone();
+    let x_42: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__33.get().clone();
     let x_43: lean_obj::Obj = call_l_lean_firefox_insttojsonresourcetable_tojson(x_9.clone());
     let x_44: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_42.clone(), x_43.clone()], 0).finish();
     let x_45: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_44.clone(), x_16.clone()], 0).finish();
-    let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__38
-        .get()
-        .clone();
+    let x_46: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__38.get().clone();
     let x_47: lean_obj::Obj = call_l_lean_firefox_insttojsonresourcetable_tojson(x_10.clone());
     let x_48: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_46.clone(), x_47.clone()], 0).finish();
     let x_49: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_48.clone(), x_16.clone()], 0).finish();
-    let x_50: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__43
-        .get()
-        .clone();
-    let x_51: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_11.clone(),);
-        let i1_2: usize =
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                lean_obj::Obj,
-            >::borrow(
-                &i1_1
-            ))
-            .len();
-        let i1_3: usize = 0usize;
-        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsoncategory_tojson_spec_0_spec_0(i1_2, i1_3, i1_1.clone());
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
-        i1_5
-    };
+    let x_50: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__43.get().clone();
+    let x_51: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_11.clone(),);
+        let i1_2: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).len(); let i1_3: usize = 0usize;
+        let i1_4: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsoncategory_tojson_spec_0_spec_0(
+        i1_2, i1_3, i1_1.clone()); let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_4.clone()], 0).finish();
+        i1_5 };
     let x_52: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_50.clone(), x_51.clone()], 0).finish();
     let x_53: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_52.clone(), x_16.clone()], 0).finish();
-    let x_54: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__48
-        .get()
-        .clone();
+    let x_54: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTFROMJSONTHREAD_FROMJSON___CLOSED__48.get().clone();
     let x_55: lean_obj::Obj = call_l_lean_firefox_insttojsonfunctable_tojson(x_12.clone());
     let x_56: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_54.clone(), x_55.clone()], 0).finish();
     let x_57: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_56.clone(), x_16.clone()], 0).finish();
@@ -3203,2684 +1296,867 @@ pub fn lean_firefox_inst_to_json_thread_to_json<A1: lean_obj::Value>(x_1: A1) ->
     let x_66: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_25.clone(), x_65.clone()], 0).finish();
     let x_67: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_21.clone(), x_66.clone()], 0).finish();
     let x_68: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_17.clone(), x_67.clone()], 0).finish();
-    let x_69: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0
-        .get()
-        .clone();
-    let x_70: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_68.clone(), x_69.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                    lean_obj::Obj,
-                > as lean_types::ListApi<lean_obj::Obj>>::from_vec(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                    )
-                    .iter()
-                    .cloned()
-                    .collect(),
-                ));
-                i1_3
-            }
-            1 => {
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_6: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_2.clone(), i1_4.clone());
-                    match i2_2
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                    {
-                        0 => i2_1,
-                        1 => {
-                            let i2_3: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(0).clone();
-                            let i2_4: lean_obj::Obj =
-                                i2_2.ctor().expect("a constructor").field(1).clone();
-                            let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    i2_1.clone(),
-                                )
-                                .push(i2_3.clone()),
-                            );
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_5.clone(),
-                                    i2_4.clone(),
-                                );
-                            i2_6
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                let i1_7: lean_obj::Obj = {
-                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_5.clone(), i1_6.clone());
-                    match i2_1
-                        .unbox()
-                        .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
-                    {
-                        0 => {
-                            let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                                lean_obj::Obj,
-                            > as lean_types::ListApi<
-                                lean_obj::Obj,
-                            >>::from_vec(
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2),
-                                )
-                                .iter()
-                                .cloned()
-                                .collect(),
-                            ));
-                            i2_3
-                        }
-                        1 => {
-                            let i2_4: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(0).clone();
-                            let i2_5: lean_obj::Obj =
-                                i2_1.ctor().expect("a constructor").field(1).clone();
-                            let i2_6: lean_obj::Obj =
-                                call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                    i2_2.clone(),
-                                    i2_4.clone(),
-                                );
-                            let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(i2_5.clone(), i2_6.clone());
-                            i2_7
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                };
-                i1_7
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_69: lean_obj::Obj = K_L_LEAN_FIREFOX_INSTTOJSONCATEGORY_TOJSON___CLOSED__0.get().clone();
+    let x_70: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_68.clone(), x_69.clone(),);
+         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
+        "an object"))) { 0 => { let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_2)).iter().cloned().collect())); i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_2.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; let i1_7: lean_obj::Obj = { let (i2_1, i2_2,): (
+        lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_6.clone(),);  match i2_1.unbox().unwrap_or_else(|| usize::from(
+        i2_1.tag().expect("an object"))) { 0 => { let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_2)).iter().cloned().collect())); i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect(
+        "a constructor").field(0).clone(); let i2_5: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(1).clone();
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_2.clone(), i2_4.clone());
+        let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(
+        i2_5.clone(), i2_6.clone()); i2_7 } _ => unreachable!("a constructor the case lists") } };
+        i1_7 } _ => unreachable!("a constructor the case lists") } };
     let x_71: lean_obj::Obj = call_l_lean_json_mkobj(&x_70);
     x_71
 }
 /// `Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfileMeta.fromJson.spec_1.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_1_spec_1<
-    A1: lean_obj::Value,
->(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_1_spec_1<A1: lean_obj::Value>(
+        x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        4 => {
-            let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-            )
-            .len();
-            let x_4: usize = 0usize;
-            let x_5: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_3, x_4, x_2.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => {
-                        let i1_5: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                        i1_5
-                    }
-                    1 => {
-                        let i1_6: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_7: lean_obj::Obj =
-                            call_l_lean_firefox_instfromjsoncategory_fromjson(i1_6.clone());
-                        match i1_7
-                            .unbox()
-                            .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                        {
-                            0 => {
-                                let i1_8: lean_obj::Obj =
-                                    i1_7.ctor().expect("a constructor").field(0).clone();
-                                let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                    let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                    match i1_10 as usize {
-                                        0 => jp_2(i1_9.clone()),
-                                        1 => {
-                                            let i1_12: lean_obj::Obj =
-                                                lean_obj::Obj::new_ctor(0, [i1_8.clone()], 0)
-                                                    .finish();
-                                            jp_2(i1_12.clone())
-                                        }
-                                        _ => unreachable!("a constructor the case lists"),
-                                    }
-                                };
-                                let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                match i1_13 as usize {
-                                    0 => jp_1(i1_7.clone(), i1_13),
-                                    1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            1 => {
-                                let i1_14: lean_obj::Obj =
-                                    i1_7.ctor().expect("a constructor").field(0).clone();
-                                let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                let i1_16: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                    arr.make_mut().set(
-                                        i1_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i1_17: usize = 1usize;
-                                let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                let i1_19: lean_obj::Obj = {
-                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                    arr.make_mut().set(
-                                        i1_2,
-                                        lean_obj::Obj::clone(
-                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14),
-                                        ),
-                                    );
-                                    lean_obj::Value::into_obj(arr)
-                                };
-                                let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_1_spec_1_spec_4(i1_1, i1_18, i1_19.clone());
-                                i1_20
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_5
-        }
-        _ => {
-            let x_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-            let x_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-            let x_8: lean_obj::Obj = call_l_lean_json_pretty(x_1.clone(), &x_7);
-            let x_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-                &[
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_6
-                    ))
-                    .as_str(),
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_8
-                    ))
-                    .as_str(),
-                ]
-                .concat(),
-            ));
-            let x_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-            let x_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-                &[
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_9
-                    ))
-                    .as_str(),
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_10
-                    ))
-                    .as_str(),
-                ]
-                .concat(),
-            ));
-            let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_11.clone()], 0).finish();
-            x_12
-        }
-    }
+    match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
+        "an object"))) { 4 => { let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).len(); let x_4: usize = 0usize;
+        let x_5: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_3, x_4, x_2.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_firefox_instfromjsoncategory_fromjson(i1_6.clone());
+        match i1_7.unbox().unwrap_or_else(|| usize::from(i1_7.tag().expect(
+        "an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 };
+        match i1_10 as usize { 0 => {  jp_2(i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [i1_8.clone()], 0).finish(); jp_2(i1_12.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let i1_13: u8 = u8::from(!i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(),
+        i1_13) } 1 => {  jp_1(lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_1_spec_1_spec_4(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } };
+        x_5 } _ => { let x_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let x_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let x_8: lean_obj::Obj = call_l_lean_json_pretty(x_1.clone(),
+        &x_7); let x_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_8)).as_str()].concat()));
+        let x_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let x_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_10)).as_str()].concat())); let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_11.clone()], 0).finish();
+        x_12 } }
 }
 /// `Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfileMeta.fromJson.spec_3.spec_4`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_3_spec_4<
-    A1: lean_obj::Value,
->(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_3_spec_4<A1: lean_obj::Value>(
+        x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        4 => {
-            let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-            )
-            .len();
-            let x_4: usize = 0usize;
-            let x_5: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_3, x_4, x_2.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => {
-                        let i1_5: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                        i1_5
-                    }
-                    1 => {
-                        let i1_6: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                        let i1_8: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_7,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_9: usize = 1usize;
-                        let i1_10: usize = i1_2.wrapping_add(i1_9);
-                        let i1_11: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_6,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4_spec_7(i1_1, i1_10, i1_11.clone());
-                        i1_12
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_5
-        }
-        _ => {
-            let x_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-            let x_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-            let x_8: lean_obj::Obj = call_l_lean_json_pretty(x_1.clone(), &x_7);
-            let x_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-                &[
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_6
-                    ))
-                    .as_str(),
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_8
-                    ))
-                    .as_str(),
-                ]
-                .concat(),
-            ));
-            let x_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-            let x_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-                &[
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_9
-                    ))
-                    .as_str(),
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_10
-                    ))
-                    .as_str(),
-                ]
-                .concat(),
-            ));
-            let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_11.clone()], 0).finish();
-            x_12
-        }
-    }
+    match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
+        "an object"))) { 4 => { let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).len(); let x_4: usize = 0usize;
+        let x_5: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_3, x_4, x_2.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_8: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7))); lean_obj::Value::into_obj(arr) };
+        let i1_9: usize = 1usize; let i1_10: usize = i1_2.wrapping_add(i1_9);
+        let i1_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6))); lean_obj::Value::into_obj(arr) };
+        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4_spec_7(
+        i1_1, i1_10, i1_11.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } };
+        x_5 } _ => { let x_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let x_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let x_8: lean_obj::Obj = call_l_lean_json_pretty(x_1.clone(),
+        &x_7); let x_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_8)).as_str()].concat()));
+        let x_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let x_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_10)).as_str()].concat())); let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_11.clone()], 0).finish();
+        x_12 } }
 }
 /// `Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonCategory.fromJson.spec_2`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_category_from_json_spec_2<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: &A2,
-) -> lean_obj::Obj {
+pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_category_from_json_spec_2<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = call_l_lean_json_getobjvald(x_1.clone(), x_2);
-    let x_4: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            4 => {
-                let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                )
-                .len();
-                let i1_4: usize = 0usize;
-                let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsoncategory_fromjson_spec_2_spec_2_spec_3(i1_3, i1_4, i1_2.clone());
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-                let i1_8: lean_obj::Obj = call_l_lean_json_pretty(i1_1.clone(), &i1_7);
-                let i1_9: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-                let i1_11: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_10),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
-                i1_12
-            }
-        }
-    };
+    let x_4: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);  match i1_1.unbox().unwrap_or_else(
+        || usize::from(i1_1.tag().expect("an object"))) { 4 => { let i1_2: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone();
+        let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)).len(); let i1_4: usize = 0usize;
+        let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsoncategory_fromjson_spec_2_spec_2_spec_3(
+        i1_3, i1_4, i1_2.clone());
+        i1_5 } _ => { let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let i1_8: lean_obj::Obj = call_l_lean_json_pretty(
+        i1_1.clone(), &i1_7); let i1_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_8)).as_str()].concat()));
+        let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let i1_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_10)).as_str()].concat())); let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
+        i1_12 } } };
     x_4
 }
 /// `Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfile.fromJson.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_from_json_spec_1<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: &A2,
-) -> lean_obj::Obj {
+pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_from_json_spec_1<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = call_l_lean_json_getobjvald(x_1.clone(), x_2);
-    let x_4: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            4 => {
-                let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                )
-                .len();
-                let i1_4: usize = 0usize;
-                let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofile_fromjson_spec_1_spec_1_spec_2(i1_3, i1_4, i1_2.clone());
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-                let i1_8: lean_obj::Obj = call_l_lean_json_pretty(i1_1.clone(), &i1_7);
-                let i1_9: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-                let i1_11: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_10),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
-                i1_12
-            }
-        }
-    };
+    let x_4: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);  match i1_1.unbox().unwrap_or_else(
+        || usize::from(i1_1.tag().expect("an object"))) { 4 => { let i1_2: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone();
+        let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)).len(); let i1_4: usize = 0usize;
+        let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofile_fromjson_spec_1_spec_1_spec_2(
+        i1_3, i1_4, i1_2.clone());
+        i1_5 } _ => { let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let i1_8: lean_obj::Obj = call_l_lean_json_pretty(
+        i1_1.clone(), &i1_7); let i1_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_8)).as_str()].concat()));
+        let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let i1_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_10)).as_str()].concat())); let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
+        i1_12 } } };
     x_4
 }
 /// `Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonSamplesTable.fromJson.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_0<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: &A2,
-) -> lean_obj::Obj {
+pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_0<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = call_l_lean_json_getobjvald(x_1.clone(), x_2);
-    let x_4: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            4 => {
-                let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                )
-                .len();
-                let i1_4: usize = 0usize;
-                let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0_spec_0_spec_1(i1_3, i1_4, i1_2.clone());
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-                let i1_8: lean_obj::Obj = call_l_lean_json_pretty(i1_1.clone(), &i1_7);
-                let i1_9: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-                let i1_11: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_10),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
-                i1_12
-            }
-        }
-    };
+    let x_4: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);  match i1_1.unbox().unwrap_or_else(
+        || usize::from(i1_1.tag().expect("an object"))) { 4 => { let i1_2: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone();
+        let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)).len(); let i1_4: usize = 0usize;
+        let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0_spec_0_spec_1(
+        i1_3, i1_4, i1_2.clone());
+        i1_5 } _ => { let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let i1_8: lean_obj::Obj = call_l_lean_json_pretty(
+        i1_1.clone(), &i1_7); let i1_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_8)).as_str()].concat()));
+        let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let i1_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_10)).as_str()].concat())); let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
+        i1_12 } } };
     x_4
 }
 /// `Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonSamplesTable.fromJson.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_1<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: &A2,
-) -> lean_obj::Obj {
+pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_1<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = call_l_lean_json_getobjvald(x_1.clone(), x_2);
-    let x_4: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            4 => {
-                let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                )
-                .len();
-                let i1_4: usize = 0usize;
-                let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_1_spec_2_spec_4(i1_3, i1_4, i1_2.clone());
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-                let i1_8: lean_obj::Obj = call_l_lean_json_pretty(i1_1.clone(), &i1_7);
-                let i1_9: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-                let i1_11: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_10),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
-                i1_12
-            }
-        }
-    };
+    let x_4: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);  match i1_1.unbox().unwrap_or_else(
+        || usize::from(i1_1.tag().expect("an object"))) { 4 => { let i1_2: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone();
+        let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)).len(); let i1_4: usize = 0usize;
+        let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_1_spec_2_spec_4(
+        i1_3, i1_4, i1_2.clone());
+        i1_5 } _ => { let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let i1_8: lean_obj::Obj = call_l_lean_json_pretty(
+        i1_1.clone(), &i1_7); let i1_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_8)).as_str()].concat()));
+        let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let i1_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_10)).as_str()].concat())); let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
+        i1_12 } } };
     x_4
 }
 /// `Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonStackTable.fromJson.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_stack_table_from_json_spec_0<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: &A2,
-) -> lean_obj::Obj {
+pub fn lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_stack_table_from_json_spec_0<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = call_l_lean_json_getobjvald(x_1.clone(), x_2);
-    let x_4: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            4 => {
-                let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                )
-                .len();
-                let i1_4: usize = 0usize;
-                let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonstacktable_fromjson_spec_0_spec_0_spec_1(i1_3, i1_4, i1_2.clone());
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80);
-                let i1_8: lean_obj::Obj = call_l_lean_json_pretty(i1_1.clone(), &i1_7);
-                let i1_9: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
-                let i1_11: lean_obj::Obj =
-                    lean_obj::Value::into_obj(lean_obj::LString::new(
-                        &[
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9),
-                            )
-                            .as_str(),
-                            <lean_obj::LString as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_10),
-                            )
-                            .as_str(),
-                        ]
-                        .concat(),
-                    ));
-                let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
-                i1_12
-            }
-        }
-    };
+    let x_4: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);  match i1_1.unbox().unwrap_or_else(
+        || usize::from(i1_1.tag().expect("an object"))) { 4 => { let i1_2: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone();
+        let i1_3: usize = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)).len(); let i1_4: usize = 0usize;
+        let i1_5: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonstacktable_fromjson_spec_0_spec_0_spec_1(
+        i1_3, i1_4, i1_2.clone());
+        i1_5 } _ => { let i1_6: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0.get().clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(80); let i1_8: lean_obj::Obj = call_l_lean_json_pretty(
+        i1_1.clone(), &i1_7); let i1_9: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_8)).as_str()].concat()));
+        let i1_10: lean_obj::Obj = K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__1.get().clone();
+        let i1_11: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9)).as_str(),
+        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_10)).as_str()].concat())); let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_11.clone()], 0).finish();
+        i1_12 } } };
     x_4
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonCategory.toJson.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_category_to_json_spec_0_spec_0<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_category_to_json_spec_0_spec_0<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_5.clone()], 0).finish();
-            let x_9: usize = 1usize;
-            let x_10: usize = x_2.wrapping_add(x_9);
-            let x_11: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_12: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_1, x_10, x_11.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => i1_3,
-                    1 => {
-                        let i1_5: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                        let i1_7: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_6,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_8: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(3, [i1_5.clone()], 0).finish();
-                        let i1_9: usize = 1usize;
-                        let i1_10: usize = i1_2.wrapping_add(i1_9);
-                        let i1_11: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_8,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsoncategory_tojson_spec_0_spec_0(i1_1, i1_10, i1_11.clone());
-                        i1_12
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_12
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_5.clone()], 0).finish(); let x_9: usize = 1usize;
+        let x_10: usize = x_2.wrapping_add(x_9);
+        let x_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8))); lean_obj::Value::into_obj(arr) };
+        let x_12: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_10, x_11.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => {  i1_3 } 1 => { let i1_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6))); lean_obj::Value::into_obj(arr) };
+        let i1_8: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [i1_5.clone()], 0).finish(); let i1_9: usize = 1usize;
+        let i1_10: usize = i1_2.wrapping_add(i1_9);
+        let i1_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8))); lean_obj::Value::into_obj(arr) };
+        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsoncategory_tojson_spec_0_spec_0(
+        i1_1, i1_10, i1_11.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } };
+        x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonProfile.toJson.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_to_json_spec_0_spec_0<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_to_json_spec_0_spec_0<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: lean_obj::Obj = call_l_lean_firefox_insttojsonthread_tojson(x_5.clone());
-            let x_9: usize = 1usize;
-            let x_10: usize = x_2.wrapping_add(x_9);
-            let x_11: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_12: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_1, x_10, x_11.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => i1_3,
-                    1 => {
-                        let i1_5: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                        let i1_7: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_6,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_8: lean_obj::Obj =
-                            call_l_lean_firefox_insttojsonthread_tojson(i1_5.clone());
-                        let i1_9: usize = 1usize;
-                        let i1_10: usize = i1_2.wrapping_add(i1_9);
-                        let i1_11: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_8,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofile_tojson_spec_0_spec_0(i1_1, i1_10, i1_11.clone());
-                        i1_12
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_12
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: lean_obj::Obj = call_l_lean_firefox_insttojsonthread_tojson(x_5.clone()); let x_9: usize = 1usize;
+        let x_10: usize = x_2.wrapping_add(x_9);
+        let x_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8))); lean_obj::Value::into_obj(arr) };
+        let x_12: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_10, x_11.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => {  i1_3 } 1 => { let i1_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6))); lean_obj::Value::into_obj(arr) };
+        let i1_8: lean_obj::Obj = call_l_lean_firefox_insttojsonthread_tojson(i1_5.clone()); let i1_9: usize = 1usize;
+        let i1_10: usize = i1_2.wrapping_add(i1_9);
+        let i1_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8))); lean_obj::Value::into_obj(arr) };
+        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofile_tojson_spec_0_spec_0(
+        i1_1, i1_10, i1_11.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } };
+        x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonProfileMeta.toJson.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_meta_to_json_spec_0_spec_0<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_meta_to_json_spec_0_spec_0<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: lean_obj::Obj = call_l_lean_firefox_insttojsoncategory_tojson(x_5.clone());
-            let x_9: usize = 1usize;
-            let x_10: usize = x_2.wrapping_add(x_9);
-            let x_11: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_12: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_1, x_10, x_11.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => i1_3,
-                    1 => {
-                        let i1_5: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                        let i1_7: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_6,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_8: lean_obj::Obj =
-                            call_l_lean_firefox_insttojsoncategory_tojson(i1_5.clone());
-                        let i1_9: usize = 1usize;
-                        let i1_10: usize = i1_2.wrapping_add(i1_9);
-                        let i1_11: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_8,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_0_spec_0(i1_1, i1_10, i1_11.clone());
-                        i1_12
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_12
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: lean_obj::Obj = call_l_lean_firefox_insttojsoncategory_tojson(x_5.clone()); let x_9: usize = 1usize;
+        let x_10: usize = x_2.wrapping_add(x_9);
+        let x_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8))); lean_obj::Value::into_obj(arr) };
+        let x_12: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_10, x_11.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => {  i1_3 } 1 => { let i1_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6))); lean_obj::Value::into_obj(arr) };
+        let i1_8: lean_obj::Obj = call_l_lean_firefox_insttojsoncategory_tojson(i1_5.clone()); let i1_9: usize = 1usize;
+        let i1_10: usize = i1_2.wrapping_add(i1_9);
+        let i1_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8))); lean_obj::Value::into_obj(arr) };
+        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_0_spec_0(
+        i1_1, i1_10, i1_11.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } };
+        x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonProfileMeta.toJson.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_meta_to_json_spec_1_spec_2<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_profile_meta_to_json_spec_1_spec_2<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: usize = 1usize;
-            let x_9: usize = x_2.wrapping_add(x_8);
-            let x_10: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_11: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_1, x_9, x_10.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => i1_3,
-                    1 => {
-                        let i1_5: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                        let i1_7: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_6,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_8: usize = 1usize;
-                        let i1_9: usize = i1_2.wrapping_add(i1_8);
-                        let i1_10: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_5,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_11: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(i1_1, i1_9, i1_10.clone());
-                        i1_11
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_11
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: usize = 1usize; let x_9: usize = x_2.wrapping_add(x_8);
+        let x_10: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5))); lean_obj::Value::into_obj(arr) };
+        let x_11: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_9, x_10.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => {  i1_3 } 1 => { let i1_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6))); lean_obj::Value::into_obj(arr) };
+        let i1_8: usize = 1usize; let i1_9: usize = i1_2.wrapping_add(i1_8);
+        let i1_10: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_5))); lean_obj::Value::into_obj(arr) };
+        let i1_11: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonprofilemeta_tojson_spec_1_spec_2(
+        i1_1, i1_9, i1_10.clone()); i1_11 } _ => unreachable!("a constructor the case lists") } };
+        x_11 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonSamplesTable.toJson.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_samples_table_to_json_spec_0_spec_0<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_samples_table_to_json_spec_0_spec_0<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_5.clone()),
-            );
-            let x_9: lean_obj::Obj = call_l_lean_float_tojson(x_8);
-            let x_10: usize = 1usize;
-            let x_11: usize = x_2.wrapping_add(x_10);
-            let x_12: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(x_1, x_11, x_12.clone());
-            x_13
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_5.clone()));
+        let x_9: lean_obj::Obj = call_l_lean_float_tojson(x_8); let x_10: usize = 1usize;
+        let x_11: usize = x_2.wrapping_add(x_10);
+        let x_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9))); lean_obj::Value::into_obj(arr) };
+        let x_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_0_spec_0(
+        x_1, x_11, x_12.clone()); x_13 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonSamplesTable.toJson.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_samples_table_to_json_spec_1_spec_2<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_samples_table_to_json_spec_1_spec_2<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-                <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_5.clone()),
-            );
-            let x_9: lean_obj::Obj = call_l_lean_float_tojson(x_8);
-            let x_10: usize = 1usize;
-            let x_11: usize = x_2.wrapping_add(x_10);
-            let x_12: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_1_spec_2(x_1, x_11, x_12.clone());
-            x_13
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
+        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_5.clone()));
+        let x_9: lean_obj::Obj = call_l_lean_float_tojson(x_8); let x_10: usize = 1usize;
+        let x_11: usize = x_2.wrapping_add(x_10);
+        let x_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9))); lean_obj::Value::into_obj(arr) };
+        let x_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonsamplestable_tojson_spec_1_spec_2(
+        x_1, x_11, x_12.clone()); x_13 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Firefox.instToJsonStackTable.toJson.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_stack_table_to_json_spec_0_spec_0<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_firefox_inst_to_json_stack_table_to_json_spec_0_spec_0<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => x_3,
-        1 => {
-            let x_5: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_7: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_8: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(x_5.clone());
-            let x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_8.clone()], 0).finish();
-            let x_10: usize = 1usize;
-            let x_11: usize = x_2.wrapping_add(x_10);
-            let x_12: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonstacktable_tojson_spec_0_spec_0(x_1, x_11, x_12.clone());
-            x_13
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => {  x_3 } 1 => { let x_5: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_7: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_8: lean_obj::Obj = call_l_lean_jsonnumber_fromnat(x_5.clone());
+        let x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_8.clone()], 0).finish(); let x_10: usize = 1usize;
+        let x_11: usize = x_2.wrapping_add(x_10);
+        let x_12: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9))); lean_obj::Value::into_obj(arr) };
+        let x_13: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_firefox_insttojsonstacktable_tojson_spec_0_spec_0(
+        x_1, x_11, x_12.clone()); x_13 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Firefox.instToJsonCategory.toJson.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_firefox_inst_to_json_category_to_json_spec_1<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-) -> lean_obj::Obj {
+pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_firefox_inst_to_json_category_to_json_spec_1<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        0 => {
-            let x_3: lean_obj::Obj = lean_obj::Value::into_obj(
-                <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-                    )
-                    .iter()
-                    .cloned()
-                    .collect(),
-                ),
-            );
-            x_3
-        }
-        1 => {
-            let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_6: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-                match i1_2
-                    .unbox()
-                    .unwrap_or_else(|| usize::from(i1_2.tag().expect("an object")))
-                {
-                    0 => i1_1,
-                    1 => {
-                        let i1_3: lean_obj::Obj =
-                            i1_2.ctor().expect("a constructor").field(0).clone();
-                        let i1_4: lean_obj::Obj =
-                            i1_2.ctor().expect("a constructor").field(1).clone();
-                        let i1_5: lean_obj::Obj = lean_obj::Value::into_obj(
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                i1_1.clone(),
-                            )
-                            .push(i1_3.clone()),
-                        );
-                        let i1_6: lean_obj::Obj = {
-                            let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) =
-                                (i1_5.clone(), i1_4.clone());
-                            match i2_2
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                            {
-                                0 => i2_1,
-                                1 => {
-                                    let i2_3: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(0).clone();
-                                    let i2_4: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(1).clone();
-                                    let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
-                                    let i2_6: lean_obj::Obj =
-                                        call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                            i2_5.clone(),
-                                            i2_4.clone(),
-                                        );
-                                    i2_6
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        i1_6
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            let x_7: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_5.clone(), x_6.clone());
-                match i1_1
-                    .unbox()
-                    .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-                {
-                    0 => {
-                        let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                            lean_obj::Obj,
-                        > as lean_types::ListApi<
-                            lean_obj::Obj,
-                        >>::from_vec(
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                            )
-                            .iter()
-                            .cloned()
-                            .collect(),
-                        ));
-                        i1_3
-                    }
-                    1 => {
-                        let i1_4: lean_obj::Obj =
-                            i1_1.ctor().expect("a constructor").field(0).clone();
-                        let i1_5: lean_obj::Obj =
-                            i1_1.ctor().expect("a constructor").field(1).clone();
-                        let i1_6: lean_obj::Obj = {
-                            let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) =
-                                (i1_2.clone(), i1_4.clone());
-                            match i2_2
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                            {
-                                0 => i2_1,
-                                1 => {
-                                    let i2_3: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(0).clone();
-                                    let i2_4: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(1).clone();
-                                    let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
-                                    let i2_6: lean_obj::Obj =
-                                        call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                            i2_5.clone(),
-                                            i2_4.clone(),
-                                        );
-                                    i2_6
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        let i1_7: lean_obj::Obj = {
-                            let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) =
-                                (i1_5.clone(), i1_6.clone());
-                            match i2_1
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2)).iter().cloned().collect()));
-                                    i2_3
-                                }
-                                1 => {
-                                    let i2_4: lean_obj::Obj =
-                                        i2_1.ctor().expect("a constructor").field(0).clone();
-                                    let i2_5: lean_obj::Obj =
-                                        i2_1.ctor().expect("a constructor").field(1).clone();
-                                    let i2_6: lean_obj::Obj =
-                                        call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                            i2_2.clone(),
-                                            i2_4.clone(),
-                                        );
-                                    let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(i2_5.clone(), i2_6.clone());
-                                    i2_7
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        i1_7
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_7
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
+        "an object"))) { 0 => { let x_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_2)).iter().cloned().collect())); x_3 } 1 => { let x_4: lean_obj::Obj = x_1.ctor().expect(
+        "a constructor").field(0).clone(); let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+         match i1_2.unbox().unwrap_or_else(|| usize::from(i1_2.tag().expect(
+        "an object"))) { 0 => {  i1_1 } 1 => { let i1_3: lean_obj::Obj = i1_2.ctor().expect("a constructor").field(
+        0).clone(); let i1_4: lean_obj::Obj = i1_2.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i1_1.clone()).push(i1_3.clone()));
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; i1_6 } _ => unreachable!(
+        "a constructor the case lists") } }; let x_7: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj,
+        lean_obj::Obj,) = (x_5.clone(), x_6.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(
+        i1_1.tag().expect("an object"))) { 0 => { let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_2)).iter().cloned().collect())); i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_2.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; let i1_7: lean_obj::Obj = { let (i2_1, i2_2,): (
+        lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_6.clone(),);  match i2_1.unbox().unwrap_or_else(|| usize::from(
+        i2_1.tag().expect("an object"))) { 0 => { let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_2)).iter().cloned().collect())); i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect(
+        "a constructor").field(0).clone(); let i2_5: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(1).clone();
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_2.clone(), i2_4.clone());
+        let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_firefox_insttojsoncategory_tojson_spec_1(
+        i2_5.clone(), i2_6.clone()); i2_7 } _ => unreachable!("a constructor the case lists") } };
+        i1_7 } _ => unreachable!("a constructor the case lists") } }; x_7 } _ => unreachable!(
+        "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonCategory.fromJson.spec_2.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_category_from_json_spec_2_spec_2_spec_3<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_category_from_json_spec_2_spec_2_spec_3<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = call_l_lean_json_getstr_x3f(x_6.clone());
-            match x_7
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-            {
-                0 => {
-                    let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let jp_1 = |x_9: lean_obj::Obj, x_10: u8| {
-                        let jp_2 = |x_11: lean_obj::Obj| x_11;
-                        match x_10 as usize {
-                            0 => jp_2(x_9.clone()),
-                            1 => {
-                                let x_12: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                                jp_2(x_12.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_13: u8 = u8::from(!x_7.is_exclusive());
-                    match x_13 as usize {
-                        0 => jp_1(x_7.clone(), x_13),
-                        1 => jp_1(lean_obj::Obj::boxed(0), x_13),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let x_16: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_15,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_17: usize = 1usize;
-                    let x_18: usize = x_2.wrapping_add(x_17);
-                    let x_19: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_16,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_14,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_20: lean_obj::Obj = {
-                        let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) =
-                            (x_1, x_18, x_19.clone());
-                        let i1_4: u8 = u8::from(i1_2 < i1_1);
-                        match i1_4 as usize {
-                            0 => {
-                                let i1_5: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                                i1_5
-                            }
-                            1 => {
-                                let i1_6: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    )
-                                    .get(i1_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i1_7: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_6.clone());
-                                match i1_7
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        let i1_8: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                            let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                            match i1_10 as usize {
-                                                0 => jp_2(i1_9.clone()),
-                                                1 => {
-                                                    let i1_12: lean_obj::Obj =
-                                                        lean_obj::Obj::new_ctor(
-                                                            0,
-                                                            [i1_8.clone()],
-                                                            0,
-                                                        )
-                                                        .finish();
-                                                    jp_2(i1_12.clone())
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        };
-                                        let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                        match i1_13 as usize {
-                                            0 => jp_1(i1_7.clone(), i1_13),
-                                            1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        let i1_14: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                        let i1_16: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_15
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_17: usize = 1usize;
-                                        let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                        let i1_19: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_14
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsoncategory_fromjson_spec_2_spec_2_spec_3(i1_1, i1_18, i1_19.clone());
-                                        i1_20
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    x_20
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = call_l_lean_json_getstr_x3f(x_6.clone()); match x_7.unbox().unwrap_or_else(
+        || usize::from(x_7.tag().expect("an object"))) { 0 => { let x_8: lean_obj::Obj = x_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |x_9: lean_obj::Obj,
+        x_10: u8| { let jp_2 = |x_11: lean_obj::Obj| {  x_11 }; match x_10 as usize { 0 => {  jp_2(
+        x_9.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_13: u8 = u8::from(
+        !x_7.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_7.clone(), x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(
+        0).clone(); let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15))); lean_obj::Value::into_obj(arr) };
+        let x_17: usize = 1usize; let x_18: usize = x_2.wrapping_add(x_17);
+        let x_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))); lean_obj::Value::into_obj(arr) };
+        let x_20: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_18, x_19.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_json_getstr_x3f(i1_6.clone()); match i1_7.unbox().unwrap_or_else(
+        || usize::from(i1_7.tag().expect("an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |i1_9: lean_obj::Obj,
+        i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 }; match i1_10 as usize { 0 => {  jp_2(
+        i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_8.clone()], 0).finish(); jp_2(
+        i1_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let i1_13: u8 = u8::from(
+        !i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(), i1_13) } 1 => {  jp_1(
+        lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsoncategory_fromjson_spec_2_spec_2_spec_3(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } }; x_20 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfile.fromJson.spec_1.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_from_json_spec_1_spec_1_spec_2<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_from_json_spec_1_spec_1_spec_2<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = call_l_lean_firefox_instfromjsonthread_fromjson(x_6.clone());
-            match x_7
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-            {
-                0 => {
-                    let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let jp_1 = |x_9: lean_obj::Obj, x_10: u8| {
-                        let jp_2 = |x_11: lean_obj::Obj| x_11;
-                        match x_10 as usize {
-                            0 => jp_2(x_9.clone()),
-                            1 => {
-                                let x_12: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                                jp_2(x_12.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_13: u8 = u8::from(!x_7.is_exclusive());
-                    match x_13 as usize {
-                        0 => jp_1(x_7.clone(), x_13),
-                        1 => jp_1(lean_obj::Obj::boxed(0), x_13),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let x_16: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_15,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_17: usize = 1usize;
-                    let x_18: usize = x_2.wrapping_add(x_17);
-                    let x_19: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_16,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_14,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_20: lean_obj::Obj = {
-                        let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) =
-                            (x_1, x_18, x_19.clone());
-                        let i1_4: u8 = u8::from(i1_2 < i1_1);
-                        match i1_4 as usize {
-                            0 => {
-                                let i1_5: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                                i1_5
-                            }
-                            1 => {
-                                let i1_6: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    )
-                                    .get(i1_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i1_7: lean_obj::Obj =
-                                    call_l_lean_firefox_instfromjsonthread_fromjson(i1_6.clone());
-                                match i1_7
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        let i1_8: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                            let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                            match i1_10 as usize {
-                                                0 => jp_2(i1_9.clone()),
-                                                1 => {
-                                                    let i1_12: lean_obj::Obj =
-                                                        lean_obj::Obj::new_ctor(
-                                                            0,
-                                                            [i1_8.clone()],
-                                                            0,
-                                                        )
-                                                        .finish();
-                                                    jp_2(i1_12.clone())
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        };
-                                        let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                        match i1_13 as usize {
-                                            0 => jp_1(i1_7.clone(), i1_13),
-                                            1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        let i1_14: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                        let i1_16: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_15
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_17: usize = 1usize;
-                                        let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                        let i1_19: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_14
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofile_fromjson_spec_1_spec_1_spec_2(i1_1, i1_18, i1_19.clone());
-                                        i1_20
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    x_20
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = call_l_lean_firefox_instfromjsonthread_fromjson(x_6.clone());
+        match x_7.unbox().unwrap_or_else(|| usize::from(x_7.tag().expect(
+        "an object"))) { 0 => { let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |x_9: lean_obj::Obj, x_10: u8| { let jp_2 = |x_11: lean_obj::Obj| {  x_11 };
+        match x_10 as usize { 0 => {  jp_2(x_9.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [x_8.clone()], 0).finish(); jp_2(x_12.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let x_13: u8 = u8::from(!x_7.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_7.clone(),
+        x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(0), x_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(
+        0).clone(); let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15))); lean_obj::Value::into_obj(arr) };
+        let x_17: usize = 1usize; let x_18: usize = x_2.wrapping_add(x_17);
+        let x_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))); lean_obj::Value::into_obj(arr) };
+        let x_20: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_18, x_19.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_firefox_instfromjsonthread_fromjson(i1_6.clone());
+        match i1_7.unbox().unwrap_or_else(|| usize::from(i1_7.tag().expect(
+        "an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 };
+        match i1_10 as usize { 0 => {  jp_2(i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [i1_8.clone()], 0).finish(); jp_2(i1_12.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let i1_13: u8 = u8::from(!i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(),
+        i1_13) } 1 => {  jp_1(lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofile_fromjson_spec_1_spec_1_spec_2(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } }; x_20 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfileMeta.fromJson.spec_1.spec_1.spec_4`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_1_spec_1_spec_4<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_1_spec_1_spec_4<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = call_l_lean_firefox_instfromjsoncategory_fromjson(x_6.clone());
-            match x_7
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-            {
-                0 => {
-                    let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let jp_1 = |x_9: lean_obj::Obj, x_10: u8| {
-                        let jp_2 = |x_11: lean_obj::Obj| x_11;
-                        match x_10 as usize {
-                            0 => jp_2(x_9.clone()),
-                            1 => {
-                                let x_12: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                                jp_2(x_12.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_13: u8 = u8::from(!x_7.is_exclusive());
-                    match x_13 as usize {
-                        0 => jp_1(x_7.clone(), x_13),
-                        1 => jp_1(lean_obj::Obj::boxed(0), x_13),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let x_16: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_15,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_17: usize = 1usize;
-                    let x_18: usize = x_2.wrapping_add(x_17);
-                    let x_19: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_16,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_14,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_20: lean_obj::Obj = {
-                        let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) =
-                            (x_1, x_18, x_19.clone());
-                        let i1_4: u8 = u8::from(i1_2 < i1_1);
-                        match i1_4 as usize {
-                            0 => {
-                                let i1_5: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                                i1_5
-                            }
-                            1 => {
-                                let i1_6: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    )
-                                    .get(i1_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i1_7: lean_obj::Obj =
-                                    call_l_lean_firefox_instfromjsoncategory_fromjson(i1_6.clone());
-                                match i1_7
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        let i1_8: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                            let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                            match i1_10 as usize {
-                                                0 => jp_2(i1_9.clone()),
-                                                1 => {
-                                                    let i1_12: lean_obj::Obj =
-                                                        lean_obj::Obj::new_ctor(
-                                                            0,
-                                                            [i1_8.clone()],
-                                                            0,
-                                                        )
-                                                        .finish();
-                                                    jp_2(i1_12.clone())
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        };
-                                        let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                        match i1_13 as usize {
-                                            0 => jp_1(i1_7.clone(), i1_13),
-                                            1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        let i1_14: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                        let i1_16: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_15
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_17: usize = 1usize;
-                                        let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                        let i1_19: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_14
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_1_spec_1_spec_4(i1_1, i1_18, i1_19.clone());
-                                        i1_20
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    x_20
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = call_l_lean_firefox_instfromjsoncategory_fromjson(x_6.clone());
+        match x_7.unbox().unwrap_or_else(|| usize::from(x_7.tag().expect(
+        "an object"))) { 0 => { let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |x_9: lean_obj::Obj, x_10: u8| { let jp_2 = |x_11: lean_obj::Obj| {  x_11 };
+        match x_10 as usize { 0 => {  jp_2(x_9.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [x_8.clone()], 0).finish(); jp_2(x_12.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let x_13: u8 = u8::from(!x_7.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_7.clone(),
+        x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(0), x_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(
+        0).clone(); let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15))); lean_obj::Value::into_obj(arr) };
+        let x_17: usize = 1usize; let x_18: usize = x_2.wrapping_add(x_17);
+        let x_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))); lean_obj::Value::into_obj(arr) };
+        let x_20: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_18, x_19.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_firefox_instfromjsoncategory_fromjson(i1_6.clone());
+        match i1_7.unbox().unwrap_or_else(|| usize::from(i1_7.tag().expect(
+        "an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(0).clone();
+        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 };
+        match i1_10 as usize { 0 => {  jp_2(i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
+        [i1_8.clone()], 0).finish(); jp_2(i1_12.clone()) } _ => unreachable!("a constructor the case lists") } };
+        let i1_13: u8 = u8::from(!i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(),
+        i1_13) } 1 => {  jp_1(lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_1_spec_1_spec_4(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } }; x_20 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonProfileMeta.fromJson.spec_3.spec_4.spec_7`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_3_spec_4_spec_7<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_profile_meta_from_json_spec_3_spec_4_spec_7<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_8: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_9: usize = 1usize;
-            let x_10: usize = x_2.wrapping_add(x_9);
-            let x_11: lean_obj::Obj = {
-                let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
-                );
-                arr.make_mut().set(
-                    x_2,
-                    lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
-                );
-                lean_obj::Value::into_obj(arr)
-            };
-            let x_12: lean_obj::Obj = {
-                let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) = (x_1, x_10, x_11.clone());
-                let i1_4: u8 = u8::from(i1_2 < i1_1);
-                match i1_4 as usize {
-                    0 => {
-                        let i1_5: lean_obj::Obj =
-                            lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                        i1_5
-                    }
-                    1 => {
-                        let i1_6: lean_obj::Obj =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                            )
-                            .get(i1_2)
-                            .expect("an index in bounds")
-                            .clone();
-                        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                        let i1_8: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_7,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_9: usize = 1usize;
-                        let i1_10: usize = i1_2.wrapping_add(i1_9);
-                        let i1_11: lean_obj::Obj = {
-                            let mut arr =
-                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                    lean_obj::Obj::clone(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8),
-                                    ),
-                                );
-                            arr.make_mut().set(
-                                i1_2,
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &i1_6,
-                                )),
-                            );
-                            lean_obj::Value::into_obj(arr)
-                        };
-                        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4_spec_7(i1_1, i1_10, i1_11.clone());
-                        i1_12
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_12
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_8: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7))); lean_obj::Value::into_obj(arr) };
+        let x_9: usize = 1usize; let x_10: usize = x_2.wrapping_add(x_9);
+        let x_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); lean_obj::Value::into_obj(arr) };
+        let x_12: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_10, x_11.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_8: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_7))); lean_obj::Value::into_obj(arr) };
+        let i1_9: usize = 1usize; let i1_10: usize = i1_2.wrapping_add(i1_9);
+        let i1_11: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_8))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_6))); lean_obj::Value::into_obj(arr) };
+        let i1_12: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonprofilemeta_fromjson_spec_3_spec_4_spec_7(
+        i1_1, i1_10, i1_11.clone()); i1_12 } _ => unreachable!("a constructor the case lists") } };
+        x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonSamplesTable.fromJson.spec_0.spec_0.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_0_spec_0_spec_1<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_0_spec_0_spec_1<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = call_l_lean_float_fromjson_x3f(x_6.clone());
-            match x_7
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-            {
-                0 => {
-                    let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let jp_1 = |x_9: lean_obj::Obj, x_10: u8| {
-                        let jp_2 = |x_11: lean_obj::Obj| x_11;
-                        match x_10 as usize {
-                            0 => jp_2(x_9.clone()),
-                            1 => {
-                                let x_12: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                                jp_2(x_12.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_13: u8 = u8::from(!x_7.is_exclusive());
-                    match x_13 as usize {
-                        0 => jp_1(x_7.clone(), x_13),
-                        1 => jp_1(lean_obj::Obj::boxed(0), x_13),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let x_16: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_15,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_17: usize = 1usize;
-                    let x_18: usize = x_2.wrapping_add(x_17);
-                    let x_19: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_16,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_14,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_20: lean_obj::Obj = {
-                        let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) =
-                            (x_1, x_18, x_19.clone());
-                        let i1_4: u8 = u8::from(i1_2 < i1_1);
-                        match i1_4 as usize {
-                            0 => {
-                                let i1_5: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                                i1_5
-                            }
-                            1 => {
-                                let i1_6: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    )
-                                    .get(i1_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i1_7: lean_obj::Obj =
-                                    call_l_lean_float_fromjson_x3f(i1_6.clone());
-                                match i1_7
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        let i1_8: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                            let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                            match i1_10 as usize {
-                                                0 => jp_2(i1_9.clone()),
-                                                1 => {
-                                                    let i1_12: lean_obj::Obj =
-                                                        lean_obj::Obj::new_ctor(
-                                                            0,
-                                                            [i1_8.clone()],
-                                                            0,
-                                                        )
-                                                        .finish();
-                                                    jp_2(i1_12.clone())
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        };
-                                        let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                        match i1_13 as usize {
-                                            0 => jp_1(i1_7.clone(), i1_13),
-                                            1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        let i1_14: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                        let i1_16: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_15
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_17: usize = 1usize;
-                                        let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                        let i1_19: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_14
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0_spec_0_spec_1(i1_1, i1_18, i1_19.clone());
-                                        i1_20
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    x_20
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = call_l_lean_float_fromjson_x3f(x_6.clone()); match x_7.unbox().unwrap_or_else(
+        || usize::from(x_7.tag().expect("an object"))) { 0 => { let x_8: lean_obj::Obj = x_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |x_9: lean_obj::Obj,
+        x_10: u8| { let jp_2 = |x_11: lean_obj::Obj| {  x_11 }; match x_10 as usize { 0 => {  jp_2(
+        x_9.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_13: u8 = u8::from(
+        !x_7.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_7.clone(), x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(
+        0).clone(); let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15))); lean_obj::Value::into_obj(arr) };
+        let x_17: usize = 1usize; let x_18: usize = x_2.wrapping_add(x_17);
+        let x_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))); lean_obj::Value::into_obj(arr) };
+        let x_20: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_18, x_19.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_6.clone()); match i1_7.unbox().unwrap_or_else(
+        || usize::from(i1_7.tag().expect("an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |i1_9: lean_obj::Obj,
+        i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 }; match i1_10 as usize { 0 => {  jp_2(
+        i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_8.clone()], 0).finish(); jp_2(
+        i1_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let i1_13: u8 = u8::from(
+        !i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(), i1_13) } 1 => {  jp_1(
+        lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_0_spec_0_spec_1(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } }; x_20 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonSamplesTable.fromJson.spec_1.spec_2.spec_4`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_1_spec_2_spec_4<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_samples_table_from_json_spec_1_spec_2_spec_4<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = call_l_lean_float_fromjson_x3f(x_6.clone());
-            match x_7
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-            {
-                0 => {
-                    let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let jp_1 = |x_9: lean_obj::Obj, x_10: u8| {
-                        let jp_2 = |x_11: lean_obj::Obj| x_11;
-                        match x_10 as usize {
-                            0 => jp_2(x_9.clone()),
-                            1 => {
-                                let x_12: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                                jp_2(x_12.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_13: u8 = u8::from(!x_7.is_exclusive());
-                    match x_13 as usize {
-                        0 => jp_1(x_7.clone(), x_13),
-                        1 => jp_1(lean_obj::Obj::boxed(0), x_13),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let x_16: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_15,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_17: usize = 1usize;
-                    let x_18: usize = x_2.wrapping_add(x_17);
-                    let x_19: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_16,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_14,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_20: lean_obj::Obj = {
-                        let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) =
-                            (x_1, x_18, x_19.clone());
-                        let i1_4: u8 = u8::from(i1_2 < i1_1);
-                        match i1_4 as usize {
-                            0 => {
-                                let i1_5: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                                i1_5
-                            }
-                            1 => {
-                                let i1_6: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    )
-                                    .get(i1_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i1_7: lean_obj::Obj =
-                                    call_l_lean_float_fromjson_x3f(i1_6.clone());
-                                match i1_7
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        let i1_8: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                            let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                            match i1_10 as usize {
-                                                0 => jp_2(i1_9.clone()),
-                                                1 => {
-                                                    let i1_12: lean_obj::Obj =
-                                                        lean_obj::Obj::new_ctor(
-                                                            0,
-                                                            [i1_8.clone()],
-                                                            0,
-                                                        )
-                                                        .finish();
-                                                    jp_2(i1_12.clone())
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        };
-                                        let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                        match i1_13 as usize {
-                                            0 => jp_1(i1_7.clone(), i1_13),
-                                            1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        let i1_14: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                        let i1_16: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_15
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_17: usize = 1usize;
-                                        let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                        let i1_19: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_14
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_1_spec_2_spec_4(i1_1, i1_18, i1_19.clone());
-                                        i1_20
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    x_20
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = call_l_lean_float_fromjson_x3f(x_6.clone()); match x_7.unbox().unwrap_or_else(
+        || usize::from(x_7.tag().expect("an object"))) { 0 => { let x_8: lean_obj::Obj = x_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |x_9: lean_obj::Obj,
+        x_10: u8| { let jp_2 = |x_11: lean_obj::Obj| {  x_11 }; match x_10 as usize { 0 => {  jp_2(
+        x_9.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_13: u8 = u8::from(
+        !x_7.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_7.clone(), x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(
+        0).clone(); let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15))); lean_obj::Value::into_obj(arr) };
+        let x_17: usize = 1usize; let x_18: usize = x_2.wrapping_add(x_17);
+        let x_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))); lean_obj::Value::into_obj(arr) };
+        let x_20: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_18, x_19.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_6.clone()); match i1_7.unbox().unwrap_or_else(
+        || usize::from(i1_7.tag().expect("an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |i1_9: lean_obj::Obj,
+        i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 }; match i1_10 as usize { 0 => {  jp_2(
+        i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_8.clone()], 0).finish(); jp_2(
+        i1_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let i1_13: u8 = u8::from(
+        !i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(), i1_13) } 1 => {  jp_1(
+        lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonsamplestable_fromjson_spec_1_spec_2_spec_4(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } }; x_20 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonStackTable.fromJson.spec_0.spec_0.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_stack_table_from_json_spec_0_spec_0_spec_1<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> lean_obj::Obj {
+pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_firefox_inst_from_json_stack_table_from_json_spec_0_spec_0_spec_1<A1: lean_types::BoxedScalar,
+        A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
     let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: u8 = u8::from(x_2 < x_1);
-    match x_4 as usize {
-        0 => {
-            let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
-            x_5
-        }
-        1 => {
-            let x_6: lean_obj::Obj =
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                )
-                .get(x_2)
-                .expect("an index in bounds")
-                .clone();
-            let x_7: lean_obj::Obj = call_l_lean_json_getnat_x3f(x_6.clone());
-            match x_7
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
-            {
-                0 => {
-                    let x_8: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let jp_1 = |x_9: lean_obj::Obj, x_10: u8| {
-                        let jp_2 = |x_11: lean_obj::Obj| x_11;
-                        match x_10 as usize {
-                            0 => jp_2(x_9.clone()),
-                            1 => {
-                                let x_12: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish();
-                                jp_2(x_12.clone())
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    let x_13: u8 = u8::from(!x_7.is_exclusive());
-                    match x_13 as usize {
-                        0 => jp_1(x_7.clone(), x_13),
-                        1 => jp_1(lean_obj::Obj::boxed(0), x_13),
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(0).clone();
-                    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                    let x_16: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_3,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_15,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_17: usize = 1usize;
-                    let x_18: usize = x_2.wrapping_add(x_17);
-                    let x_19: lean_obj::Obj = {
-                        let mut arr =
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                    &x_16,
-                                )),
-                            );
-                        arr.make_mut().set(
-                            x_2,
-                            lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                &x_14,
-                            )),
-                        );
-                        lean_obj::Value::into_obj(arr)
-                    };
-                    let x_20: lean_obj::Obj = {
-                        let (i1_1, i1_2, i1_3): (usize, usize, lean_obj::Obj) =
-                            (x_1, x_18, x_19.clone());
-                        let i1_4: u8 = u8::from(i1_2 < i1_1);
-                        match i1_4 as usize {
-                            0 => {
-                                let i1_5: lean_obj::Obj =
-                                    lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
-                                i1_5
-                            }
-                            1 => {
-                                let i1_6: lean_obj::Obj =
-                                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3),
-                                    )
-                                    .get(i1_2)
-                                    .expect("an index in bounds")
-                                    .clone();
-                                let i1_7: lean_obj::Obj = call_l_lean_json_getnat_x3f(i1_6.clone());
-                                match i1_7
-                                    .unbox()
-                                    .unwrap_or_else(|| usize::from(i1_7.tag().expect("an object")))
-                                {
-                                    0 => {
-                                        let i1_8: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let jp_1 = |i1_9: lean_obj::Obj, i1_10: u8| {
-                                            let jp_2 = |i1_11: lean_obj::Obj| i1_11;
-                                            match i1_10 as usize {
-                                                0 => jp_2(i1_9.clone()),
-                                                1 => {
-                                                    let i1_12: lean_obj::Obj =
-                                                        lean_obj::Obj::new_ctor(
-                                                            0,
-                                                            [i1_8.clone()],
-                                                            0,
-                                                        )
-                                                        .finish();
-                                                    jp_2(i1_12.clone())
-                                                }
-                                                _ => unreachable!("a constructor the case lists"),
-                                            }
-                                        };
-                                        let i1_13: u8 = u8::from(!i1_7.is_exclusive());
-                                        match i1_13 as usize {
-                                            0 => jp_1(i1_7.clone(), i1_13),
-                                            1 => jp_1(lean_obj::Obj::boxed(0), i1_13),
-                                            _ => unreachable!("a constructor the case lists"),
-                                        }
-                                    }
-                                    1 => {
-                                        let i1_14: lean_obj::Obj =
-                                            i1_7.ctor().expect("a constructor").field(0).clone();
-                                        let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
-                                        let i1_16: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_15
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_17: usize = 1usize;
-                                        let i1_18: usize = i1_2.wrapping_add(i1_17);
-                                        let i1_19: lean_obj::Obj = {
-                                            let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16)));
-                                            arr.make_mut().set(
-                                                i1_2,
-                                                lean_obj::Obj::clone(std::borrow::Borrow::<
-                                                    lean_obj::Obj,
-                                                >::borrow(
-                                                    &i1_14
-                                                )),
-                                            );
-                                            lean_obj::Value::into_obj(arr)
-                                        };
-                                        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonstacktable_fromjson_spec_0_spec_0_spec_1(i1_1, i1_18, i1_19.clone());
-                                        i1_20
-                                    }
-                                    _ => unreachable!("a constructor the case lists"),
-                                }
-                            }
-                            _ => unreachable!("a constructor the case lists"),
-                        }
-                    };
-                    x_20
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_4 as usize { 0 => { let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+        x_5 } 1 => { let x_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).get(x_2).expect("an index in bounds").clone();
+        let x_7: lean_obj::Obj = call_l_lean_json_getnat_x3f(x_6.clone()); match x_7.unbox().unwrap_or_else(
+        || usize::from(x_7.tag().expect("an object"))) { 0 => { let x_8: lean_obj::Obj = x_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |x_9: lean_obj::Obj,
+        x_10: u8| { let jp_2 = |x_11: lean_obj::Obj| {  x_11 }; match x_10 as usize { 0 => {  jp_2(
+        x_9.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
+        x_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_13: u8 = u8::from(
+        !x_7.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_7.clone(), x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(
+        0), x_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_14: lean_obj::Obj = x_7.ctor().expect("a constructor").field(
+        0).clone(); let x_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15))); lean_obj::Value::into_obj(arr) };
+        let x_17: usize = 1usize; let x_18: usize = x_2.wrapping_add(x_17);
+        let x_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16))); arr.make_mut().set(x_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))); lean_obj::Value::into_obj(arr) };
+        let x_20: lean_obj::Obj = { let (i1_1, i1_2, i1_3,): (usize, usize, lean_obj::Obj,) = (x_1, x_18, x_19.clone(),);
+        let i1_4: u8 = u8::from(i1_2 < i1_1);
+        match i1_4 as usize { 0 => { let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [i1_3.clone()], 0).finish();
+        i1_5 } 1 => { let i1_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3)).get(i1_2).expect("an index in bounds").clone();
+        let i1_7: lean_obj::Obj = call_l_lean_json_getnat_x3f(i1_6.clone()); match i1_7.unbox().unwrap_or_else(
+        || usize::from(i1_7.tag().expect("an object"))) { 0 => { let i1_8: lean_obj::Obj = i1_7.ctor().expect(
+        "a constructor").field(0).clone(); let jp_1 = |i1_9: lean_obj::Obj,
+        i1_10: u8| { let jp_2 = |i1_11: lean_obj::Obj| {  i1_11 }; match i1_10 as usize { 0 => {  jp_2(
+        i1_9.clone()) } 1 => { let i1_12: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_8.clone()], 0).finish(); jp_2(
+        i1_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let i1_13: u8 = u8::from(
+        !i1_7.is_exclusive()); match i1_13 as usize { 0 => {  jp_1(i1_7.clone(), i1_13) } 1 => {  jp_1(
+        lean_obj::Obj::boxed(0), i1_13) } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let i1_14: lean_obj::Obj = i1_7.ctor().expect("a constructor").field(
+        0).clone(); let i1_15: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_16: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_3))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_15))); lean_obj::Value::into_obj(arr) };
+        let i1_17: usize = 1usize; let i1_18: usize = i1_2.wrapping_add(i1_17);
+        let i1_19: lean_obj::Obj = { let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_16))); arr.make_mut().set(i1_2,
+        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_14))); lean_obj::Value::into_obj(arr) };
+        let i1_20: lean_obj::Obj = call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_firefox_instfromjsonstacktable_fromjson_spec_0_spec_0_spec_1(
+        i1_1, i1_18, i1_19.clone()); i1_20 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
+        "a constructor the case lists") } }; x_20 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
+}
 }

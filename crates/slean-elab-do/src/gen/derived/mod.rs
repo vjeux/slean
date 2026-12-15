@@ -15,27 +15,28 @@ mod lean_elab_do_infercontrolinfo;
 pub use lean_elab_do_infercontrolinfo::*;
 mod lean_elab_do_legacy;
 pub use lean_elab_do_legacy::*;
+lean_types::lean_items! {
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_3._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ELAB_DO_INSTINHABITEDDOOPS_DEFAULT___LAM__3___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_ELAB_DO_INSTINHABITEDDOOPS_DEFAULT___LAM__3___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 /// `Lean.Elab.Term.Do.instInhabitedAlt.default._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
     x_2
 });
 lean_obj::import! {
-    fn call_l_lean_elab_term_do_code_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_Do_Code_ctorElim___redArg";
+    fn call_l_lean_elab_term_do_code_ctorelim_redarg(a0: lean_obj::Obj,
+        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Term_Do_Code_ctorElim___redArg";
 }
 lean_obj::global! {
     /// The constant `l_Lean_instInhabitedMessageData_default`.
     pub static G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedMessageData_default";
+}
 }

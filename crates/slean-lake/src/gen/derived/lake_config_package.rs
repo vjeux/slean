@@ -7,29 +7,22 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedPostUpdateHook`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_inst_inhabited_post_update_hook<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_2
 }
 /// `Lake.instInhabitedPostUpdateHook.default`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_post_update_hook_default<A1: lean_obj::Value>(
-    _x_1: &A1,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
+pub fn lake_inst_inhabited_post_update_hook_default<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_2
 }
 /// `Lake.instInhabitedPostUpdateHook.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
-pub fn lake_inst_inhabited_post_update_hook_default_red_arg_lam_0(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-    x_3: lean_obj::Obj,
-) -> lean_obj::Obj {
+pub fn lake_inst_inhabited_post_update_hook_default_red_arg_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
+        x_3: lean_obj::Obj) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_6: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_5.clone(), x_3.clone()], 0).finish();
     x_6
+}
 }

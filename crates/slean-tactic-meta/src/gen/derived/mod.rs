@@ -25,121 +25,118 @@ mod lean_meta_tactic_ext;
 pub use lean_meta_tactic_ext::*;
 mod lean_meta_tactic_try_collect;
 pub use lean_meta_tactic_try_collect::*;
+lean_types::lean_items! {
 /// `Lean.Elab.ConfigEval.throwUnsupportedExpr._at_._private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ELAB_CONFIGEVAL_THROWUNSUPPORTEDEXPR___AT___00__PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_ELAB_CONFIGEVAL_THROWUNSUPPORTEDEXPR___AT___00__PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = G_L_LEAN_ELAB_CONFIGEVAL_UNSUPPORTEDEXPREXCEPTIONID.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 /// `Lean.Elab.ConfigEval.throwUnsupportedExpr._at_._private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_ELAB_CONFIGEVAL_THROWUNSUPPORTEDEXPR___AT___00__PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_ELAB_CONFIGEVAL_THROWUNSUPPORTEDEXPR___AT___00__PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = G_L_LEAN_ELAB_CONFIGEVAL_UNSUPPORTEDEXPREXCEPTIONID.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = {
-        let i1_2: lean_obj::Obj =
-            K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3
-                .get()
-                .clone();
-        i1_2
-    };
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i1_2: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3.get().clone();
+        i1_2 };
     x_1
 });
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
     x_2
 });
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__1:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(16);
-    let x_3: lean_obj::Obj =
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone())
-                .to_u64()
-                .expect("a small size") as usize,
-            x_1.clone(),
-        ));
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone()).to_u64().expect("a small size") as usize,
+        x_1.clone()));
     x_3
 });
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__2:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__1
-            .get()
-            .clone();
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__1.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__2
-            .get()
-            .clone();
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__0.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
 /// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("mk"));
     x_1
 });
 /// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._lam_0._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("failed"));
     x_1
 });
 /// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._lam_0._closed_2`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_ELAB_TACTIC_IMPOSSIBLE_0__LEAN_ELAB_TACTIC_INSTEVALEXPRIMPOSSIBLECONFIG_EVALEXPR___LAM__0___CLOSED__1.get().clone();
     let x_2: lean_obj::Obj = call_l_lean_stringtomessagedata(x_1.clone());
     x_2
 });
 /// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("mk"));
     x_1
 });
 /// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0._closed_1`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("failed"));
     x_1
 });
 /// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0._closed_2`, a closed term the lambdas read, built once.
-static K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_ELAB_TACTIC_TRY_0__LEAN_ELAB_TACTIC_INSTEVALEXPRCONFIG_EVALEXPR___LAM__0___CLOSED__1.get().clone();
     let x_2: lean_obj::Obj = call_l_lean_stringtomessagedata(x_1.clone());
     x_2
 });
 lean_obj::import! {
-    fn call_l_lean_elab_configeval_evalexpr_evalboolexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalBoolExpr";
-    fn call_l_lean_elab_configeval_evalexpr_evalnatexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalNatExpr";
-    fn call_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
-    fn call_l_lean_meta_discrtree_instreprkey_repr(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_DiscrTree_instReprKey_repr";
+    fn call_l_lean_elab_configeval_evalexpr_evalboolexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj,
+        a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalBoolExpr";
+    fn call_l_lean_elab_configeval_evalexpr_evalnatexpr(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj,
+        a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalExpr_evalNatExpr";
+    fn call_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj,
+        a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
+    fn call_l_lean_meta_discrtree_instreprkey_repr(a0: lean_obj::Obj,
+        a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_DiscrTree_instReprKey_repr";
     fn call_l_lean_stringtomessagedata(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_stringToMessageData";
-    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_ext_instreprexttheorem_repr_spec_0_spec_0_spec_2_spec_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0_spec__2_spec__3";
+    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_ext_instreprexttheorem_repr_spec_0_spec_0_spec_2_spec_3(
+        a0: lean_obj::Obj, a1: lean_obj::Obj,
+        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0_spec__2_spec__3";
     fn st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
 }
 lean_obj::global! {
     /// The constant `l_Lean_Elab_ConfigEval_unsupportedExprExceptionId`.
     pub static G_L_LEAN_ELAB_CONFIGEVAL_UNSUPPORTEDEXPREXCEPTIONID: lean_obj::Obj = "l_Lean_Elab_ConfigEval_unsupportedExprExceptionId";
+}
 }

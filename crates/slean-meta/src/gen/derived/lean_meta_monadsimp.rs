@@ -7,15 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.MonadSimp.instInhabitedResult.default`.
-pub fn lean_meta_monad_simp_inst_inhabited_result_default()
--> lean_types::lean::meta::monad_simp::Result {
+pub fn lean_meta_monad_simp_inst_inhabited_result_default() -> lean_types::lean::meta::monad_simp::Result {
     <lean_types::lean::meta::monad_simp::Result as Inhabited>::default_value()
 }
 /// `Lean.Meta.MonadSimp.instInhabitedResult`: its default (a one-field class is its field).
-pub fn lean_meta_monad_simp_inst_inhabited_result()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::monad_simp::Result> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::monad_simp::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::monad_simp::Result>>::mk(<lean_types::lean::meta::monad_simp::Result as Inhabited>::default_value())
+pub fn lean_meta_monad_simp_inst_inhabited_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::monad_simp::Result> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::monad_simp::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::monad_simp::Result>>::mk(
+        <lean_types::lean::meta::monad_simp::Result as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.MonadSimp.Result.step.elim`: an eliminator (its IR's `case`).
@@ -34,4 +34,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_monad_simp_result_rfl_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0, 1), _ => unreachable
+}
 }

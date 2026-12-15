@@ -7,71 +7,41 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind.endAttrs.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_end_attrs_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_end_attrs_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind.endElement.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_end_element_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_end_element_elim<A2, A4: lean_obj::Value>(
+        _x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_ctor_elim<A2: lean_obj::Value, A3,
+        A5: lean_obj::Value>(_x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind.endVoidElement.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_end_void_element_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_end_void_element_elim<A2, A4: lean_obj::Value>(
+        _x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind.attr.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_attr_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_attr_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind.html.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_html_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_data_html_printer_0_lean_html_render_work_item_kind_html_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

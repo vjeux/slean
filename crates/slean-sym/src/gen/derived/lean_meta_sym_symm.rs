@@ -7,55 +7,47 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.instInhabitedConfig.default`.
 pub fn lean_meta_sym_inst_inhabited_config_default() -> lean_types::lean::meta::sym::sym_m::Config {
     <lean_types::lean::meta::sym::sym_m::Config as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.instInhabitedConfig`: its default (a one-field class is its field).
-pub fn lean_meta_sym_inst_inhabited_config()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::Config>>::mk(<lean_types::lean::meta::sym::sym_m::Config as Inhabited>::default_value())
+pub fn lean_meta_sym_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::Config>>::mk(
+        <lean_types::lean::meta::sym::sym_m::Config as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo.default`.
-pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info_default()
--> lean_types::lean::meta::sym::sym_m::ProofInstArgInfo {
+pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info_default() -> lean_types::lean::meta::sym::sym_m::ProofInstArgInfo {
     <lean_types::lean::meta::sym::sym_m::ProofInstArgInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo`: its default (a one-field class is its field).
-pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo>>::mk(<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo as Inhabited>::default_value())
+pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo>>::mk(
+        <lean_types::lean::meta::sym::sym_m::ProofInstArgInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.instInhabitedProofInstInfo.default`.
-pub fn lean_meta_sym_inst_inhabited_proof_inst_info_default()
--> lean_types::lean::meta::sym::sym_m::ProofInstInfo {
+pub fn lean_meta_sym_inst_inhabited_proof_inst_info_default() -> lean_types::lean::meta::sym::sym_m::ProofInstInfo {
     <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.instInhabitedProofInstInfo`: its default (a one-field class is its field).
-pub fn lean_meta_sym_inst_inhabited_proof_inst_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstInfo>>::mk(<lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value())
+pub fn lean_meta_sym_inst_inhabited_proof_inst_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstInfo>>::mk(
+        <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.instInhabitedSymExtension`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_inst_inhabited_sym_extension() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Sym.instInhabitedSymExtension.default`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_inst_inhabited_sym_extension_default() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__1
-            .get()
-            .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
     x_3
 }
@@ -88,4 +80,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_sym_congr_info_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0, 1), _ => (0)
+}
 }

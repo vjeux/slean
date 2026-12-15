@@ -7,33 +7,22 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedExternLibConfig`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_extern_lib_config<A1: lean_obj::Value, A2: lean_obj::Value>(
-    _x_1: &A1,
-    _x_2: &A2,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
+pub fn lake_inst_inhabited_extern_lib_config<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
+        _x_2: &A2) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedExternLibConfig.default`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_extern_lib_config_default<A1: lean_obj::Value, A2: lean_obj::Value>(
-    _x_1: &A1,
-    _x_2: &A2,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
+pub fn lake_inst_inhabited_extern_lib_config_default<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
+        _x_2: &A2) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedExternLibConfig.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
-pub fn lake_inst_inhabited_extern_lib_config_default_red_arg_lam_0(
-    _x_1: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__3
-            .get()
-            .clone();
+pub fn lake_inst_inhabited_extern_lib_config_default_red_arg_lam_0(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__3.get().clone();
     x_2
+}
 }

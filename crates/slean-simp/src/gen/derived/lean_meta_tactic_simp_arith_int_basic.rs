@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Int.Internal.Linear.instReprExpr_lean.repr`.
-pub fn int_internal_linear_inst_repr_expr_lean_repr(
-    x: lean_types::init::data::int::linear::Expr,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn int_internal_linear_inst_repr_expr_lean_repr(x: lean_types::init::data::int::linear::Expr,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -19,15 +18,13 @@ lean_obj::import! {
     pap fn int_internal_linear_inst_repr_expr_lean_closure() -> lean_obj::closure::Closure = "l_Int_Internal_Linear_instReprExpr__lean_repr___boxed" / 2;
 }
 /// `Int.Internal.Linear.instReprExpr_lean`: the closure over its one method.
-pub fn int_internal_linear_inst_repr_expr_lean()
--> lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Expr> {
-    <lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::int::linear::Expr>>::mk(lean_obj::Value::into_obj(int_internal_linear_inst_repr_expr_lean_closure()))
+pub fn int_internal_linear_inst_repr_expr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Expr> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::int::linear::Expr>>::mk(
+        lean_obj::Value::into_obj(int_internal_linear_inst_repr_expr_lean_closure()))
 }
 /// `Int.Internal.Linear.instReprPoly_lean.repr`.
-pub fn int_internal_linear_inst_repr_poly_lean_repr(
-    x: lean_types::init::data::int::linear::Poly,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn int_internal_linear_inst_repr_poly_lean_repr(x: lean_types::init::data::int::linear::Poly,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -35,7 +32,8 @@ lean_obj::import! {
     pap fn int_internal_linear_inst_repr_poly_lean_closure() -> lean_obj::closure::Closure = "l_Int_Internal_Linear_instReprPoly__lean_repr___boxed" / 2;
 }
 /// `Int.Internal.Linear.instReprPoly_lean`: the closure over its one method.
-pub fn int_internal_linear_inst_repr_poly_lean()
--> lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Poly> {
-    <lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Poly> as lean_types::init::data::repr::ReprApi<lean_types::init::data::int::linear::Poly>>::mk(lean_obj::Value::into_obj(int_internal_linear_inst_repr_poly_lean_closure()))
+pub fn int_internal_linear_inst_repr_poly_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Poly> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Poly> as lean_types::init::data::repr::ReprApi<lean_types::init::data::int::linear::Poly>>::mk(
+        lean_obj::Value::into_obj(int_internal_linear_inst_repr_poly_lean_closure()))
+}
 }

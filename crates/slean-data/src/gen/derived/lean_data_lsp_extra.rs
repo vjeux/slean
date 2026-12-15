@@ -7,33 +7,21 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.Lsp.instFromJsonDependencyBuildMode.fromJson`.
 pub fn lean_lsp_inst_from_json_dependency_build_mode_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-> {
-    except(<lean_types::Boxed<
-        lean_types::lean::data::lsp::extra::DependencyBuildMode,
-    > as FromJson>::from_json::<Rt>(&x))
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>> {
+    except(<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode> as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonDependencyBuildMode.fromJson`.
     pap fn lean_lsp_inst_from_json_dependency_build_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDependencyBuildMode_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonDependencyBuildMode`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_dependency_build_mode()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_dependency_build_mode_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_dependency_build_mode() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_dependency_build_mode_closure()))
 }
 /// `Lean.Lsp.instInhabitedDependencyBuildMode.default`: a scalar constant.
 pub fn lean_lsp_inst_inhabited_dependency_build_mode_default() -> u8 {
@@ -45,8 +33,7 @@ pub fn lean_lsp_inst_inhabited_dependency_build_mode() -> u8 {
 }
 /// `Lean.Lsp.instToJsonDependencyBuildMode.toJson`.
 pub fn lean_lsp_inst_to_json_dependency_build_mode_to_json(
-    x: lean_types::lean::data::lsp::extra::DependencyBuildMode,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::DependencyBuildMode) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -54,52 +41,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_dependency_build_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDependencyBuildMode_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonDependencyBuildMode`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_dependency_build_mode()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_dependency_build_mode_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_dependency_build_mode() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_dependency_build_mode_closure()))
 }
 /// `Lean.Lsp.instFromJsonHighlightMatchesOptions.fromJson`.
 pub fn lean_lsp_inst_from_json_highlight_matches_options_from_json(
-    x: &lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::HighlightMatchesOptions as FromJson>::from_json::<Rt>(
-            x,
-        ),
-    )
+        x: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::HighlightMatchesOptions> {
+    except(<lean_types::lean::data::lsp::extra::HighlightMatchesOptions as FromJson>::from_json::<Rt>(x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonHighlightMatchesOptions.fromJson`.
     pap fn lean_lsp_inst_from_json_highlight_matches_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonHighlightMatchesOptions_fromJson___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonHighlightMatchesOptions`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_highlight_matches_options()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_highlight_matches_options_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_highlight_matches_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::HighlightMatchesOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::HighlightMatchesOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::HighlightMatchesOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_highlight_matches_options_closure()))
 }
 /// `Lean.Lsp.instToJsonHighlightMatchesOptions.toJson`.
 pub fn lean_lsp_inst_to_json_highlight_matches_options_to_json(
-    x: lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::HighlightMatchesOptions) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -107,52 +70,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_highlight_matches_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonHighlightMatchesOptions_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonHighlightMatchesOptions`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_highlight_matches_options()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::HighlightMatchesOptions,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_highlight_matches_options_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_highlight_matches_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::HighlightMatchesOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::HighlightMatchesOptions> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::HighlightMatchesOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_highlight_matches_options_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanDidOpenTextDocumentParams.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_did_open_text_document_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams as FromJson>::from_json::<
-            Rt,
-        >(&x),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams> {
+    except(<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanDidOpenTextDocumentParams.fromJson`.
     pap fn lean_lsp_inst_from_json_lean_did_open_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanDidOpenTextDocumentParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanDidOpenTextDocumentParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_did_open_text_document_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_did_open_text_document_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_did_open_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_did_open_text_document_params_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanDidOpenTextDocumentParams.toJson`.
 pub fn lean_lsp_inst_to_json_lean_did_open_text_document_params_to_json(
-    x: lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -160,23 +99,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_did_open_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanDidOpenTextDocumentParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanDidOpenTextDocumentParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_did_open_text_document_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_did_open_text_document_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_did_open_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_did_open_text_document_params_closure()))
 }
 /// `Lean.Lsp.instBEqLeanFileProgressKind.beq`.
-pub fn lean_lsp_inst_beq_lean_file_progress_kind_beq(
-    a: lean_types::lean::data::lsp::extra::LeanFileProgressKind,
-    b: lean_types::lean::data::lsp::extra::LeanFileProgressKind,
-) -> bool {
+pub fn lean_lsp_inst_beq_lean_file_progress_kind_beq(a: lean_types::lean::data::lsp::extra::LeanFileProgressKind,
+        b: lean_types::lean::data::lsp::extra::LeanFileProgressKind) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -184,16 +113,9 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_lean_file_progress_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqLeanFileProgressKind_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqLeanFileProgressKind`: the closure over its one method.
-pub fn lean_lsp_inst_beq_lean_file_progress_kind() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanFileProgressKind>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanFileProgressKind>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanFileProgressKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_beq_lean_file_progress_kind_closure(),
-    ))
+pub fn lean_lsp_inst_beq_lean_file_progress_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanFileProgressKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanFileProgressKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanFileProgressKind>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_beq_lean_file_progress_kind_closure()))
 }
 /// `Lean.Lsp.instInhabitedLeanFileProgressKind.default`: a scalar constant.
 pub fn lean_lsp_inst_inhabited_lean_file_progress_kind_default() -> u8 {
@@ -205,38 +127,22 @@ pub fn lean_lsp_inst_inhabited_lean_file_progress_kind() -> u8 {
 }
 /// `Lean.Lsp.instFromJsonLeanFileProgressParams.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_file_progress_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::LeanFileProgressParams as FromJson>::from_json::<Rt>(
-            &x,
-        ),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanFileProgressParams> {
+    except(<lean_types::lean::data::lsp::extra::LeanFileProgressParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanFileProgressParams.fromJson`.
     pap fn lean_lsp_inst_from_json_lean_file_progress_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanFileProgressParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanFileProgressParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_file_progress_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_file_progress_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_file_progress_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanFileProgressParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanFileProgressParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanFileProgressParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_file_progress_params_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanFileProgressParams.toJson`.
 pub fn lean_lsp_inst_to_json_lean_file_progress_params_to_json(
-    x: lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LeanFileProgressParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -244,52 +150,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_file_progress_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanFileProgressParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanFileProgressParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_file_progress_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanFileProgressParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_file_progress_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_file_progress_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanFileProgressParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanFileProgressParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanFileProgressParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_file_progress_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanFileProgressProcessingInfo.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_file_progress_processing_info_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo as FromJson>::from_json::<
-            Rt,
-        >(&x),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo> {
+    except(<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanFileProgressProcessingInfo.fromJson`.
     pap fn lean_lsp_inst_from_json_lean_file_progress_processing_info_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanFileProgressProcessingInfo_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanFileProgressProcessingInfo`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_file_progress_processing_info()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_file_progress_processing_info_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_file_progress_processing_info() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_file_progress_processing_info_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanFileProgressProcessingInfo.toJson`.
 pub fn lean_lsp_inst_to_json_lean_file_progress_processing_info_to_json(
-    x: lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -297,25 +179,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_file_progress_processing_info_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanFileProgressProcessingInfo_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanFileProgressProcessingInfo`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_file_progress_processing_info()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_file_progress_processing_info_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_file_progress_processing_info() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_file_progress_processing_info_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanImport.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_import_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanImport,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanImport> {
     except(<lean_types::lean::data::lsp::extra::LeanImport as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -323,22 +194,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_lean_import_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanImport_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanImport`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_import()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanImport,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanImport,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanImport,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_import_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_import() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanImport> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanImport> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanImport>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_import_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanImport.toJson`.
 pub fn lean_lsp_inst_to_json_lean_import_to_json(
-    x: lean_types::lean::data::lsp::extra::LeanImport,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LeanImport) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -346,25 +208,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_import_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanImport_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanImport`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_import()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanImport,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanImport,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanImport,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_import_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_import() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanImport> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanImport> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanImport>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_import_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanImportKind.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_import_kind_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanImportKind,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanImportKind> {
     except(<lean_types::lean::data::lsp::extra::LeanImportKind as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -372,22 +223,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_lean_import_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanImportKind_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanImportKind`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_import_kind()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanImportKind,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanImportKind,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanImportKind,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_import_kind_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_import_kind() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanImportKind> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanImportKind> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanImportKind>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_import_kind_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanImportKind.toJson`.
 pub fn lean_lsp_inst_to_json_lean_import_kind_to_json(
-    x: &lean_types::lean::data::lsp::extra::LeanImportKind,
-) -> lean_types::lean::data::json::basic::Json {
+        x: &lean_types::lean::data::lsp::extra::LeanImportKind) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
@@ -395,45 +237,24 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_import_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanImportKind_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanImportKind`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_import_kind()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanImportKind,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanImportKind,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanImportKind,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_import_kind_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_import_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanImportKind> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanImportKind> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanImportKind>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_import_kind_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanImportMetaKind.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_import_meta_kind_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-> {
-    except(<lean_types::Boxed<
-        lean_types::lean::data::lsp::extra::LeanImportMetaKind,
-    > as FromJson>::from_json::<Rt>(&x))
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>> {
+    except(<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind> as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanImportMetaKind.fromJson`.
     pap fn lean_lsp_inst_from_json_lean_import_meta_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanImportMetaKind_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanImportMetaKind`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_import_meta_kind()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_import_meta_kind_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_import_meta_kind() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_import_meta_kind_closure()))
 }
 /// `Lean.Lsp.instInhabitedLeanImportMetaKind.default`: a scalar constant.
 pub fn lean_lsp_inst_inhabited_lean_import_meta_kind_default() -> u8 {
@@ -445,8 +266,7 @@ pub fn lean_lsp_inst_inhabited_lean_import_meta_kind() -> u8 {
 }
 /// `Lean.Lsp.instToJsonLeanImportMetaKind.toJson`.
 pub fn lean_lsp_inst_to_json_lean_import_meta_kind_to_json(
-    x: lean_types::lean::data::lsp::extra::LeanImportMetaKind,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LeanImportMetaKind) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -454,25 +274,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_import_meta_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanImportMetaKind`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_import_meta_kind()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_import_meta_kind_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_import_meta_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_import_meta_kind_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanModule.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_module_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanModule,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanModule> {
     except(<lean_types::lean::data::lsp::extra::LeanModule as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -480,22 +289,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_lean_module_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanModule_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanModule`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_module()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanModule,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanModule,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanModule,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_module_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_module() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanModule> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanModule> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanModule>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_module_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanModule.toJson`.
 pub fn lean_lsp_inst_to_json_lean_module_to_json(
-    x: &lean_types::lean::data::lsp::extra::LeanModule,
-) -> lean_types::lean::data::json::basic::Json {
+        x: &lean_types::lean::data::lsp::extra::LeanModule) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
@@ -503,25 +303,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_module_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanModule_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanModule`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_module()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanModule,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanModule,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanModule,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_module_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_module() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanModule> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanModule> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanModule>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_module_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanModuleHierarchyImportedByParams.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_module_hierarchy_imported_by_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams> {
     except(<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -529,22 +318,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_lean_module_hierarchy_imported_by_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportedByParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanModuleHierarchyImportedByParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_module_hierarchy_imported_by_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_module_hierarchy_imported_by_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_module_hierarchy_imported_by_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_module_hierarchy_imported_by_params_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanModuleHierarchyImportedByParams.toJson`.
 pub fn lean_lsp_inst_to_json_lean_module_hierarchy_imported_by_params_to_json(
-    x: &lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: &lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
@@ -552,25 +332,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_module_hierarchy_imported_by_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanModuleHierarchyImportedByParams_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanModuleHierarchyImportedByParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_module_hierarchy_imported_by_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_module_hierarchy_imported_by_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_module_hierarchy_imported_by_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_module_hierarchy_imported_by_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanModuleHierarchyImportsParams.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_module_hierarchy_imports_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams> {
     except(<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -578,22 +347,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_lean_module_hierarchy_imports_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanModuleHierarchyImportsParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanModuleHierarchyImportsParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_module_hierarchy_imports_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_module_hierarchy_imports_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_module_hierarchy_imports_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_module_hierarchy_imports_params_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanModuleHierarchyImportsParams.toJson`.
 pub fn lean_lsp_inst_to_json_lean_module_hierarchy_imports_params_to_json(
-    x: &lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: &lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
@@ -601,25 +361,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_module_hierarchy_imports_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanModuleHierarchyImportsParams_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanModuleHierarchyImportsParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_module_hierarchy_imports_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_module_hierarchy_imports_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_module_hierarchy_imports_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_module_hierarchy_imports_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonLeanPrepareModuleHierarchyParams.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_prepare_module_hierarchy_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams> {
     except(<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -627,22 +376,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_lean_prepare_module_hierarchy_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanPrepareModuleHierarchyParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanPrepareModuleHierarchyParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_lean_prepare_module_hierarchy_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_lean_prepare_module_hierarchy_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_lean_prepare_module_hierarchy_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_prepare_module_hierarchy_params_closure()))
 }
 /// `Lean.Lsp.instToJsonLeanPrepareModuleHierarchyParams.toJson`.
 pub fn lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params_to_json(
-    x: lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -650,25 +390,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanPrepareModuleHierarchyParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanPrepareModuleHierarchyParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonLineRange.fromJson`.
 pub fn lean_lsp_inst_from_json_line_range_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::LineRange,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::LineRange> {
     except(<lean_types::lean::data::lsp::extra::LineRange as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -676,33 +405,22 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_line_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLineRange_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonLineRange`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_line_range()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::LineRange,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::LineRange,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::LineRange,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_line_range_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_line_range() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LineRange> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::LineRange> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::LineRange>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_line_range_closure()))
 }
 /// `Lean.Lsp.instInhabitedLineRange.default`.
-pub fn lean_lsp_inst_inhabited_line_range_default() -> lean_types::lean::data::lsp::extra::LineRange
-{
+pub fn lean_lsp_inst_inhabited_line_range_default() -> lean_types::lean::data::lsp::extra::LineRange {
     <lean_types::lean::data::lsp::extra::LineRange as Inhabited>::default_value()
 }
 /// `Lean.Lsp.instInhabitedLineRange`: its default (a one-field class is its field).
-pub fn lean_lsp_inst_inhabited_line_range()
--> lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::extra::LineRange> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::extra::LineRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::lsp::extra::LineRange>>::mk(<lean_types::lean::data::lsp::extra::LineRange as Inhabited>::default_value())
+pub fn lean_lsp_inst_inhabited_line_range() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::extra::LineRange> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::extra::LineRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::lsp::extra::LineRange>>::mk(
+        <lean_types::lean::data::lsp::extra::LineRange as Inhabited>::default_value())
 }
 /// `Lean.Lsp.instReprLineRange.repr`.
-pub fn lean_lsp_inst_repr_line_range_repr(
-    x: lean_types::lean::data::lsp::extra::LineRange,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_lsp_inst_repr_line_range_repr(x: lean_types::lean::data::lsp::extra::LineRange,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -710,14 +428,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_repr_line_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instReprLineRange_repr___boxed" / 2;
 }
 /// `Lean.Lsp.instReprLineRange`: the closure over its one method.
-pub fn lean_lsp_inst_repr_line_range()
--> lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::extra::LineRange> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::extra::LineRange> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::lsp::extra::LineRange>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_repr_line_range_closure()))
+pub fn lean_lsp_inst_repr_line_range() -> lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::extra::LineRange> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::extra::LineRange> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::lsp::extra::LineRange>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_repr_line_range_closure()))
 }
 /// `Lean.Lsp.instToJsonLineRange.toJson`.
 pub fn lean_lsp_inst_to_json_line_range_to_json(
-    x: lean_types::lean::data::lsp::extra::LineRange,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::LineRange) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -725,52 +442,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_line_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLineRange_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonLineRange`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_line_range()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::LineRange,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::LineRange,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::LineRange,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_line_range_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_line_range() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LineRange> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::LineRange> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::LineRange>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_line_range_closure()))
 }
 /// `Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson`.
 pub fn lean_lsp_inst_from_json_module_hierarchy_options_from_json(
-    x: &lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::ModuleHierarchyOptions as FromJson>::from_json::<Rt>(
-            x,
-        ),
-    )
+        x: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::ModuleHierarchyOptions> {
+    except(<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions as FromJson>::from_json::<Rt>(x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonModuleHierarchyOptions.fromJson`.
     pap fn lean_lsp_inst_from_json_module_hierarchy_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonModuleHierarchyOptions_fromJson___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonModuleHierarchyOptions`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_module_hierarchy_options()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_module_hierarchy_options_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_module_hierarchy_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_module_hierarchy_options_closure()))
 }
 /// `Lean.Lsp.instToJsonModuleHierarchyOptions.toJson`.
 pub fn lean_lsp_inst_to_json_module_hierarchy_options_to_json(
-    x: lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::ModuleHierarchyOptions) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -778,25 +471,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_module_hierarchy_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonModuleHierarchyOptions_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonModuleHierarchyOptions`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_module_hierarchy_options()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::ModuleHierarchyOptions,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_module_hierarchy_options_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_module_hierarchy_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::ModuleHierarchyOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_module_hierarchy_options_closure()))
 }
 /// `Lean.Lsp.instFromJsonPlainGoal.fromJson`.
 pub fn lean_lsp_inst_from_json_plain_goal_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::PlainGoal,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::PlainGoal> {
     except(<lean_types::lean::data::lsp::extra::PlainGoal as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -804,22 +486,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_plain_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPlainGoal_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonPlainGoal`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_plain_goal()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::PlainGoal,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::PlainGoal,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::PlainGoal,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_plain_goal_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_plain_goal() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainGoal> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainGoal> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::PlainGoal>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_plain_goal_closure()))
 }
 /// `Lean.Lsp.instToJsonPlainGoal.toJson`.
 pub fn lean_lsp_inst_to_json_plain_goal_to_json(
-    x: lean_types::lean::data::lsp::extra::PlainGoal,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::PlainGoal) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -827,25 +500,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_plain_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPlainGoal_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonPlainGoal`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_plain_goal()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::PlainGoal,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::PlainGoal,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::PlainGoal,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_plain_goal_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_plain_goal() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainGoal> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainGoal> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::PlainGoal>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_plain_goal_closure()))
 }
 /// `Lean.Lsp.instFromJsonPlainGoalParams.fromJson`.
 pub fn lean_lsp_inst_from_json_plain_goal_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::PlainGoalParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::PlainGoalParams> {
     except(<lean_types::lean::data::lsp::extra::PlainGoalParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -853,22 +515,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_plain_goal_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPlainGoalParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonPlainGoalParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_plain_goal_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::PlainGoalParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::PlainGoalParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::PlainGoalParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_plain_goal_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_plain_goal_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainGoalParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainGoalParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::PlainGoalParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_plain_goal_params_closure()))
 }
 /// `Lean.Lsp.instToJsonPlainGoalParams.toJson`.
 pub fn lean_lsp_inst_to_json_plain_goal_params_to_json(
-    x: lean_types::lean::data::lsp::extra::PlainGoalParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::PlainGoalParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -876,25 +529,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_plain_goal_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPlainGoalParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonPlainGoalParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_plain_goal_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::PlainGoalParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::PlainGoalParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::PlainGoalParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_plain_goal_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_plain_goal_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainGoalParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainGoalParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::PlainGoalParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_plain_goal_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonPlainTermGoal.fromJson`.
 pub fn lean_lsp_inst_from_json_plain_term_goal_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::PlainTermGoal,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::PlainTermGoal> {
     except(<lean_types::lean::data::lsp::extra::PlainTermGoal as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -902,22 +544,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_plain_term_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPlainTermGoal_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonPlainTermGoal`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_plain_term_goal()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::PlainTermGoal,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::PlainTermGoal,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::PlainTermGoal,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_plain_term_goal_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_plain_term_goal() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainTermGoal> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainTermGoal> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::PlainTermGoal>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_plain_term_goal_closure()))
 }
 /// `Lean.Lsp.instToJsonPlainTermGoal.toJson`.
 pub fn lean_lsp_inst_to_json_plain_term_goal_to_json(
-    x: lean_types::lean::data::lsp::extra::PlainTermGoal,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::PlainTermGoal) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -925,50 +558,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_plain_term_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPlainTermGoal_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonPlainTermGoal`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_plain_term_goal()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::PlainTermGoal,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::PlainTermGoal,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::PlainTermGoal,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_plain_term_goal_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_plain_term_goal() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainTermGoal> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainTermGoal> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::PlainTermGoal>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_plain_term_goal_closure()))
 }
 /// `Lean.Lsp.instFromJsonPlainTermGoalParams.fromJson`.
 pub fn lean_lsp_inst_from_json_plain_term_goal_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::PlainTermGoalParams as FromJson>::from_json::<Rt>(&x),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::PlainTermGoalParams> {
+    except(<lean_types::lean::data::lsp::extra::PlainTermGoalParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonPlainTermGoalParams.fromJson`.
     pap fn lean_lsp_inst_from_json_plain_term_goal_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPlainTermGoalParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonPlainTermGoalParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_plain_term_goal_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_plain_term_goal_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_plain_term_goal_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainTermGoalParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::PlainTermGoalParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::PlainTermGoalParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_plain_term_goal_params_closure()))
 }
 /// `Lean.Lsp.instToJsonPlainTermGoalParams.toJson`.
 pub fn lean_lsp_inst_to_json_plain_term_goal_params_to_json(
-    x: lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::PlainTermGoalParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -976,25 +587,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_plain_term_goal_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPlainTermGoalParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonPlainTermGoalParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_plain_term_goal_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::PlainTermGoalParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_plain_term_goal_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_plain_term_goal_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainTermGoalParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::PlainTermGoalParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::PlainTermGoalParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_plain_term_goal_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcCallParams.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_call_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::RpcCallParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::RpcCallParams> {
     except(<lean_types::lean::data::lsp::extra::RpcCallParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -1002,22 +602,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_rpc_call_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcCallParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcCallParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_call_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::RpcCallParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::RpcCallParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::RpcCallParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_rpc_call_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_rpc_call_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcCallParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcCallParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::RpcCallParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_call_params_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcCallParams.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_call_params_to_json(
-    x: lean_types::lean::data::lsp::extra::RpcCallParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::RpcCallParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1025,25 +616,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_call_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcCallParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcCallParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_call_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::RpcCallParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::RpcCallParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::RpcCallParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_rpc_call_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_rpc_call_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcCallParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcCallParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::RpcCallParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_call_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcConnectParams.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_connect_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::RpcConnectParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::RpcConnectParams> {
     except(<lean_types::lean::data::lsp::extra::RpcConnectParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -1051,22 +631,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_rpc_connect_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcConnectParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcConnectParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_connect_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::RpcConnectParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::RpcConnectParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::RpcConnectParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_rpc_connect_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_rpc_connect_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcConnectParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcConnectParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::RpcConnectParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_connect_params_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcConnectParams.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_connect_params_to_json(
-    x: lean_types::lean::data::lsp::extra::RpcConnectParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::RpcConnectParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1074,90 +645,57 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_connect_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcConnectParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcConnectParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_connect_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::RpcConnectParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::RpcConnectParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::RpcConnectParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_rpc_connect_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_rpc_connect_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcConnectParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcConnectParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::RpcConnectParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_connect_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcConnected.fromJson`: its one field's property.
 pub fn lean_lsp_inst_from_json_rpc_connected_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<u64>> {
-    except(
-        lean_types::derive::field_error(
-            lean_types::derive::get_obj_val_as::<Rt, u64>(&x, "sessionId"),
-            "Lean.Lsp.RpcConnected",
-            "sessionId",
-        )
-        .map(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::Boxed<u64>> {
+    except(lean_types::derive::field_error(lean_types::derive::get_obj_val_as::<Rt, u64>(&x, "sessionId"),
+        "Lean.Lsp.RpcConnected", "sessionId").map(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonRpcConnected.fromJson`.
     pap fn lean_lsp_inst_from_json_rpc_connected_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcConnected_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcConnected`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_connected()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<u64>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_connected_closure()))
+pub fn lean_lsp_inst_from_json_rpc_connected() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<u64>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_connected_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcConnected.toJson`: its one field's property.
-pub fn lean_lsp_inst_to_json_rpc_connected_to_json(
-    x: u64,
-) -> lean_types::lean::data::json::basic::Json {
-    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(
-        lean_obj::LString::new("sessionId"),
-        ToJson::to_json::<Rt>(&x),
-    )])
+pub fn lean_lsp_inst_to_json_rpc_connected_to_json(x: u64) -> lean_types::lean::data::json::basic::Json {
+    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(lean_obj::LString::new("sessionId"), ToJson::to_json::<Rt>(&x))])
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonRpcConnected.toJson`.
     pap fn lean_lsp_inst_to_json_rpc_connected_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcConnected_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcConnected`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_connected()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<u64>> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<u64>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<u64>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_connected_closure()))
+pub fn lean_lsp_inst_to_json_rpc_connected() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<u64>> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<u64>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<u64>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_connected_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcKeepAliveParams.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_keep_alive_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::RpcKeepAliveParams as FromJson>::from_json::<Rt>(&x),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::RpcKeepAliveParams> {
+    except(<lean_types::lean::data::lsp::extra::RpcKeepAliveParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonRpcKeepAliveParams.fromJson`.
     pap fn lean_lsp_inst_from_json_rpc_keep_alive_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcKeepAliveParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcKeepAliveParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_keep_alive_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_rpc_keep_alive_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_rpc_keep_alive_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcKeepAliveParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcKeepAliveParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::RpcKeepAliveParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_keep_alive_params_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcKeepAliveParams.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_keep_alive_params_to_json(
-    x: &lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: &lean_types::lean::data::lsp::extra::RpcKeepAliveParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
@@ -1165,25 +703,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_keep_alive_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcKeepAliveParams_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcKeepAliveParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_keep_alive_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_rpc_keep_alive_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_rpc_keep_alive_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcKeepAliveParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcKeepAliveParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::RpcKeepAliveParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_keep_alive_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcOptions.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_options_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::RpcOptions,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::RpcOptions> {
     except(<lean_types::lean::data::lsp::extra::RpcOptions as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -1191,22 +718,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_rpc_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcOptions`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_options()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::RpcOptions,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::RpcOptions,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::RpcOptions,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_rpc_options_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_rpc_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::RpcOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_options_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcOptions.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_options_to_json(
-    x: lean_types::lean::data::lsp::extra::RpcOptions,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::RpcOptions) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1214,25 +732,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcOptions_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcOptions`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_options()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::RpcOptions,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::RpcOptions,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::RpcOptions,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_rpc_options_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_rpc_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcOptions> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcOptions> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::RpcOptions>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_options_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcReleaseParams.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_release_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::RpcReleaseParams,
-> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::RpcReleaseParams> {
     except(<lean_types::lean::data::lsp::extra::RpcReleaseParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
@@ -1240,22 +747,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_rpc_release_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcReleaseParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcReleaseParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_release_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::RpcReleaseParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::RpcReleaseParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::RpcReleaseParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_rpc_release_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_rpc_release_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcReleaseParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::RpcReleaseParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::RpcReleaseParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_release_params_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcReleaseParams.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_release_params_to_json(
-    x: lean_types::lean::data::lsp::extra::RpcReleaseParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::RpcReleaseParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1263,52 +761,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_release_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcReleaseParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcReleaseParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_release_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::RpcReleaseParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::RpcReleaseParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::RpcReleaseParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_rpc_release_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_rpc_release_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcReleaseParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::RpcReleaseParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::RpcReleaseParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_release_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonWaitForDiagnosticsParams.fromJson`.
 pub fn lean_lsp_inst_from_json_wait_for_diagnostics_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams as FromJson>::from_json::<Rt>(
-            &x,
-        ),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams> {
+    except(<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonWaitForDiagnosticsParams.fromJson`.
     pap fn lean_lsp_inst_from_json_wait_for_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWaitForDiagnosticsParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonWaitForDiagnosticsParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_wait_for_diagnostics_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_wait_for_diagnostics_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_wait_for_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_wait_for_diagnostics_params_closure()))
 }
 /// `Lean.Lsp.instToJsonWaitForDiagnosticsParams.toJson`.
 pub fn lean_lsp_inst_to_json_wait_for_diagnostics_params_to_json(
-    x: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1316,25 +790,14 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_wait_for_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWaitForDiagnosticsParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonWaitForDiagnosticsParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_wait_for_diagnostics_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_wait_for_diagnostics_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_wait_for_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_wait_for_diagnostics_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonWaitForILeans.fromJson`.
 pub fn lean_lsp_inst_from_json_wait_for_ileans_from_json(
-    x: &lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::WaitForILeans,
-> {
+        x: &lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::WaitForILeans> {
     except(<lean_types::lean::data::lsp::extra::WaitForILeans as FromJson>::from_json::<Rt>(x))
 }
 lean_obj::import! {
@@ -1342,22 +805,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_wait_for_ileans_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWaitForILeans_fromJson___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonWaitForILeans`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_wait_for_ileans()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::WaitForILeans,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::WaitForILeans,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::WaitForILeans,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_wait_for_ileans_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_wait_for_ileans() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::WaitForILeans> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::WaitForILeans> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::WaitForILeans>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_wait_for_ileans_closure()))
 }
 /// `Lean.Lsp.instToJsonWaitForILeans.toJson`.
 pub fn lean_lsp_inst_to_json_wait_for_ileans_to_json(
-    x: lean_types::lean::data::lsp::extra::WaitForILeans,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::WaitForILeans) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1365,50 +819,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_wait_for_ileans_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWaitForILeans_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonWaitForILeans`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_wait_for_ileans()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::WaitForILeans,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::WaitForILeans,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::WaitForILeans,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_wait_for_ileans_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_wait_for_ileans() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::WaitForILeans> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::WaitForILeans> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::WaitForILeans>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_wait_for_ileans_closure()))
 }
 /// `Lean.Lsp.instFromJsonWaitForILeansParams.fromJson`.
 pub fn lean_lsp_inst_from_json_wait_for_ileans_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::data::lsp::extra::WaitForILeansParams,
-> {
-    except(
-        <lean_types::lean::data::lsp::extra::WaitForILeansParams as FromJson>::from_json::<Rt>(&x),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::data::lsp::extra::WaitForILeansParams> {
+    except(<lean_types::lean::data::lsp::extra::WaitForILeansParams as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonWaitForILeansParams.fromJson`.
     pap fn lean_lsp_inst_from_json_wait_for_ileans_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWaitForILeansParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonWaitForILeansParams`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_wait_for_ileans_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::data::lsp::extra::WaitForILeansParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::data::lsp::extra::WaitForILeansParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::data::lsp::extra::WaitForILeansParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_wait_for_ileans_params_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_wait_for_ileans_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::WaitForILeansParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::extra::WaitForILeansParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::extra::WaitForILeansParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_wait_for_ileans_params_closure()))
 }
 /// `Lean.Lsp.instToJsonWaitForILeansParams.toJson`.
 pub fn lean_lsp_inst_to_json_wait_for_ileans_params_to_json(
-    x: lean_types::lean::data::lsp::extra::WaitForILeansParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::data::lsp::extra::WaitForILeansParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -1416,270 +848,118 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_wait_for_ileans_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWaitForILeansParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonWaitForILeansParams`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_wait_for_ileans_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::data::lsp::extra::WaitForILeansParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::data::lsp::extra::WaitForILeansParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::data::lsp::extra::WaitForILeansParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_wait_for_ileans_params_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_wait_for_ileans_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::WaitForILeansParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::extra::WaitForILeansParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::extra::WaitForILeansParams>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_wait_for_ileans_params_closure()))
 }
 /// `Lean.Lsp.DependencyBuildMode.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_dependency_build_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_lsp_dependency_build_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Lsp.LeanFileProgressKind.processing.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_file_progress_kind_processing_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_file_progress_kind_processing_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.DependencyBuildMode.never.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_dependency_build_mode_never_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_dependency_build_mode_never_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.LeanFileProgressKind.fatalError.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_file_progress_kind_fatal_error_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_file_progress_kind_fatal_error_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.LeanFileProgressKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_file_progress_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_file_progress_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Lsp.DependencyBuildMode.always.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_dependency_build_mode_always_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_dependency_build_mode_always_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.LeanImportMetaKind.full.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_import_meta_kind_full_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_import_meta_kind_full_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.LeanImportMetaKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_import_meta_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_import_meta_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Lsp.LeanImportMetaKind.meta.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_import_meta_kind_meta_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_import_meta_kind_meta_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.LeanImportMetaKind.nonMeta.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_lean_import_meta_kind_non_meta_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_lean_import_meta_kind_non_meta_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.DependencyBuildMode.once.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_dependency_build_mode_once_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_dependency_build_mode_once_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonLeanDidOpenTextDocumentParams.toJson.spec_1`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_json_lean_did_open_text_document_params_to_json_spec_1<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-) -> lean_obj::Obj {
+pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_json_lean_did_open_text_document_params_to_json_spec_1<A1: lean_obj::Value,
+        A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        0 => {
-            let x_3: lean_obj::Obj = lean_obj::Value::into_obj(
-                <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-                    )
-                    .iter()
-                    .cloned()
-                    .collect(),
-                ),
-            );
-            x_3
-        }
-        1 => {
-            let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_6: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-                match i1_2
-                    .unbox()
-                    .unwrap_or_else(|| usize::from(i1_2.tag().expect("an object")))
-                {
-                    0 => i1_1,
-                    1 => {
-                        let i1_3: lean_obj::Obj =
-                            i1_2.ctor().expect("a constructor").field(0).clone();
-                        let i1_4: lean_obj::Obj =
-                            i1_2.ctor().expect("a constructor").field(1).clone();
-                        let i1_5: lean_obj::Obj = lean_obj::Value::into_obj(
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
-                                i1_1.clone(),
-                            )
-                            .push(i1_3.clone()),
-                        );
-                        let i1_6: lean_obj::Obj = {
-                            let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) =
-                                (i1_5.clone(), i1_4.clone());
-                            match i2_2
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                            {
-                                0 => i2_1,
-                                1 => {
-                                    let i2_3: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(0).clone();
-                                    let i2_4: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(1).clone();
-                                    let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
-                                    let i2_6: lean_obj::Obj =
-                                        call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                            i2_5.clone(),
-                                            i2_4.clone(),
-                                        );
-                                    i2_6
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        i1_6
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            let x_7: lean_obj::Obj = {
-                let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_5.clone(), x_6.clone());
-                match i1_1
-                    .unbox()
-                    .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-                {
-                    0 => {
-                        let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<
-                            lean_obj::Obj,
-                        > as lean_types::ListApi<
-                            lean_obj::Obj,
-                        >>::from_vec(
-                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2),
-                            )
-                            .iter()
-                            .cloned()
-                            .collect(),
-                        ));
-                        i1_3
-                    }
-                    1 => {
-                        let i1_4: lean_obj::Obj =
-                            i1_1.ctor().expect("a constructor").field(0).clone();
-                        let i1_5: lean_obj::Obj =
-                            i1_1.ctor().expect("a constructor").field(1).clone();
-                        let i1_6: lean_obj::Obj = {
-                            let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) =
-                                (i1_2.clone(), i1_4.clone());
-                            match i2_2
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(i2_2.tag().expect("an object")))
-                            {
-                                0 => i2_1,
-                                1 => {
-                                    let i2_3: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(0).clone();
-                                    let i2_4: lean_obj::Obj =
-                                        i2_2.ctor().expect("a constructor").field(1).clone();
-                                    let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
-                                    let i2_6: lean_obj::Obj =
-                                        call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                            i2_5.clone(),
-                                            i2_4.clone(),
-                                        );
-                                    i2_6
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        let i1_7: lean_obj::Obj = {
-                            let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) =
-                                (i1_5.clone(), i1_6.clone());
-                            match i2_1
-                                .unbox()
-                                .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
-                            {
-                                0 => {
-                                    let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2)).iter().cloned().collect()));
-                                    i2_3
-                                }
-                                1 => {
-                                    let i2_4: lean_obj::Obj =
-                                        i2_1.ctor().expect("a constructor").field(0).clone();
-                                    let i2_5: lean_obj::Obj =
-                                        i2_1.ctor().expect("a constructor").field(1).clone();
-                                    let i2_6: lean_obj::Obj =
-                                        call_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-                                            i2_2.clone(),
-                                            i2_4.clone(),
-                                        );
-                                    let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_lsp_insttojsonleandidopentextdocumentparams_tojson_spec_1(i2_5.clone(), i2_6.clone());
-                                    i2_7
-                                }
-                                _ => unreachable!("a constructor the case lists"),
-                            }
-                        };
-                        i1_7
-                    }
-                    _ => unreachable!("a constructor the case lists"),
-                }
-            };
-            x_7
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+    match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
+        "an object"))) { 0 => { let x_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_2)).iter().cloned().collect())); x_3 } 1 => { let x_4: lean_obj::Obj = x_1.ctor().expect(
+        "a constructor").field(0).clone(); let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+         match i1_2.unbox().unwrap_or_else(|| usize::from(i1_2.tag().expect(
+        "an object"))) { 0 => {  i1_1 } 1 => { let i1_3: lean_obj::Obj = i1_2.ctor().expect("a constructor").field(
+        0).clone(); let i1_4: lean_obj::Obj = i1_2.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i1_1.clone()).push(i1_3.clone()));
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; i1_6 } _ => unreachable!(
+        "a constructor the case lists") } }; let x_7: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj,
+        lean_obj::Obj,) = (x_5.clone(), x_6.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(
+        i1_1.tag().expect("an object"))) { 0 => { let i1_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_2)).iter().cloned().collect())); i1_3 } 1 => { let i1_4: lean_obj::Obj = i1_1.ctor().expect(
+        "a constructor").field(0).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_6: lean_obj::Obj = { let (i2_1, i2_2,): (lean_obj::Obj, lean_obj::Obj,) = (i1_2.clone(), i1_4.clone(),);
+         match i2_2.unbox().unwrap_or_else(|| usize::from(i2_2.tag().expect(
+        "an object"))) { 0 => {  i2_1 } 1 => { let i2_3: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(
+        0).clone(); let i2_4: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(1).clone();
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(i2_1.clone()).push(i2_3.clone()));
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_5.clone(), i2_4.clone());
+        i2_6 } _ => unreachable!("a constructor the case lists") } }; let i1_7: lean_obj::Obj = { let (i2_1, i2_2,): (
+        lean_obj::Obj, lean_obj::Obj,) = (i1_5.clone(), i1_6.clone(),);  match i2_1.unbox().unwrap_or_else(|| usize::from(
+        i2_1.tag().expect("an object"))) { 0 => { let i2_3: lean_obj::Obj = lean_obj::Value::into_obj(
+        <lean_types::List<lean_obj::Obj> as lean_types::ListApi<lean_obj::Obj>>::from_vec(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_2)).iter().cloned().collect())); i2_3 } 1 => { let i2_4: lean_obj::Obj = i2_1.ctor().expect(
+        "a constructor").field(0).clone(); let i2_5: lean_obj::Obj = i2_1.ctor().expect("a constructor").field(1).clone();
+        let i2_6: lean_obj::Obj = call_l_list_foldl_at_00array_appendlist_spec_0_redarg(i2_2.clone(), i2_4.clone());
+        let i2_7: lean_obj::Obj = call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00lean_lsp_insttojsonleandidopentextdocumentparams_tojson_spec_1(
+        i2_5.clone(), i2_6.clone()); i2_7 } _ => unreachable!("a constructor the case lists") } };
+        i1_7 } _ => unreachable!("a constructor the case lists") } }; x_7 } _ => unreachable!(
+        "a constructor the case lists") }
+}
 }

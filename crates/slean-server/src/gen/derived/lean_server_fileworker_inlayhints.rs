@@ -7,21 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Server.FileWorker.instInhabitedInlayHintState.default`.
-pub fn lean_server_file_worker_inst_inhabited_inlay_hint_state_default()
--> lean_types::lean::server::file_worker::inlay_hints::InlayHintState {
-    <lean_types::lean::server::file_worker::inlay_hints::InlayHintState as Inhabited>::default_value(
-    )
+pub fn lean_server_file_worker_inst_inhabited_inlay_hint_state_default() -> lean_types::lean::server::file_worker::inlay_hints::InlayHintState {
+    <lean_types::lean::server::file_worker::inlay_hints::InlayHintState as Inhabited>::default_value()
 }
 /// `Lean.Server.FileWorker.instInhabitedInlayHintState`: its default (a one-field class is its field).
-pub fn lean_server_file_worker_inst_inhabited_inlay_hint_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::inlay_hints::InlayHintState,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::inlay_hints::InlayHintState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::inlay_hints::InlayHintState>>::mk(<lean_types::lean::server::file_worker::inlay_hints::InlayHintState as Inhabited>::default_value())
+pub fn lean_server_file_worker_inst_inhabited_inlay_hint_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::inlay_hints::InlayHintState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::inlay_hints::InlayHintState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::inlay_hints::InlayHintState>>::mk(
+        <lean_types::lean::server::file_worker::inlay_hints::InlayHintState as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16`: `deriving TypeName`'s name of `Lean.Server.FileWorker.InlayHintState`.
-pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_inlay_hints_3310298766_hyg_ctx_hyg_16()
--> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("InlayHintState"))
+pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_inlay_hints_3310298766_hyg_ctx_hyg_16() -> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
+        "Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new(
+        "InlayHintState"))
+}
 }
