@@ -46,4 +46,19 @@ slean_version::if_lt_4_36! {
     pub fn check_prop(e: &Expr) -> ArrowPropResult {
         crate::infer_type::exports::check_prop(e, Nat::small(0))
     }
+
+    /// v4.35's `throwApplyError` (no `useAnnotations` flag; v4.33 has its v4.35 form): moved from
+    /// slean-tactic with Lean.Meta.Tactic.Apply.
+    pub fn throw_apply_error(
+        m: &mut MetaM<'_>,
+        mvar_id: lean_types::lean::expr::MVarId,
+        e_type: Expr,
+        conclusion: lean_types::Option<Expr>,
+        target: Expr,
+        term: lean_types::Option<lean_types::lean::message::MessageData>,
+    ) -> MetaResult<Obj> {
+        crate::meta_tactic::apply::exports::throw_apply_error(
+            m, mvar_id, e_type, conclusion, target, term, false,
+        )
+    }
 }
