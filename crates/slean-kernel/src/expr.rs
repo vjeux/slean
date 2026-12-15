@@ -122,7 +122,7 @@ pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u3
         if s1 >= n.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(i) = n.view()
+        if let Shape::BVar(i) = n.shape()
             && i >= s1
         {
             return Some(st.mk_bvar(i + d));
@@ -142,7 +142,7 @@ pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u
         if s1 >= n.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(i) = n.view()
+        if let Shape::BVar(i) = n.shape()
             && i >= s1
         {
             return Some(st.mk_bvar(i - d));
@@ -169,7 +169,7 @@ pub(crate) fn instantiate_from<T: TermsMut>(
         if s1 >= node.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(vidx) = node.view()
+        if let Shape::BVar(vidx) = node.shape()
             && vidx >= s1
         {
             return Some(if vidx - s1 < n {
@@ -199,7 +199,7 @@ pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprI
         if off >= node.loose_bvar_range() {
             return Some(m);
         }
-        if let ExprView::BVar(vidx) = node.view()
+        if let Shape::BVar(vidx) = node.shape()
             && vidx >= off
         {
             return Some(if vidx - off < n {
@@ -253,16 +253,16 @@ pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
         if seen.insert((e.raw(), i), ()).is_some() {
             return false;
         }
-        match n.view() {
-            ExprView::BVar(v) => v == i,
-            ExprView::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+        match n.shape() {
+            Shape::BVar(v) => v == i,
+            Shape::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
+            Shape::Lam(t, b, _) | Shape::Pi(t, b, _) => {
                 go(st, t, i, seen) || go(st, b, i + 1, seen)
             }
-            ExprView::Let(_, t, v, b, _) => {
+            Shape::Let(t, v, b, _) => {
                 go(st, t, i, seen) || go(st, v, i, seen) || go(st, b, i + 1, seen)
             }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, i, seen),
+            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, i, seen),
             _ => false,
         }
     }
@@ -285,12 +285,12 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
         if !node.has_level_param() {
             return Some(m);
         }
-        match node.view() {
-            ExprView::Sort(l) => {
+        match node.shape() {
+            Shape::Sort(l) => {
                 let l2 = st.instantiate_level(l, ps, ls);
                 Some(st.mk_sort(l2))
             }
-            ExprView::Const(c, us) => {
+            Shape::Const(c, us) => {
                 let us2 = if let Some(&r) = lcache.get(&us.raw()) {
                     r
                 } else {
@@ -328,7 +328,7 @@ pub(crate) fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     let fnode = st.expr(f);
     if fnode.loose_bvar_range() == 0 {
         st.mk_apps(f, &args[i..])
-    } else if let ExprView::BVar(v) = fnode.view()
+    } else if let Shape::BVar(v) = fnode.shape()
         && (v as usize) < i
     {
         // A variable bound outside the consumed lambdas (a term with loose variables) is left
@@ -378,20 +378,20 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
         if seen.insert((a.raw(), b.raw()), ()).is_some() {
             return true;
         }
-        match (na.view(), nb.view()) {
-            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+        match (na.shape(), nb.shape()) {
+            (Shape::App(f1, a1), Shape::App(f2, a2)) => {
                 go(st, f1, f2, seen) && go(st, a1, a2, seen)
             }
-            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
-            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+            (Shape::Lam(t1, b1, _), Shape::Lam(t2, b2, _))
+            | (Shape::Pi(t1, b1, _), Shape::Pi(t2, b2, _)) => {
                 go(st, t1, t2, seen) && go(st, b1, b2, seen)
             }
-            (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
+            (Shape::Let(t1, v1, b1, n1), Shape::Let(t2, v2, b2, n2)) => {
                 n1 == n2 && go(st, t1, t2, seen) && go(st, v1, v2, seen) && go(st, b1, b2, seen)
             }
-            (ExprView::MData(_, x1), ExprView::MData(_, x2)) => go(st, x1, x2, seen),
-            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
-                s1 == s2 && i1 == i2 && go(st, x1, x2, seen)
+            (Shape::MData(_, x1), Shape::MData(_, x2)) => go(st, x1, x2, seen),
+            (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
+                st.binder_name(a) == st.binder_name(b) && i1 == i2 && go(st, x1, x2, seen)
             }
             (va, vb) => va == vb,
         }
@@ -452,15 +452,13 @@ pub(crate) fn find<T: Terms>(
         if p(e, n) {
             return true;
         }
-        match n.view() {
-            ExprView::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                go(st, t, p, seen) || go(st, b, p, seen)
-            }
-            ExprView::Let(_, t, v, b, _) => {
+        match n.shape() {
+            Shape::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
+            Shape::Lam(t, b, _) | Shape::Pi(t, b, _) => go(st, t, p, seen) || go(st, b, p, seen),
+            Shape::Let(t, v, b, _) => {
                 go(st, t, p, seen) || go(st, v, p, seen) || go(st, b, p, seen)
             }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, p, seen),
+            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, p, seen),
             _ => false,
         }
     }

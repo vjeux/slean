@@ -64,9 +64,9 @@ pub use local::Local;
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
 pub use node::{
-    ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
-    LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView,
-    SUPPORT_MAX_RANGE,
+    ExprCold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR,
+    HAS_LEVEL_PARAM, LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode,
+    NameView, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};

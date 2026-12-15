@@ -328,11 +328,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn type_of_data(&self, ty: ExprId) -> bool {
         let mut h = ty;
         let mut k = 0u32;
-        while let ExprView::App(f, _) = self.ex(h).view() {
+        while let Shape::App(f, _) = self.ex(h).shape() {
             h = f;
             k += 1;
         }
-        let ExprView::Const(n, _) = self.ex(h).view() else {
+        let Shape::Const(n, _) = self.ex(h).shape() else {
             return false;
         };
         self.decl(n).is_some_and(|d| {
@@ -344,7 +344,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Term `ty` past `k` Pi binders, if it has them.
     fn strip_pis(&self, mut ty: ExprId, k: u32) -> Option<ExprId> {
         for _ in 0..k {
-            let ExprView::Pi(_, _, b, _) = self.ex(ty).view() else {
+            let Shape::Pi(_, b, _) = self.ex(ty).shape() else {
                 return None;
             };
             ty = b;
@@ -354,7 +354,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// Whether term `s` is a sort whose level is never zero.
     fn positive_sort(&self, s: ExprId) -> bool {
-        let ExprView::Sort(l) = self.ex(s).view() else {
+        let Shape::Sort(l) = self.ex(s).shape() else {
             return false;
         };
         self.positive_level(l)
@@ -694,7 +694,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(mut body) = value {
             let mut consumed = 0u32;
             while consumed < k64
-                && let ExprView::Lam(_, _, b, _) = self.ex(body).view()
+                && let Shape::Lam(_, b, _) = self.ex(body).shape()
             {
                 body = b;
                 consumed += 1;
@@ -721,7 +721,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut ty = d.cval().ty;
         let mut doms: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
         for i in 0..k64 {
-            let ExprView::Pi(_, dom, b, _) = self.ex(ty).view() else {
+            let Shape::Pi(dom, b, _) = self.ex(ty).shape() else {
                 break;
             };
             if mask >> i & 1 == 1 && self.is_prop_type(dom, &mut doms) {
@@ -754,7 +754,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Whether term `e` (under binders whose types are `doms`, innermost last) is a
     /// proposition, judging by its head's declared type (nano-lean's `prop_type`).
     fn is_prop_type(&self, e: ExprId, doms: &mut smallvec::SmallVec<[ExprId; 16]>) -> bool {
-        if let ExprView::Pi(_, d, b, _) = self.ex(e).view() {
+        if let Shape::Pi(d, b, _) = self.ex(e).shape() {
             doms.push(d);
             let r = self.is_prop_type(b, doms);
             doms.pop();
@@ -762,23 +762,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let mut h = e;
         let mut nargs = 0u32;
-        while let ExprView::App(f, _) = self.ex(h).view() {
+        while let Shape::App(f, _) = self.ex(h).shape() {
             h = f;
             nargs += 1;
         }
-        let ty = match self.ex(h).view() {
-            ExprView::Const(n, _) => match self.decl(n) {
+        let ty = match self.ex(h).shape() {
+            Shape::Const(n, _) => match self.decl(n) {
                 Some(d) => d.cval().ty,
                 None => return false,
             },
-            ExprView::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
+            Shape::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
                 Some(i) => doms[i],
                 None => return false,
             },
             _ => return false,
         };
         self.strip_pis(ty, nargs).is_some_and(|s| {
-            matches!(self.ex(s).view(), ExprView::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
+            matches!(self.ex(s).shape(), Shape::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
         })
     }
 

@@ -1185,9 +1185,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
-        match node.view() {
-            ExprView::NatSmall(_) => self.lit_type(true, infer_only),
-            ExprView::NatBig(n) => {
+        match node.shape() {
+            Shape::NatSmall(_) => self.lit_type(true, infer_only),
+            Shape::NatBig(n) => {
                 if nat_bytes(self.st.nat(n)) > nat_max_size() {
                     return reject(
                         "the kernel refused a `Nat` numeral because its size exceeds the maximum",
@@ -1195,14 +1195,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 }
                 self.lit_type(true, infer_only)
             }
-            ExprView::Str(_) => self.lit_type(false, infer_only),
-            ExprView::MData(_, x) => self.infer_core(x, infer_only),
-            ExprView::Proj(..) => self.infer_proj(e, infer_only),
-            ExprView::FVar(_) => match self.local_decl(e) {
+            Shape::Str(_) => self.lit_type(false, infer_only),
+            Shape::MData(_, x) => self.infer_core(x, infer_only),
+            Shape::Proj(..) => self.infer_proj(e, infer_only),
+            Shape::FVar(_) => match self.local_decl(e) {
                 Some(d) => Ok(d.ty),
                 None => reject("unknown free variable"),
             },
-            ExprView::MVar(_) => {
+            Shape::MVar(_) => {
                 if C::MVARS
                     && let Some(t) = self.ctx.mvar_type(&mut self.st, e)
                 {
@@ -1210,19 +1210,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 }
                 reject("kernel type checker does not support meta variables")
             }
-            ExprView::BVar(_) => unreachable!("loose bound variables are rejected above"),
-            ExprView::Sort(l) => {
+            Shape::BVar(_) => unreachable!("loose bound variables are rejected above"),
+            Shape::Sort(l) => {
                 if !infer_only {
                     self.check_level(l)?;
                 }
                 let sl = self.st.mk_succ(l);
                 Ok(self.st.mk_sort(sl))
             }
-            ExprView::Const(..) => self.infer_constant(e, infer_only),
-            ExprView::Lam(..) => self.infer_lambda(e, infer_only),
-            ExprView::Pi(..) => self.infer_pi(e, infer_only),
-            ExprView::App(..) => self.infer_app(e, infer_only),
-            ExprView::Let(..) => self.infer_let(e, infer_only),
+            Shape::Const(..) => self.infer_constant(e, infer_only),
+            Shape::Lam(..) => self.infer_lambda(e, infer_only),
+            Shape::Pi(..) => self.infer_pi(e, infer_only),
+            Shape::App(..) => self.infer_app(e, infer_only),
+            Shape::Let(..) => self.infer_let(e, infer_only),
         }
     }
 
@@ -2324,8 +2324,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// infos. Ids differ for alpha-equivalent terms whose binder names differ; their
     /// hashes do not, so unequal terms are told apart in O(1).
     fn alpha_eqv(&self, t: ExprId, s: ExprId) -> bool {
-        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
-        nt.hash() == ns.hash() && nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
+        self.st.expr_hash(t) == self.st.expr_hash(s)
+            && self.st.expr(t).kind() == self.st.expr(s).kind()
+            && expr_eqv(&self.st, t, s)
     }
 
     fn levels_def_eq(&mut self, a: LevelsId, b: LevelsId) -> bool {
@@ -2434,7 +2435,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     Some(v) => v,
                     None => instantiate_rev(&mut self.st, ds, subst),
                 };
-                let fv = self.open_binder(s, ns.binder_name(), vs, ns.binder_info(), None);
+                let fv = self.open_binder(s, self.st.binder_name(s), vs, ns.binder_info(), None);
                 subst.push(fv);
             } else {
                 subst.push(self.e.dont_care);

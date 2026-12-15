@@ -276,9 +276,9 @@ impl Checker<'_> {
     fn check_no_nested_aux(&self, n: NameId, e: ExprId) -> R<()> {
         let nested = self.names.nested;
         let st = &self.st;
-        if find(st, e, &mut |_, node| match node.view() {
-            ExprView::Const(c, _) => is_prefix_of(st, nested, c),
-            ExprView::Proj(s, _, _) => is_prefix_of(st, nested, s),
+        if find(st, e, &mut |x, node| match node.shape() {
+            Shape::Const(c, _) => is_prefix_of(st, nested, c),
+            Shape::Proj(..) => is_prefix_of(st, nested, st.binder_name(x)),
             _ => false,
         }) {
             return reject(format!(
@@ -931,7 +931,7 @@ impl<'d, 'n> AddInductive<'d, 'n> {
         find(
             &tc.st,
             t,
-            &mut |_, n| matches!(n.view(), ExprView::Const(c, _) if names.contains(&c)),
+            &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
         )
     }
 
@@ -1782,7 +1782,7 @@ impl ElimState<'_> {
             if find(
                 &tc.st,
                 a,
-                &mut |_, n| matches!(n.view(), ExprView::Const(c, _) if names.contains(&c)),
+                &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
             ) {
                 is_nested = true;
             }

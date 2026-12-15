@@ -1016,7 +1016,7 @@ fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
         if !seen.insert(e) {
             continue;
         }
-        match store.expr(e).view() {
+        match store.expr_view(e) {
             ExprView::Const(c, _) => {
                 if own.contains(&c) {
                     return true;

@@ -38,7 +38,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[inline(always)]
     pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
-            return self.env_get(env, n.raw_a());
+            return self.env_get(env, n.raw_x());
         }
         let env = if n.loose_bvar_range() == 0 {
             EnvId::EMPTY
@@ -114,18 +114,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
-        Ok(match n.view() {
-            ExprView::BVar(i) => self.env_get(env, i)?,
-            ExprView::Sort(l) => {
+        Ok(match n.shape() {
+            Shape::BVar(i) => self.env_get(env, i)?,
+            Shape::Sort(l) => {
                 let l = self.subst_level(sub, l);
                 self.mk_sort(l)
             }
-            ExprView::Const(c, ls) => {
+            Shape::Const(c, ls) => {
                 self.ensure_const(c)?;
                 let ls = self.subst_levels(sub, ls);
                 self.mk_const(c, ls)
             }
-            ExprView::App(..) => {
+            Shape::App(..) => {
                 // Spines up to `SPINE` arguments in fixed arrays (no bookkeeping per push).
                 const SPINE: usize = 16;
                 let mut args = [ExprId(0); SPINE];
@@ -152,28 +152,28 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 self.apply_head(fv, &vs[..k])?
             }
-            ExprView::Lam(..) => {
+            Shape::Lam(..) => {
                 let env = self.trim(env, e);
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Lam, open, e.0, env.0, sub.0, 0))
             }
-            ExprView::Pi(_, t, _, _) => {
+            Shape::Pi(t, _, _) => {
                 let d = self.eval(t, env, sub)?;
                 let env = self.trim(env, e);
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
-            ExprView::Let(_, _, val, body, _) => {
+            Shape::Let(_, val, body, _) => {
                 let v = self.eval(val, env, sub)?;
                 let env2 = self.push(env, v);
                 self.eval(body, env2, sub)?
             }
-            ExprView::NatSmall(v) => self.mk_nat_small(v),
-            ExprView::NatBig(id) => {
+            Shape::NatSmall(v) => self.mk_nat_small(v),
+            Shape::NatBig(id) => {
                 let v = self.st.nat(id).clone();
                 self.mk_nat(&v)
             }
-            ExprView::Str(s) => {
+            Shape::Str(s) => {
                 // A string of a theorem value decoded into the overlay is already there.
                 let s = if s.0 & LOCAL_BIT != 0 {
                     s
@@ -182,14 +182,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
-            ExprView::MData(_, x) => self.eval(x, env, sub)?,
-            ExprView::Proj(s, i, x) => {
+            Shape::MData(_, x) => self.eval(x, env, sub)?,
+            Shape::Proj(i, x) => {
+                // The structure's name is in the node's cold half (spec 014 DEC-14).
+                let s = self.st.binder_name(e);
                 self.ensure_const(s)?;
                 let xv = self.eval(x, env, sub)?;
                 self.proj(s, i, xv)
             }
-            ExprView::FVar(_) => return reject("unexpected free variable in a declaration"),
-            ExprView::MVar(_) => {
+            Shape::FVar(_) => return reject("unexpected free variable in a declaration"),
+            Shape::MVar(_) => {
                 return reject("kernel type checker does not support meta variables");
             }
         })

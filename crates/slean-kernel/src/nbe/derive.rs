@@ -218,7 +218,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         } else {
             d.value
         };
-        while let ExprView::Lam(_, _, b, _) = self.ex(e).view() {
+        while let Shape::Lam(_, b, _) = self.ex(e).shape() {
             arity += 1;
             e = b;
         }

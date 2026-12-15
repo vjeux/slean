@@ -91,11 +91,11 @@ fn chunk_boundaries_do_not_matter() {
     let a = read_bytes(text.as_bytes(), 1).expect("read");
     let b = read_bytes(text.as_bytes(), 8).expect("read");
     let ha = match &a.decls[0] {
-        ExportDecl::Constant(c) => a.store.expr(c.cval().ty).hash(),
+        ExportDecl::Constant(c) => a.store.expr_hash(c.cval().ty),
         _ => panic!(),
     };
     let hb = match &b.decls[0] {
-        ExportDecl::Constant(c) => b.store.expr(c.cval().ty).hash(),
+        ExportDecl::Constant(c) => b.store.expr_hash(c.cval().ty),
         _ => panic!(),
     };
     assert_eq!(ha, hb);
@@ -153,13 +153,19 @@ fn names_and_levels_across_chunks_do_not_matter() {
     // hashes, not their ids (which a parallel read assigns in any order).
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));
-        let kids = match n.view() {
+        let kids = match s.expr_view(ExprId(id)) {
             ExprView::App(f, a) => [f.0, a.0, u32::MAX],
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
             ExprView::Let(_, t, v, b, _) => [t.0, v.0, b.0],
             _ => [u32::MAX; 3],
         };
-        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+        (
+            n.kind(),
+            s.expr_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+            kids,
+        )
     };
     for threads in [3, 8] {
         let many = read_fast(&src, text.len() as u64, threads, ReadOptions::default())
@@ -226,12 +232,18 @@ fn names_interned_by_parsers_do_not_matter() {
     assert!(chunking(len, 3).1 > 8, "several chunks per parser");
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));
-        let kids = match n.view() {
+        let kids = match s.expr_view(ExprId(id)) {
             ExprView::App(f, a) => [f.0, a.0, u32::MAX],
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
             _ => [u32::MAX; 3],
         };
-        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+        (
+            n.kind(),
+            s.expr_hash(ExprId(id)),
+            n.loose_bvar_range(),
+            n.flags(),
+            kids,
+        )
     };
     let names = |e: &Export| -> Vec<String> {
         e.decls
@@ -293,12 +305,13 @@ fn a_deferred_index_finds_the_leaves() {
             let mut local = deferred.store.local();
             for id in 0..5 {
                 let node = deferred.store.expr(ExprId(id));
-                let again = local.intern_expr(node.view());
+                let view = deferred.store.expr_view(ExprId(id));
+                let again = local.intern_expr(view);
                 if node.kind().is_leaf() {
                     assert_eq!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
                 } else {
                     assert_ne!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
-                    assert_eq!(local.expr_view(again), node.view());
+                    assert_eq!(local.expr_view(again), view);
                 }
             }
         }
