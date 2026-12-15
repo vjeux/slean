@@ -1131,6 +1131,57 @@ pub fn trim_system_heap() {
     }
 }
 
+/// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
+/// before anything allocates much): Rust's allocations above this allocator's blocks, and Lean's
+/// large arrays, go to glibc. Its mmap threshold grows to 32 MiB once a large block is freed, which
+/// then pulls large buffers into the arenas, where their memory stays as fragmentation after they
+/// are freed (Order/Filter/Basic, olean/db's census, Dec 15: 145 MiB of arenas, 60 MiB of it
+/// free); a fixed threshold of 256 KiB sends them to their own mappings, given back on free, a trim
+/// threshold of 128 KiB gives an arena's top back sooner, and two arenas bound the per-thread
+/// arenas' spread (max RSS 797 MB -> 746-753 MB on that module, no wall time cost). Each setting is
+/// `SLEAN_TUNE`'s (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps
+/// glibc's default), and glibc's own environment settings (`MALLOC_ARENA_MAX`,
+/// `MALLOC_MMAP_THRESHOLD_`, `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set.
+/// Compiled Lean programs keep glibc's defaults: only slean's driver calls this.
+pub fn tune_system_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        let set = |k: &str| std::env::var_os(k).is_some();
+        if std::env::var("GLIBC_TUNABLES").is_ok_and(|t| t.contains("glibc.malloc.")) {
+            return;
+        }
+        let knob = |key: &str, default: u32, env: &str| {
+            (!set(env))
+                .then(|| slean_config::tune::<u32>(key).unwrap_or(default))
+                .filter(|v| *v > 0)
+        };
+        let settings = [
+            (
+                libc::M_ARENA_MAX,
+                knob("glibc-arena-max", 2, "MALLOC_ARENA_MAX"),
+                1,
+            ),
+            (
+                libc::M_MMAP_THRESHOLD,
+                knob("glibc-mmap-threshold-kib", 256, "MALLOC_MMAP_THRESHOLD_"),
+                1024,
+            ),
+            (
+                libc::M_TRIM_THRESHOLD,
+                knob("glibc-trim-threshold-kib", 128, "MALLOC_TRIM_THRESHOLD_"),
+                1024,
+            ),
+        ];
+        for (param, value, unit) in settings {
+            if let Some(v) = value {
+                // SAFETY: `mallopt` sets one of the C library allocator's parameters under its lock; any
+                // thread may call it at any time.
+                unsafe { libc::mallopt(param, (v as i64 * unit).min(i32::MAX as i64) as i32) };
+            }
+        }
+    }
+}
+
 /// What a sweep gives back to the system (spec 010 FR18).
 #[derive(Clone, Copy, PartialEq)]
 enum Purge {

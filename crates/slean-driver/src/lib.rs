@@ -174,6 +174,8 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
 /// `ported.txt`.
 pub fn main(ported: &'static str) {
     let _ = PORTED.set(ported);
+    // spec 010 FR38: glibc's heap tuned before anything allocates much
+    slean_rt::alloc::tune_system_heap();
     // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,
     // before any tool reads it (perf-db; one `stat` once done).
     slean_cdn::core::ensure_own();

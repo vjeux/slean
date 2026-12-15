@@ -470,6 +470,18 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The MiB of empty segments kept for reuse when a burst's memory goes back (default 64).",
     ),
     e(
+        "glibc-arena-max",
+        "slean's processes: glibc's maximum number of malloc arenas (default 2; 0: glibc's default), unless MALLOC_ARENA_MAX is set (spec 010 FR38).",
+    ),
+    e(
+        "glibc-mmap-threshold-kib",
+        "slean's processes: glibc's fixed mmap threshold in KiB (default 256; 0: glibc's growing default), unless MALLOC_MMAP_THRESHOLD_ is set (spec 010 FR38).",
+    ),
+    e(
+        "glibc-trim-threshold-kib",
+        "slean's processes: glibc's trim threshold in KiB (default 128; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
+    ),
+    e(
         "nbe-session-log2",
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
     ),
