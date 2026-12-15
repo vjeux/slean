@@ -76,16 +76,16 @@ fn collect_above_threshold(
         );
         lean_obj::Obj::boxed(r as usize)
     });
-    lc::meta::diagnostics::collect_above_threshold::<Name>(
-        slean_init::lean_globals::init::prelude::INST_B_EQ.get(),
-        slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME.get(),
+    crate::diagnostics::exports::collect_above_threshold_e(
+        lean_obj::retype_ref(slean_init::lean_globals::init::prelude::INST_B_EQ.get()),
+        lean_obj::retype_ref(slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME.get()),
         counters.obj(),
         threshold.clone(),
         p.into_obj(),
         lt.into_obj(),
     )
     .iter()
-    .map(|e| (e.fst().clone(), e.snd().clone()))
+    .map(|e| (Name::from_obj(e.fst().clone()), e.snd().clone()))
     .collect()
 }
 

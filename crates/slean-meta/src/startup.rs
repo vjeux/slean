@@ -156,10 +156,10 @@ pub fn register_simple_scoped_env_extension_ex(
         log_writes,
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<
-        lean_obj::Obj,
-        lean_obj::Obj,
-    >(lean_obj::Shared::new(descr).into_inner())
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(lean_obj::retype(
+        lean_obj::Shared::new(descr).into_inner(),
+    ))
+    .map(lean_obj::Value::from_obj)
 }
 
 /// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
@@ -248,9 +248,10 @@ pub fn register_reserved_name_action(
                 .map_err(lean_obj::Value::into_obj)
         },
     );
-    lean_calls::lean::reserved_name_action::register_reserved_name_action(
+    crate::reserved_name_action::register_reserved_name_action(
         lean_obj::Shared::new(c.into_obj()).into_inner(),
     )
+    .map(|()| lean_obj::Obj::boxed(0))
 }
 
 /// `registerReservedNamePredicate p` for a predicate closure over an exported entry.
