@@ -128,6 +128,7 @@ pub fn mk_tactic_info(
 ) -> Res<Info> {
     let elaborator = t.ctx().to_context().elaborator().clone();
     let mctx_after = meta(t).mctx();
+    // Note: `get_unsolved_goal_mvar_ids` prunes solved goals as a side effect; always call it.
     let goals_after = get_unsolved_goal_mvar_ids(t)?;
     Ok(Info::of_tactic_info(TacticInfo::mk(
         ElabInfo::mk(elaborator, stx),
@@ -145,8 +146,19 @@ pub fn with_tactic_info_context<R>(
     stx: &Syntax,
     x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
 ) -> Res<R> {
-    let mctx_before = meta(t).mctx();
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    if !meta(t).inner().with_state(|s| s.info_state().enabled()) {
+        let r = x(t)?;
+        let _ = get_unsolved_goal_mvar_ids(t)?;
+        return Ok(r);
+    }
+    let mctx_before = if slean_elab::info_tree::batch::elide_tactic_before_state() {
+        slean_core::rt::imports::metavar_context_default()
+    } else {
+        meta(t).mctx()
+    };
     let stx = stx.clone();
     with_info_context(t, x, move |t| {
         mk_tactic_info(t, mctx_before, goals_before, stx)
@@ -1478,8 +1490,16 @@ lean_obj::import! {
 /// `mkInitialTacticInfo stx`: the action building the tactic's info node from the metavariable
 /// context and unsolved goals before it runs.
 pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
-    let mctx_before = meta(t).mctx();
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    let mctx_before = if !meta(t).inner().with_state(|s| s.info_state().enabled())
+        || slean_elab::info_tree::batch::elide_tactic_before_state()
+    {
+        slean_core::rt::imports::metavar_context_default()
+    } else {
+        meta(t).mctx()
+    };
     Ok(mk_tactic_info_pap(
         mctx_before.into_obj(),
         goals_before.into_obj(),

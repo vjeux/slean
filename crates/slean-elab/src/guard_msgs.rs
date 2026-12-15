@@ -411,6 +411,9 @@ pub fn elab_guard_msgs(
     if !is_of_kind(&stx, &kind(&["Lean", "guardMsgsCmd"])) {
         return unsupported();
     }
+    // spec 023 FR8: `#guard_msgs` may wrap `#info_trees`, `set_option ... in`, `try?`, or custom
+    // `elab` commands that inspect `InfoTree`; force full info recording for its dynamic extent.
+    let _full = crate::info_tree::batch::enter_full_info();
     let dc = arg(&stx, 0);
     let dc_q = if crate::port_util::is_none(&dc) {
         None

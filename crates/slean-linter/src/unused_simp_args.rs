@@ -6,10 +6,8 @@
 #![forbid(unsafe_code)]
 
 use crate::rt_helpers::get_linter_options;
-use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
@@ -39,7 +37,7 @@ fn s(text: &str) -> MessageData {
 pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
     use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::elab::command::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::{CustomInfoApi as _, InfoStateApi as _};
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     use lean_types::lean::syntax::RangeApi as _;
     let lo = get_linter_options(m)?;
     if !crate::init::get_linter_value(&name(&["linter", "unusedSimpArgs"]), true, &lo) {
@@ -51,74 +49,64 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
     {
         return Ok(());
     }
-    let trees: Vec<InfoTree> = m.with_state(|st| {
-        st.info_state().trees().foldl(Vec::new(), |mut v, t| {
-            v.push(t.clone());
-            v
-        })
-    });
-    let info_ty = name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"]);
+    let pa_trees = m.with_state(|st| st.info_state().trees().clone());
+    // spec 023 FR8: read `UnusedSimpArgsInfo` entries from the shared single-pass command summary.
+    let summary = crate::info_summary::get_or_build(&pa_trees);
+    if summary.unused_simp_infos.is_empty() {
+        return Ok(());
+    }
     let simp_kinds = [
         name(&["Lean", "Parser", "Tactic", "simpAll"]),
         name(&["Lean", "Parser", "Tactic", "simp"]),
     ];
     // `masksMap`: the masks by range, in insertion order
     let mut masks: Vec<((usize, usize), Syntax, Vec<bool>)> = Vec::new();
-    for tree in &trees {
-        crate::info_util::visit_m_post(tree, None, &mut |_, info, _| -> Result<(), Exception> {
-            let InfoView::OfCustomInfo { i: ci } = info.view() else {
-                return Ok(());
-            };
-            let Some(v) = crate::info_util::dynamic_get(ci.value(), &info_ty) else {
-                return Ok(());
-            };
-            let mask: Vec<bool> = LArray::<Obj>::from_obj(v)
-                .iter()
-                .map(|b| b.unbox().unwrap_or(0) != 0)
-                .collect();
-            let info_stx = ci.stx().clone();
-            let Some(r) = slean_data::vocab::syntax::get_range_q(&info_stx, true)
-                .get()
-                .cloned()
-            else {
-                return Ok(());
-            };
-            let key = (
-                r.start().byte_idx().to_small().unwrap_or(usize::MAX),
-                r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
-            );
-            let k = lean_calls::init::prelude::get_kind(info_stx.clone());
-            if !simp_kinds.contains(&k) {
-                return Ok(());
-            }
-            let acc = match masks.iter().find(|e| e.0 == key) {
-                Some((_, _, prev)) => {
-                    if mask.len() != prev.len() {
-                        let msg = [
-                            s("Simp argument mask size mismatch: "),
-                            nat_msg(prev.len()),
-                            s(" vs. "),
-                            nat_msg(mask.len()),
-                        ]
-                        .into_iter()
-                        .reduce(MessageData::compose)
-                        .unwrap();
-                        slean_elab::log::throw_error_at::<()>(m, &info_stx, msg)?;
-                        return Ok(());
-                    }
-                    mask.iter()
-                        .zip(prev.iter())
-                        .map(|(a, b)| *a || *b)
-                        .collect()
+    for (info_stx, v) in &summary.unused_simp_infos {
+        let info_stx = info_stx.clone();
+        let mask: Vec<bool> = LArray::<Obj>::from_obj(v.clone())
+            .iter()
+            .map(|b| b.unbox().unwrap_or(0) != 0)
+            .collect();
+        let Some(r) = slean_data::vocab::syntax::get_range_q(&info_stx, true)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let key = (
+            r.start().byte_idx().to_small().unwrap_or(usize::MAX),
+            r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
+        );
+        let k = lean_calls::init::prelude::get_kind(info_stx.clone());
+        if !simp_kinds.contains(&k) {
+            continue;
+        }
+        let acc = match masks.iter().find(|e| e.0 == key) {
+            Some((_, _, prev)) => {
+                if mask.len() != prev.len() {
+                    let msg = [
+                        s("Simp argument mask size mismatch: "),
+                        nat_msg(prev.len()),
+                        s(" vs. "),
+                        nat_msg(mask.len()),
+                    ]
+                    .into_iter()
+                    .reduce(MessageData::compose)
+                    .unwrap();
+                    slean_elab::log::throw_error_at::<()>(m, &info_stx, msg)?;
+                    continue;
                 }
-                None => mask,
-            };
-            match masks.iter_mut().find(|e| e.0 == key) {
-                Some(e) => *e = (key, info_stx, acc),
-                None => masks.push((key, info_stx, acc)),
+                mask.iter()
+                    .zip(prev.iter())
+                    .map(|(a, b)| *a || *b)
+                    .collect()
             }
-            Ok(())
-        })?;
+            None => mask,
+        };
+        match masks.iter_mut().find(|e| e.0 == key) {
+            Some(e) => *e = (key, info_stx, acc),
+            None => masks.push((key, info_stx, acc)),
+        }
     }
     // `qsort (·.1.start < ·.1.start)`: one `simp` per start position
     masks.sort_by_key(|e| e.0.0);
