@@ -376,6 +376,10 @@ pub struct TypeDb {
     pub inhabited: std::sync::Mutex<FxHashMap<String, String>>,
     /// The derived `Inhabited` defaults left out, and why.
     pub inhabited_skipped: std::sync::Mutex<Vec<String>>,
+    /// The other derived instances lean-derive cannot generate yet, and why (a field depending on
+    /// another field, a field type without the class): `abi-gen --safe` lists them, so a port
+    /// that needs one knows it stays compiled (spec 002 FR17).
+    pub derive_skipped: std::sync::Mutex<Vec<String>>,
     /// `<structure>.<field>`: the object fields whose safe views get an in-place update
     /// `update_<field>` (spec 016 FR49; `abi-gen --safe` reads them from
     /// crates/lean-abi-gen/updates.txt).
@@ -672,6 +676,7 @@ impl TypeDb {
             struct_fields: Default::default(),
             inhabited: Default::default(),
             inhabited_skipped: Default::default(),
+            derive_skipped: Default::default(),
             updates: Default::default(),
             updates_emitted: Default::default(),
             keep_types: None,
