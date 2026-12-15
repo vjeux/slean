@@ -2268,7 +2268,7 @@ pub fn eval_rec_call(
             )?;
             let attempt = (|| -> Res<()> {
                 if rel == GuessLexRel::Eq {
-                    lean_calls::lean::meta::tactic::refl::refl(m, mvar_id.clone(), true)?;
+                    slean_meta::meta_tactic::refl::exports::refl(m, mvar_id.clone(), true)?;
                 } else {
                     let caller_name = caller_name.clone();
                     let d = decr_tactic_q.clone();

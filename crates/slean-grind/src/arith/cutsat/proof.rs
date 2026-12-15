@@ -310,7 +310,7 @@ fn declare_in_epoch(
 
 fn poly_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
     (
-        lean_calls::init::data::int::linear::INST_B_EQ_POLY
+        slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY
             .get()
             .as_obj()
             .clone(),
@@ -323,7 +323,7 @@ fn poly_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
 
 fn expr_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
     (
-        lean_calls::init::data::int::linear::INST_B_EQ_EXPR
+        slean_init::lean_globals::init::data::int::linear::INST_B_EQ_EXPR
             .get()
             .as_obj()
             .clone(),

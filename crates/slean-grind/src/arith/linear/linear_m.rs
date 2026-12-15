@@ -350,7 +350,7 @@ pub fn diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<LBool> 
     let Some(v) = poly_eval_q(m, c.p())?.get().cloned() else {
         return Ok(LBool::Undef);
     };
-    Ok(to_lbool(!lean_calls::init::data::rat::basic::dec_eq(&v, &rat::of_int(Int::from_i64(0)))))
+    Ok(to_lbool(!slean_init::derived::inst_decidable_eq_rat_dec_eq(&v, &rat::of_int(Int::from_i64(0)))))
 }
 
 /// `resetAssignmentFrom x`: the assignment shrunk to its first `x` values.

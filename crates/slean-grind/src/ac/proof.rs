@@ -107,7 +107,7 @@ impl KeyOps for SeqOps {
         crate::derived::lean_meta_grind_ac_inst_hashable_seq_lean_hash(Seq::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_calls::init::grind::ac::inst_b_eq_seq_beq(Seq::cast_ref(a), Seq::cast_ref(b))
+        slean_init::derived::lean_grind_ac_inst_beq_seq_beq(Seq::cast_ref(a), Seq::cast_ref(b))
     }
 }
 
@@ -118,7 +118,7 @@ impl KeyOps for ExprOps {
         crate::derived::lean_meta_grind_ac_inst_hashable_expr_lean_hash(AcExpr::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        lean_calls::init::grind::ac::inst_b_eq_expr_beq(AcExpr::cast_ref(a), AcExpr::cast_ref(b))
+        slean_init::derived::lean_grind_ac_inst_beq_expr_beq(AcExpr::cast_ref(a), AcExpr::cast_ref(b))
     }
 }
 
@@ -1105,7 +1105,7 @@ pub fn propagate_eq(
     cb: &EqCnstr,
 ) -> Res<()> {
     // `assert! ca.rhs == cb.rhs`.
-    if !lean_calls::init::grind::ac::inst_b_eq_seq_beq(ca.rhs(), cb.rhs()) {
+    if !slean_init::derived::lean_grind_ac_inst_beq_seq_beq(ca.rhs(), cb.rhs()) {
         let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
         let _ = slean_init::core_data::init::prelude::panic(
             &unit,

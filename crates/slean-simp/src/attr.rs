@@ -139,7 +139,7 @@ pub fn context_mk_default(
 ) -> slean_meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
     let thms = get_simp_theorems(m.core_mut())?;
     let congr = crate::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.core_mut())?;
-    let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+    let config = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
         .get()
         .clone();
     crate::types::exports::mk_context(

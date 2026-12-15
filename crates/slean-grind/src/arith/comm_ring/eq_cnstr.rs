@@ -160,7 +160,7 @@ fn ring_sub(a: RingExpr, b: RingExpr) -> RingExpr {
 
 /// `p == q` (`instBEqPoly`).
 fn poly_beq(p: &Poly, q: &Poly) -> bool {
-    lean_calls::init::grind::ring::comm_solver::inst_b_eq_poly_beq(p, q)
+    slean_init::derived::lean_grind_comm_ring_inst_beq_poly_beq(p, q)
 }
 
 /// `c.denoteExpr` at `RingM`.
@@ -1283,7 +1283,7 @@ struct PropKey {
 impl PropKey {
     fn new(k: Int, p: Poly) -> Self {
         let hash =
-            lean_containers::Key::key_hash(&k) ^ lean_calls::init::grind::ring::comm_solver::inst_hashable_poly_hash(&p).rotate_left(1);
+            lean_containers::Key::key_hash(&k) ^ slean_init::derived::lean_grind_comm_ring_inst_hashable_poly_hash(&p).rotate_left(1);
         PropKey { k, p, hash }
     }
 }

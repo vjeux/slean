@@ -8,7 +8,6 @@
 
 use crate::runtime::*;
 use crate::types::R;
-use lean_calls::lean as lc;
 use lean_obj::LArray;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorems};
 use lean_types::lean::meta::tactic::simp::types::{
@@ -229,9 +228,17 @@ fn main(m: &mut MetaM<'_>, s: &mut State) -> R<Option<MVarId>> {
             modified = true;
         }
     }
-    let r = lc::meta::tactic::assert::assert_hypotheses(m, mvar_id, LArray::from_vec(to_assert))?;
+    let r = slean_meta::meta_tactic::assert::exports::assert_hypotheses(
+        m,
+        mvar_id,
+        LArray::from_vec(to_assert),
+    )?;
     let mvar_id = r.snd().clone();
-    let r = lc::meta::tactic::clear::try_clear_many(m, mvar_id, &LArray::from_vec(to_clear))?;
+    let r = slean_meta::meta_tactic::clear::exports::try_clear_many(
+        m,
+        mvar_id,
+        &LArray::from_vec(to_clear),
+    )?;
     Ok(Some(r))
 }
 

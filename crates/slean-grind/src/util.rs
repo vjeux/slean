@@ -9,7 +9,6 @@
 
 use crate::handles::Res;
 use lean_calls::lean::meta::sym::sym_m::unfold_reducible as sym_unfold_reducible;
-use lean_calls::lean::meta::tactic::clear::clear;
 use lean_containers::PersistentArrayExt;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Value};
@@ -160,7 +159,7 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
         to_clear.reverse();
         let mut mvar_id = mvar_id;
         for fvar_id in to_clear {
-            match clear(m, mvar_id.clone(), fvar_id.clone()) {
+            match slean_meta::meta_tactic::clear::exports::clear(m, mvar_id.clone(), fvar_id.clone()) {
                 Ok(id) => mvar_id = id,
                 // `try … catch` (`Core.tryCatch`) rethrows interrupts and runtime exceptions.
                 Err(ex) if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone()) => return Err(ex),

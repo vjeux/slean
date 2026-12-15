@@ -684,41 +684,41 @@ pub fn with_local_decl_d<T>(
 
 /// `s.apply e` for a free-variable substitution (`FVarSubst.apply`).
 pub fn subst_apply(s: &FVarSubst, e: &Expr) -> Expr {
-    lean_calls::lean::meta::tactic::f_var_subst::apply(s.clone(), e)
+    slean_meta::meta_tactic::fvar_subst::exports::apply(s.clone(), e)
 }
 
 /// `s.find? fvarId`.
 pub fn subst_find(s: &FVarSubst, id: &FVarId) -> Option<Expr> {
-    lean_calls::lean::meta::tactic::f_var_subst::find_q(s, id)
+    slean_meta::meta_tactic::fvar_subst::exports::find_q(s, id)
         .get()
         .cloned()
 }
 
 /// `s.get fvarId`.
 pub fn subst_get(s: &FVarSubst, id: &FVarId) -> Expr {
-    lean_calls::lean::meta::tactic::f_var_subst::get(s, id.clone())
+    slean_meta::meta_tactic::fvar_subst::exports::get(s, id.clone())
 }
 
 /// `s.insert fvarId v`.
 pub fn subst_insert(s: FVarSubst, id: FVarId, v: Expr) -> FVarSubst {
-    lean_calls::lean::meta::tactic::f_var_subst::insert(s, id, v)
+    slean_meta::meta_tactic::fvar_subst::exports::insert(s, id, v)
 }
 
 /// `{} : FVarSubst`.
 pub fn subst_empty() -> FVarSubst {
-    lean_calls::lean::meta::tactic::f_var_subst::EMPTY
+    slean_meta::lean_globals::lean::meta::tactic::f_var_subst::EMPTY
         .get()
         .clone()
 }
 
 /// `localDecl.applyFVarSubst s`.
 pub fn local_decl_apply_fvar_subst(s: &FVarSubst, d: &LocalDecl) -> LocalDecl {
-    lean_calls::lean::meta::tactic::f_var_subst::local_decl_apply_f_var_subst(s.clone(), d.clone())
+    slean_meta::meta_tactic::fvar_subst::exports::local_decl_apply(s.clone(), d.clone())
 }
 
 /// `e.applyFVarSubst s`.
 pub fn expr_apply_fvar_subst(s: &FVarSubst, e: &Expr) -> Expr {
-    lean_calls::lean::meta::tactic::f_var_subst::expr_apply_f_var_subst(s.clone(), e)
+    slean_meta::meta_tactic::fvar_subst::exports::expr_apply(s.clone(), e)
 }
 
 /// `e.replaceFVarId fvarId v`.

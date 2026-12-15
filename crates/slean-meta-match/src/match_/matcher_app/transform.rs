@@ -896,7 +896,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
             let goal = lean_calls::lean::meta::tactic::split::simp_match_target(m, goal)?;
             lean_obj::except::try_catch(
                 m,
-                |m| lean_calls::lean::meta::tactic::refl::refl(m, goal.clone(), true).map(drop),
+                |m| slean_meta::meta_tactic::refl::exports::refl(m, goal.clone(), true).map(drop),
                 |m, _| {
                     slean_core::rt::log::log_info(
                         m,

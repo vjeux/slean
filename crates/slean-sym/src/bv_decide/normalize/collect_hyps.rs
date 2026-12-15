@@ -354,7 +354,7 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
         let goal_type =
             slean_meta::tactic_util::exports::get_type(s.inner_mut(), goal.clone())?;
         if !slean_meta::infer_type::exports::is_prop(s.inner_mut(), goal_type.clone())? {
-            let goal = lean_calls::lean::meta::tactic::apply::exfalso(s.inner_mut(), goal)?;
+            let goal = slean_meta::meta_tactic::apply::exports::exfalso(s.inner_mut(), goal)?;
             let goal = crate::util::preprocess_mvar(s, goal)?;
             return Ok((fvar_ids, goal));
         }

@@ -49,7 +49,7 @@ fn rat_lt(a: &Rat, b: &Rat) -> bool {
 }
 
 fn rat_eq(a: &Rat, b: &Rat) -> bool {
-    lean_calls::init::data::rat::basic::dec_eq(a, b)
+    slean_init::derived::inst_decidable_eq_rat_dec_eq(a, b)
 }
 
 /// `toString (v : Rat)`: `num` when integral, else `num/den`.
@@ -473,7 +473,7 @@ impl lean_containers::key::KeyOps for PolyOps {
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         use lean_types::init::grind::ordered::linarith::Poly;
-        lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq(
+        slean_init::derived::lean_grind_linarith_inst_beq_poly_beq(
             Poly::cast_ref(a),
             Poly::cast_ref(b),
         )

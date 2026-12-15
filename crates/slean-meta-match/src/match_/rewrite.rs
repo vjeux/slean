@@ -264,7 +264,7 @@ fn rw_matcher_core(
                     or_else(
                         m,
                         |m| {
-                            lean_calls::lean::meta::tactic::assumption::assumption(m, h.clone())
+                            slean_meta::meta_tactic::assumption::exports::assumption(m, h.clone())
                                 .map(drop)
                         },
                         |m| throw_error(m, m!("Failed to discharge `", of_goal(h), "`")),
@@ -273,14 +273,14 @@ fn rw_matcher_core(
                     or_else(
                         m,
                         |m| {
-                            lean_calls::lean::meta::tactic::assumption::assumption(m, h.clone())
+                            slean_meta::meta_tactic::assumption::exports::assumption(m, h.clone())
                                 .map(drop)
                         },
                         |m| {
                             or_else(
                                 m,
                                 |m| {
-                                    lean_calls::lean::meta::tactic::refl::refl(m, h.clone(), true)
+                                    slean_meta::meta_tactic::refl::exports::refl(m, h.clone(), true)
                                         .map(drop)
                                 },
                                 |m| throw_error(m, m!("Failed to resolve `", of_goal(h), "`")),
@@ -291,14 +291,14 @@ fn rw_matcher_core(
                     or_else(
                         m,
                         |m| {
-                            lean_calls::lean::meta::tactic::assumption::assumption(m, h.clone())
+                            slean_meta::meta_tactic::assumption::exports::assumption(m, h.clone())
                                 .map(drop)
                         },
                         |m| {
                             or_else(
                                 m,
                                 |m| {
-                                    lean_calls::lean::meta::tactic::refl::hrefl(m, h.clone())
+                                    slean_meta::meta_tactic::refl::exports::hrefl(m, h.clone())
                                         .map(drop)
                                 },
                                 |m| throw_error(m, m!("Failed to resolve `", of_goal(h), "`")),

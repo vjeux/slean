@@ -159,7 +159,7 @@ fn resolve_global_const_no_overload(
     // `throwErrorAt id s!"ambiguous identifier `{id}`, possible interpretations: {cs.map mkConst}"`
     // (`resolveGlobalConst` never returns an empty list).
     let to_string = lean_obj::closure::Closure::from_obj(
-        lean_calls::init::data::format::syntax::INST_TO_STRING
+        slean_init::lean_globals::init::data::format::syntax::INST_TO_STRING
             .get()
             .clone()
             .into_obj(),

@@ -116,7 +116,7 @@ pub fn expand_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> 
     };
     let eq = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs2)?;
     Ok(Some(
-        lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
+        slean_meta::meta_tactic::replace::exports::replace_target_def_eq(m, mvar_id.clone(), eq)?,
     ))
 }
 
@@ -1284,7 +1284,7 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
                     lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
                     Name::anonymous(),
                 )?;
-                let r = lean_calls::lean::meta::tactic::intro::intros(
+                let r = slean_meta::meta_tactic::intro::exports::intros(
                     m,
                     slean_data::vocab::expr::mvar_id_bang(&main),
                 )?;

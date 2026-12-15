@@ -101,7 +101,7 @@ pub fn sym_init(
             .get()
             .cloned()
         {
-            let r = lean_calls::lean::meta::tactic::intro::intro1(meta, mvar_id)?;
+            let r = slean_meta::meta_tactic::intro::exports::intro1(meta, mvar_id)?;
             let mvar_id = r.snd().clone();
             goal =
                 lean_calls::lean::meta::sym::grind::internalize_all(g, goal.with_mvar_id(mvar_id))?;

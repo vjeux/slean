@@ -125,7 +125,7 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
                 lean_types::Boxed::new(lean_calls::init::prelude::name_beq(&x, n)).into_obj()
             },
         );
-        let Some(rhs) = lean_calls::lean::meta::tactic::delta::delta_q(
+        let Some(rhs) = slean_meta::meta_tactic::delta::exports::delta_q(
             m.inner_mut(),
             rhs,
             p.into_obj(),
@@ -137,7 +137,11 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
         };
         let eq = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
         Ok(Some(
-            lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
+            slean_meta::meta_tactic::replace::exports::replace_target_def_eq(
+                m,
+                mvar_id.clone(),
+                eq,
+            )?,
         ))
     })
 }
@@ -159,7 +163,7 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                     Name::anonymous(),
                 )?;
                 let id = slean_data::vocab::expr::mvar_id_bang(&main);
-                let p = lean_calls::lean::meta::tactic::intro::intros(m, id)?;
+                let p = slean_meta::meta_tactic::intro::exports::intros(m, id)?;
                 let mvar_id = p.snd().clone();
                 if !slean_version::if_else_ge_4_37!({
                     lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone(), LArray::new()) // lean-calls: spec 036 FR4 (v4.37 arity)
@@ -278,14 +282,14 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                     })?;
                 }
                 let rt = m.infer_type(rec_arg.clone())?;
-                let mvar_id2 = lean_calls::lean::meta::tactic::assert::define(
+                let mvar_id2 = slean_meta::meta_tactic::assert::exports::define(
                     m,
                     mvar_id.clone(),
                     R.get().clone(),
                     rt,
                     rec_arg,
                 )?;
-                let p = lean_calls::lean::meta::tactic::intro::intro1_p(m, mvar_id2)?;
+                let p = slean_meta::meta_tactic::intro::exports::intro1p(m, mvar_id2)?;
                 let (r, mvar_id3) = (p.fst().clone(), p.snd().clone());
                 with_context(m, &mvar_id3, |m| {
                     let goal2 = Expr::app(
@@ -298,7 +302,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         context.clone(),
                         thm_app,
                     )?;
-                    lean_calls::lean::meta::tactic::replace::replace_target_eq(
+                    slean_meta::meta_tactic::replace::exports::replace_target_eq(
                         m,
                         mvar_id3.clone(),
                         Expr::app(context.clone(), goal2),

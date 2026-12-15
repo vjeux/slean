@@ -315,8 +315,10 @@ pub fn add(
         return slean_env::attributes::throw_attr_must_be_global(m, &Name::from_obj(attr), kind);
     }
     let Some(ids) = suggest_for_ids(&stx) else {
-        let repr =
-            lean_calls::init::meta::defs::inst_repr_repr(stx.clone(), &lean_obj::Nat::from_u64(0));
+        let repr = slean_init::derived::lean_syntax_inst_repr_repr(
+            stx.clone(),
+            &lean_obj::Nat::from_u64(0),
+        );
         let msg = MessageData::compose(
             slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "Invalid `[suggest_for]` attribute syntax ",

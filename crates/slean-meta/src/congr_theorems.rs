@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::basic::{FunInfo, FunInfoApi as _, ParamInfoApi as _};
 use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem, CongrTheoremApi as _};
@@ -422,7 +421,7 @@ fn subst_fvar_id(
     s: &lean_types::lean::meta::tactic::f_var_subst::FVarSubst,
     fvar_id: &FVarId,
 ) -> FVarId {
-    match lc::meta::tactic::f_var_subst::find_q(s, fvar_id).get() {
+    match crate::meta_tactic::fvar_subst::exports::find_q(s, fvar_id).get() {
         Some(h) => slean_data::vocab::expr::fvar_id_bang(h),
         None => fvar_id.clone(),
     }
@@ -457,7 +456,9 @@ fn mk_cast(
         match eq {
             EqInfo::Hyp(h) => {
                 let h = subst_fvar_id(&s, &h);
-                let r = lc::meta::tactic::subst::subst_core(m, mvar_id, h, true, s, true, false)?;
+                let r = crate::meta_tactic::subst::exports::subst_core(
+                    m, mvar_id, h, true, s, true, false,
+                )?;
                 s = r.fst().clone();
                 mvar_id = r.snd().clone();
             }
@@ -470,11 +471,18 @@ fn mk_cast(
                 let h = m.with_mvar_context(&mvar_id.clone(), |m| {
                     crate::app_builder::mk_app_m(m, N_SUBSINGLETON_ELIM_CONGR.get(), &[lhs, rhs])
                 })?;
-                mvar_id =
-                    lc::meta::tactic::assert::assert(m, mvar_id, N_H_CONGR.get().clone(), eq, h)?;
-                let p = lc::meta::tactic::intro::intro1(m, mvar_id)?;
+                mvar_id = crate::meta_tactic::assert::exports::assert(
+                    m,
+                    mvar_id,
+                    N_H_CONGR.get().clone(),
+                    eq,
+                    h,
+                )?;
+                let p = crate::meta_tactic::intro::exports::intro1(m, mvar_id)?;
                 let (fv, mv) = (p.fst().clone(), p.snd().clone());
-                let r = lc::meta::tactic::subst::subst_core(m, mv, fv, true, s, true, false)?;
+                let r = crate::meta_tactic::subst::exports::subst_core(
+                    m, mv, fv, true, s, true, false,
+                )?;
                 s = r.fst().clone();
                 mvar_id = r.snd().clone();
             }

@@ -153,7 +153,7 @@ impl lean_containers::key::KeyOps for LinPolyOps {
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         use lean_types::init::grind::ordered::linarith::Poly;
-        lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq(
+        slean_init::derived::lean_grind_linarith_inst_beq_poly_beq(
             Poly::cast_ref(a),
             Poly::cast_ref(b),
         )
@@ -168,7 +168,7 @@ impl lean_containers::key::KeyOps for LinExprOps {
         )
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_calls::init::grind::ordered::linarith::inst_b_eq_expr_beq(
+        slean_init::derived::lean_grind_linarith_inst_beq_expr_beq(
             LinExpr::cast_ref(a),
             LinExpr::cast_ref(b),
         )
@@ -178,13 +178,13 @@ impl lean_containers::key::KeyOps for LinExprOps {
 struct RingPolyOps;
 impl lean_containers::key::KeyOps for RingPolyOps {
     fn hash(&self, k: &lean_obj::Obj) -> u64 {
-        lean_calls::init::grind::ring::comm_solver::inst_hashable_poly_hash(
+        slean_init::derived::lean_grind_comm_ring_inst_hashable_poly_hash(
             lean_types::init::grind::ring::comm_solver::Poly::cast_ref(k),
         )
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         use lean_types::init::grind::ring::comm_solver::Poly;
-        lean_calls::init::grind::ring::comm_solver::inst_b_eq_poly_beq(
+        slean_init::derived::lean_grind_comm_ring_inst_beq_poly_beq(
             Poly::cast_ref(a),
             Poly::cast_ref(b),
         )
@@ -194,13 +194,13 @@ impl lean_containers::key::KeyOps for RingPolyOps {
 struct RingExprOps;
 impl lean_containers::key::KeyOps for RingExprOps {
     fn hash(&self, k: &lean_obj::Obj) -> u64 {
-        lean_calls::init::grind::ring::comm_solver::inst_hashable_expr_hash(
+        slean_init::derived::lean_grind_comm_ring_inst_hashable_expr_hash(
             lean_types::init::grind::ring::comm_solver::Expr::cast_ref(k),
         )
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         use lean_types::init::grind::ring::comm_solver::Expr as RExpr;
-        lean_calls::init::grind::ring::comm_solver::inst_b_eq_expr_beq(
+        slean_init::derived::lean_grind_comm_ring_inst_beq_expr_beq(
             RExpr::cast_ref(a),
             RExpr::cast_ref(b),
         )

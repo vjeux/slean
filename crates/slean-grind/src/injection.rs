@@ -6,7 +6,6 @@
 
 use crate::handles::Res;
 use crate::meta_calls::infer_type;
-use lean_calls::lean::meta::tactic::clear::try_clear;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::monad::MetaM;
@@ -62,7 +61,7 @@ pub fn injection_q(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> Res<L
         let ExprView::Mvar { mvar_id: new_id } = mvar_new.view() else {
             unreachable!("mkFreshExprSyntheticOpaqueMVar returns a metavariable");
         };
-        Ok(LOption::some(try_clear(
+        Ok(LOption::some(slean_meta::meta_tactic::clear::exports::try_clear(
             m,
             new_id.clone(),
             fvar_id.clone(),

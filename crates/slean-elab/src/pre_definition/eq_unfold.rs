@@ -17,7 +17,7 @@ pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> Result<bool, Exception>
         .with_options_unrestricted(f, |core| core.ctx().clone());
     m.with_inner(
         |core| core.rebind(&ctx),
-        |m| match lean_calls::lean::meta::tactic::refl::refl(m, mvar_id, true) {
+        |m| match slean_meta::meta_tactic::refl::exports::refl(m, mvar_id, true) {
             Ok(_) => Ok(true),
             Err(ex) if !slean_core::rt::trace::is_uncatchable(&ex) => Ok(false),
             Err(ex) => Err(ex),

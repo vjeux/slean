@@ -330,7 +330,7 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let Some(v2) = get_assignment_ext(&s, &b) else {
         return Ok(false);
     };
-    Ok(lean_calls::init::data::rat::basic::dec_eq(&v1, &v2))
+    Ok(slean_init::derived::inst_decidable_eq_rat_dec_eq(&v1, &v2))
 }
 
 /// `evalTermAt?`'s C entry signature (`e` owned).

@@ -3,7 +3,6 @@
 
 use crate::match_::case_values::case_values;
 use crate::util::*;
-use lean_calls::lean::meta::tactic::{assert, clear, intro, subst};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, FVarId, Literal, MVarId};
@@ -155,7 +154,7 @@ pub fn case_array_sizes(
     m.with_mvar_context(mvar_id, |m| {
         let a = mk_fvar(fvar_id);
         let a_size = mk_app_m(m, ARRAY_SIZE.get(), std::slice::from_ref(&a))?;
-        let mvar_id = assert::assert_ext(
+        let mvar_id = slean_meta::meta_tactic::assert::exports::assert_ext(
             m,
             mvar_id.clone(),
             A_SIZE.get().clone(),
@@ -163,9 +162,9 @@ pub fn case_array_sizes(
             a_size,
             H.get().clone(),
         )?;
-        let r = intro::intro1(m, mvar_id)?;
+        let r = slean_meta::meta_tactic::intro::exports::intro1(m, mvar_id)?;
         let (a_size_fvar_id, mvar_id) = (r.fst().clone(), r.snd().clone());
-        let r = intro::intro1(m, mvar_id)?;
+        let r = slean_meta::meta_tactic::intro::exports::intro1(m, mvar_id)?;
         let (h_eq, mvar_id) = (r.fst().clone(), r.snd().clone());
         let values: Vec<Expr> = sizes.iter().map(|n| mk_raw_nat_lit(*n)).collect();
         let subgoals = case_values(m, &mvar_id, &a_size_fvar_id, &values, h_name_prefix, true)?;
@@ -180,13 +179,30 @@ pub fn case_array_sizes(
                     let h_eq_sz_symm = mk_eq_symm(m, mk_fvar(&h_eq_sz))?;
                     let mvar_id =
                         intro_array_lit(m, &mvar_id, &a, n, x_name_prefix, &h_eq_sz_symm)?;
-                    let r =
-                        intro::intro_n(m, mvar_id, Nat::small(n), lean_types::List::nil(), false)?;
+                    let r = slean_meta::meta_tactic::intro::exports::intro_n(
+                        m,
+                        mvar_id,
+                        Nat::small(n),
+                        lean_types::List::nil(),
+                        false,
+                    )?;
                     let (xs, mvar_id) = (r.fst().clone(), r.snd().clone());
-                    let r = intro::intro1(m, mvar_id)?;
+                    let r = slean_meta::meta_tactic::intro::exports::intro1(m, mvar_id)?;
                     let (h_eq_lit, mvar_id) = (r.fst().clone(), r.snd().clone());
-                    let mvar_id = clear::clear(m, mvar_id, h_eq_sz.clone())?;
-                    let r = subst::subst_core(m, mvar_id, h_eq_lit, false, s.clone(), true, false)?;
+                    let mvar_id = slean_meta::meta_tactic::clear::exports::clear(
+                        m,
+                        mvar_id,
+                        h_eq_sz.clone(),
+                    )?;
+                    let r = slean_meta::meta_tactic::subst::exports::subst_core(
+                        m,
+                        mvar_id,
+                        h_eq_lit,
+                        false,
+                        s.clone(),
+                        true,
+                        false,
+                    )?;
                     let (s, mvar_id) = (r.fst().clone(), r.snd().clone());
                     Ok(CaseArraySizesSubgoal::mk(
                         mvar_id,
@@ -196,7 +212,15 @@ pub fn case_array_sizes(
                     ))
                 })?);
             } else {
-                let r = subst::subst_core(m, mvar_id, h_eq.clone(), false, s, true, false)?;
+                let r = slean_meta::meta_tactic::subst::exports::subst_core(
+                    m,
+                    mvar_id,
+                    h_eq.clone(),
+                    false,
+                    s,
+                    true,
+                    false,
+                )?;
                 let (s, mvar_id) = (r.fst().clone(), r.snd().clone());
                 let diseqs: Vec<FVarId> = subgoal
                     .new_hs()

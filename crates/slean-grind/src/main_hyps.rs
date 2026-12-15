@@ -242,7 +242,7 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
         crate::mark_accessible::mvar_id_mark_accessible(grind_meta(m), mvar_id)?
     };
     let mvar_id = if config.revert() {
-        lean_calls::lean::meta::tactic::revert::revert_all(grind_meta(m), mvar_id)?
+        slean_meta::meta_tactic::revert::exports::revert_all(grind_meta(m), mvar_id)?
     } else {
         mvar_id
     };

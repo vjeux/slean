@@ -1,9 +1,28 @@
 # slean-meta's generated code calls these Lean declarations through the Rust functions named here,
 # not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-meta
 # --write --record` (only calls that compiled), read by the crate's generators.
+Lean.MVarId.apply = crate::meta_tactic::apply::exports::apply
+Lean.MVarId.applyN = crate::meta_tactic::apply::exports::apply_n
+Lean.MVarId.assert = crate::meta_tactic::assert::exports::assert
+Lean.MVarId.assumptionCore = crate::meta_tactic::assumption::exports::assumption_core
 Lean.MVarId.checkNotAssigned = crate::tactic_util::exports::check_not_assigned
 Lean.MVarId.getType = crate::tactic_util::exports::get_type
 Lean.MVarId.getType' = crate::tactic_util::exports::get_type_prime
+Lean.MVarId.intro1 = crate::meta_tactic::intro::exports::intro1
+Lean.MVarId.introN = crate::meta_tactic::intro::exports::intro_n
+Lean.MVarId.intros = crate::meta_tactic::intro::exports::intros
+Lean.MVarId.modifyTargetEqLHS = crate::meta_tactic::replace::exports::modify_target_eq_lhs
+Lean.MVarId.refl = crate::meta_tactic::refl::exports::refl
+Lean.MVarId.replaceTargetEq = crate::meta_tactic::replace::exports::replace_target_eq
+Lean.MVarId.revert = crate::meta_tactic::revert::exports::revert
+Lean.MVarId.splitAnd = crate::meta_tactic::apply::exports::split_and
+Lean.MVarId.tryClear = crate::meta_tactic::clear::exports::try_clear
+Lean.Meta.FVarSubst.find? = crate::meta_tactic::fvar_subst::exports::find_q
+Lean.Meta.heqToEq = crate::meta_tactic::subst::exports::heq_to_eq
+Lean.Meta.injection = crate::meta_tactic::injection::exports::injection
+Lean.Meta.introSubstEq = crate::meta_tactic::subst::exports::intro_subst_eq
+Lean.Meta.substCore = crate::meta_tactic::subst::exports::subst_core
+Lean.Meta.substEq = crate::meta_tactic::subst::exports::subst_eq
 Lean.Meta.throwTacticEx = crate::tactic_util::exports::throw_tactic_ex
 Lean.Name.append = slean_init::core_data::init::prelude::name_append
 Lean.Name.appendAfter = slean_init::core_data::init::meta::defs::name_append_after
@@ -39,6 +58,7 @@ instBEqOfDecidableEq = slean_init::core_data::init::prelude::inst_beq_of_decidab
 panic = slean_init::core_data::init::prelude::panic
 static init::data::format::basic::DEF_WIDTH = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH
 static init::data::hashable::INST_HASHABLE_NAT = slean_init::lean_globals::init::data::hashable::INST_HASHABLE_NAT
+static init::meta_types::INST_INHABITED_CONFIG_DEFAULT = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
 static init::prelude::FIRST_FRONTEND_MACRO_SCOPE = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
 static init::prelude::INST_B_EQ = slean_init::lean_globals::init::prelude::INST_B_EQ
 static init::prelude::INST_HASHABLE_NAME = slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME

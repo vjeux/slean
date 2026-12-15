@@ -1354,7 +1354,7 @@ pub fn mk_let_config(
             let id = if is_of_kind(b.clone(), &crate::options::name_of(&["ident"])) {
                 lean_types::init::prelude::TSyntax::from_obj(b.into_obj())
             } else {
-                let h = lean_calls::lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                let h = slean_meta::meta_tactic::intro::exports::mk_fresh_binder_name_for_tactic(
                     m.inner_mut(),
                     crate::options::name_of(&["h"]),
                 )?;

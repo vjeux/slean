@@ -31,7 +31,7 @@ pub fn ac_eq_cnstr_proof() -> act::EqCnstrProof {
     static V: LeanLazy<act::EqCnstrProof> = LeanLazy::new(|| {
         use act::EqCnstrProofApi;
         let ac_expr = || {
-            lean_calls::init::grind::ac::INST_INHABITED_EXPR
+            slean_init::lean_globals::init::grind::ac::INST_INHABITED_EXPR
                 .get()
                 .default()
                 .clone()
@@ -47,7 +47,7 @@ pub fn ac_eq_cnstr() -> act::EqCnstr {
     static V: LeanLazy<act::EqCnstr> = LeanLazy::new(|| {
         use act::EqCnstrApi;
         let seq = || {
-            lean_calls::init::grind::ac::INST_INHABITED_SEQ
+            slean_init::lean_globals::init::grind::ac::INST_INHABITED_SEQ
                 .get()
                 .default()
                 .clone()
