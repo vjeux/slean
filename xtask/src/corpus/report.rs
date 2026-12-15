@@ -38,6 +38,12 @@ pub struct PackageResult {
     /// Facts about the package that are no difference (its own toolchain pin, for one).
     #[serde(default)]
     pub notes: Vec<String>,
+    /// FR23: slean's builds with the A/B environment, in order (one per A/B round).
+    #[serde(default)]
+    pub slean_ab: Vec<SideRun>,
+    /// FR23: whether the first A/B build's Lean results agree with the reference's.
+    #[serde(default)]
+    pub ab_verdict: Option<Verdict>,
 }
 
 /// The peak-RSS ratio (slean over the reference) above which an agreeing package is an outlier
@@ -169,6 +175,9 @@ pub struct Report {
     /// outputs.
     #[serde(default)]
     pub out_of_the_box: bool,
+    /// FR23: the A/B experiment's extra environment of slean's builds (empty: none).
+    #[serde(default)]
+    pub ab_env: Vec<String>,
     pub packages: Vec<PackageResult>,
 }
 
@@ -394,6 +403,84 @@ impl Report {
                 }
             }
         }
+        s.push_str(&self.ab_markdown());
+        s
+    }
+
+    /// FR23: the A/B experiment's table: per package, slean's best plain build against its best
+    /// build with the A/B environment (wall, CPU, user-space instructions), and the geometric
+    /// means of the plain/A-B ratios (above 1: the A/B environment is faster).
+    pub fn ab_markdown(&self) -> String {
+        if self.ab_env.is_empty() {
+            return String::new();
+        }
+        let mut s = format!(
+            "\n## A/B experiment (spec 041 FR23): slean plain vs `{}`\n\nEach package's slean builds alternate plain, A/B, plain, A/B … from the same prepared tree; the best run of each mode counts. Ratios are plain ÷ A/B (above 1: the A/B environment is faster).\n\n| package | A/B Lean results | plain wall | A/B wall | wall ratio | plain CPU | A/B CPU | CPU ratio | plain Ginstr | A/B Ginstr | instr ratio | load1 plain / A/B |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n",
+            self.ab_env.join(" ")
+        );
+        let (mut walls, mut cpus, mut instrs) = (vec![], vec![], vec![]);
+        let cpu = |r: &SideRun| r.usage.user_s + r.usage.sys_s;
+        for p in &self.packages {
+            let (Some(a), Some(b)) = (best(&p.slean), best(&p.slean_ab)) else {
+                continue;
+            };
+            let ratio = |x: f64, y: f64| if y > 0.0 { x / y } else { 0.0 };
+            let (w, c) = (ratio(a.usage.wall_s, b.usage.wall_s), ratio(cpu(a), cpu(b)));
+            let i = match (a.usage.instructions, b.usage.instructions) {
+                (Some(x), Some(y)) if y > 0 => Some(x as f64 / y as f64),
+                _ => None,
+            };
+            if w > 0.0 {
+                walls.push(w);
+            }
+            if c > 0.0 {
+                cpus.push(c);
+            }
+            instrs.extend(i);
+            let ginstr = |r: &SideRun| {
+                r.usage
+                    .instructions
+                    .map(|n| format!("{:.0}", n as f64 / 1e9))
+                    .unwrap_or_else(|| "-".into())
+            };
+            let load = |r: &SideRun| {
+                r.usage
+                    .load1
+                    .map(|l| format!("{l:.0}"))
+                    .unwrap_or_else(|| "-".into())
+            };
+            s.push_str(&format!(
+                "| {} | {} | {} | {} | {w:.2}x | {} | {} | {c:.2}x | {} | {} | {} | {} / {} |\n",
+                p.name,
+                p.ab_verdict.map(|v| v.as_str()).unwrap_or("-"),
+                secs(a.usage.wall_s),
+                secs(b.usage.wall_s),
+                secs(cpu(a)),
+                secs(cpu(b)),
+                ginstr(a),
+                ginstr(b),
+                i.map(|r| format!("{r:.2}x")).unwrap_or_else(|| "-".into()),
+                load(a),
+                load(b),
+            ));
+        }
+        let geo = |v: &[f64]| {
+            if v.is_empty() {
+                "-".to_string()
+            } else {
+                format!(
+                    "{:.3}x",
+                    (v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp()
+                )
+            }
+        };
+        s.push_str(&format!(
+            "\nGeometric means over {} package(s): wall {}, CPU {}, user-space instructions {}.\n",
+            walls.len(),
+            geo(&walls),
+            geo(&cpus),
+            geo(&instrs)
+        ));
         s
     }
 }
@@ -473,6 +560,8 @@ mod tests {
             reference_cached: false,
             slean: vec![run(4.5, 0), run(6.0, 0)],
             olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
             notes: vec![],
         };
         assert_eq!(best(&p.reference).unwrap().usage.wall_s, 9.0);
@@ -506,6 +595,8 @@ mod tests {
             reference_cached: false,
             slean: vec![s],
             olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
             notes: vec![],
         };
         let slow = p(
@@ -549,6 +640,7 @@ mod tests {
             machine: "x".into(),
             started_utc: "u".into(),
             out_of_the_box: false,
+            ab_env: vec![],
             packages,
         };
         let md = report(vec![slow, heavy, fine.clone(), differs]).markdown();
@@ -586,6 +678,8 @@ mod tests {
             reference_cached: false,
             slean: vec![s],
             olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
             notes: vec![],
         };
         let lean_match = p(
@@ -624,6 +718,7 @@ mod tests {
             machine: "x".into(),
             started_utc: "u".into(),
             out_of_the_box: true,
+            ab_env: vec![],
             packages: vec![lean_match],
         }
         .markdown();
@@ -648,6 +743,8 @@ mod tests {
             reference_cached: false,
             slean: vec![run(s, 0)],
             olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
             notes: vec![],
         };
         let rep = Report {
@@ -661,6 +758,7 @@ mod tests {
             machine: machine(),
             started_utc: "2026-12-12T07:00:00Z".into(),
             out_of_the_box: false,
+            ab_env: vec![],
             packages: vec![p("x/a", 10.0, 5.0), p("x/b", 10.0, 20.0)],
         };
         let md = rep.markdown();
@@ -738,6 +836,8 @@ mod noop_tests {
             reference_cached: false,
             slean: vec![run(Some(1.5)), run(None)],
             olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
             notes: vec![],
         };
         assert_eq!(p.noop_speedup(), Some(2.0));

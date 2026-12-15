@@ -215,6 +215,14 @@ struct CorpusArgs {
     /// version (with `--slean` that version's slean).
     #[arg(long)]
     allow_other_reference: bool,
+    /// FR23: an A/B experiment: slean's builds alternate between its own environment and this
+    /// extra one (`K=V`, repeatable; `{log}` in a value is the run's log path prefix), the only
+    /// extra environment `--out-of-the-box` takes.
+    #[arg(long)]
+    ab_env: Vec<String>,
+    /// FR23: builds of each A/B mode per package.
+    #[arg(long, default_value_t = 2)]
+    ab_rounds: usize,
     /// Each side keeps one XDG cache home across the run's builds (FR18), as a user's `~/.cache`:
     /// slean's import regions, images and proof cache warm up across packages and rounds.
     #[arg(long)]
@@ -564,6 +572,12 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     if a.out_of_the_box && !slean_env.is_empty() {
         return Err("--out-of-the-box runs slean with its own defaults: no --slean-env".into());
     }
+    if !a.ab_env.is_empty() {
+        parse_env(&a.ab_env, "--ab-env")?;
+        if a.rounds > 1 {
+            return Err("--ab-env alternates --ab-rounds builds of each mode: no --rounds".into());
+        }
+    }
     for (k, v) in slean_oracle::slean::PARITY_DEFAULTS {
         if !a.out_of_the_box && !slean_env.iter().any(|(e, _)| e == k) {
             slean_env.push((k.to_string(), v.to_string()));
@@ -589,6 +603,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         machine: report::machine(),
         started_utc: slean_oracle::perf::utc(started),
         out_of_the_box: a.out_of_the_box,
+        ab_env: a.ab_env.clone(),
         packages: vec![],
     };
     eprintln!(
@@ -745,6 +760,48 @@ fn write_report(rep: &Report, out: &Path) -> Result<(), String> {
 }
 
 /// The key of a package's cached reference result.
+/// `K=V` arguments as pairs; `flag` names them in the error.
+fn parse_env(args: &[String], flag: &str) -> Result<Vec<(String, String)>, String> {
+    args.iter()
+        .map(|e| {
+            e.split_once('=')
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .ok_or_else(|| format!("{flag} {e}: not K=V"))
+        })
+        .collect()
+}
+
+/// FR23: the A/B experiment's slean builds after the first plain one: for each of `--ab-rounds`
+/// rounds an A/B build (slean's environment plus `--ab-env`, `{log}` in a value replaced by the
+/// build's log path prefix), each round after the first preceded by another plain build, so the
+/// modes alternate plain, A/B, plain, A/B ….
+fn ab_sides(
+    a: &CorpusArgs,
+    slean_env: &[(String, String)],
+    logs: &Path,
+) -> Vec<(&'static str, usize, Vec<(String, String)>)> {
+    let Ok(ab) = parse_env(&a.ab_env, "--ab-env") else {
+        return vec![];
+    };
+    if ab.is_empty() {
+        return vec![];
+    }
+    let mut out = vec![];
+    for round in 0..a.ab_rounds.max(1) {
+        if round > 0 {
+            out.push(("slean", round, slean_env.to_vec()));
+        }
+        let prefix = logs.join(format!("slean-ab-{round}"));
+        let mut env = slean_env.to_vec();
+        env.extend(
+            ab.iter()
+                .map(|(k, v)| (k.clone(), v.replace("{log}", &prefix.to_string_lossy()))),
+        );
+        out.push(("slean-ab", round, env));
+    }
+    out
+}
+
 fn reference_key(a: &CorpusArgs, pkg: &Package, reference: &Reference) -> String {
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-reference");
     k.u64(RESULT_VERSION)
@@ -780,6 +837,8 @@ fn run_package(
         reference_cached: false,
         slean: vec![],
         olean_diffs: vec![],
+        slean_ab: vec![],
+        ab_verdict: None,
         notes: vec![],
     };
     let prepared = match prepared {
@@ -838,6 +897,12 @@ fn run_package(
             sides.push(r);
         }
     }
+    // FR23: the A/B experiment's builds, alternating with plain ones after the first round.
+    if let Some(d) = slean {
+        for (side, round, env) in ab_sides(a, slean_env, &logs) {
+            sides.push(setup(d, side, round, env));
+        }
+    }
     for (toolchain, side, round, own) in sides {
         if side == "reference" && rounds == 1 && !a.fresh_reference {
             if let Some(cached) = std::fs::read_to_string(&ref_cache)
@@ -883,6 +948,8 @@ fn run_package(
                         );
                     }
                     res.reference.push(run);
+                } else if side == "slean-ab" {
+                    res.slean_ab.push(run);
                 } else {
                     res.slean.push(run);
                 }
@@ -922,6 +989,28 @@ fn run_package(
     res.verdict = verdict;
     res.problems = problems;
     res.notes.extend(notes);
+    // FR23: the first A/B build's Lean results against the reference's.
+    if let Some(ab0) = res.slean_ab.first() {
+        fn side(x: &SideRun) -> compare::Side<'_> {
+            compare::Side {
+                exit: x.exit,
+                log: &x.log,
+                outputs: &x.outputs,
+            }
+        }
+        let (v, ab_problems) = compare::compare_lean_results(&side(&r0), &side(ab0), 8);
+        res.ab_verdict = Some(v);
+        res.problems
+            .extend(ab_problems.into_iter().map(|p| format!("A/B build: {p}")));
+    }
+    // FR23: the A/B builds' trees go unless asked to keep them.
+    for r in &res.slean_ab {
+        if let Some(t) = &r.tree
+            && !a.keep_trees
+        {
+            let _ = prepare::remove(t);
+        }
+    }
     if res.verdict == Verdict::Differs && a.explain_oleans {
         res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
     }
@@ -1202,5 +1291,49 @@ mod args_tests {
         };
         assert!(parse(&["--allow-other-reference"]).allow_other_reference);
         assert!(!parse(&[]).allow_other_reference);
+    }
+}
+
+#[cfg(test)]
+mod ab_tests {
+    use clap::Parser;
+
+    /// spec 041 FR23: an A/B run alternates plain and A/B builds after the first plain round,
+    /// `--ab-rounds` of each, the A/B builds with the extra environment (`{log}` expanded).
+    #[test]
+    fn ab_builds_alternate_with_plain_ones() {
+        let argv = [
+            "cargo xtask corpus",
+            "run",
+            "--out-of-the-box",
+            "--ab-env",
+            "SLEAN_DEBUG=fork-server",
+            "--ab-env",
+            "SLEAN_LOG=fork-server={log}.fs.log",
+        ];
+        let a = super::CorpusArgs::try_parse_from(argv).unwrap();
+        assert_eq!(a.ab_rounds, 2);
+        let base = vec![("X".to_string(), "1".to_string())];
+        let sides = super::ab_sides(&a, &base, std::path::Path::new("/logs/p"));
+        let order: Vec<(&str, usize)> = sides.iter().map(|(s, r, _)| (*s, *r)).collect();
+        assert_eq!(
+            order,
+            [("slean-ab", 0), ("slean", 1), ("slean-ab", 1)],
+            "after the first plain build: A/B, plain, A/B"
+        );
+        let ab_env = &sides[0].2;
+        assert!(ab_env.contains(&("X".to_string(), "1".to_string())));
+        assert!(ab_env.contains(&("SLEAN_DEBUG".to_string(), "fork-server".to_string())));
+        assert!(ab_env.contains(&(
+            "SLEAN_LOG".to_string(),
+            "fork-server=/logs/p/slean-ab-0.fs.log".to_string()
+        )));
+        assert_eq!(
+            sides[1].2, base,
+            "plain builds keep slean's own environment"
+        );
+        // No --ab-env: no extra builds.
+        let plain = super::CorpusArgs::try_parse_from(["cargo xtask corpus", "run"]).unwrap();
+        assert!(super::ab_sides(&plain, &base, std::path::Path::new("/l")).is_empty());
     }
 }

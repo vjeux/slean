@@ -577,7 +577,12 @@ pub fn build_side(
     std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
     cow_copy(b.toolchain, &tc)?;
     warm_page_cache(&tc)?;
-    let cache_home = cache_home_for(b.cache, &run, b.side, b.persistent_cache);
+    let cache_home = cache_home_for(
+        b.cache,
+        &run,
+        b.side.strip_suffix("-ab").unwrap_or(b.side),
+        b.persistent_cache,
+    );
     if !b.persistent_cache {
         remove(&cache_home)?;
     }
@@ -586,7 +591,7 @@ pub fn build_side(
     let native_log = b.logs.join(format!("{}-{}.lake-path.log", b.side, b.round));
     let _ = std::fs::remove_file(&native_log);
     let mut own = b.own_env.clone();
-    if b.side == "slean" {
+    if b.side.starts_with("slean") {
         // spec 007 FR4: the item joins a SLEAN_LOG the run already sets.
         let item = format!("lake-native={}", native_log.display());
         match own.iter_mut().find(|(k, _)| k == "SLEAN_LOG") {
