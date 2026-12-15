@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c29796dc72993c0e
+//! ports.txt fingerprint: 893b516ae1993b68
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -6835,15 +6835,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_String_Substring, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search] meta [];
     forward [
-        l_Lean_Name_instToString___lam__0(O) -> O; // Lean.Name.instToString._lam_0 def (TObject) : Object
-        l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(O, u8) -> O; // Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0 def (TObject, UInt8) : Object
-        l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0___boxed(O, O) -> O; // Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0 (boxed)
-        l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest(O, O) -> u8; // _private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest def (@& Object, TObject) : UInt8
-        l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest___boxed(O, O) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest (boxed)
-        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape(u8, O, u8) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithSep.maybeEscape def (UInt8, Object, UInt8) : Object
-        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape___boxed(O, O, O) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithSep.maybeEscape (boxed)
-        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax(O) -> u8; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithToken.maybePseudoSyntax def (@& TObject) : UInt8
-        l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax___boxed(O) -> O; // _private.Init.Data.ToString.Name.0.Lean.Name.toStringWithToken.maybePseudoSyntax (boxed)
     ];
     aliases [l_Lean_Name_instToString];
     globals [];
@@ -6868,6 +6859,25 @@ lean_obj::export! {
     port "Lean.Name.toStringWithSep._at_.Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0.spec_0" = crate::core_data::init::data::to_string::name::to_string_with_sep_no_tokens {
         fn l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0_spec__0(x0: &lean_obj::Obj, x1: u8, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0_spec__0___boxed;
+    }
+    port "_private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest" = crate::core_data::init::data::to_string::name::name_needs_no_escape_ascii_rest {
+        fn l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest(x0: &lean_obj::LString, x1: lean_obj::Nat) -> bool;
+        boxed l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest___boxed;
+    }
+    port "_private.Init.Data.ToString.Name.0.Lean.Name.toStringWithSep.maybeEscape" = crate::core_data::init::data::to_string::name::name_maybe_escape {
+        fn l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape(x0: bool, x1: lean_obj::LString, x2: bool) -> lean_obj::LString;
+        boxed l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape___boxed;
+    }
+    port "_private.Init.Data.ToString.Name.0.Lean.Name.toStringWithToken.maybePseudoSyntax" = crate::core_data::init::data::to_string::name::name_maybe_pseudo_syntax {
+        fn l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax___boxed;
+    }
+    port "Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0" = crate::core_data::init::data::to_string::name::name_to_string_with_token_no_tokens {
+        fn l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(x0: lean_obj::Obj, x1: u8) -> lean_obj::Obj;
+        boxed l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0___boxed;
+    }
+    port "Lean.Name.instToString._lam_0" = crate::gen_constants::d_l_lean_name_insttostring_lam_0 {
+        fn l_Lean_Name_instToString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -8628,6 +8638,26 @@ lean_obj::export! {
     }
     port "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux" = crate::core_data::init::meta::defs::syntax_split_name_lit_aux {
         fn l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::List<lean_types::init::prelude::SubstringRaw>) -> lean_types::List<lean_types::init::prelude::SubstringRaw>;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Name.needsNoEscapeAsciiRest" = crate::core_data::init::meta::defs::meta_name_needs_no_escape_ascii_rest {
+        fn l___private_Init_Meta_Defs_0__Lean_Name_needsNoEscapeAsciiRest(x0: &lean_obj::LString, x1: lean_obj::Nat) -> bool;
+        boxed l___private_Init_Meta_Defs_0__Lean_Name_needsNoEscapeAsciiRest___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep.maybeEscape" = crate::core_data::init::meta::defs::meta_name_maybe_escape {
+        fn l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithSep_maybeEscape(x0: bool, x1: lean_obj::LString, x2: bool) -> lean_obj::LString;
+        boxed l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithSep_maybeEscape___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken.maybePseudoSyntax" = crate::core_data::init::meta::defs::meta_name_maybe_pseudo_syntax {
+        fn l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken_maybePseudoSyntax(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken_maybePseudoSyntax___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0" = crate::core_data::init::meta::defs::meta_name_to_string_with_token_no_tokens {
+        fn l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString_spec__0(x0: lean_obj::Obj, x1: u8) -> lean_obj::Obj;
+        boxed l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString_spec__0___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0.spec_0" = crate::core_data::init::meta::defs::meta_name_to_string_with_sep_no_tokens {
+        fn l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithSep___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString_spec__0_spec__0(x0: &lean_obj::Obj, x1: u8, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithSep___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toStringWithToken___at___00__private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString_spec__0_spec__0___boxed;
     }
 }
 

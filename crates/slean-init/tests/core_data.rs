@@ -2617,3 +2617,41 @@ fn meta_decoders_and_leading_spaces_match_lean() {
         "a\n  b"
     );
 }
+
+/// spec 002 FR29: the name printer's private helpers as compiled code calls them
+/// (`needsNoEscapeAsciiRest`, `maybeEscape`, `maybePseudoSyntax`, `toString`'s specialized
+/// `toStringWithToken`) and Init.Meta.Defs' copies agree with `Name.toString`.
+#[test]
+fn name_printer_helpers_match_lean() {
+    use slean_init::core_data::init::data::to_string::name as nm;
+    use slean_init::core_data::init::meta::defs as d;
+    assert!(nm::name_needs_no_escape_ascii_rest(
+        &s("ab_1"),
+        Nat::small(0)
+    ));
+    assert!(!nm::name_needs_no_escape_ascii_rest(
+        &s("a b"),
+        Nat::small(0)
+    ));
+    assert!(nm::name_needs_no_escape_ascii_rest(
+        &s("a b"),
+        Nat::small(9)
+    ));
+    assert_eq!(
+        nm::name_maybe_escape(true, s("b c"), false).as_str(),
+        "«b c»"
+    );
+    assert_eq!(nm::name_maybe_escape(true, s("bc"), true).as_str(), "«bc»");
+    assert_eq!(
+        nm::name_maybe_escape(false, s("b c"), false).as_str(),
+        "b c"
+    );
+    assert!(nm::name_maybe_pseudo_syntax(&name(&["_"])));
+    assert!(nm::name_maybe_pseudo_syntax(&name(&["#1", "x"])));
+    assert!(!nm::name_maybe_pseudo_syntax(&name(&["a"])));
+    let n = name(&["a", "b c"]);
+    let t = nm::name_to_string_with_token_no_tokens(n.clone().into_obj(), 1);
+    assert_eq!(LString::from_obj(t).as_str(), "a.«b c»");
+    let t = d::meta_name_to_string_with_token_no_tokens(n.into_obj(), 1);
+    assert_eq!(LString::from_obj(t).as_str(), "a.«b c»");
+}

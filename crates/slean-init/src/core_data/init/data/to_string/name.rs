@@ -6,7 +6,7 @@ use crate::core_data::init::meta::defs::{is_id_first, is_letter_like, is_sub_scr
 use crate::core_data::init::meta::defs::{name_get_root, name_is_inaccessible_user_name};
 use crate::core_data::init::prelude::name_has_macro_scopes;
 use lean_obj::closure::Closure;
-use lean_obj::{LString, LeanLazy, Value};
+use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::prelude::*;
 
@@ -181,4 +181,33 @@ pub fn name_to_string_with_sep(
     to_string_with_sep(sep.as_str(), escape, &n, &mut |s| {
         f.apply1(s.clone().into_obj()).unbox() == Some(1)
     })
+}
+
+/// `needsNoEscapeAsciiRest s i` (private): every byte of `s` from `i` on is an ASCII identifier
+/// byte (`isIdRestAscii`).
+pub fn name_needs_no_escape_ascii_rest(s: &LString, i: Nat) -> bool {
+    let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    s.as_bytes()
+        .get(start..)
+        .is_none_or(|rest| rest.iter().all(|&c| is_id_rest_ascii(c)))
+}
+
+/// `toStringWithSep.maybeEscape escape s force` (local): `s` escaped when `escape` (as
+/// `escapePart s force`, unchanged when that fails).
+pub fn name_maybe_escape(escape: bool, s: LString, force: bool) -> LString {
+    if !escape {
+        return s;
+    }
+    escape_part_opt(s.clone(), force).unwrap_or(s)
+}
+
+/// `toStringWithToken.maybePseudoSyntax n` (local).
+pub fn name_maybe_pseudo_syntax(n: &Name) -> bool {
+    maybe_pseudo_syntax(n)
+}
+
+/// `Name.toStringWithToken` specialized for `Name.toString` (`_at_.toString.spec_0 n escape`,
+/// untyped): no component is a token.
+pub fn name_to_string_with_token_no_tokens(n: lean_obj::Obj, escape: u8) -> lean_obj::Obj {
+    name_to_string(Name::from_obj(n), escape != 0).into_obj()
 }

@@ -2025,3 +2025,35 @@ pub fn syntax_split_name_lit_aux(ss: SubstringRaw, acc: List<SubstringRaw>) -> L
     let parts = split_name_lit_aux(Sub::of(&ss), before);
     List::from_vec(parts.iter().rev().map(Sub::raw).collect())
 }
+
+// Init.Meta.Defs keeps its own copy of the name printer (`Name.Internal.Meta.*`, used before
+// Init.Data.ToString.Name is imported): the same functions, under its names.
+
+/// `needsNoEscapeAsciiRest s i` (Init.Meta.Defs' private copy).
+pub fn meta_name_needs_no_escape_ascii_rest(s: &LString, i: Nat) -> bool {
+    crate::core_data::init::data::to_string::name::name_needs_no_escape_ascii_rest(s, i)
+}
+
+/// `Name.Internal.Meta.toStringWithSep.maybeEscape`.
+pub fn meta_name_maybe_escape(escape: bool, s: LString, force: bool) -> LString {
+    crate::core_data::init::data::to_string::name::name_maybe_escape(escape, s, force)
+}
+
+/// `Name.Internal.Meta.toStringWithToken.maybePseudoSyntax`.
+pub fn meta_name_maybe_pseudo_syntax(n: &Name) -> bool {
+    crate::core_data::init::data::to_string::name::name_maybe_pseudo_syntax(n)
+}
+
+/// `Name.Internal.Meta.toStringWithToken` specialized for `Name.Internal.Meta.toString` (untyped).
+pub fn meta_name_to_string_with_token_no_tokens(n: lean_obj::Obj, escape: u8) -> lean_obj::Obj {
+    crate::core_data::init::data::to_string::name::name_to_string_with_token_no_tokens(n, escape)
+}
+
+/// `Name.Internal.Meta.toStringWithSep` specialized for `Name.Internal.Meta.toString` (untyped).
+pub fn meta_name_to_string_with_sep_no_tokens(
+    sep: &lean_obj::Obj,
+    escape: u8,
+    n: lean_obj::Obj,
+) -> lean_obj::Obj {
+    crate::core_data::init::data::to_string::name::to_string_with_sep_no_tokens(sep, escape, n)
+}

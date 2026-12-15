@@ -14,6 +14,7 @@ lean_obj::import! {
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    fn f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
     fn f_l_lean_replaceref(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_replaceRef";
     fn f_l_list_reverse_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_List_reverse___redArg";
     fn f_l_mkpanicmessagewithdecl(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_mkPanicMessageWithDecl";
@@ -11624,6 +11625,15 @@ pub fn d_l_lean_macro_throwerrorat_redarg(
     .finish();
     let x_13 = f_l_lean_macro_throwerror_redarg(x_2.clone(), &x_12, x_4.clone());
     return x_13;
+}
+
+/// `Lean.Name.instToString._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_name_insttostring_lam_0(p_1: lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let x_2 = 1u8;
+    let x_3 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(x_1.clone(), x_2);
+    return x_3;
 }
 
 /// `List.filterTR.loop._redArg` (spec 016 FR53: compiled code downstream calls it)
