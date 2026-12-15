@@ -21,6 +21,8 @@ pub struct Options {
     pub fail_level: Option<u8>,
     /// `outLv?` (`--log-level`), as a rank; `None` for the verbosity's (`Verbosity.minLogLv`).
     pub log_level: Option<u8>,
+    /// `--allow-empty`: a bare `lake build` with no default targets builds nothing silently.
+    pub allow_empty: bool,
     /// Options and their arguments the native paths do not handle (by their spelling).
     pub other: Vec<String>,
 }
@@ -198,6 +200,7 @@ impl Invocation {
             "--text" => self.opts.json = false,
             "--ansi" => self.opts.ansi = Some(true),
             "--no-ansi" => self.opts.ansi = Some(false),
+            "--allow-empty" => self.opts.allow_empty = true,
             "--wfail" => self.opts.fail_level = Some(2),
             "--iofail" => self.opts.fail_level = Some(1),
             "--fail-level" => {

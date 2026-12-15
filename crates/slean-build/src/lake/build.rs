@@ -1082,12 +1082,8 @@ impl Plan {
         let mut roots: Vec<(usize, usize, Name)> = Vec::new();
         let mut exes: Vec<(usize, usize)> = Vec::new();
         if targets.is_empty() {
+            // No default targets: Lake builds nothing ("Nothing to build.", an empty plan here).
             let defaults = ws.root().config.default_targets.clone();
-            if defaults.is_empty() {
-                return Err(
-                    "no targets specified and the root package has no default targets".into(),
-                );
-            }
             for d in defaults {
                 let t = d.to_string();
                 resolve_name(&ws, &t, &[0], d, true, &mut roots, &mut exes)?;

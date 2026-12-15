@@ -245,6 +245,38 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
 
 /// Builds `plan` as `lake build` does: its exit code.
 fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
+    // `lake build` with no targets where the root package has no default targets: Lake warns
+    // (unless `--allow-empty`), fails when warnings fail (`failLv`), else builds nothing
+    // ("Nothing to build.", the empty plan's summary).
+    if inv.args.is_empty()
+        && plan.ws.root().config.default_targets.is_empty()
+        && !inv.opts.allow_empty
+    {
+        let out_rank = inv.opts.log_level.unwrap_or(if inv.opts.verbose {
+            0
+        } else if inv.opts.quiet {
+            2
+        } else {
+            1
+        });
+        if out_rank <= 2 {
+            let ansi = inv.opts.ansi.unwrap_or_else(|| {
+                use std::io::IsTerminal;
+                std::io::stderr().is_terminal()
+            });
+            let level = if ansi {
+                super::ansi::chalk("33", "warning:")
+            } else {
+                "warning:".to_string()
+            };
+            eprintln!(
+                "{level} no targets specified and no default targets configured\n  Note: This will be an error in a future version of Lake.\n  Hint: This warning (or error) can be suppressed with '--allow-empty'."
+            );
+        }
+        if inv.opts.fail_level.unwrap_or(3) <= 2 {
+            return 1;
+        }
+    }
     // spec 037 FR4: dependencies never built here come from the CDN when `SLEAN_CDN` names a
     // channel (a `--no-build` run fetches nothing).
     if !inv.opts.no_build {

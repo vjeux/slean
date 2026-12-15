@@ -34,7 +34,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       run on a handful of threads whatever the core count; and `lake build --ansi` (a terminal's
       mode) must run natively and show what Lake's own build shows; and the log-level options
       (`--wfail`, `--iofail`, `--fail-level`, `--log-level`, `-q`) must run natively and report as
-      Lake's own build does, a replay included. BIN is a
+      Lake's own build does, a replay included; and a bare build with no default targets must
+      print Lake's warning and summary natively. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -825,6 +826,68 @@ pub fn run(args: &Args) -> Result<(), String> {
         "log levels (--wfail, --iofail, --fail-level, --log-level, -q) natively",
         lv_wrong.is_empty(),
         lv_wrong.join("\n\n"),
+    );
+    // 20. A bare `lake build` where the root package has no default targets: Lake's warning (none
+    // with `--allow-empty`), "Nothing to build." (none under `-q`), exit 1 when warnings fail
+    // (`--wfail`), natively and as Lake's own build prints it.
+    let nt = scratch.join("nodefault");
+    std::fs::create_dir_all(nt.join("Foo")).map_err(|e| e.to_string())?;
+    std::fs::write(
+        nt.join("lakefile.toml"),
+        "name = \"nt\"\n\n[[lean_lib]]\nname = \"Foo\"\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(nt.join("Foo.lean"), "def a := 1\n").map_err(|e| e.to_string())?;
+    run_in(&nt, &lake, &["update"], &native_env)?;
+    let nt_log = scratch.join("nodefault-native.log");
+    let nt_log_arg = format!("lake-native={}", nt_log.to_string_lossy());
+    let mut nt_wrong = Vec::new();
+    for args in [
+        vec![],
+        vec!["-v"],
+        vec!["-q"],
+        vec!["--no-build"],
+        vec!["--wfail"],
+        vec!["--allow-empty"],
+    ] {
+        let mut cmd = vec!["build"];
+        cmd.extend(args.iter().copied());
+        let own = run_in(
+            &nt,
+            &lake,
+            &cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let _ = std::fs::remove_file(&nt_log);
+        let native = run_in(
+            &nt,
+            &lake,
+            &cmd,
+            &[native_env[0], ("SLEAN_LOG", nt_log_arg.as_str())],
+        )?;
+        let ran_native = std::fs::read_to_string(&nt_log)
+            .unwrap_or_default()
+            .lines()
+            .any(|l| l.starts_with("native:"));
+        if (own.code, &own.out, &own.err) != (native.code, &native.out, &native.err) || !ran_native
+        {
+            nt_wrong.push(format!(
+                "lake {} (native: {ran_native}): Lake's own build exit {}:\n{}{}\nnative exit {}:\n{}{}",
+                cmd.join(" "),
+                own.code,
+                own.out,
+                own.err,
+                native.code,
+                native.out,
+                native.err
+            ));
+        }
+    }
+    step(
+        20,
+        "no default targets: Lake's warning and Nothing to build, natively",
+        nt_wrong.is_empty(),
+        nt_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())
