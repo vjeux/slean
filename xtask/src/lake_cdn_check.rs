@@ -450,6 +450,50 @@ pub fn run(args: &Args) -> Result<(), String> {
             n2.out, n2.err
         ));
     }
+    // 9. A workspace the channel holds no object for, whose dependency no module imports (so it
+    // is never built: Mathlib's `Cli`): its first build reads the channel's index, later ones do
+    // not, the check recorded for the revisions it pins (FR4).
+    let lone = scratch.join("lone");
+    write(&lone.join("lean-toolchain"), lean_toolchain)?;
+    write(
+        &lone.join("lakefile.toml"),
+        &format!(
+            "name = \"lone\"\ndefaultTargets = [\"Lone\"]\n\n[[require]]\nname = \"extra\"\ngit = \"{}\"\nrev = \"{extra_rev}\"\n\n[[lean_lib]]\nname = \"Lone\"\n",
+            extra.display()
+        ),
+    )?;
+    write(&lone.join("Lone.lean"), "def Lone.x : Nat := 1\n")?;
+    let up = run_in(&lone, &reference, &["update"], &[])?;
+    if up.code != 0 {
+        return Err(format!("lake update: {}{}", up.out, up.err));
+    }
+    let lone_log = scratch.join("lone.log");
+    let lone_log_s = format!("cdn={}", lone_log.display());
+    let lone_env = [
+        ("SLEAN_CDN", channel.as_str()),
+        ("SLEAN_LOG", lone_log_s.as_str()),
+        ("XDG_CACHE_HOME", cache_s.as_str()),
+    ];
+    let l1 = run_in(&lone, &lake, &["build"], &lone_env)?;
+    let after_first = lines(&lone_log);
+    let l2 = run_in(&lone, &lake, &["build"], &lone_env)?;
+    let after_second = lines(&lone_log);
+    let once = l1.code == 0 && l2.code == 0 && after_first > 0 && after_second == after_first;
+    println!(
+        " 9. no object, never-built dep  exit {}  {}",
+        l2.code,
+        if once {
+            "the channel read once"
+        } else {
+            "WRONG"
+        }
+    );
+    if !once {
+        failures.push(format!(
+            "a workspace with no object and a never-built dependency: SLEAN_LOG=cdn lines after the first build {after_first}, after the second {after_second}:\n{}",
+            std::fs::read_to_string(&lone_log).unwrap_or_default()
+        ));
+    }
     if failures.is_empty() {
         Ok(())
     } else {

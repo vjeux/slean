@@ -32,10 +32,11 @@ pub fn fill_workspace(ws: &Workspace, toolchain: &Toolchain) -> bool {
         .iter()
         .filter(|p| p.ws_idx != 0 && !p.build_dir().exists())
         .count();
-    // The object for these revisions was installed already: what it lacked (a package none of its
-    // modules is in) is Lake's to build, and a build stays offline (FR4).
+    // The channel was checked for these revisions already (FR4): what it did not provide (a
+    // package no module imports, or one its object lacks) is Lake's to build, and a build stays
+    // offline.
     let root = &ws.root().dir;
-    if unbuilt > 0 && installed_for(root).is_some_and(|k| Some(k) == pins_key(root)) {
+    if unbuilt > 0 && checked_already(root) {
         return false;
     }
     fill_if(unbuilt, "dependency packages never built", root, toolchain)
@@ -60,17 +61,73 @@ fn installed_for(ws: &Path) -> Option<String> {
     std::fs::read_to_string(marker(ws)).ok()
 }
 
+/// Where a workspace records that the channel could not be reached, and when (unix seconds), for
+/// the revisions it then pinned.
+fn offline_marker(ws: &Path) -> std::path::PathBuf {
+    ws.join(".lake").join("slean-cdn-offline")
+}
+
+/// How long an unreachable channel is left alone before a build tries it again.
+const OFFLINE_RETRY_SECS: u64 = 3600;
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Whether the channel was checked already for the revisions the workspace's manifest pins (spec
+/// 037 FR4): its index was read for them (an object installed, none for these revisions, or a
+/// channel serving another Lean), or it could not be reached within the last hour. Every build of
+/// a workspace whose dependency stays unbuilt (one no module imports: Mathlib's `Cli`) otherwise
+/// fetched the index again.
+fn checked_already(ws: &Path) -> bool {
+    checked_already_at(ws, now_secs())
+}
+
+/// [`checked_already`] at `now` (unix seconds).
+fn checked_already_at(ws: &Path, now: u64) -> bool {
+    let Some(pins) = pins_key(ws) else {
+        return false;
+    };
+    if installed_for(ws).as_deref() == Some(pins.as_str()) {
+        return true;
+    }
+    std::fs::read_to_string(offline_marker(ws)).is_ok_and(|text| {
+        text.split_once('\n').is_some_and(|(at, rest)| {
+            rest == pins
+                && at
+                    .parse::<u64>()
+                    .is_ok_and(|at| now.saturating_sub(at) < OFFLINE_RETRY_SECS)
+        })
+    })
+}
+
+/// Records that the channel was checked for the revisions `ws` pins: `reached` (its index read),
+/// or not reached (when, for a retry an hour later).
+fn record_check(ws: &Path, reached: bool) {
+    let Some(pins) = pins_key(ws) else {
+        return;
+    };
+    let _ = if reached {
+        std::fs::write(marker(ws), pins)
+    } else {
+        std::fs::write(offline_marker(ws), format!("{}\n{pins}", now_secs()))
+    };
+}
+
 /// Before building: installs the channel's object when `SLEAN_CDN` names a channel and some
 /// dependency module `plan` needs was never built (FR4); else does nothing. Returns whether
 /// anything was installed.
 pub fn fill(plan: &Plan) -> bool {
     let unbuilt = unbuilt_dependency_modules(plan);
-    fill_if(
-        unbuilt,
-        "dependency modules unbuilt",
-        &plan.ws.root().dir,
-        &plan.toolchain,
-    )
+    let root = &plan.ws.root().dir;
+    // As in `fill_workspace`: the channel checked for these revisions already, what is still
+    // unbuilt is Lake's to build (an object never writes a trace for a module it lacks).
+    if unbuilt > 0 && checked_already(root) {
+        return false;
+    }
+    fill_if(unbuilt, "dependency modules unbuilt", root, &plan.toolchain)
 }
 
 /// `lake --no-cdn` (spec 037 FR4): this process fetches nothing, whatever `SLEAN_CDN` says.
@@ -112,9 +169,7 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
     };
     match fill_from(&base, ws, toolchain) {
         Ok(done) => {
-            if let Some(k) = pins_key(ws) {
-                let _ = std::fs::write(marker(ws), k);
-            }
+            record_check(ws, true);
             slean_cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; installed {} modules ({} files written, {} kept)",
                 ws.display(),
@@ -124,9 +179,16 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
             ));
             done.written > 0
         }
-        Err(e) => {
+        Err(FillError {
+            message: e,
+            checked,
+        }) => {
             // FR5: a missing or failing CDN is never an error; Lake's build goes on.
+            if checked {
+                record_check(ws, true);
+            }
             if slean_cdn::unreachable(&e) {
+                record_check(ws, false);
                 slean_cdn::notice(&format!(
                     "slean: {base} cannot be reached; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)"
                 ));
@@ -140,11 +202,28 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
     }
 }
 
+/// Why nothing was installed: the message, and whether the channel's index was read for the
+/// workspace's revisions (it serves another Lean, or holds no object for them: nothing to install
+/// until they change).
+struct FillError {
+    message: String,
+    checked: bool,
+}
+
+impl From<String> for FillError {
+    fn from(message: String) -> FillError {
+        FillError {
+            message,
+            checked: false,
+        }
+    }
+}
+
 fn fill_from(
     base: &str,
     ws: &Path,
     toolchain: &Toolchain,
-) -> Result<slean_cdn::install::Installed, String> {
+) -> Result<slean_cdn::install::Installed, FillError> {
     let fetcher = slean_cdn::Fetcher::new(base);
     let index = fetcher.fetch_index(slean_cdn::Known {
         formats: &[slean_db::format::VERSION],
@@ -152,15 +231,21 @@ fn fill_from(
     })?;
     let githash = &toolchain.githash;
     if !index.serves(githash) {
-        return Err(format!(
-            "the channel serves Lean {}, this toolchain is {githash}",
-            index.channel.lean_githash
-        ));
+        return Err(FillError {
+            message: format!(
+                "the channel serves Lean {}, this toolchain is {githash}",
+                index.channel.lean_githash
+            ),
+            checked: true,
+        });
     }
     let pins = slean_cdn::install::pins(ws)?;
     let entry = index
         .for_pins(&pins)
-        .ok_or("no object for the revisions lake-manifest.json pins")?
+        .ok_or_else(|| FillError {
+            message: "no object for the revisions lake-manifest.json pins".into(),
+            checked: true,
+        })?
         .clone();
     if !fetcher.object_path(&entry).exists() {
         let bytes = entry.object().size + entry.lake_files.as_ref().map_or(0, |a| a.size);
@@ -205,4 +290,39 @@ fn fill_from(
     // (perf-db: so that no build pays for the fill, bounded, one process per store).
     slean_cdn::install::fill_store(&done, over.as_deref(), &packages)?;
     Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 037 FR4: the channel checked for a workspace's revisions (its index read, or found
+    /// unreachable within the hour) is not checked again until they change: a workspace whose
+    /// dependency stays unbuilt (Mathlib's `Cli`, which no module imports) fetched the index on
+    /// every build.
+    #[test]
+    fn a_checked_channel_is_not_checked_again_for_the_same_revisions() {
+        let ws = std::env::temp_dir().join(format!("slean-cdn-checked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(ws.join(".lake")).unwrap();
+        let manifest = |rev: &str| {
+            format!(
+                "{{\"version\": \"1.1.0\", \"packagesDir\": \".lake/packages\", \"packages\": [{{\"type\": \"git\", \"name\": \"Cli\", \"rev\": \"{rev}\"}}]}}"
+            )
+        };
+        std::fs::write(ws.join("lake-manifest.json"), manifest("aaa")).unwrap();
+        let now = now_secs();
+        assert!(!checked_already_at(&ws, now));
+        record_check(&ws, true);
+        assert!(checked_already_at(&ws, now));
+        // `lake update`: other revisions, checked again.
+        std::fs::write(ws.join("lake-manifest.json"), manifest("bbb")).unwrap();
+        assert!(!checked_already_at(&ws, now));
+        // Unreachable: left alone for an hour, then tried again.
+        record_check(&ws, false);
+        assert!(checked_already_at(&ws, now));
+        assert!(checked_already_at(&ws, now + OFFLINE_RETRY_SECS - 1));
+        assert!(!checked_already_at(&ws, now + OFFLINE_RETRY_SECS + 1));
+        let _ = std::fs::remove_dir_all(&ws);
+    }
 }
