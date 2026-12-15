@@ -132,6 +132,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
     let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
+    artifact_cache_unconsulted(&plan)?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
     }
@@ -197,6 +198,7 @@ fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
         verbose: inv.opts.verbose,
         quiet: inv.opts.quiet,
         dry_run: false,
+        silent: false,
         lake_output: true,
         lake_stderr: exe,
         // spec 031 FR23: Lake's `AnsiMode`: forced by `--ansi`/`--no-ansi`, else on for a
@@ -274,6 +276,7 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     }
     let plan =
         Plan::new(ws, toolchain, std::slice::from_ref(spec)).map_err(|e| format!("plan: {e}"))?;
+    artifact_cache_unconsulted(&plan)?;
     let [exe] = plan.exes.as_slice() else {
         return Err("exe: not one executable planned".into());
     };
@@ -344,8 +347,21 @@ fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
 /// (it reads the cache by default, `Package.isArtifactCacheReadable`). The cache is Lake's
 /// `lakeCache`: `LAKE_CACHE_DIR` (empty: the workspace's `.lake/cache`), else the toolchain's
 /// directory under elan, else the system cache's `lake`, else the workspace's.
-fn artifact_cache_in_use(root: &std::path::Path, scopes: Option<&[String]>) -> bool {
-    artifact_cache_in_use_with(root, scopes, &env_var)
+fn artifact_cache_use(root: &std::path::Path, scopes: Option<&[String]>) -> CacheUse {
+    artifact_cache_use_with(root, scopes, &env_var)
+}
+
+/// What Lake's artifact cache means for a build (spec 031 FR15).
+#[derive(Debug, PartialEq)]
+enum CacheUse {
+    /// Nothing Lake would restore, and nothing Lake writes.
+    None,
+    /// Lake writes the cache (`LAKE_ARTIFACT_CACHE`), or, without the workspace's scopes, the
+    /// cache holds artifacts: the build is Lake's.
+    Lake,
+    /// Mappings under these of the workspace's scopes (their indexes), which Lake reads for the
+    /// jobs it would run in those packages.
+    Scopes(Vec<usize>),
 }
 
 /// The cache scopes of `ws`'s packages (`Package.cacheScope`: each one's name, unescaped), under
@@ -357,22 +373,22 @@ fn cache_scopes(ws: &Workspace) -> Vec<String> {
         .collect()
 }
 
-/// [`artifact_cache_in_use`] with `env` as the environment. With the workspace's `scopes`, only
+/// [`artifact_cache_use`] with `env` as the environment. With the workspace's `scopes`, only
 /// mappings under them count: Lake looks up a stale artifact's input hash under its package's scope
 /// alone (`Cache.outputsFile scope inputHash`, `getArtifacts?`), so another project's entries
 /// (a package with `enableArtifactCache` built on the same machine) restore nothing here; without
 /// them, any artifact does.
-fn artifact_cache_in_use_with(
+fn artifact_cache_use_with(
     root: &std::path::Path,
     scopes: Option<&[String]>,
     env_var: &dyn Fn(&str) -> Option<String>,
-) -> bool {
+) -> CacheUse {
     if env_var("LAKE_ARTIFACT_CACHE")
         .as_deref()
         .and_then(env_to_bool)
         == Some(true)
     {
-        return true;
+        return CacheUse::Lake;
     }
     let mut dirs: Vec<PathBuf> = vec![root.join(".lake").join("cache")];
     match env_var("LAKE_CACHE_DIR") {
@@ -399,10 +415,83 @@ fn artifact_cache_in_use_with(
     }
     let non_empty =
         |d: PathBuf| std::fs::read_dir(d).is_ok_and(|mut entries| entries.next().is_some());
-    dirs.iter().any(|d| match scopes {
-        Some(scopes) => scopes.iter().any(|s| non_empty(d.join("outputs").join(s))),
-        None => non_empty(d.join("artifacts")),
-    })
+    match scopes {
+        Some(scopes) => {
+            let used: Vec<usize> = (0..scopes.len())
+                .filter(|&i| {
+                    dirs.iter()
+                        .any(|d| non_empty(d.join("outputs").join(&scopes[i])))
+                })
+                .collect();
+            if used.is_empty() {
+                CacheUse::None
+            } else {
+                CacheUse::Scopes(used)
+            }
+        }
+        None if dirs.iter().any(|d| non_empty(d.join("artifacts"))) => CacheUse::Lake,
+        None => CacheUse::None,
+    }
+}
+
+/// spec 031 FR15: the workspace `ws` goes to Lake when Lake's artifact cache holds mappings under
+/// any of its packages' scopes (a command that plans no dry run: `setup-file`).
+fn artifact_cache_unused(ws: &Workspace) -> Result<(), String> {
+    match artifact_cache_use(&ws.root_dir, Some(&cache_scopes(ws))) {
+        CacheUse::None => Ok(()),
+        _ => Err("artifact cache".into()),
+    }
+}
+
+/// spec 031 FR15: Lake consults its artifact cache only for a job it runs (`getArtifacts?`, after
+/// the saved trace's check), so mappings under a package's scope send the build to Lake only when
+/// one of that package's modules is out of date, which a silent dry run of `plan` tells (the CDN
+/// has filled the dependencies by then), or, for the root package's mappings, when any other job
+/// of the plan is: on a machine where some project wrote Mathlib's mappings, a workspace whose
+/// Mathlib is built stays native.
+fn artifact_cache_unconsulted(plan: &Plan) -> Result<(), String> {
+    let scopes = cache_scopes(&plan.ws);
+    let used = match artifact_cache_use(&plan.ws.root_dir, Some(&scopes)) {
+        CacheUse::None => return Ok(()),
+        CacheUse::Lake => return Err("artifact cache".into()),
+        CacheUse::Scopes(used) => used,
+    };
+    let opts = BuildOptions {
+        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        rehash: false,
+        no_build: false,
+        verbose: false,
+        quiet: true,
+        dry_run: true,
+        silent: true,
+        lake_output: false,
+        lake_stderr: false,
+        ansi: false,
+        fail_lv: 3,
+        out_lv: None,
+        runner: None,
+    };
+    let report = plan.build(&opts);
+    let pkg_of: std::collections::HashMap<String, usize> = plan
+        .modules
+        .iter()
+        .map(|m| (m.name.to_string(), m.pkg))
+        .collect();
+    let stale: std::collections::BTreeSet<usize> = report
+        .failed
+        .iter()
+        .filter_map(|n| pkg_of.get(&n.to_string()).copied())
+        .collect();
+    if let Some(&p) = used.iter().find(|p| stale.contains(p)) {
+        return Err(format!(
+            "artifact cache: {} has modules to build",
+            scopes[p]
+        ));
+    }
+    if used.contains(&0) && !report.failed_jobs.is_empty() {
+        return Err("artifact cache: the root package has jobs to build".into());
+    }
+    Ok(())
 }
 
 /// Loads the workspace at `dir` when every package is configured by `lakefile.toml`: the
@@ -419,9 +508,6 @@ fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, b
     }
     let toolchain = lake_toolchain(dir)?;
     let ws = Workspace::load(dir, &toolchain.lake).map_err(|e| format!("workspace: {e}"))?;
-    if artifact_cache_in_use(dir, Some(&cache_scopes(&ws))) {
-        return Err("artifact cache".into());
-    }
     if ws
         .packages
         .iter()
@@ -589,6 +675,7 @@ fn run_setup_file(
         None => file_header(&path)?,
     };
     let (ws, toolchain, manifest_missing) = load_toml_workspace(dir)?;
+    artifact_cache_unused(&ws)?;
     let (plan, edited) = prepare_setup(ws, toolchain, path, header)?;
     if manifest_missing {
         create_manifest(dir, plan.ws.root())?;
@@ -653,6 +740,7 @@ fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation)
         verbose: false,
         quiet: inv.opts.quiet,
         dry_run: false,
+        silent: false,
         lake_output: true,
         lake_stderr: true,
         ansi: false,
@@ -700,9 +788,6 @@ fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Tool
     let toolchain = lake_toolchain(&d.root)?;
     let ws = Workspace::load_described(&d.root, d, &toolchain.lake)
         .map_err(|e| format!("workspace: {e}"))?;
-    if artifact_cache_in_use(&d.root, Some(&cache_scopes(&ws))) {
-        return Err("artifact cache".into());
-    }
     Ok((ws, toolchain))
 }
 
@@ -757,6 +842,7 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
         })
         .and_then(|mut plan| {
             probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
+            artifact_cache_unconsulted(&plan)?;
             Ok(plan)
         });
     let plan = match planned {
@@ -788,6 +874,7 @@ fn setup_file_through_lake(
     };
     let prepared = header.and_then(|h| {
         let (ws, tc) = described_workspace(&pending.description)?;
+        artifact_cache_unused(&ws)?;
         let (mut plan, edited) = prepare_setup(ws, tc, path, h).map_err(|d| d.why)?;
         probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
         Ok((plan, edited))
@@ -1265,8 +1352,9 @@ mod tests {
 
     /// spec 031 FR15: Lake's artifact cache, when it is written (`LAKE_ARTIFACT_CACHE`) or holds
     /// what Lake would restore in the cache it reads (`LAKE_CACHE_DIR`, empty for the workspace's
-    /// own): mappings under a workspace package's scope, or any artifact without the scopes; sends
-    /// the build to Lake (tests/lake/tests/ltar).
+    /// own): any artifact without the scopes sends the build to Lake (tests/lake/tests/ltar); with
+    /// the workspace's scopes, the scopes holding mappings, which a dry run of the plan then
+    /// weighs.
     #[test]
     fn artifact_caches_go_to_lake() {
         let root = std::env::temp_dir().join(format!("slean-artcache-{}", std::process::id()));
@@ -1280,37 +1368,43 @@ mod tests {
             }
         };
         let local = env(&[("LAKE_CACHE_DIR", "")]);
-        assert!(!artifact_cache_in_use_with(&root, None, &local));
-        assert!(artifact_cache_in_use_with(
-            &root,
-            None,
-            &env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")])
-        ));
+        let written = env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")]);
+        assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::None);
+        assert_eq!(
+            artifact_cache_use_with(&root, None, &written),
+            CacheUse::Lake
+        );
         let arts = root.join(".lake/cache/artifacts");
         std::fs::create_dir_all(&arts).unwrap();
         // An empty artifact directory holds nothing to restore.
-        assert!(!artifact_cache_in_use_with(&root, None, &local));
+        assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::None);
         std::fs::write(arts.join("0123.olean"), "x").unwrap();
-        assert!(artifact_cache_in_use_with(&root, None, &local));
+        assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::Lake);
         // spec 031 FR15: with the workspace's scopes, only their mappings count (Lake looks a
         // stale artifact up under its package's scope alone): another project's leave it native.
         let scopes = ["root".to_string(), "dep".to_string()];
         let outputs = root.join(".lake/cache/outputs");
         std::fs::create_dir_all(outputs.join("other")).unwrap();
         std::fs::write(outputs.join("other/12ab.json"), "{}").unwrap();
-        assert!(!artifact_cache_in_use_with(&root, Some(&scopes), &local));
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes), &local),
+            CacheUse::None
+        );
         std::fs::create_dir_all(outputs.join("dep")).unwrap();
-        assert!(
-            !artifact_cache_in_use_with(&root, Some(&scopes), &local),
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes), &local),
+            CacheUse::None,
             "an empty scope"
         );
         std::fs::write(outputs.join("dep/34cd.json"), "{}").unwrap();
-        assert!(artifact_cache_in_use_with(&root, Some(&scopes), &local));
-        assert!(artifact_cache_in_use_with(
-            &root,
-            Some(&scopes[..1]),
-            &env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")])
-        ));
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes), &local),
+            CacheUse::Scopes(vec![1])
+        );
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes[..1]), &written),
+            CacheUse::Lake
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -136,6 +136,7 @@ fn no_build_failures_are_lakes() {
         verbose: false,
         quiet: false,
         dry_run: false,
+        silent: false,
         lake_output: true,
         lake_stderr: false,
         ansi: false,

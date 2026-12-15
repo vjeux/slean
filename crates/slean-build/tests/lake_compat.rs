@@ -89,6 +89,7 @@ fn slean_with(
         verbose: false,
         quiet: false,
         dry_run,
+        silent: false,
         lake_output: false,
         lake_stderr: false,
         ansi: false,

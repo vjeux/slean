@@ -453,6 +453,9 @@ pub struct BuildOptions {
     pub quiet: bool,
     /// Only compute and report traces; never write or build.
     pub dry_run: bool,
+    /// Print nothing: a dry run asked only which modules are out of date (Lake's artifact cache
+    /// check, spec 031 FR15).
+    pub silent: bool,
     /// Report jobs as Lake does (`Lake.Build.Run`'s monitor, on stdout): its job count, line
     /// format and times, and replayed logs; the caller prints Lake's summary.
     pub lake_output: bool,
@@ -2687,7 +2690,7 @@ impl Plan {
                 match r {
                     Some(Ok(_)) => {}
                     Some(Err(e)) => {
-                        if !opts.lake_output {
+                        if !opts.lake_output && !opts.silent {
                             eprintln!("error: {e}");
                         }
                         let caption = if opts.verbose && i < n + n_co {
@@ -2711,7 +2714,7 @@ impl Plan {
                     let _ = done[i].set(d);
                 }
                 Err(e) => {
-                    if !opts.lake_output {
+                    if !opts.lake_output && !opts.silent {
                         eprintln!("error: {}: {e}", self.modules[i].name);
                     }
                     self.note_failure(&self.modules[i].name.to_string());
@@ -3008,7 +3011,7 @@ impl Plan {
             if let Some(Ok(t)) = &saved {
                 if opts.lake_output {
                     self.lake_report(k, "Replayed", &m.name.to_string(), None, &t.log, opts);
-                } else {
+                } else if !opts.silent {
                     for e in &t.log {
                         if e.level != "trace" {
                             eprintln!("{}: {}", e.level, e.message);

@@ -918,8 +918,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         nt_wrong.join("\n\n"),
     );
     // 21. Lake's artifact cache holding another project's entries leaves the build native (Lake
-    // looks a stale artifact up under its own package's scope only), and an entry under the
-    // workspace's own package sends it to Lake (spec 031 FR15).
+    // looks a stale artifact up under its own package's scope only); an entry under the
+    // workspace's own package leaves an up-to-date build native too (Lake looks up only what it
+    // rebuilds), and sends it to Lake once the package's module is out of date (spec 031 FR15).
     let ac = scratch.join("artcache");
     std::fs::create_dir_all(ac.join("Ac")).map_err(|e| e.to_string())?;
     std::fs::write(
@@ -953,14 +954,22 @@ pub fn run(args: &Args) -> Result<(), String> {
     let _ = std::fs::remove_file(&ac_log);
     let a2 = run_in(&ac, &lake, &["build"], &ac_env)?;
     let second = std::fs::read_to_string(&ac_log).unwrap_or_default();
+    std::fs::write(ac.join("Ac.lean"), "def a := 2\n").map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&ac_log);
+    let a3 = run_in(&ac, &lake, &["build"], &ac_env)?;
+    let third = std::fs::read_to_string(&ac_log).unwrap_or_default();
     step(
         21,
         "another project's artifact cache entries leave the build native",
         a1.code == 0
             && first.lines().any(|l| l.starts_with("native:"))
             && a2.code == 0
-            && second.contains("artifact cache"),
-        format!("with another project's entries: {first}with the workspace's own: {second}"),
+            && second.lines().any(|l| l.starts_with("native:"))
+            && a3.code == 0
+            && third.contains("artifact cache: ac has modules to build"),
+        format!(
+            "with another project's entries: {first}with the workspace's own: {second}its module edited: {third}"
+        ),
     );
     // 22. `-K` and `-R` run natively (spec 031 FR1): a `lakefile.lean` reading `get_config?` is
     // elaborated by Lake's describing child with them, so the native build passes what they
@@ -1620,6 +1629,71 @@ pub fn run(args: &Args) -> Result<(), String> {
             fr_run.out,
             fr_run.err
         ),
+    );
+    // 34. Lake's artifact cache holding mappings under a package's scope (spec 031 FR15): Lake
+    // reads them only for the jobs it runs, so a build stays native while that package's modules
+    // are up to date (another project wrote them: the dependency's scope here), and goes to Lake
+    // once one of them is out of date, or when the root package's scope has mappings and a root
+    // module is.
+    let ac = scratch.join("artifact-cache");
+    let (ac_dep, ac_root, ac_cache) = (ac.join("dep"), ac.join("root"), ac.join("lake-cache"));
+    self::write(
+        &ac_dep.join("lakefile.toml"),
+        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    )?;
+    self::write(&ac_dep.join("Dep.lean"), "def d := 1\n")?;
+    self::write(
+        &ac_root.join("lakefile.toml"),
+        "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+    )?;
+    self::write(&ac_root.join("R.lean"), "import Dep\ndef r := d\n")?;
+    let ac_log = ac.join("native.log");
+    let ac_log_arg = format!("lake-native={}", ac_log.to_string_lossy());
+    let ac_cache_s = ac_cache.to_string_lossy().into_owned();
+    let ac_env = [
+        native_env[0],
+        ("LAKE_CACHE_DIR", ac_cache_s.as_str()),
+        ("SLEAN_LOG", ac_log_arg.as_str()),
+    ];
+    let ac_build = |what: &str| -> Result<(i32, String), String> {
+        let _ = std::fs::remove_file(&ac_log);
+        let o = run_in(&ac_root, &lake, &["build"], &ac_env)?;
+        let path = std::fs::read_to_string(&ac_log)
+            .unwrap_or_default()
+            .lines()
+            .last()
+            .unwrap_or("")
+            .to_string();
+        Ok((
+            o.code,
+            format!("{what}: exit {}, {path}\n{}{}", o.code, o.out, o.err),
+        ))
+    };
+    // Built once with an empty cache, then the root's module edited.
+    let (first, _) = ac_build("first build")?;
+    self::write(&ac_root.join("R.lean"), "import Dep\ndef r := d + 1\n")?;
+    // Mappings under the dependency's scope, which nothing restores while `Dep` is up to date.
+    self::write(&ac_cache.join("outputs/dep/0123456789abcdef.json"), "{}\n")?;
+    let (dep_mapped, dep_mapped_log) = ac_build("dependency's scope, root edited")?;
+    // `Dep` out of date: Lake would look it up under its scope.
+    self::write(&ac_dep.join("Dep.lean"), "def d := 2\n")?;
+    let (dep_stale, dep_stale_log) = ac_build("dependency's scope, dependency edited")?;
+    // Mappings under the root's scope, a root module out of date.
+    let _ = std::fs::remove_dir_all(ac_cache.join("outputs/dep"));
+    let (_, _) = ac_build("dependency rebuilt")?;
+    self::write(&ac_cache.join("outputs/root/0123456789abcdef.json"), "{}\n")?;
+    self::write(&ac_root.join("R.lean"), "import Dep\ndef r := d + 2\n")?;
+    let (_, root_stale_log) = ac_build("root's scope, root edited")?;
+    step(
+        34,
+        "Lake's artifact cache sends a build to Lake only for a package it would rebuild (FR15)",
+        first == 0
+            && dep_mapped == 0
+            && dep_mapped_log.contains(", native: lake build")
+            && dep_stale_log.contains("delegated (artifact cache: dep has modules to build)")
+            && dep_stale == 0
+            && root_stale_log.contains("delegated (artifact cache: root has modules to build)"),
+        format!("{dep_mapped_log}\n{dep_stale_log}\n{root_stale_log}"),
     );
     if failures.is_empty() {
         Ok(())
