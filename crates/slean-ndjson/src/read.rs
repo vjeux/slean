@@ -874,7 +874,10 @@ fn read_fast_with(
                             continue;
                         }
                         store.bulk_publish_exprs(hi);
-                        if jtx.send((lo, hi)).is_err() {
+                        // A chunk with no expressions to build (all its expressions left out
+                        // of the store, spec 014 FR26, or none at all) is not a job: the rests
+                        // wait by their first id, which the next chunk would share.
+                        if lo < hi && jtx.send((lo, hi)).is_err() {
                             bail.store(true, Ordering::Relaxed);
                         }
                     }
