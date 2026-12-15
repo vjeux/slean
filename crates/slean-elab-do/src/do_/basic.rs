@@ -531,7 +531,7 @@ pub fn add_reaching_defs_as_non_dep(
     child_ctx: LocalContext,
     tunneled_vars: HashMap<Name, Obj>,
 ) -> R<LocalContext> {
-    use lean_calls::lean::local_context::index;
+    use slean_data::vocab::local_context::index;
     let root_n = slean_data::vocab::local_context::num_indices(root_ctx.clone());
     let tunnel_decls = slean_data::vocab::local_context::find_from_user_names_entry(
         child_ctx,
