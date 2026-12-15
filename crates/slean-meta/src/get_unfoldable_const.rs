@@ -66,9 +66,19 @@ pub fn can_unfold_default_env(
     cfg: &MetaConfig,
     info: &ConstantInfo,
 ) -> bool {
-    let status =
-        || slean_env::reducibility_attrs::get_reducibility_status_core(env, info_name(info)) as u8;
-    match cfg.transparency() {
+    can_unfold_name_env(env, cfg.transparency(), false, info_name(info))
+}
+
+/// `canUnfoldDefault` (or, with `at_matcher`, `canUnfoldAtMatcher`) at transparency `mode` of the
+/// constant named `n`: what Step 3's native reductions ask (spec 027 FR15).
+pub fn can_unfold_name_env(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    mode: TransparencyMode,
+    at_matcher: bool,
+    n: &Name,
+) -> bool {
+    let status = || slean_env::reducibility_attrs::get_reducibility_status_core(env, n) as u8;
+    let default = match mode {
         TransparencyMode::None => false,
         TransparencyMode::All => true,
         TransparencyMode::Default => status() != STATUS_IRREDUCIBLE,
@@ -82,24 +92,10 @@ pub fn can_unfold_default_env(
                     ))
                 || (s == STATUS_IMPLICIT_REDUCIBLE && mode == TransparencyMode::Implicit)
         }
+    };
+    if default || !at_matcher {
+        return default;
     }
-}
-
-/// `canUnfoldAtMatcher cfg info`.
-pub fn can_unfold_at_matcher(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
-    m.with_env_ref(|env| can_unfold_at_matcher_env(env, cfg, info))
-}
-
-/// `canUnfoldAtMatcher cfg info` over the environment (its only `CoreM` read).
-pub fn can_unfold_at_matcher_env(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    cfg: &MetaConfig,
-    info: &ConstantInfo,
-) -> bool {
-    if can_unfold_default_env(env, cfg, info) {
-        return true;
-    }
-    let n = info_name(info);
     if lc::meta::r#match::match_pattern_attr::has_match_pattern_attribute(env.clone(), n.clone()) {
         return true;
     }
@@ -128,6 +124,20 @@ pub fn can_unfold_at_matcher_env(
     ]
     .iter()
     .any(|c| n == c.get())
+}
+
+/// `canUnfoldAtMatcher cfg info`.
+pub fn can_unfold_at_matcher(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
+    m.with_env_ref(|env| can_unfold_at_matcher_env(env, cfg, info))
+}
+
+/// `canUnfoldAtMatcher cfg info` over the environment (its only `CoreM` read).
+pub fn can_unfold_at_matcher_env(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    cfg: &MetaConfig,
+    info: &ConstantInfo,
+) -> bool {
+    can_unfold_name_env(env, cfg.transparency(), true, info_name(info))
 }
 
 /// `canUnfold info`.

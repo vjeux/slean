@@ -1170,7 +1170,7 @@ slean_version::if_ge_4_37! {
 /// `whnfCore e`.
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     let bridge = crate::arena_bridge::enter(m, &[&e]);
-    let r = whnf_core_entry(m, e);
+    let r = crate::whnf_shadow::whnf_core(m, e, whnf_core_entry);
     if let (Some(b), Ok(r)) = (&bridge, &r) {
         b.result(r);
     }

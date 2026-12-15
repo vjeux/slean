@@ -56,10 +56,10 @@ pub trait ReduceCtx: Sized {
         None
     }
 
-    /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency).
-    /// The kernel unfolds every one.
+    /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency),
+    /// whose names `st` holds. The kernel unfolds every one.
     #[inline(always)]
-    fn unfold_ok(&self, _c: &ConstantInfo) -> bool {
+    fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
         true
     }
 

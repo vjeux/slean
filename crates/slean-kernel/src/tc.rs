@@ -2108,7 +2108,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         match &*info {
             ConstantInfo::Defn(_) | ConstantInfo::Thm(_)
                 if self.st.levels(ls).len() == info.cval().level_params.len()
-                    && self.ctx.unfold_ok(&info) =>
+                    && self.ctx.unfold_ok(&self.st, &info) =>
             {
                 Some(info)
             }

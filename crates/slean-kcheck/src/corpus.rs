@@ -71,7 +71,7 @@ impl ReduceCtx for CorpusCtx {
     /// reducible ones (and instances at `instances`) otherwise. A projection function unfolds only
     /// onto a constructor ([`ReduceCtx::reduce_app`]). Without the corpus's reducibility, `abbrev`
     /// definitions stand for the reducible ones.
-    fn unfold_ok(&self, c: &ConstantInfo) -> bool {
+    fn unfold_ok(&self, _st: &Local<'_>, c: &ConstantInfo) -> bool {
         if self.reducibility.is_empty() {
             return match self.transparency {
                 0 | 1 => true,

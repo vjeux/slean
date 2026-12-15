@@ -662,6 +662,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "A native `lake build` runs its modules' `lean` in a fork-server whose parent read the dependency modules once (spec 030 FR29).",
     ),
     e(
+        "whnf-core-shadow",
+        "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared; counts and times per thread on standard error.",
+    ),
+    e(
         "whnf-shadow",
         "Step 3 P2: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions and compared; counts and times per thread on standard error.",
     ),

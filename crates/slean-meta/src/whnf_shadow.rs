@@ -26,22 +26,38 @@ use slean_term::{
     BinderInfo as TBinderInfo, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
     LevelView as TLevelView, Local, NameId, NameView as TNameView, TermsMut,
 };
+use slean_term::Terms as _;
 use std::cell::{Cell, RefCell};
 
-/// Whether the shadow runs (`SLEAN_DEBUG=whnf-shadow`).
+/// Whether the `whnf` shadow runs (`SLEAN_DEBUG=whnf-shadow`).
 pub fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| slean_config::debug("whnf-shadow"))
 }
 
-thread_local! {
-    static DEPTH: Cell<u32> = const { Cell::new(0) };
-    static STATS: RefCell<Stats> = RefCell::new(Stats::default());
+/// Whether the `whnfCore` shadow runs (`SLEAN_DEBUG=whnf-core-shadow`, Step 3 Phase 3.1.a).
+pub fn core_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("whnf-core-shadow"))
 }
 
-#[derive(Default)]
+/// Which reduction a shadow redoes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Whnf = 0,
+    WhnfCore = 1,
+}
+
+thread_local! {
+    static DEPTH: Cell<u32> = const { Cell::new(0) };
+    static STATS: RefCell<[Stats; 2]> = RefCell::new([Stats::new("whnf"), Stats::new("whnfCore")]);
+}
+
 struct Stats {
+    class: &'static str,
     agree: u64,
+    /// Skipped for a custom `canUnfold?` predicate (a Lean closure the checker cannot ask).
+    skipped_custom: u64,
     differ: u64,
     declined: u64,
     skipped: u64,
@@ -53,7 +69,29 @@ struct Stats {
     decode_ns: u64,
     /// The heads of the first differing inputs, for the report.
     samples: Vec<String>,
+    /// Differences by the input's head.
+    heads: FxHashMap<String, u64>,
     last: Option<std::time::Instant>,
+}
+
+impl Stats {
+    fn new(class: &'static str) -> Stats {
+        Stats {
+            class,
+            agree: 0,
+            skipped_custom: 0,
+            differ: 0,
+            declined: 0,
+            skipped: 0,
+            obj_ns: 0,
+            native_ns: 0,
+            obj_all_ns: 0,
+            decode_ns: 0,
+            samples: Vec::new(),
+            heads: FxHashMap::default(),
+            last: None,
+        }
+    }
 }
 
 impl Drop for Stats {
@@ -63,19 +101,32 @@ impl Drop for Stats {
 }
 
 fn report(s: &Stats) {
+    if s.agree + s.differ + s.declined + s.skipped + s.skipped_custom == 0 {
+        return;
+    }
+    let mut heads: Vec<(&String, &u64)> = s.heads.iter().collect();
+    heads.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    heads.truncate(12);
     eprintln!(
-        "whnf-shadow: thread {:?}: agree {} differ {} declined {} skipped {}; agreeing: real {:.1} ms, checker {:.1} ms; all real {:.1} ms, decoding {:.1} ms; differing heads: {:?}",
+        "{}-shadow: thread {:?}: agree {} differ {} declined {} skipped {} (custom canUnfold {}); agreeing: real {:.1} ms, checker {:.1} ms; all real {:.1} ms, decoding {:.1} ms; differing heads: {:?}",
+        s.class,
         std::thread::current().id(),
         s.agree,
         s.differ,
         s.declined,
         s.skipped,
+        s.skipped_custom,
         s.obj_ns as f64 / 1e6,
         s.native_ns as f64 / 1e6,
         s.obj_all_ns as f64 / 1e6,
         s.decode_ns as f64 / 1e6,
-        s.samples
+        heads
     );
+    if std::env::var_os("SLEAN_SHADOW_SAMPLES").is_some() {
+        for x in &s.samples {
+            eprintln!("{}-shadow sample: {x}", s.class);
+        }
+    }
 }
 
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
@@ -84,6 +135,35 @@ struct MetaCtx {
     fvars: Vec<LocalDecl>,
     zeta: bool,
     zeta_delta: bool,
+    /// What decides delta: Meta's transparency over the environment's reducibility statuses
+    /// (`canUnfoldDefault`, or `canUnfoldAtMatcher`).
+    env: lean_types::lean::environment::LeanEnvironment,
+    transparency: crate::basic::TransparencyMode,
+    at_matcher: bool,
+    /// The checker's constant names as Lean's, and the answers, by name.
+    names: RefCell<FxHashMap<NameId, Name>>,
+    unfold: RefCell<FxHashMap<NameId, bool>>,
+}
+
+impl MetaCtx {
+    fn name_obj(&self, st: &Local<'_>, n: NameId) -> Name {
+        if let Some(x) = self.names.borrow().get(&n) {
+            return x.clone();
+        }
+        let x = match st.name_view(n) {
+            TNameView::Anonymous => Name::anonymous(),
+            TNameView::Str(p, s) => {
+                let p = self.name_obj(st, p);
+                Name::str(p, lean_obj::LString::new(st.str(s)))
+            }
+            TNameView::Num(p, k) => {
+                let p = self.name_obj(st, p);
+                Name::num(p, lean_obj::Nat::from_u64(k))
+            }
+        };
+        self.names.borrow_mut().insert(n, x.clone());
+        x
+    }
 }
 
 impl ReduceCtx for MetaCtx {
@@ -91,6 +171,22 @@ impl ReduceCtx for MetaCtx {
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
         self.fvars.get((fv.0 & !FOREIGN_FVAR) as usize).copied()
+    }
+
+    fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
+        let n = c.name();
+        if let Some(&b) = self.unfold.borrow().get(&n) {
+            return b;
+        }
+        let name = self.name_obj(st, n);
+        let b = crate::get_unfoldable_const::can_unfold_name_env(
+            &self.env,
+            self.transparency,
+            self.at_matcher,
+            &name,
+        );
+        self.unfold.borrow_mut().insert(n, b);
+        b
     }
 
     fn zeta(&self) -> bool {
@@ -111,6 +207,28 @@ pub fn whnf(
     if !enabled() {
         return f(m, e);
     }
+    shadowed(m, e, Class::Whnf, f)
+}
+
+/// `whnfCore e`, shadowed: `f` is the real call (Step 3 Phase 3.1.a).
+pub fn whnf_core(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::imports::MetaResult<Expr>,
+) -> crate::imports::MetaResult<Expr> {
+    if !core_enabled() {
+        return f(m, e);
+    }
+    shadowed(m, e, Class::WhnfCore, f)
+}
+
+/// The outermost shadowed call (of either class) is redone; nested ones run as they are.
+fn shadowed(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    class: Class,
+    f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::imports::MetaResult<Expr>,
+) -> crate::imports::MetaResult<Expr> {
     let d = DEPTH.with(|d| {
         let v = d.get();
         d.set(v + 1);
@@ -127,7 +245,7 @@ pub fn whnf(
         return f(m, e);
     }
     if e.has_expr_mvar() || e.has_level_mvar() {
-        STATS.with(|s| s.borrow_mut().skipped += 1);
+        STATS.with(|s| s.borrow_mut()[class as usize].skipped += 1);
         return f(m, e);
     }
     let input = e.clone();
@@ -135,14 +253,24 @@ pub fn whnf(
     let r = f(m, e);
     let obj_ns = t0.elapsed().as_nanos() as u64;
     if let Ok(out) = &r {
-        shadow(m, &input, out, obj_ns);
+        shadow(m, class, &input, out, obj_ns);
     }
     r
 }
 
-fn shadow(m: &MetaM<'_>, input: &Expr, out: &Expr, obj_ns: u64) {
+fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
+    // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
+    let custom = slean_version::if_else_ge_4_34!({
+        m.context().custom_can_unfold_predicate_q().get().is_some()
+    } else {
+        m.context().can_unfold_q().get().is_some()
+    });
+    if custom {
+        STATS.with(|s| s.borrow_mut()[class as usize].skipped_custom += 1);
+        return;
+    }
     let kenv = m.inner().with_state(|s| {
         // `Environment.base.private`: the kernel environment of everything this branch added.
         let base = s
@@ -156,12 +284,23 @@ fn shadow(m: &MetaM<'_>, input: &Expr, out: &Expr, obj_ns: u64) {
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let cfg = m.context().keyed_config().config();
+    let at_matcher = slean_version::if_else_ge_4_34!({
+        cfg.can_unfold_predicate_config()
+    } else {
+        false
+    });
     let ctx = MetaCtx {
         fvars: Vec::new(),
         zeta: cfg.zeta(),
         zeta_delta: cfg.zeta_delta(),
+        env: m.with_env_ref(|e| e.clone()),
+        transparency: cfg.transparency(),
+        at_matcher,
+        names: RefCell::new(FxHashMap::default()),
+        unfold: RefCell::new(FxHashMap::default()),
     };
     let lctx = m.lctx().clone();
+    let samples = std::env::var_os("SLEAN_SHADOW_SAMPLES").is_some();
     let outcome = slean_kernel_lean::nbe_bridge::with_meta_checker(&kenv, ctx, |chk| {
         let t0 = std::time::Instant::now();
         let mut dec = Dec::new(&lctx);
@@ -177,19 +316,33 @@ fn shadow(m: &MetaM<'_>, input: &Expr, out: &Expr, obj_ns: u64) {
         chk.ctx.fvars = decls;
         let decode_ns = t0.elapsed().as_nanos() as u64;
         let t1 = std::time::Instant::now();
-        let res = chk.whnf(id);
+        let res = match class {
+            Class::Whnf => chk.whnf(id),
+            Class::WhnfCore => chk.whnf_core(id, false, false),
+        };
         let native_ns = t1.elapsed().as_nanos() as u64;
         match res {
             Ok(x) if x == rid => Outcome::Agree {
                 decode_ns,
                 native_ns,
             },
-            Ok(_) => Outcome::Differ { decode_ns },
+            Ok(x) => Outcome::Differ {
+                decode_ns,
+                sample: samples.then(|| {
+                    format!(
+                        "IN {} | REAL {} | NATIVE {}",
+                        clip(chk.pp(id)),
+                        clip(chk.pp(rid)),
+                        clip(chk.pp(x))
+                    )
+                }),
+            },
             Err(_) => Outcome::Declined { decode_ns },
         }
     });
     STATS.with(|s| {
-        let mut s = s.borrow_mut();
+        let mut all = s.borrow_mut();
+        let s = &mut all[class as usize];
         s.obj_all_ns += obj_ns;
         match outcome {
             Outcome::Agree {
@@ -201,12 +354,16 @@ fn shadow(m: &MetaM<'_>, input: &Expr, out: &Expr, obj_ns: u64) {
                 s.native_ns += native_ns;
                 s.decode_ns += decode_ns;
             }
-            Outcome::Differ { decode_ns } => {
+            Outcome::Differ { decode_ns, sample } => {
                 s.differ += 1;
                 s.decode_ns += decode_ns;
-                if s.samples.len() < 12 {
-                    s.samples.push(head_name(input));
+                let h = head_name(input);
+                if let Some(x) = sample
+                    && s.samples.len() < 40
+                {
+                    s.samples.push(format!("{h}: {x}"));
                 }
+                *s.heads.entry(h).or_insert(0) += 1;
             }
             Outcome::Declined { decode_ns } => {
                 s.declined += 1;
@@ -217,15 +374,36 @@ fn shadow(m: &MetaM<'_>, input: &Expr, out: &Expr, obj_ns: u64) {
         let now = std::time::Instant::now();
         if s.last.is_none_or(|t| now.duration_since(t).as_secs() >= 10) {
             s.last = Some(now);
-            report(&s);
+            report(s);
         }
     });
 }
 
+/// At most 400 characters of `s`.
+fn clip(mut s: String) -> String {
+    if s.len() > 400 {
+        let mut k = 400;
+        while !s.is_char_boundary(k) {
+            k -= 1;
+        }
+        s.truncate(k);
+        s.push('…');
+    }
+    s
+}
+
 enum Outcome {
-    Agree { decode_ns: u64, native_ns: u64 },
-    Differ { decode_ns: u64 },
-    Declined { decode_ns: u64 },
+    Agree {
+        decode_ns: u64,
+        native_ns: u64,
+    },
+    Differ {
+        decode_ns: u64,
+        sample: Option<String>,
+    },
+    Declined {
+        decode_ns: u64,
+    },
     Skipped,
 }
 

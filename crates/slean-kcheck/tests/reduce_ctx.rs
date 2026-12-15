@@ -73,7 +73,7 @@ impl ReduceCtx for Meta {
         self.fvars.get(&fv.0).copied()
     }
 
-    fn unfold_ok(&self, c: &ConstantInfo) -> bool {
+    fn unfold_ok(&self, _st: &Local<'_>, c: &ConstantInfo) -> bool {
         !self.opaque.contains(&c.name())
     }
 
