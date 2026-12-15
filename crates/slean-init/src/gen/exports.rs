@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 45e15b7414d6ec6a
+//! ports.txt fingerprint: 0d097d69cf6b4338
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -4909,6 +4909,15 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_data_rat_basic_pending;
+    port "instDecidableEqRat.decEq" = crate::derived::inst_decidable_eq_rat_dec_eq {
+        fn l_instDecidableEqRat_decEq(x0: &lean_types::init::data::rat::basic::Rat, x1: &lean_types::init::data::rat::basic::Rat) -> bool;
+        boxed l_instDecidableEqRat_decEq___boxed;
+    }
+    port "instHashableRat.hash" = crate::derived::inst_hashable_rat_hash {
+        fn l_instHashableRat_hash(x0: &lean_types::init::data::rat::basic::Rat) -> u64;
+        boxed l_instHashableRat_hash___boxed;
+    }
+    global l_instHashableRat = crate::derived::inst_hashable_rat;
     global l_Rat_instAdd = crate::gen_constants::c_l_rat_instadd;
     global l_Rat_instDiv = crate::gen_constants::c_l_rat_instdiv;
     global l_Rat_instIntCast = crate::gen_constants::c_l_rat_instintcast;
