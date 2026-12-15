@@ -400,3 +400,41 @@ fn literals_are_built_at_first_use() {
     assert!(!users.is_empty(), "no literal user calls the builder");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR18: a shim compiling a function with a scalar parameter compiles its boxed wrapper
+/// too, so a call through the boxed ABI (the interpreter's, a closure's) stays native.
+#[test]
+fn a_shim_compiles_the_boxed_wrapper_of_what_it_compiles() {
+    use slean_ir::fileenv::FileEnv;
+    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-shim-boxed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Bx.lean"),
+        "def Bx.f (x : UInt8) : UInt8 := x * 3 + 1\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Bx.olean", "Bx.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let name = slean_ir::Name::from_dotted("Bx");
+    let env = FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.clone(), tc.join("lib/lean")],
+    )
+    .unwrap();
+    let wanted: std::collections::BTreeSet<String> = ["l_Bx_f".to_string()].into();
+    let decls = shim::shim_decls(&env, &wanted, &Default::default(), &|_| false).unwrap();
+    let names: Vec<String> = decls.iter().map(|d| d.to_string()).collect();
+    assert!(names.contains(&"Bx.f".to_string()), "{names:?}");
+    assert!(names.contains(&"Bx.f._boxed".to_string()), "{names:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

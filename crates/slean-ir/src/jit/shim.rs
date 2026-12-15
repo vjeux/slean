@@ -109,6 +109,19 @@ pub fn shim_decls(
         };
         if own {
             set.insert(f.clone());
+            // spec 015 FR18: its boxed wrapper too, when it has one (a scalar or borrowed
+            // parameter, a scalar result): callers through the boxed ABI (the interpreter's
+            // `call_native`, closures) then stay native instead of being interpreted.
+            if f.last_str() != Some("_boxed") {
+                let b = f.str("_boxed");
+                if !seen.contains(&b)
+                    && !whole.contains(&b)
+                    && matches!(JitEnv::decl(env, &b).as_deref(), Some(Decl::Fdecl { .. }))
+                    && !has(&symbol(env, &b))
+                {
+                    queue.push((b, true));
+                }
+            }
         }
         let mut callees = vec![];
         body.callees(&mut callees);
