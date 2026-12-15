@@ -749,7 +749,7 @@ pub(crate) mod cmd {
         let private_ctors = type_infos.iter().any(|i| {
             i.ctors()
                 .iter()
-                .any(lean_calls::lean::private_name::is_private_name)
+                .any(slean_core::private_name::is_private_name)
         });
         if !private_ctors {
             return cont(c);

@@ -2364,7 +2364,7 @@ fn expand_user_tactic(
                 // through slean-tactic's Rust withSaveInfoContext.
                 slean_tactic::elab::tactic::basic::with_save_info_context_term(t, |t| {
                     let k = Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _| {
-                        lean_calls::lean::elab::tactic::basic::eval_tactic(t, raw(&tac).clone())
+                        slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(t, raw(&tac).clone())
                             .map_err(Value::into_obj)
                     });
                     slean_tactic::elab::tactic::basic::exports::tactic_run(t, goal.clone(), k.into_obj()).map(drop)

@@ -30,8 +30,10 @@ pub fn run_tactic(
             let code = code.clone();
             let tac = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
                 (|| -> Res<()> {
-                    let _: Obj =
-                        lean_calls::lean::elab::tactic::basic::eval_tactic(t, code.clone())?;
+                    let _: Obj = slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(
+                        t,
+                        code.clone(),
+                    )?;
                     slean_tactic::elab::tactic::basic::prune_solved_goals(t);
                     Ok(())
                 })()

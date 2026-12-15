@@ -296,7 +296,8 @@ fn at_target(
             )],
         );
         let try_rfl = node(&i, K_TACTIC_TRY.get(), vec![atom(&i, "try"), seq]);
-        let _: lean_obj::Obj = lean_calls::lean::elab::tactic::basic::eval_tactic(t, try_rfl)?;
+        let _: lean_obj::Obj =
+            slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(t, try_rfl)?;
     }
     for r in results {
         slean_tactic::meta::tactic::rewrites::exports::add_suggestion(

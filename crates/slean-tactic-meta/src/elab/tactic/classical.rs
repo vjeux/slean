@@ -19,7 +19,7 @@ pub fn eval_classical(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
     classical_tactic(t, |t| {
         slean_tactic::elab::tactic::basic::with_save_info_context(t, |t| {
             let eval = Closure::from_monadic_fn::<TacticFamily>(1, |t, args| {
-                lean_calls::lean::elab::tactic::basic::eval_tactic(
+                slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(
                     t,
                     Syntax::from_obj(args[0].clone()),
                 )

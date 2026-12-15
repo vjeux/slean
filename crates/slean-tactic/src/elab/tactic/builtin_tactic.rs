@@ -1645,8 +1645,10 @@ fn sep_go_even_body(
                 )
                 .into_obj()
             });
-            let trees2 =
-                lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
+            let trees2 = lean_obj::retype(slean_data::data::persistent_array::map(
+                f.into_obj(),
+                lean_obj::retype(st.trees().clone()),
+            ));
             s.with_info_state(st.with_trees(trees2))
         });
     }
