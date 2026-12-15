@@ -490,6 +490,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The worker size in MiB from which `SLEAN_LOG=nbe-heavy` reports a declaration (default 256).",
     ),
     e(
+        "nbe-region-min",
+        "The values a fast-kernel region must have made to be rolled back when it ends (spec 014 FR30; default 8).",
+    ),
+    e(
+        "nbe-region-from",
+        "The values a fast-kernel session holds before the weak head normal forms of closed values are regions, rolled back when they end (spec 014 FR30; by default none; 0: every one, as the tests that check rollbacks run).",
+    ),
+    e(
         "nbe-heavy-budget-mib",
         "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before the next one's declaration is deferred (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
     ),

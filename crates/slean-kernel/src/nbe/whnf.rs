@@ -103,6 +103,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         stat!(self.whnf_misses);
         self.guard()?;
+        // In a session past [`Vk::region_from`] values, a closed value's normal form is computed in
+        // a region, whose values go when it ends (spec 014 FR30).
+        match self.region_open(v) {
+            None => self.whnf_miss(v, n),
+            Some(m) => {
+                let r = self.whnf_miss(v, n);
+                let r = self.region_close(m, r)?;
+                self.memo_mut(v).whnf = r;
+                Ok(r)
+            }
+        }
+    }
+
+    /// A miss of [`Vk::whnf`]: `n` is the node of `v`.
+    fn whnf_miss(&mut self, v: V, n: Node) -> R<V> {
         // A constant applied to nothing whose normal form takes many steps: its value may be kept
         // for later checks (spec 014 FR23).
         let closed_start = (self.closed.enabled && n.tag == Tag::Const).then(|| self.step_count());
@@ -257,6 +272,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                 };
                 self.delta.insert((c, ls), f);
+                self.log(super::region::Undo::Delta(c, ls));
                 f
             }
         };
@@ -393,6 +409,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let sub = self.mk_sub(r.cval.name, &r.cval.level_params, ls);
                 let f = self.eval(rule.rhs, EnvId::EMPTY, sub)?;
                 self.rules.insert((r.cval.name, ri as u32, ls), f);
+                self.log(super::region::Undo::Rule(r.cval.name, ri as u32, ls));
                 f
             }
         };

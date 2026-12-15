@@ -72,6 +72,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
+            self.log(super::region::Undo::EvalClosed(slot as u32));
             return Ok(v);
         }
         stat!(self.eval_misses);
@@ -80,13 +81,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
+            self.log(super::region::Undo::EvalMemo((e.0, env.0, sub.0)));
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
             self.eval_closed[slot] = (e.0, sub.0, v.0);
             self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
+            self.log(super::region::Undo::EvalClosed(slot as u32));
         } else {
             let slot = open_slot(e, env, sub);
             self.eval_open[slot] = (e.0, env.0, sub.0, v.0);
             self.dirty[super::D_EVAL_OPEN].mark(slot, EVAL_OPEN);
+            self.log(super::region::Undo::EvalOpen(slot as u32));
         }
         Ok(v)
     }
@@ -263,6 +267,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // type mentions no free variable: the type for every argument.
             self.inst_cache[slot] = (clo.0, x.0, t.0);
             self.dirty[super::D_INST].mark(slot, INST_CACHE);
+            self.log(super::region::Undo::Inst(slot as u32));
             return Ok(t);
         }
         let env = self.push(EnvId(n.b), x);
@@ -273,6 +278,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         self.inst_cache[slot] = (clo.0, x.0, r.0);
         self.dirty[super::D_INST].mark(slot, INST_CACHE);
+        self.log(super::region::Undo::Inst(slot as u32));
         Ok(r)
     }
 

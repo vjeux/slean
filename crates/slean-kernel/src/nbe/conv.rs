@@ -82,6 +82,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let r = self.def_eq_core(t, s)?;
         if !self.eager {
             self.deq_memo.insert(key, r);
+            self.log(super::region::Undo::DeqMemo(key));
         }
         Ok(r)
     }
@@ -226,6 +227,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(true);
                 }
                 self.deq_fail.insert(key, ());
+                self.log(super::region::Undo::DeqFail(key));
             }
         }
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;
@@ -478,6 +480,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(true);
                 }
                 self.deq_fail.insert(key, ());
+                self.log(super::region::Undo::DeqFail(key));
             }
         }
         Ok(false)
@@ -554,6 +557,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                                 return Ok(Status::Equal);
                             }
                             self.deq_fail.insert(key, ());
+                            self.log(super::region::Undo::DeqFail(key));
                         } else if !regular
                             && !self.deq_fail.contains_key(&key)
                             && self.levels_equiv(lt, ls)
@@ -568,6 +572,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                                 return Ok(Status::Equal);
                             }
                             self.deq_fail.insert(key, ());
+                            self.log(super::region::Undo::DeqFail(key));
                         }
                     }
                     *t_n = self.unfold_whnf_core(*t_n)?;

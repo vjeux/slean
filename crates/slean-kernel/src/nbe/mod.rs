@@ -48,6 +48,7 @@ mod heavy;
 mod idtable;
 mod infer;
 mod memomap;
+mod region;
 mod value;
 mod whnf;
 
@@ -676,6 +677,18 @@ pub(crate) struct Vk<
     heavy: Option<Box<heavy::Claim>>,
     /// The ticket and bytes of the declaration whose check the gate deferred.
     heavy_deferred: Option<(u64, usize)>,
+    /// spec 014 FR30: the regions open, the value mark of the innermost, the session size from which
+    /// they open, whether they must be kept, the writes they undo, and the rollbacks so far and
+    /// the values they gave back.
+    regions: u32,
+    region_vals: u32,
+    /// The value and environment marks of the outermost open region.
+    region_base: (u32, u32),
+    region_from: usize,
+    region_kept: u32,
+    undo: Vec<region::Undo>,
+    pub(crate) region_rollbacks: u64,
+    pub(crate) region_freed: u64,
 }
 
 /// Values the checker refers to.
@@ -1009,6 +1022,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             keep_levels: false,
             heavy: None,
             heavy_deferred: None,
+            regions: 0,
+            region_vals: 0,
+            region_base: (0, 0),
+            region_from: region::region_from(),
+            region_kept: 0,
+            undo: Vec::new(),
+            region_rollbacks: 0,
+            region_freed: 0,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1785,6 +1806,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(always)]
     fn memo_mut(&mut self, v: V) -> &mut Memo {
         debug_assert!((v.0 as usize) < self.memo.len());
+        // An older value's memo is restored by a rollback (spec 014 FR30); `region_vals` is 0 with
+        // no region open.
+        if v.0 < self.region_vals {
+            let old = *self.memo(v);
+            self.undo.push(region::Undo::Memo(v.0, old));
+        }
         // SAFETY: as in `memo`.
         unsafe { self.memo.get_unchecked_mut(v.0 as usize) }
     }
@@ -2081,6 +2108,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             vals.insert(0, v);
             let r = self.mk_frame(&vals);
             self.collapsed.insert((v.0, env.0), r);
+            self.log(region::Undo::Collapsed(v.0, env.0));
             return r;
         }
         stat!(self.new_envs);
@@ -2424,6 +2452,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.trim_pushes += k as usize);
         let out = self.frame_at(start);
         self.trim_cache[slot] = (env.0, mask, out.0);
+        self.log(region::Undo::Trim(slot as u32));
         out
     }
 
@@ -2490,6 +2519,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.frame_at(start)
         };
         self.trim_cache[slot] = (env.0, key, out.0);
+        self.log(region::Undo::Trim(slot as u32));
         out
     }
 
@@ -2701,6 +2731,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.lctx.push(LocalDecl { ty, val });
         self.in_scope.push(true);
         self.canon.entry((ty, val)).or_default().push(i);
+        self.log(region::Undo::Canon(ty, val));
         self.mk_fvar(i)
     }
 
