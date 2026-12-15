@@ -654,6 +654,69 @@ pub fn version_steps(gens: &[crate::gen_check::Generator], version: &str) -> Vec
         .collect()
 }
 
+/// spec 004 FR6, spec 036 FR5: what the other version's link would refuse and `cargo check`
+/// cannot see: a Lean module or a symbol that two crates' generated exports
+/// (`target/lean-abi/<minor>/exports/<crate>.rs`) both define (tactics, Dec 15: 381 duplicate
+/// symbols of Init.Meta.Defs, exported by slean-init and slean-data on 4.37, passed the check).
+/// One line per duplicate, sorted.
+pub fn duplicate_exports(files: &[(String, String)]) -> Vec<String> {
+    use std::collections::BTreeMap;
+    let mut modules: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    let mut symbols: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for (krate, text) in files {
+        for l in text.lines() {
+            let t = l.trim_start();
+            if let Some(rest) = t.strip_prefix("module ")
+                && let Some((_, m)) = rest.split_once('=')
+            {
+                let m = m.trim().trim_end_matches(';').trim().trim_matches('"');
+                modules.entry(m.to_string()).or_default().push(krate);
+                continue;
+            }
+            let Some((name, _)) = t.split_once('(') else {
+                continue;
+            };
+            if !name.is_empty()
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                && (name.starts_with("l_") || name.starts_with("lp_"))
+            {
+                symbols.entry(name.to_string()).or_default().push(krate);
+            }
+        }
+    }
+    let mut out = vec![];
+    for (what, map) in [("module", &modules), ("symbol", &symbols)] {
+        for (name, crates) in map {
+            let mut cs: Vec<&str> = crates.clone();
+            cs.sort();
+            cs.dedup();
+            if cs.len() > 1 {
+                out.push(format!("{what} {name} in {}", cs.join(" and ")));
+            }
+        }
+    }
+    out
+}
+
+/// The generated exports of one version (`target/lean-abi/<minor>/exports/*.rs`), by crate.
+fn version_exports(root: &Path, version: &str) -> Vec<(String, String)> {
+    let minor: String = version.split('.').take(2).collect::<Vec<_>>().join(".");
+    let dir = root.join("target/lean-abi").join(minor).join("exports");
+    let mut files: Vec<(String, String)> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            let krate = p.file_stem()?.to_str()?.to_string();
+            (p.extension()? == "rs")
+                .then(|| (krate, std::fs::read_to_string(&p).unwrap_or_default()))
+        })
+        .collect();
+    files.sort();
+    files
+}
+
 /// Whether `version` compiles: `None`, or the first errors. LEAN_SYSROOT is unset so that the
 /// generators read that version's own toolchain (elan's); the check builds into its own
 /// target directory.
@@ -681,6 +744,15 @@ fn version_check(root: &Path, version: &str, feature: &str) -> Option<String> {
         if let Err(e) = run(Command::new("cargo").args(&s)) {
             return Some(format!("`cargo {}` fails: {e}", s.join(" ")));
         }
+    }
+    // What the link would refuse: a module or symbol two crates export (in a second, no link).
+    let dups = duplicate_exports(&version_exports(root, version));
+    if !dups.is_empty() {
+        return Some(format!(
+            "{} duplicate export(s) across crates (the link would fail): {}",
+            dups.len(),
+            dups.iter().take(4).cloned().collect::<Vec<_>>().join("; ")
+        ));
     }
     let target = root.join(format!("target/version-check-{feature}"));
     let features = format!("slean-version/{feature}");
@@ -1745,6 +1817,50 @@ mod tests {
             new_failures(&modules[..3], &modules[..2]),
             ["Mathlib.M2".to_string()]
         );
+    }
+
+    /// spec 004 FR6, spec 036 FR5: a Lean module or symbol exported by two crates is a duplicate
+    /// the other version's link would refuse (positive control: distinct modules and symbols,
+    /// and a crate repeating its own symbol, are none).
+    #[test]
+    fn duplicate_exports_across_crates_are_found() {
+        let a = "lean_obj::export! {\n    module init_meta_defs = \"Init.Meta.Defs\";\n    forward [\n        l_Array_getSepElems(O, O) -> O; // def\n        l_Foo(O) -> O;\n    ];\n}\n";
+        let b = "lean_obj::export! {\n    module init_meta_defs = \"Init.Meta.Defs\";\n    forward [\n        l_Array_getSepElems(O, O) -> O; // def\n    ];\n}\n";
+        let c = "lean_obj::export! {\n    module other = \"Init.Other\";\n    forward [\n        l_Bar(O) -> O;\n        l_Bar(O) -> O;\n    ];\n}\n";
+        let files = |v: &[(&str, &str)]| -> Vec<(String, String)> {
+            v.iter()
+                .map(|(k, t)| (k.to_string(), t.to_string()))
+                .collect()
+        };
+        assert_eq!(
+            duplicate_exports(&files(&[
+                ("slean-data", b),
+                ("slean-init", a),
+                ("slean-x", c)
+            ])),
+            [
+                "module Init.Meta.Defs in slean-data and slean-init",
+                "symbol l_Array_getSepElems in slean-data and slean-init"
+            ]
+        );
+        assert!(duplicate_exports(&files(&[("slean-init", a), ("slean-x", c)])).is_empty());
+    }
+
+    /// The real generated exports of a version, when present (`cargo test -- --ignored`).
+    #[test]
+    #[ignore]
+    fn duplicate_exports_of_the_built_versions() {
+        let root = crate::util::repo_root();
+        for (v, _) in OTHER_VERSIONS {
+            let files = version_exports(&root, v);
+            let d = duplicate_exports(&files);
+            println!(
+                "{v}: {} export file(s), {} duplicate(s): {:?}",
+                files.len(),
+                d.len(),
+                d.iter().take(5).collect::<Vec<_>>()
+            );
+        }
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
