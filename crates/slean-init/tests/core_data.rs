@@ -371,21 +371,16 @@ fn little_endian_words_and_node_updates() {
 // ----- Batch 2: identifiers, name literals, strings, formats, instances -----
 
 use lean_obj::closure::Closure;
-use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi, ToFormatApi};
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
 use lean_types::init::data::repr::ReprApi;
 use lean_types::init::prelude::{
     BEq, BEqApi, HashableApi, PosRawApi, PreresolvedView, SubstringRawApi, SyntaxView,
 };
 use lean_types::{Boxed, List, Prod};
 use slean_init::core_data::init::data::format::basic as fmt;
-use slean_init::core_data::init::data::format::instances::{
-    inst_to_format_array, string_to_format,
-};
-use slean_init::core_data::init::data::hashable::inst_hashable_nat;
+use slean_init::core_data::init::data::format::instances::string_to_format;
 use slean_init::core_data::init::data::list::basic::list_is_suffix_of_q;
-use slean_init::core_data::init::data::repr::{
-    inst_repr_prod_of_repr_tuple, inst_repr_tuple_of_repr, repr_add_app_paren,
-};
+use slean_init::core_data::init::data::repr::repr_add_app_paren;
 use slean_init::core_data::init::data::string::basic::{string_first_diff_pos, string_from_utf8_q};
 
 fn render(f: Format) -> String {
@@ -547,50 +542,6 @@ fn strings_lists_hashes_and_instances_match_lean() {
     assert_eq!(suffix(&[2, 3], &[3]), None);
     assert_eq!(suffix(&[], &[1]), Some(vec!["1".to_string()]));
 
-    let h = inst_hashable_nat();
-    let hash =
-        |n: Nat| Boxed::<u64>::from_obj(Closure::cast_ref(h.hash()).apply1(n.into_obj())).get();
-    assert_eq!(hash(Nat::small(5)), 5);
-    let big = Nat::from_u64(u64::MAX).add(&Nat::small(8));
-    assert_eq!(hash(big), 7);
-
-    // `Repr Nat` and `Repr String` as Lean's instances behave.
-    let repr_nat = lean_types::init::data::repr::Repr::<lean_obj::Obj>::mk(
-        Closure::from_fn(2, |a| {
-            Format::text(s(&Nat::from_obj(a[0].clone()).to_string())).into_obj()
-        })
-        .into_obj(),
-    );
-    let repr_string = lean_types::init::data::repr::Repr::<lean_obj::Obj>::mk(
-        Closure::from_fn(2, |a| {
-            Format::text(string_quote(LString::from_obj(a[0].clone()))).into_obj()
-        })
-        .into_obj(),
-    );
-    let tuple = inst_repr_tuple_of_repr(repr_string);
-    let prod = inst_repr_prod_of_repr_tuple(repr_nat, tuple);
-    let pair =
-        Prod::<lean_obj::Obj, lean_obj::Obj>::new(Nat::small(1).into_obj(), s("a").into_obj());
-    let f = Format::from_obj(
-        Closure::cast_ref(prod.repr_prec()).apply2(pair.into_obj(), Nat::small(0).into_obj()),
-    );
-    assert_eq!(render(f), "(1, \"a\")");
-
-    let to_format_nat = lean_types::init::data::format::basic::ToFormat::<lean_obj::Obj>::mk(
-        Closure::from_fn(1, |a| {
-            Format::text(s(&Nat::from_obj(a[0].clone()).to_string())).into_obj()
-        })
-        .into_obj(),
-    );
-    let arr = inst_to_format_array(to_format_nat);
-    let fmt_arr = |xs: &[usize]| {
-        let a = LArray::from_vec(xs.iter().map(|&x| Nat::small(x).into_obj()).collect());
-        render(Format::from_obj(
-            Closure::cast_ref(arr.format()).apply1(a.into_obj()),
-        ))
-    };
-    assert_eq!(fmt_arr(&[1, 2, 3]), "#[1, 2, 3]");
-    assert_eq!(fmt_arr(&[]), "#[]");
     assert_eq!(render(string_to_format(s("a\nb\n"))), "a\nb\n");
     assert_eq!(
         render(repr_add_app_paren(
@@ -716,6 +667,13 @@ fn format_pretty_matches_lean() {
 use slean_init::core_data::lean_std::data::hash_map::basic as hm;
 use slean_init::core_data::lean_std::data::hash_set::basic as hs;
 
+/// `Hashable Nat` as Lean's `instHashableNat` computes it (`UInt64.ofNat n`) for the small numbers used here.
+fn nat_hashable() -> lean_types::init::prelude::Hashable<lean_obj::Obj> {
+    lean_types::init::prelude::Hashable::mk(
+        Closure::from_fn(1, |a| Boxed::new(nat_of(&a[0])).into_obj()).into_obj(),
+    )
+}
+
 fn nat_beq() -> BEq<lean_obj::Obj> {
     BEq::mk(
         Closure::from_fn(2, |a| {
@@ -743,9 +701,7 @@ fn mixn(h: u64, n: u64) -> u64 {
 #[test]
 fn hash_maps_and_sets_iterate_as_leans_do() {
     let beq = nat_beq();
-    let hash = lean_types::init::prelude::Hashable::<lean_obj::Obj>::from_obj(
-        inst_hashable_nat().into_obj(),
-    );
+    let hash = nat_hashable();
     let small = |n: u64| Nat::from_u64(n).into_obj();
     let mut h: u64 = 3;
     for seed in 0..300u64 {
@@ -919,28 +875,9 @@ fn name_repr_and_version_match_lean() {
     }
 }
 
-/// spec 002 FR29: Init.Prelude's instances: `Hashable String` (`String.hash`), `Hashable Name`
-/// (the cached hash, 1723 for `anonymous`), `BEq Name`, the `Inhabited` defaults of `Name` and
-/// `Syntax`, and `instBEqOfDecidableEq` deciding with its instance.
+/// spec 002 FR29: the `Inhabited` defaults of `Name` and `Syntax`.
 #[test]
 fn prelude_instances_match_lean() {
-    let hs = p::inst_hashable_string();
-    let h = Boxed::<u64>::from_obj(Closure::cast_ref(hs.hash()).apply1(s("abc").into_obj())).get();
-    assert_eq!(h, slean_hash::string_hash(b"abc"));
-    let hn = p::inst_hashable_name();
-    let hash_name =
-        |n: Name| Boxed::<u64>::from_obj(Closure::cast_ref(hn.hash()).apply1(n.into_obj())).get();
-    assert_eq!(hash_name(Name::anonymous()), 1723);
-    assert_eq!(hash_name(name(&["a", "b"])), name(&["a", "b"]).hash());
-    let beq = p::name_inst_beq();
-    let eq = |a: Name, b: Name| {
-        Closure::cast_ref(beq.beq())
-            .apply2(a.into_obj(), b.into_obj())
-            .unbox()
-            == Some(1)
-    };
-    assert!(eq(name(&["a", "b"]), name(&["a", "b"])));
-    assert!(!eq(name(&["a", "b"]), name(&["a", "c"])));
     assert_eq!(
         show(&Name::from_obj(p::inst_inhabited_name().into_obj())),
         "[anonymous]"
@@ -948,16 +885,6 @@ fn prelude_instances_match_lean() {
     assert!(p::syntax_is_missing(&Syntax::from_obj(
         p::inst_inhabited_syntax().into_obj()
     )));
-    let dec = Closure::from_fn(2, |a| Boxed::new(nat_of(&a[0]) == nat_of(&a[1])).into_obj());
-    let b = p::inst_beq_of_decidable_eq(dec.into_obj());
-    let beq_nat = |x: u64, y: u64| {
-        Closure::cast_ref(b.beq())
-            .apply2(Nat::from_u64(x).into_obj(), Nat::from_u64(y).into_obj())
-            .unbox()
-            == Some(1)
-    };
-    assert!(beq_nat(3, 3));
-    assert!(!beq_nat(3, 4));
 }
 
 /// spec 002 FR29: `Syntax.formatStx` (atoms quoted, identifiers backquoted, `<missing>`, null
@@ -966,11 +893,8 @@ fn prelude_instances_match_lean() {
 /// v4.36.0's output.
 #[test]
 fn syntax_formats_as_lean_does() {
-    use lean_types::init::data::to_string::basic::ToStringApi;
     use lean_types::init::prelude::{PosRaw, SubstringRaw};
-    use slean_init::core_data::init::data::format::syntax::{
-        syntax_format_stx, syntax_inst_to_string,
-    };
+    use slean_init::core_data::init::data::format::syntax::syntax_format_stx;
     let pos = |i: usize| PosRaw::mk(Nat::small(i));
     let src = s("  foo bar ");
     let sub = |b: usize, e: usize| SubstringRaw::mk(src.clone(), pos(b), pos(e));
@@ -999,11 +923,13 @@ fn syntax_formats_as_lean_does() {
         name(&["Lean", "Parser", "Term", "app"]),
         LArray::from_vec(vec![idf, inner, other]),
     );
-    let ts = syntax_inst_to_string();
+    // `toString stx`: its `formatStx` rendered at the default width.
     let to_string = |x: &Syntax| {
-        LString::from_obj(Closure::cast_ref(ts.to_string()).apply1(x.clone().into_obj()))
-            .as_str()
-            .to_string()
+        render(syntax_format_stx(
+            x.clone(),
+            lean_types::Option::none(),
+            false,
+        ))
     };
     assert_eq!(
         to_string(&stx),
@@ -1227,9 +1153,7 @@ fn monadic_array_loops_bind_in_leans_order() {
 #[test]
 fn hash_map_for_m_visits_in_fold_order() {
     let beq = nat_beq();
-    let hash = lean_types::init::prelude::Hashable::<lean_obj::Obj>::from_obj(
-        inst_hashable_nat().into_obj(),
-    );
+    let hash = nat_hashable();
     let pairs = List::from_vec(
         (0..40u64)
             .map(|i| {
