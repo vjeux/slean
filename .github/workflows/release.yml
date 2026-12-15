@@ -171,41 +171,15 @@ jobs:
           llvm-strip --version
           zstd --version
           & "$env:LEAN_SYSROOT\bin\lean.exe" --version
-      # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): for 4.36.0, whose
-      # Lean is the stock one, Lean's sources at its tag; another version's come with its build.
+      # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
+      # version's tag (target/lean4 for 4.36.0, target/lean4-<minor> for another version).
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
         run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
-      # Another Lean version than 4.36.0 links Lean's compiled modules (not all of them are ported):
-      # cache its upstream stage-1 build strictly (all-or-nothing, keyed by OS, arch, exact v$LEAN,
-      # clang/clang++ versions, lean-deps versions, and lean_build.rs content hash; stamp verified
-      # by `lean-build --check-cache` after restore, spec 035 DEC-7).
-      - if: inputs.lean_version != '4.36.0'
-        id: lean-cache-key
-        shell: bash
-        run: |
-          echo "minor=$(echo "$LEAN" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')" >> "$GITHUB_OUTPUT"
-          echo "key=$(cargo xtask lean-build --print-cache-key --lean-version "$LEAN")" >> "$GITHUB_OUTPUT"
-      - if: inputs.lean_version != '4.36.0'
-        id: lean-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            target/lean4-${{ steps.lean-cache-key.outputs.minor }}/build/release/stage1
-            target/lean4-${{ steps.lean-cache-key.outputs.minor }}/tests/elab
-          key: ${{ steps.lean-cache-key.outputs.key }}
-      - if: inputs.lean_version != '4.36.0'
-        id: lean-cache-check
-        shell: bash
-        run: |
-          if cargo xtask lean-build --check-cache --lean-version "$LEAN"; then
-            echo "valid=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "valid=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0' && steps.lean-cache-check.outputs.valid != 'true'
-        run: cargo xtask lean-deps --lean-version "$LEAN"
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask lean-build --prune-stage1-objs --lean-version "$LEAN"
+      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version != '4.36.0'
+        run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 "target/lean4-${LEAN%.*}"
+      # Every version's Lean code comes from its release, with no Lean build (spec 004 FR30): another
+      # version than 4.36.0 links Lean's unported modules, whose C the release's `lean --c` generates
+      # and slean compiles; that version's interface is generated (spec 036 FR2).
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
         run: cargo xtask abi-gen --safe --calls --lean-version "$LEAN"
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
@@ -216,15 +190,10 @@ jobs:
         run: cargo xtask abi-gen --exports --decoders --lean-version "$LEAN"
       - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
         run: cargo xtask abi-gen --exports --lean-version "$LEAN"
-      - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0' && steps.lean-cache-check.outputs.valid != 'true'
-        name: Build non-4.36.0 Lean deps (Windows)
-        shell: pwsh
-        run: cargo xtask lean-deps --lean-version $env:LEAN
       - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0'
-        name: Build non-4.36.0 Lean & generate ABI (Windows)
+        name: Generate non-4.36.0 ABI (Windows)
         shell: pwsh
         run: |
-          cargo xtask lean-build --prune-stage1-objs --lean-version $env:LEAN
           cargo xtask abi-gen --safe --calls --lean-version $env:LEAN
           cargo xtask abi-gen --exports --constants --lean-version $env:LEAN
           cargo xtask abi-gen --exports --encoders --lean-version $env:LEAN
