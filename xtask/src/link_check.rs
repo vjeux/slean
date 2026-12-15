@@ -32,12 +32,13 @@ pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap]
       libInitStdOriginals.a): the unresolved symbols are the zero-C work left, by slean-init lane
       (spec 002 FR29).
 
-  link-check --hits FILE... [--built DIR]
+  link-check --hits FILE... [--built DIR] [--ports-from DIR]
       spec 002 FR30: the Init and Std functions a traced zero-C run executed from the cold tail
       (`xtask slean --cold-tail --cold-tail-trace`, files from `SLEAN_LOG=cold-tail-trace=<file>`),
       by lane and module, into target/link-check/bootstrap.tsv. --built DIR (a library build's
       lib/lean): only those first run before their module's .slean was written there, the
-      bootstrap closure a build without a stage0 must port.";
+      bootstrap closure a build without a stage0 must port. --ports-from DIR counts another
+      checkout's ports as ported (what a branch leaves of the closure).";
 
 /// The quoted arguments of a printed link command (`KEY="v" "cc" "-m64" ...`): the environment
 /// assignments and the arguments.
@@ -1225,7 +1226,10 @@ fn ported_symbols(root: &Path) -> BTreeSet<String> {
     out
 }
 
-/// [`ported_symbols`] of one export glue file.
+/// [`ported_symbols`] of one export glue file: in each `port "<declaration>" = … { … }` block, the
+/// symbol each line defines: `fn <symbol>(…)` (an `l_` name, or the declaration's `@[export]`
+/// name), `red_arg <symbol>(…)` and `boxed <symbol>;` (the reduced-arity and boxed entries the
+/// glue generates with the port).
 fn ported_in(text: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut depth: Option<usize> = None;
@@ -1236,21 +1240,17 @@ fn ported_in(text: &str) -> BTreeSet<String> {
             None if t.starts_with("port \"") && t.ends_with('{') => depth = Some(indent),
             Some(d) if t == "}" && indent == d => depth = None,
             Some(_) => {
-                // Each `l_<identifier>(`: a symbol the block defines.
-                let mut rest = t;
-                while let Some(i) = rest.find("l_") {
-                    let tail = &rest[i..];
-                    let end = tail
-                        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-                        .unwrap_or(tail.len());
-                    let starts_word = rest[..i]
-                        .chars()
-                        .next_back()
-                        .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
-                    if starts_word && tail[end..].starts_with('(') {
-                        out.insert(tail[..end].to_string());
-                    }
-                    rest = &tail[end.max(2)..];
+                let Some((kw, rest)) = t.split_once(' ') else {
+                    continue;
+                };
+                if !matches!(kw, "fn" | "red_arg" | "boxed") {
+                    continue;
+                }
+                let end = rest
+                    .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .unwrap_or(rest.len());
+                if end > 0 {
+                    out.insert(rest[..end].to_string());
                 }
             }
             None => {}
@@ -1285,7 +1285,12 @@ fn group_hits(
 /// executed from the cold tail (`xtask slean --cold-tail --cold-tail-trace`, its files
 /// `SLEAN_LOG=cold-tail-trace=<file>.<pid>`), by lane and module, written to
 /// target/link-check/bootstrap.tsv (owner, module, symbol).
-fn hits_report(root: &Path, files: &[PathBuf], built: Option<&Path>) -> Result<(), String> {
+fn hits_report(
+    root: &Path,
+    ports_from: Option<&Path>,
+    files: &[PathBuf],
+    built: Option<&Path>,
+) -> Result<(), String> {
     if files.is_empty() {
         return Err("link-check --hits: name the trace files".into());
     }
@@ -1300,7 +1305,8 @@ fn hits_report(root: &Path, files: &[PathBuf], built: Option<&Path>) -> Result<(
             .filter(|r| r.is_file())
             .collect::<Vec<_>>(),
     )?;
-    let ported = ported_symbols(root);
+    // --ports-from DIR: another checkout's ports (what a branch would leave of this closure).
+    let ported = ported_symbols(ports_from.unwrap_or(root));
     let mut first: BTreeMap<String, u128> = BTreeMap::new();
     let (mut own, mut already, mut in_init) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for f in files {
@@ -1427,6 +1433,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let root = crate::util::repo_root();
         return hits_report(
             &root,
+            value("--ports-from").map(PathBuf::from).as_deref(),
             &files,
             value("--built").map(PathBuf::from).as_deref(),
         );
@@ -1757,10 +1764,10 @@ mod tests {
     /// one is not.
     #[test]
     fn a_port_block_names_the_symbols_rust_defines() {
-        let glue = "export! {\n    module m = \"M\";\n    forward [\n        l_fwd(x0: O) -> O,\n    ]\n    port \"f\" = crate::f {\n        fn l_f(x0: _ O) -> _ O;\n        red_arg l_f___redArg(x0);\n    }\n}\n";
+        let glue = "export! {\n    module m = \"M\";\n    forward [\n        l_fwd(x0: O) -> O,\n    ]\n    port \"f\" = crate::f {\n        fn l_f(x0: _ O) -> _ O;\n        red_arg l_f___redArg(x0);\n        boxed l_f___boxed;\n    }\n    port \"String.Internal.trimImpl\" = crate::trim {\n        fn lean_string_trim(x0: O) -> O;\n    }\n}\n";
         let p = super::ported_in(glue);
-        assert!(p.contains("l_f") && p.contains("l_f___redArg"), "{p:?}");
-        assert!(!p.contains("l_fwd"), "{p:?}");
+        let want = ["l_f", "l_f___redArg", "l_f___boxed", "lean_string_trim"];
+        assert_eq!(p, want.into_iter().map(String::from).collect(), "{p:?}");
     }
 
     /// spec 002 FR30: traced cold-tail functions group by lane and module; an original's
