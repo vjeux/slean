@@ -9,6 +9,8 @@
 //!
 //! Each module names the C++ file it ports. Lean is Apache 2.0 (see NOTICE).
 
+#![forbid(unsafe_code)]
+
 /// Whether the kernel follows Lean v4.37's C++ kernel (src/kernel, v4.37.0-rc2) where it
 /// changed (spec 036 FR4).
 pub(crate) const V4_37: bool = slean_version::TARGET.minor() >= 37;
@@ -39,6 +41,9 @@ pub mod type_checker;
 /// `addDecl` when they are on (spec 013 FR9).
 pub fn entry_points() -> Vec<*const ()> {
     spec::install();
+    // The runtime resets the kernel's deterministic-timeout counter with its own heartbeat
+    // (lean-patches/0060's contract).
+    slean_rt::init::set_kernel_reset_hook(interrupt::reset_heartbeat);
     vec![
         ffi::lean_add_decl as *const (),
         ffi::lean_add_decl_without_checking as *const (),
@@ -49,7 +54,6 @@ pub fn entry_points() -> Vec<*const ()> {
         ffi::lean_kernel_check as *const (),
         ffi::lean_internal_get_believer_trust_level as *const (),
         ffi::lean_mk_cases_on as *const (),
-        interrupt::slean_kernel_reset_heartbeat as *const (),
     ]
 }
 

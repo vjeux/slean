@@ -31,7 +31,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 |---|---|---|
 | FR1 | `oracle lean-tests`; `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
 | FR2 | `timeout_fires_on_the_first_tick_past_the_limit`; `oracle heartbeats`; `oracle lean-tests` | unit, integration |
-| FR3 | `oracle lean-tests`; `oracle heartbeats` | integration |
+| FR3 | `oracle lean-tests`; `oracle heartbeats`; `a_threads_stack_low_end_is_below_its_locals` (slean-rt-core) | integration |
 | FR4 | `oracle heartbeats` | integration |
 | FR5 | `runtime_reset_restarts_the_tick_count`; `oracle heartbeats` | unit, integration |
 | FR6 | `matches_libstdcxx`; `rehash_points`; `chain_order` | unit |

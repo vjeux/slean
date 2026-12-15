@@ -145,6 +145,43 @@ pub fn thread_stack_size() -> usize {
     THREAD_STACK_SIZE.load(Ordering::Relaxed)
 }
 
+/// The lowest address of the calling thread's stack, `None` when the system does not say:
+/// glibc's thread attributes on Linux, Darwin's pthreads on macOS (spec 035 FR7, as Lean's
+/// stackinfo.cpp), `GetCurrentThreadStackLimits` on Windows (spec 035 FR11). The kernel's stack
+/// check (slean-kernel-lean) stops a recursion this far above it.
+pub fn current_thread_stack_low() -> Option<usize> {
+    #[cfg_attr(target_vendor = "apple", allow(unused_assignments))]
+    let mut low = None;
+    // SAFETY: queries of the calling thread's own attributes, into locals.
+    unsafe {
+        #[cfg(all(unix, not(target_vendor = "apple")))]
+        {
+            let mut attr: libc::pthread_attr_t = std::mem::zeroed();
+            if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
+                let mut addr: *mut libc::c_void = std::ptr::null_mut();
+                let mut size: libc::size_t = 0;
+                if libc::pthread_attr_getstack(&attr, &mut addr, &mut size) == 0 {
+                    low = Some(addr as usize);
+                }
+                libc::pthread_attr_destroy(&mut attr);
+            }
+        }
+        #[cfg(target_vendor = "apple")]
+        {
+            let top = libc::pthread_get_stackaddr_np(libc::pthread_self()) as usize;
+            let size = libc::pthread_get_stacksize_np(libc::pthread_self());
+            low = Some(top.saturating_sub(size));
+        }
+        #[cfg(windows)]
+        {
+            let (mut lo, mut hi) = (0usize, 0usize);
+            windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(&mut lo, &mut hi);
+            low = (lo != 0).then_some(lo);
+        }
+    }
+    low
+}
+
 /// The smallest stack [`spawn_lean_thread`] falls back to.
 const MIN_FALLBACK_STACK_SIZE: usize = 8 * 1024 * 1024;
 
@@ -397,27 +434,25 @@ thread_local! {
 
 pub fn reset_heartbeat() {
     INTERRUPT_HEARTBEAT.with(|h| h.set(0));
-    if let Some(f) = kernel_reset_hook() {
-        // SAFETY: slean-kernel-lean's `void slean_kernel_reset_heartbeat(void)`.
-        unsafe { f() }
+    if let Some(f) = KERNEL_RESET.get() {
+        f();
     }
 }
 
 /// slean-kernel-lean's deterministic-timeout counter is reset wherever the task manager resets
-/// the heartbeat (lean-patches/0060's contract with Lean's runtime): its
-/// `slean_kernel_reset_heartbeat`, found once with `dlsym`, absent outside slean's binary.
-fn kernel_reset_hook() -> Option<unsafe extern "C" fn()> {
-    static HOOK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let f = *HOOK.get_or_init(|| {
-        // SAFETY: a lookup of a NUL-terminated name in the process's symbols.
-        unsafe { crate::os::lookup_process_symbol(c"slean_kernel_reset_heartbeat") as usize }
-    });
-    // SAFETY: a non-null address of that function.
-    (f != 0).then(|| unsafe { std::mem::transmute::<usize, unsafe extern "C" fn()>(f) })
+/// the heartbeat (lean-patches/0060's contract with Lean's runtime): the function it registers
+/// at start-up ([`set_kernel_reset_hook`]), none outside slean's binary.
+static KERNEL_RESET: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+/// Registers the function [`reset_heartbeat`] also runs: slean-kernel-lean's reset of its
+/// deterministic-timeout counter (the first registration stays).
+pub fn set_kernel_reset_hook(f: fn()) {
+    let _ = KERNEL_RESET.set(f);
 }
 
-/// Tells slean-kernel-lean that this runtime calls `slean_kernel_reset_heartbeat` (it looks the
-/// marker up with `dlsym`; without it the kernel resets its counter on cancel-token changes).
+/// Tells slean-kernel-lean that this runtime resets its counter with the task manager's
+/// ([`set_kernel_reset_hook`]; it looks the marker up with `dlsym`; without it the kernel resets
+/// its counter on cancel-token changes).
 #[cfg(feature = "abi")]
 #[unsafe(no_mangle)]
 #[allow(non_upper_case_globals)]
@@ -466,4 +501,29 @@ pub extern "C-unwind" fn lean_internal_is_stage0(u: lean_obj_arg) -> u8 {
 #[abi]
 pub extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
     crate::lean::lean_manual_get_root(u)
+}
+
+#[cfg(test)]
+mod stack_tests {
+    /// The low end of `current_thread_stack_low` on this thread, against one of its locals.
+    fn below_a_local() -> bool {
+        let local = 0u8;
+        let here = std::hint::black_box(&local) as *const u8 as usize;
+        super::current_thread_stack_low().is_some_and(|low| low < here)
+    }
+
+    /// spec 013 FR3: the kernel's stack check stops a recursion a buffer above its thread's
+    /// stack low end, which is below the thread's own locals, on the main thread and on a spawned
+    /// one.
+    #[test]
+    fn a_threads_stack_low_end_is_below_its_locals() {
+        assert!(below_a_local());
+        let spawned = std::thread::Builder::new()
+            .stack_size(4 << 20)
+            .spawn(below_a_local)
+            .expect("spawn a thread")
+            .join()
+            .expect("the thread finishes");
+        assert!(spawned);
+    }
 }

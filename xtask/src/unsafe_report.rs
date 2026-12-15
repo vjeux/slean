@@ -271,9 +271,6 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
-    // spec 003 DEC-4 (Dec 12, coordinator's decision): the pthread stack-bounds read of the
-    // kernel's stack check (`interrupt::stack_threshold`), C FFI.
-    ("slean-kernel-lean", 1),
     // spec 003 DEC-4 (Dec 12, coordinator's decision): `Lean.Dynlib`'s dlopen/dlsym/dlclose
     // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
     // (`lean_main`, 1), C FFI.
@@ -374,7 +371,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // (dladdr, twice), and its test's object.
     // +2 (runtime, spec 011 FR19): the reference-cell write barrier's references to the cells and
     // values it notes, and its test's cells.
-    ("slean-rt-core", 1040),
+    // -2 (kernel perf, Dec 15): the kernel's heartbeat-reset hook is a registered function, no
+    // longer a symbol looked up and called (-3), and `init::current_thread_stack_low` takes
+    // slean-kernel-lean's stack-bounds read (+1).
+    ("slean-rt-core", 1038),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
@@ -443,6 +443,10 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-sat",
     "slean-sat-lean",
     "slean-driver",
+    // Dec 15 (vjeux, through the coordinator): its last block, the thread stack-bounds read of the
+    // kernel's stack check, is slean-rt-core's `init::current_thread_stack_low`, and the runtime's
+    // heartbeat-reset hook a registered function instead of an exported symbol.
+    "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-core",
     "slean-elab-do",
