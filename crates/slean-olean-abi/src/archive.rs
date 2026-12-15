@@ -65,6 +65,15 @@ pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
     (id == e.source).then_some((a, e))
 }
 
+/// Whether a content-addressed archive in one of `path`'s directories holds its region (spec 038
+/// DEC-2: a region cache entry's part): [`lookup`]'s answer for such an archive, without its `stat`
+/// of the file, which only another archive's entries need (an import image's key asked [`lookup`]
+/// for this of each of its regions: 55,600 `statx` calls of an `import Mathlib` hit, half of
+/// them).
+pub fn content_addressed(path: &str) -> bool {
+    archived(path).is_some_and(|(a, _)| a.content_addressed())
+}
+
 fn is_sep_byte(c: u8) -> bool {
     c == b'/' || (cfg!(windows) && c == b'\\')
 }
@@ -178,6 +187,27 @@ mod tests {
         assert!(!Arc::ptr_eq(&first, &second));
         assert_ne!(e.source, e2.source);
         assert_eq!(second.read_at(&e2, 5, 1).unwrap(), [2]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR17: whether a region is a content-addressed archive's is answered from the archive
+    /// alone: yes for a region cache entry's part (no file of its own), no for a path no archive
+    /// holds.
+    #[test]
+    fn a_region_cache_entry_is_content_addressed_without_a_file() {
+        let dir = std::env::temp_dir().join(format!("slean-abi-content-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut region = vec![1u8; 3000];
+        region[..5].copy_from_slice(b"olean");
+        region[80..88].copy_from_slice(&(9u64 << 40).to_le_bytes());
+        slean_olean::archive::write_content_addressed(&dir, &[("m.olean", &region)]).unwrap();
+        let held = dir.join("m.olean");
+        assert!(content_addressed(held.to_str().unwrap()));
+        assert!(lookup(held.to_str().unwrap()).is_some_and(|(a, _)| a.content_addressed()));
+        let other = dir.join("n.olean");
+        assert!(!content_addressed(other.to_str().unwrap()));
+        assert!(!content_addressed("relative/m.olean"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -371,10 +371,7 @@ pub unsafe fn import_fingerprint(
 /// DEC-2's region cache: `<cache>/<content id>/m.olean` and its other parts, which have no file of
 /// their own), whose path names its contents.
 fn content_addressed(path: &[u8]) -> bool {
-    std::str::from_utf8(path)
-        .ok()
-        .and_then(slean_olean_abi::archive::lookup)
-        .is_some_and(|(a, _)| a.content_addressed())
+    std::str::from_utf8(path).is_ok_and(slean_olean_abi::archive::content_addressed)
 }
 
 /// Adds an imported region file to an import key: its path, then the identity of the bytes this
