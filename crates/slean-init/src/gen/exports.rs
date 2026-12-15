@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e017561fa9ee75d9
+//! ports.txt fingerprint: 0d46e81e0b0659b3
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -1684,6 +1684,151 @@ lean_obj::export! {
     global l_instLEUInt64 = crate::gen_constants::c_l_instleuint64;
     global l_instLTUInt16 = crate::gen_constants::c_l_instltuint16;
     global l_instLTUInt64 = crate::gen_constants::c_l_instltuint64;
+}
+
+lean_obj::export! {
+    module init_data_uint_basicaux = "Init.Data.UInt.BasicAux";
+    initializers runtime_initialize_Init_Data_UInt_BasicAux, meta_initialize_Init_Data_UInt_BasicAux, initialize_Init_Data_UInt_BasicAux;
+    imports [
+        Init_Data_BitVec_BasicAux: runtime_initialize_Init_Data_BitVec_BasicAux, initialize_Init_Data_BitVec_BasicAux;
+        Init_Data_Fin_Basic: runtime_initialize_Init_Data_Fin_Basic, initialize_Init_Data_Fin_Basic;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_BitVec_BasicAux, runtime_initialize_Init_Data_Fin_Basic, runtime_initialize_Init_Data_Nat_Div_Basic] meta [];
+    forward [
+        l_UInt16_ofNat___boxed(O) -> O; // UInt16.ofNat (boxed)
+        l_UInt16_toNat___boxed(O) -> O; // UInt16.toNat (boxed)
+        l_UInt16_toUInt32___boxed(O) -> O; // UInt16.toUInt32 (boxed)
+        l_UInt16_toUInt64___boxed(O) -> O; // UInt16.toUInt64 (boxed)
+        l_UInt16_toUInt8___boxed(O) -> O; // UInt16.toUInt8 (boxed)
+        l_UInt32_add___boxed(O, O) -> O; // UInt32.add (boxed)
+        l_UInt32_ofNat___boxed(O) -> O; // UInt32.ofNat (boxed)
+        l_UInt32_sub___boxed(O, O) -> O; // UInt32.sub (boxed)
+        l_UInt32_toUInt16___boxed(O) -> O; // UInt32.toUInt16 (boxed)
+        l_UInt32_toUInt64___boxed(O) -> O; // UInt32.toUInt64 (boxed)
+        l_UInt32_toUInt8___boxed(O) -> O; // UInt32.toUInt8 (boxed)
+        l_UInt64_ofNat___boxed(O) -> O; // UInt64.ofNat (boxed)
+        l_UInt64_toNat___boxed(O) -> O; // UInt64.toNat (boxed)
+        l_UInt64_toUInt16___boxed(O) -> O; // UInt64.toUInt16 (boxed)
+        l_UInt64_toUInt32___boxed(O) -> O; // UInt64.toUInt32 (boxed)
+        l_UInt64_toUInt8___boxed(O) -> O; // UInt64.toUInt8 (boxed)
+        l_UInt8_toNat___boxed(O) -> O; // UInt8.toNat (boxed)
+        l_UInt8_toUInt16___boxed(O) -> O; // UInt8.toUInt16 (boxed)
+        l_UInt8_toUInt32___boxed(O) -> O; // UInt8.toUInt32 (boxed)
+        l_UInt8_toUInt64___boxed(O) -> O; // UInt8.toUInt64 (boxed)
+        l_USize_add___boxed(O, O) -> O; // USize.add (boxed)
+        l_USize_decLe___boxed(O, O) -> O; // USize.decLe (boxed)
+        l_USize_decLt___boxed(O, O) -> O; // USize.decLt (boxed)
+        l_USize_ofNat___boxed(O) -> O; // USize.ofNat (boxed)
+        l_USize_sub___boxed(O, O) -> O; // USize.sub (boxed)
+        l_USize_toNat___boxed(O) -> O; // USize.toNat (boxed)
+    ];
+    aliases [l_instAddUInt32, l_instAddUSize, l_instSubUInt32, l_instSubUSize];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_instLTUSize "instLTUSize", constant l_instLEUSize "instLEUSize"] meta [];
+    port "UInt8.toFin" = crate::arith::init::data::u_int::basic_aux::u_int8_to_fin {
+        fn l_UInt8_toFin(x0: u8) -> lean_types::init::prelude::Fin;
+        boxed l_UInt8_toFin___boxed;
+    }
+    port "UInt8.ofNatClamp" = crate::arith::init::data::u_int::basic_aux::u_int8_of_nat_clamp {
+        fn l_UInt8_ofNatClamp(x0: &lean_obj::Nat) -> u8;
+        boxed l_UInt8_ofNatClamp___boxed;
+    }
+    port "UInt8.ofNatTruncate" = crate::arith::init::data::u_int::basic_aux::u_int8_of_nat_truncate {
+        fn l_UInt8_ofNatTruncate(x0: &lean_obj::Nat) -> u8;
+        boxed l_UInt8_ofNatTruncate___boxed;
+    }
+    port "Nat.toUInt8" = crate::arith::init::data::u_int::basic_aux::nat_to_u_int8 {
+        fn l_Nat_toUInt8(x0: &lean_obj::Nat) -> u8;
+        boxed l_Nat_toUInt8___boxed;
+    }
+    port "UInt8.instOfNat" = crate::arith::init::data::u_int::basic_aux::u_int8_inst_of_nat {
+        fn l_UInt8_instOfNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_UInt8_instOfNat___boxed;
+    }
+    port "UInt16.toFin" = crate::arith::init::data::u_int::basic_aux::u_int16_to_fin {
+        fn l_UInt16_toFin(x0: u16) -> lean_types::init::prelude::Fin;
+        boxed l_UInt16_toFin___boxed;
+    }
+    port "UInt16.ofNatClamp" = crate::arith::init::data::u_int::basic_aux::u_int16_of_nat_clamp {
+        fn l_UInt16_ofNatClamp(x0: &lean_obj::Nat) -> u16;
+        boxed l_UInt16_ofNatClamp___boxed;
+    }
+    port "UInt16.ofNatTruncate" = crate::arith::init::data::u_int::basic_aux::u_int16_of_nat_truncate {
+        fn l_UInt16_ofNatTruncate(x0: &lean_obj::Nat) -> u16;
+        boxed l_UInt16_ofNatTruncate___boxed;
+    }
+    port "Nat.toUInt16" = crate::arith::init::data::u_int::basic_aux::nat_to_u_int16 {
+        fn l_Nat_toUInt16(x0: &lean_obj::Nat) -> u16;
+        boxed l_Nat_toUInt16___boxed;
+    }
+    port "UInt16.instOfNat" = crate::arith::init::data::u_int::basic_aux::u_int16_inst_of_nat {
+        fn l_UInt16_instOfNat(x0: &lean_obj::Nat) -> u16;
+        boxed l_UInt16_instOfNat___boxed;
+    }
+    port "UInt32.toFin" = crate::arith::init::data::u_int::basic_aux::u_int32_to_fin {
+        fn l_UInt32_toFin(x0: u32) -> lean_types::init::prelude::Fin;
+        boxed l_UInt32_toFin___boxed;
+    }
+    port "UInt32.ofNatClamp" = crate::arith::init::data::u_int::basic_aux::u_int32_of_nat_clamp {
+        fn l_UInt32_ofNatClamp(x0: &lean_obj::Nat) -> u32;
+        boxed l_UInt32_ofNatClamp___boxed;
+    }
+    port "UInt32.ofNatTruncate" = crate::arith::init::data::u_int::basic_aux::u_int32_of_nat_truncate {
+        fn l_UInt32_ofNatTruncate(x0: &lean_obj::Nat) -> u32;
+        boxed l_UInt32_ofNatTruncate___boxed;
+    }
+    port "Nat.toUInt32" = crate::arith::init::data::u_int::basic_aux::nat_to_u_int32 {
+        fn l_Nat_toUInt32(x0: &lean_obj::Nat) -> u32;
+        boxed l_Nat_toUInt32___boxed;
+    }
+    port "UInt32.instOfNat" = crate::arith::init::data::u_int::basic_aux::u_int32_inst_of_nat {
+        fn l_UInt32_instOfNat(x0: &lean_obj::Nat) -> u32;
+        boxed l_UInt32_instOfNat___boxed;
+    }
+    port "UInt64.toFin" = crate::arith::init::data::u_int::basic_aux::u_int64_to_fin {
+        fn l_UInt64_toFin(x0: u64) -> lean_types::init::prelude::Fin;
+        boxed l_UInt64_toFin___boxed;
+    }
+    port "UInt64.ofNatClamp" = crate::arith::init::data::u_int::basic_aux::u_int64_of_nat_clamp {
+        fn l_UInt64_ofNatClamp(x0: &lean_obj::Nat) -> u64;
+        boxed l_UInt64_ofNatClamp___boxed;
+    }
+    port "UInt64.ofNatTruncate" = crate::arith::init::data::u_int::basic_aux::u_int64_of_nat_truncate {
+        fn l_UInt64_ofNatTruncate(x0: &lean_obj::Nat) -> u64;
+        boxed l_UInt64_ofNatTruncate___boxed;
+    }
+    port "Nat.toUInt64" = crate::arith::init::data::u_int::basic_aux::nat_to_u_int64 {
+        fn l_Nat_toUInt64(x0: &lean_obj::Nat) -> u64;
+        boxed l_Nat_toUInt64___boxed;
+    }
+    port "UInt64.instOfNat" = crate::arith::init::data::u_int::basic_aux::u_int64_inst_of_nat {
+        fn l_UInt64_instOfNat(x0: &lean_obj::Nat) -> u64;
+        boxed l_UInt64_instOfNat___boxed;
+    }
+    port "USize.toFin" = crate::arith::init::data::u_int::basic_aux::u_size_to_fin {
+        fn l_USize_toFin(x0: usize) -> lean_types::init::prelude::Fin;
+        boxed l_USize_toFin___boxed;
+    }
+    port "USize.ofNatClamp" = crate::arith::init::data::u_int::basic_aux::u_size_of_nat_clamp {
+        fn l_USize_ofNatClamp(x0: &lean_obj::Nat) -> usize;
+        boxed l_USize_ofNatClamp___boxed;
+    }
+    port "USize.ofNatTruncate" = crate::arith::init::data::u_int::basic_aux::u_size_of_nat_truncate {
+        fn l_USize_ofNatTruncate(x0: &lean_obj::Nat) -> usize;
+        boxed l_USize_ofNatTruncate___boxed;
+    }
+    port "Nat.toUSize" = crate::arith::init::data::u_int::basic_aux::nat_to_u_size {
+        fn l_Nat_toUSize(x0: &lean_obj::Nat) -> usize;
+        boxed l_Nat_toUSize___boxed;
+    }
+    port "USize.instOfNat" = crate::arith::init::data::u_int::basic_aux::u_size_inst_of_nat {
+        fn l_USize_instOfNat(x0: &lean_obj::Nat) -> usize;
+        boxed l_USize_instOfNat___boxed;
+    }
+    global l_instLEUSize = crate::gen_constants::c_l_instleusize;
+    global l_instLTUSize = crate::gen_constants::c_l_instltusize;
 }
 
 lean_obj::export! {
@@ -3851,6 +3996,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_data_uint_basicaux_pending;
+    global l_instAddUInt32 = crate::gen_constants::c_l_instadduint32;
+    global l_instAddUSize = crate::gen_constants::c_l_instaddusize;
+    global l_instSubUInt32 = crate::gen_constants::c_l_instsubuint32;
+    global l_instSubUSize = crate::gen_constants::c_l_instsubusize;
+}
+
+lean_obj::export! {
     pending init_system_filepath_pending;
     port "System.instDecidableEqFilePath.decEq" = crate::derived::system_inst_decidable_eq_file_path_dec_eq {
         fn l_System_instDecidableEqFilePath_decEq(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_types::init::system::file_path::FilePath) -> bool;
@@ -3975,5 +4128,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_dynamic, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
+    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
 }
