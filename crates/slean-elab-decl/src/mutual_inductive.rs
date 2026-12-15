@@ -71,11 +71,16 @@ pub fn mk_inductive_view(
 ) -> R<InductiveElabStep1> {
     let env = m.inner().inner().env();
     let k = kind(&stx);
-    let handlers = lean_calls::lean::keyed_decls_attribute::get_values(
-        lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
-        env,
+    let handlers = lean_obj::retype::<
+        _,
+        lean_types::List<lean_types::lean::elab::mutual_inductive::InductiveElabDescr>,
+    >(slean_env::keyed_decls_attribute::get_values(
+        lean_obj::retype_ref(
+            crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
+        ),
+        env.clone(),
         &k,
-    );
+    ));
     let Some(handler) = handlers.iter().next().cloned() else {
         let msg = cat(
             cat(
@@ -5073,7 +5078,9 @@ pub fn apply_computed_fields(
     let (elab, _scope_elab) = slean_elab::scoped::scoped_monadic_fn::<
         lean_types::monad::CommandFamily,
     >(0, move |m, _| {
-        lean_calls::lean::elab::command::elab_command(m, mutual.clone()).map_err(|e| e.into_obj())
+        slean_elab::command::elab_command(m, mutual.clone())
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
     });
     slean_elab::command::with_scope(m, set_opts.into_obj(), elab.into_obj())?;
     let first = get_bang(&ind_views, 0, || {
