@@ -368,7 +368,7 @@ pub fn mk_since_hint(c: &mut slean_core::rt::core_m::CoreM<'_>, stx: Syntax) -> 
     let date = lift_io(c, current_date())?;
     let since = format!(
         "(since := \"{}\")",
-        lean_calls::lean_std::time::format::to_lean_date_string(date).as_str()
+        slean_init::system::lean_std::time::format::to_lean_date_string(date).as_str()
     );
     let since = LString::new(&since);
     let title = try_this_title_pap(since.clone());

@@ -1082,8 +1082,7 @@ pub fn short_version_string() -> LString {
 /// <build type>)`.
 pub fn version_header() -> LString {
     let mut ver = short_version_string().as_str().to_owned();
-    let target = lean_calls::init::system::platform::TARGET
-        .get()
+    let target = slean_init::system::init::system::platform::target()
         .as_str()
         .to_owned();
     if !target.is_empty() {

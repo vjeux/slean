@@ -52,7 +52,7 @@ pub fn elab_grind_annotated(
     let date_value = lean_calls::init::meta::defs::get_string(
         &lean_types::init::prelude::TSyntax::from_obj(date_stx.into_obj()),
     );
-    match lean_calls::lean_std::time::format::plain_date_parse(date_value).view() {
+    match slean_init::system::lean_std::time::format::plain_date_parse(date_value).view() {
         ExceptView::Error { a0: err } => {
             let msg = slean_core::m!(
                 "Invalid date format: ",

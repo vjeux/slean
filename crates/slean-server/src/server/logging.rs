@@ -175,7 +175,7 @@ pub fn of_lsp_log_config(
     use lean_types::lean::data::lsp::init_shutdown::LogConfigApi as _;
     use lean_types::lean::server::logging::LogConfigApi as _;
     let time = date_time_now()?;
-    let time = lean_calls::lean_std::time::format::date_time_format(
+    let time = slean_init::system::lean_std::time::format::date_time_format(
         time,
         LString::new("yyyy-MM-dd-HH-mm-ss-SSSSXX"),
     );
