@@ -41,12 +41,16 @@ pub const USAGE: &str =
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
   release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] | --attach ARCHIVE |
-                  --finalize [--platforms linux,darwin_aarch64]) [--dry-run]
+                  --finalize [--platforms linux,darwin_aarch64] |
+                  --attach-late ARCHIVE,BOOTSTRAPPER) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main);
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
-      the latest release once every platform is attached. --dry-run prints the writes instead.
+      the latest release once every platform is attached. --attach-late gives a published release
+      a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
+      it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
+      superset of its lines, then checks GitHub's digests. --dry-run prints the writes instead.
   release llvm --out DIR
       Downloads LLVM's own Linux release of rustc's LLVM version into DIR and prints its bin
       directory: the clang a Linux PGO build needs (one profile format for Rust and C) on a
@@ -2473,6 +2477,10 @@ pub enum Action {
         notes: String,
     },
     Publish,
+    /// A published release's `SHA256SUMS`, replaced by a superset of its lines (FR2).
+    ReplaceSums {
+        file: PathBuf,
+    },
 }
 
 pub struct Attachment {
@@ -2655,6 +2663,118 @@ pub fn plan_attach(remote: &Remote, tag: &Tag, a: &Attachment) -> Result<Vec<Act
     ])
 }
 
+/// spec 035 FR2, FR6: a published release gains a platform it lacks, an Intel Mac build that
+/// finished after the release was out: the platform's archive and bootstrapper, verified, clean and
+/// built at the release's own commit, are uploaded, the notes' checksum block gains their lines,
+/// and `SHA256SUMS` (`old_sums`, GitHub's copy) is replaced by a superset of its lines (returned,
+/// for `sums_file`). Nothing the release has changes: no asset, no line of `SHA256SUMS`, no word of
+/// the notes outside their checksum block.
+pub fn plan_attach_late(
+    remote: &Remote,
+    tag: &Tag,
+    attachments: &[Attachment],
+    old_sums: &str,
+    sums_file: &Path,
+) -> Result<(Vec<Action>, String), String> {
+    let r = remote
+        .release(tag)
+        .ok_or_else(|| format!("{} has no release", tag.name()))?;
+    if r.draft {
+        return Err(format!(
+            "{} is a draft: attach with --attach, then --finalize",
+            tag.name()
+        ));
+    }
+    let on_github = r
+        .assets
+        .iter()
+        .find(|a| a.name == SUMS)
+        .ok_or_else(|| format!("{} has no {SUMS}", tag.name()))?;
+    let old_digest = format!("sha256:{}", hex(&Sha256::digest(old_sums.as_bytes())));
+    if on_github.digest.as_ref().is_some_and(|d| *d != old_digest) {
+        return Err(format!(
+            "{SUMS} as read ({old_digest}) is not GitHub's ({:?})",
+            on_github.digest
+        ));
+    }
+    if !attachments.iter().any(|a| !a.bootstrapper) {
+        return Err("--attach-late: a platform's archive, with its bootstrapper".into());
+    }
+    let mut sums = body_sums(&r.body);
+    let mut lines: Vec<String> = old_sums.lines().map(|l| format!("{l}\n")).collect();
+    let mut actions = Vec::new();
+    for a in attachments {
+        if a.tag != *tag {
+            return Err(format!(
+                "{} is an archive of {}, not {}",
+                a.name,
+                a.tag.name(),
+                tag.name()
+            ));
+        }
+        if !a.verified {
+            return Err(format!(
+                "{} is not verified as it is now: run `cargo xtask release verify` (spec 035 FR5)",
+                a.name
+            ));
+        }
+        if !a.clean {
+            return Err(format!("{} was built from uncommitted sources", a.name));
+        }
+        if a.commit.is_empty() || r.target != a.commit {
+            return Err(format!(
+                "{} was built at {}, the release is at {}",
+                a.name, a.commit, r.target
+            ));
+        }
+        let summed = |n: &str| {
+            sums.iter().any(|(_, s)| s == n)
+                || lines
+                    .iter()
+                    .any(|l| l.split_once("  ").is_some_and(|(_, s)| s.trim_end() == n))
+        };
+        let platform_has_archive = r
+            .assets
+            .iter()
+            .any(|x| !a.bootstrapper && x.name.contains(&a.platform.needle()));
+        if r.assets.iter().any(|x| x.name == a.name) || summed(&a.name) || platform_has_archive {
+            return Err(format!(
+                "{} already has {}: a published release only gains a platform it lacks (spec 035 FR2)",
+                tag.name(),
+                a.name
+            ));
+        }
+        if a.bootstrapper
+            && !attachments
+                .iter()
+                .any(|b| !b.bootstrapper && b.platform == a.platform)
+        {
+            return Err(format!(
+                "{}: its platform's archive is not attached with it",
+                a.name
+            ));
+        }
+        sums.push((a.sha256.clone(), a.name.clone()));
+        lines.push(format!("{}  {}\n", a.sha256, a.name));
+        actions.push(Action::Upload {
+            file: a.path.clone(),
+        });
+    }
+    sums.sort_by(|x, y| x.1.cmp(&y.1));
+    lines.sort();
+    let content: String = lines.concat();
+    if let Some(l) = old_sums.lines().find(|l| !content.lines().any(|n| n == *l)) {
+        return Err(format!("{SUMS} would lose `{l}` (spec 035 FR2)"));
+    }
+    actions.push(Action::SetNotes {
+        notes: with_sums(&r.body, &sums),
+    });
+    actions.push(Action::ReplaceSums {
+        file: sums_file.to_path_buf(),
+    });
+    Ok((actions, content))
+}
+
 /// The finalize step: `SHA256SUMS` (returned, for `sums_file`) from the checksums `--attach`
 /// recorded, each matching GitHub's digest of the uploaded asset, then publication as latest.
 pub fn plan_finalize(
@@ -2749,6 +2869,18 @@ pub fn gh_argv(a: &Action, repo: &str, tag: &Tag) -> Vec<String> {
                 .chain([file.display().to_string(), "--repo".into(), repo.into()])
                 .collect();
         }
+        Action::ReplaceSums { file } => {
+            return ["release", "upload", &t]
+                .iter()
+                .map(|s| s.to_string())
+                .chain([
+                    file.display().to_string(),
+                    "--clobber".into(),
+                    "--repo".into(),
+                    repo.into(),
+                ])
+                .collect();
+        }
         Action::SetNotes { notes } => vec!["release", "edit", &t, "--repo", repo, "--notes", notes],
         Action::Publish => vec![
             "release",
@@ -2829,12 +2961,22 @@ fn publish(args: &Args) -> Result<(), String> {
             .ok_or("release publish: --tag is required")?,
     )?;
     let repo = args.value("repo").unwrap_or(DEFAULT_REPO);
-    let modes = [args.has("draft"), args.has("attach"), args.has("finalize")];
+    let modes = [
+        args.has("draft"),
+        args.has("attach"),
+        args.has("attach-late"),
+        args.has("finalize"),
+    ];
     if modes.iter().filter(|m| **m).count() != 1 {
-        return Err("release publish: one of --draft, --attach ARCHIVE, --finalize".into());
+        return Err(
+            "release publish: one of --draft, --attach ARCHIVE, --attach-late FILES, --finalize"
+                .into(),
+        );
     }
     let remote = read_remote(repo, &tag)?;
     let sums_dir = fresh_dir()?;
+    // --attach-late: the assets GitHub must then hold, by name and SHA-256.
+    let mut expect: Vec<(String, String)> = Vec::new();
     let actions = if args.has("draft") {
         let root = util::repo_root();
         let commit = git(
@@ -2856,6 +2998,34 @@ fn publish(args: &Args) -> Result<(), String> {
     } else if args.has("attach") {
         let a = Attachment::load(Path::new(args.value("attach").ok_or("--attach ARCHIVE")?))?;
         plan_attach(&remote, &tag, &a)?
+    } else if args.has("attach-late") {
+        let files = args
+            .value("attach-late")
+            .ok_or("--attach-late ARCHIVE,BOOTSTRAPPER")?;
+        let attachments = files
+            .split(',')
+            .map(|f| Attachment::load(Path::new(f)))
+            .collect::<Result<Vec<_>, _>>()?;
+        let old = gh(&[
+            "release",
+            "download",
+            &tag.name(),
+            "--repo",
+            repo,
+            "--pattern",
+            SUMS,
+            "--output",
+            "-",
+        ])?;
+        let file = sums_dir.join(SUMS);
+        let (actions, content) = plan_attach_late(&remote, &tag, &attachments, &old, &file)?;
+        expect = attachments
+            .iter()
+            .map(|a| (a.name.clone(), a.sha256.clone()))
+            .chain([(SUMS.to_string(), hex(&Sha256::digest(content.as_bytes())))])
+            .collect();
+        std::fs::write(&file, content).map_err(|e| e.to_string())?;
+        actions
     } else {
         let platforms = match args.value("platforms") {
             Some(s) => s
@@ -2885,6 +3055,32 @@ fn publish(args: &Args) -> Result<(), String> {
         }
     }
     let _ = std::fs::remove_dir_all(&sums_dir);
+    // FR2: what a published release gained is what was verified, byte for byte.
+    if !expect.is_empty() && !args.has("dry-run") {
+        let after = read_remote(repo, &tag)?;
+        let r = after
+            .release(&tag)
+            .ok_or_else(|| format!("{} vanished", tag.name()))?;
+        for (name, sha) in &expect {
+            let Some(asset) = r.assets.iter().find(|a| a.name == *name) else {
+                return Err(format!("{name} is not on {} after the upload", tag.name()));
+            };
+            match &asset.digest {
+                Some(d) if *d != format!("sha256:{sha}") => {
+                    return Err(format!(
+                        "{name} on GitHub is {d}, not the one verified (sha256:{sha})"
+                    ));
+                }
+                Some(_) => {}
+                None => println!("note: GitHub reports no digest for {name}"),
+            }
+        }
+        println!(
+            "{} gained {} assets, each GitHub's digest the verified one",
+            tag.name(),
+            expect.len()
+        );
+    }
     Ok(())
 }
 
@@ -2966,6 +3162,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "repo",
         "commit",
         "attach",
+        "attach-late",
         "platforms",
         "work",
         "hide",
@@ -3618,6 +3815,18 @@ mod tests {
                         .draft = false;
                     remote.tags.push(tag.name());
                 }
+                Action::ReplaceSums { .. } => {
+                    let r = remote
+                        .releases
+                        .iter_mut()
+                        .find(|r| r.tag == tag.name())
+                        .unwrap();
+                    r.assets.retain(|a| a.name != SUMS);
+                    r.assets.push(RemoteAsset {
+                        name: SUMS.into(),
+                        digest: Some(format!("sha256:{sha}")),
+                    });
+                }
             }
         }
     }
@@ -3745,8 +3954,97 @@ mod tests {
         );
     }
 
-    /// spec 035 FR1: publish's GitHub writes are exactly the planned `gh release` calls, none
-    /// replacing (`--clobber`) or deleting.
+    /// spec 035 FR2, FR6: a published release gains only a platform it lacks. An Intel Mac
+    /// archive and its bootstrapper of the release's own commit are uploaded, and the notes'
+    /// checksum block and SHA256SUMS gain their lines, keeping every other line byte for byte. A
+    /// platform it has, a lone bootstrapper, another commit, an unverified archive, a draft and a
+    /// SHA256SUMS that is not GitHub's are refused.
+    #[test]
+    fn a_published_release_gains_only_a_platform_it_lacks() {
+        let (t, c) = (tag1(), "d".repeat(40));
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        for a in [
+            attachment(Platform::Linux, &c),
+            boot_attachment(Platform::Linux, &c),
+        ] {
+            let acts = plan_attach(&remote, &t, &a).unwrap();
+            apply(&mut remote, &t, &acts, &a.sha256);
+        }
+        let sums_file = PathBuf::from("/x/SHA256SUMS");
+        let mac = || {
+            [
+                attachment(Platform::Darwin, &c),
+                boot_attachment(Platform::Darwin, &c),
+            ]
+        };
+        assert!(
+            plan_attach_late(&remote, &t, &mac(), "", &sums_file).is_err(),
+            "a draft takes --attach"
+        );
+        let (acts, old) = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap();
+        apply(
+            &mut remote,
+            &t,
+            &acts,
+            &hex(&Sha256::digest(old.as_bytes())),
+        );
+        let before = remote.releases[0].body.clone();
+        let (acts, new) = plan_attach_late(&remote, &t, &mac(), &old, &sums_file).unwrap();
+        let [m, mb] = mac();
+        assert!(
+            matches!(&acts[..], [
+                Action::Upload { file: a },
+                Action::Upload { file: b },
+                Action::SetNotes { .. },
+                Action::ReplaceSums { file: s },
+            ] if *a == m.path && *b == mb.path && *s == sums_file),
+            "{acts:?}"
+        );
+        assert!(old.lines().all(|l| new.lines().any(|n| n == l)), "{new}");
+        assert_eq!(new.lines().count(), old.lines().count() + 2);
+        assert!(new.contains(&format!("{}  {}\n", m.sha256, m.name)));
+        assert!(new.contains(&format!("{}  {}\n", mb.sha256, mb.name)));
+        let Action::SetNotes { notes } = &acts[2] else {
+            unreachable!()
+        };
+        let text = |b: &str| b.split_once(SUMS_BEGIN).unwrap().0.trim_end().to_string();
+        assert_eq!(
+            text(notes),
+            text(&before),
+            "only the checksum block changes"
+        );
+        assert_eq!(body_sums(notes).len(), 4);
+        assert!(body_sums(notes).contains(&(mb.sha256.clone(), mb.name.clone())));
+        let refused = |remote: &Remote, what: &str, files: &[Attachment], sums: &str| {
+            assert!(
+                plan_attach_late(remote, &t, files, sums, &sums_file).is_err(),
+                "{what}"
+            )
+        };
+        let lin = [attachment(Platform::Linux, &c)];
+        refused(&remote, "a platform it has", &lin, &old);
+        refused(&remote, "a lone bootstrapper", &[mb], &old);
+        let other = [attachment(Platform::Darwin, &"e".repeat(40))];
+        refused(&remote, "another commit", &other, &old);
+        let unverified = Attachment {
+            verified: false,
+            ..attachment(Platform::Darwin, &c)
+        };
+        refused(&remote, "unverified", &[unverified], &old);
+        refused(&remote, "not GitHub's SHA256SUMS", &mac(), "tampered\n");
+        apply(
+            &mut remote,
+            &t,
+            &acts,
+            &hex(&Sha256::digest(new.as_bytes())),
+        );
+        refused(&remote, "attached already", &mac(), &new);
+    }
+
+    /// spec 035 FR1, FR2: publish's GitHub writes are exactly the planned `gh release` calls, none
+    /// deleting, and none replacing (`--clobber`) but `--attach-late`'s SHA256SUMS.
     #[test]
     fn publish_plans_its_github_calls() {
         let t = tag1();
@@ -3776,5 +4074,24 @@ mod tests {
             );
         }
         assert!(gh_argv(&all[3], DEFAULT_REPO, &t).contains(&"--latest".to_string()));
+        let sums = gh_argv(
+            &Action::ReplaceSums {
+                file: PathBuf::from("/o/SHA256SUMS"),
+            },
+            DEFAULT_REPO,
+            &t,
+        );
+        assert_eq!(
+            sums,
+            [
+                "release",
+                "upload",
+                "v4.36.0-slean.1.0.0",
+                "/o/SHA256SUMS",
+                "--clobber",
+                "--repo",
+                DEFAULT_REPO
+            ]
+        );
     }
 }
