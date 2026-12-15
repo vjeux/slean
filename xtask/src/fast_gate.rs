@@ -310,11 +310,19 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
 /// a change to any trigger crate runs the suite, an integration test the `--lib` unit tests skip
 /// (the coordinator, Dec 14: gruszka's `bad_*` exports, 11 false accepts on main, in
 /// slean-kcheck's `builtins`). A kernel suite in a new test file joins this list.
-pub const SOUNDNESS_SUITES: &[(&[&str], &str, &str)] = &[(
-    &["slean-kernel", "slean-kernel-lean", "slean-kcheck"],
-    "slean-kcheck",
-    "builtins",
-)];
+pub const SOUNDNESS_SUITES: &[(&[&str], &str, &str)] = &[
+    (
+        &["slean-kernel", "slean-kernel-lean", "slean-kcheck"],
+        "slean-kcheck",
+        "builtins",
+    ),
+    // The kernel soundness audit's reproducers (Dec 14, spec 014 FR20).
+    (
+        &["slean-kernel", "slean-kernel-lean", "slean-kcheck"],
+        "slean-kcheck",
+        "soundness",
+    ),
+];
 
 /// The `cargo` runs of the soundness suites a change to `crates` triggers.
 pub fn soundness_runs(crates: &[String]) -> Vec<Vec<String>> {
@@ -457,7 +465,10 @@ mod tests {
     fn kernel_changes_run_the_soundness_suites() {
         assert_eq!(
             soundness_runs(&v(&["slean-kernel"])),
-            [v(&["test", "-p", "slean-kcheck", "--test", "builtins"])]
+            [
+                v(&["test", "-p", "slean-kcheck", "--test", "builtins"]),
+                v(&["test", "-p", "slean-kcheck", "--test", "soundness"])
+            ]
         );
         assert!(soundness_runs(&v(&["slean-grind"])).is_empty());
     }

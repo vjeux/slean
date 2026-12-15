@@ -62,6 +62,9 @@ impl Checker<'_> {
                     self.begin_declaration(None, d.safety);
                     self.check_constant_val(&d.cval)?;
 
+                    // An export does not say whether Lean added it alone or as a block
+                    // (`add_mutual`, how `partial def` reaches the kernel: its `_unsafe_rec` is a
+                    // partial definition that calls itself), so it sees itself and its block.
                     self.overlay.clear();
                     self.overlay
                         .insert(d.cval.name, std::rc::Rc::new(c.clone()));
@@ -70,6 +73,9 @@ impl Checker<'_> {
                     }
                     let r = self.check_value(&d.cval, d.value);
                     self.overlay.clear();
+                    // What the check learnt about the block's members holds only while they
+                    // are visible (spec 014 FR20).
+                    self.clear_caches();
                     r
                 } else {
                     self.begin_declaration(None, DefinitionSafety::Safe);

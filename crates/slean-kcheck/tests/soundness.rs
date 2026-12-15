@@ -1,0 +1,169 @@
+//! The kernel soundness audit of Dec 14, 2026 (spec 014 FR20): exports that proved `False` in
+//! slean's kernels, each rejected now by the evaluation-based kernel and the reference port,
+//! with one worker and with several (whose schedules jump back across declarations).
+//!
+//! The exports (tests/data/audit) are the audit's reproducers, lean4export's format (Lean
+//! v4.36.0; `exploit1` and `exploit3` emitted by its generators through lean4export's
+//! `dumpEnv`):
+//! - `exploit1_bool_true_false` (C1): an inductive `Bool.true.{u}` with a universe parameter;
+//!   the definitional-equality shortcut for `Bool.true` read the name only, which cast between
+//!   universes: Russell's paradox, `False` without axioms (stock Lean v4.36.0 accepts it too);
+//! - `exploit2_nbe_ind_ind_cache` (C2a): an inductive-inductive block (a type's type names
+//!   another type of the block), accepted from what a worker learnt at a later declaration;
+//! - `exploit3_nbe_dontcare_hijack` (C3): a definition named `dontcare`, the name of the
+//!   evaluation-based kernel's placeholder, which typed its explorations' locals;
+//! - `exploit4b_mutual_all_hijack` (H1): an unsafe definition whose `all` names a later safe
+//!   definition with other universe parameters;
+//! - `exploit4c_overlay_cache_leak` (H1): a later definition unfolded through an unsafe
+//!   definition's block, its facts kept after the block was cleared.
+
+use slean_kernel::nbe::{Buffers, ConstOrders, Worker, check_export_nbe};
+use slean_kernel::{CheckError, CheckOptions, Env, EnvLoader, Loading, check_export_with};
+use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl};
+use slean_term::{ExprView, Local, NameId, Store, Terms, TermsMut};
+use std::sync::mpsc;
+use std::time::Duration;
+
+macro_rules! export {
+    ($name:literal) => {
+        (
+            $name,
+            include_str!(concat!("data/audit/", $name, ".ndjson")),
+        )
+    };
+}
+
+const EXPLOITS: &[(&str, &str)] = &[
+    export!("exploit1_bool_true_false"),
+    export!("exploit2_nbe_ind_ind_cache"),
+    export!("exploit3_nbe_dontcare_hijack"),
+    export!("exploit4b_mutual_all_hijack"),
+    export!("exploit4c_overlay_cache_leak"),
+];
+
+/// The verdict of the evaluation-based kernel (`nbe`) or of the reference port on `text`, with
+/// `threads` workers.
+fn verdict(text: &'static str, nbe: bool, threads: usize) -> Result<(), CheckError> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(move || {
+            let ex = slean_ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+            let opts = CheckOptions {
+                threads,
+                ..CheckOptions::default()
+            };
+            let report = if nbe {
+                check_export_nbe(&ex.store, &ex.decls, &opts)
+            } else {
+                check_export_with(&ex.store, &ex.decls, &opts)
+            };
+            tx.send(report.result).ok();
+        })
+        .expect("spawn");
+    rx.recv_timeout(Duration::from_secs(60))
+        .expect("the check terminates")
+}
+
+/// spec 014 FR20: every reproducer of the audit is rejected by both kernels, with one worker
+/// and with four.
+#[test]
+fn the_audits_proofs_of_false_are_rejected() {
+    for &(name, text) in EXPLOITS {
+        for nbe in [true, false] {
+            for threads in [1, 4] {
+                let r = verdict(text, nbe, threads);
+                assert!(r.is_err(), "{name} (nbe = {nbe}, -j {threads}) is accepted");
+            }
+        }
+    }
+}
+
+/// spec 014 FR20 (C2b): a literal names its type for a worker that jumps back across
+/// declarations: a term holding a `Nat` literal names `Nat` (one past its order), so a
+/// declaration before `Nat` does not reuse what was learnt about it after.
+#[test]
+fn a_literal_names_its_type_for_backward_jumps() {
+    let text = include_str!("data/gruszka/good_issue5_nat_literals.ndjson");
+    let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+    let orders = ConstOrders::new(&ex.store);
+    let mut l = Local::new(&ex.store);
+    let nat = l.mk_name_from_dotted("Nat");
+    let nat_order = env.get(nat).expect("Nat").order;
+    // A literal of the export's theorems.
+    let mut lit = None;
+    for d in &ex.decls {
+        if let ExportDecl::Constant(c) = d
+            && let Some(v) = c.value()
+        {
+            let mut stack = vec![v];
+            while let Some(e) = stack.pop() {
+                match ex.store.expr_view(e) {
+                    ExprView::NatSmall(_) | ExprView::NatBig(_) => lit = Some(e),
+                    ExprView::App(f, a) => stack.extend([f, a]),
+                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
+                    _ => {}
+                }
+            }
+        }
+    }
+    let lit = lit.expect("a literal");
+    assert_eq!(orders.of(&ex.store, &env, lit), nat_order + 1);
+    orders.fill(&ex.store, &env);
+    assert_eq!(orders.of(&ex.store, &env, lit), nat_order + 1);
+}
+
+/// spec 014 FR20 (H2): a declaration of a constant its worker's loader holds is a duplicate.
+#[test]
+fn a_declaration_its_loader_holds_is_declared_already() {
+    struct Holding {
+        name: NameId,
+        c: ConstantInfo,
+    }
+    impl EnvLoader for Holding {
+        fn load(&self, name: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
+            Ok((name == self.name).then(|| self.c.clone()))
+        }
+    }
+    let store = Store::new();
+    let (name, prop) = {
+        let mut b = store.builder();
+        let n = b.mk_name_from_dotted("AlreadyThere");
+        (n, b.mk_sort(slean_term::LevelId::ZERO))
+    };
+    let frozen = store.freeze();
+    let env = Env::new();
+    let c = ConstantInfo::Axiom(AxiomVal {
+        cval: ConstantVal {
+            name,
+            level_params: Vec::new(),
+            ty: prop,
+        },
+        is_unsafe: false,
+    });
+    let r = std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn_scoped(s, || {
+                let loading = Loading::new(Holding { name, c: c.clone() });
+                let mut w = Worker::<true, false, Holding>::with_loader(
+                    &frozen,
+                    &env,
+                    Buffers::small(),
+                    &loading,
+                );
+                w.set_stack_room(64 << 20);
+                w.check_decoded(|_| {
+                    let d = ExportDecl::Constant(c.clone());
+                    vec![d.clone(), d]
+                })
+                .map_err(|e| e.msg)
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread")
+    });
+    let e = r.expect_err("a duplicate");
+    assert!(e.contains("already declared"), "{e}");
+}

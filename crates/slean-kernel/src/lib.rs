@@ -152,10 +152,28 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
                 && d.safety != DefinitionSafety::Safe
             {
                 for &n in &d.all {
-                    if n != d.cval.name
-                        && let Some(c) = tc.own_or_env(n)
-                    {
-                        block.push(c);
+                    if n == d.cval.name {
+                        continue;
+                    }
+                    let Some(m) = tc.own_or_env(n) else {
+                        continue;
+                    };
+                    // Lean adds a mutual block at once (`add_mutual`): definitions of the same
+                    // safety and universe parameters, of that block (spec 014 FR20).
+                    match &m {
+                        ConstantInfo::Defn(md)
+                            if md.safety == d.safety
+                                && md.cval.level_params == d.cval.level_params
+                                && md.all == d.all =>
+                        {
+                            block.push(m)
+                        }
+                        _ => {
+                            return tc::reject(format!(
+                                "invalid mutual definition, '{}' is not a definition of the same block, safety and universe parameters",
+                                tc.st.name_to_string(n)
+                            ));
+                        }
                     }
                 }
             }

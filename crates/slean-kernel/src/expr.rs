@@ -328,7 +328,11 @@ pub(crate) fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     let fnode = st.expr(f);
     if fnode.loose_bvar_range() == 0 {
         st.mk_apps(f, &args[i..])
-    } else if let ExprView::BVar(v) = fnode.view() {
+    } else if let ExprView::BVar(v) = fnode.view()
+        && (v as usize) < i
+    {
+        // A variable bound outside the consumed lambdas (a term with loose variables) is left
+        // alone (spec 014 FR20).
         let h = args[i - v as usize - 1];
         st.mk_apps(h, &args[i..])
     } else {
@@ -461,4 +465,28 @@ pub(crate) fn find<T: Terms>(
         }
     }
     go(st, e, p, &mut FxHashMap::default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR20 (audit M4): `cheap_beta_reduce` leaves alone a body whose variable is bound
+    /// outside the lambdas it consumes (a term with loose variables), instead of indexing past
+    /// the arguments.
+    #[test]
+    fn a_loose_variable_is_not_beta_reduced() {
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let x = b.mk_name_from_dotted("x");
+        let prop = b.mk_sort(LevelId::ZERO);
+        let loose = b.mk_bvar(3);
+        let f = b.mk_lam(x, prop, loose, BinderInfo::Default);
+        let e = b.mk_app(f, prop);
+        assert_eq!(cheap_beta_reduce(&mut b, e), e);
+        let bound = b.mk_bvar(0);
+        let id = b.mk_lam(x, prop, bound, BinderInfo::Default);
+        let e = b.mk_app(id, prop);
+        assert_eq!(cheap_beta_reduce(&mut b, e), prop);
+    }
 }

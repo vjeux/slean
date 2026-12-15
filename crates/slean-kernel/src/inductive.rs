@@ -205,8 +205,10 @@ pub(crate) fn is_prefix_of<T: Terms>(st: &T, p: NameId, mut n: NameId) -> bool {
 // -------------------------------------------------------------------------------------
 
 impl Checker<'_> {
-    /// `check_name`: the name must not be declared yet.
+    /// `check_name`: the name must not be declared yet, nor be the anonymous name, the checkers'
+    /// placeholder (spec 014 FR20).
     pub fn check_name(&mut self, n: NameId) -> R<()> {
+        crate::builtins::check_not_anonymous(n)?;
         self.check_name_free(n)
     }
 
@@ -215,6 +217,24 @@ impl Checker<'_> {
         self.ensure(n)?;
         if self.find_const(n).is_some() {
             return reject(format!("already declared '{}'", self.st.name_to_string(n)));
+        }
+        // A constant the loader holds is declared already, though the check holds its own copy
+        // of the declaration (spec 014 FR20).
+        if self.env.get(n).is_none()
+            && let Some(l) = self.loader
+        {
+            match l.load_info(n, &mut self.st) {
+                Ok(Some(_)) => {
+                    return reject(format!("already declared '{}'", self.st.name_to_string(n)));
+                }
+                Ok(None) => {}
+                Err(m) => {
+                    return crate::tc::decline(format!(
+                        "constant '{}' could not be loaded: {m}",
+                        self.st.name_to_string(n)
+                    ));
+                }
+            }
         }
         Ok(())
     }

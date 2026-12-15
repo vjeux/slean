@@ -176,5 +176,15 @@ pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
     }
 }
 
+/// Rejects declaring the anonymous name: the checkers' placeholder for an unused variable or an
+/// exploration's local is the constant of that name, which must never resolve (spec 014 FR20;
+/// a placeholder `dontcare` a file could declare made a proof of `False`).
+pub fn check_not_anonymous(name: NameId) -> crate::tc::R<()> {
+    if name == NameId::ANONYMOUS {
+        return crate::tc::reject("invalid declaration name: the anonymous name");
+    }
+    Ok(())
+}
+
 /// Why a string literal was not expanded: its expansion's constants are not the built-ins.
 pub const STRING_EXPANSION: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]` only when `String`, `String.ofList`, `Char`, `Char.ofNat` and `List` are the built-ins";

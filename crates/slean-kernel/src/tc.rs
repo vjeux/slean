@@ -202,7 +202,7 @@ pub struct Checker<'a, C = Kernel> {
     loaded: FxHashMap<NameId, ExprId>,
     /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what
     /// this session loaded (`None`: no such constant).
-    loader: Option<&'a dyn crate::loader::DynLoading>,
+    pub(crate) loader: Option<&'a dyn crate::loader::DynLoading>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     /// Constants held (by `env` or the block) whose related constants this session made sure of.
     related_done: FxHashSet<NameId>,
@@ -232,7 +232,6 @@ struct WellKnown {
     nat: ExprId,
     nat_zero: ExprId,
     nat_succ: ExprId,
-    nat_ops: [ExprId; 14],
     string: ExprId,
     string_of_list: ExprId,
     char_of_nat: ExprId,
@@ -250,27 +249,10 @@ impl WellKnown {
         let char_ty = c(st, n.char_);
         let nil = st.mk_const(n.list_nil, zero_list);
         let cons = st.mk_const(n.list_cons, zero_list);
-        let dont_care_name = st.mk_name_from_dotted("dontcare");
         WellKnown {
             nat: c(st, n.nat),
             nat_zero: c(st, n.nat_zero),
             nat_succ: c(st, n.nat_succ),
-            nat_ops: [
-                c(st, n.nat_add),
-                c(st, n.nat_sub),
-                c(st, n.nat_mul),
-                c(st, n.nat_pow),
-                c(st, n.nat_gcd),
-                c(st, n.nat_mod),
-                c(st, n.nat_div),
-                c(st, n.nat_beq),
-                c(st, n.nat_ble),
-                c(st, n.nat_land),
-                c(st, n.nat_lor),
-                c(st, n.nat_xor),
-                c(st, n.nat_shift_left),
-                c(st, n.nat_shift_right),
-            ],
             string: c(st, n.string),
             string_of_list: c(st, n.string_of_list),
             char_of_nat: c(st, n.char_of_nat),
@@ -278,7 +260,8 @@ impl WellKnown {
             list_cons_char: st.mk_app(cons, char_ty),
             bool_true: c(st, n.bool_true),
             bool_false: c(st, n.bool_false),
-            dont_care: c(st, dont_care_name),
+            // A placeholder no declaration can be (the anonymous name: spec 014 FR20).
+            dont_care: c(st, NameId::ANONYMOUS),
         }
     }
 }
@@ -907,6 +890,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn is_const_named(&self, e: ExprId, n: NameId) -> bool {
         matches!(self.view(e), ExprView::Const(c, _) if c == n)
+    }
+
+    /// Whether `e` is the constant `n` without universe levels, compared by name and levels (a
+    /// bulk-loaded store can hold one term under several ids).
+    fn is_const0(&self, e: ExprId, n: NameId) -> bool {
+        matches!(self.view(e), ExprView::Const(c, ls) if c == n && self.st.levels(ls).is_empty())
     }
 
     fn spine(&self, e: ExprId) -> (ExprId, Vec<ExprId>) {
@@ -2079,11 +2068,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn is_nat_lit_ext(&self, e: ExprId) -> bool {
-        e == self.e.nat_zero || self.kind(e) == ExprKind::NatLit
+        self.is_const0(e, self.names.nat_zero) || self.kind(e) == ExprKind::NatLit
     }
 
     fn nat_lit_ext_value(&self, e: ExprId) -> BigUint {
-        if e == self.e.nat_zero {
+        if self.is_const0(e, self.names.nat_zero) {
             BigUint::zero()
         } else {
             self.nat_value(e).expect("literal")
@@ -2117,7 +2106,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ExprView::App(f, arg) = self.view(e) else {
             return Ok(None);
         };
-        if f == self.e.nat_succ {
+        if self.is_const0(f, self.names.nat_succ) {
             // Only the built-in `Nat.succ` (spec 014 FR20).
             if !self.builtins().nat {
                 return Ok(None);
@@ -2136,14 +2125,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.kind(op) != ExprKind::Const {
             return Ok(None);
         }
-        let Some(which) = self.e.nat_ops.iter().position(|&x| x == op) else {
+        // By name and levels: a bulk-loaded store can hold one term under several ids.
+        let ExprView::Const(op_c, op_ls) = self.view(op) else {
+            return Ok(None);
+        };
+        if !self.st.levels(op_ls).is_empty() {
+            return Ok(None);
+        }
+        let Some(which) = crate::builtins::nat_ops(&self.names)
+            .iter()
+            .position(|&x| x == op_c)
+        else {
             return Ok(None);
         };
         // Only the built-in operation (spec 014 FR20).
-        let ExprView::Const(op_name, _) = self.view(op) else {
-            unreachable!()
-        };
-        if !self.builtin_nat_op(op_name) {
+        if !self.builtin_nat_op(op_c) {
             return Ok(None);
         }
         let a1 = self.whnf(arg1)?;
@@ -2548,7 +2544,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn is_nat_zero(&self, t: ExprId) -> bool {
-        t == self.e.nat_zero || matches!(self.view(t), ExprView::NatSmall(0))
+        self.is_const0(t, self.names.nat_zero) || matches!(self.view(t), ExprView::NatSmall(0))
     }
 
     fn is_nat_succ(&mut self, t: ExprId) -> Option<ExprId> {
@@ -2558,7 +2554,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 let v = self.st.nat(n).clone() - 1u32;
                 return Some(self.st.mk_nat_lit(&v));
             }
-            ExprView::App(f, a) if f == self.e.nat_succ => return Some(a),
+            ExprView::App(f, a) if self.is_const0(f, self.names.nat_succ) => return Some(a),
             _ => {}
         }
         None
@@ -2629,7 +2625,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn try_string_lit_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
         if self.kind(t) == ExprKind::StrLit
             && let ExprView::App(f, _) = self.view(s)
-            && f == self.e.string_of_list
+            && self.is_const0(f, self.names.string_of_list)
             && self.builtins().string_expand
         {
             let c = self.string_lit_to_constructor(t);
@@ -2681,11 +2677,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let Some(r) = self.quick_is_def_eq(t, s)? {
             return Ok(r);
         }
+        // `Bool.true` without universe levels: a constant of that name with levels is another
+        // term (spec 014 FR20).
         if (!self.st.expr(t).has_fvar() || self.eager_reduce)
-            && self.is_const_named(s, self.names.bool_true)
+            && self.is_const0(s, self.names.bool_true)
         {
             let w = self.whnf(t)?;
-            if self.is_const_named(w, self.names.bool_true) {
+            if self.is_const0(w, self.names.bool_true) {
                 return Ok(true);
             }
         }
