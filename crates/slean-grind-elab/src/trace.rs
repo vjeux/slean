@@ -104,7 +104,7 @@ pub fn sym_init(
             let r = slean_meta::meta_tactic::intro::exports::intro1(meta, mvar_id)?;
             let mvar_id = r.snd().clone();
             goal =
-                lean_calls::lean::meta::sym::grind::internalize_all(g, goal.with_mvar_id(mvar_id))?;
+                slean_sym::grind::entry_goal_internalize_all(g, goal.with_mvar_id(mvar_id))?;
             // `(grind| by_contra)`
             let q = crate::quote::Quote::new(g.inner().inner().inner().inner().ctx());
             let tac = q.node(K_SYM_BY_CONTRA.get(), vec![q.atom("by_contra")]);
@@ -217,11 +217,11 @@ pub fn eval_finish_trace(
                                 &preserved,
                             )?;
                             let seq_tac =
-                                lean_calls::lean::meta::tactic::grind::action::mk_grind_seq(
-                                    seq.clone(),
+                                lean_obj::retype::<_, lean_types::init::prelude::TSyntax>(
+                                    slean_grind::action::entry_mk_grind_seq(seq.clone()),
                                 );
                             let mut suggestions = Vec::new();
-                            if lean_calls::lean::meta::tactic::grind::action::check_seq_at(
+                            if slean_grind::action::entry_check_seq_at(
                                 g,
                                 lean_types::Option::some(saved0.clone()),
                                 goal0.clone(),
@@ -229,7 +229,7 @@ pub fn eval_finish_trace(
                             )? {
                                 suggestions.push(suggestion(K_GRIND_SEQ.get(), seq_tac.clone()));
                             }
-                            if lean_calls::lean::meta::tactic::grind::action::check_seq_at(
+                            if slean_grind::action::entry_check_seq_at(
                                 g,
                                 lean_types::Option::some(saved0.clone()),
                                 goal0.clone(),
@@ -257,14 +257,14 @@ pub fn eval_finish_trace(
                             }
                             let core = g.inner_mut().inner_mut().inner_mut().inner_mut();
                             if suggestions.len() == 1 {
-                                lean_calls::lean::meta::tactic::try_this::add_suggestion(
+                                slean_tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                                     core,
                                     stx.clone(),
                                     suggestions.remove(0),
                                     lean_types::Option::none(),
                                     lean_obj::LString::new("Try this:"),
                                     lean_types::Option::none(),
-                                    4,
+                                    lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                                     slean_data::lean_globals::lean::message::NIL.get().clone(),
                                 )?;
                             } else {

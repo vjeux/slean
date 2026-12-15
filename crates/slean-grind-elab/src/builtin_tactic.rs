@@ -1729,9 +1729,10 @@ pub fn eval_instantiate_elab_thm(
         AttrKindView::Infer => {
             let goal = get_main_goal(t)?;
             let em = goal.to_goal_state().ematch().clone();
-            let thms = lean_calls::lean::meta::tactic::grind::theorems::theorems_array_find::<
-                EMatchTheorem,
-            >(em.thm_map(), &Origin::decl(decl_name.clone()));
+            let thms = lean_obj::retype::<_, lean_types::List<EMatchTheorem>>(slean_grind::theorems::array_find(
+                lean_obj::Value::as_obj(em.thm_map()),
+                &Origin::decl(decl_name.clone()),
+            ));
             if matches!(thms.view(), ListView::Nil) {
                 eval_instantiate_elab_e_match_theorem(
                     t,
@@ -1856,10 +1857,11 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                             .map_err(|e| e.into_obj())
                         },
                     );
-                    lean_calls::lean::elab::tactic::basic::close_using_or_admit(
+                    slean_tactic::elab::tactic::basic::exports::close_using_or_admit(
                         tac,
                         body.into_obj(),
                     )
+                    .map(|()| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
                 },
             );

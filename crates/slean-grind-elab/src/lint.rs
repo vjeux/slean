@@ -77,7 +77,8 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
     let e = ext(o);
     let mode = e.to_env_extension().async_mode().clone();
     // `Inhabited (List Name × NameSet)`: the default pair.
-    let inst = lean_types::init::prelude::Inhabited::from_obj(
+    let inst: lean_types::init::prelude::Inhabited<lean_types::Prod<lean_types::List<Name>, NameSet>> =
+        lean_types::init::prelude::Inhabited::from_obj(
         lean_types::Prod::new(
             lean_types::List::<Name>::nil(),
             NameSet::from_obj(
@@ -90,7 +91,16 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
         .into_obj(),
     );
     let st = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::environment::get_state(inst, &e, env, &mode, Name::anonymous(), false)
+        lean_obj::retype::<_, lean_types::Prod<lean_types::List<Name>, NameSet>>(
+            slean_env::environment::persistent_get_state_export(
+                lean_obj::retype(inst),
+                lean_obj::retype_ref(&e),
+                env,
+                &mode,
+                Name::anonymous(),
+                false,
+            ),
+        )
     } else {
         lean_calls::lean::environment::get_state(inst, &e, env, &mode, Name::anonymous()) // lean-calls: spec 036 FR4 (v4.35 5-arg arity)
     });
