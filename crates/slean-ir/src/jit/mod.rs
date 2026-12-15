@@ -2867,6 +2867,8 @@ mod runtime_import_tests {
     const NOT_IMPORTED: &[&str] = &[
         "lean_",
         "slean_",
+        // ops.rs's prefix test for the `Int` family (`SLEAN_OFF=int-inline`), not a symbol.
+        "lean_int_",
         "lean_array_fget",
         "lean_array_fget_borrowed",
         "lean_array_fset",
