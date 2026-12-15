@@ -1334,7 +1334,13 @@ impl TypeDb {
                 }
                 Some(Shape::Structure(cv)) => match self.flattened(ind, &cv, &[], 0) {
                     Some(fs) => fs.into_iter().map(|f| (f.ty, f.expr)).collect(),
-                    None => continue,
+                    None => {
+                        self.derive_skipped.lock().expect("derive_skipped").push(format!(
+                            "{} {class} (a field lean-derive cannot flatten: one depending on another field)",
+                            ind.name
+                        ));
+                        continue;
+                    }
                 },
                 Some(Shape::Inductive(cs)) => cs
                     .iter()
@@ -1377,15 +1383,17 @@ impl TypeDb {
                 .cloned()
                 .collect();
             if bad.is_empty() {
-                if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
-                    for (p, tys) in &cands {
-                        if !ok.contains(p) {
-                            let t = tys
-                                .iter()
-                                .find(|(t, e)| !self.field_ok(class, t, *e, &ok))
-                                .map(|(t, _)| t);
+                let mut skipped = self.derive_skipped.lock().expect("derive_skipped");
+                for (p, tys) in &cands {
+                    if !ok.contains(p) {
+                        let t = tys
+                            .iter()
+                            .find(|(t, e)| !self.field_ok(class, t, *e, &ok))
+                            .map(|(t, _)| t);
+                        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
                             eprintln!("derive {class} {p}: field type {t:?}");
                         }
+                        skipped.push(format!("{p} {class} (field type {t:?})"));
                     }
                 }
                 return ok;
