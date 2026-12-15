@@ -624,7 +624,7 @@ fn kernel_check(
     let xs: Vec<Expr> = crate::support::lctx_decls(&lctx)
         .into_iter()
         .filter(|d| !slean_data::vocab::local_context::is_aux_decl(d))
-        .map(lean_calls::lean::local_context::to_expr)
+        .map(slean_data::vocab::local_context::to_expr)
         .collect();
     let xs = LArray::from_vec(xs);
     // BinderInfo.implicit (`mkLambdaFVars`' default binder for metavariables).
@@ -698,6 +698,7 @@ fn kernel_check(
             List::from_vec(vec![name]),
         ))
     };
+    // The kernel's C entry (slean-kernel-lean, which slean-server does not depend on).
     let r = lean_calls::lean::environment::add_decl_check(
         env,
         max_heartbeats,

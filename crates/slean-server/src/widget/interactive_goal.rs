@@ -500,9 +500,11 @@ pub fn with_goal_ctx_generic(
                         lean_containers::tree_map::raw::empty(),
                     );
                     // `(lctx.sanitizeNames).run' st`.
-                    let r = lean_calls::lean::local_context::sanitize_names(
-                        mvar_decl.lctx().clone(),
-                        st,
+                    let r = lean_obj::Value::into_obj(
+                        slean_data::vocab::local_context::sanitize_names(
+                            mvar_decl.lctx().clone(),
+                            st,
+                        ),
                     );
                     let lctx = lean_types::lean::local_context::LocalContext::from_obj(
                         lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r)

@@ -50,6 +50,12 @@ fn fail_with<T: Value>(e: Obj) -> Ex<T> {
     Except::error(LString::from_obj(e))
 }
 
+/// [`array_from_json_q`] at the element's view, as lean-calls' `Array.fromJson?` is generic (spec 016
+/// FR54: Rust callers call it directly; the export keeps the `Obj` signature).
+pub fn array_from_json_q_as<T: Value>(inst: FromJson<T>, j: Json) -> Ex<LArray<T>> {
+    lean_obj::retype(array_from_json_q(lean_obj::retype(inst), j))
+}
+
 /// `Array.fromJson? j`: each element by the instance, the first error kept.
 pub fn array_from_json_q(inst: FromJson<Obj>, j: Json) -> Ex<LArray<Obj>> {
     let inst = &Closure::from_obj(inst.into_obj());
@@ -90,6 +96,12 @@ pub fn list_to_json(inst: ToJson<Obj>, l: List<Obj>) -> Json {
         l.iter().map(|x| to_json(inst, x.clone())).collect(),
     ))
 }
+/// [`option_from_json_q`] at the value's view, as lean-calls' `Option.fromJson?` is generic (spec 016
+/// FR54).
+pub fn option_from_json_q_as<T: Value>(inst: FromJson<T>, j: Json) -> Ex<LOption<T>> {
+    lean_obj::retype(option_from_json_q(lean_obj::retype(inst), j))
+}
+
 /// `Option.fromJson? j`: `null` is `none`.
 pub fn option_from_json_q(inst: FromJson<Obj>, j: Json) -> Ex<LOption<Obj>> {
     let inst = &Closure::from_obj(inst.into_obj());

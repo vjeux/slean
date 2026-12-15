@@ -215,11 +215,13 @@ pub fn write_log_entry(
         return Ok(());
     }
     let time = date_time_now()?;
-    let kind = lean_calls::lean::data::json_rpc::of_message(&msg);
-    let kind = lean_types::lean::data::json_rpc::MessageKind::from_repr(kind);
+    let kind = slean_data::data::json_rpc::message_kind_of_message(&msg);
     let entry = LogEntry::mk(time, direction, kind, msg);
-    let entry = lean_calls::lean::server::logging::to_json(entry);
-    let entry = lean_calls::lean::data::json::printer::compress(entry);
+    let entry =
+        crate::derived::_private_lean_server_logging_0_lean_server_logging_inst_to_json_log_entry_to_json(
+            entry,
+        );
+    let entry = slean_data::data::json::compress(entry);
     slean_init::system::init::system::io::handle_put_str_ln(log, entry)?;
     lean_calls::init::system::io::flush(log)?;
     Ok(())

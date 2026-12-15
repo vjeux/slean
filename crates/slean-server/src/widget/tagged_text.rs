@@ -9,7 +9,6 @@
 
 use lean_calls::init::control::{id as id_calls, state as state_calls};
 use lean_calls::init::data::format::basic as format_calls;
-use lean_calls::lean::widget::tagged_text as tt_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
@@ -165,11 +164,13 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let decode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
-        let parsed = tt_calls::from_json::<Obj>(
-            lean_types::lean::data::json::from_to_json::basic::FromJson::<Obj>::from_obj(
+        let parsed = lean_types::init::prelude::Except::<LString, Obj>::from_obj(
+            crate::derived::lean_widget_inst_from_json_tagged_text_from_json(
+                lean_types::lean::data::json::from_to_json::basic::FromJson::<Obj>::from_obj(
                 slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON.get().clone().into_obj(),
+                ),
+                Json::from_obj(j),
             ),
-            Json::from_obj(j),
         );
         let t = match parsed.view() {
             ExceptView::Ok { a0 } => TT::from_obj(a0.clone().into_obj()),

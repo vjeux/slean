@@ -874,12 +874,12 @@ pub fn derive_inductive_instance(
                     })
                     .map_err(Value::into_obj)
             });
-        let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
+        let r = slean_elab::app::forall_telescope_reducing_at_elab_as_elim(
             m,
-            ctor_ty,
+            lean_obj::Value::into_obj(ctor_ty),
             k.into_obj(),
-            false,
-            false,
+            u8::from(false),
+            u8::from(false),
         )?;
         let r = lean_types::Prod::<Syntax, lean_types::Prod<Syntax, Syntax>>::from_obj(r);
         let (c, rest) = r.view();
@@ -1324,12 +1324,12 @@ pub fn derive_instance(
                         .map_err(Value::into_obj)
                 },
             );
-            lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
+            slean_elab::app::forall_telescope_reducing_at_elab_as_elim(
                 m,
-                ty,
+                lean_obj::Value::into_obj(ty),
                 k.into_obj(),
-                false,
-                false,
+                u8::from(false),
+                u8::from(false),
             )
             .map_err(Value::into_obj)
         });

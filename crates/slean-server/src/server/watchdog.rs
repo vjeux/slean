@@ -1103,7 +1103,7 @@ pub fn bend_location_links(
         // The file worker produced fallback location links: better ones from the .ileans, if any.
         let params = parse_params(
             FromJson::from_obj(
-                lean_calls::lean::data::lsp::basic::INST_FROM_JSON_TEXT_DOCUMENT_POSITION_PARAMS
+                slean_data::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_TEXT_DOCUMENT_POSITION_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -1113,7 +1113,7 @@ pub fn bend_location_links(
         let definitions = find_definitions(fw, TextDocumentPositionParams::cast_ref(&params), ctx)?;
         if !definitions.is_empty() {
             let to_json = Closure::from_obj(
-                lean_calls::lean::data::lsp::basic::INST_TO_JSON_LOCATION
+                slean_data::lean_globals::lean::data::lsp::basic::INST_TO_JSON_LOCATION
                     .get()
                     .clone()
                     .into_obj(),
@@ -1158,8 +1158,8 @@ pub fn handle_response_special_cases(
             let r = match parse_message(resp.clone()) {
                 Ok(msg) => match msg.view() {
                     lean_types::lean::data::json_rpc::MessageView::Response { result, .. } => {
-                        match lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<LeanLocationLink>(
-                            lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_LOCATION_LINK.get().clone(),
+                        match slean_data::data::json_from_to::array_from_json_q_as::<LeanLocationLink>(
+                            slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_LOCATION_LINK.get().clone(),
                             result.clone(),
                         )
                         .view()
@@ -1177,7 +1177,7 @@ pub fn handle_response_special_cases(
                     let result = bend_location_links(fw, req.clone(), &r, ctx)?;
                     let msg = Message::response(req.id().clone(), result);
                     let to_json = Closure::from_obj(
-                        lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+                        slean_data::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
                             .get()
                             .clone()
                             .into_obj(),
@@ -1345,8 +1345,8 @@ pub fn forward_messages_handle_message(
                     let params = parse_message(msg.clone()).ok().and_then(|m| match m.view() {
                         lean_types::lean::data::json_rpc::MessageView::Request { params_q, .. } => {
                             let j = params_to_json(params_q);
-                            match lean_calls::lean::data::json::from_to_json::basic::option_from_json_q::<lean_types::lean::data::json::basic::Structured>(
-                                lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED.get().clone(),
+                            match slean_data::data::json_from_to::option_from_json_q_as::<lean_types::lean::data::json::basic::Structured>(
+                                slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED.get().clone(),
                                 j,
                             )
                             .view()
@@ -1383,7 +1383,7 @@ pub fn forward_messages_handle_message(
                     |inst: Obj| parse_notification_params_q(FromJson::from_obj(inst), msg.clone());
                 match method.as_str() {
                     "$/lean/ileanHeaderSetupInfo" => {
-                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_I_LEAN_HEADER_SETUP_INFO_PARAMS.get().clone().into_obj();
+                        let inst = slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_I_LEAN_HEADER_SETUP_INFO_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
                             handle_i_lean_header_setup_info(
                                 fw.clone(),
@@ -1393,7 +1393,7 @@ pub fn forward_messages_handle_message(
                         }
                     }
                     "$/lean/ileanInfoUpdate" => {
-                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
+                        let inst = slean_data::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
                             handle_ilean_info_update(
                                 fw.clone(),
@@ -3307,7 +3307,7 @@ pub fn init_and_run_watchdog(
         lean_obj::monad::LeanRef::alloc(ImportData::mk(TreeMap::empty(), TreeMap::empty()));
     let request_data: lean_types::lean_std::sync::mutex::Mutex<RequestData> =
         request_data_mutex_new();
-    let init_request = lean_calls::lean::data::lsp::communication::read_lsp_request_as::<
+    let init_request = slean_data::data::stream_io::read_lsp_request_as_typed::<
         lean_types::lean::data::lsp::init_shutdown::InitializeParams,
     >(
         i.clone(),

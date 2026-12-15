@@ -108,7 +108,12 @@ pub fn find_q(
             let p: &Prod<ContextualizedCompletionInfo, Nat> = p;
             let (i, completion_info_pos) = (p.fst(), p.snd().clone());
             let _: lean_obj::Obj = cancellable!(
-                lean_calls::lean::server::request_cancellation::cancellable_m_check_cancelled(tk)
+                crate::server::request_cancellation::cancellable_m_check_cancelled(tk).map(
+                    lean_types::init::prelude::Except::<
+                        lean_types::lean::server::request_cancellation::RequestCancellation,
+                        lean_obj::Obj,
+                    >::from_obj
+                )
             );
             let ctx = i.ctx().clone();
             let completions: LArray<ResolvableCompletionItem> = match i.info().view() {
