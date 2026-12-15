@@ -1665,128 +1665,142 @@ pub unsafe extern "C" fn slean_import_image_save(
         // spec 011 FR19: what the imports' initializers changed, recorded for this image (if any)
         let state = init_state::take_pending();
         let state_raw = state.as_ref().map(lean_obj::ffi::as_raw);
-        let saved = (|| {
-            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
-                return None;
-            }
-            let dir = image_dir()?;
-            load_aot_libraries();
-            let (fp, files) = import_fingerprint(
-                imports,
-                opts,
-                trust_level,
-                flags,
-                module_names,
-                regions,
-                Stage::Save,
-            )
-            .ok()?;
-            let path = dir.join(format!("{fp}.img"));
-            if path.exists() {
-                return Some(());
-            }
-            // spec 011 FR9: a re-import in this process saves nothing.
-            if !first_import() {
-                log_event("reimport", &fp);
-                return None;
-            }
-            // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
-            // spec 011 FR13: a key whose environment cannot be an image is not compacted again
-            let unsaveable = path.with_extension("unsaveable");
-            if unsaveable.exists() {
-                log_event("unsaveable", &fp);
-                return None;
-            }
-            let seen = path.with_extension("seen");
-            let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
-            if !always {
-                // spec 011 FR12: saved on a key's recurrence, not by a second module of the build
-                // that first saw it
-                let build = build_epoch().unwrap_or_default();
-                match recurrence(std::fs::read(&seen).ok().as_deref(), &build) {
-                    Sighting::First => {
-                        std::fs::create_dir_all(seen.parent()?).ok()?;
-                        std::fs::write(&seen, build.as_bytes()).ok()?;
-                        log_event("marker", &fp);
-                        return None;
-                    }
-                    Sighting::SameBuild => {
-                        log_event("same-build", &fp);
-                        return None;
-                    }
-                    Sighting::Recurrence => {}
-                }
-            }
-            // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
-            // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
-            std::fs::create_dir_all(path.parent()?).ok()?;
-            let Some(_lock) = SaveLock::acquire(&path) else {
-                log_event("busy", &fp);
-                return None;
-            };
-            // saved by the previous holder meanwhile
-            if path.exists() {
-                return Some(());
-            }
-            let importer = std::process::id();
-            // writes the image, then logs it as the importing process, removes the key's
-            // first-sighting marker and evicts; an environment that cannot be an image leaves
-            // `unsaveable`
-            let save = || -> Option<()> {
-                if slean_config::log("image-stats").is_some() {
-                    let t = std::time::Instant::now();
-                    let c = census(env, &dep_regions(regions));
-                    stats!("slean-image census ({:?}): {c:?}", t.elapsed());
-                }
-                // spec 011 FR18: the covered files' change times and digests, before the image (a record
-                // without its image is never read)
-                let t = std::time::Instant::now();
-                let recorded = verify::create_key()
-                    .ok_or_else(|| "no image key".to_string())
-                    .and_then(|key| key_files::record(&path, &files, &key));
-                if slean_config::log("image-stats").is_some() {
-                    stats!(
-                        "slean-image: recorded {} files in {:?} ({:?} unknown)",
-                        files.len(),
-                        t.elapsed(),
-                        recorded
-                    );
-                }
-                if let Err(why) = recorded {
-                    log_event_pid_why("save-failed", &fp, importer, &why);
+        let saved =
+            (|| {
+                if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
                     return None;
                 }
-                let t = std::time::Instant::now();
-                if let Err(e) = save_image(&path, &fp, env, state_raw, dep_regions(regions)) {
-                    log_event_pid_why("save-failed", &fp, importer, &e);
-                    // not a failure to write the file (`<path>: <error>`): the environment itself
-                    // cannot be an image, and will not be at the next import of this key either
-                    if !e.starts_with(&path.display().to_string()) {
-                        let _ = std::fs::write(&unsaveable, e.as_bytes());
+                let dir = image_dir()?;
+                load_aot_libraries();
+                let (fp, files) = import_fingerprint(
+                    imports,
+                    opts,
+                    trust_level,
+                    flags,
+                    module_names,
+                    regions,
+                    Stage::Save,
+                )
+                .ok()?;
+                let path = dir.join(format!("{fp}.img"));
+                if path.exists() {
+                    return Some(());
+                }
+                // spec 011 FR9: a re-import in this process saves nothing.
+                if !first_import() {
+                    log_event("reimport", &fp);
+                    return None;
+                }
+                // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
+                // spec 011 FR13: a key whose environment cannot be an image is not compacted again
+                let unsaveable = path.with_extension("unsaveable");
+                if unsaveable.exists() {
+                    log_event("unsaveable", &fp);
+                    return None;
+                }
+                let seen = path.with_extension("seen");
+                let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
+                if !always {
+                    // spec 011 FR12: saved on a key's recurrence, not by a second module of the build
+                    // that first saw it
+                    let build = build_epoch().unwrap_or_default();
+                    match recurrence(std::fs::read(&seen).ok().as_deref(), &build) {
+                        Sighting::First => {
+                            std::fs::create_dir_all(seen.parent()?).ok()?;
+                            std::fs::write(&seen, build.as_bytes()).ok()?;
+                            log_event("marker", &fp);
+                            return None;
+                        }
+                        Sighting::SameBuild => {
+                            log_event("same-build", &fp);
+                            return None;
+                        }
+                        Sighting::Recurrence => {}
+                    }
+                }
+                // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
+                // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
+                std::fs::create_dir_all(path.parent()?).ok()?;
+                let Some(_lock) = SaveLock::acquire(&path) else {
+                    log_event("busy", &fp);
+                    return None;
+                };
+                // saved by the previous holder meanwhile
+                if path.exists() {
+                    return Some(());
+                }
+                let importer = std::process::id();
+                // writes the image, then logs it as the importing process, removes the key's
+                // first-sighting marker and evicts; an environment that cannot be an image leaves
+                // `unsaveable`
+                let save =
+                    || -> Option<()> {
+                        if slean_config::log("image-stats").is_some() {
+                            let t = std::time::Instant::now();
+                            let c = census(env, &dep_regions(regions));
+                            stats!("slean-image census ({:?}): {c:?}", t.elapsed());
+                        }
+                        // spec 011 FR18: the covered files' change times and digests, before the image (a record
+                        // without its image is never read)
+                        let t = std::time::Instant::now();
+                        let recorded = verify::create_key()
+                            .ok_or_else(|| "no image key".to_string())
+                            .and_then(|key| key_files::record(&path, &files, &key));
+                        if slean_config::log("image-stats").is_some() {
+                            stats!(
+                                "slean-image: recorded {} files in {:?} ({:?} unknown)",
+                                files.len(),
+                                t.elapsed(),
+                                recorded
+                            );
+                        }
+                        if let Err(why) = recorded {
+                            log_event_pid_why("save-failed", &fp, importer, &why);
+                            return None;
+                        }
+                        let t = std::time::Instant::now();
+                        // spec 011 FR19: an initializers' state the image cannot take costs the state only,
+                        // never the image: saved again without it
+                        let saved = save_image(&path, &fp, env, state_raw, dep_regions(regions))
+                    .or_else(|e| match state_raw {
+                        Some(_) => {
+                            if slean_config::log("image-stats").is_some() {
+                                stats!("slean-image: saved without the initializers' state: {e}");
+                            }
+                            save_image(&path, &fp, env, None, dep_regions(regions))
+                        }
+                        None => Err(e),
+                    });
+                        if let Err(e) = saved {
+                            log_event_pid_why("save-failed", &fp, importer, &e);
+                            // not a failure to write the file (`<path>: <error>`): the environment itself
+                            // cannot be an image, and will not be at the next import of this key either
+                            if !e.starts_with(&path.display().to_string()) {
+                                let _ = std::fs::write(&unsaveable, e.as_bytes());
+                                let _ = std::fs::remove_file(&seen);
+                            }
+                            if slean_config::log("image-stats").is_some() {
+                                stats!("slean-image: not saved: {e}");
+                            }
+                            return None;
+                        }
+                        log_event_pid("save", &fp, importer);
+                        if slean_config::log("image-stats").is_some() {
+                            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                            stats!("slean-image: saved {size} bytes in {:?}", t.elapsed());
+                        }
                         let _ = std::fs::remove_file(&seen);
-                    }
-                    if slean_config::log("image-stats").is_some() {
-                        stats!("slean-image: not saved: {e}");
-                    }
-                    return None;
+                        evict(path.parent()?, max_bytes(), &path);
+                        Some(())
+                    };
+                // spec 011 FR15: written by a child process, off the import's critical path; the
+                // child releases the lock
+                if in_background(&save, &_lock) {
+                    std::mem::forget(_lock);
+                    return Some(());
                 }
-                log_event_pid("save", &fp, importer);
-                if slean_config::log("image-stats").is_some() {
-                    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                    stats!("slean-image: saved {size} bytes in {:?}", t.elapsed());
-                }
-                let _ = std::fs::remove_file(&seen);
-                evict(path.parent()?, max_bytes(), &path);
-                Some(())
-            };
-            // spec 011 FR15: written by a child process, off the import's critical path; the
-            // child releases the lock
-            if in_background(&save, &_lock) {
-                std::mem::forget(_lock);
-                return Some(());
-            }
-            save()
-        })();
+                save()
+            })();
         lean_io_result_mk_ok(lean_box(usize::from(saved.is_some())))
     }
 }

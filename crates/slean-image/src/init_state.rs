@@ -142,12 +142,21 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         }
     }
     let by_value: HashMap<usize, &Name> = values.iter().map(|(n, o)| (o.addr(), n)).collect();
+    // the entries whose values an image cannot hold, by name (the first few)
+    let mut refused: Vec<String> = Vec::new();
+    let mut check = |label: String, v: &Obj| {
+        if unsaveable(v) && refused.len() < 8 {
+            refused.push(label);
+        }
+    };
     let (mut cell_globals, mut cell_named) = (Vec::new(), Vec::new());
     for (cell, now) in changed {
         if let Some(sym) = globals.get(&cell.addr()) {
             let sym = std::str::from_utf8(sym).map_err(|e| e.to_string())?;
+            check(sym.to_string(), &now);
             cell_globals.push(pair(LString::new(sym).into_obj(), now));
         } else if let Some(n) = by_value.get(&cell.addr()) {
+            check(n.display_cpp(), &now);
             cell_named.push(pair(name_obj(n), now));
         } else {
             return Err(
@@ -155,11 +164,17 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
             );
         }
     }
-    let named: Vec<Obj> = values
-        .iter()
-        .filter(|(n, _)| !before.contains(&key(n)))
-        .map(|(n, o)| pair(name_obj(n), o.clone()))
-        .collect();
+    let mut named = Vec::new();
+    for (n, o) in values.iter().filter(|(n, _)| !before.contains(&key(n))) {
+        check(n.display_cpp(), o);
+        named.push(pair(name_obj(n), o.clone()));
+    }
+    if !refused.is_empty() {
+        return Err(format!(
+            "values an image cannot hold (an external object): {}",
+            refused.join(", ")
+        ));
+    }
     let summary = Summary {
         globals: cell_globals.len(),
         named_cells: cell_named.len(),
@@ -175,20 +190,18 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         0,
     )
     .finish();
-    if let Some(why) = unsaveable(&state) {
-        return Err(why);
-    }
     *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Shared::new(state));
     Ok(summary)
 }
 
-/// Why an image cannot hold `state`, if it cannot: an external object (a `Std.Mutex`, a Rust
-/// closure), a task or a promise anywhere in it.
-fn unsaveable(state: &Obj) -> Option<String> {
+/// Why an image cannot hold `value`, if it cannot: an external object (a `Std.Mutex`, a Rust
+/// closure) in it. Tasks and promises are kept by value, as the environment's own are: the
+/// initializers' interpreted closures hold the environment they ran in.
+fn unsaveable(value: &Obj) -> bool {
     use lean_obj::graph::Node;
-    use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
+    use slean_rt::lean::LeanExternal;
     let mut seen = HashSet::new();
-    let mut todo = vec![state.clone()];
+    let mut todo = vec![value.clone()];
     while let Some(o) = todo.pop() {
         if o.unbox().is_some() || !seen.insert(o.addr()) {
             continue;
@@ -198,16 +211,11 @@ fn unsaveable(state: &Obj) -> Option<String> {
             Node::Array(xs) => todo.extend(xs.iter().cloned()),
             Node::Closure { fixed, .. } => todo.extend(fixed.iter().cloned()),
             Node::Thunk(Some(v)) | Node::Ref(v) => todo.push(v.clone()),
-            Node::Opaque(t) if t == LeanExternal as u8 => {
-                return Some("an initializer's value holds an external object".into());
-            }
-            Node::Opaque(t) if t == LeanTask as u8 || t == LeanPromise as u8 => {
-                return Some("an initializer's value holds a task or a promise".into());
-            }
+            Node::Opaque(t) if t == LeanExternal as u8 => return true,
             _ => {}
         }
     }
-    None
+    false
 }
 
 /// The state the next save keeps, taken (none when the last recording kept nothing).
@@ -369,6 +377,25 @@ mod tests {
         assert!(begin());
         stray.set(Obj::boxed(1));
         assert!(end_with(&slots).unwrap_err().contains("names"));
+        assert!(take_pending().is_none());
+
+        // a value holding a finished task (as an interpreted closure holds the environment it ran
+        // in): kept, the task by value
+        assert!(begin());
+        let task = lean_obj::LTask::pure(Obj::boxed(4)).into_obj();
+        cell.set(Obj::new_ctor(0, [task], 0).finish());
+        assert!(end_with(&slots).is_ok());
+        assert!(take_pending().is_some());
+
+        // a value holding an external object: refused, the entry named
+        assert!(begin());
+        let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+        cell.set(rust);
+        let why = end_with(&slots).unwrap_err();
+        assert!(
+            why.contains("external") && why.contains("l_test_initRef"),
+            "{why}"
+        );
         assert!(take_pending().is_none());
     }
 }
