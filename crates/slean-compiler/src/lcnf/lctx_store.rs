@@ -63,6 +63,17 @@ fn not_a_map(m: &Obj) -> ! {
 }
 
 impl MirrorMap {
+    /// `{}` (`Std.HashMap.emptyWithCapacity`): no cell, the default capacity's buckets (spec 019 FR8:
+    /// an assignment of the dead-branch pass).
+    pub(crate) fn empty() -> Self {
+        let n =
+            lean_containers::hash_map::bucket_count(lean_containers::hash_map::DEFAULT_CAPACITY);
+        MirrorMap {
+            size: 0,
+            buckets: (0..n).map(|_| Vec::new()).collect(),
+        }
+    }
+
     /// The Lean map `m` (a `Std.HashMap FVarId V`), cell for cell.
     pub(crate) fn of_lean(m: &Obj) -> Self {
         let Some(c) = m.ctor().filter(|c| c.tag() == 0) else {
@@ -679,6 +690,24 @@ mod tests {
                 imported.get(k).map(|v| v.addr()),
                 "an imported mirror's too"
             );
+        }
+    }
+
+    /// spec 019 FR8: an empty mirror is Lean's `{}`, and the inserts the dead-branch pass makes (new
+    /// keys, then existing ones replaced) build the map Lean's inserts build, across the expansions.
+    #[test]
+    fn an_empty_mirror_builds_leans_map_by_inserts() {
+        let mut lean: HashMap<FVarId, Obj> = HashMapExt::empty();
+        let mut mirror = MirrorMap::empty();
+        same(lean.obj(), &mirror.to_lean());
+        for round in 0..3u64 {
+            for i in 0..200 {
+                let k = fvar(i * 7 % 200);
+                let v = Nat::from_u64(round * 1000 + i).into_obj();
+                lean = lean.insert(k.clone(), v.clone());
+                mirror.insert(k, v);
+            }
+            same(lean.obj(), &mirror.to_lean());
         }
     }
 }

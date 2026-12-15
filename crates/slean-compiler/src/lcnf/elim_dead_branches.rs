@@ -9,6 +9,7 @@ use crate::lcnf::basic::{
     map_mono_m,
 };
 use crate::lcnf::compiler_m::CompilerTrace;
+use crate::lcnf::lctx_store::MirrorMap;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, LString, Nat};
@@ -469,12 +470,22 @@ struct Interp<'d> {
     decls: &'d [Decl],
     curr_fn_idx: usize,
     assignments: Vec<Assignment>,
+    /// spec 019 FR8: the Rust pass's assignments while its fixpoint runs, as exact mirrors of the
+    /// `Std.HashMap`s (`assignments` is then unused); `None` for the exported entries'
+    /// interpreter, whose state is Lean's `InterpState`.
+    fix: Option<Vec<MirrorMap>>,
     fun_vals: Vec<Value>,
 }
 
 impl Interp<'_> {
     /// `findVarValue`.
     fn find_var_value(&self, var: &FVarId) -> Value {
+        if let Some(fix) = &self.fix {
+            return fix[self.curr_fn_idx]
+                .get(var)
+                .map(|v| <Value as lean_obj::Value>::cast_ref(v).clone())
+                .unwrap_or_else(bot);
+        }
         self.assignments[self.curr_fn_idx]
             .get(var)
             .cloned()
@@ -491,6 +502,10 @@ impl Interp<'_> {
 
     /// `modifyAssignment (·.insert var v)`: in place, as Lean's `modify`.
     fn insert(&mut self, var: &FVarId, v: Value) {
+        if let Some(fix) = &mut self.fix {
+            fix[self.curr_fn_idx].insert(var.clone(), v.into_obj());
+            return;
+        }
         let slot = &mut self.assignments[self.curr_fn_idx];
         let a = std::mem::replace(slot, HashMapExt::empty());
         *slot = a.insert(var.clone(), v);
@@ -804,7 +819,10 @@ impl Interp<'_> {
     fn infer_main_from(&mut self, m: &mut CompilerM<'_>, n0: Nat) -> Res<()> {
         let mut n = n0;
         loop {
-            self.assignments = self.decls.iter().map(|_| HashMapExt::empty()).collect();
+            match &mut self.fix {
+                Some(fix) => *fix = self.decls.iter().map(|_| MirrorMap::empty()).collect(),
+                None => self.assignments = self.decls.iter().map(|_| HashMapExt::empty()).collect(),
+            }
             if !self.infer_step(m)? {
                 return slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls(), || {
                     slean_core::m!("Termination after ", nat(&n), " steps")
@@ -1031,6 +1049,7 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         decls: &decls,
         curr_fn_idx: 0,
         assignments: decls.iter().map(|_| HashMapExt::empty()).collect(),
+        fix: Some(decls.iter().map(|_| MirrorMap::empty()).collect()),
         fun_vals: decls
             .iter()
             .map(|d| {
@@ -1061,8 +1080,16 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
     let Interp {
         fun_vals,
         assignments,
+        fix,
         ..
     } = interp;
+    let assignments: Vec<Assignment> = match fix {
+        Some(fix) => fix
+            .iter()
+            .map(|a| Assignment::from_obj(a.to_lean()))
+            .collect(),
+        None => assignments,
+    };
     m.inner_mut().modify_env(|mut env| {
         for (d, v) in decls.iter().zip(fun_vals.iter()) {
             env = crate::lcnf::elim_dead_branches::entries::add_function_summary(
@@ -1465,6 +1492,7 @@ pub mod interp_entries {
             decls: &decls,
             curr_fn_idx: nat(ctx.curr_fn_idx()),
             assignments: st.assignments().iter().cloned().collect(),
+            fix: None,
             fun_vals: st.fun_vals().iter().cloned().collect(),
         };
         let r = f(&mut it, i.inner_mut());
