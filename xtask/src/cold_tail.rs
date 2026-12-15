@@ -179,6 +179,26 @@ pub fn renames(
     out
 }
 
+/// The code-generation passes `SLEAN_OFF` switches off for the archive's compiler (spec 015 FR23-FR27),
+/// as `-off=<pass>` items: part of the compiler's key, so that an archive compiled with all of them
+/// is never reused for a build that switches one off, nor the other way round.
+pub fn codegen_off() -> String {
+    CODEGEN_PASSES
+        .iter()
+        .filter(|p| slean_config::env::off(p))
+        .map(|p| format!(" -off={p}"))
+        .collect()
+}
+
+/// The passes of slean-ir's object code that `SLEAN_OFF` can switch off.
+const CODEGEN_PASSES: [&str; 5] = [
+    "aot-inline",
+    "aot-scalar-replace",
+    "aot-stack-alloc",
+    "apply-n-direct",
+    "int-inline",
+];
+
 /// What the archive depends on: the compiler, every module's IR and the renames.
 pub fn cache_key(
     compiler: &str,
@@ -238,11 +258,13 @@ pub fn build(
             std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?,
         ));
     }
-    // A traced archive (each function records its first run) is another archive.
+    // A traced archive (each function records its first run) is another archive, and so is one
+    // compiled with a code-generation pass switched off.
     let compiler = format!(
-        "{}{}",
+        "{}{}{}",
         slean_ir::jit::aot::compiler_key(),
-        if trace { "+trace" } else { "" }
+        if trace { "+trace" } else { "" },
+        codegen_off()
     );
     let key = cache_key(&compiler, &irs, &renamed);
     drop(irs);
@@ -399,6 +421,22 @@ mod tests {
         let pkgs = vec!["Init".to_string(), "Std".to_string()];
         assert_eq!(slean_modules(&d, &pkgs), vec!["Init", "Init.A", "Std.B.C"]);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 002 FR30: an archive compiled with a code-generation pass switched off is another
+    /// archive: every pass `SLEAN_OFF` can switch off for object code is in the compiler's key.
+    #[test]
+    fn the_key_names_the_passes_switched_off() {
+        for p in CODEGEN_PASSES {
+            assert!(
+                slean_config::env::OFF_FEATURES.iter().any(|f| f.name == p),
+                "{p} is a SLEAN_OFF feature"
+            );
+        }
+        assert_eq!(
+            codegen_off().contains("-off=aot-inline"),
+            slean_config::env::off("aot-inline")
+        );
     }
 
     /// spec 002 FR30: the archive's key moves with the compiler, a module's IR or a rename, and
