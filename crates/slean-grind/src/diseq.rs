@@ -7,7 +7,7 @@
 
 use crate::handles::{Res, panic_m, throw_error};
 
-use lean_calls::lean::meta::tactic::grind::types::is_eqv;
+use crate::goal_types::is_eqv;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;

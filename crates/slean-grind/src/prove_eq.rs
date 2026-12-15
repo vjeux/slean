@@ -13,7 +13,7 @@ use crate::handles::{Res, get_goal, meta, sym, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::meta::tactic::grind::types::already_internalized;
+use crate::goal_types::already_internalized;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};

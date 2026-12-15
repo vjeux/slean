@@ -63,9 +63,7 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
                     "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
                 ),
             );
-            lean_calls::lean::meta::tactic::grind::types::inst_inhabited_solver_extension_default::<
-                Obj,
-            >()
+            lean_obj::Value::from_obj(crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default())
         }
     }
 }
