@@ -1,15 +1,19 @@
 //! Lake's probes of the libraries slean asks about (spec 031 FR20), from Lake's exported
 //! functions only: what slean's Lean answers in `sleanProbes` with `Workspace.sleanProbe`
 //! (Lake/CLI/Serve.lean, Lake/Build/Run.lean in slean's Lean), which Lake's stock code lacks. A
-//! library's probe runs its `extraDep` fetch without building (`noBuild`), and reports whether it
-//! is stale, its trace's hash, and each job the fetch registered (caption, verb, log).
+//! library's probe runs its `extraDep` fetch without building (`noBuild`), or, for a build that
+//! builds, with building, so that Lake's own code builds the targets only Lake evaluates (a custom
+//! target compiling C, say) before slean builds the library's modules; it reports whether it is
+//! stale (a target needs building that it did not build, or a job failed), its trace's hash, and
+//! each job the fetch registered (caption, verb, log, build time).
 //!
 //! Layouts (Lean v4.36's Lake): a `Workspace` holds its packages at field 4, a `Package` its
 //! directory at 4; a `LeanLib` its name at 1 and its `LeanLibConfig` at 2, whose `needs` is field
 //! 5; a job's result is an `EResult` (`ok`: the value, the state; `error`: the position, the
-//! state); a `JobState` holds its log (an array of entries) at 0 and its trace at 1, and its
-//! action as its first byte; a `BuildTrace` holds its hash as its first `UInt64`; an opaque job
-//! its caption at 2; a `LogEntry` its message at 0 and its level as its byte.
+//! state); a `JobState` holds its log (an array of entries) at 0, its trace at 1 and its build time
+//! (a `Nat`, milliseconds) at 2, and its action as its first byte; a `BuildTrace` holds its hash as
+//! its first `UInt64`; an opaque job its caption at 2; a `LogEntry` its message at 0 and its level
+//! as its byte.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -81,11 +85,11 @@ fn name_string(n: &Obj) -> String {
         .to_string()
 }
 
-/// The default `BuildConfig` with `noBuild` set (Lake/Build/Context.lean, v4.36): its `LogConfig`
-/// (the stream `stderr`, then the bytes `failLv` error, `outLv` info, `ansiMode` auto), then
-/// `outputsFile?` none, `outputsIdx` 0, `leanOptOverrides` an empty map (a leaf), and the bytes
-/// `oldMode`, `trustHash`, `noBuild`, `failFast`, `verbosity` (normal), `showSuccess`.
-fn no_build_config() -> Obj {
+/// The default `BuildConfig` with `noBuild` as given (Lake/Build/Context.lean, v4.36): its
+/// `LogConfig` (the stream `stderr`, then the bytes `failLv` error, `outLv` info, `ansiMode`
+/// auto), then `outputsFile?` none, `outputsIdx` 0, `leanOptOverrides` an empty map (a leaf), and
+/// the bytes `oldMode`, `trustHash`, `noBuild`, `failFast`, `verbosity` (normal), `showSuccess`.
+fn build_config(no_build: bool) -> Obj {
     let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
         .u8(0, 3)
         .u8(1, 1)
@@ -104,15 +108,17 @@ fn no_build_config() -> Obj {
     )
     .u8(0, 0)
     .u8(1, 1)
-    .u8(2, 1)
+    .u8(2, u8::from(no_build))
     .u8(3, 0)
     .u8(4, 1)
     .u8(5, 0)
     .finish()
 }
 
-/// `Workspace.sleanProbe ws lib.extraDep.fetch`, as JSON fields.
-fn probe(ws: &Obj, lib: &Obj) -> serde_json::Map<String, serde_json::Value> {
+/// `Workspace.sleanProbe ws lib.extraDep.fetch`, as JSON fields: without building, or with
+/// building when `building` (spec 031 FR20: the targets only Lake evaluates are built by Lake's own
+/// code then, their jobs reported as Lake's monitor would report them, with their build times).
+fn probe(ws: &Obj, lib: &Obj, building: bool) -> serde_json::Map<String, serde_json::Value> {
     use serde_json::{Value as J, json};
     let info = lean_obj::Shared::new(lean_lib_extra_dep(lib.clone()));
     let build = Closure::from_fn(7, move |a| {
@@ -130,7 +136,7 @@ fn probe(ws: &Obj, lib: &Obj) -> serde_json::Map<String, serde_json::Value> {
     })
     .into_obj();
     let jobs = mk_job_queue();
-    let bctx = mk_build_context(ws.clone(), no_build_config(), jobs.clone());
+    let bctx = mk_build_context(ws.clone(), build_config(!building), jobs.clone());
     let root = start_build(
         Obj::boxed(0),
         &bctx,
@@ -166,10 +172,12 @@ fn probe(ws: &Obj, lib: &Obj) -> serde_json::Map<String, serde_json::Value> {
                 })
             })
             .collect();
+        let ms = field(st, 2).unbox().unwrap_or(0);
         out.push(json!({
             "caption": LString::cast_ref(field(j, 2)).as_str(),
             "verb": job_action_verb(failed, action).as_str(),
             "log": log,
+            "ms": ms,
         }));
     }
     let mut m = serde_json::Map::new();
@@ -196,11 +204,12 @@ fn stale() -> serde_json::Map<String, serde_json::Value> {
 }
 
 /// `sleanProbes ws request`: `request` names a library per line, its package's directory and its
-/// name separated by a tab; the answer is a JSON array of each library's probe with the
-/// directory and the name. A library not found, that needs no target only Lake evaluates, or
-/// whose package is neither the root nor built (fetching its `extraDep` may download its build
-/// archive first), is `stale`.
-pub fn probes(ws: &Obj, request: &str) -> String {
+/// name separated by a tab; `build` when the build builds (the probe then builds what it needs,
+/// [`probe`]); the answer is a JSON array of each library's probe with the directory and the
+/// name. A library not found, that needs no target only Lake evaluates, or whose package is
+/// neither the root nor built (fetching its `extraDep` may download its build archive first), is
+/// `stale`.
+pub fn probes(ws: &Obj, request: &str, build: bool) -> String {
     let packages = LArray::<Obj>::cast_ref(field(ws, 4));
     let canonical = |p: &str| std::fs::canonicalize(p).ok();
     let mut out = Vec::new();
@@ -230,7 +239,7 @@ pub fn probes(ws: &Obj, request: &str) -> String {
         entry.insert("dir".into(), dir.into());
         entry.insert("lib".into(), lib_name.into());
         entry.extend(match &found {
-            Some(lib) => probe(ws, lib),
+            Some(lib) => probe(ws, lib, build),
             None => stale(),
         });
         out.push(serde_json::Value::Object(entry));

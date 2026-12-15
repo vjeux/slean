@@ -11,9 +11,10 @@ pub const USAGE: &str = "  lake-custom-check [--slean BIN] [--reference LAKE]
       FR20): each in its own copy through the same steps (first build, no-op, `-v` no-op, the
       target's input edited under `--no-build`, then built, no-op again). Exit codes, stdout and
       stderr (each copy's directory as `<ws>`, durations aside, lines in any order) must be
-      identical, and the no-op steps must have run natively (SLEAN_LOG=lake-native); a library no
-      step builds needs a target that writes on every fetch, which must never run. BIN is a slean
-      toolchain's lake (default target/slean-toolchain/bin/lake).
+      identical, and every step but the stale `--no-build` must have run natively
+      (SLEAN_LOG=lake-native: the probe builds the custom target when it needs building); a
+      library no step builds needs a target that writes on every fetch, which must never run.
+      BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake).
 ";
 
 /// One run's outcome: exit code, stdout and stderr (the workspace's directory as `<ws>`).
@@ -118,6 +119,14 @@ fn run_lake(
         .args(args)
         .current_dir(dir)
         .env_remove("SLEAN_OFF")
+        // Each `lake` with its own toolchain (`LEAN_SYSROOT` would point both at one `lean`).
+        .env_remove("LEAN_SYSROOT")
+        // The runner's entry answers slean's probes (spec 031 FR25), and only it builds what a
+        // probe needs (FR20); ignored once it is the only answerer.
+        .env(
+            "SLEAN_DEBUG",
+            crate::util::list_env("SLEAN_DEBUG", &["lake-runner-entry".to_string()]),
+        )
         .env(
             "SLEAN_LOG",
             crate::util::list_env("SLEAN_LOG", &[format!("lake-native={}", log.display())]),
@@ -140,6 +149,9 @@ fn run_lake(
         for l in &leans {
             s = s.replace(l.as_str(), "<lean>");
         }
+        // A module's file is a `.slean` where stock Lean's is an `.olean` (DIFFERENCES.md:
+        // `.slean` module files; spec 038 FR2).
+        let s = s.replace(".slean", ".olean");
         without_times(&s).replace(" (<time>)", "")
     };
     let path = std::fs::read_to_string(log)
@@ -166,14 +178,15 @@ fn keep(_: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Each step (spec 031 FR20), whether slean must have built natively, its arguments.
+/// Each step (spec 031 FR20), whether slean must have built natively, its arguments. A build
+/// whose custom target needs building is native too: the probe builds it with Lake's own code.
 const CUSTOM_STEPS: &[(&str, fn(&Path) -> Result<(), String>, bool, &[&str])] = &[
-    ("first build", keep, false, &["build"]),
+    ("first build", keep, true, &["build"]),
     ("no-op", keep, true, &["build"]),
     ("verbose no-op", keep, true, &["build", "-v"]),
     // Lake ends a stale `--no-build` with `IO.Process.exit 3`.
     ("stale no-build", edit_data, false, &["build", "--no-build"]),
-    ("input edited", keep, false, &["build"]),
+    ("input edited", keep, true, &["build"]),
     ("no-op again", keep, true, &["build"]),
 ];
 

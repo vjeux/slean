@@ -30,15 +30,16 @@ fn join(dir: &FilePath, name: &str) -> FilePath {
 /// with `setup-file`'s `header`; `quiet` when its load logged nothing, spec 031 FR26) to
 /// `<dir>/workspace.json` (through a `.tmp` and a rename), then up to 600000 polls, a millisecond
 /// apart, for `<dir>/verdict`. `probe` answers slean's probe request (spec 031 FR20: `probe.txt`
-/// in, `probes(request)`'s JSON out in `probes.json`, `[]` when it has none) and waits for the
-/// next verdict; `native` is [`Verdict::Native`]; anything else, or no verdict in time,
+/// in, `probes(request, build)`'s JSON out in `probes.json`, `[]` when it has none; `build` when
+/// `<dir>/probe-build` exists, which an answerer that predates it ignores) and waits for the next
+/// verdict; `native` is [`Verdict::Native`]; anything else, or no verdict in time,
 /// [`Verdict::Lake`].
 pub fn slean_describe(
     ws: &Obj,
     dir: &FilePath,
     header: Option<Obj>,
     quiet: bool,
-    probes: impl Fn(&str) -> Option<String>,
+    probes: impl Fn(&str, bool) -> Option<String>,
 ) -> Result<Verdict, IoError> {
     let text = LString::new(&crate::describe::description(ws, header, quiet));
     let tmp = join(dir, "workspace.json.tmp");
@@ -52,7 +53,9 @@ pub fn slean_describe(
                 "probe" => {
                     io::remove_file(&verdict)?;
                     let request = sio::read_file(&join(dir, "probe.txt"))?;
-                    let answer = probes(request.as_str()).unwrap_or_else(|| "[]".to_string());
+                    let build = sio::path_exists(&join(dir, "probe-build"));
+                    let answer =
+                        probes(request.as_str(), build).unwrap_or_else(|| "[]".to_string());
                     let tmp = join(dir, "probes.json.tmp");
                     sio::write_file(&tmp, &LString::new(&answer))?;
                     io::rename(&tmp, &join(dir, "probes.json"))?;

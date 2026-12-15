@@ -564,7 +564,7 @@ fn run(list: &[String], args: Obj) -> u32 {
     };
     let quiet = !LOGGED.load(std::sync::atomic::Ordering::Relaxed);
     let dir = path(&inv.dir);
-    let probes = |req: &str| Some(crate::probe::probes(&ws, req));
+    let probes = |req: &str, build: bool| Some(crate::probe::probes(&ws, req, build));
     match crate::offer::slean_describe(&ws, &dir, None, quiet, probes) {
         Ok(crate::offer::Verdict::Native) => 254,
         Ok(crate::offer::Verdict::Lake) => build_loaded(&inv, ws),
@@ -667,7 +667,7 @@ fn setup_file(inv: &Invocation, cfg: Obj, args: Obj) -> u32 {
         return 1;
     };
     let quiet = !LOGGED.load(std::sync::atomic::Ordering::Relaxed);
-    let probes = |req: &str| Some(crate::probe::probes(&ws, req));
+    let probes = |req: &str, build: bool| Some(crate::probe::probes(&ws, req, build));
     let offered = crate::offer::slean_describe(&ws, &path(&inv.dir), header.clone(), quiet, probes);
     // `discard <| (sleanDescribe ws dir header?).toBaseIO`: only `native` stops here.
     if let Ok(crate::offer::Verdict::Native) = offered {

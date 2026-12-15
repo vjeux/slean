@@ -697,6 +697,8 @@ pub struct ProbeJob {
     /// `JobAction.verb`: `Ran`, `Replayed`, `Fetched`, ….
     pub verb: String,
     pub log: Vec<LogEntry>,
+    /// `JobState.buildTime`: the milliseconds it spent building (0 when it built nothing).
+    pub ms: u64,
 }
 
 /// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
@@ -1992,11 +1994,17 @@ impl Plan {
     /// them in its probe (spec 031 FR20), numbered after the packages' `extraDep` jobs.
     fn lake_report_custom(&self, opts: &BuildOptions) {
         for (j, c) in self.lake_custom.iter().enumerate() {
+            // Lake's monitor shows a job without output when its action is at least `unpack`
+            // (`minAction`), with its build time (spec 031 FR20: a probe that built).
+            let progress = matches!(
+                c.verb.as_str(),
+                "Built" | "Building" | "Fetched" | "Fetching" | "Unpacked" | "Unpacking"
+            );
             self.lake_report_job(
                 self.lake_pkgs + self.lake_fetch_jobs() + j + 1,
                 &c.verb,
                 &c.caption,
-                None,
+                progress.then_some(c.ms),
                 &c.log,
                 opts,
             );
@@ -3996,6 +4004,7 @@ mod tests {
             caption: caption.into(),
             verb: "Ran".into(),
             log: Vec::new(),
+            ms: 0,
         }
     }
 

@@ -299,7 +299,8 @@ pub fn slean_describe(
     quiet: bool,
 ) -> Result<Obj, IoError> {
     let header = header_q.get().map(|h| h.clone().into_obj());
-    let probes = |req: &str| Some(slean_probes(&ws, req).as_str().to_string());
+    // (A probe here never builds: `build`, spec 031 FR20, is the runner's entry's.)
+    let probes = |req: &str, _build: bool| Some(slean_probes(&ws, req).as_str().to_string());
     match slean_lake_runner::offer::slean_describe(&ws, &dir, header, quiet, probes)? {
         slean_lake_runner::offer::Verdict::Native => {
             lean_calls::init::system::io::exit::<Obj>(254)?;

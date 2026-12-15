@@ -123,6 +123,7 @@ impl Pending {
     pub fn probe(
         &mut self,
         libs: &[(PathBuf, String)],
+        build: bool,
     ) -> Result<Vec<(PathBuf, LakeProbe)>, String> {
         if self.child.is_none() && !self.start_child()? {
             return Err("lake exited before describing the workspace".into());
@@ -131,8 +132,24 @@ impl Pending {
             .iter()
             .map(|(dir, lib)| format!("{}\t{lib}\n", dir.display()))
             .collect();
+        // spec 031 FR20: `probe-build` when the build builds: Lake's own code then builds the
+        // targets only it evaluates (a custom target that needs building no longer sends the build
+        // to Lake). An answerer that predates it probes without building, as before.
+        let flag = self.dir.join("probe-build");
+        let flagged = if build {
+            std::fs::write(&flag, "")
+        } else {
+            std::fs::remove_file(&flag).or_else(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    Ok(())
+                } else {
+                    Err(e)
+                }
+            })
+        };
         let tmp = self.dir.join("probe.txt.tmp");
-        std::fs::write(&tmp, req)
+        flagged
+            .and_then(|()| std::fs::write(&tmp, req))
             .and_then(|()| std::fs::rename(&tmp, self.dir.join("probe.txt")))
             .and_then(|()| self.verdict("probe"))
             .map_err(|e| format!("asking Lake to probe: {e}"))?;
@@ -450,6 +467,7 @@ fn parse_probe(v: &serde_json::Value) -> Result<LakeProbe, String> {
                 caption: s(j, "caption")?,
                 verb: s(j, "verb")?,
                 log,
+                ms: j["ms"].as_u64().unwrap_or(0),
             })
         })
         .collect::<Result<_, String>>()?;
@@ -524,7 +542,7 @@ mod tests {
     }
 
     /// spec 031 FR20: Lake answers a probe request with each library's package directory and
-    /// probe.
+    /// probe, each job with its build time (`buildTime`, absent from an older answer: 0).
     #[test]
     fn probe_answers_parse() {
         let d = std::env::temp_dir().join(format!("slean-offer-probe-{}", std::process::id()));
@@ -535,7 +553,8 @@ mod tests {
             "stale": false,
             "trace": "00000000000000ab",
             "jobs": [{"caption": "proofwidgets/widgetJsAll", "verb": "Replayed",
-                "log": [{"level": "trace", "message": "npm run build"}]}]
+                "log": [{"level": "trace", "message": "npm run build"}]},
+                {"caption": "custom/stamp", "verb": "Built", "log": [], "ms": 1234}]
         }])
         .to_string();
         let probes = parse_probes(&text).unwrap();
@@ -549,6 +568,8 @@ mod tests {
         );
         assert_eq!(probe.jobs[0].verb, "Replayed");
         assert_eq!(probe.jobs[0].log[0].message, "npm run build");
+        assert_eq!((probe.jobs[0].ms, probe.jobs[1].ms), (0, 1234));
+        assert_eq!(probe.jobs[1].verb, "Built");
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -861,7 +861,9 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
                 .map_err(|e| format!("plan: {e}"))
         })
         .and_then(|mut plan| {
-            probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
+            probe_plan(&mut plan, &mut |libs| {
+                pending.probe(libs, !inv.opts.no_build)
+            })?;
             artifact_cache_unconsulted(&plan)?;
             Ok(plan)
         });
@@ -896,7 +898,8 @@ fn setup_file_through_lake(
         let (ws, tc) = described_workspace(&pending.description)?;
         artifact_cache_unused(&ws)?;
         let (mut plan, edited) = prepare_setup(ws, tc, path, h).map_err(|d| d.why)?;
-        probe_plan(&mut plan, &mut |libs| pending.probe(libs))?;
+        // (`setupFile` builds the file's imports: what only Lake builds is built too.)
+        probe_plan(&mut plan, &mut |libs| pending.probe(libs, true))?;
         Ok((plan, edited))
     });
     let (plan, edited) = match prepared {
