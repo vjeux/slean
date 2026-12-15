@@ -404,6 +404,10 @@ Char.quote = core_data::init::data::repr::char_quote
 String.quote = core_data::init::data::repr::string_quote
 Nat.reprFast = core_data::init::data::repr::nat_repr_fast
 Nat.toSuperscriptString = core_data::init::data::repr::nat_to_superscript_string
+Char.quoteCore = core_data::init::data::repr::char_quote_core
+Nat.superDigitChar = core_data::init::data::repr::nat_super_digit_char
+Nat.toSuperDigitsAux = core_data::init::data::repr::nat_to_super_digits_aux
+reprStr = core_data::init::data::repr::repr_str
 Repr.addAppParen = core_data::init::data::repr::repr_add_app_paren
 repr = core_data::init::data::repr::repr
 instReprChar._lam_0 = core_data::init::data::repr::inst_repr_char_lam
@@ -422,6 +426,7 @@ instReprUSize._lam_0 = core_data::init::data::repr::inst_repr_usize_lam
 # Init.Data.ToString.Name (Init/Data/ToString/Name.lean)
 Lean.Name.escapePart = core_data::init::data::to_string::name::escape_part
 Lean.Name.toStringWithToken = core_data::init::data::to_string::name::name_to_string_with_token
+Lean.Name.toStringWithSep = core_data::init::data::to_string::name::name_to_string_with_sep
 Lean.Name.toString = core_data::init::data::to_string::name::name_to_string
 Lean.Name.toStringWithSep._at_.Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0.spec_0 = core_data::init::data::to_string::name::to_string_with_sep_no_tokens
 

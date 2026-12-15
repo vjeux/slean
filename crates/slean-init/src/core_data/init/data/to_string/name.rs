@@ -169,3 +169,16 @@ pub fn to_string_with_sep_no_tokens(
     })
     .into_obj()
 }
+
+/// `Lean.Name.toStringWithSep sep escape n isToken`.
+pub fn name_to_string_with_sep(
+    sep: &LString,
+    escape: bool,
+    n: Name,
+    is_token: lean_obj::Obj,
+) -> LString {
+    let f = Closure::cast_ref(&is_token);
+    to_string_with_sep(sep.as_str(), escape, &n, &mut |s| {
+        f.apply1(s.clone().into_obj()).unbox() == Some(1)
+    })
+}
