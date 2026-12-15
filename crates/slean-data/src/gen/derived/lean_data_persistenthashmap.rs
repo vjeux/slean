@@ -7,78 +7,17 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-/// `Lean.PersistentHashMap.Entry.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_persistent_hash_map_entry_ctor_elim<
-    A5: lean_obj::Value,
-    A6: lean_obj::Value,
-    A8: lean_obj::Value,
->(
-    _x_5: &A5,
-    x_6: A6,
-    x_8: A8,
-) -> lean_obj::Obj {
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
-    let x_8: lean_obj::Obj = lean_obj::Value::into_obj(x_8);
-    let x_9: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_6.clone(), x_8.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => i1_2,
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_9
+lean_types::lean_elim! {
+    /// `Lean.PersistentHashMap.Entry.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_persistent_hash_map_entry_ctor_elim<A5, A6, A8>(_x_5: &A5, x_6: A6, x_8: A8);
+    case x_6 owned, k x_8 owned;
+    0 => (0, 1), 1 => (0), 2 => k, _ => unreachable
 }
-/// `Lean.PersistentHashMap.Entry.null.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_persistent_hash_map_entry_null_elim<A5: lean_obj::Value, A7: lean_obj::Value>(
-    x_5: A5,
-    x_7: A7,
-) -> lean_obj::Obj {
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_7: lean_obj::Obj = lean_obj::Value::into_obj(x_7);
-    let x_8: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_5.clone(), x_7.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => i1_2,
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_8
+lean_types::lean_elim! {
+    /// `Lean.PersistentHashMap.Entry.null.elim`: an eliminator (its IR's `case`).
+    pub fn lean_persistent_hash_map_entry_null_elim<A5, A7>(x_5: A5, x_7: A7);
+    case x_5 owned, k x_7 owned;
+    0 => (0, 1), 1 => (0), 2 => k, _ => unreachable
 }
 /// `Lean.PersistentHashMap.Node.entries.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_persistent_hash_map_node_entries_elim<A4: lean_obj::Value, A6: lean_obj::Value>(
@@ -113,39 +52,11 @@ pub fn lean_persistent_hash_map_node_entries_elim<A4: lean_obj::Value, A6: lean_
     };
     x_7
 }
-/// `Lean.PersistentHashMap.Entry.ref.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_persistent_hash_map_entry_ref_elim<A5: lean_obj::Value, A7: lean_obj::Value>(
-    x_5: A5,
-    x_7: A7,
-) -> lean_obj::Obj {
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_7: lean_obj::Obj = lean_obj::Value::into_obj(x_7);
-    let x_8: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_5.clone(), x_7.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => i1_2,
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_8
+lean_types::lean_elim! {
+    /// `Lean.PersistentHashMap.Entry.ref.elim`: an eliminator (its IR's `case`).
+    pub fn lean_persistent_hash_map_entry_ref_elim<A5, A7>(x_5: A5, x_7: A7);
+    case x_5 owned, k x_7 owned;
+    0 => (0, 1), 1 => (0), 2 => k, _ => unreachable
 }
 /// `Lean.PersistentHashMap.Node.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_persistent_hash_map_node_ctor_elim<
@@ -185,39 +96,11 @@ pub fn lean_persistent_hash_map_node_ctor_elim<
     };
     x_8
 }
-/// `Lean.PersistentHashMap.Entry.entry.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_persistent_hash_map_entry_entry_elim<A5: lean_obj::Value, A7: lean_obj::Value>(
-    x_5: A5,
-    x_7: A7,
-) -> lean_obj::Obj {
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_7: lean_obj::Obj = lean_obj::Value::into_obj(x_7);
-    let x_8: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_5.clone(), x_7.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-            2 => i1_2,
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_8
+lean_types::lean_elim! {
+    /// `Lean.PersistentHashMap.Entry.entry.elim`: an eliminator (its IR's `case`).
+    pub fn lean_persistent_hash_map_entry_entry_elim<A5, A7>(x_5: A5, x_7: A7);
+    case x_5 owned, k x_7 owned;
+    0 => (0, 1), 1 => (0), 2 => k, _ => unreachable
 }
 /// `Lean.PersistentHashMap.Node.collision.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_persistent_hash_map_node_collision_elim<A4: lean_obj::Value, A6: lean_obj::Value>(

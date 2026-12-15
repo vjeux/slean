@@ -69,35 +69,3 @@ pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state_default() -> le
             .clone();
     x_2
 }
-/// `Lean.KeyedDeclsAttribute.instInhabitedDef._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_keyed_decls_attribute_inst_inhabited_def_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___REDARG___CLOSED__2
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.KeyedDeclsAttribute.instInhabitedExtensionState._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDEXTENSIONSTATE_DEFAULT___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state_default_red_arg() -> lean_obj::Obj
-{
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDEXTENSIONSTATE_DEFAULT___REDARG___CLOSED__4
-            .get()
-            .clone();
-    x_2
-}

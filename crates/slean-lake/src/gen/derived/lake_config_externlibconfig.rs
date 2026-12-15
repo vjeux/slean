@@ -37,17 +37,3 @@ pub fn lake_inst_inhabited_extern_lib_config_default_red_arg_lam_0(
             .clone();
     x_2
 }
-/// `Lake.instInhabitedExternLibConfig._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_extern_lib_config_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lake.instInhabitedExternLibConfig.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_extern_lib_config_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDEXTERNLIBCONFIG_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a080c0bf48b5655b
+//! ports.txt fingerprint: d52cd62b346a9cf0
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -761,46 +761,55 @@ lean_obj::export! {
     port "Lean.Doc.Data.instReprAttribute.repr" = crate::derived::lean_doc_data_inst_repr_attribute_repr {
         fn l_Lean_Doc_Data_instReprAttribute_repr(x0: lean_types::lean::elab::doc_string::builtin::Attribute, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprAttribute_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprAttribute_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprAttribute = crate::derived::lean_doc_data_inst_repr_attribute;
     port "Lean.Doc.Data.instReprAttributes.repr" = crate::derived::lean_doc_data_inst_repr_attributes_repr {
         fn l_Lean_Doc_Data_instReprAttributes_repr(x0: lean_types::lean::elab::doc_string::builtin::Attributes, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprAttributes_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprAttributes_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprAttributes = crate::derived::lean_doc_data_inst_repr_attributes;
     port "Lean.Doc.Data.instReprConst.repr" = crate::derived::lean_doc_data_inst_repr_const_repr {
         fn l_Lean_Doc_Data_instReprConst_repr(x0: lean_types::lean::elab::doc_string::builtin::Const, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprConst_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprConst_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprConst = crate::derived::lean_doc_data_inst_repr_const;
     port "Lean.Doc.Data.instReprConvTactic.repr" = crate::derived::lean_doc_data_inst_repr_conv_tactic_repr {
         fn l_Lean_Doc_Data_instReprConvTactic_repr(x0: lean_types::lean::elab::doc_string::builtin::ConvTactic, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprConvTactic_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprConvTactic_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprConvTactic = crate::derived::lean_doc_data_inst_repr_conv_tactic;
     port "Lean.Doc.Data.instReprModuleName.repr" = crate::derived::lean_doc_data_inst_repr_module_name_repr {
         fn l_Lean_Doc_Data_instReprModuleName_repr(x0: lean_types::lean::elab::doc_string::builtin::ModuleName, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprModuleName_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprModuleName_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprModuleName = crate::derived::lean_doc_data_inst_repr_module_name;
     port "Lean.Doc.Data.instReprOption.repr" = crate::derived::lean_doc_data_inst_repr_option_repr {
         fn l_Lean_Doc_Data_instReprOption_repr(x0: lean_types::lean::elab::doc_string::builtin::Option, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprOption_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprOption_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprOption = crate::derived::lean_doc_data_inst_repr_option;
     port "Lean.Doc.Data.instReprSyntax.repr" = crate::derived::lean_doc_data_inst_repr_syntax_repr {
         fn l_Lean_Doc_Data_instReprSyntax_repr(x0: lean_types::lean::elab::doc_string::builtin::Syntax, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprSyntax_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprSyntax_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprSyntax = crate::derived::lean_doc_data_inst_repr_syntax;
     port "Lean.Doc.Data.instReprSyntaxCat.repr" = crate::derived::lean_doc_data_inst_repr_syntax_cat_repr {
         fn l_Lean_Doc_Data_instReprSyntaxCat_repr(x0: lean_types::lean::elab::doc_string::builtin::SyntaxCat, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprSyntaxCat_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprSyntaxCat = crate::derived::lean_doc_data_inst_repr_syntax_cat;
     port "Lean.Doc.Data.instReprTactic.repr" = crate::derived::lean_doc_data_inst_repr_tactic_repr {
         fn l_Lean_Doc_Data_instReprTactic_repr(x0: lean_types::lean::elab::doc_string::builtin::Tactic, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Data_instReprTactic_repr___boxed;
+        red_arg l_Lean_Doc_Data_instReprTactic_repr___redArg(x0);
     }
     global l_Lean_Doc_Data_instReprTactic = crate::derived::lean_doc_data_inst_repr_tactic;
     global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_1563348410____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8;
@@ -844,33 +853,6 @@ lean_obj::export! {
     port "Lean.Doc.DocHighlight.literal.elim" = crate::derived::lean_doc_doc_highlight_literal_elim {
         fn l_Lean_Doc_DocHighlight_literal_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Doc_DocHighlight_literal_elim___redArg(x1, x3);
-    }
-    port "Lean.Doc.Data.instReprAttribute.repr._redArg" = crate::derived::lean_doc_data_inst_repr_attribute_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprAttribute_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprAttributes.repr._redArg" = crate::derived::lean_doc_data_inst_repr_attributes_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprAttributes_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprConst.repr._redArg" = crate::derived::lean_doc_data_inst_repr_const_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprConst_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprConvTactic.repr._redArg" = crate::derived::lean_doc_data_inst_repr_conv_tactic_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprConvTactic_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprModuleName.repr._redArg" = crate::derived::lean_doc_data_inst_repr_module_name_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprModuleName_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprOption.repr._redArg" = crate::derived::lean_doc_data_inst_repr_option_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprOption_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprSyntax.repr._redArg" = crate::derived::lean_doc_data_inst_repr_syntax_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprSyntax_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprSyntaxCat.repr._redArg" = crate::derived::lean_doc_data_inst_repr_syntax_cat_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprSyntaxCat_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Doc.Data.instReprTactic.repr._redArg" = crate::derived::lean_doc_data_inst_repr_tactic_repr_red_arg {
-        fn l_Lean_Doc_Data_instReprTactic_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom'" = crate::elab::doc_string::builtin::mk_ident_from_prime {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_mkIdentFrom_x27(x0: &lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::TSyntax;

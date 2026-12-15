@@ -312,30 +312,6 @@ static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONINTERACTIVETERMGOAL_FROMJS
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("range"));
     x_1
 });
-/// `Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._at_.Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson.spec_1._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONSTRICTORLAZY_FROMJSON___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHIGHLIGHTEDMSGEMBED_FROMJSON_SPEC__1___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_WIDGET_INSTFROMJSONTAGGEDTEXT_FROMJSON___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHYP_FROMJSON_SPEC__0_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._at_.Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson.spec_1._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONSTRICTORLAZY_FROMJSON___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHIGHLIGHTEDMSGEMBED_FROMJSON_SPEC__1___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_WIDGET_INSTFROMJSONTAGGEDTEXT_FROMJSON___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHYP_FROMJSON_SPEC__0_SPEC__0___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._at_.Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson.spec_1._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONSTRICTORLAZY_FROMJSON___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONMSGEMBED_FROMJSON_SPEC__1___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_WIDGET_INSTFROMJSONTAGGEDTEXT_FROMJSON___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHYP_FROMJSON_SPEC__0_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._at_.Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson.spec_1._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONSTRICTORLAZY_FROMJSON___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONMSGEMBED_FROMJSON_SPEC__1___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_WIDGET_INSTFROMJSONTAGGEDTEXT_FROMJSON___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONHYP_FROMJSON_SPEC__0_SPEC__0___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONSTRICTORLAZY_FROMJSON___REDARG___CLOSED__0:
     lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -396,12 +372,6 @@ static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONWIDGETINSTANCE_FROMJSON___
 static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTFROMJSONWIDGETINSTANCE_FROMJSON___CLOSED__9:
     lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("javascriptHash"));
-    x_1
-});
-/// `Lean.Server.Test.Runner.Client.instToJsonRpcRef._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_SERVER_TEST_RUNNER_CLIENT_INSTTOJSONRPCREF___LAM__0___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("__rpcref"));
     x_1
 });
 /// `Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse`, a closed term the lambdas read, built once.
@@ -1755,7 +1725,6 @@ lean_obj::import! {
     fn call_l_lean_array_fromjson_x3f_at_00lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_4_spec_6_spec_8(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__4_spec__6_spec__8";
     fn call_l_lean_array_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_json_getobjvalas_x3f_at_00lean_server_instfromjsonilean_fromjson_spec_3_spec_4_spec_6(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Json_getObjValAs_x3f___at___00Lean_Server_instFromJsonIlean_fromJson_spec__3_spec__4_spec__6";
     fn call_l_lean_array_tojson_at_00lean_list_tojson_at_00lean_option_tojson_at_00lean_server_insttojsonilean_tojson_spec_1_spec_1_spec_2(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lean_List_toJson___at___00Lean_Option_toJson___at___00Lean_Server_instToJsonIlean_toJson_spec__1_spec__1_spec__2";
-    fn call_l_lean_bignumtojson(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_bignumToJson";
     fn call_l_lean_json_compress(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_compress";
     fn call_l_lean_json_getbool_x3f(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getBool_x3f";
     fn call_l_lean_json_getnat_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getNat_x3f";
@@ -1789,7 +1758,6 @@ lean_obj::import! {
     fn call_l_lean_server_test_runner_client_insttojsonhighlightedmsgembed_tojson(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson";
     fn call_l_lean_server_test_runner_client_insttojsonmsgembed_tojson(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson";
     fn call_l_lean_uint64_fromjson_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_UInt64_fromJson_x3f";
-    fn call_l_lean_usize_fromjson_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_USize_fromJson_x3f";
     fn call_l_lean_widget_instbeqtaggedtext_beq_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> u8 = "l_Lean_Widget_instBEqTaggedText_beq___redArg";
     fn call_l_lean_widget_instfromjsontaggedtext_fromjson_at_00lean_server_test_runner_client_instfromjsonhighlightedmsgembed_fromjson_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Widget_instFromJsonTaggedText_fromJson___at___00Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson_spec__0";
     fn call_l_lean_widget_instfromjsontaggedtext_fromjson_at_00lean_server_test_runner_client_instfromjsonmsgembed_fromjson_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Widget_instFromJsonTaggedText_fromJson___at___00Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson_spec__0";

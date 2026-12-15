@@ -91,23 +91,9 @@ pub fn lean_persistent_array_node_leaf_elim<A3: lean_obj::Value, A5: lean_obj::V
     };
     x_6
 }
-/// `Lean.instInhabitedPersistentArray._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_persistent_array_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAY_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
 /// `Lean.instInhabitedPersistentArray.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_persistent_array_default_red_arg() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAY_DEFAULT___REDARG___CLOSED__1
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.instInhabitedPersistentArrayNode._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_persistent_array_node_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___CLOSED__0
         .get()
         .clone();
     x_2

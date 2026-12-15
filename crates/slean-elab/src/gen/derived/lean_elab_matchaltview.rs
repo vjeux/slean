@@ -22,18 +22,3 @@ pub fn lean_elab_term_inst_inhabited_match_alt_view<A1: lean_obj::Value>(
         .clone();
     x_2
 }
-/// `Lean.Elab.Term.instInhabitedMatchAltView._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_inst_inhabited_match_alt_view_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_ELAB_TERM_INSTINHABITEDMATCHALTVIEW_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Elab.Term.instInhabitedMatchAltView.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_inst_inhabited_match_alt_view_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_ELAB_TERM_INSTINHABITEDMATCHALTVIEW_DEFAULT___REDARG___CLOSED__1
-            .get()
-            .clone();
-    x_2
-}

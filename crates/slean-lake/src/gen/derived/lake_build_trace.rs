@@ -221,39 +221,6 @@ pub fn lake_inst_repr_hash_repr<A1: lean_types::BoxedScalar, A2: lean_obj::Value
     };
     x_3
 }
-/// `Lake.instReprHash.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_repr_hash_repr_red_arg<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
-    let x_1: u64 = lean_types::BoxedScalar::to_bits(x_1) as u64;
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__6
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__7
-        .get()
-        .clone();
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(x_1));
-    let x_5: lean_obj::Obj = call_l_nat_reprfast(x_4.clone());
-    let x_6: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_5.clone()], 0).finish();
-    let x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_3.clone(), x_6.clone()], 0).finish();
-    let x_8: u8 = 0u8;
-    let mut x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_7.clone()], 1).finish();
-    x_9.make_mut().expect("a new constructor").set_u8(0, x_8);
-    let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_9.clone()], 0).finish();
-    let x_11: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__10
-        .get()
-        .clone();
-    let x_12: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__11
-        .get()
-        .clone();
-    let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_12.clone(), x_10.clone()], 0).finish();
-    let x_14: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__12
-        .get()
-        .clone();
-    let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_13.clone(), x_14.clone()], 0).finish();
-    let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_11.clone(), x_15.clone()], 0).finish();
-    let mut x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_16.clone()], 1).finish();
-    x_17.make_mut().expect("a new constructor").set_u8(0, x_8);
-    x_17
-}
 /// `Array.repr._at_.Lake.instReprBuildTrace.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
 pub fn array_repr_at_lake_inst_repr_build_trace_repr_spec_0<A1: lean_obj::Value>(
     x_1: A1,

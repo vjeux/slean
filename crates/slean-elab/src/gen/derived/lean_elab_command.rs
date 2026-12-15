@@ -22,13 +22,3 @@ pub fn lean_elab_command_inst_inhabited_stateful_linter_default() -> lean_obj::O
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_3
 }
-/// `Lean.Elab.Command.instInhabitedStatefulLinter._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_command_inst_inhabited_stateful_linter_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
-}
-/// `Lean.Elab.Command.instInhabitedStatefulLinter.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_command_inst_inhabited_stateful_linter_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
-}

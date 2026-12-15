@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5bf265194499633c
+//! ports.txt fingerprint: 4aa8c48d56f956e2
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -694,25 +694,11 @@ lean_obj::export! {
     port "Lean.Elab.Structural.instReprRecArgInfo.repr" = crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr {
         fn l_Lean_Elab_Structural_instReprRecArgInfo_repr(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed;
+        red_arg l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(x0);
     }
     global l_Lean_Elab_Structural_instReprRecArgInfo = crate::derived::lean_elab_structural_inst_repr_rec_arg_info;
-    port "Lean.Elab.Structural.instReprRecArgInfo.repr._redArg" = crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr_red_arg {
-        fn l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1" = crate::derived::array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1 {
-        fn l_Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1" = crate::derived::std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1 {
-        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__0_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1_spec_3_spec_5 {
         fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__0_spec__1_spec__3_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3" = crate::derived::std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3 {
-        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6 {
-        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3_spec__6(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6.spec_8" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6_spec_8 {
         fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3_spec__6_spec__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
@@ -5361,9 +5347,11 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_instInhabitedProofInstInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_info_default;
     port "Lean.Meta.Sym.instInhabitedSymExtension" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension {
         fn l_Lean_Meta_Sym_instInhabitedSymExtension(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Sym_instInhabitedSymExtension___redArg(void) boxed l_Lean_Meta_Sym_instInhabitedSymExtension___redArg___boxed;
     }
     port "Lean.Meta.Sym.instInhabitedSymExtension.default" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default {
         fn l_Lean_Meta_Sym_instInhabitedSymExtension_default(x0: _ O) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg(void) boxed l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed;
     }
     port "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0 {
         fn l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___lam__0(x0: void) -> lean_obj::Obj;
@@ -5389,14 +5377,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_CongrInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::sym::sym_m::CongrInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_CongrInfo_ctorElim___boxed;
         red_arg l_Lean_Meta_Sym_CongrInfo_ctorElim___redArg(x2, x4);
-    }
-    port "Lean.Meta.Sym.instInhabitedSymExtension._redArg" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_red_arg {
-        fn l_Lean_Meta_Sym_instInhabitedSymExtension___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Sym_instInhabitedSymExtension___redArg___boxed;
-    }
-    port "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg {
-        fn l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed;
     }
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;

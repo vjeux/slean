@@ -55,16 +55,11 @@ pub fn lean_meta_grind_ac_inst_inhabited_struct()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::types::Struct> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::types::Struct> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::ac::types::Struct>>::mk(<lean_types::lean::meta::tactic::grind::ac::types::Struct as Inhabited>::default_value())
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.swap.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_swap_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.swap.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_swap_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_suffix.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_diseq_cnstr_proof_simp_suffix_elim<
@@ -321,19 +316,11 @@ pub fn lean_meta_grind_ac_diseq_cnstr_proof_erase_dup_elim<
     };
     x_5
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_idempotent_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_idempotent_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_diseq_cnstr_proof_core_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
@@ -502,19 +489,11 @@ pub fn lean_meta_grind_ac_diseq_cnstr_proof_simp_middle_elim<
     };
     x_5
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_erase0_rhs_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_erase0_rhs_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.DiseqCnstrProof.erase0.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_diseq_cnstr_proof_erase0_elim<
@@ -601,33 +580,17 @@ pub fn lean_meta_grind_ac_diseq_cnstr_proof_erase0_elim<
     };
     x_5
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_head_idempotent_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_head_idempotent_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.DiseqCnstrProof.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_diseq_cnstr_proof_ctor_elim<
@@ -716,27 +679,17 @@ pub fn lean_meta_grind_ac_diseq_cnstr_proof_ctor_elim<
     };
     x_6
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_ac_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_ac_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.erase0.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_erase0_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.erase0.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_erase0_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.EqCnstrProof.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_eq_cnstr_proof_ctor_elim<
@@ -754,58 +707,29 @@ pub fn lean_meta_grind_ac_eq_cnstr_proof_ctor_elim<
         call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_erase_dup_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_erase_dup_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.simp_prefix.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_prefix_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_prefix.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_prefix_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_tail_idempotent_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_tail_idempotent_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.core.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_core_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.core.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_core_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_ac.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_diseq_cnstr_proof_simp_ac_elim<
@@ -892,86 +816,41 @@ pub fn lean_meta_grind_ac_diseq_cnstr_proof_simp_ac_elim<
     };
     x_5
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_superpose_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.refl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_refl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.refl.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_refl_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.simp_suffix.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_suffix_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_suffix.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_suffix_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.simp_exact.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_exact_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_exact.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_exact_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.simp_middle.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_middle_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_middle.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_simp_middle_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_ac_eq_cnstr_proof_erase_dup_rhs_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_ac_eq_cnstr_proof_erase_dup_rhs_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2, 3), 4 => ([s u8 0] [o 0] [o 1]), 5 => ([s u8 0] [o 0] [o 1] [o 2]), 6 => ([s u8 0] [o 0] [o 1] [o 2]), 7 => ([s u8 0] [o 0] [o 1] [o 2]), 8 => ([s u8 0] [o 0] [o 1] [o 2] [o 3]), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2, 3, 4), 11 => (0, 1), 12 => (0, 1), 13 => (0, 1), _ => (0)
 }
 /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_exact.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_ac_diseq_cnstr_proof_simp_exact_elim<

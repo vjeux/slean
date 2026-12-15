@@ -121,60 +121,35 @@ pub fn lean_elab_term_do_to_term_kind_for_in_with_return_elim<A2, A4: lean_obj::
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Elab.Term.Do.Code.reassign.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_reassign_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.reassign.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_reassign_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.joinpoint.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_joinpoint_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.joinpoint.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_joinpoint_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.continue.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_continue_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.continue.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_continue_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.match.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_match_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.match.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_match_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.decl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_decl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.decl.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_decl_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
 /// `Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_elab_term_do_to_term_kind_nested_prbc_elim<A2, A4: lean_obj::Value>(
@@ -225,16 +200,11 @@ pub fn lean_elab_term_do_to_term_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lea
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
-/// `Lean.Elab.Term.Do.Code.break.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_break_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.break.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_break_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
 /// `Lean.Elab.Term.Do.ToTerm.Kind.forIn.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_elab_term_do_to_term_kind_for_in_elim<A2, A4: lean_obj::Value>(
@@ -260,158 +230,41 @@ pub fn lean_elab_term_do_to_term_kind_nested_pr_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Elab.Term.Do.Code.ite.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_ite_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.ite.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_ite_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.action.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_action_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.action.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_action_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.matchExpr.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_match_expr_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.matchExpr.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_match_expr_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.jmp.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_jmp_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.jmp.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_jmp_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.return.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_return_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.return.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_return_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Elab.Term.Do.Code.seq.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_code_seq_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_elab_term_do_code_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
-}
-/// `Lean.Elab.Term.Do.instInhabitedAlt._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_inst_inhabited_alt_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_3: lean_obj::Obj =
-            K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
-                .get()
-                .clone();
-        let i1_4: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_1.clone()],
-            0,
-        )
-        .finish();
-        i1_4
-    };
-    x_2
-}
-/// `Lean.Elab.Term.Do.instInhabitedAlt.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_inst_inhabited_alt_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    let x_4: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0)
-            .finish();
-    x_4
-}
-/// `Lean.Elab.Term.Do.instInhabitedAltExpr._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_inst_inhabited_alt_expr_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_4: lean_obj::Obj =
-            K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
-                .get()
-                .clone();
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [
-                i1_2.clone(),
-                i1_3.clone(),
-                i1_2.clone(),
-                i1_4.clone(),
-                i1_1.clone(),
-            ],
-            0,
-        )
-        .finish();
-        i1_5
-    };
-    x_2
-}
-/// `Lean.Elab.Term.Do.instInhabitedAltExpr.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_term_do_inst_inhabited_alt_expr_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_4: lean_obj::Obj = K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
-        0,
-        [
-            x_2.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_4.clone(),
-            x_1.clone(),
-        ],
-        0,
-    )
-    .finish();
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Elab.Term.Do.Code.seq.elim`: an eliminator (its IR's `case`).
+    pub fn lean_elab_term_do_code_seq_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1, 2), 1 => (0, 1, 2), 2 => (0, 1, 2, 3), 3 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2, 3, 4, 5), 9 => (0, 1, 2, 3, 4), 10 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 11 => (0, 1, 2), _ => (0)
 }
 /// `Lean.Elab.Term.Do.Code.ctorElim._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_elab_term_do_code_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(

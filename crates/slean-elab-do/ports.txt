@@ -414,10 +414,6 @@ Lean.Elab.Term.Do.Code.matchExpr.elim = derived::lean_elab_term_do_code_match_ex
 Lean.Elab.Term.Do.Code.jmp.elim = derived::lean_elab_term_do_code_jmp_elim
 Lean.Elab.Term.Do.Code.return.elim = derived::lean_elab_term_do_code_return_elim
 Lean.Elab.Term.Do.Code.seq.elim = derived::lean_elab_term_do_code_seq_elim
-Lean.Elab.Term.Do.instInhabitedAlt._redArg = derived::lean_elab_term_do_inst_inhabited_alt_red_arg
-Lean.Elab.Term.Do.instInhabitedAlt.default._redArg = derived::lean_elab_term_do_inst_inhabited_alt_default_red_arg
-Lean.Elab.Term.Do.instInhabitedAltExpr._redArg = derived::lean_elab_term_do_inst_inhabited_alt_expr_red_arg
-Lean.Elab.Term.Do.instInhabitedAltExpr.default._redArg = derived::lean_elab_term_do_inst_inhabited_alt_expr_default_red_arg
 Lean.Elab.Term.Do.Code.ctorElim._redArg = derived::lean_elab_term_do_code_ctor_elim_red_arg
 # ---- end of derived instances ----
 

@@ -130,11 +130,3 @@ pub fn lean_lsp_rpc_wire_format_v0_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Server.instInhabitedWithRpcRef._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_inst_inhabited_with_rpc_ref_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = call_l_lean_server_instinhabitedwithrpcref_default_redarg(x_1.clone());
-    x_2
-}

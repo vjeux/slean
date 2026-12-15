@@ -527,16 +527,6 @@ Lean.Doc.DocScope.ctorElim = derived::lean_doc_doc_scope_ctor_elim
 Lean.Doc.DocScope.local.elim = derived::lean_doc_doc_scope_local_elim
 Lean.Doc.DocScope.import.elim = derived::lean_doc_doc_scope_import_elim
 _private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr.match_1.splitter = derived::_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr_match_1_splitter
-_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr.match_1.splitter._redArg = derived::_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr_match_1_splitter_red_arg
-Lean.Doc.Data.instReprAttribute.repr._redArg = derived::lean_doc_data_inst_repr_attribute_repr_red_arg
-Lean.Doc.Data.instReprAttributes.repr._redArg = derived::lean_doc_data_inst_repr_attributes_repr_red_arg
-Lean.Doc.Data.instReprConst.repr._redArg = derived::lean_doc_data_inst_repr_const_repr_red_arg
-Lean.Doc.Data.instReprConvTactic.repr._redArg = derived::lean_doc_data_inst_repr_conv_tactic_repr_red_arg
-Lean.Doc.Data.instReprModuleName.repr._redArg = derived::lean_doc_data_inst_repr_module_name_repr_red_arg
-Lean.Doc.Data.instReprOption.repr._redArg = derived::lean_doc_data_inst_repr_option_repr_red_arg
-Lean.Doc.Data.instReprSyntax.repr._redArg = derived::lean_doc_data_inst_repr_syntax_repr_red_arg
-Lean.Doc.Data.instReprSyntaxCat.repr._redArg = derived::lean_doc_data_inst_repr_syntax_cat_repr_red_arg
-Lean.Doc.Data.instReprTactic.repr._redArg = derived::lean_doc_data_inst_repr_tactic_repr_red_arg
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

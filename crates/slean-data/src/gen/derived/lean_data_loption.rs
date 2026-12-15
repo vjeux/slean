@@ -17,106 +17,29 @@ pub fn lean_inst_inhabited_loption_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
-/// `Lean.LOption.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_loption_ctor_elim<A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(
-    _x_3: &A3,
-    x_4: A4,
-    x_6: A6,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
-    let x_7: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_4.clone(), x_6.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_7
+lean_types::lean_elim! {
+    /// `Lean.LOption.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_loption_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
+    case x_4 owned, k x_6 owned;
+    1 => (0), _ => k
 }
-/// `Lean.LOption.undef.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_loption_undef_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.LOption.undef.elim`: an eliminator (its IR's `case`).
+    pub fn lean_loption_undef_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    1 => (0), _ => k
 }
-/// `Lean.LOption.some.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_loption_some_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.LOption.some.elim`: an eliminator (its IR's `case`).
+    pub fn lean_loption_some_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    1 => (0), _ => k
 }
-/// `Lean.LOption.none.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_loption_none_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.LOption.none.elim`: an eliminator (its IR's `case`).
+    pub fn lean_loption_none_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    1 => (0), _ => k
 }
 /// `Lean.instBEqLOption`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_beq_loption<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
@@ -126,15 +49,6 @@ pub fn lean_inst_beq_loption<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
         x_2.clone(),
     ));
     x_3
-}
-/// `Lean.instBEqLOption._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_beq_loption_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_instbeqloption_beq_boxed_2(
-        lean_obj::Obj::boxed(0),
-        x_1.clone(),
-    ));
-    x_2
 }
 /// `Lean.instBEqLOption.beq`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_beq_loption_beq<A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(
@@ -212,86 +126,4 @@ pub fn lean_inst_beq_loption_beq<A2: lean_obj::Value, A3: lean_obj::Value, A4: l
         }
     };
     (x_5) != 0
-}
-/// `Lean.instBEqLOption.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_beq_loption_beq_red_arg<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
->(
-    x_1: A1,
-    x_2: A2,
-    x_3: A3,
-) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    match x_2
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-    {
-        0 => {
-            match x_3
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-            {
-                0 => {
-                    let x_4: u8 = 1u8;
-                    x_4
-                }
-                _ => {
-                    let x_5: u8 = 0u8;
-                    x_5
-                }
-            }
-        }
-        1 => {
-            match x_3
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-            {
-                1 => {
-                    let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-                    let x_7: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-                    let x_8: lean_obj::Obj =
-                        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1.clone())
-                            .apply(vec![x_6.clone(), x_7.clone()]);
-                    let x_9: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-                        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_8.clone()),
-                    );
-                    x_9
-                }
-                _ => {
-                    let x_10: u8 = 0u8;
-                    x_10
-                }
-            }
-        }
-        2 => {
-            match x_3
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
-            {
-                2 => {
-                    let x_11: u8 = 1u8;
-                    x_11
-                }
-                _ => {
-                    let x_12: u8 = 0u8;
-                    x_12
-                }
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
-}
-/// `Lean.instInhabitedLOption._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_loption_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
-}
-/// `Lean.instInhabitedLOption.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_loption_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
 }
