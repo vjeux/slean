@@ -1,6 +1,6 @@
 //! `cargo xtask release` (spec 035): slean's release archives, the toolchains `elan` installs as
 //! `vjeux/slean:v4.36.0-slean.<major>.<minor>.<patch>`, built and verified on our own machines
-//! (macOS's also by the manual `release-macos` workflow, DEC-7) and published only from ours.
+//! (or by the manual `release` workflow on GitHub's runners, DEC-7) and published only from ours.
 //!
 //! `build` stages a self-contained toolchain and writes it as a `.tar.zst` archive with its
 //! `.sha256` file, and never runs `gh` (FR1). `verify` checks an archive against elan 4.5.0's own
@@ -47,6 +47,10 @@ pub const USAGE: &str =
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
       the latest release once every platform is attached. --dry-run prints the writes instead.
+  release llvm --out DIR
+      Downloads LLVM's own Linux release of rustc's LLVM version into DIR and prints its bin
+      directory: the clang a Linux PGO build needs (one profile format for Rust and C) on a
+      machine without one, such as GitHub's runners in the release workflow (DEC-7).
 ";
 
 pub const LEAN_VERSION: &str = "4.36.0";
@@ -1305,7 +1309,7 @@ fn check_unpacked_with(
             let data = std::fs::read(&p).map_err(|e| e.to_string())?;
             // A stock file names the machine Lean's release was built on, which is not this one even
             // when the names agree: Lean's darwin build runs on GitHub's macOS runners, whose home
-            // is /Users/runner, as is ours in the release-macos workflow (DEC-7). Only the files
+            // is /Users/runner, as is ours in the release workflow (DEC-7). Only the files
             // this build made or changed are checked.
             if same_as_stock(stock, rel, &data) {
                 continue;
@@ -2586,6 +2590,71 @@ fn publish(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 035 DEC-7: `release llvm --out DIR`: LLVM's own Linux release of rustc's LLVM version,
+/// unpacked into DIR, whose `bin` directory is printed (for `$GITHUB_PATH`). A Linux PGO build
+/// compiles Lean's C with a clang of that version (`xtask slean --pgo` checks it: Rust's and C's
+/// profiles share one format), which GitHub's runners lack.
+fn llvm(args: &Args) -> Result<(), String> {
+    let out = PathBuf::from(args.value("out").ok_or("release llvm: --out DIR")?);
+    let vv = Command::new("rustc")
+        .arg("-vV")
+        .output()
+        .map_err(|e| format!("rustc -vV: {e}"))?;
+    let version = llvm_version(&String::from_utf8_lossy(&vv.stdout))
+        .ok_or("release llvm: `rustc -vV` names no LLVM version")?;
+    let name = llvm_release_name(&version, std::env::consts::ARCH)?;
+    let url = format!(
+        "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{name}.tar.xz"
+    );
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let file = out.join(format!("{name}.tar.xz"));
+    let fetched = Command::new("curl")
+        .args(["-fsSL", "--retry", "3", "-o"])
+        .arg(&file)
+        .arg(&url)
+        .status()
+        .map_err(|e| format!("curl: {e}"))?;
+    if !fetched.success() {
+        return Err(format!("release llvm: {url}: curl {fetched}"));
+    }
+    let unpacked = Command::new("tar")
+        .arg("-xJf")
+        .arg(&file)
+        .arg("-C")
+        .arg(&out)
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    let _ = std::fs::remove_file(&file);
+    if !unpacked.success() {
+        return Err(format!("release llvm: {}: tar {unpacked}", file.display()));
+    }
+    let bin = out.join(&name).join("bin");
+    if !bin.join("clang").is_file() {
+        return Err(format!("release llvm: no clang in {}", bin.display()));
+    }
+    println!("{}", bin.display());
+    Ok(())
+}
+
+/// The LLVM version `rustc -vV` names (`LLVM version: 23.1.5`).
+fn llvm_version(rustc_vv: &str) -> Option<String> {
+    rustc_vv
+        .lines()
+        .find_map(|l| l.strip_prefix("LLVM version: "))
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+/// The name of LLVM's Linux release of `version` for the machine `arch`: `LLVM-23.1.5-Linux-X64`.
+fn llvm_release_name(version: &str, arch: &str) -> Result<String, String> {
+    let a = match arch {
+        "x86_64" => "X64",
+        "aarch64" => "ARM64",
+        _ => return Err(format!("release llvm: no LLVM release for {arch}")),
+    };
+    Ok(format!("LLVM-{version}-Linux-{a}"))
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let sub = raw.first().cloned().unwrap_or_default();
@@ -2610,6 +2679,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
+        "llvm" => known(&[]).and_then(|_| llvm(&args)),
         _ => Err(format!("usage:\n{USAGE}")),
     }
 }
@@ -2618,6 +2688,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    /// spec 035 FR1, DEC-7: the release workflow's Linux PGO job fetches LLVM's own release of rustc's
+    /// LLVM version, named from `rustc -vV` and the machine's architecture.
+    #[test]
+    fn rustcs_llvm_names_its_linux_release() {
+        let vv = "rustc 1.100.1 (0123abcd 2026-12-01)\nbinary: rustc\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5\n";
+        assert_eq!(llvm_version(vv).as_deref(), Some("23.1.5"));
+        assert_eq!(llvm_version("rustc 1.100.1\n"), None);
+        assert_eq!(
+            llvm_release_name("23.1.5", "x86_64").unwrap(),
+            "LLVM-23.1.5-Linux-X64"
+        );
+        assert_eq!(
+            llvm_release_name("23.1.5", "aarch64").unwrap(),
+            "LLVM-23.1.5-Linux-ARM64"
+        );
+        assert!(llvm_release_name("23.1.5", "riscv64").is_err());
+    }
 
     /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
     /// `--remap-path-prefix`, so that `__FILE__` names no build machine's directory (a 1.4.0
@@ -2637,7 +2725,7 @@ mod tests {
 
     /// spec 035 FR4, DEC-7: a binary the archive carries verbatim from the stock toolchain may name
     /// the machine Lean's release was built on (GitHub's macOS runners, /Users/runner, as is the
-    /// release-macos workflow's own home): only a file that differs from stock's is checked.
+    /// release workflow's own home): only a file that differs from stock's is checked.
     #[test]
     fn stock_files_may_name_the_machine_lean_was_built_on() {
         let d = std::env::temp_dir().join(format!("slean-stock-same-{}", std::process::id()));

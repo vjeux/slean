@@ -1,8 +1,8 @@
 name: CI
 
 # By hand only (Actions, "Run workflow", any branch): vjeux, Dec 14 19:20 PT, "please stop this
-# altogether. Just use it to build mac prod builds". GitHub Actions builds macOS releases
-# (release-macos.yml); the lander's own gates check every push.
+# altogether. Just use it to build mac prod builds". GitHub Actions builds release archives
+# (release.yml); the lander's own gates check every push.
 on:
   workflow_dispatch:
 
