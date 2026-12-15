@@ -1708,6 +1708,31 @@ pub fn compile_modules(
     compile_modules_with(env, mods, dir, jobs, &CompileOptions::default())
 }
 
+/// spec 002 FR30: the global symbols the object code of module `info` defines, before any rename:
+/// each function's and each constant's C name (closed terms stay local) and the module's
+/// initializers, one per phase. A swapped module's renames are those of these that Rust defines.
+pub fn module_symbols(env: &dyn JitEnv, info: &ModuleInfo) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for n in &info.decls {
+        let Some(d) = env.decl(n) else { continue };
+        if !matches!(&*d, Decl::Fdecl { .. }) {
+            continue;
+        }
+        if d.params().is_empty() && is_closed_term(n) {
+            continue;
+        }
+        out.insert(super::c_name_of(env, &d));
+    }
+    for phases in [IrPhases::All, IrPhases::Runtime, IrPhases::Comptime] {
+        out.insert(module_init_fn_name(
+            &info.name,
+            info.package.as_deref(),
+            phases,
+        ));
+    }
+    out
+}
+
 /// [`compile_modules`] with [`CompileOptions`] (spec 002 FR30's whole-module archive of Init and
 /// Std: ported modules' originals renamed, functions in sections of their own).
 pub fn compile_modules_with(

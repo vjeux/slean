@@ -34,6 +34,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         &ir_source(args.value("ir-from").map(Path::new), &pkgs)?,
         &pkgs,
         None,
+        None,
         trace,
         &ar,
         util::jobs(&args),
@@ -179,6 +180,73 @@ pub fn renames(
     out
 }
 
+/// spec 002 FR30: the renames of the modules `infos` computed from their IR, no C object: for each
+/// module, the symbols its object code defines ([`slean_ir::jit::aot::module_symbols`]) that Rust
+/// defines (`replaced`), each named `slean_lean_<symbol>`. A module with none is not swapped.
+pub fn renames_from_ir(
+    env: &slean_ir::fileenv::FileEnv,
+    infos: &[Arc<slean_ir::fileenv::ModuleInfo>],
+    replaced: &BTreeSet<String>,
+) -> BTreeMap<String, BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    for info in infos {
+        let map: BTreeMap<String, String> = slean_ir::jit::aot::module_symbols(env, info)
+            .into_iter()
+            .filter(|s| replaced.contains(s))
+            .map(|s| {
+                let to = format!("slean_lean_{s}");
+                (s, to)
+            })
+            .collect();
+        if !map.is_empty() {
+            out.insert(info.name.to_string(), map);
+        }
+    }
+    out
+}
+
+/// How the IR's renames compare with the C originals': agreeing, or the symbols only one renames
+/// (the first few, by module).
+pub fn compare_renames(
+    c: &BTreeMap<String, BTreeMap<String, String>>,
+    ir: &BTreeMap<String, BTreeMap<String, String>>,
+) -> String {
+    let flat =
+        |m: &BTreeMap<String, BTreeMap<String, String>>| -> BTreeSet<(String, String, String)> {
+            m.iter()
+                .flat_map(|(module, map)| {
+                    map.iter()
+                        .map(move |(a, b)| (module.clone(), a.clone(), b.clone()))
+                })
+                .collect()
+        };
+    let (c, ir) = (flat(c), flat(ir));
+    let only_c: Vec<String> = c
+        .difference(&ir)
+        .take(8)
+        .map(|(m, a, _)| format!("{m}:{a}"))
+        .collect();
+    let only_ir: Vec<String> = ir
+        .difference(&c)
+        .take(8)
+        .map(|(m, a, _)| format!("{m}:{a}"))
+        .collect();
+    if only_c.is_empty() && only_ir.is_empty() {
+        format!(
+            "renames from the IR agree with the C originals' ({} symbols)",
+            c.len()
+        )
+    } else {
+        format!(
+            "renames from the IR differ from the C originals': {} only from C (e.g. {}), {} only from the IR (e.g. {})",
+            c.difference(&ir).count(),
+            only_c.join(" "),
+            ir.difference(&c).count(),
+            only_ir.join(" ")
+        )
+    }
+}
+
 /// The code-generation passes `SLEAN_OFF` switches off for the archive's compiler (spec 015 FR23-FR27),
 /// as `-off=<pass>` items: part of the compiler's key, so that an archive compiled with all of them
 /// is never reused for a build that switches one off, nor the other way round.
@@ -238,6 +306,7 @@ pub fn build(
     lib_lean: &Path,
     pkgs: &[String],
     ported: Option<&BTreeSet<&str>>,
+    replaced: Option<&BTreeSet<String>>,
     trace: bool,
     ar: &str,
     jobs: usize,
@@ -249,7 +318,9 @@ pub fn build(
             lib_lean.display()
         ));
     }
-    let renamed = renames(&out.join("lib").join("orig"), &modules, ported);
+    // The C originals' renames: the archive's when Rust's symbols are not at hand (`xtask cold-tail`
+    // alone), and the check of the IR's while C originals are still made.
+    let from_orig = renames(&out.join("lib").join("orig"), &modules, ported);
     let mut irs = vec![];
     for m in &modules {
         let p = lib_lean.join(format!("{}.ir", m.replace('.', "/")));
@@ -266,7 +337,16 @@ pub fn build(
         if trace { "+trace" } else { "" },
         codegen_off()
     );
-    let key = cache_key(&compiler, &irs, &renamed);
+    // With Rust's symbols at hand the renames are the IR's, a function of the IR and of `replaced`,
+    // which the key covers in their place (so a cache hit opens no IR).
+    let key_renames = match replaced {
+        Some(r) => BTreeMap::from([(
+            "\0replaced".to_string(),
+            r.iter().map(|s| (s.clone(), String::new())).collect(),
+        )]),
+        None => from_orig.clone(),
+    };
+    let key = cache_key(&compiler, &irs, &key_renames);
     drop(irs);
     let dir = out.join("cold-tail").join(pkgs.concat());
     let archive = out.join("lib").join(archive_name(pkgs));
@@ -290,6 +370,18 @@ pub fn build(
         .filter(|m| wanted.contains(m.name.to_string().as_str()))
         .map(Arc::new)
         .collect();
+    // spec 002 FR30: the renames as the IR gives them (no C object): the symbols each module's object
+    // code defines that Rust defines. Checked against the C originals' while those are made.
+    let renamed = match replaced {
+        Some(replaced) => {
+            let from_ir = renames_from_ir(&env, &infos, replaced);
+            if !from_orig.is_empty() {
+                eprintln!("cold-tail: {}", compare_renames(&from_orig, &from_ir));
+            }
+            from_ir
+        }
+        None => from_orig,
+    };
     let opts = slean_ir::jit::aot::CompileOptions {
         renamed: renamed
             .iter()
@@ -399,6 +491,39 @@ mod tests {
         let swapped: BTreeSet<&str> = ["Std.Q"].into_iter().collect();
         assert!(renames(&d, &["Std.P".into(), "Std.Q".into()], Some(&swapped)).is_empty());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 002 FR30: a swapped module's renames come from its IR: the symbols its object code defines
+    /// (its functions' and constants' C names, its initializers) that Rust defines, each named
+    /// `slean_lean_<symbol>`; a module none of whose symbols Rust defines is not renamed.
+    #[test]
+    fn renames_come_from_the_ir() {
+        let Ok(lib) = lib_lean() else {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT, elan)");
+            return;
+        };
+        let env = slean_ir::fileenv::FileEnv::open_modules(
+            &[slean_ir::Name::from_dotted("Init.Prelude")],
+            &[lib],
+        )
+        .unwrap();
+        let infos: Vec<Arc<slean_ir::fileenv::ModuleInfo>> = env
+            .module_infos()
+            .into_iter()
+            .filter(|m| m.name.to_string() == "Init.Prelude")
+            .map(Arc::new)
+            .collect();
+        let syms = slean_ir::jit::aot::module_symbols(&env, &infos[0]);
+        assert!(syms.contains("initialize_Init_Prelude"));
+        let one = syms.iter().find(|s| s.starts_with("l_")).unwrap().clone();
+        let replaced: BTreeSet<String> = [one.clone(), "l_not_a_prelude_symbol".to_string()].into();
+        let r = renames_from_ir(&env, &infos, &replaced);
+        assert_eq!(r.len(), 1);
+        assert_eq!(
+            r["Init.Prelude"],
+            BTreeMap::from([(one.clone(), format!("slean_lean_{one}"))])
+        );
+        assert!(renames_from_ir(&env, &infos, &BTreeSet::new()).is_empty());
     }
 
     /// spec 002 FR30: `--ir-from` lists a slean-built library's modules of the packages from their
