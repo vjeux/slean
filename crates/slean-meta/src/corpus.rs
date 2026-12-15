@@ -115,6 +115,8 @@ struct Corpus {
     reducibility: Option<std::io::BufWriter<std::fs::File>>,
     /// The constants (their name ids and names) of the `const` nodes made since the last commit.
     pending_consts: Vec<(u64, lean_types::init::prelude::Name)>,
+    /// The name ids that have their row (a constant is named by a node per universe instance).
+    described: std::collections::HashSet<u64>,
     /// Structural tables: the same term always gets the same id, whatever its object.
     name_ids: HashMap<NKey, u64>,
     level_ids: HashMap<LKey, u64>,
@@ -199,6 +201,9 @@ impl Corpus {
     /// the reducibility rows of the constants their `const` nodes name, read from `env`.
     fn commit(&mut self, env: &slean_core::rt::views::Environment) {
         for (nid, name) in std::mem::take(&mut self.pending_consts) {
+            if !self.described.insert(nid) {
+                continue;
+            }
             let row = self.reducibility_row(env, nid, &name);
             if let Some(r) = self.reducibility.as_mut() {
                 let _ = r.write_all(row.as_bytes());
@@ -725,6 +730,9 @@ fn flush(c: &mut Corpus, force: bool) {
     }
     c.last_flush = Some(now);
     let Some(d) = dir() else { return };
+    if let Some(r) = c.reducibility.as_mut() {
+        let _ = r.flush();
+    }
     if let Some(t) = c.terms.as_mut() {
         let _ = t.flush();
     }
