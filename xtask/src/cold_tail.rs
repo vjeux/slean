@@ -18,8 +18,8 @@ use std::sync::Arc;
 use crate::util::{self, Args};
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["out", "jobs", "ar", "packages"])?;
-    args.check(&["out", "jobs", "ar", "packages", "trace"])?;
+    let args = Args::parse(args, &["out", "jobs", "ar", "packages", "ir-from"])?;
+    args.check(&["out", "jobs", "ar", "packages", "ir-from", "trace"])?;
     let root = util::repo_root();
     let out = args
         .value("out")
@@ -31,7 +31,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let trace = args.has("trace");
     let archive = build(
         &out,
-        &lib_lean()?,
+        &ir_source(args.value("ir-from").map(Path::new), &pkgs)?,
         &pkgs,
         None,
         trace,
@@ -40,6 +40,56 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     )?;
     eprintln!("cold-tail: {}", archive.display());
     Ok(())
+}
+
+/// spec 002 FR30: the modules of `pkgs` (Init, Std, ...) a library built by slean holds in `dir` as
+/// `.slean` files: its own files and its store's modules.
+pub fn slean_modules(dir: &Path, pkgs: &[String]) -> Vec<String> {
+    let in_pkgs = |m: &str| {
+        pkgs.iter().any(|p| {
+            m == p
+                || m.strip_prefix(p.as_str())
+                    .is_some_and(|r| r.starts_with('.'))
+        })
+    };
+    let mut out: BTreeSet<String> = slean_db::native::store_modules(&dir.to_string_lossy())
+        .into_iter()
+        .filter(|m| in_pkgs(m))
+        .collect();
+    for pkg in pkgs {
+        if dir.join(format!("{pkg}.slean")).is_file() {
+            out.insert(pkg.to_string());
+        }
+        let mut files = vec![];
+        util::walk(&dir.join(pkg), &mut files);
+        for f in files {
+            let Ok(rel) = f.strip_prefix(dir) else {
+                continue;
+            };
+            if let Some(m) = rel.to_string_lossy().strip_suffix(".slean") {
+                out.insert(m.replace('/', "."));
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// spec 002 FR30: the directory of IR the archive is compiled from: the release's `lib/lean`, or
+/// with `ir_from` the IR of the library built by slean there (`xtask bootstrap`'s B1), written out
+/// of its `.slean` files.
+pub fn ir_source(ir_from: Option<&Path>, pkgs: &[String]) -> Result<PathBuf, String> {
+    let Some(dir) = ir_from else {
+        return lib_lean();
+    };
+    let mods = slean_modules(dir, pkgs);
+    if mods.is_empty() {
+        return Err(format!(
+            "cold-tail: {}: no {} module in a .slean",
+            dir.display(),
+            pkgs.join(", ")
+        ));
+    }
+    slean_ir::jit::shim::slean_ir_dir(&[dir.to_path_buf()], &mods)
 }
 
 /// The stock toolchain's `lib/lean`, whose IR the archive is compiled from (`LEAN_SYSROOT`, else
@@ -326,6 +376,28 @@ mod tests {
         // nothing.
         let swapped: BTreeSet<&str> = ["Std.Q"].into_iter().collect();
         assert!(renames(&d, &["Std.P".into(), "Std.Q".into()], Some(&swapped)).is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 002 FR30: `--ir-from` lists a slean-built library's modules of the packages from their
+    /// `.slean` files, nothing else (no `.olean`, no other package).
+    #[test]
+    fn slean_files_list_the_packages_modules() {
+        let d = std::env::temp_dir().join(format!("slean-cold-tail-slean-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for f in [
+            "Init.slean",
+            "Init/A.slean",
+            "Init/A.olean",
+            "Std/B/C.slean",
+            "Lake/X.slean",
+        ] {
+            let p = d.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"").unwrap();
+        }
+        let pkgs = vec!["Init".to_string(), "Std".to_string()];
+        assert_eq!(slean_modules(&d, &pkgs), vec!["Init", "Init.A", "Std.B.C"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
