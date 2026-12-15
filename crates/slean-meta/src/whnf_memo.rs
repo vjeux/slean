@@ -29,8 +29,62 @@ use lean_types::monad::MetaM;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-/// The most entries a thread keeps (cleared whole when full).
+/// The most entries a thread keeps: two generations of `CAP / 2` (a hit in the old one moves the
+/// entry to the young one; the old one is dropped when the young one fills), an approximate LRU.
 const CAP: usize = 300_000;
+
+/// The most entries one key keeps (the same term under different local declarations).
+const PER_KEY: usize = 4;
+
+/// The fewest nanoseconds a call must take to be recorded: a cheaper call costs less than
+/// recording it and checking its entry (`SLEAN_INTERNAL_WHNF_MEMO_MIN` overrides it). Time, not
+/// heartbeats: the calls worth memoizing (37427's) allocate little and compute much.
+fn min_cost() -> u64 {
+    static MIN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MIN.get_or_init(|| {
+        std::env::var("SLEAN_INTERNAL_WHNF_MEMO_MIN")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(4000)
+    })
+}
+
+/// The cost table's size (direct-mapped by `Expr.Data`).
+const COST_SLOTS: usize = 1 << 16;
+
+thread_local! {
+    /// The heartbeats each term (by `Expr.Data`, direct-mapped) took the last time it was
+    /// reduced: a term first seen, or last seen cheap, is reduced with no bookkeeping beyond
+    /// this, so that the memo costs nothing where it cannot pay (a call's bookkeeping holds its
+    /// term, which also costs the term's in-place updates).
+    static COSTS: RefCell<Vec<(u64, u64)>> = RefCell::new(vec![(0, 0); COST_SLOTS]);
+}
+
+fn cost_slot(data: u64) -> usize {
+    ((data ^ (data >> 29) ^ (data >> 47)) as usize) & (COST_SLOTS - 1)
+}
+
+/// The heartbeats `data`'s term took last, if this thread saw it.
+fn known_cost(data: u64) -> Option<u64> {
+    COSTS.with(|c| {
+        let (d, cost) = c.borrow()[cost_slot(data)];
+        (d == data).then_some(cost)
+    })
+}
+
+fn note_cost(data: u64, cost: u64) {
+    COSTS.with(|c| c.borrow_mut()[cost_slot(data)] = (data, cost));
+}
+
+thread_local! {
+    /// `fvar_closure`'s sets and stack, kept between calls (a fresh set's growth cost more than
+    /// the walk).
+    static SCRATCH: RefCell<(
+        slean_leanobj::fx::FxHashSet<usize>,
+        slean_leanobj::fx::FxHashSet<usize>,
+        Vec<Expr>,
+    )> = RefCell::new(Default::default());
+}
 
 /// A recorded cache insert: the `Meta.Cache` field, its key and value.
 #[derive(Clone)]
@@ -47,7 +101,17 @@ struct Entry {
     /// addresses stay theirs.
     parts: [u64; 12],
     _held: Vec<Obj>,
+    /// The local declarations the call could read: those of the term's free variables, closed
+    /// over their types and values (`fvar_closure`), as (fvar id, declaration object). A hit needs
+    /// the local context to map each id to that very object, whatever else it holds.
+    decls: Vec<(Obj, Obj)>,
+    /// `currRecDepth` when recorded: a hit needs a depth at most this, so that it cannot skip a
+    /// `maxRecDepth` error the real call would raise.
+    depth: u64,
     result: Expr,
+    /// The result was the term itself (whnf left it as it was): a hit returns the caller's term,
+    /// so that the callers' pointer-equality checks (`r == e`: nothing changed) still see it.
+    result_is_input: bool,
     ngen: u64,
     heartbeats: u64,
     inserts: Vec<Insert>,
@@ -61,6 +125,8 @@ struct Stats {
     stores: u64,
     not_ok: u64,
     impure: u64,
+    /// Pure calls not recorded: cheaper than `min_cost`.
+    cheap: u64,
     clears: u64,
     /// Misses whose term was seen last with other context parts: which parts differed.
     part_diffs: [u64; 12],
@@ -102,9 +168,97 @@ fn note_miss(data: u64, parts: &[u64; 12]) {
 #[derive(Default)]
 struct Memo {
     env: usize,
-    map: HashMap<[u64; 2], Entry>,
+    /// The young generation and the old one.
+    map: HashMap<[u64; 2], Vec<Entry>>,
+    old: HashMap<[u64; 2], Vec<Entry>>,
+    /// Entries in `map`.
+    young_len: usize,
     stats: Stats,
     last_dump: Option<std::time::Instant>,
+}
+
+/// The local declarations of `e`'s free variables, closed over their types and values, as (fvar
+/// id, declaration object) pairs; `None` when a free variable is not in `lctx`.
+fn fvar_closure(
+    lctx: &lean_types::lean::local_context::LocalContext,
+    e: &Expr,
+) -> Option<Vec<(Obj, Obj)>> {
+    use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
+    use slean_core::rt::views::ExprView;
+    let map = lctx.fvar_id_to_decl();
+    let mut out: Vec<(Obj, Obj)> = Vec::new();
+    let mut scratch = SCRATCH.with(|s| std::mem::take(&mut *s.borrow_mut()));
+    let (seen_fv, seen_e, stack) = (&mut scratch.0, &mut scratch.1, &mut scratch.2);
+    seen_fv.clear();
+    seen_e.clear();
+    stack.clear();
+    stack.push(e.clone());
+    let r = (|| {
+        while let Some(x) = stack.pop() {
+            if !x.has_fvar() || !seen_e.insert(x.as_obj().addr()) {
+                continue;
+            }
+            match x.view() {
+                ExprView::Fvar { fvar_id } => {
+                    if !seen_fv.insert(fvar_id.as_obj().addr()) {
+                        continue;
+                    }
+                    let d = map.find(fvar_id)?;
+                    out.push((fvar_id.as_obj().clone(), d.as_obj().clone()));
+                    match d.view() {
+                        LocalDeclView::Cdecl { r#type, .. } => stack.push(r#type.clone()),
+                        LocalDeclView::Ldecl { r#type, value, .. } => {
+                            stack.push(r#type.clone());
+                            stack.push(value.clone());
+                        }
+                    }
+                }
+                ExprView::App { r#fn, arg } => {
+                    stack.push(r#fn.clone());
+                    stack.push(arg.clone());
+                }
+                ExprView::Lam {
+                    binder_type, body, ..
+                }
+                | ExprView::ForallE {
+                    binder_type, body, ..
+                } => {
+                    stack.push(binder_type.clone());
+                    stack.push(body.clone());
+                }
+                ExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => {
+                    stack.push(r#type.clone());
+                    stack.push(value.clone());
+                    stack.push(body.clone());
+                }
+                ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
+                ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
+                _ => {}
+            }
+        }
+        Some(())
+    })();
+    stack.clear();
+    if seen_e.capacity() > 1 << 16 {
+        *seen_e = Default::default();
+    }
+    SCRATCH.with(|s| *s.borrow_mut() = scratch);
+    r.map(|()| out)
+}
+
+/// Whether `lctx` maps each recorded fvar id to the recorded declaration object.
+fn decls_match(lctx: &lean_types::lean::local_context::LocalContext, decls: &[(Obj, Obj)]) -> bool {
+    use lean_types::lean::local_context::LocalContextApi as _;
+    let map = lctx.fvar_id_to_decl();
+    decls.iter().all(|(fv, d)| {
+        map.find(<lean_types::lean::expr::FVarId as Value>::cast_ref(fv))
+            .is_some_and(|x| x.as_obj().addr() == d.addr())
+    })
 }
 
 thread_local! {
@@ -247,11 +401,11 @@ fn replay_insert(m: &mut MetaM<'_>, ins: &Insert) {
 }
 
 /// What a `whnf` call reads of its contexts, as numbers, with the objects they name. Meta's: the
-/// configuration's key, `zetaDeltaSet`, the local context, the local instances, `defEqCtx?` and
-/// `synthPendingDepth` by object, and its flags (`trackZetaDelta`, `univApprox`,
-/// `inTypeClassResolution`, `cacheInferType`). Core's: its cold part (options, limits, file) by
-/// object, `currRecDepth` (a hit at another depth could skip a `maxRecDepth` error), its option
-/// flags and the two booleans. Not `ref` (only a normal return is recorded, and it logs nothing).
+/// configuration's key, `zetaDeltaSet`, the local instances, `defEqCtx?` and `synthPendingDepth`
+/// by object, and its flags (`trackZetaDelta`, `univApprox`, `inTypeClassResolution`,
+/// `cacheInferType`). Core's: its cold part (options, limits, file) by object, its option flags and
+/// the two booleans. Not `ref` (only a normal return is recorded, and it logs nothing). The local
+/// context and `currRecDepth` are checked apart (`Entry::decls`, `Entry::depth`).
 fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
     use lean_types::lean::core_m::ContextApi as _;
     let mc = m.context();
@@ -261,6 +415,10 @@ fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
     parts[0] = mc.keyed_config().key();
     if let Some(c) = o.ctor().filter(|c| c.num_objs() > 5) {
         for i in 1..=5 {
+            // Not the local context (field 2): the entry names the declarations it read.
+            if i == 2 {
+                continue;
+            }
             parts[i] = c.field(i).addr() as u64;
             held.push(c.field(i).clone());
         }
@@ -272,7 +430,7 @@ fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
     let cc = m.inner().ctx();
     parts[7] = cc.to_cold().as_obj().addr() as u64;
     held.push(cc.to_cold().as_obj().clone());
-    parts[8] = cc.curr_rec_depth().to_u64().unwrap_or(u64::MAX);
+    // Not `currRecDepth`: the entry records it, and a hit needs a depth at most that.
     parts[9] = u64::from(cc.option_flags());
     parts[10] = u64::from(cc.suppress_elab_errors()) | u64::from(cc.is_recording_deps()) << 1;
     (parts, held)
@@ -303,28 +461,76 @@ pub fn whnf(
     if custom {
         return f(m, e);
     }
+    // A term first seen, or last seen cheap: reduce it, noting what it took.
+    let data = e.data();
+    if known_cost(data).is_none_or(|c| c < min_cost()) {
+        let t = std::time::Instant::now();
+        let r = f(m, e);
+        note_cost(data, t.elapsed().as_nanos() as u64);
+        return r;
+    }
     let env = m.inner().with_state(|s| s.env().as_obj().addr());
     let (parts, held_ctx) = context_parts(m);
+    let depth = {
+        use lean_types::lean::core_m::ContextApi as _;
+        m.inner()
+            .ctx()
+            .curr_rec_depth()
+            .to_u64()
+            .unwrap_or(u64::MAX)
+    };
     let key = [e.data(), hash_parts(&parts)];
     // A hit.
     let found = MEMO.with(|memo| {
         let mut memo = memo.borrow_mut();
+        let memo = &mut *memo;
         if memo.env != env {
             memo.map.clear();
+            memo.old.clear();
+            memo.young_len = 0;
             memo.env = env;
         }
         memo.stats.lookups += 1;
-        memo.map
+        let lctx = m.lctx();
+        let fits = |en: &Entry| {
+            en.parts == parts
+                && depth <= en.depth
+                && slean_leanobj::expr_eq::expr_equal(&en.e, &e)
+                && decls_match(lctx, &en.decls)
+        };
+        let hit = |en: &Entry| {
+            (
+                if en.result_is_input {
+                    e.clone()
+                } else {
+                    en.result.clone()
+                },
+                en.ngen,
+                en.heartbeats,
+                en.inserts.clone(),
+            )
+        };
+        if let Some(en) = memo
+            .map
             .get(&key)
-            .filter(|en| en.parts == parts && slean_leanobj::expr_eq::expr_equal(&en.e, &e))
-            .map(|en| {
-                (
-                    en.result.clone(),
-                    en.ngen,
-                    en.heartbeats,
-                    en.inserts.clone(),
-                )
-            })
+            .and_then(|v| v.iter().find(|en| fits(en)))
+        {
+            return Some(hit(en));
+        }
+        // The old generation: a hit moves the entry to the young one.
+        let pos = memo
+            .old
+            .get(&key)
+            .and_then(|v| v.iter().position(|en| fits(en)))?;
+        let v = memo.old.get_mut(&key).expect("found");
+        let en = v.swap_remove(pos);
+        if v.is_empty() {
+            memo.old.remove(&key);
+        }
+        let r = hit(&en);
+        memo.young_len += 1;
+        memo.map.entry(key).or_default().push(en);
+        Some(r)
     });
     if let Some((result, ngen, heartbeats, inserts)) = found {
         if headroom(m, heartbeats) {
@@ -347,12 +553,13 @@ pub fn whnf(
             return Ok(result);
         }
         MEMO.with(|memo| memo.borrow_mut().stats.guarded += 1);
-    } else {
+    } else if stats_on() {
         note_miss(e.data(), &parts);
     }
     // A recorded call.
     let before = snap(m);
     let hb = crate::exact_index::heartbeats();
+    let t0 = std::time::Instant::now();
     LOG.with(|l| l.borrow_mut().push(Vec::new()));
     let held = e.clone();
     let r = f(m, e);
@@ -368,28 +575,63 @@ pub fn whnf(
         Ok(result) => {
             let after = snap(m);
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
-            if replayable(&before, &after, &inserts) && headroom(m, delta) {
+            let took = t0.elapsed().as_nanos() as u64;
+            note_cost(data, took);
+            let pure = replayable(&before, &after, &inserts);
+            let cheap = took < min_cost();
+            if pure && cheap {
+                MEMO.with(|memo| memo.borrow_mut().stats.cheap += 1);
+            }
+            let decls = if pure && !cheap && headroom(m, delta) {
+                fvar_closure(m.lctx(), &held)
+            } else {
+                None
+            };
+            if let Some(decls) = decls {
                 MEMO.with(|memo| {
                     let mut memo = memo.borrow_mut();
-                    if memo.map.len() >= CAP {
-                        memo.map.clear();
+                    let memo = &mut *memo;
+                    if memo.young_len >= CAP / 2 {
+                        memo.old = std::mem::take(&mut memo.map);
+                        memo.young_len = 0;
                         memo.stats.clears += 1;
                     }
                     memo.stats.stores += 1;
-                    memo.map.insert(
-                        key,
-                        Entry {
-                            e: held,
-                            parts,
-                            _held: held_ctx,
-                            result: result.clone(),
-                            ngen: after.idx - before.idx,
-                            heartbeats: delta,
-                            inserts,
-                        },
-                    );
+                    let v = memo.map.entry(key).or_default();
+                    // The same problem recorded again (at another depth): keep the deepest.
+                    if let Some(en) = v.iter_mut().find(|en| {
+                        en.parts == parts
+                            && en.decls.len() == decls.len()
+                            && en
+                                .decls
+                                .iter()
+                                .zip(&decls)
+                                .all(|(a, b)| a.1.addr() == b.1.addr())
+                            && slean_leanobj::expr_eq::expr_equal(&en.e, &held)
+                    }) {
+                        en.depth = en.depth.max(depth);
+                        return;
+                    }
+                    if v.len() >= PER_KEY {
+                        v.remove(0);
+                        memo.young_len -= 1;
+                    }
+                    let result_is_input = result.as_obj().addr() == held.as_obj().addr();
+                    v.push(Entry {
+                        e: held,
+                        parts,
+                        _held: held_ctx,
+                        decls,
+                        depth,
+                        result_is_input,
+                        result: result.clone(),
+                        ngen: after.idx - before.idx,
+                        heartbeats: delta,
+                        inserts,
+                    });
+                    memo.young_len += 1;
                 });
-            } else {
+            } else if !pure {
                 MEMO.with(|memo| memo.borrow_mut().stats.impure += 1);
             }
         }
@@ -397,6 +639,12 @@ pub fn whnf(
     }
     dump();
     r
+}
+
+/// Whether counts are written (`SLEAN_INTERNAL_WHNF_MEMO_STATS` names a file).
+fn stats_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("SLEAN_INTERNAL_WHNF_MEMO_STATS").is_ok())
 }
 
 /// Appends this thread's counts to `SLEAN_INTERNAL_WHNF_MEMO_STATS`'s file every 10 s.
@@ -420,7 +668,7 @@ fn dump() {
         memo.last_dump = Some(now);
         let s = &memo.stats;
         let line = format!(
-            "{{\"tid\":\"{:?}\",\"lookups\":{},\"hits\":{},\"guarded\":{},\"stores\":{},\"not_ok\":{},\"impure\":{},\"clears\":{},\"entries\":{},\"same_parts_misses\":{},\"part_diffs\":{:?}}}\n",
+            "{{\"tid\":\"{:?}\",\"lookups\":{},\"hits\":{},\"guarded\":{},\"stores\":{},\"not_ok\":{},\"impure\":{},\"cheap\":{},\"clears\":{},\"entries\":{},\"same_parts_misses\":{},\"part_diffs\":{:?}}}\n",
             std::thread::current().id(),
             s.lookups,
             s.hits,
@@ -428,8 +676,9 @@ fn dump() {
             s.stores,
             s.not_ok,
             s.impure,
+            s.cheap,
             s.clears,
-            memo.map.len(),
+            memo.young_len,
             s.same_parts_misses,
             s.part_diffs
         );
