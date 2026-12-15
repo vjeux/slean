@@ -186,6 +186,7 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         .enumerate()
         .filter_map(|(i, (_, old, _))| Some((i as u32, old.clone()?)))
         .collect();
+    let t = std::time::Instant::now();
     let base = Baseline::build(&roots)?;
     let mut rw = Rewrite::new(&base);
     // No walk for external objects here: through the initializers' interpreted closures the values
@@ -216,6 +217,13 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         named: named.len(),
         rerun: 0,
     };
+    stats!(
+        "slean-image: initializers' state: {} older objects indexed, {} references to them, {} copies, in {:?}",
+        base.index.len(),
+        rw.patches.len(),
+        rw.dirty.len(),
+        t.elapsed()
+    );
     let state = Obj::new_ctor(
         0,
         [
