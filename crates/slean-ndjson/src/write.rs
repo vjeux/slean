@@ -629,6 +629,51 @@ mod tests {
         v
     }
 
+    /// spec 014 FR11: `LeanExport.parseStream` reads through this codec too, so what Lean's reader
+    /// takes the codec takes as Lean's reader does: an `opaque` record without `isUnsafe` is safe.
+    #[test]
+    fn an_opaque_without_is_unsafe_is_safe() {
+        let mut a = Arenas::default();
+        let l = br#"{"opaque":{"all":[1],"levelParams":[],"name":1,"type":2,"value":3}}"#;
+        match crate::parse::parse_line(l, &mut a).expect("an opaque record") {
+            Rec::Decl(d) => match *d {
+                crate::parse::DRec::Opaque {
+                    is_unsafe, value, ..
+                } => {
+                    assert!(!is_unsafe);
+                    assert_eq!(value, 3);
+                }
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// spec 014 FR11: a definitional height past 2^32 is taken modulo 2^32, as Lean's reader takes
+    /// it (`.regular level.toUInt32`), whatever its number of digits.
+    #[test]
+    fn a_height_past_2_32_wraps() {
+        for (digits, want) in [
+            ("4294967297", 1u32),
+            ("12", 12),
+            ("18446744073709551617", 1),
+        ] {
+            let l = format!(
+                r#"{{"def":{{"all":[1],"hints":{{"regular":{digits}}},"levelParams":[],"name":1,"safety":"safe","type":2,"value":3}}}}"#
+            );
+            let mut a = Arenas::default();
+            match crate::parse::parse_line(l.as_bytes(), &mut a).expect("a definition") {
+                Rec::Decl(d) => match *d {
+                    crate::parse::DRec::Def { hints, .. } => {
+                        assert_eq!(hints, crate::ReducibilityHints::Regular(want), "{digits}")
+                    }
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
     /// spec 014 FR11: what the writer writes, both decoders read back, as the same record.
     #[test]
     fn records_read_back() {

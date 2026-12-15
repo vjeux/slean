@@ -108,7 +108,7 @@ Every stage below runs in parallel across disjoint crates except where a depende
 3. **Public `README.md` & `v4.36.0-slean.1.0.0` release (`coordinator`, `perf-db`, on vjeux's go-ahead):** *(done)* replace placeholder README with `elan` install instructions + honest all-Rust PGO `lean-bench` scorecard; publish `v4.36.0-slean.1.0.0` (and `stable`) on `vjeux/slean`.
 4. **Delete hybrid swap glue (`oracle`, `frontend`, `IR`, `compiler-ir` — after Gate 0):** remove `originals`, `SLEAN_RUST`/`SLEAN_RUST_CHECK`/`port::enabled` dispatch, `slean-leanobj` hybrid swap/crosscheck code, ~17,000 eager startup `dynsym::find` lookups, `porting/translate.tsv`, and hybrid-only `lean-patches`; prune `lean-calls` (20.4k LOC) and `lean-glue` strictly to `Init`/`Std`.
 5. **Collapse duplicated crates & helpers:**
-   - Unify `slean-export` + `slean-leanexport` onto one NDJSON codec (`kernel-perf`, `perf-kernel`) + upstream `#16705` peak-RAM cut (1,076 → 363 MB).
+   - *(done)* Unify `slean-export` + `slean-leanexport` onto one NDJSON codec (`kernel-perf`, `perf-kernel`) + upstream `#16705` peak-RAM cut (1,076 → 363 MB): `slean-export` is gone, `slean-olean` and `slean-leanexport` write through `slean-ndjson`, `LeanExport.parseStream` reads through it (Dec 15), and `slean-leanexport`'s `visited.rs` is `#16705`'s `IndexSet`.
    - Wire `slean-build`'s daemon/action-cache directly onto `slean-lake` and delete `slean-build`'s duplicate Lake TOML/manifest/DAG parser (`IR`, `perf-daemon`).
    - Memoize `slean_record::keyed::ext_fp` (`perf-daemon`; `slean-hooks`, superseded by `slean-record`, was deleted on Dec 13, `frontend`).
    - Consolidate `slean-core` (`frontend`, `olean/db`): `slean-lean-core` was merged into `slean-core` on Dec 13 (`frontend`).

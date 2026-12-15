@@ -335,11 +335,12 @@ fn hints(p: &mut P<'_>) -> JResult<ReducibilityHints> {
     while let Some(k) = o.next_key(p)? {
         match &*k {
             "regular" => {
-                let v = p.u64()?;
-                match u32::try_from(v) {
-                    Ok(v) => h = Some(ReducibilityHints::Regular(v)),
-                    Err(_) => return p.err("definitional height too large"),
-                }
+                // The height modulo 2^32, as Lean's reader takes it (`LeanExport/Parse.lean`'s
+                // `parseDefnInfo`: `.regular level.toUInt32`), from any number of digits.
+                let v = p.digits()?.bytes().fold(0u32, |v, c| {
+                    v.wrapping_mul(10).wrapping_add(u32::from(c - b'0'))
+                });
+                h = Some(ReducibilityHints::Regular(v));
             }
             _ => return p.err(format!("unknown hints field {k:?}")),
         }
@@ -525,7 +526,9 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
         "opaque" => DRec::Opaque {
             cval,
             value: need(p, f.value, "value")?,
-            is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
+            // Safe when left out, as Lean's reader takes it (`LeanExport/Parse.lean`'s
+            // `parseOpaqueInfo`: "until the exporter always includes isUnsafe").
+            is_unsafe: f.is_unsafe.unwrap_or(false),
             all: need(p, f.all.take(), "all")?,
         },
         "quot" => DRec::Quot {
