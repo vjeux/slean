@@ -325,7 +325,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // persistent, reads the stub object's data table and fills a data word.
     // +1 (IR, spec 015 FR29, opportunity 5B, coordinator-approved): Interp::apply reads a stub
     // closure's fields and runs it in place, so that its errors return without unwinding.
-    ("slean-ir", 103),
+    // +1 (IR, spec 015 FR30, runtime's ask): set_init_global marks a restored `[init]` value
+    // persistent, as run_init does.
+    ("slean-ir", 104),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.
