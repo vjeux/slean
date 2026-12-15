@@ -648,7 +648,7 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, HashMap::new(), false)
+    compile_module_opts(env, info, out, HashMap::new(), false, None)
 }
 
 /// [`compile_module`] with the symbols it defines under another name and per-function sections
@@ -659,13 +659,15 @@ fn compile_module_opts(
     out: &Path,
     renamed: HashMap<String, String>,
     function_sections: bool,
+    summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
         inner: env.clone(),
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(rec.clone(), info, out, renamed, function_sections)?;
+    let mut stats =
+        compile_module_with(rec.clone(), info, out, renamed, function_sections, summary)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -680,6 +682,7 @@ fn compile_module_with(
     out: &Path,
     renamed: HashMap<String, String>,
     function_sections: bool,
+    batch_summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
@@ -714,6 +717,8 @@ fn compile_module_with(
         counts_runs: false,
         counter: None,
         trace_sym: None,
+        stack_ctors: Default::default(),
+        stack_checks: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -804,6 +809,22 @@ fn compile_module_with(
     let inline = !slean_config::env::off("aot-inline");
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
     let ported = jit.unit().renamed_decls.clone();
+    // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
+    // let an argument escape (a ported function's code is Rust's: not analyzed), and the
+    // constructors passed only to those, kept on the stack.
+    let stack_alloc = !slean_config::env::off("aot-stack-alloc");
+    let summary = if let Some(s) = batch_summary {
+        s
+    } else if stack_alloc {
+        let own: Vec<Arc<Decl>> = funcs
+            .iter()
+            .filter(|d| !ported.contains(&intern(d.name())))
+            .cloned()
+            .collect();
+        Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
+    } else {
+        Default::default()
+    };
     for d in &funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
             if !module_fns.contains(f) || ported.contains(&intern(f)) {
@@ -816,10 +837,31 @@ fn compile_module_with(
         } else {
             None
         };
+        let d = inlined.as_ref().unwrap_or(d);
+        let planned = if stack_alloc {
+            super::stack_alloc::plan(d, &summary, &|f: &Name| env.decl(f))
+        } else {
+            None
+        };
         jit.trace_sym = TRACE_ENTRIES
             .load(std::sync::atomic::Ordering::Relaxed)
             .then(|| jit.c_name(d));
-        jit.define(inlined.as_ref().unwrap_or(d))?;
+        let d = match planned {
+            // The escape analysis's check: allocated as usual, asserted exclusive where they die.
+            Some((_, stack)) if slean_config::env::debug("stack-sentinel") => {
+                jit.stack_checks = stack;
+                std::borrow::Cow::Borrowed(d)
+            }
+            Some((pd, stack)) => {
+                jit.stack_ctors = stack;
+                std::borrow::Cow::Owned(pd)
+            }
+            None => std::borrow::Cow::Borrowed(d),
+        };
+        let r = jit.define(&d);
+        jit.stack_ctors.clear();
+        jit.stack_checks.clear();
+        r?;
         stats.functions += 1;
     }
     for (d, init, sig) in &consts {
@@ -1603,6 +1645,27 @@ pub fn compile_modules_with(
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
+    // spec 015 FR24: one summary for every function the modules compile together (but the ported
+    // ones, whose code is Rust's), so a constructor passed to another module's function of the
+    // batch can stay on the stack too.
+    let summary: Option<Arc<super::escape::Summary>> = (!slean_config::env::off("aot-stack-alloc"))
+        .then(|| {
+            let ported: std::collections::HashSet<&String> =
+                opts.renamed.values().flat_map(|m| m.keys()).collect();
+            let mut own = vec![];
+            for m in mods {
+                for n in &m.decls {
+                    if let Some(d) = env.decl(n)
+                        && matches!(&*d, Decl::Fdecl { .. })
+                        && !d.params().is_empty()
+                        && !ported.contains(&super::c_name_of(&*env, &d))
+                    {
+                        own.push(d);
+                    }
+                }
+            }
+            Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
+        });
     let results = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
         for _ in 0..jobs.max(1) {
@@ -1619,6 +1682,7 @@ pub fn compile_modules_with(
                             &out,
                             renamed.clone(),
                             opts.function_sections,
+                            summary.clone(),
                         )
                     })
                     .unwrap_or_else(|p| {

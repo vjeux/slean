@@ -32,10 +32,12 @@ use crate::name::{Name, mangled_boxed_name};
 use crate::types::*;
 
 pub mod aot;
+mod escape;
 mod inline;
 mod ops;
 pub mod seal;
 pub mod shim;
+mod stack_alloc;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
 pub trait JitEnv: Env {
@@ -99,6 +101,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_usize_once_cold",
     "slean_aot_resolve",
     "slean_cold_tail_hit",
+    "slean_ir_rt_stack_escape",
     "slean_ir_throw",
 ];
 
@@ -686,6 +689,11 @@ pub struct Jit {
     /// spec 002 FR30: the symbol of the function being defined, when object code records its
     /// first run (`aot::set_trace_entries`).
     trace_sym: Option<String>,
+    /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
+    stack_ctors: std::collections::HashSet<VarId>,
+    /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
+    /// checked exclusive where they die.
+    stack_checks: std::collections::HashSet<VarId>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1007,6 +1015,8 @@ impl Jit {
             counts_runs: quick,
             counter: None,
             trace_sym: None,
+            stack_ctors: Default::default(),
+            stack_checks: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -1070,13 +1080,7 @@ impl Jit {
     /// The C symbol of a function: its `@[export]` name, else its symbol stem (the name the
     /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`).
     fn c_name(&self, d: &Decl) -> String {
-        let n = d.name();
-        if let Some(e) = self.env.export_name(n)
-            && !refused_symbol(&e)
-        {
-            return e;
-        }
-        self.env.symbol_stem(n)
+        c_name_of(&*self.env, d)
     }
 
     /// The IR declaration of `f`, if the environment gives it.
@@ -1780,6 +1784,13 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(h, &[]);
                         return Ok(());
                     }
+                    if let Expr::Ctor(i, ys) = e
+                        && self.jit.stack_ctors.contains(x)
+                    {
+                        let v = self.stack_ctor(i, ys);
+                        self.set(*x, v);
+                        continue;
+                    }
                     let v = self.expr(e, t)?;
                     self.set(*x, v);
                 }
@@ -1813,6 +1824,21 @@ impl Translator<'_, '_> {
                     self.inc(o, *n, *check);
                 }
                 Instr::Dec { x, n, check, .. } => {
+                    if self.jit.stack_checks.contains(x) {
+                        // spec 015 FR25 (SLEAN_DEBUG=stack-sentinel): the constructor the
+                        // escape analysis would keep on the stack must be exclusive here.
+                        let o = self.get(*x);
+                        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
+                        let bad = self.b.ins().icmp_imm_s(IntCC::NotEqual, rc, 1);
+                        let report = self.b.create_block();
+                        let ok = self.b.create_block();
+                        self.b.set_cold_block(report);
+                        self.b.ins().brif(bad, report, &[], ok, &[]);
+                        self.b.switch_to_block(report);
+                        self.c_call("slean_ir_rt_stack_escape", &[], types::INVALID, &[]);
+                        self.b.ins().jump(ok, &[]);
+                        self.b.switch_to_block(ok);
+                    }
                     for _ in 0..*n {
                         let o = self.get(*x);
                         self.dec(o, *check);
@@ -1998,6 +2024,31 @@ impl Translator<'_, '_> {
             return self.b.ins().iconst(types::I64, ((i.cidx as i64) << 1) | 1);
         }
         let o = self.alloc_ctor(i.cidx, i.size, i.usize * 8 + i.ssize);
+        for (k, a) in ys.iter().enumerate() {
+            let v = self.arg(a);
+            self.b.ins().store(NOTRAP, v, o, (8 + 8 * k) as i32);
+        }
+        o
+    }
+
+    /// spec 015 FR25: constructor `i` in this function's stack frame, persistent (`m_rc` 0: `inc`/`dec`
+    /// skip it, no callee takes it as exclusive), for the calls that never let it escape.
+    fn stack_ctor(&mut self, i: &CtorInfo, ys: &[Arg]) -> ir::Value {
+        let size = 8 + 8 * i.size;
+        let slot = self.b.create_sized_stack_slot(ir::StackSlotData::new(
+            ir::StackSlotKind::ExplicitSlot,
+            size,
+            3,
+        ));
+        let o = self.b.ins().stack_addr(types::I64, slot, 0);
+        let rc = self.b.ins().iconst(types::I32, 0);
+        self.b.ins().store(NOTRAP, rc, o, 0);
+        let cs = self.b.ins().iconst(types::I16, size as i64);
+        self.b.ins().store(NOTRAP, cs, o, 4);
+        let other = self.b.ins().iconst(types::I8, i.size as i64);
+        self.b.ins().store(NOTRAP, other, o, 6);
+        let t = self.b.ins().iconst(types::I8, i.cidx as i64);
+        self.b.ins().store(NOTRAP, t, o, 7);
         for (k, a) in ys.iter().enumerate() {
             let v = self.arg(a);
             self.b.ins().store(NOTRAP, v, o, (8 + 8 * k) as i32);
@@ -3023,4 +3074,15 @@ fn compile_batch(
                 .unwrap_or_else(|| "panic".into())
         ))
     })
+}
+
+/// The C symbol of `d` in `env`: its `@[export]` name, else its symbol stem.
+pub(super) fn c_name_of(env: &dyn JitEnv, d: &Decl) -> String {
+    let n = d.name();
+    if let Some(e) = env.export_name(n)
+        && !refused_symbol(&e)
+    {
+        return e;
+    }
+    env.symbol_stem(n)
 }
