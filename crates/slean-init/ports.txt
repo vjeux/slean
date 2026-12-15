@@ -343,6 +343,18 @@ Nat.reprFast = core_data::init::data::repr::nat_repr_fast
 Nat.toSuperscriptString = core_data::init::data::repr::nat_to_superscript_string
 Repr.addAppParen = core_data::init::data::repr::repr_add_app_paren
 repr = core_data::init::data::repr::repr
+instReprChar._lam_0 = core_data::init::data::repr::inst_repr_char_lam
+instReprEmpty._lam_0 = core_data::init::data::repr::inst_repr_empty_lam
+instReprPUnit._lam_0 = core_data::init::data::repr::inst_repr_punit_lam
+instReprUnit._lam_0 = core_data::init::data::repr::inst_repr_unit_lam
+instReprRaw._lam_0 = core_data::init::data::repr::inst_repr_pos_raw_lam
+instReprRaw_1._lam_0 = core_data::init::data::repr::inst_repr_substring_raw_lam
+instReprString._lam_0 = core_data::init::data::repr::inst_repr_string_lam
+instReprUInt8._lam_0 = core_data::init::data::repr::inst_repr_uint8_lam
+instReprUInt16._lam_0 = core_data::init::data::repr::inst_repr_uint16_lam
+instReprUInt32._lam_0 = core_data::init::data::repr::inst_repr_uint32_lam
+instReprUInt64._lam_0 = core_data::init::data::repr::inst_repr_uint64_lam
+instReprUSize._lam_0 = core_data::init::data::repr::inst_repr_usize_lam
 
 # Init.Data.ToString.Name (Init/Data/ToString/Name.lean)
 Lean.Name.escapePart = core_data::init::data::to_string::name::escape_part
