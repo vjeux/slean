@@ -322,7 +322,7 @@ static INST: LeanLazy<Name> = LeanLazy::new(|| name_of(&["inst"]));
 /// `expandBinderIdent stx`: `_` becomes a fresh identifier.
 pub fn expand_binder_ident(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Syntax> {
     if kind_is(&stx, TERM_HOLE.get()) {
-        lean_calls::lean::elab::binders::mk_fresh_ident_at_expand_binder_ident(m, &stx, true)
+        crate::binders::mk_fresh_ident_typed(m, &stx, true)
     } else {
         Ok(stx)
     }
@@ -687,8 +687,7 @@ pub fn fun_binders_elab_fun_binder_views(
         with_lctx(m, lctx0, insts0, move |m| {
             let r#type = elab_type(m, binder_view.r#type().clone())?;
             register_failed_to_infer_binder_type_info(m, r#type.clone(), binder_view.clone())?;
-            let fvar_id =
-                lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
+            let fvar_id = crate::binders::mk_fresh_fvar_id_typed(m)?;
             let fvar = slean_data::vocab::expr::mk_fvar(fvar_id.clone());
             let fvars = s.fvars().clone().push(fvar.clone());
             let s = s.with_fvars(fvars);
@@ -976,17 +975,15 @@ pub fn elab_let_decl_aux(
             .map(|e| e.into_obj())
             .map_err(|e| e.into_obj())
     });
-    let result = Expr::from_obj(
-        lean_calls::lean::elab::binders::with_let_decl_at_elab_let_decl_aux(
-            m,
-            id_name,
-            r#type.clone(),
-            val.clone(),
-            cont.into_obj(),
-            nondep,
-            kind,
-        )?,
-    );
+    let result = Expr::from_obj(crate::binders::with_let_decl_typed(
+        m,
+        id_name,
+        r#type.clone(),
+        val.clone(),
+        cont.into_obj(),
+        nondep,
+        kind,
+    )?);
     if postpone_value {
         let (binders2, val_stx3, val3) = (binders.clone(), val_stx.clone(), val.clone());
         let k = move |m: &mut TermM<'_>, xs: LArray<Expr>, ty: Expr| -> TermResult<()> {
@@ -1174,17 +1171,15 @@ fn let_decl_body(
         })()
         .map_err(|e| e.into_obj())
     });
-    Ok(Expr::from_obj(
-        lean_calls::lean::elab::binders::with_let_decl_at_elab_let_decl_aux(
-            m,
-            h_name,
-            h_ty,
-            refl,
-            cont.into_obj(),
-            true,
-            0,
-        )?,
-    ))
+    Ok(Expr::from_obj(crate::binders::with_let_decl_typed(
+        m,
+        h_name,
+        h_ty,
+        refl,
+        cont.into_obj(),
+        true,
+        0,
+    )?))
 }
 
 /// `elabLetDecl`: `let` (the default configuration).
@@ -2424,8 +2419,7 @@ pub fn elab_let_decl_core(
     let body = arg(&stx, decl_idx + 2);
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(let_decl.clone());
     let fresh_ident = |m: &mut TermM<'_>, r: &Syntax| -> TermResult<Syntax> {
-        let id =
-            lean_calls::lean::elab::binders::mk_fresh_ident_at_expand_binder_ident(m, r, true)?;
+        let id = crate::binders::mk_fresh_ident_typed(m, r, true)?;
         Ok(Syntax::from_obj(id.into_obj()))
     };
     let elab_new = |m: &mut TermM<'_>, stx_new: Syntax| -> TermResult<Expr> {
@@ -2825,6 +2819,42 @@ pub(crate) fn term_mk_fresh_binder_name(m: &mut TermM<'_>) -> Name {
 pub(crate) fn term_mk_fresh_ident(m: &mut TermM<'_>, r: &Syntax, canonical: bool) -> TSyntax {
     let n = term_mk_fresh_binder_name(m);
     slean_init::core_data::init::meta::defs::mk_ident_from(r, n, canonical)
+}
+
+/// [`mk_fresh_ident_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it directly).
+pub fn mk_fresh_ident_typed(
+    m: &mut TermM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    canonical: bool,
+) -> TermResult<lean_types::init::prelude::Syntax> {
+    mk_fresh_ident_spec(m, lean_obj::Value::as_obj(r), u8::from(canonical))
+        .map(lean_obj::Value::from_obj)
+}
+
+/// [`mk_fresh_fvar_id_spec`] with lean-calls' signature (spec 016 FR54).
+pub fn mk_fresh_fvar_id_typed(m: &mut TermM<'_>) -> TermResult<lean_types::lean::expr::FVarId> {
+    mk_fresh_fvar_id_spec(m).map(lean_obj::Value::from_obj)
+}
+
+/// [`with_let_decl_spec`] with lean-calls' signature (spec 016 FR54).
+pub fn with_let_decl_typed(
+    m: &mut TermM<'_>,
+    name: lean_types::init::prelude::Name,
+    ty: lean_types::lean::expr::Expr,
+    val: lean_types::lean::expr::Expr,
+    k: Obj,
+    nondep: bool,
+    kind: u8,
+) -> TermResult<Obj> {
+    with_let_decl_spec(
+        m,
+        lean_obj::Value::into_obj(name),
+        lean_obj::Value::into_obj(ty),
+        lean_obj::Value::into_obj(val),
+        k,
+        u8::from(nondep),
+        kind,
+    )
 }
 
 /// `mkFreshIdent` specialized at `expandBinderIdent` (`TermElabM`): [`term_mk_fresh_ident`].

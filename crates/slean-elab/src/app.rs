@@ -1289,10 +1289,8 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
         slean_meta::infer_type::exports::infer_type_imp(m.inner_mut().inner_mut(), e.clone())?;
     if let Some(out_param_mvar_id) = result_type_out_param_q.get().cloned() {
         elab_app_args_synthesize_app_inst_mvars(m)?;
-        let assigned = lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(
-            m.inner_mut(),
-            &out_param_mvar_id,
-        )?;
+        let assigned =
+            crate::term::term_elab_m::mvar_id_is_assigned_typed(m.inner_mut(), &out_param_mvar_id)?;
         if !assigned {
             if let ExprView::Mvar { mvar_id } = e_type.view() {
                 if mvar_id_eq(mvar_id, &out_param_mvar_id) {
@@ -1845,9 +1843,7 @@ pub fn elab_elim_revert_args(
             true,
             false,
         )?;
-        let n = lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(
-            m.inner_mut().inner_mut(),
-        )?;
+        let n = crate::app::mk_fresh_binder_name_typed(m.inner_mut().inner_mut())?;
         expected_type = Expr::forall_e(n, val_type, expected_type_body, BinderInfo::Default);
         xs.push(val);
     }
@@ -4350,7 +4346,7 @@ pub fn resolve_lval_aux(
                                 .map_err(|e| e.into_obj())
                         },
                     );
-                    match ca::without_exporting_at_resolve_lval_aux(m, act.into_obj(), true) {
+                    match crate::app::without_exporting_typed(m, act.into_obj(), true) {
                         Ok(r) => {
                             use lean_types::ProdApi as _;
                             if let Some(p) =
@@ -5107,7 +5103,7 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
 ) -> Result<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    let ca = lean_calls::lean::identifier_suggestion::throw_unknown_name_with_suggestions_at_resolve_lval_aux;
+    let ca = crate::identifier_suggestion::throw_unknown_name_with_suggestions_typed;
     let nil = || slean_data::lean_globals::lean::message::NIL.get().clone();
     crate::term::term_elab_m::with_ref(m, f_ident, |m| {
         let env = m.inner().inner().with_state(|s| s.env().clone());
@@ -5120,11 +5116,7 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
                         .map_err(|e| e.into_obj())
                 });
             let r = lean_types::List::<lean_types::Prod<Name, lean_types::List<LString>>>::from_obj(
-                lean_calls::lean::elab::app::without_exporting_at_resolve_lval_aux(
-                    m,
-                    x.into_obj(),
-                    true,
-                )?,
+                crate::app::without_exporting_typed(m, x.into_obj(), true)?,
             );
             let v: Vec<_> = r.iter().cloned().collect();
             if let [p] = v.as_slice() {
@@ -5967,6 +5959,23 @@ pub fn add_completion_info_term_spec(
         Info::of_completion_info(CompletionInfo::from_obj(info)),
     );
     Ok(lean_obj::Obj::boxed(0))
+}
+
+/// [`without_exporting_term_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it
+/// directly).
+pub fn without_exporting_typed(
+    m: &mut lean_types::monad::TermM<'_>,
+    x: lean_obj::Obj,
+    when: bool,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    without_exporting_term_spec(m, x, u8::from(when))
+}
+
+/// [`mk_fresh_binder_name_core_spec`] with lean-calls' signature (spec 016 FR54).
+pub fn mk_fresh_binder_name_typed(
+    m: &mut lean_types::monad::CoreM<'_>,
+) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> {
+    mk_fresh_binder_name_core_spec(m).map(lean_obj::Value::from_obj)
 }
 
 /// `withoutExporting x when` specialized in `resolveLValAux` (`TermElabM`; called through
