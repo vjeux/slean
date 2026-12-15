@@ -231,6 +231,8 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     }
     // A terminal gets Lake's ANSI mode natively (spec 031 FR23: `BuildOptions::ansi`).
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    // spec 037 FR9: the CDN's assets fetched while the workspace is described.
+    let _prefetch = (!inv.opts.no_build).then(|| super::cdn::prefetch(&dir));
     if needs_lake_loader(&dir) {
         return build_through_lake(&inv, args);
     }

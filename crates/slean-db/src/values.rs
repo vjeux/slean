@@ -3361,14 +3361,17 @@ fn decode_pool() -> &'static rayon::ThreadPool {
 }
 
 /// How many modules' files a store fills the region cache with at once
-/// (`SLEAN_TUNE=fill-threads`, else the cores, at most 8): each holds its regions and its compactor's tables until written.
+/// (`SLEAN_TUNE=fill-threads`, else the cores, at most 16): each holds its regions and its
+/// compactor's tables until written. Mathlib v4.36.0's store over the Lean core on a loaded
+/// 192-thread machine (perf-db, Dec 15): 8 threads 21.5 s and 2.2 GB, 16 threads 14.3 s and
+/// 2.9 GB, 24 threads 12.4 s and 3.6 GB, 32 threads 12.3 s and 4.2 GB.
 pub fn fill_threads() -> usize {
     slean_config::tune::<usize>("fill-threads")
         .filter(|&n: &usize| n > 0)
         .unwrap_or_else(|| {
             std::thread::available_parallelism()
                 .map_or(1, |n| n.get())
-                .min(8)
+                .min(16)
         })
 }
 

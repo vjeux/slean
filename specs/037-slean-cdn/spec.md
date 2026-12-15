@@ -28,6 +28,7 @@ Building Mathlib's `.olean` files takes hours. Mathlib has its own cache (`lake 
 - **FR7 — A small bootstrapper.** An installer of at most 50 MB SHOULD install the slean toolchain for the machine's platform: it downloads that platform's archive of the latest release (spec 035), checks it against the release's `SHA256SUMS`, unpacks it as elan does and registers it with elan. It MAY then fetch Lean core's object for that toolchain's channel, through FR4's fetch. It is its own Rust binary, without the Lean runtime or any compiled Lean.
 
 - **FR8 — Revision deltas.** An object MAY be published as a delta against a base object of the same channel: its index entry names the base by digest and content id, and a fetcher holding the base applies the delta to it, checking the result as FR1 checks an object, and fetches the full object otherwise.
+- **FR9 — A cold install overlaps its work.** When a build fetches an object and its Lake files, slean MUST download the two at once, install nothing until both are verified (a trace without its store would claim a module built), and then unpack the Lake files while the store's modules fill the region cache (spec 038 DEC-2), all of it done before the build goes on. A build that will fetch them (FR4's conditions, from the manifest alone) MUST start both downloads when it starts, into the cache only, while its workspace is described, and wait for them before it installs and before it ends.
 
 ## Verification plan
 
@@ -41,6 +42,7 @@ Building Mathlib's `.olean` files takes hours. Mathlib has its own cache (`lake 
 | FR6 | `cdn_publish_adds_objects_and_never_changes_a_project`; cargo xtask cdn build (refuses a toolchain without slean-release.json), by hand on Dec 13: a one-module project and Mathlib v4.36.0 built with the published v4.36.0-slean.1.0.0 | unit, integration |
 | FR7 | `the_bootstrapper_installs_a_checked_release_for_elan`, `names_follow_releases_and_elan` (slean-install); by hand on Dec 13: v4.36.0-slean.1.0.0 installed from GitHub in 24 s, then listed and run by elan 4.5.0 (on macOS arm64: 152 s, network-bound, 1.5 MB binary, same elan checks), and the v4.36.0-slean.1.1.0 prototype (spec 035 FR8) installed from a local copy, its Lean core written before the first run (lean --version 0.11 s after) | unit, integration |
 | FR8 | `indexes_refuse_what_this_slean_cannot_read` (a base round-trips, a malformed one is refused); by hand on Dec 13: cdn build --over the v4.36.0-slean.1.1.0 candidate's Lean core (installed by slean-install) gives Mathlib v4.36.0 as a 304 MB delta naming that core's content id; cdn get --over the same core fills a fresh project requiring Mathlib (137,044 files, 70 s, 10.1 GB peak against 16–20 GB for a whole closure), and lake build builds only the project (292 jobs, 7.5 s); cdn get refuses a base of another content id | unit, integration |
+| FR9 | `fetch_install_overlaps_and_installs_nothing_half_fetched`; `a_build_prefetches_only_what_it_would_fetch`; by hand on Dec 15: a fresh project requiring Mathlib v4.36.0 installed from a local mirror of v4.36.0-f7.5 (see the commit) | unit, integration |
 
 ## Decision log
 

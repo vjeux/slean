@@ -156,6 +156,114 @@ pub fn fill(plan: &Plan) -> bool {
 /// `lake --no-cdn` (spec 037 FR4): this process fetches nothing, whatever `SLEAN_CDN` says.
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The prefetch [`prefetch`] started, until [`join_prefetch`] waits for it.
+static PREFETCH: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
+    std::sync::Mutex::new(None);
+
+/// spec 037 FR9: from the start of a `lake build` in `dir`, the channel's assets for the revisions
+/// its manifest pins are fetched in the background, verified into the cache while the workspace
+/// is described, so that the install finds them there. Only when the build would fetch them:
+/// `SLEAN_CDN` on and no `--no-cdn`, a dependency package the manifest lists with no build
+/// directory, and the channel not checked already for these revisions and this toolchain (FR4: a
+/// no-op build stays offline). The prefetch never installs ([`fill_from`] still decides and
+/// installs); a failure is logged and leaves the install to fetch, and report, as before.
+pub fn prefetch(dir: &Path) -> Prefetching {
+    if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
+        return Prefetching;
+    }
+    let Ok(toolchain) = Toolchain::detect(dir) else {
+        return Prefetching;
+    };
+    if !should_prefetch(dir, &toolchain_key(&toolchain)) {
+        return Prefetching;
+    }
+    let Some(base) = slean_cdn::install::base_url(&channel_of(&toolchain)) else {
+        return Prefetching;
+    };
+    let ws = dir.to_path_buf();
+    let h = std::thread::spawn(move || {
+        if let Err(e) = prefetch_from(&base, &ws, &toolchain) {
+            slean_cdn::log(&format!("slean-cdn: {}: prefetch: {e}", ws.display()));
+        }
+    });
+    *PREFETCH.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    Prefetching
+}
+
+/// A build's prefetch ([`prefetch`]): waited for when the build ends ([`join_prefetch`]).
+pub struct Prefetching;
+
+impl Drop for Prefetching {
+    fn drop(&mut self) {
+        join_prefetch();
+    }
+}
+
+/// Waits for the prefetch this process started, if any: before an install, and when the build
+/// ends, so that no download outlives the build (a cut one stays a resumable `.part`).
+pub fn join_prefetch() {
+    let h = PREFETCH.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(h) = h {
+        let _ = h.join();
+    }
+}
+
+/// [`prefetch`]'s guards for the workspace at `dir`: some dependency package its manifest lists
+/// has no build directory, and the channel was not checked for its revisions and `toolchain`.
+fn should_prefetch(dir: &Path, toolchain: &str) -> bool {
+    let Ok(packages) = slean_cdn::install::packages(dir) else {
+        return false;
+    };
+    packages.iter().skip(1).any(|(_, build)| !build.exists()) && !checked_already(dir, toolchain)
+}
+
+/// The channel `toolchain` reads (FR2): its Lean, this slean's database format and layout.
+fn channel_of(toolchain: &Toolchain) -> slean_cdn::Channel {
+    slean_cdn::Channel {
+        lean_version: toolchain.version.clone(),
+        lean_githash: toolchain.githash.clone(),
+        format: slean_db::format::VERSION,
+        layout: slean_db::values::LAYOUT,
+        revision: slean_cdn::REVISION,
+    }
+}
+
+/// [`prefetch`]'s work: the index, then the object and its Lake files at once, when the channel
+/// serves this toolchain an object for the workspace's revisions that installs over its Lean core.
+fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), String> {
+    let fetcher = slean_cdn::Fetcher::new(base);
+    let index = fetcher.fetch_index(slean_cdn::Known {
+        formats: &[slean_db::format::VERSION],
+        layouts: &[slean_db::values::LAYOUT],
+    })?;
+    if !index.serves(&toolchain.githash) {
+        return Ok(());
+    }
+    let pins = slean_cdn::install::pins(ws)?;
+    let Some(entry) = index.for_pins(&pins).cloned() else {
+        return Ok(());
+    };
+    let over = entry.base.as_ref().map(|_| core_store(toolchain));
+    if slean_cdn::install::base_matches(&entry, over.as_deref()).is_err() {
+        return Ok(());
+    }
+    notice_fetch(base, &fetcher, &entry);
+    slean_cdn::install::fetch_both(&fetcher, &entry).map(|_| ())
+}
+
+/// The one line a terminal gets when the prebuilt object is downloaded (DEC-8), unless it is in
+/// the cache already.
+fn notice_fetch(base: &str, fetcher: &slean_cdn::Fetcher, entry: &slean_cdn::Entry) {
+    if !fetcher.object_path(entry).exists() {
+        let bytes = entry.object().size + entry.lake_files.as_ref().map_or(0, |a| a.size);
+        slean_cdn::notice(&format!(
+            "slean: fetching the prebuilt {} ({} MiB) from {base} (`lake build --no-cdn` or SLEAN_CDN=0 builds it instead)",
+            entry.project,
+            bytes >> 20
+        ));
+    }
+}
+
 /// Turns fetching off for this process (`lake --no-cdn`).
 pub fn disable() {
     DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -178,18 +286,14 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
         return false;
     }
     // The channel this toolchain reads (FR2): its Lean, this slean's database format and layout.
-    let channel = slean_cdn::Channel {
-        lean_version: toolchain.version.clone(),
-        lean_githash: toolchain.githash.clone(),
-        format: slean_db::format::VERSION,
-        layout: slean_db::values::LAYOUT,
-        revision: slean_cdn::REVISION,
-    };
+    let channel = channel_of(toolchain);
     // `SLEAN_CDN` (FR4, on by default): unset, empty or `1` the official repository; `0`, `off` or
     // `false` off; else a channel release URL.
     let Some(base) = slean_cdn::install::base_url(&channel) else {
         return false;
     };
+    // FR9: a prefetch of the same assets finishes first (one download of each).
+    join_prefetch();
     let key = toolchain_key(toolchain);
     match fill_from(&base, ws, toolchain) {
         Ok(done) => {
@@ -278,18 +382,7 @@ fn fill_from(
         message,
         checked: true,
     })?;
-    if !fetcher.object_path(&entry).exists() {
-        let bytes = entry.object().size + entry.lake_files.as_ref().map_or(0, |a| a.size);
-        slean_cdn::notice(&format!(
-            "slean: fetching the prebuilt {} ({} MiB) from {base} (`lake build --no-cdn` or SLEAN_CDN=0 builds it instead)",
-            entry.project,
-            bytes >> 20
-        ));
-    }
-    let object = fetcher.fetch(&entry)?;
-    let lake_files = fetcher
-        .fetch_lake_files(&entry)?
-        .ok_or_else(|| format!("{}: no Lake files in the index", entry.project))?;
+    notice_fetch(base, &fetcher, &entry);
     let packages = slean_cdn::install::packages(ws)?;
     // spec 038 FR2: a native build (slean-build's rule, `slean_files::from_env_for`) gets the object
     // as a package's `.store.slean`, nothing hydrated; otherwise its files are hydrated.
@@ -298,23 +391,43 @@ fn fill_from(
     } else {
         slean_cdn::install::Mode::Hydrate
     };
-    let done = slean_cdn::install::install(
-        &object,
+    // spec 037 FR9: both downloads at once, then the Lake files unpacked while the store's modules
+    // fill the region cache (spec 038 DEC-2: before any `lean` imports them, so that no build pays
+    // for the fill).
+    Ok(slean_cdn::install::fetch_install(
+        &fetcher,
         &entry,
-        &lake_files,
         over.as_deref(),
         &packages,
         mode,
-    )?;
-    // spec 038 DEC-2: a store's modules into the region cache before any `lean` imports them
-    // (perf-db: so that no build pays for the fill, bounded, one process per store).
-    slean_cdn::install::fill_store(&done, over.as_deref(), &packages)?;
-    Ok(done)
+    )?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 037 FR9, FR4: a build prefetches the channel's assets only when it would fetch them:
+    /// a dependency package without a build directory, and the channel not checked already for
+    /// the revisions and the toolchain; a no-op build stays offline.
+    #[test]
+    fn a_build_prefetches_only_what_it_would_fetch() {
+        let ws = std::env::temp_dir().join(format!("slean-cdn-prefetch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(ws.join(".lake")).unwrap();
+        std::fs::write(
+            ws.join("lake-manifest.json"),
+            r#"{"version": "1.1.0", "packagesDir": ".lake/packages", "name": "root", "packages": [{"type": "git", "name": "Cli", "rev": "aaa"}]}"#,
+        )
+        .unwrap();
+        assert!(should_prefetch(&ws, "t"), "a fresh clone: Cli unbuilt");
+        record_check(&ws, "t", true);
+        assert!(!should_prefetch(&ws, "t"), "checked for these revisions");
+        assert!(should_prefetch(&ws, "u"), "another toolchain checks again");
+        std::fs::create_dir_all(ws.join(".lake/packages/Cli/.lake/build")).unwrap();
+        assert!(!should_prefetch(&ws, "u"), "every dependency built");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
 
     /// spec 037 FR4: the channel checked for a workspace's revisions and toolchain (its index read,
     /// or found unreachable within the hour) is not checked again until they change: a workspace

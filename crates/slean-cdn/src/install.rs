@@ -382,14 +382,79 @@ pub fn install(
     packages: &[(String, PathBuf)],
     mode: Mode,
 ) -> Result<Installed, String> {
-    let mut done = Installed::default();
-    let dir = match mode {
-        Mode::Hydrate => Some(hydrated(object, entry, over, &crate::default_cache())?),
-        Mode::Store => {
-            done.store = Some(place_store(object, entry, over, packages)?);
-            None
-        }
+    let (store, dir) = match mode {
+        Mode::Hydrate => (
+            None,
+            Some(hydrated(object, entry, over, &crate::default_cache())?),
+        ),
+        Mode::Store => (Some(place_store(object, entry, over, packages)?), None),
     };
+    let mut done = unpack_lake_files(lake_files, packages, dir.as_deref())?;
+    done.store = store;
+    Ok(done)
+}
+
+/// spec 037 FR9: fetches `entry`'s object and Lake files with `fetcher` and installs them as
+/// [`install`] and then [`fill_store`] do, overlapping the work: both downloads run at once, and
+/// with [`Mode::Store`] the Lake files are unpacked while the store's modules fill the region
+/// cache. Nothing is installed before both downloads are verified (a trace without its store
+/// would claim a module built), and everything is done when it returns.
+pub fn fetch_install(
+    fetcher: &crate::Fetcher,
+    entry: &Entry,
+    over: Option<&Path>,
+    packages: &[(String, PathBuf)],
+    mode: Mode,
+) -> Result<Installed, String> {
+    let (object, lake) = fetch_both(fetcher, entry)?;
+    if mode == Mode::Hydrate {
+        let done = install(&object, entry, &lake, over, packages, mode)?;
+        fill_store(&done, over, packages)?;
+        return Ok(done);
+    }
+    let store = place_store(&object, entry, over, packages)?;
+    std::thread::scope(|s| {
+        let unpacked = s.spawn(|| unpack_lake_files(&lake, packages, None));
+        let placed = Installed {
+            store: Some(store.clone()),
+            ..Installed::default()
+        };
+        let filled = fill_store(&placed, over, packages);
+        let mut done = unpacked
+            .join()
+            .map_err(|_| format!("{}: installing the Lake files failed", entry.project))??;
+        filled?;
+        done.store = Some(store);
+        Ok(done)
+    })
+}
+
+/// spec 037 FR9: `entry`'s object and its Lake files in the cache, verified, downloaded at once
+/// (each reused when a verified copy is there, as [`crate::Fetcher::fetch`] does).
+pub fn fetch_both(fetcher: &crate::Fetcher, entry: &Entry) -> Result<(PathBuf, PathBuf), String> {
+    std::thread::scope(|s| {
+        let lake = s.spawn(|| {
+            fetcher
+                .fetch_lake_files(entry)?
+                .ok_or_else(|| format!("{}: no Lake files in the index", entry.project))
+        });
+        let object = fetcher.fetch(entry);
+        let lake = lake
+            .join()
+            .map_err(|_| format!("{}: fetching the Lake files failed", entry.project))?;
+        Ok((object?, lake?))
+    })
+}
+
+/// [`install`]'s Lake files, unpacked into `packages`, each where Lake wrote it, a file already
+/// there kept; with `dir` (a [`Mode::Hydrate`] install's hydrated regions), each module's regions
+/// beside its trace.
+fn unpack_lake_files(
+    lake_files: &Path,
+    packages: &[(String, PathBuf)],
+    dir: Option<&Path>,
+) -> Result<Installed, String> {
+    let mut done = Installed::default();
     let build_of =
         |pkg: &str| -> Option<&PathBuf> { packages.iter().find(|(n, _)| n == pkg).map(|(_, b)| b) };
     let f =
@@ -432,7 +497,7 @@ pub fn install(
             .and_then(|r| r.strip_suffix(".trace"))
         {
             done.modules += 1;
-            if let Some(dir) = dir.as_ref() {
+            if let Some(dir) = dir {
                 for ext in &REGIONS[..] {
                     let src = dir.join(format!("{stem}.{ext}"));
                     if !src.is_file() {
@@ -573,6 +638,98 @@ mod tests {
         entry.base = Some("1".repeat(32));
         let e = install(&object, &entry, &lake, None, &packages, Mode::Store).unwrap_err();
         assert!(e.contains("a delta over"), "{e}");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 037 FR9: a fetch and install downloads the object and its Lake files at once and
+    /// installs both, the Lake files unpacked while the store fills the region cache; nothing is
+    /// installed when either download fails, so no trace claims a module whose store is missing.
+    #[test]
+    fn fetch_install_overlaps_and_installs_nothing_half_fetched() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-fetchinst-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (ws, release) = (d.join("ws"), d.join("release"));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::create_dir_all(&release).unwrap();
+        std::fs::write(
+            ws.join("lake-manifest.json"),
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
+        )
+        .unwrap();
+        let object = d.join("object.slean");
+        std::fs::write(&object, b"a store").unwrap();
+        let (size, digest) = crate::digest_file(&object).unwrap();
+        let mut tar = tar::Builder::new(Vec::new());
+        for (path, bytes) in [
+            ("dep/lib/lean/Dep.trace", &b"{}"[..]),
+            ("dep/lib/lean/Dep.ilean", b"i"),
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(bytes.len() as u64);
+            h.set_mode(0o644);
+            h.set_cksum();
+            tar.append_data(&mut h, path, bytes).unwrap();
+        }
+        let lake = d.join("lake.tar.zst");
+        std::fs::write(
+            &lake,
+            zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap(),
+        )
+        .unwrap();
+        let (lake_size, lake_digest) = crate::digest_file(&lake).unwrap();
+        let mut entry = Entry {
+            project: "dep".into(),
+            digest,
+            size,
+            content_id: "0".repeat(32),
+            roots: vec![],
+            modules: vec!["Dep".into()],
+            modules_asset: None,
+            lake_files: None,
+            packages: vec![PackageRev {
+                name: "dep".into(),
+                rev: "abc".into(),
+            }],
+            base: None,
+        };
+        entry.lake_files = Some(crate::Asset {
+            name: entry.lake_files_name(),
+            size: lake_size,
+            digest: lake_digest,
+        });
+        let fetcher = crate::Fetcher {
+            base_url: format!("file://{}", release.display()),
+            cache: d.join("cache"),
+            curl: "curl".into(),
+        };
+        let packages = packages(&ws).unwrap();
+        let lib = ws
+            .canonicalize()
+            .unwrap()
+            .join(".lake/packages/dep/.lake/build/lib/lean");
+        // Only the Lake files on the channel: nothing installed.
+        std::fs::copy(&lake, release.join(entry.lake_files_name())).unwrap();
+        assert!(fetch_install(&fetcher, &entry, None, &packages, Mode::Store).is_err());
+        assert!(!lib.join("Dep.trace").exists(), "a trace without its store");
+        assert!(!lib.join(".store.slean").exists());
+        // Both: the store placed and the Lake files unpacked, whether or not the region cache
+        // takes the store (these bytes are no store).
+        std::fs::copy(&object, release.join(entry.file_name())).unwrap();
+        let r = fetch_install(&fetcher, &entry, None, &packages, Mode::Store);
+        match slean_db::native::cache_root() {
+            Some(_) => assert!(r.unwrap_err().contains("not a readable store")),
+            None => {
+                let done = r.unwrap();
+                assert_eq!((done.modules, done.written), (1, 2));
+                assert_eq!(
+                    done.store.as_deref(),
+                    Some(lib.join(".store.slean").as_path())
+                );
+            }
+        }
+        assert_eq!(std::fs::read(lib.join(".store.slean")).unwrap(), b"a store");
+        assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
+        assert!(lib.join("Dep.trace").is_file());
         let _ = std::fs::remove_dir_all(d);
     }
 
