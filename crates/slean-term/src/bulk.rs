@@ -7,7 +7,8 @@ use crate::node::{ExprKind, ExprNode, NodeEnv};
 use crate::store::{K_EXPR, Store, shard_of};
 use crate::terms::Env;
 use hashbrown::HashTable;
-use std::sync::atomic::Ordering;
+use std::cell::Cell;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// How far ahead [`Store::bulk_finish_exprs`] prefetches children.
 const PREFETCH_AHEAD: u32 = 16;
@@ -95,18 +96,160 @@ pub struct RawExpr {
     pub d: u32,
 }
 
+/// A bulk load's expression writes, safe for the loader to make (spec 003 DEC-4: the export
+/// reader's, which had unsafe code of its own): each id is claimed by one [`BulkWriter`]
+/// (a bitmap of claims); the ids a writer claimed are handed over as one range ([`Held`]) when
+/// they are all of a range; a range is read and rewritten only by whoever holds it (it moves
+/// between threads with the work); and ranges are published in id order
+/// ([`BulkExprs::publish`]), after which nothing writes them and the store's builders read them
+/// (they read published ids only).
+pub struct BulkExprs<'s> {
+    store: &'s Store,
+    /// Ids below this can be claimed.
+    bound: u64,
+    /// One bit per id: claimed by a writer.
+    claims: Box<[AtomicU64]>,
+    /// The ids below this are published.
+    published: AtomicU32,
+}
+
 impl Store {
-    /// Writes the raw fields of expression `id`.
-    ///
-    /// # Safety
-    ///
-    /// The store must be in bulk mode for expressions: no expression was interned
-    /// before, each id is written by one thread at a time, no thread writes an id after
-    /// it is published ([`Store::bulk_publish_exprs`]), nothing else reads an id written
-    /// this way before [`Store::bulk_index_exprs_and_publish`] returns, and no builder
-    /// interns expressions until then.
+    /// Starts a bulk load of the expressions of a store that holds none: ids below `bound`
+    /// (at most the local bit) can be claimed ([`BulkExprs::writer`]).
+    pub fn bulk_exprs(&self, bound: u64) -> BulkExprs<'_> {
+        assert!(
+            bound <= u64::from(LOCAL_BIT),
+            "expression ids reach the local bit"
+        );
+        BulkExprs {
+            store: self,
+            bound,
+            claims: (0..bound.div_ceil(64)).map(|_| AtomicU64::new(0)).collect(),
+            published: AtomicU32::new(0),
+        }
+    }
+}
+
+impl<'s> BulkExprs<'s> {
+    /// A writer for one thread's records ([`BulkWriter::claim_write`]).
+    pub fn writer(&self) -> BulkWriter<'_> {
+        BulkWriter {
+            bulk: self,
+            lo: Cell::new(u32::MAX),
+            hi: Cell::new(0),
+            count: Cell::new(0),
+        }
+    }
+
+    /// Publishes the ids `held` holds, the next ones in id order (false, publishing nothing,
+    /// otherwise): nothing writes them any more, and the store's builders can read them (a
+    /// Release store, [`Store::bulk_build_exprs`]).
+    pub fn publish(&self, held: Held<'_>) -> bool {
+        if self
+            .published
+            .compare_exchange(held.lo, held.hi, Ordering::AcqRel, Ordering::Relaxed)
+            .is_err()
+        {
+            return false;
+        }
+        self.store.bulk_publish_exprs(held.hi);
+        true
+    }
+
+    /// The ids below this are published.
+    pub fn published(&self) -> u32 {
+        self.published.load(Ordering::Acquire)
+    }
+}
+
+/// One thread's writes ([`BulkExprs::writer`]): the ids it claimed, which
+/// [`BulkWriter::finish`] hands over.
+pub struct BulkWriter<'b> {
+    bulk: &'b BulkExprs<'b>,
+    /// The least id claimed (`u32::MAX`: none).
+    lo: Cell<u32>,
+    /// One past the greatest id claimed.
+    hi: Cell<u32>,
+    /// How many ids were claimed.
+    count: Cell<u32>,
+}
+
+impl<'b> BulkWriter<'b> {
+    /// Claims `id` and writes the expression `r` there: false, writing nothing, if a writer
+    /// claimed it before or it is past the bound.
+    #[inline(always)]
+    pub fn claim_write(&self, id: u64, r: RawExpr) -> bool {
+        if id >= self.bulk.bound {
+            return false;
+        }
+        let bit = 1u64 << (id & 63);
+        let Some(w) = self.bulk.claims.get((id >> 6) as usize) else {
+            return false;
+        };
+        if w.fetch_or(bit, Ordering::Relaxed) & bit != 0 {
+            return false;
+        }
+        // Below the bound, so below the local bit.
+        let id = id as u32;
+        self.bulk.store.bulk_write_expr(id, r);
+        self.lo.set(self.lo.get().min(id));
+        self.hi.set(self.hi.get().max(id + 1));
+        self.count.set(self.count.get() + 1);
+        true
+    }
+
+    /// The ids this writer claimed, held by the caller: `Ok(None)` when it claimed none, and
+    /// `Err` with their span when they are not all of it (another writer claimed some ids in
+    /// between).
+    pub fn finish(self) -> Result<Option<Held<'b>>, std::ops::Range<u32>> {
+        let (lo, hi, n) = (self.lo.get(), self.hi.get(), self.count.get());
+        if n == 0 {
+            return Ok(None);
+        }
+        if hi - lo != n {
+            return Err(lo..hi);
+        }
+        Ok(Some(Held {
+            bulk: self.bulk,
+            lo,
+            hi,
+        }))
+    }
+}
+
+/// The ids `lo..hi`, each claimed and written by the writer that handed them over
+/// ([`BulkWriter::finish`]): read and rewritten only through this, which moves between threads
+/// with the work, until published ([`BulkExprs::publish`]).
+pub struct Held<'b> {
+    bulk: &'b BulkExprs<'b>,
+    lo: u32,
+    hi: u32,
+}
+
+impl Held<'_> {
+    /// The ids held.
+    pub fn range(&self) -> std::ops::Range<u32> {
+        self.lo..self.hi
+    }
+
+    /// The raw fields of expression `id` (held).
+    pub fn read(&self, id: u32) -> RawExpr {
+        assert!(self.range().contains(&id), "expression {id} is not held");
+        self.bulk.store.bulk_read_expr(id)
+    }
+
+    /// Rewrites expression `id` (held).
+    pub fn write(&mut self, id: u32, r: RawExpr) {
+        assert!(self.range().contains(&id), "expression {id} is not held");
+        self.bulk.store.bulk_write_expr(id, r);
+    }
+}
+
+impl Store {
+    /// Writes the raw fields of expression `id`, which the caller holds: claimed by one
+    /// [`BulkWriter`] and not published, or held by one [`Held`].
     #[inline]
-    pub unsafe fn bulk_write_expr(&self, id: u32, r: RawExpr) {
+    fn bulk_write_expr(&self, id: u32, r: RawExpr) {
         assert!(id < LOCAL_BIT, "expression id too large");
         let n = ExprNode {
             kind: r.kind,
@@ -121,12 +264,9 @@ impl Store {
         self.data.exprs.write(id, n);
     }
 
-    /// Reads back the raw fields of expression `id` (kind `Hole` if never written).
-    ///
-    /// # Safety
-    ///
-    /// As for [`Store::bulk_write_expr`]: the caller coordinates readers and writers.
-    pub unsafe fn bulk_read_expr(&self, id: u32) -> RawExpr {
+    /// Reads back the raw fields of expression `id` (kind `Hole` if never written), which the
+    /// caller holds ([`Held`]).
+    fn bulk_read_expr(&self, id: u32) -> RawExpr {
         let n = self.data.exprs.try_get(id).copied().unwrap_or_default();
         RawExpr {
             kind: n.kind,
@@ -142,7 +282,8 @@ impl Store {
     /// and refers only to smaller ids, computes the cached data in id order and builds
     /// the hash index on `threads` threads. Fails if a check fails or if two
     /// expressions are identical (the store then must not be used).
-    pub fn bulk_finish_exprs(&self, n: u32, threads: usize) -> Result<(), String> {
+    #[cfg(test)]
+    pub(crate) fn bulk_finish_exprs(&self, n: u32, threads: usize) -> Result<(), String> {
         self.bulk_publish_exprs(n);
         self.bulk_build_exprs(0, n)?;
         self.bulk_index_exprs_and_publish(n, threads)
@@ -152,7 +293,7 @@ impl Store {
     /// loader that builds expressions while others are still being written calls this
     /// after its last write to them (a Release store, which [`Store::bulk_build_exprs`]
     /// pairs with an Acquire load).
-    pub fn bulk_publish_exprs(&self, hi: u32) {
+    pub(crate) fn bulk_publish_exprs(&self, hi: u32) {
         self.data.bulk_written.fetch_max(hi, Ordering::Release);
     }
 
@@ -536,9 +677,9 @@ mod tests {
     /// Writes `raws` at ids `lo..` of a store in bulk mode.
     fn write_raws(s: &Store, lo: u32, raws: &[RawExpr]) {
         for (i, &x) in raws.iter().enumerate() {
-            // SAFETY: bulk mode: the tests write each id once, from one thread, and
-            // read or publish it only after writing it.
-            unsafe { s.bulk_write_expr(lo + i as u32, x) };
+            // The tests write each id once, from one thread, and read or publish it only
+            // after writing it.
+            s.bulk_write_expr(lo + i as u32, x);
         }
     }
 
@@ -730,6 +871,61 @@ mod tests {
             // Id `m + 1` is not published yet.
             write_raws(&s, m + 1, &[later]);
         }
+    }
+
+    /// spec 003 FR2 (the export reader's writes without unsafe code): an id is claimed once; a
+    /// writer hands over its ids only when they are all of one range; a held range is read and
+    /// rewritten through its holder, published in id order, and then built like a range written
+    /// one by one.
+    #[test]
+    fn bulk_writers_claim_hand_over_and_publish_in_order() {
+        let r = Store::new();
+        let terms = reference(&r);
+        let pos = |e: ExprId| terms.iter().position(|&t| t == e).expect("earlier term") as u32;
+        let raws: Vec<RawExpr> = terms.iter().map(|&e| raw_of(&r, e, &pos)).collect();
+        let n = raws.len() as u32;
+        assert!(n >= 3, "a reference with a few terms");
+        let s = Store::new();
+        atoms(&s);
+        let bulk = s.bulk_exprs(u64::from(n) + 1);
+        let mid = n / 2;
+        // Two writers, the upper half written first, on another thread.
+        let upper = std::thread::scope(|sc| {
+            sc.spawn(|| {
+                let w = bulk.writer();
+                for i in mid..n {
+                    assert!(w.claim_write(u64::from(i), raws[i as usize]));
+                }
+                w.finish().expect("one range").expect("ids")
+            })
+            .join()
+            .expect("writer")
+        });
+        let w = bulk.writer();
+        assert!(!w.claim_write(u64::from(mid), raws[0]), "claimed before");
+        assert!(!w.claim_write(u64::from(n) + 7, raws[0]), "past the bound");
+        for i in 0..mid {
+            assert!(w.claim_write(u64::from(i), raws[i as usize]));
+        }
+        let mut lower = w.finish().expect("one range").expect("ids");
+        assert_eq!(lower.range(), 0..mid);
+        assert_eq!(upper.range(), mid..n);
+        // Rewritten through the holder (here, the same fields back).
+        let x = lower.read(0);
+        lower.write(0, x);
+        assert!(bulk.writer().finish().expect("nothing claimed").is_none());
+        // A writer whose ids leave a gap hands nothing over.
+        let s2 = Store::new();
+        let bulk2 = s2.bulk_exprs(8);
+        let gap = bulk2.writer();
+        assert!(gap.claim_write(1, raws[0]) && gap.claim_write(3, raws[0]));
+        assert_eq!(gap.finish().err(), Some(1..4));
+        // Published in id order only.
+        assert!(!bulk.publish(upper), "not the next range");
+        assert_eq!(bulk.published(), 0);
+        assert!(bulk.publish(lower));
+        s.bulk_build_exprs(0, mid).expect("build the lower half");
+        assert_eq!(bulk.published(), mid);
     }
 
     #[test]

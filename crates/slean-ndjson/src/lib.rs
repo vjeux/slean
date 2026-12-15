@@ -14,8 +14,11 @@
 //!   into a [`slean_term::Store`], frozen, with the declarations in file order.
 //!
 //! The codec (`json`, `parse`, `fast`, `write`) knows no term store or Lean objects: ids stay
-//! numbers, strings stay spans. Only the reader's bulk expression-store writes and reads are
-//! `unsafe` (spec 003 DEC-4); every codec module forbids it.
+//! numbers, strings stay spans. The reader's bulk expression-store writes go through
+//! slean-term's bulk writers ([`slean_term::BulkWriter`], [`slean_term::Held`]): the crate forbids
+//! unsafe code (spec 003 DEC-4).
+
+#![forbid(unsafe_code)]
 
 pub mod fast;
 pub mod json;

@@ -248,30 +248,6 @@ struct Chunk {
 /// memory), the second writer finding the id claimed and sending the read to the slow path.
 /// One bit per id below the bound: a file of `size` bytes has at most `size / 18` expressions (the
 /// shortest expression line has 18 bytes), so a dense file's ids are below `size / 18 + 1`.
-struct Claims {
-    words: Box<[std::sync::atomic::AtomicU64]>,
-}
-
-impl Claims {
-    /// Claims for the ids below `bound`.
-    fn new(bound: u64) -> Self {
-        Claims {
-            words: (0..bound.div_ceil(64))
-                .map(|_| std::sync::atomic::AtomicU64::new(0))
-                .collect(),
-        }
-    }
-
-    /// Claims `id` for the caller: false if a write claimed it before, or if it is past the bound.
-    #[inline(always)]
-    fn claim(&self, id: u64) -> bool {
-        let bit = 1u64 << (id & 63);
-        self.words
-            .get((id >> 6) as usize)
-            .is_some_and(|w| w.fetch_or(bit, Ordering::Relaxed) & bit == 0)
-    }
-}
-
 /// Where the fast path writes expression records while parsing.
 #[derive(Clone, Copy)]
 struct Placer<'s> {
@@ -288,8 +264,9 @@ struct Placer<'s> {
     chunk: u32,
     /// Ids at or beyond this bound are not dense: use the slow path.
     id_bound: u64,
-    /// The ids written so far, by any parser.
-    claims: &'s Claims,
+    /// This chunk's writer: the ids it claims (each id once, by any parser), handed over with
+    /// the chunk when they are all of one range.
+    writer: &'s BulkWriter<'s>,
     /// spec 014 FR26: the expressions the store holds, at their store ids (the others are
     /// read again when a check needs them); `None`: every expression, at its export id.
     remap: Option<&'s cold::Remap>,
@@ -338,14 +315,7 @@ impl Placer<'_> {
 /// nothing, if another record claimed the id first (a duplicate: the slow path reports it).
 #[inline(always)]
 fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) -> bool {
-    if !p.claims.claim(id) {
-        return false;
-    }
-    // SAFETY: the store is in bulk mode for expressions; this thread just claimed `id`, so no
-    // other thread writes it (`Claims`), and nothing reads it before this chunk reaches the
-    // builder thread, which publishes it (`bulk_publish_exprs`) only after its own fix-up writes.
-    unsafe { p.store.bulk_write_expr(id as u32, raw) };
-    true
+    p.writer.claim_write(id, raw)
 }
 
 /// [`place`] of an application (the lines [`fast::app_line`] reads): writing nothing if the
@@ -762,7 +732,7 @@ fn read_fast_with(
         None => (size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1,
     });
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
-    let claims = Claims::new((size / 18 + 1).min(id_bound));
+    let bulk = store.bulk_exprs((size / 18 + 1).min(id_bound));
     let next = AtomicUsize::new(0);
     let records_at = AtomicUsize::new(0);
     let bail = AtomicBool::new(false);
@@ -782,8 +752,11 @@ fn read_fast_with(
     // The time the thread interning records in file order spends interning them.
     let mut records_busy = std::time::Duration::ZERO;
     // spec 014 FR26: the expressions the store does not hold, chunk by chunk in file order.
-    let (tx, rx) = mpsc::channel::<(usize, Chunk)>();
-    let (btx, brx) = mpsc::channel::<(u32, u32, u32, Chunk)>();
+    // Each chunk travels with the expression ids its parser wrote (`BulkWriter::finish`): read
+    // and rewritten by the fixer that holds them, then published in order.
+    type Handed<'b> = Result<Option<Held<'b>>, std::ops::Range<u32>>;
+    let (tx, rx) = mpsc::channel::<(usize, Chunk, Handed<'_>)>();
+    let (btx, brx) = mpsc::channel::<(u32, u32, u32, Chunk, Option<Held<'_>>)>();
     let brx = std::sync::Mutex::new(brx);
     let (jtx, jrx) = mpsc::channel::<(u32, u32)>();
     let jrx = std::sync::Mutex::new(jrx);
@@ -793,8 +766,8 @@ fn read_fast_with(
     let rests: std::sync::Mutex<Rests> = std::sync::Mutex::new((BTreeMap::new(), false));
     std::thread::scope(|s| {
         for _ in 0..threads {
-            let (next, bail, store, maps, records_at, claims) =
-                (&next, &bail, &store, &maps, &records_at, &claims);
+            let (next, bail, store, maps, records_at, bulk) =
+                (&next, &bail, &store, &maps, &records_at, &bulk);
             let remap = remap;
             let tx = tx.clone();
             s.spawn(move || {
@@ -806,6 +779,7 @@ fn read_fast_with(
                     }
                     let start = k as u64 * chunk_size;
                     let end = (start + chunk_size).min(size);
+                    let writer = bulk.writer();
                     let placer = Placer {
                         store,
                         maps,
@@ -813,7 +787,7 @@ fn read_fast_with(
                         help_lag,
                         chunk: k as u32,
                         id_bound,
-                        claims,
+                        writer: &writer,
                         remap,
                     };
                     let c = if remap.is_some() {
@@ -824,7 +798,7 @@ fn read_fast_with(
                     if c.fallback || c.err.is_some() {
                         bail.store(true, Ordering::Relaxed);
                     }
-                    if tx.send((k, c)).is_err() {
+                    if tx.send((k, c, writer.finish())).is_err() {
                         break;
                     }
                 }
@@ -839,17 +813,20 @@ fn read_fast_with(
         // chunk's ids happens before the builder publishes them (Release) and builds
         // them (after the store's Acquire load).
         const FIXERS: usize = 2;
-        let (ftx, frx) = mpsc::channel::<(u32, u32, u32, bool)>();
+        let (ftx, frx) = mpsc::channel::<(u32, u32, u32, bool, Option<Held<'_>>)>();
         for _ in 0..FIXERS {
             let (bail, store, maps, brx) = (&bail, &store, &maps, &brx);
             let ftx = ftx.clone();
             s.spawn(move || {
                 loop {
                     let job = brx.lock().unwrap_or_else(|p| p.into_inner()).recv();
-                    let Ok((k, lo, hi, c)) = job else { break };
-                    let ok = !bail.load(Ordering::Relaxed) && fix_up(store, maps, &c, k, lo, hi);
+                    let Ok((k, lo, hi, c, mut held)) = job else {
+                        break;
+                    };
+                    let ok =
+                        !bail.load(Ordering::Relaxed) && fix_up(store, maps, &c, k, held.as_mut());
                     drop(c);
-                    if ftx.send((k, lo, hi, ok)).is_err() {
+                    if ftx.send((k, lo, hi, ok, held)).is_err() {
                         break;
                     }
                 }
@@ -861,19 +838,22 @@ fn read_fast_with(
         // built), then, once the chunks before are built, the rest.
         let builders = threads.clamp(1, 8);
         let publisher = {
-            let (bail, store) = (&bail, &store);
+            let (bail, bulk) = (&bail, &bulk);
             s.spawn(move || {
-                let mut fixed: BTreeMap<u32, (u32, u32, bool)> = BTreeMap::new();
+                type Fixed<'b> = (u32, u32, bool, Option<Held<'b>>);
+                let mut fixed: BTreeMap<u32, Fixed<'_>> = BTreeMap::new();
                 let mut want = 0u32;
-                for (k, lo, hi, ok) in frx {
-                    fixed.insert(k, (lo, hi, ok));
-                    while let Some((lo, hi, ok)) = fixed.remove(&want) {
+                for (k, lo, hi, ok, held) in frx {
+                    fixed.insert(k, (lo, hi, ok, held));
+                    while let Some((lo, hi, ok, held)) = fixed.remove(&want) {
                         want += 1;
-                        if !ok || bail.load(Ordering::Relaxed) {
+                        if !ok
+                            || bail.load(Ordering::Relaxed)
+                            || held.is_some_and(|h| !bulk.publish(h))
+                        {
                             bail.store(true, Ordering::Relaxed);
                             continue;
                         }
-                        store.bulk_publish_exprs(hi);
                         // A chunk with no expressions to build (all its expressions left out
                         // of the store, spec 014 FR26, or none at all) is not a job: the rests
                         // wait by their first id, which the next chunk would share.
@@ -926,10 +906,10 @@ fn read_fast_with(
                 })
             })
             .collect();
-        let mut pending: BTreeMap<usize, Chunk> = BTreeMap::new();
-        'chunks: for (k, c) in rx.iter() {
-            pending.insert(k, c);
-            while let Some(mut c) = pending.remove(&consumed) {
+        let mut pending: BTreeMap<usize, (Chunk, Handed<'_>)> = BTreeMap::new();
+        'chunks: for (k, c, handed) in rx.iter() {
+            pending.insert(k, (c, handed));
+            while let Some((mut c, handed)) = pending.remove(&consumed) {
                 if bail.load(Ordering::Relaxed) || c.fallback || c.err.is_some() {
                     bail.store(true, Ordering::Relaxed);
                     break 'chunks;
@@ -963,10 +943,24 @@ fn read_fast_with(
                     bail.store(true, Ordering::Relaxed);
                     break 'chunks;
                 }
+                // The chunk's parser wrote exactly these ids (and the fixer holds them): none when
+                // it has no expressions.
+                let held = match handed {
+                    Ok(h)
+                        if h.as_ref().map(Held::range)
+                            == (lo < hi).then_some(lo as u32..hi as u32) =>
+                    {
+                        h
+                    }
+                    _ => {
+                        bail.store(true, Ordering::Relaxed);
+                        break 'chunks;
+                    }
+                };
                 n = hi;
                 n_all += c.seen;
                 if btx
-                    .send((consumed as u32, lo as u32, hi as u32, c))
+                    .send((consumed as u32, lo as u32, hi as u32, c, held))
                     .is_err()
                 {
                     bail.store(true, Ordering::Relaxed);
@@ -993,6 +987,9 @@ fn read_fast_with(
     }
     load.dense_exprs = Some(n_all as u32);
     let t3 = std::time::Instant::now();
+    // The channels that carried held ids go first: nothing holds an id once the bulk load ends.
+    drop((rx, brx));
+    drop(bulk);
     // The index takes as many threads as the pipeline before it ran (the parsers, the
     // records thread, the fixers and the builder), now or after the read.
     if opts.defer_index {
@@ -1046,21 +1043,20 @@ fn read_fast_with(
     })
 }
 
-/// Translates the expressions `start..stop` of chunk `k` (`c`) from export ids and
-/// chunk-relative references to store ids. False if a reference is undefined, or
-/// refers to another chunk's literals.
-fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, start: u32, stop: u32) -> bool {
+/// Translates the expressions of chunk `k` (`c`), which `held` holds (the ids its parser wrote),
+/// from export ids and chunk-relative references to store ids. False if a reference is
+/// undefined, or refers to another chunk's literals, or an expression is not held.
+fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<'_>>) -> bool {
+    let Some(held) = held else {
+        return c.fix.is_empty();
+    };
     let mut b = store.builder();
     let mut lv: Vec<LevelId> = Vec::new();
     for &id in &c.fix {
-        debug_assert!(
-            start <= id && id < stop,
-            "a chunk's expression outside its range"
-        );
-        // SAFETY: bulk mode; this thread owns ids `start..stop` during the pass: their
-        // writers sent their chunk before this thread received it, and they are not
-        // published yet.
-        let mut r = unsafe { store.bulk_read_expr(id) };
+        if !held.range().contains(&id) {
+            return false;
+        }
+        let mut r = held.read(id);
         let name = |x: u32| maps.names.get(u64::from(x));
         match r.kind {
             ExprKind::Sort => match maps.levels.get(u64::from(r.a)) {
@@ -1112,8 +1108,7 @@ fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, start: u32, stop: u32) 
             // Applications, variables and small literals refer to nothing chunk-local.
             _ => continue,
         }
-        // SAFETY: as above.
-        unsafe { store.bulk_write_expr(id, r) };
+        held.write(id, r);
     }
     true
 }

@@ -73,7 +73,6 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
 | `slean-coverage` | sanitizer-coverage callbacks: development-only instrumentation, not linked into slean |
-| `slean-ndjson` | the export reader's bulk expression-store writes and reads (its `read` module; the codec modules forbid unsafe code) |
 | `slean-kernel-lean` | the pthread stack-bounds read of the kernel's stack check |
 <!-- tier1-crates:end -->
 

@@ -238,7 +238,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +1 (Dec 14, perf-kernel; spec 014 FR8): `chunked::null_table`, the chunk-pointer tables allocated
     // zeroed (a null `AtomicPtr` is all zero bits) rather than written, so untouched pages stay out of
     // memory.
-    ("slean-term", 38),
+    // -1 (olean/db, Dec 15, vjeux's unsafe cleanup): the bulk writes behind `BulkWriter` and `Held`
+    // (slean-ndjson forbids unsafe code), the tests' raw writes no longer `unsafe`.
+    ("slean-term", 37),
     // +2 (Dec 10, frontend's OK): the builtin registry's section read and declaration closure
     // (spec 002 FR19).
     // +4 (Dec 11, frontend's OK): the executable's GNU hash table (`lean_obj::dynsym`, spec 002
@@ -290,10 +292,6 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // function, or a no-op initializer, for what a binary without Init/Std C lacks; b0_resolve
     // calls slean-ir's resolver by its symbol.
     ("slean-leanobj", 25),
-    // spec 003 DEC-4: the export reader's bulk expression-store writes and reads (one owner per
-    // id during a pass, published after), in slean-ndjson's `read` module since the reader and
-    // the format's codec became one crate (Dec 14; its codec modules forbid unsafe code).
-    ("slean-ndjson", 3),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
     // readers, without lean-obj (entry and diff fingerprints, slean-hooks' until its deletion on
     // Dec 13; a command's syntax fingerprint, the command hooks); the dead raw state path
@@ -415,6 +413,9 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-omega",
     // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
     "slean-db",
+    // olean/db: the lean4export NDJSON codec and reader (Dec 15: its bulk expression writes go
+    // through slean-term's `BulkWriter` and `Held`).
+    "slean-ndjson",
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.
     "slean-init",
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).

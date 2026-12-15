@@ -57,7 +57,7 @@ mod node;
 mod store;
 mod terms;
 
-pub use bulk::RawExpr;
+pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
 pub use compact::compact_to_bytes;
 pub use ids::*;
 pub use local::Local;

@@ -306,19 +306,35 @@ fn a_deferred_index_finds_the_leaves() {
 }
 
 /// spec 014 FR21: an expression id is claimed by the first write only, at any id below the
-/// bound, so two parsers never write one slot.
+/// bound, so two parsers never write one slot (slean-term's bulk writers, spec 003 FR2).
 #[test]
 fn claims_are_taken_once() {
-    let c = Claims::new(200_001);
+    let s = Store::new();
+    let bulk = s.bulk_exprs(200_001);
+    let raw = RawExpr {
+        kind: ExprKind::BVar,
+        bits: 0,
+        a: 0,
+        b: 0,
+        c: 0,
+        d: 0,
+    };
     for id in [0u64, 1, 63, 64, 65_535, 65_536, 199_999, 200_000] {
-        assert!(c.claim(id), "first claim of {id}");
-        assert!(!c.claim(id), "second claim of {id}");
+        let w = bulk.writer();
+        assert!(w.claim_write(id, raw), "first claim of {id}");
+        assert!(!w.claim_write(id, raw), "second claim of {id}");
+        assert!(
+            !bulk.writer().claim_write(id, raw),
+            "another writer's claim of {id}"
+        );
     }
+    let w = bulk.writer();
     assert!(
-        !c.claim(200_064),
-        "an id past the bound's last word is never claimed"
+        !w.claim_write(200_001, raw),
+        "an id at the bound is never claimed"
     );
-    assert!(!c.claim(1 << 40));
+    assert!(!w.claim_write(200_064, raw));
+    assert!(!w.claim_write(1 << 40, raw));
 }
 
 /// spec 014 FR21: a file that defines expression ids a second time in later chunks (each chunk's
