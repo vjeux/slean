@@ -15,5 +15,9 @@ lean_inductive! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Dyadic", rust = crate::init::data::dyadic::basic::Dyadic, inductive)]
+    #[lean(ctor = "zero", variant = Zero, mk = <crate::init::data::dyadic::basic::Dyadic as crate::init::data::dyadic::basic::DyadicApi>::zero(), fields())]
+    #[lean(ctor = "ofOdd", variant = OfOdd, mk = <crate::init::data::dyadic::basic::Dyadic as crate::init::data::dyadic::basic::DyadicApi>::of_odd(n, k), fields(n: lean_obj::Int = "n", k: lean_obj::Int = "k"))]
     pub struct Dyadic;
 }
