@@ -675,6 +675,10 @@ pub fn replacements(toolchain: &Path, work: &Path) -> Vec<(String, String)> {
         v.push((c.to_string_lossy().to_string(), "<toolchain>".to_string()));
     }
     v.push((work.to_string_lossy().to_string(), "<work>".to_string()));
+    // Lean and Lake print some paths resolved (a cache under a symbolic link prints its target).
+    if let Ok(c) = work.canonicalize() {
+        v.push((c.to_string_lossy().to_string(), "<work>".to_string()));
+    }
     v
 }
 
@@ -889,5 +893,26 @@ mod page_cache_tests {
         std::os::unix::fs::symlink(dir.join("bin-lean"), dir.join("lib/link")).unwrap();
         assert_eq!(super::warm_page_cache(&dir).unwrap(), (3 << 20) + 1000);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod replacement_tests {
+    /// spec 041 FR2: a work directory reached through a symbolic link is masked under both its
+    /// spellings, since Lean and Lake print some paths resolved.
+    #[test]
+    fn work_paths_are_masked_through_symbolic_links() {
+        let root = std::env::temp_dir().join(format!("corpus-reps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("real/work")).unwrap();
+        std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        let reps = super::replacements(&root.join("tc"), &root.join("link/work"));
+        let real = root.join("real/work").canonicalize().unwrap();
+        let line = format!("error: {}/A.lean: no such file", real.display());
+        assert_eq!(
+            super::compare::replace_all(&line, &reps),
+            "error: <work>/A.lean: no such file"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

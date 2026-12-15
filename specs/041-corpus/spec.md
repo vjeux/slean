@@ -44,7 +44,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `manifests_pin_public_commits`; `checked_in_tiers_are_valid`; `import_keeps_verified_pinned_entries` | unit |
-| FR2 | `both_sides_build_in_the_same_environment`; `preparing_removes_configs_and_slice_outputs`; `xtask corpus` | unit, corpus |
+| FR2 | `both_sides_build_in_the_same_environment`; `preparing_removes_configs_and_slice_outputs`; `work_paths_are_masked_through_symbolic_links`; `xtask corpus` | unit, corpus |
 | FR3 | `archive_markers_are_not_outputs`; `outputs_are_what_the_build_wrote`; `xtask corpus` | unit, corpus |
 | FR4 | `logs_are_compared_as_lake_prints_them` | unit |
 | FR5 | `verdicts_tell_failures_apart` | unit |
