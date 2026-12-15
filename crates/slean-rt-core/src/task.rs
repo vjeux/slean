@@ -64,6 +64,12 @@ struct State {
     /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
     /// end).
     any_waiters: u32,
+    /// (experiment, `SLEAN_TUNE=worker-wake-lifo=1`) the idle standard workers waiting on their own
+    /// condition variables, the most recently idle last: a new task wakes that one, whose heap
+    /// holds the free memory of its last task, rather than the longest idle.
+    idle_stack: Vec<usize>,
+    /// Each standard worker's condition variable, by worker id.
+    worker_cvs: Vec<&'static Condvar>,
 }
 
 pub(crate) struct TaskManager {
@@ -132,7 +138,8 @@ pub fn collect_all() {
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
         let _lock = Lock::new(&m.mutex);
-        m.queue_cv.notify_all();
+        // SAFETY: T1: with the lock held.
+        unsafe { m.wake_all() };
     }
     crate::alloc::trim_system_heap();
 }
@@ -330,7 +337,7 @@ impl TaskManager {
             if st.idle_std_workers == 0 && (st.std_workers.len() as u32) < st.max_std_workers {
                 self.spawn_worker();
             } else {
-                self.queue_cv.notify_one();
+                self.wake_one();
             }
         }
     }
@@ -377,6 +384,75 @@ impl TaskManager {
         st.any_waiters = 0;
     }
 
+    /// Waits as idle standard worker `id`, the lock held: on the shared condition variable, or with
+    /// LIFO wakeups on its own, its id on the idle stack meanwhile; whether it timed out.
+    ///
+    /// # Safety
+    /// T1: called with the lock held.
+    unsafe fn idle_wait(
+        &self,
+        lock: &mut Lock,
+        id: usize,
+        timeout: Option<std::time::Duration>,
+    ) -> bool {
+        if !lifo_wakeups() {
+            return match timeout {
+                Some(d) => lock.wait_timeout(&self.queue_cv, d),
+                None => {
+                    lock.wait(&self.queue_cv);
+                    false
+                }
+            };
+        }
+        // SAFETY: T1: the lock is held here and again after the wait.
+        let cv: &'static Condvar = unsafe {
+            let st = self.st();
+            st.idle_stack.push(id);
+            st.worker_cvs[id]
+        };
+        let timed_out = match timeout {
+            Some(d) => lock.wait_timeout(cv, d),
+            None => {
+                lock.wait(cv);
+                false
+            }
+        };
+        // SAFETY: T1: as above.
+        let st = unsafe { self.st() };
+        if let Some(i) = st.idle_stack.iter().rposition(|&w| w == id) {
+            st.idle_stack.remove(i);
+        }
+        timed_out
+    }
+
+    /// Wakes one idle standard worker for a new task: the most recently idle with LIFO wakeups.
+    ///
+    /// # Safety
+    /// T1: called with the lock held.
+    unsafe fn wake_one(&self) {
+        if lifo_wakeups() {
+            // SAFETY: T1: the caller holds the lock.
+            let st = unsafe { self.st() };
+            if let Some(id) = st.idle_stack.pop() {
+                st.worker_cvs[id].notify_one();
+                return;
+            }
+        }
+        self.queue_cv.notify_one();
+    }
+
+    /// Wakes every idle standard worker (the lock held).
+    ///
+    /// # Safety
+    /// T1: called with the lock held.
+    unsafe fn wake_all(&self) {
+        // SAFETY: T1: the caller holds the lock.
+        for cv in unsafe { &self.st().worker_cvs } {
+            cv.notify_all();
+        }
+        self.queue_cv.notify_all();
+    }
+
     unsafe fn spawn_worker(&'static self) {
         if self.shutting_down.load(Ordering::Relaxed) {
             return;
@@ -394,6 +470,11 @@ impl TaskManager {
         // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
         unsafe {
             self.st().idle_std_workers += 1;
+            let id = {
+                let st = self.st();
+                st.worker_cvs.push(Box::leak(Box::new(Condvar::new())));
+                st.worker_cvs.len() - 1
+            };
             // spec 010 FR16: a worker idle for `COLLECT_AFTER` after running tasks gives back what its
             // heap no longer uses (blocks other threads freed into it, empty pages and segments),
             // once per idle spell: otherwise each worker kept the memory of the heaviest work it had
@@ -424,7 +505,8 @@ impl TaskManager {
                         break;
                     }
                     if let Some(after) = collect_in {
-                        if lock.wait_timeout(&self.queue_cv, after) && self.st().queues_size == 0 {
+                        if self.idle_wait(&mut lock, id, Some(after)) && self.st().queues_size == 0
+                        {
                             lock.unlock();
                             run_idle_hooks();
                             let pending = crate::alloc::collect();
@@ -433,14 +515,14 @@ impl TaskManager {
                         }
                         continue;
                     }
-                    lock.wait(&self.queue_cv);
+                    self.idle_wait(&mut lock, id, None);
                     continue;
                 }
                 // Throttle when the maximum was decreased by `task_get` (not during shutdown).
                 if !self.shutting_down.load(Ordering::Relaxed)
                     && st.std_workers.len() as u32 - st.idle_std_workers >= st.max_std_workers
                 {
-                    lock.wait(&self.queue_cv);
+                    self.idle_wait(&mut lock, id, None);
                     continue;
                 }
                 let t = self.dequeue();
@@ -677,7 +759,7 @@ impl TaskManager {
                 if st.idle_std_workers == 0 {
                     self.spawn_worker();
                 } else {
-                    self.queue_cv.notify_one();
+                    self.wake_one();
                 }
             }
             // Registered under the lock and parked without it: the resolution (under the lock, after
@@ -785,8 +867,9 @@ impl TaskManager {
             // under the lock: a worker checks the flag with the lock held before it waits
             let _lock = Lock::new(&self.mutex);
             self.shutting_down.store(true, Ordering::Relaxed);
+            // SAFETY: T1: with the lock held.
+            unsafe { self.wake_all() };
         }
-        self.queue_cv.notify_all();
         let workers = {
             let _lock = Lock::new(&self.mutex);
             // SAFETY: T1: with the lock held.
@@ -820,6 +903,8 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             max_prio: 0,
             waiters: Vec::new(),
             any_waiters: 0,
+            idle_stack: Vec::new(),
+            worker_cvs: Vec::new(),
         }),
         shutting_down: AtomicBool::new(false),
         queue_cv: Condvar::new(),
@@ -1378,4 +1463,11 @@ pub fn run_idle_hooks() {
     for f in hooks {
         f();
     }
+}
+
+/// (experiment) `SLEAN_TUNE=worker-wake-lifo=1`: a new task wakes the most recently idle standard
+/// worker rather than the longest idle one (read once).
+fn lifo_wakeups() -> bool {
+    static LIFO: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *LIFO.get_or_init(|| slean_config::tune::<u32>("worker-wake-lifo") == Some(1))
 }
