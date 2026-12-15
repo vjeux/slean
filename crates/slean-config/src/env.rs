@@ -334,6 +334,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
     ),
     e(
+        "async-examples",
+        "A Prop-typed `example`'s proof elaborated asynchronously, as a theorem's is (`Elab.async`).",
+    ),
+    e(
         "async-freeze",
         "Freezing the environment an asynchronous proof (`Elab.async`) shares with the main thread, in a batch elaboration (spec 010 FR17).",
     ),
