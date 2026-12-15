@@ -271,14 +271,23 @@ fn with_beta_iota_zeta_proj<R>(
     {
         k(m)
     } else {
-        let cfg = slean_core::rt::core_m::copy_of(cfg)
-            .with_beta(true)
-            .with_iota(true)
-            .with_zeta(true)
-            .with_zeta_have(true)
-            .with_zeta_delta(true)
-            .with_proj(lean::PROJ_YES_WITH_DELTA);
-        lean::with_config(m, cfg, k)
+        use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
+        crate::derived_ctx::with_derived_ctx(
+            m,
+            crate::derived_ctx::Site::BetaIotaZetaProj,
+            |ctx| {
+                let cfg = slean_core::rt::core_m::copy_of(ctx.keyed_config().config())
+                    .with_beta(true)
+                    .with_iota(true)
+                    .with_zeta(true)
+                    .with_zeta_have(true)
+                    .with_zeta_delta(true)
+                    .with_proj(lean::PROJ_YES_WITH_DELTA);
+                slean_core::rt::core_m::copy_of(ctx)
+                    .with_keyed_config(lean::config_to_config_with_key(cfg))
+            },
+            k,
+        )
     }
 }
 
@@ -3401,9 +3410,18 @@ fn mk_def_eq_cache_key(
 /// `whnfCoreAtDefEq e`.
 fn whnf_core_at_def_eq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     if flags(m) & FLAG_LAZY_WHNF_CORE != 0 {
-        let cfg = slean_core::rt::core_m::copy_of(m.config_ref())
-            .with_proj(lean_types::lean::meta::basic::ProjReductionKind::YesWithDeltaI);
-        lean::with_config(m, cfg, |m| crate::whnf::whnf_core(m, e))
+        use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
+        crate::derived_ctx::with_derived_ctx(
+            m,
+            crate::derived_ctx::Site::WhnfCoreAtDefEq,
+            |ctx| {
+                let cfg = slean_core::rt::core_m::copy_of(ctx.keyed_config().config())
+                    .with_proj(lean_types::lean::meta::basic::ProjReductionKind::YesWithDeltaI);
+                slean_core::rt::core_m::copy_of(ctx)
+                    .with_keyed_config(lean::config_to_config_with_key(cfg))
+            },
+            |m| crate::whnf::whnf_core(m, e),
+        )
     } else {
         crate::whnf::whnf_core(m, e)
     }

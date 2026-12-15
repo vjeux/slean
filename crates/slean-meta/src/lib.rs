@@ -53,6 +53,7 @@ pub mod dec_level;
 pub mod declaration_range;
 pub mod def_eq_attrib;
 pub mod depends_on;
+pub(crate) mod derived_ctx;
 pub mod diagnostics;
 pub mod discr_tree;
 pub mod discr_tree_util;

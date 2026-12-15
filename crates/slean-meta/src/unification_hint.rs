@@ -194,15 +194,19 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     let hints = get_recorded_hints(m.inner_mut())?;
     use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
     let tree = hints.discr_tree().clone();
-    let cfg = crate::lean_globals::lean::meta::unification_hint::CONFIG
-        .get()
-        .clone();
     let candidates: LArray<Name> = {
         use lean_types::lean::meta::basic::ContextApi as _;
-        let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(cfg);
-        m.with_ctx(&ctx, |m| {
-            crate::discr_tree::main::get_match(m, &tree, t.clone())
-        })?
+        crate::derived_ctx::with_derived_ctx(
+            m,
+            crate::derived_ctx::Site::UnificationHints,
+            |ctx| {
+                let cfg = crate::lean_globals::lean::meta::unification_hint::CONFIG
+                    .get()
+                    .clone();
+                slean_core::rt::core_m::copy_of(ctx).with_keyed_config(cfg)
+            },
+            |m| crate::discr_tree::main::get_match(m, &tree, t.clone()),
+        )?
     };
     for c in candidates.iter() {
         if try_candidate(m, t, s, c)? {

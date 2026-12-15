@@ -331,10 +331,17 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         if self.transparency() == mode {
             return f(&mut self.reborrow());
         }
-        let keyed =
-            crate::basic_state::config_with_key_set_transparency(mode, self.ctx().keyed_config());
-        let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_keyed_config(keyed);
-        self.with_ctx(&ctx, f)
+        // The derived context, memoized by the context's identity (crate::derived_ctx).
+        crate::derived_ctx::with_derived_ctx_key(
+            &mut self.reborrow(),
+            crate::derived_ctx::transparency_key(mode),
+            |ctx| {
+                let keyed =
+                    crate::basic_state::config_with_key_set_transparency(mode, ctx.keyed_config());
+                slean_core::rt::core_m::copy_of(ctx).with_keyed_config(keyed)
+            },
+            f,
+        )
     }
     fn with_reducible<R>(&mut self, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
         self.with_transparency(TRANSPARENCY_REDUCIBLE, f)
@@ -356,8 +363,13 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
                 self.inner().ref_(),
             ));
         }
-        let inner_ctx =
-            slean_core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
+        // The derived Core context, memoized by the context's identity (crate::derived_ctx): the
+        // same `currRecDepth + 1`, and the cold part shared as before.
+        let inner_ctx = crate::derived_ctx::derived_core_ctx(
+            ctx,
+            crate::derived_ctx::Site::IncRecDepth,
+            |ctx| slean_core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1)),
+        );
         self.with_inner(|c| c.rebind(&inner_ctx), f)
     }
     fn check_system(&mut self, module: &str) -> MetaResult<()> {
