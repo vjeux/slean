@@ -4,21 +4,32 @@
 
 use rustc_hash::FxHashMap;
 pub use slean_olean::archive::{Archive, BuildStats, Entry, FILE_NAME, FileId, build};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 /// For each directory a looked-up file is in, the archive serving it (the innermost directory up
 /// from it that has one, with the length of that directory's path) or `None`, so a file's
 /// directories are walked once per directory rather than once per file (about 12,000 lookups for
 /// a no-image `import Lean`, each hashing every ancestor directory). The archives themselves are
 /// slean-olean's, opened once per process ([`slean_olean::archive::shared`]).
+/// Read under a shared lock: the import's threads look their files up at once, and with one mutex
+/// they waited on each other (half an `import Mathlib` image hit's 55 M instructions of archive
+/// lookups were the lock's spinning); written once per directory.
 #[derive(Default)]
 struct Archives {
     serving: FxHashMap<Vec<u8>, Option<(Arc<Archive>, usize)>>,
 }
 
-fn archives() -> &'static Mutex<Archives> {
-    static A: OnceLock<Mutex<Archives>> = OnceLock::new();
-    A.get_or_init(|| Mutex::new(Archives::default()))
+fn archives() -> &'static RwLock<Archives> {
+    static A: OnceLock<RwLock<Archives>> = OnceLock::new();
+    A.get_or_init(|| RwLock::new(Archives::default()))
+}
+
+type Serving = Option<(Arc<Archive>, usize)>;
+
+thread_local! {
+    /// The directory this thread looked up last and what serves it: a module's parts come one
+    /// after the other, and they need no lock then.
+    static LAST: std::cell::RefCell<Option<(Vec<u8>, Serving)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Whether archives are used (`SLEAN_OFF=region-archives` turns them off).
@@ -72,19 +83,37 @@ fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
         return None;
     }
     let first = bytes.iter().rposition(|&c| is_sep_byte(c))?;
-    let mut st = archives().lock().unwrap();
-    let serving = match st.serving.get(&bytes[..first]).cloned() {
-        Some(s) if !s.as_ref().is_some_and(|(a, _)| a.is_gone()) => s,
-        _ => {
-            // Not looked up yet, or its archive gone (removed or replaced since its file closed:
-            // spec 017 FR22 reads nothing more from it): looked up afresh, a gone archive opened
-            // afresh by slean-olean.
-            let s = serving_archive(bytes, first);
-            st.serving.insert(bytes[..first].to_vec(), s.clone());
+    let dir = &bytes[..first];
+    let live = |s: &Serving| !s.as_ref().is_some_and(|(a, _)| a.is_gone());
+    let last = LAST.with(|l| {
+        l.borrow()
+            .as_ref()
+            .filter(|(d, s)| d.as_slice() == dir && live(s))
+            .map(|(_, s)| s.clone())
+    });
+    let serving = match last {
+        Some(s) => s,
+        None => {
+            let known = archives().read().unwrap().serving.get(dir).cloned();
+            let s = match known {
+                Some(s) if live(&s) => s,
+                _ => {
+                    // Not looked up yet, or its archive gone (removed or replaced since its file
+                    // closed: spec 017 FR22 reads nothing more from it): looked up afresh, a gone
+                    // archive opened afresh by slean-olean.
+                    let s = serving_archive(bytes, first);
+                    archives()
+                        .write()
+                        .unwrap()
+                        .serving
+                        .insert(dir.to_vec(), s.clone());
+                    s
+                }
+            };
+            LAST.with(|l| *l.borrow_mut() = Some((dir.to_vec(), s.clone())));
             s
         }
     };
-    drop(st);
     let (a, slash) = serving?;
     let rel = &bytes[slash + 1..];
     let e = if cfg!(windows) && rel.contains(&b'\\') {

@@ -1606,33 +1606,83 @@ pub fn read_identity(path: &[u8]) -> Option<FileId> {
 
 /// The IR region files mapped at their base address (`.ir`, `.ir.sig`), by where each starts: where
 /// it ends, its path and the identity of its bytes. slean-ir's declaration lookups find an IR
-/// entries array's file by the array's address (spec 017 FR27, `IrDecls`).
-fn ir_regions()
--> &'static std::sync::Mutex<std::collections::BTreeMap<usize, (usize, Box<[u8]>, FileId)>> {
-    static R: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::BTreeMap<usize, (usize, Box<[u8]>, FileId)>>,
-    > = std::sync::OnceLock::new();
+/// entries array's file by the array's address (spec 017 FR27, `IrDecls`). A Mathlib import maps
+/// 22,000 IR regions and looks a few hundred up: the regions noted and forgotten are kept as events
+/// (their paths in one buffer), the map built from them at the first lookup after them (a map
+/// insert and a path allocation per region cost 15 M instructions of an `import Mathlib` image hit).
+#[derive(Default)]
+struct IrRegions {
+    /// Since the regions were last brought up to date: a region noted (start, end, its path's
+    /// range in `paths`, identity), or forgotten (start, `None`).
+    events: Vec<(usize, Option<(usize, u32, u32, FileId)>)>,
+    /// The regions, by start (sorted when brought up to date): start, end, path range, identity.
+    regions: Vec<(usize, usize, u32, u32, FileId)>,
+    /// The paths of the regions and events, one after the other.
+    paths: Vec<u8>,
+}
+
+fn ir_regions() -> &'static std::sync::Mutex<IrRegions> {
+    static R: std::sync::OnceLock<std::sync::Mutex<IrRegions>> = std::sync::OnceLock::new();
     R.get_or_init(Default::default)
 }
 
 /// Notes the IR region file `path` of identity `id`, mapped at `start` for `size` bytes.
 pub fn note_ir_region(start: usize, size: usize, path: &[u8], id: FileId) {
-    ir_regions()
-        .lock()
-        .unwrap()
-        .insert(start, (start.saturating_add(size), path.into(), id));
+    let mut r = ir_regions().lock().unwrap();
+    let off = r.paths.len() as u32;
+    r.paths.extend_from_slice(path);
+    r.events.push((
+        start,
+        Some((start.saturating_add(size), off, path.len() as u32, id)),
+    ));
 }
 
 /// Forgets the region mapped at `start` (it is about to be released), if it was noted.
 pub fn forget_region(start: usize) {
-    ir_regions().lock().unwrap().remove(&start);
+    let mut r = ir_regions().lock().unwrap();
+    if r.events.is_empty() {
+        if let Ok(i) = r.regions.binary_search_by_key(&start, |x| x.0) {
+            r.regions.remove(i);
+        }
+    } else {
+        r.events.push((start, None));
+    }
 }
 
 /// The path and identity of the IR region file whose mapping holds `addr`.
 pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
-    let r = ir_regions().lock().unwrap();
-    let (_, (end, path, id)) = r.range(..=addr).next_back()?;
-    (addr < *end).then(|| (path.clone(), *id))
+    let mut r = ir_regions().lock().unwrap();
+    if !r.events.is_empty() {
+        let IrRegions {
+            events, regions, ..
+        } = &mut *r;
+        // The forgotten ones first dropped (a start noted again after it was forgotten is kept).
+        let mut dead: rustc_hash::FxHashMap<usize, usize> = Default::default();
+        for (i, (start, e)) in events.iter().enumerate() {
+            if e.is_none() {
+                dead.insert(*start, i);
+            }
+        }
+        if !dead.is_empty() {
+            regions.retain(|x| !dead.contains_key(&x.0));
+        }
+        for (i, (start, e)) in events.drain(..).enumerate() {
+            if let Some((end, off, len, id)) = e
+                && dead.get(&start).is_none_or(|&d| d < i)
+            {
+                regions.push((start, end, off, len, id));
+            }
+        }
+        regions.sort_unstable_by_key(|x| x.0);
+    }
+    let i = r.regions.partition_point(|x| x.0 <= addr).checked_sub(1)?;
+    let (_, end, off, len, id) = r.regions[i];
+    (addr < end).then(|| {
+        (
+            r.paths[off as usize..off as usize + len as usize].into(),
+            id,
+        )
+    })
 }
 
 /// The paths and identities of the region files read (`SLEAN_LOG=import-census`), approximate bytes.
@@ -1640,4 +1690,41 @@ pub fn identities_footprint() -> usize {
     let m = read_identities().lock().unwrap();
     m.capacity() * (std::mem::size_of::<(Box<[u8]>, FileId)>() + 1)
         + m.keys().map(|k| k.len()).sum::<usize>()
+}
+
+#[cfg(test)]
+mod ir_region_tests {
+    use super::*;
+
+    /// spec 017 FR27: an IR entries array's file is found by an address inside its mapping, the
+    /// regions noted and forgotten applied in order (a region mapped again at a released one's start
+    /// is found, the released one not).
+    #[test]
+    fn an_ir_region_is_found_by_an_address_inside_it() {
+        let id = |ino: u64| FileId {
+            size: 100,
+            mtime: 1,
+            mtime_ns: 0,
+            ctime: 1,
+            ctime_ns: 0,
+            dev: 9,
+            ino,
+        };
+        // Addresses no real mapping uses here (the registry is process-global).
+        let base = 0x7ab0_0000_0000usize;
+        note_ir_region(base + 0x2_0000, 0x1000, b"/l/B.ir", id(2));
+        note_ir_region(base, 0x1000, b"/l/A.ir", id(1));
+        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1.ino), Some(1));
+        assert_eq!(ir_region_of(base + 0x2_0fff).map(|r| r.1.ino), Some(2));
+        assert_eq!(ir_region_of(base + 0x1000), None, "past A");
+        forget_region(base);
+        note_ir_region(base, 0x800, b"/l/C.ir", id(3));
+        assert_eq!(
+            ir_region_of(base + 0x10),
+            Some((b"/l/C.ir".to_vec().into_boxed_slice(), id(3)))
+        );
+        forget_region(base + 0x2_0000);
+        assert_eq!(ir_region_of(base + 0x2_0010), None, "B forgotten");
+        forget_region(base);
+    }
 }
