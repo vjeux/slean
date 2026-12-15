@@ -122,7 +122,7 @@ jobs:
         name: Install LLVM-MinGW UCRT & zstd
         shell: pwsh
         run: |
-          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20250920/llvm-mingw-20250920-ucrt-x86_64.zip"
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip"
           $zip = "$env:RUNNER_TEMP\llvm-mingw.zip"
           Invoke-WebRequest -Uri $url -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\llvm-mingw-root" -Force
