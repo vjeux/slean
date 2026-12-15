@@ -452,7 +452,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     if write_compat {
-        write_compat_blocks(&root, &held, base, target)?;
+        write_compat_blocks(&root, &held, base, target, only.as_deref())?;
     }
     Ok(())
 }
@@ -460,11 +460,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// spec 036 FR2: holds each changed declaration's ports on the target version and later ones:
 /// a generated block of `>=<target> <decl> = pending` lines at the end of each crate's
 /// ports-compat.txt, replacing the block a previous run wrote (the lines outside it stay).
+/// When `only` is `Some(c)`, only crate `c` is updated; other crates' files stay untouched.
 fn write_compat_blocks(
     root: &Path,
     held: &BTreeMap<String, Vec<String>>,
     base: slean_version::LeanMinor,
     target: slean_version::LeanMinor,
+    only: Option<&str>,
 ) -> Result<(), String> {
     let begin = format!(
         "# ---- port-drift {} → {}: ports whose Lean source {} changed, held there until re-ported (cargo xtask port-drift --write-compat) ----",
@@ -478,6 +480,9 @@ fn write_compat_blocks(
     };
     for d in dirs.flatten() {
         let krate = d.file_name().to_string_lossy().into_owned();
+        if only.is_some_and(|c| c != krate) {
+            continue;
+        }
         let path = d.path().join("ports-compat.txt");
         let old = std::fs::read_to_string(&path).unwrap_or_default();
         // The file without a previous run's block.
@@ -979,6 +984,45 @@ mod helper_tests {
         ));
         assert!(!is_local_helper("Lean.Meta.reduceExtend", &decls));
         assert!(!is_local_helper("Lean.Compiler.LCNF.Code.toMono", &decls));
+    }
+
+    /// spec 036 FR2: `port-drift --crate C --write-compat` only updates crate `C`'s
+    /// `ports-compat.txt` and leaves every other crate's generated hold block untouched.
+    #[test]
+    fn write_compat_blocks_respects_crate_filter() {
+        use slean_version::LeanMinor;
+        let tmp =
+            std::env::temp_dir().join(format!("slean-port-drift-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let init_dir = tmp.join("crates/slean-init");
+        let meta_dir = tmp.join("crates/slean-meta");
+        std::fs::create_dir_all(&init_dir).unwrap();
+        std::fs::create_dir_all(&meta_dir).unwrap();
+
+        let other_before = "\
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Meta.existingHold = pending
+# ---- end of port-drift 4.37 ----
+";
+        std::fs::write(meta_dir.join("ports-compat.txt"), other_before).unwrap();
+
+        let mut held = BTreeMap::new();
+        held.insert("slean-init".to_owned(), vec!["Init.NewDrift".to_owned()]);
+        write_compat_blocks(
+            &tmp,
+            &held,
+            LeanMinor::V4_36,
+            LeanMinor::V4_37,
+            Some("slean-init"),
+        )
+        .unwrap();
+
+        let init_after = std::fs::read_to_string(init_dir.join("ports-compat.txt")).unwrap();
+        assert!(init_after.contains(">=4.37 Init.NewDrift = pending"));
+        let other_after = std::fs::read_to_string(meta_dir.join("ports-compat.txt")).unwrap();
+        assert_eq!(other_after, other_before);
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
 
