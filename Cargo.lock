@@ -1142,6 +1142,7 @@ dependencies = [
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
+ "lean-obj-macros",
  "serde_json",
  "slean-driver",
  "slean-kernel",

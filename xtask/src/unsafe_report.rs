@@ -288,15 +288,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // function, or a no-op initializer, for what a binary without Init/Std C lacks; b0_resolve
     // calls slean-ir's resolver by its symbol.
     ("slean-leanobj", 25),
-    // spec 003 DEC-4 (Dec 12, the coordinator's sweep): mimalloc as Rust's global allocator in
-    // builds linking Lean's C runtime (the `GlobalAlloc` impl and its 3 calls).
-    ("slean-cli", 4),
     // spec 003 DEC-4: the export reader's bulk expression-store writes and reads (one owner per
     // id during a pass, published after), in slean-ndjson's `read` module since the reader and
     // the format's codec became one crate (Dec 14; its codec modules forbid unsafe code).
     ("slean-ndjson", 3),
-    // spec 003 DEC-4: `lean_initialize_runtime_module`, once per `slean build` process.
-    ("slean-build", 1),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
     // readers, without lean-obj (entry and diff fingerprints, slean-hooks' until its deletion on
     // Dec 13; a command's syntax fingerprint, the command hooks); the dead raw state path
@@ -327,7 +322,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // closure's fields and runs it in place, so that its errors return without unwinding.
     // +1 (IR, spec 015 FR30, runtime's ask): set_init_global marks a restored `[init]` value
     // persistent, as run_init does.
-    ("slean-ir", 104),
+    // +1 (perf-daemon, Dec 15, vjeux's unsafe cleanup): abi::initialize_runtime_module, the safe
+    // call of the idempotent runtime initialization, which was slean-build's one block.
+    ("slean-ir", 105),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.
@@ -396,6 +393,12 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
+    // The `slean` binary (Dec 15, vjeux's unsafe cleanup): its global allocator is slean-rt's, its
+    // library setup entry a lean-obj-macros `#[c_entry]`.
+    "slean-cli",
+    // Lake-compatible builds (Dec 15, vjeux's unsafe cleanup): the AOT build's runtime
+    // initialization is slean-ir's safe `abi::initialize_runtime_module`.
+    "slean-build",
     // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
     "slean-config",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.

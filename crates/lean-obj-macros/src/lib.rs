@@ -527,6 +527,53 @@ pub fn import(input: TokenStream) -> TokenStream {
 mod builtin;
 mod export;
 
+/// SAFETY.md, tier 3: `#[c_entry] pub extern "C" fn slean_<name>() { … }` exports the function
+/// under its own name (`#[unsafe(no_mangle)]`) from a crate that forbids unsafe code, for a C
+/// caller that finds it by that name (slean's `lean_initialize` looks up `slean_library_setup`,
+/// spec 035 FR10). Only a safe `extern "C"` function of no arguments that returns nothing and
+/// whose name starts with `slean_`, so that it can interpose no symbol of the C library or Lean's.
+#[proc_macro_attribute]
+pub fn c_entry(args: TokenStream, item: TokenStream) -> TokenStream {
+    let f = syn::parse_macro_input!(item as syn::ItemFn);
+    let refuse = |msg: &str| {
+        syn::Error::new_spanned(&f.sig, msg)
+            .to_compile_error()
+            .into()
+    };
+    if !args.is_empty() {
+        return syn::Error::new(proc_macro2::Span::call_site(), "c_entry takes no arguments")
+            .to_compile_error()
+            .into();
+    }
+    let sig = &f.sig;
+    let c_abi = sig
+        .abi
+        .as_ref()
+        .is_some_and(|a| a.name.as_ref().is_some_and(|n| n.value() == "C"));
+    if !c_abi
+        || matches!(sig.safety, syn::Safety::Unsafe(_))
+        || sig.asyncness.is_some()
+        || sig.constness.is_some()
+        || sig.variadic.is_some()
+        || !sig.generics.params.is_empty()
+        || sig.generics.where_clause.is_some()
+        || !sig.inputs.is_empty()
+        || !matches!(sig.output, ReturnType::Default)
+    {
+        return refuse(
+            "c_entry: a safe `extern \"C\" fn name()` of no arguments returning nothing",
+        );
+    }
+    if !sig.ident.to_string().starts_with("slean_") {
+        return refuse("c_entry: the exported name starts with `slean_`");
+    }
+    quote! {
+        #[unsafe(no_mangle)]
+        #f
+    }
+    .into()
+}
+
 /// The C entries of a swapped module (tier-2 glue; spec 016 FR1, FR5; plan.md): forwarders of its
 /// required symbols to the original, its globals and initializer, and for each `port` every symbol
 /// form of the ported declaration (full, `___boxed`, `_redArg`, `_redArg___boxed`) running the

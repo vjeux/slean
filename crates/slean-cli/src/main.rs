@@ -3,6 +3,8 @@
 //! holds only what a binary must, its global allocator, and reads the link arguments (its build
 //! script), so a relink compiles nothing but this file.
 
+#![forbid(unsafe_code)]
+
 /// The modules of Lean's implementation and whether a Rust port replaces each, written beside
 /// the link arguments (`slean --slean-ported`).
 const PORTED: &str = include_str!(concat!(env!("OUT_DIR"), "/ported.txt"));
@@ -14,7 +16,7 @@ fn main() {
 /// spec 035 FR10: the setup a program linked against slean's `libleanshared` (this binary's link as
 /// a shared library) needs before Lean runs in it, which slean's `lean_initialize` calls by this
 /// name.
-#[unsafe(no_mangle)]
+#[lean_obj_macros::c_entry]
 pub extern "C" fn slean_library_setup() {
     slean_driver::library_setup()
 }

@@ -7,6 +7,8 @@
 //! name the daemon's pid and its number of checks. Started as `slean-fake-daemon --slean-daemon`,
 //! it stands for `lake`'s daemon (spec 030 FR19): see [`Fake::raw`].
 
+#![forbid(unsafe_code)]
+
 use serde_json::json;
 use slean_build::daemon::server::{self, CheckRequest, CheckResult, Engine, ServeConfig};
 use std::io::Write;

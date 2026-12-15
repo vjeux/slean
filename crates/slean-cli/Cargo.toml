@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 slean-driver = { path = "../slean-driver" }
+# `#[c_entry]`: the library setup's C entry from a crate that forbids unsafe code.
+lean-obj-macros = { path = "../lean-obj-macros" }
 # The global allocator: slean-rt's heap with `slean-runtime`, else the kernel's huge pages
 # (`cargo xtask kbench-build`) or the linked Lean runtime's mimalloc.
 slean-rt = { path = "../slean-rt" }

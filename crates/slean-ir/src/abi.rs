@@ -79,6 +79,18 @@ macro_rules! runtime_fns {
     };
 }
 
+/// The Lean runtime's module initialization (`lean_initialize_runtime_module`) for a process that
+/// runs Lean objects outside any Lean code's initialization (`slean build`'s AOT build, whose
+/// compiler builds the literals' objects). Safe: slean's runtime makes it idempotent (slean-rt-core
+/// `init.rs`), so a process that already initialized the runtime, or calls this twice, is not
+/// initialized again.
+pub fn initialize_runtime_module() -> Result<(), String> {
+    load_process()?;
+    // SAFETY: slean's runtime function of this name, idempotent; it takes no arguments.
+    unsafe { lean_initialize_runtime_module() };
+    Ok(())
+}
+
 runtime_fns! {
     lean_initialize_runtime_module();
     lean_initialize();

@@ -271,6 +271,15 @@ pub fn lib_test_runs(crates: &[&String]) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// Whether a crate has a library target, from its manifest (`None`: not found under `crates/`,
+/// whose lib tests run as before) and whether it has `src/lib.rs`.
+fn has_lib_target(manifest: Option<&str>, lib_rs: bool) -> bool {
+    match manifest {
+        None => true,
+        Some(m) => lib_rs || m.lines().any(|l| l.trim() == "[lib]"),
+    }
+}
+
 pub fn crate_tests(crates: &[String]) -> Result<(), String> {
     let root = crate::util::repo_root();
     let (tool, rest): (Vec<&String>, Vec<&String>) = crates.iter().partition(|c| *c == "xtask");
@@ -289,6 +298,20 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
             println!("gate unit tests: {c} skipped: its lib tests don't link on main ({why})");
         }
     }
+    // A crate with no library target (slean-cli, the `slean` binary) has no lib tests: `cargo
+    // test --lib` refuses it.
+    let rest: Vec<&String> = rest
+        .into_iter()
+        .filter(|c| {
+            let dir = root.join("crates").join(c.as_str());
+            let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).ok();
+            let lib = has_lib_target(manifest.as_deref(), dir.join("src/lib.rs").is_file());
+            if !lib {
+                println!("gate unit tests: {c} skipped: no library target");
+            }
+            lib
+        })
+        .collect();
     runs.extend(lib_test_runs(&rest));
     runs.extend(soundness_runs(crates));
     for a in runs {
@@ -475,6 +498,21 @@ mod tests {
             ]
         );
         assert!(soundness_runs(&v(&["slean-grind"])).is_empty());
+    }
+
+    /// spec 004 FR2: a touched crate without a library target (a binary's, like slean-cli) runs no
+    /// lib tests, which `cargo test --lib` would refuse; a crate with `src/lib.rs` or a `[lib]`
+    /// section does, and so does one whose manifest is not found under `crates/`.
+    #[test]
+    fn a_crate_without_a_library_target_runs_no_lib_tests() {
+        let bin_only = "[package]\nname = \"slean-cli\"\n\n[[bin]]\nname = \"slean\"\n";
+        assert!(!has_lib_target(Some(bin_only), false));
+        assert!(has_lib_target(Some(bin_only), true));
+        assert!(has_lib_target(
+            Some("[package]\nname = \"x\"\n\n[lib]\npath = \"x.rs\"\n"),
+            false
+        ));
+        assert!(has_lib_target(None, false));
     }
 
     /// spec 004 FR2: the touched crates' unit tests run one crate per cargo invocation, so no

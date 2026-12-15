@@ -73,11 +73,9 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`) and image files' mapping |
 | `slean-coverage` | sanitizer-coverage callbacks: development-only instrumentation, not linked into slean |
-| `slean-cli` | mimalloc as Rust's global allocator |
 | `slean-db` | the database file's mapping and `MADV_DONTNEED` advice, and its `#[repr(C)]` record sections read and written in place |
 | `slean-ndjson` | the export reader's bulk expression-store writes and reads (its `read` module; the codec modules forbid unsafe code) |
 | `slean-kernel-lean` | the pthread stack-bounds read of the kernel's stack check |
-| `slean-build` | `lean_initialize_runtime_module`, once per `slean build` process |
 <!-- tier1-crates:end -->
 
 ## 3. The safe core API
