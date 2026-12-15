@@ -126,7 +126,21 @@ fn symbol_index(rsps: &[PathBuf]) -> Result<BTreeMap<String, (String, char)>, St
             }
         }
     }
+    index_unprefixed(&mut out);
     Ok(out)
+}
+
+/// A ported module's original defines the symbols Rust defines as `slean_lean_<symbol>`: each such
+/// symbol is also indexed unprefixed, under the original's module (B0's resolution log, spec 002
+/// FR31's measuring pass, names an original's data and functions unprefixed).
+fn index_unprefixed(index: &mut BTreeMap<String, (String, char)>) {
+    let renamed: Vec<(String, (String, char))> = index
+        .iter()
+        .filter_map(|(s, v)| Some((s.strip_prefix("slean_lean_")?.to_string(), v.clone())))
+        .collect();
+    for (s, v) in renamed {
+        index.entry(s).or_insert(v);
+    }
 }
 
 /// slean-cli's link command without Lean's compiled implementation.
@@ -2000,6 +2014,27 @@ mod tests {
         let p = super::ported_in(glue);
         let want = ["l_f", "l_f___redArg", "l_f___boxed", "lean_string_trim"];
         assert_eq!(p, want.into_iter().map(String::from).collect(), "{p:?}");
+    }
+
+    /// spec 002 FR31: an original's renamed definition (`slean_lean_<symbol>`) indexes the
+    /// unprefixed symbol under its module, without replacing a module's own definition.
+    #[test]
+    fn an_original_s_renamed_symbol_names_its_module() {
+        let mut index: BTreeMap<String, (String, char)> = [
+            (
+                "slean_lean_l_Array_instFunctor",
+                "Init.Data.Array.Basic",
+                'D',
+            ),
+            ("slean_lean_l_Nat_gcd", "Init.Data.Nat.Gcd", 'T'),
+            ("l_Nat_gcd", "Rust", 'T'),
+        ]
+        .into_iter()
+        .map(|(s, m, k)| (s.to_string(), (m.to_string(), k)))
+        .collect();
+        super::index_unprefixed(&mut index);
+        assert_eq!(index["l_Array_instFunctor"].0, "Init.Data.Array.Basic");
+        assert_eq!(index["l_Nat_gcd"].0, "Rust");
     }
 
     /// spec 002 FR30: traced cold-tail functions group by lane and module; an original's
