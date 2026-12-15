@@ -1408,6 +1408,17 @@ pub fn synth_instance_opt(
     ty: Expr,
     max_result_size: Option<usize>,
 ) -> MetaResult<Option<Expr>> {
+    let ty2 = ty.clone();
+    crate::census::track(m, crate::census::Kind::SynthInstance, &ty2, None, |m| {
+        synth_instance_opt_go(m, ty, max_result_size)
+    })
+}
+
+fn synth_instance_opt_go(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    max_result_size: Option<usize>,
+) -> MetaResult<Option<Expr>> {
     let opts = m.options().clone();
     if !lean::get_profiler(&opts) {
         return synth_instance_core(m, ty, max_result_size);

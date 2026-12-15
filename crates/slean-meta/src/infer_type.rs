@@ -491,6 +491,7 @@ fn check_infer_type_cache_v436(
     let ty = infer(m)?;
     if !ty.has_mvar() {
         let t = ty.clone();
+        crate::whnf_memo::log_insert(lean::CACHE_INFER_TYPE, key.as_obj(), ty.as_obj());
         lean::modify_meta_cache_field(
             m,
             lean::CACHE_INFER_TYPE,
@@ -536,6 +537,13 @@ pub fn with_infer_type_config<R>(
 
 /// `inferTypeImp e` (`@[export lean_infer_type]`).
 pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let e2 = e.clone();
+    crate::census::track(m, crate::census::Kind::InferType, &e2, None, |m| {
+        infer_type_imp_go(m, e)
+    })
+}
+
+fn infer_type_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
     // the compiled original there.
     slean_version::if_else_ge_4_37!({
