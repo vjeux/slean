@@ -20,6 +20,9 @@ slean-term = { path = "../slean-term" }
 slean-olean = { path = "../slean-olean" }
 slean-db = { path = "../slean-db" }
 rustc-hash = { workspace = true }
+# `corpus`: the Step 3 call corpus's JSON lines and numerals.
+serde_json = { workspace = true }
+num-bigint = { workspace = true }
 
 [dev-dependencies]
 zstd = { workspace = true }
