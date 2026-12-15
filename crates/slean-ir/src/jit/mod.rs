@@ -661,7 +661,14 @@ enum Backend {
         module: Box<JITModule>,
         handle: *const rt::Handle,
         /// Unwind information of functions not yet registered.
+        #[cfg(not(windows))]
         unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
+        #[cfg(windows)]
+        unwind: Vec<(
+            FuncId,
+            usize,
+            cranelift_codegen::isa::unwind::winx64::UnwindInfo,
+        )>,
     },
     /// Into an object file, for a shared library loaded later ([`aot`]).
     Aot(Box<aot::Unit>),
@@ -1378,46 +1385,165 @@ impl Jit {
 
     /// Keeps the unwind information of `func`, just defined from `ctx`, so that interpreter
     /// errors (Rust panics) and C++ exceptions unwind through compiled frames: just in time it is
-    /// registered once the code has its address; object files carry it in their `.eh_frame`.
+    /// registered once the code has its address; object files carry it in `.eh_frame` (Unix) or
+    /// `.pdata`/`.xdata` (Windows x64 SEH, spec 035 FR11).
     fn record_unwind(&mut self, func: FuncId, ctx: &Context) -> Result<(), String> {
+        let code_len = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
         let info = ctx
             .compiled_code()
             .map(|c| c.create_unwind_info(self.m_ref().isa()))
             .transpose()
             .map_err(|e| format!("{e:?}"))?
             .flatten();
-        let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info else {
-            return Ok(());
-        };
-        match &mut self.backend {
-            Backend::Jit { unwind, .. } => unwind.push((func, info)),
-            Backend::Aot(u) => u.unwind.push((func, info)),
+        #[cfg(not(windows))]
+        {
+            let _ = code_len;
+            let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info else {
+                return Ok(());
+            };
+            match &mut self.backend {
+                Backend::Jit { unwind, .. } => unwind.push((func, info)),
+                Backend::Aot(u) => u.unwind.push((func, info)),
+            }
+        }
+        #[cfg(windows)]
+        {
+            let Some(cranelift_codegen::isa::unwind::UnwindInfo::WindowsX64(info)) = info else {
+                return Ok(());
+            };
+            match &mut self.backend {
+                Backend::Jit { unwind, .. } => unwind.push((func, code_len, info)),
+                Backend::Aot(u) => u.win_unwind.push((func, code_len, info)),
+            }
         }
         Ok(())
     }
 
     /// Registers the unwind information of the functions finalized since the last call with the
-    /// system unwinder (`__register_frame`, libgcc's: one call per `.eh_frame` section).
+    /// system unwinder (`__register_frame` on Unix; `RtlAddFunctionTable` on Windows x64).
     fn register_unwind_info(&mut self) -> Result<(), String> {
-        use cranelift_codegen::gimli::write::Address;
         let Backend::Jit { module, unwind, .. } = &mut self.backend else {
             return Ok(());
         };
         if unwind.is_empty() {
             return Ok(());
         }
-        let cie = module
-            .isa()
-            .create_systemv_cie()
-            .ok_or("no System V unwind information for this target")?;
-        let fdes: Vec<_> = unwind
-            .drain(..)
-            .map(|(func, info)| {
-                info.to_fde(Address::Constant(module.get_finalized_function(func) as u64))
-            })
-            .collect();
-        register_fdes(&cie, fdes)
+        #[cfg(not(windows))]
+        {
+            use cranelift_codegen::gimli::write::Address;
+            let cie = module
+                .isa()
+                .create_systemv_cie()
+                .ok_or("no System V unwind information for this target")?;
+            let fdes: Vec<_> = unwind
+                .drain(..)
+                .map(|(func, info)| {
+                    info.to_fde(Address::Constant(module.get_finalized_function(func) as u64))
+                })
+                .collect();
+            register_fdes(&cie, fdes)
+        }
+        #[cfg(windows)]
+        {
+            register_win_unwind(module, unwind)
+        }
     }
+}
+
+/// Registers Windows x64 SEH `UNWIND_INFO` for JIT functions via `RtlAddFunctionTable`
+/// (spec 035 FR11): allocates read-only/read-write slabs within +4 GiB of each function's code
+/// pointer so `UnwindInfoAddress` fits in a 32-bit RVA relative to `BaseAddress = code_ptr`.
+#[cfg(windows)]
+fn register_win_unwind(
+    module: &JITModule,
+    unwind: &mut Vec<(
+        FuncId,
+        usize,
+        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
+    )>,
+) -> Result<(), String> {
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        IMAGE_RUNTIME_FUNCTION_ENTRY, IMAGE_RUNTIME_FUNCTION_ENTRY_0, RtlAddFunctionTable,
+    };
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc,
+    };
+    // Each slab: (base, used, cap), kept alive for the process lifetime (like JIT code).
+    static SLABS: std::sync::Mutex<Vec<(usize, usize, usize)>> = std::sync::Mutex::new(Vec::new());
+    let mut slabs = SLABS.lock().unwrap_or_else(|e| e.into_inner());
+    let alloc_near = |slabs: &mut Vec<(usize, usize, usize)>,
+                      code_ptr: usize,
+                      bytes: usize|
+     -> Result<*mut u8, String> {
+        let bytes = (bytes + 7) & !7;
+        for (base, used, cap) in slabs.iter_mut() {
+            let p = *base + *used;
+            if p >= code_ptr && p - code_ptr <= (u32::MAX as usize - bytes) && *used + bytes <= *cap
+            {
+                *used += bytes;
+                return Ok(p as *mut u8);
+            }
+        }
+        const SLAB_SIZE: usize = 64 << 10;
+        let cap = SLAB_SIZE.max(bytes);
+        // Probe upwards from `code_ptr` in 64 KiB steps so `slab - code_ptr` is a positive 32-bit RVA.
+        let start = (code_ptr + 0x1_0000) & !0xFFFF;
+        let mut base_ptr = std::ptr::null_mut();
+        for step in 0..4096usize {
+            let hint = start.wrapping_add(step * 0x10_0000);
+            if hint < code_ptr || hint - code_ptr > (u32::MAX as usize - cap) {
+                break;
+            }
+            // SAFETY: probing an aligned address hint for a fresh anonymous RW slab.
+            let p = unsafe {
+                VirtualAlloc(
+                    hint as *const _,
+                    cap,
+                    MEM_RESERVE | MEM_COMMIT,
+                    PAGE_READWRITE,
+                )
+            };
+            if !p.is_null() {
+                let addr = p as usize;
+                if addr >= code_ptr && addr - code_ptr <= (u32::MAX as usize - cap) {
+                    base_ptr = p as *mut u8;
+                    break;
+                }
+            }
+        }
+        if base_ptr.is_null() {
+            return Err("cannot reserve Windows x64 SEH unwind slab near JIT code".into());
+        }
+        slabs.push((base_ptr as usize, bytes, cap));
+        Ok(base_ptr)
+    };
+    for (func, code_len, info) in unwind.drain(..) {
+        if code_len == 0 {
+            continue;
+        }
+        let code_ptr = module.get_finalized_function(func) as usize;
+        let xdata_len = info.emit_size();
+        let entry_size = std::mem::size_of::<IMAGE_RUNTIME_FUNCTION_ENTRY>();
+        let total = ((entry_size + 3) & !3) + xdata_len;
+        let slot = alloc_near(&mut slabs, code_ptr, total)?;
+        let xdata_off = (entry_size + 3) & !3;
+        // SAFETY: `slot` points to `total` writable bytes in a process-lifetime slab within +4 GiB
+        // of `code_ptr`, holding one `IMAGE_RUNTIME_FUNCTION_ENTRY` followed by `UNWIND_INFO`.
+        unsafe {
+            let xdata_ptr = slot.add(xdata_off);
+            info.emit(std::slice::from_raw_parts_mut(xdata_ptr, xdata_len));
+            let rt_ptr = slot as *mut IMAGE_RUNTIME_FUNCTION_ENTRY;
+            rt_ptr.write(IMAGE_RUNTIME_FUNCTION_ENTRY {
+                BeginAddress: 0,
+                EndAddress: code_len as u32,
+                Anonymous: IMAGE_RUNTIME_FUNCTION_ENTRY_0 {
+                    UnwindInfoAddress: (xdata_ptr as usize - code_ptr) as u32,
+                },
+            });
+            RtlAddFunctionTable(rt_ptr, 1, code_ptr as u64);
+        }
+    }
+    Ok(())
 }
 
 /// The `.eh_frame` sections of the frame descriptions `fdes` (under `cie`): one per function, its
@@ -1449,6 +1575,7 @@ fn eh_frame_sections(
 
 /// Registers the frame descriptions `fdes` (under `cie`) with the system unwinder, for the life
 /// of the process (`__register_frame`), each function on its own ([`eh_frame_sections`]).
+#[cfg(not(windows))]
 fn register_fdes(
     cie: &cranelift_codegen::gimli::write::CommonInformationEntry,
     fdes: Vec<cranelift_codegen::gimli::write::FrameDescriptionEntry>,
@@ -2866,6 +2993,7 @@ mod frame_tests {
     /// registered frames corrupts itself on overlapping ranges (NULL children in btree_insert:
     /// 16 REPL sessions of one server crashed with the JIT on).
     #[test]
+    #[cfg(not(windows))]
     fn interleaved_batches_register_without_overlapping_ranges() {
         use cranelift_codegen::gimli::write::{Address, FrameDescriptionEntry};
         const PAGE: usize = 4096;

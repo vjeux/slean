@@ -11,7 +11,6 @@
 //!   objects); the cache only orders them.
 
 use rayon::prelude::*;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// A file's identity for staleness checks.
@@ -27,12 +26,13 @@ pub struct Stamp {
 impl Stamp {
     pub fn of(path: &Path) -> Option<Stamp> {
         let m = std::fs::metadata(path).ok()?;
+        let id = slean_olean::archive::FileId::of_metadata(&m);
         Some(Stamp {
-            len: m.len(),
-            mtime: m.mtime(),
-            mtime_nsec: m.mtime_nsec(),
-            ino: m.ino(),
-            dev: m.dev(),
+            len: id.size,
+            mtime: id.mtime,
+            mtime_nsec: id.mtime_ns as i64,
+            ino: id.ino,
+            dev: id.dev,
         })
     }
 

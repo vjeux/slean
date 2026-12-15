@@ -27,9 +27,20 @@ toml = { workspace = true }
 # spec 003 FR14: the seals of the shared libraries slean-ir caches (jit/seal.rs).
 blake3 = { workspace = true }
 # The running executable's Mach-O UUID on macOS (exe_build_id), read from its file: no unsafe;
-# spec 035 FR10: the symbols of an executable's objects and archives (exe_link.rs).
-object = { workspace = true, features = ["read_core", "macho", "elf", "archive", "std"] }
+# spec 035 FR10/FR11: the symbols of an executable's objects and archives (exe_link.rs).
+object = { workspace = true, features = ["read_core", "macho", "elf", "coff", "pe", "archive", "std"] }
 slean-config = { path = "../slean-config" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
 
 [features]
 # The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's

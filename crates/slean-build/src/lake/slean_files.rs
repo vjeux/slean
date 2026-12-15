@@ -33,18 +33,29 @@ pub fn writes_slean(sysroot: &Path) -> bool {
     if sysroot.join("slean-build.json").is_file() {
         return true;
     }
+    let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
     let own = std::env::current_exe()
         .ok()
-        .and_then(|e| Some(e.parent()?.join("lean")));
-    own.is_some_and(|own| same_file(&own, &sysroot.join("bin").join("lean")))
+        .and_then(|e| Some(e.parent()?.join(lean_bin)));
+    own.is_some_and(|own| same_file(&own, &sysroot.join("bin").join(lean_bin)))
 }
 
-/// Whether two paths name the same file (its device and inode, links followed).
+/// Whether two paths name the same file (its device and inode on Unix; canonical path on Windows).
 fn same_file(a: &Path, b: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    match (std::fs::metadata(a), std::fs::metadata(b)) {
-        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
-        _ => false,
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        }
     }
 }
 

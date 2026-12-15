@@ -1614,6 +1614,7 @@ dependencies = [
  "slean-panic",
  "slean-version",
  "toml",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1665,6 +1666,7 @@ dependencies = [
  "slean-term",
  "slean-version",
  "smallvec",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

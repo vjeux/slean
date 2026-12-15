@@ -14,8 +14,27 @@
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
+#[cfg(windows)]
+use std::net::TcpStream as ReplStream;
+#[cfg(unix)]
+use std::os::unix::net::UnixStream as ReplStream;
+#[cfg(unix)]
 use std::os::unix::process::ExitStatusExt as _;
+#[cfg(windows)]
+use std::os::windows::process::ExitStatusExt as _;
 use std::process::{Child, Command, ExitStatus, Stdio};
+
+fn connect_repl(sock: &std::path::Path) -> std::io::Result<ReplStream> {
+    #[cfg(unix)]
+    {
+        ReplStream::connect(sock)
+    }
+    #[cfg(windows)]
+    {
+        let addr = std::fs::read_to_string(sock)?;
+        ReplStream::connect(addr.trim())
+    }
+}
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 
@@ -68,7 +87,7 @@ enum Backend {
         pid: u32,
     },
     Server {
-        stream: std::os::unix::net::UnixStream,
+        stream: ReplStream,
         end: Arc<Mutex<Option<(i32, Option<String>)>>>,
         ended: mpsc::Receiver<()>,
     },
@@ -89,9 +108,8 @@ fn server_socket() -> Option<std::path::PathBuf> {
 
 /// A connection to the shared server at `sock`, starting one there (`slean repl --serve`, left
 /// running for the next clients) when none answers.
-fn connect_or_start(sock: &std::path::Path) -> Result<std::os::unix::net::UnixStream, String> {
-    use std::os::unix::net::UnixStream;
-    if let Ok(s) = UnixStream::connect(sock) {
+fn connect_or_start(sock: &std::path::Path) -> Result<ReplStream, String> {
+    if let Ok(s) = connect_repl(sock) {
         return Ok(s);
     }
     let exe = std::env::current_exe().map_err(|e| format!("slean repl: {e}"))?;
@@ -116,7 +134,7 @@ fn connect_or_start(sock: &std::path::Path) -> Result<std::os::unix::net::UnixSt
         })?;
     let started = std::time::Instant::now();
     loop {
-        match UnixStream::connect(sock) {
+        match connect_repl(sock) {
             Ok(s) => return Ok(s),
             Err(e) if started.elapsed() > std::time::Duration::from_secs(60) => {
                 return Err(format!(
@@ -264,7 +282,11 @@ impl Worker {
                 if let Some(m) = msg {
                     eprintln!("uncaught exception: {m}");
                 }
-                Some(ExitStatus::from_raw((code & 0xff) << 8))
+                #[cfg(unix)]
+                let st = ExitStatus::from_raw((code & 0xff) << 8);
+                #[cfg(windows)]
+                let st = ExitStatus::from_raw(code as u32);
+                Some(st)
             }
         }
     }
@@ -291,15 +313,27 @@ impl Worker {
     }
 }
 
+fn status_signal(status: &ExitStatus) -> Option<i32> {
+    #[cfg(unix)]
+    {
+        status.signal()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = status;
+        None
+    }
+}
+
 /// Whether a worker that ended died of its request: killed by a signal (an abort, a stack
 /// overflow, a segmentation fault) or exited with a code other than the loop's own (0 when the
 /// input ends, 1 for an uncaught exception, which ends the session as in the reference).
 fn crashed(status: &ExitStatus) -> bool {
-    status.signal().is_some() || !matches!(status.code(), Some(0) | Some(1))
+    status_signal(status).is_some() || !matches!(status.code(), Some(0) | Some(1))
 }
 
 fn how(status: &ExitStatus) -> String {
-    match (status.signal(), status.code()) {
+    match (status_signal(status), status.code()) {
         (Some(s), _) => format!("killed by signal {s}"),
         (None, Some(c)) => format!("exit code {c}"),
         (None, None) => "ended".into(),
@@ -351,6 +385,7 @@ fn recorded_nothing(response: &str) -> bool {
 /// this process; exit code 128 + the signal if that fails).
 fn end_like(status: &ExitStatus) -> i32 {
     let _ = std::io::stdout().flush();
+    #[cfg(unix)]
     if let Some(sig) = status.signal() {
         if let Ok(sig) = nix::sys::signal::Signal::try_from(sig) {
             let _ = nix::sys::signal::raise(sig);

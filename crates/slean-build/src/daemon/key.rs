@@ -13,9 +13,23 @@
 //! resolves them against it once, at start).
 
 use std::ffi::{OsStr, OsString};
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+
+fn os_bytes(s: &OsStr) -> std::borrow::Cow<'_, [u8]> {
+    #[cfg(unix)]
+    {
+        std::borrow::Cow::Borrowed(s.as_bytes())
+    }
+    #[cfg(not(unix))]
+    {
+        match s.to_str() {
+            Some(t) => std::borrow::Cow::Borrowed(t.as_bytes()),
+            None => std::borrow::Cow::Owned(s.to_string_lossy().into_owned().into_bytes()),
+        }
+    }
+}
 
 /// Prefixes of the variables in the key: Lean's, Lake's, elan's and slean's own, those of the
 /// libraries Mathlib depends on (from their `IO.getEnv` calls), git's, locales and XDG paths.
@@ -75,7 +89,8 @@ pub fn key_env(env: impl Iterator<Item = (OsString, OsString)>) -> Vec<(OsString
     let mut kept: Vec<(OsString, OsString)> = all
         .iter()
         .filter_map(|(k, v)| {
-            let n = k.as_bytes();
+            let n_cow = os_bytes(k.as_os_str());
+            let n = n_cow.as_ref();
             // Routing through the daemon does not change an answer.
             if n == b"SLEAN_DAEMON" {
                 return None;
@@ -124,24 +139,25 @@ pub fn daemon_key(
         h.update(&(b.len() as u64).to_le_bytes());
         h.update(b);
     };
+    let id = slean_olean::archive::FileId::of_metadata(&meta);
     field(b"slean-daemon 1");
-    field(exe.as_os_str().as_bytes());
-    field(&meta.len().to_le_bytes());
-    field(&meta.mtime().to_le_bytes());
-    field(&meta.mtime_nsec().to_le_bytes());
-    field(&meta.ino().to_le_bytes());
-    field(&meta.dev().to_le_bytes());
+    field(&os_bytes(exe.as_os_str()));
+    field(&id.size.to_le_bytes());
+    field(&id.mtime.to_le_bytes());
+    field(&(id.mtime_ns as i64).to_le_bytes());
+    field(&id.ino.to_le_bytes());
+    field(&id.dev.to_le_bytes());
     let env = key_env(env);
     let relative = env
         .iter()
         .any(|(k, v)| (k == "LEAN_PATH" || k == "LEAN_SRC_PATH") && has_relative_entry(v));
     for (k, v) in &env {
-        field(k.as_bytes());
-        field(v.as_bytes());
+        field(&os_bytes(k.as_os_str()));
+        field(&os_bytes(v.as_os_str()));
     }
     if relative {
         field(b"cwd");
-        field(cwd.as_os_str().as_bytes());
+        field(&os_bytes(cwd.as_os_str()));
     }
     let digest = h.finalize();
     Ok(digest.as_bytes()[..16]
@@ -175,6 +191,8 @@ pub fn daemon_dir_in(var: &dyn Fn(&str) -> Option<OsString>) -> std::io::Result<
     }
     get("XDG_CACHE_HOME")
         .or_else(|| get("HOME").map(|h| h.join(".cache")))
+        .or_else(|| get("LOCALAPPDATA"))
+        .or_else(|| get("USERPROFILE").map(|h| h.join(".cache")))
         .map(|c| c.join("slean").join("run"))
         .ok_or_else(|| {
             std::io::Error::new(
@@ -189,7 +207,6 @@ pub fn daemon_dir_in(var: &dyn Fn(&str) -> Option<OsString>) -> std::io::Result<
 /// link included) or another user owns it; its group and other permissions removed when it has
 /// any.
 pub fn private_dir(dir: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
     let refuse = |why: &str| {
         Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
@@ -202,10 +219,14 @@ pub fn private_dir(dir: &Path) -> std::io::Result<()> {
     let meta = match std::fs::symlink_metadata(dir) {
         Ok(m) => m,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            std::fs::DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(dir)?;
+            let mut b = std::fs::DirBuilder::new();
+            b.recursive(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                b.mode(0o700);
+            }
+            b.create(dir)?;
             std::fs::symlink_metadata(dir)?
         }
         Err(e) => return Err(e),
@@ -213,11 +234,15 @@ pub fn private_dir(dir: &Path) -> std::io::Result<()> {
     if !meta.is_dir() {
         return refuse("not a directory");
     }
-    if meta.uid() != nix::unistd::getuid().as_raw() {
-        return refuse("owned by another user");
-    }
-    if meta.mode() & 0o077 != 0 {
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        if meta.uid() != nix::unistd::getuid().as_raw() {
+            return refuse("owned by another user");
+        }
+        if meta.mode() & 0o077 != 0 {
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+        }
     }
     Ok(())
 }

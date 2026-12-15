@@ -361,7 +361,6 @@ pub fn spawn_update(
     jobs: usize,
     targets: &[String],
 ) -> Result<u64, String> {
-    use std::os::unix::process::CommandExt;
     let root = root_dir(plan);
     let generation = next_generation(&root)?;
     let log_path = root.join("aot.log");
@@ -371,8 +370,8 @@ pub fn spawn_update(
         .open(&log_path)
         .map_err(|e| format!("{}: {e}", log_path.display()))?;
     let exe = std::env::current_exe().map_err(|e| format!("the slean executable: {e}"))?;
-    std::process::Command::new(exe)
-        .arg("build")
+    let mut cmd = std::process::Command::new(exe);
+    cmd.arg("build")
         .arg("--aot-update")
         .arg(generation.to_string())
         .arg("-d")
@@ -382,10 +381,20 @@ pub fn spawn_update(
         .args(targets)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(log)
-        // Its own process group: an interrupt of the build does not stop it.
-        .process_group(0)
-        .spawn()
+        .stderr(log);
+    // Its own process group: an interrupt of the build does not stop it.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        cmd.creation_flags(CREATE_NEW_PROCESS_GROUP);
+    }
+    cmd.spawn()
         .map_err(|e| format!("starting the background update: {e}"))?;
     Ok(generation)
 }

@@ -165,8 +165,15 @@ impl Drop for Pending {
 
 /// The exit code a shell reports for `s`: the code, or 128 plus the signal.
 pub fn exit_code(s: ExitStatus) -> i32 {
-    use std::os::unix::process::ExitStatusExt;
-    s.code().unwrap_or_else(|| 128 + s.signal().unwrap_or(0))
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        s.code().unwrap_or_else(|| 128 + s.signal().unwrap_or(0))
+    }
+    #[cfg(not(unix))]
+    {
+        s.code().unwrap_or(1)
+    }
 }
 
 /// Whether `args` are a child's (the option is present): such a run goes to Lake unchanged.

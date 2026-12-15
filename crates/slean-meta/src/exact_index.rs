@@ -50,6 +50,7 @@ use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment};
 use lean_types::{OptionApi, Prod, ProdApi};
 use std::hash::{Hash, Hasher};
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -221,22 +222,36 @@ pub struct Saved {
 /// Hashes `path`'s identity; its size, or `None` when it has none.
 fn hash_file(h: &mut impl Hasher, path: impl AsRef<Path>) -> Option<u64> {
     let m = std::fs::metadata(path).ok()?;
-    (m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()).hash(h);
-    (m.ctime(), m.ctime_nsec()).hash(h);
-    Some(m.size())
+    #[cfg(unix)]
+    {
+        (m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()).hash(h);
+        (m.ctime(), m.ctime_nsec()).hash(h);
+        Some(m.size())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        (m.file_size(), m.last_write_time(), m.creation_time()).hash(h);
+        Some(m.file_size())
+    }
 }
 
-/// Whether no process `pid` exists on this machine: `kill(pid, 0)` answers "no such process"
-/// (a process of another user answers "not permitted": it exists). Linux and macOS alike, where
-/// looking for `/proc/<pid>` found no process on macOS, so every lock looked a dead save's.
+/// Whether no process `pid` exists on this machine.
 fn process_exited(pid: u32) -> bool {
-    match i32::try_from(pid) {
-        Ok(p) if p > 0 => {
-            nix::sys::signal::kill(nix::unistd::Pid::from_raw(p), None)
-                == Err(nix::errno::Errno::ESRCH)
+    #[cfg(unix)]
+    {
+        match i32::try_from(pid) {
+            Ok(p) if p > 0 => {
+                nix::sys::signal::kill(nix::unistd::Pid::from_raw(p), None)
+                    == Err(nix::errno::Errno::ESRCH)
+            }
+            // No process has such an id.
+            _ => true,
         }
-        // No process has such an id.
-        _ => true,
+    }
+    #[cfg(windows)]
+    {
+        slean_rt::process_exited(pid)
     }
 }
 

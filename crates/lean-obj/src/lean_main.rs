@@ -69,9 +69,19 @@ unsafe extern "C-unwind" fn run_main(argc: c_int, argv: *mut *mut c_char) -> *mu
 /// gets the arguments (a `List String`) and returns the exit code (a boxed `UInt32`) or the
 /// `IO.Error`. Returns the process's exit code.
 pub fn run_lean_main(init: impl FnOnce(u8) -> Obj, main: fn(Obj) -> Result<Obj, Obj>) -> i32 {
-    use std::os::unix::ffi::OsStrExt;
     let cargs: Vec<CString> = std::env::args_os()
-        .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+        .map(|a| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::ffi::OsStrExt;
+                CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte")
+            }
+            #[cfg(not(unix))]
+            {
+                CString::new(a.to_string_lossy().as_bytes())
+                    .expect("command-line argument contains a NUL byte")
+            }
+        })
         .collect();
     run_lean_main_with_args(cargs, init, main)
 }

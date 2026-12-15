@@ -97,28 +97,35 @@ fn with_suffix(test: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(p)
 }
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
     fn getrlimit(resource: i32, rlim: *mut [u64; 2]) -> i32;
     fn setrlimit(resource: i32, rlim: *const [u64; 2]) -> i32;
 }
 
+#[cfg(unix)]
 const RLIMIT_STACK: i32 = 3;
 
 /// `set_stack_size_to_maximum` for the child: soft stack limit = hard limit.
 fn raise_stack_limit(cmd: &mut Command) {
-    use std::os::unix::process::CommandExt;
-    // SAFETY: only async-signal-safe calls between fork and exec.
-    unsafe {
-        cmd.pre_exec(|| {
-            let mut lim = [0u64; 2];
-            if getrlimit(RLIMIT_STACK, &mut lim) == 0 {
-                lim[0] = lim[1];
-                setrlimit(RLIMIT_STACK, &lim);
-            }
-            Ok(())
-        });
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: only async-signal-safe calls between fork and exec.
+        unsafe {
+            cmd.pre_exec(|| {
+                let mut lim = [0u64; 2];
+                if getrlimit(RLIMIT_STACK, &mut lim) == 0 {
+                    lim[0] = lim[1];
+                    setrlimit(RLIMIT_STACK, &lim);
+                }
+                Ok(())
+            });
+        }
     }
+    #[cfg(not(unix))]
+    let _ = cmd;
 }
 
 /// Runs `cmd` with stdout and stderr appended to `out`, killing it after `timeout`.
@@ -135,18 +142,39 @@ fn run_capture(mut cmd: Command, out: &Path, timeout: Duration) -> Result<i32, S
         .stderr(f2)
         .spawn()
         .map_err(|e| format!("spawn {cmd:?}: {e}"))?;
-    let pid = child.id() as i32;
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = tx.send(child.wait());
-    });
-    match rx.recv_timeout(timeout) {
-        Ok(Ok(st)) => Ok(st.code().unwrap_or(128 + 9)),
-        Ok(Err(e)) => Err(e.to_string()),
-        Err(_) => {
-            // SAFETY: signalling our own child.
-            unsafe { kill(pid, 9) };
-            Err(format!("timed out after {}s", timeout.as_secs()))
+    #[cfg(unix)]
+    {
+        let pid = child.id() as i32;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(child.wait());
+        });
+        match rx.recv_timeout(timeout) {
+            Ok(Ok(st)) => Ok(st.code().unwrap_or(128 + 9)),
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(_) => {
+                // SAFETY: signalling our own child.
+                unsafe { kill(pid, 9) };
+                Err(format!("timed out after {}s", timeout.as_secs()))
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            match child.try_wait() {
+                Ok(Some(st)) => return Ok(st.code().unwrap_or(1)),
+                Ok(None) => {
+                    if std::time::Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Err(format!("timed out after {}s", timeout.as_secs()));
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(e) => return Err(e.to_string()),
+            }
         }
     }
 }

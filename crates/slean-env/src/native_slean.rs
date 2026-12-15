@@ -89,17 +89,31 @@ fn load(
     Ok(parts)
 }
 
+fn os_bytes(s: &std::ffi::OsStr) -> std::borrow::Cow<'_, [u8]> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::borrow::Cow::Borrowed(s.as_bytes())
+    }
+    #[cfg(not(unix))]
+    {
+        match s.to_str() {
+            Some(t) => std::borrow::Cow::Borrowed(t.as_bytes()),
+            None => std::borrow::Cow::Owned(s.to_string_lossy().into_owned().into_bytes()),
+        }
+    }
+}
+
 /// The regions of a module's cached part files (its data parts, or with `ir` its IR parts), mapped
 /// as `.olean` files are, each with the earlier parts' regions.
 fn read_cached(stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    use std::os::unix::ffi::OsStrExt;
     // The entry's archive says which parts it holds (no `stat` a part; the region reader maps
     // them from the same archive, opened once).
     let archive = stem
         .parent()
-        .and_then(|d| slean_olean::archive::shared(d.as_os_str().as_bytes()))
+        .and_then(|d| slean_olean::archive::shared(&os_bytes(d.as_os_str())))
         .filter(|a| a.content_addressed());
-    let base = stem.file_name().map(|n| n.as_bytes());
+    let base = stem.file_name().map(os_bytes);
     let stem = stem.to_string_lossy();
     let mut fnames = LArray::new();
     let (mut p, mut name) = (String::new(), Vec::new());
@@ -107,7 +121,7 @@ fn read_cached(stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
         p.clear();
         p.push_str(&stem);
         p.push_str(s);
-        let held = match (&archive, base) {
+        let held = match (&archive, &base) {
             (Some(a), Some(b)) => {
                 name.clear();
                 name.extend_from_slice(b);
@@ -140,14 +154,13 @@ fn read_held(
     };
     if let Some(stem) = slean_db::native::ensure_cached(held, name, &search) {
         let stem = stem.map_err(fail)?;
-        use std::os::unix::ffi::OsStrExt;
         return match read_cached(&stem, ir, limit) {
             // The entry, its archive's file closed since this process opened it (each region mapped),
             // was removed (a collection) or replaced (another process's fill) before a region was
             // read again: filled again if need be, and read once more from the archive now there.
             Err(e)
                 if stem.parent().is_some_and(|d| {
-                    slean_olean::archive::shared_gone(d.as_os_str().as_bytes())
+                    slean_olean::archive::shared_gone(&os_bytes(d.as_os_str()))
                 }) =>
             {
                 match slean_db::native::ensure_cached(held, name, &search) {

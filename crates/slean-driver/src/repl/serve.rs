@@ -11,7 +11,10 @@ use super::pipeline::{self, Out};
 use super::{State, Uncaught};
 use lean_obj::{Nat, Obj, Value};
 use std::io::BufReader;
-use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(windows)]
+use std::net::{TcpListener as ReplListener, TcpStream as ReplStream};
+#[cfg(unix)]
+use std::os::unix::net::{UnixListener as ReplListener, UnixStream as ReplStream};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -40,7 +43,15 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
     }
     // A socket file now is one a server that is gone left.
     let _ = std::fs::remove_file(path);
-    let listener = UnixListener::bind(path).map_err(|e| err(&e))?;
+    #[cfg(unix)]
+    let listener = ReplListener::bind(path).map_err(|e| err(&e))?;
+    #[cfg(windows)]
+    let listener = {
+        let l = ReplListener::bind("127.0.0.1:0").map_err(|e| err(&e))?;
+        let addr = l.local_addr().map_err(|e| err(&e))?;
+        std::fs::write(path, format!("{addr}\n")).map_err(|e| err(&e))?;
+        l
+    };
     for conn in listener.incoming() {
         match conn {
             Ok(stream) => spawn_session(stream),
@@ -53,7 +64,7 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
 
 /// One client's session on its own task: the loop on its connection, then the line that tells
 /// the client how the session ended.
-fn spawn_session(stream: UnixStream) {
+fn spawn_session(stream: ReplStream) {
     let Ok(input) = stream.try_clone() else {
         return;
     };

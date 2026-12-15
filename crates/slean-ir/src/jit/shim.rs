@@ -435,7 +435,7 @@ pub fn cache_dir() -> Option<PathBuf> {
 }
 
 /// The shared libraries of Lean's binary that a plugin built against it needs by name.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 pub const LEAN_SONAMES: &[&str] = &[
     "libleanshared.so",
     "libleanshared_1.so",
@@ -452,6 +452,15 @@ pub const LEAN_SONAMES: &[&str] = &[
     "libleanshared_2.dylib",
     "libInit_shared.dylib",
     "libLake_shared.dylib",
+];
+/// The shared libraries of Lean's binary on Windows (spec 035 FR11).
+#[cfg(target_os = "windows")]
+pub const LEAN_SONAMES: &[&str] = &[
+    "libleanshared.dll",
+    "libleanshared_1.dll",
+    "libleanshared_2.dll",
+    "libInit_shared.dll",
+    "libLake_shared.dll",
 ];
 
 /// The SONAME-only stub `name` in `dir` (built there unless it is already, sealed): a shared

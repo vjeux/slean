@@ -773,14 +773,16 @@ fn approx_sp() -> usize {
 }
 
 #[cfg(not(target_vendor = "apple"))]
+#[cfg(unix)]
 #[repr(C)]
 struct PthreadAttr([u64; 8]);
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn pthread_self() -> usize;
 }
 
-#[cfg(not(target_vendor = "apple"))]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 unsafe extern "C" {
     fn pthread_getattr_np(thread: usize, attr: *mut PthreadAttr) -> i32;
     fn pthread_attr_getstack(
@@ -798,13 +800,13 @@ unsafe extern "C" {
     fn pthread_get_stacksize_np(thread: usize) -> usize;
 }
 
-/// The current thread's lowest stack address, if pthreads tell it: glibc's attributes on Linux;
-/// on Darwin the stack's top minus its size.
+/// The current thread's lowest stack address: glibc's attributes on Linux, Darwin's pthreads on
+/// macOS, `GetCurrentThreadStackLimits` on Windows (spec 035 FR11).
 fn stack_low() -> Option<usize> {
-    // SAFETY: pthread queries on the current thread; on Linux `attr` is initialized by
-    // `pthread_getattr_np` before it is read and destroyed.
+    // SAFETY: thread stack-bounds query on the current thread; out-parameters are initialized by
+    // the OS call before being read.
     unsafe {
-        #[cfg(not(target_vendor = "apple"))]
+        #[cfg(all(unix, not(target_vendor = "apple")))]
         {
             let mut attr = PthreadAttr([0; 8]);
             let mut addr: *mut c_void = std::ptr::null_mut();
@@ -820,6 +822,13 @@ fn stack_low() -> Option<usize> {
         {
             let t = pthread_self();
             (pthread_get_stackaddr_np(t) as usize).checked_sub(pthread_get_stacksize_np(t))
+        }
+        #[cfg(windows)]
+        {
+            let mut low: usize = 0;
+            let mut high: usize = 0;
+            windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(&mut low, &mut high);
+            (low != 0).then_some(low)
         }
     }
 }

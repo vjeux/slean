@@ -2135,13 +2135,26 @@ lean_obj::import! {
 type Stamp = Option<(u64, i64, i64, u64)>;
 
 fn stamps(paths: &[std::path::PathBuf]) -> Vec<Stamp> {
-    use std::os::unix::fs::MetadataExt;
     paths
         .iter()
         .map(|p| {
-            std::fs::metadata(p)
-                .ok()
-                .map(|m| (m.len(), m.mtime(), m.mtime_nsec(), m.ino()))
+            std::fs::metadata(p).ok().map(|m| {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    (m.len(), m.mtime(), m.mtime_nsec(), m.ino())
+                }
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::MetadataExt;
+                    (
+                        m.file_size(),
+                        m.last_write_time() as i64,
+                        m.creation_time() as i64,
+                        0,
+                    )
+                }
+            })
         })
         .collect()
 }

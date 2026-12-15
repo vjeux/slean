@@ -23,10 +23,20 @@ unsafe extern "C" {
 /// Runs Lean's command line on `args` (including the program name) and returns its exit code,
 /// exactly like Lean v4.36.0's `lean` executable. `None` when the frontend is not linked.
 pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
-    use std::os::unix::ffi::OsStrExt;
     let cargs: Vec<CString> = args
         .iter()
-        .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+        .map(|a| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::ffi::OsStrExt;
+                CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte")
+            }
+            #[cfg(not(unix))]
+            {
+                CString::new(a.to_string_lossy().as_bytes())
+                    .expect("command-line argument contains a NUL byte")
+            }
+        })
         .collect();
     let mut argv: Vec<*mut c_char> = cargs.iter().map(|a| a.as_ptr().cast_mut()).collect();
     argv.push(std::ptr::null_mut());

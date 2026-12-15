@@ -13,9 +13,14 @@ use super::args::{self, CheckArgs};
 use super::cache::{Stamp, Stamps};
 use super::protocol::{self, Exit, Request};
 use serde_json::{Value, json};
+#[cfg(unix)]
 use std::io::{Read, Write};
+#[cfg(windows)]
+use std::net::{TcpListener as DaemonListener, TcpStream as DaemonStream};
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(unix)]
+use std::os::unix::net::{UnixListener as DaemonListener, UnixStream as DaemonStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -118,8 +123,11 @@ struct State<'a> {
     engine: &'a mut dyn Engine,
     watch: Arc<Watch>,
     socket: PathBuf,
-    /// The inode of the socket this daemon bound.
+    /// The socket ownership token (inode on Unix; bound loopback address on Windows).
+    #[cfg(unix)]
     ino: u64,
+    #[cfg(windows)]
+    addr_tag: String,
     served: u64,
     /// Every module file a check of this process read.
     read: Stamps,
@@ -128,7 +136,11 @@ struct State<'a> {
 impl State<'_> {
     /// Removes the socket when it is still this daemon's, so that new clients start a new one.
     fn unlink_socket(&self) {
-        if std::fs::metadata(&self.socket).is_ok_and(|m| m.ino() == self.ino) {
+        #[cfg(unix)]
+        let ours = std::fs::metadata(&self.socket).is_ok_and(|m| m.ino() == self.ino);
+        #[cfg(windows)]
+        let ours = std::fs::read_to_string(&self.socket).is_ok_and(|s| s.trim() == self.addr_tag);
+        if ours {
             let _ = std::fs::remove_file(&self.socket);
         }
     }
@@ -147,6 +159,7 @@ impl State<'_> {
 /// Serves requests on `cfg.socket` until idle or stopped; returns the exit code. Returns 0 at
 /// once when another daemon holds the socket's lock.
 pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
+    #[cfg(unix)]
     if cfg.detach {
         let _ = nix::unistd::setsid();
     }
@@ -174,14 +187,40 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
         }
     }
     let _ = std::fs::remove_file(&cfg.socket);
-    let listener = match UnixListener::bind(&cfg.socket) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("slean daemon: binding {}: {e}", cfg.socket.display());
+    #[cfg(unix)]
+    let (listener, ino) = {
+        let listener = match DaemonListener::bind(&cfg.socket) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("slean daemon: binding {}: {e}", cfg.socket.display());
+                return 1;
+            }
+        };
+        let ino = std::fs::metadata(&cfg.socket).map(|m| m.ino()).unwrap_or(0);
+        (listener, ino)
+    };
+    #[cfg(windows)]
+    let (listener, addr_tag) = {
+        let listener = match DaemonListener::bind("127.0.0.1:0") {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("slean daemon: binding loopback: {e}");
+                return 1;
+            }
+        };
+        let addr_tag = match listener.local_addr() {
+            Ok(a) => a.to_string(),
+            Err(e) => {
+                eprintln!("slean daemon: local_addr: {e}");
+                return 1;
+            }
+        };
+        if let Err(e) = std::fs::write(&cfg.socket, format!("{addr_tag}\n")) {
+            eprintln!("slean daemon: writing {}: {e}", cfg.socket.display());
             return 1;
         }
+        (listener, addr_tag)
     };
-    let ino = std::fs::metadata(&cfg.socket).map(|m| m.ino()).unwrap_or(0);
     eprintln!(
         "slean daemon: pid {} serving {}",
         std::process::id(),
@@ -196,6 +235,8 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
         let watch = watch.clone();
         let socket = cfg.socket.clone();
         let idle = cfg.idle;
+        #[cfg(windows)]
+        let addr_tag_watch = addr_tag.clone();
         // The binary this daemon runs: a rebuilt `slean` has a new key, so no client reaches this
         // daemon any more.
         let exe = std::env::current_exe().ok();
@@ -205,7 +246,11 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
                 std::thread::sleep(Duration::from_millis(500));
                 let busy = watch.busy.load(Ordering::SeqCst);
                 // Another daemon took the socket over, or someone removed it.
+                #[cfg(unix)]
                 let ours = std::fs::metadata(&socket).is_ok_and(|m| m.ino() == ino);
+                #[cfg(windows)]
+                let ours =
+                    std::fs::read_to_string(&socket).is_ok_and(|s| s.trim() == addr_tag_watch);
                 if !ours && !busy {
                     eprintln!("slean daemon: socket gone, exiting");
                     std::process::exit(0);
@@ -232,7 +277,10 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
         engine,
         watch: watch.clone(),
         socket: cfg.socket.clone(),
+        #[cfg(unix)]
         ino,
+        #[cfg(windows)]
+        addr_tag,
         served: 0,
         read: Stamps::default(),
     };
@@ -255,7 +303,7 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
 }
 
 /// Serves one connection; returns why the daemon should stop, if it should.
-fn handle(stream: UnixStream, state: &mut State) -> Option<String> {
+fn handle(stream: DaemonStream, state: &mut State) -> Option<String> {
     let mut stream = stream;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
     let req = match protocol::read_frame(&mut stream) {
@@ -314,10 +362,11 @@ fn handle(stream: UnixStream, state: &mut State) -> Option<String> {
 
 /// Copies `pipe` into frames tagged `tag` until its writers are gone; keeps draining after the
 /// client went away, so that Lean never blocks on a full pipe.
+#[cfg(unix)]
 fn relay(
     mut pipe: std::io::PipeReader,
     tag: u8,
-    out: Arc<Mutex<UnixStream>>,
+    out: Arc<Mutex<DaemonStream>>,
     relayed: Arc<AtomicU64>,
 ) {
     let mut buf = vec![0u8; 64 << 10];
@@ -341,6 +390,7 @@ fn relay(
 /// The client's stdout and stderr as pipes on file descriptors 1 and 2 while a check runs: one
 /// pipe on both when the client's are one file (`merged`, spec 030 FR11), so that what the check
 /// writes to either keeps its order.
+#[cfg(unix)]
 struct Redirect {
     saved_out: std::os::fd::OwnedFd,
     saved_err: std::os::fd::OwnedFd,
@@ -348,9 +398,10 @@ struct Redirect {
     done: std::sync::mpsc::Receiver<()>,
 }
 
+#[cfg(unix)]
 impl Redirect {
     fn start(
-        out: Arc<Mutex<UnixStream>>,
+        out: Arc<Mutex<DaemonStream>>,
         relayed: Arc<AtomicU64>,
         merged: bool,
     ) -> std::io::Result<Redirect> {
@@ -412,9 +463,28 @@ impl Redirect {
     }
 }
 
+#[cfg(windows)]
+struct Redirect;
+
+#[cfg(windows)]
+impl Redirect {
+    fn start(
+        _out: Arc<Mutex<DaemonStream>>,
+        _relayed: Arc<AtomicU64>,
+        _merged: bool,
+    ) -> std::io::Result<Redirect> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "daemon stdout/stderr redirection is not yet supported on Windows",
+        ))
+    }
+
+    fn finish(self) {}
+}
+
 /// Runs one check; returns why the daemon should stop after it, if it should.
 fn check(
-    stream: UnixStream,
+    stream: DaemonStream,
     state: &mut State,
     cwd: &str,
     args: &[String],
@@ -422,7 +492,7 @@ fn check(
     stamp_check: Duration,
 ) -> Option<String> {
     let mut stream = stream;
-    let unsupported = |stream: &mut UnixStream, why: &str| {
+    let unsupported = |stream: &mut DaemonStream, why: &str| {
         let _ = protocol::write_frame(stream, protocol::UNSUPPORTED, why.as_bytes());
     };
     let parsed = if state.engine.parses_args() {

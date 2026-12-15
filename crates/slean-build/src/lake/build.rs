@@ -3691,17 +3691,11 @@ fn slean_cache_dir() -> PathBuf {
 /// The file in `dir` that keeps `lean --version`'s line for the binary at `lean`: named by the
 /// binary's identity, so another binary at the same path has another entry.
 pub fn version_cache_entry(lean: &Path, dir: &Path) -> Option<PathBuf> {
-    use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(lean).ok()?;
+    let id = slean_olean::archive::FileId::of_metadata(&m);
     Some(dir.join(format!(
         "lean-version-{}-{}-{}-{}.{}-{}.{}",
-        m.dev(),
-        m.ino(),
-        m.size(),
-        m.mtime(),
-        m.mtime_nsec(),
-        m.ctime(),
-        m.ctime_nsec()
+        id.dev, id.ino, id.size, id.mtime, id.mtime_ns, id.ctime, id.ctime_ns
     )))
 }
 

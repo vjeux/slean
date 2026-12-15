@@ -11,9 +11,24 @@ use super::protocol::{self, Exit, Request};
 use super::server::{lock_path, log_path};
 use std::ffi::OsString;
 use std::io::Write;
-use std::os::unix::net::UnixStream;
+#[cfg(windows)]
+use std::net::TcpStream as DaemonStream;
+#[cfg(unix)]
+use std::os::unix::net::UnixStream as DaemonStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+fn connect_socket(socket: &Path) -> std::io::Result<DaemonStream> {
+    #[cfg(unix)]
+    {
+        DaemonStream::connect(socket)
+    }
+    #[cfg(windows)]
+    {
+        let addr = std::fs::read_to_string(socket)?;
+        DaemonStream::connect(addr.trim())
+    }
+}
 
 /// What `slean` does with its command line.
 #[derive(Debug, PartialEq)]
@@ -46,12 +61,19 @@ pub struct ClientContext {
 /// Whether file descriptors 1 and 2 are one file (the same device and inode: one pipe, one
 /// terminal, one regular file).
 fn stdout_is_stderr() -> bool {
-    match (
-        nix::sys::stat::fstat(std::io::stdout()),
-        nix::sys::stat::fstat(std::io::stderr()),
-    ) {
-        (Ok(a), Ok(b)) => a.st_dev == b.st_dev && a.st_ino == b.st_ino,
-        _ => false,
+    #[cfg(unix)]
+    {
+        match (
+            nix::sys::stat::fstat(std::io::stdout()),
+            nix::sys::stat::fstat(std::io::stderr()),
+        ) {
+            (Ok(a), Ok(b)) => a.st_dev == b.st_dev && a.st_ino == b.st_ino,
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        false
     }
 }
 
@@ -321,8 +343,8 @@ fn log_request(ctx: &ClientContext, req: &Request, exit: &Exit, took: Duration) 
 /// Connects to the daemon at `socket`, starting one when none answers. A daemon that is exiting
 /// still holds its lock for a moment, during which a new one gives way; the client starts
 /// another once the lock is free.
-fn connect_or_start(ctx: &ClientContext, socket: &Path) -> Option<UnixStream> {
-    if let Ok(s) = UnixStream::connect(socket) {
+fn connect_or_start(ctx: &ClientContext, socket: &Path) -> Option<DaemonStream> {
+    if let Ok(s) = connect_socket(socket) {
         return Some(s);
     }
     make_room(ctx, socket);
@@ -336,7 +358,7 @@ fn connect_or_start(ctx: &ClientContext, socket: &Path) -> Option<UnixStream> {
     let mut child: Option<std::process::Child> = None;
     let mut starts = 0;
     while Instant::now() < deadline {
-        if let Ok(s) = UnixStream::connect(socket) {
+        if let Ok(s) = connect_socket(socket) {
             return Some(s);
         }
         let running = match child.as_mut().map(|c| c.try_wait()) {
@@ -402,7 +424,7 @@ fn lock_held(socket: &Path) -> bool {
 
 /// Sends a `status` or `stop` request to the daemon at `socket`; its reply as JSON.
 pub fn control(socket: &Path, req: Request) -> std::io::Result<serde_json::Value> {
-    let mut s = UnixStream::connect(socket)?;
+    let mut s = connect_socket(socket)?;
     protocol::write_frame(
         &mut s,
         protocol::REQUEST,

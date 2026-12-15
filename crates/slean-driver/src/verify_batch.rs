@@ -190,6 +190,7 @@ fn run(args: &[String]) -> Result<i32, String> {
         // file that crashes the worker leaves no core file (a multi-GB process each time).
         // 1, not 0: the kernel also skips a piped core helper (`core_pattern` starting with `|`)
         // for a limit of 1, which a limit of 0 does not stop.
+        #[cfg(unix)]
         let _ = nix::sys::resource::setrlimit(nix::sys::resource::Resource::RLIMIT_CORE, 1, 1);
         run_here(snippets, jobs)?;
         return Ok(0);

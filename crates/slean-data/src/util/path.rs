@@ -18,6 +18,28 @@ type LOption<T> = lean_types::Option<T>;
 
 // `System.FilePath` on Unix.
 
+const SEP: &str = if cfg!(windows) { "\\" } else { "/" };
+const SEP_CHAR: char = if cfg!(windows) { '\\' } else { '/' };
+const SEARCH_SEP: char = if cfg!(windows) { ';' } else { ':' };
+
+fn is_sep(c: char) -> bool {
+    if cfg!(windows) {
+        c == '\\' || c == '/'
+    } else {
+        c == '/'
+    }
+}
+
+fn is_abs(s: &str) -> bool {
+    let b = s.as_bytes();
+    if cfg!(windows) {
+        b.first().is_some_and(|&c| c == b'\\' || c == b'/')
+            || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':')
+    } else {
+        b.first() == Some(&b'/')
+    }
+}
+
 fn fp(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
 }
@@ -32,20 +54,33 @@ fn concat(parts: &[&str]) -> String {
 }
 /// `p / sub`: `sub` when it is absolute.
 fn join(p: &str, sub: &str) -> String {
-    if sub.starts_with('/') {
+    if is_abs(sub) {
         sub.to_owned()
     } else {
-        concat(&[p, "/", sub])
+        concat(&[p, SEP, sub])
     }
 }
 /// `FilePath.parent p`.
 fn parent(s: &str) -> Option<&str> {
-    let last = s.rfind('/');
-    if s.starts_with('/') {
+    let last = s.rfind(is_sep);
+    if cfg!(windows) {
+        let b = s.as_bytes();
+        // Drive root `C:\` or `C:/` or `C:` has no parent.
+        if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+            if b.len() == 2 || (b.len() == 3 && is_sep(b[2] as char)) {
+                return None;
+            }
+            if last == Some(2) {
+                return Some(&s[..3]);
+            }
+            return last.map(|i| &s[..i]);
+        }
+    }
+    if s.starts_with(is_sep) {
         if s.len() == 1 {
             None
         } else if last == Some(0) {
-            Some("/")
+            Some(&s[..1])
         } else {
             last.map(|i| &s[..i])
         }
@@ -55,7 +90,7 @@ fn parent(s: &str) -> Option<&str> {
 }
 /// `FilePath.fileName p`.
 fn file_name(s: &str) -> Option<&str> {
-    let last = match s.rfind('/') {
+    let last = match s.rfind(is_sep) {
         Some(i) => &s[i + 1..],
         None => s,
     };
@@ -80,7 +115,7 @@ fn with_name_ext(s: &str, name: &str, ext: &str) -> String {
     }
     match parent(s) {
         None => concat(&[name, ".", ext]),
-        Some(p) => concat(&[p, "/", name, ".", ext]),
+        Some(p) => concat(&[p, SEP, name, ".", ext]),
     }
 }
 /// `FilePath.addExtension p ext`.
@@ -104,9 +139,10 @@ fn with_extension(s: &str, ext: &str) -> String {
         Some(stem) => with_name_ext(s, stem, ext),
     }
 }
-/// `SearchPath.parse s`: split at `:`, empty entries kept.
+/// `SearchPath.parse s`: split at `SearchPath.separator` (`:` on Unix, `;` on Windows), empty
+/// entries kept.
 fn parse_search_path(s: &str) -> Vec<FilePath> {
-    s.split(':').map(fp).collect()
+    s.split(SEARCH_SEP).map(fp).collect()
 }
 
 // Names.
@@ -187,10 +223,10 @@ fn mod_path(base: &str, m: &Name) -> String {
     s.push_str(&base);
     for p in parts.iter().rev() {
         // `acc / p`: `p` alone when it is absolute.
-        if p.starts_with('/') {
+        if is_abs(p) {
             s.clear();
         } else {
-            s.push('/');
+            s.push(SEP_CHAR);
         }
         s.push_str(p);
     }
@@ -331,8 +367,8 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
     };
     let root = real_path(root)?;
     let mut root = root.to_string().as_str().to_owned();
-    if !root.ends_with('/') {
-        root.push('/');
+    if !root.ends_with(is_sep) {
+        root.push(SEP_CHAR);
     }
     let f = fname.to_string().as_str();
     if !f.starts_with(&root) {
@@ -342,19 +378,19 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
     }
     let suffix = with_extension(&f[root.len()..], "");
     Ok(suffix
-        .split('/')
+        .split(is_sep)
         .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c))))
 }
 /// spec 038 FR3: the real path of the `.olean` path `fname` of a module held natively (no such file,
 /// its directory real), as [`find_all_with_ext`] lists it; `None` for anything else.
 fn native_olean_path(fname: &FilePath) -> Option<FilePath> {
     let s = fname.to_string().as_str().to_owned();
-    let (dir, file) = s.rsplit_once('/')?;
+    let (dir, file) = s.rsplit_once(is_sep)?;
     if !file.ends_with(".olean") || dir.is_empty() {
         return None;
     }
     let dir = real_path(fp(dir)).ok()?;
-    Some(fp(&format!("{}/{file}", dir.to_string().as_str())))
+    Some(fp(&format!("{}{SEP}{file}", dir.to_string().as_str())))
 }
 
 /// `moduleNameOfFileName fname rootDir`: the path below the root directory (the current one by

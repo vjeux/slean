@@ -133,7 +133,7 @@ fn stack_threshold() -> usize {
             let mut low = 0usize;
             // SAFETY: queries of the calling thread's own attributes, into locals.
             unsafe {
-                #[cfg(not(target_vendor = "apple"))]
+                #[cfg(all(unix, not(target_vendor = "apple")))]
                 {
                     let mut attr: libc::pthread_attr_t = std::mem::zeroed();
                     if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
@@ -151,6 +151,15 @@ fn stack_threshold() -> usize {
                     let top = libc::pthread_get_stackaddr_np(libc::pthread_self()) as usize;
                     let size = libc::pthread_get_stacksize_np(libc::pthread_self());
                     low = top.saturating_sub(size) + STACK_BUFFER_SPACE;
+                }
+                // Windows (spec 035 FR11): exact current thread stack limits.
+                #[cfg(windows)]
+                {
+                    let (mut lo, mut hi) = (0usize, 0usize);
+                    windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(
+                        &mut lo, &mut hi,
+                    );
+                    low = lo.saturating_add(STACK_BUFFER_SPACE);
                 }
             }
             t.set(low.max(1));

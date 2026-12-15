@@ -9,7 +9,9 @@
 //! under temporary names renamed into place, and a module's old outputs are removed before its
 //! `lean` starts, so an interrupted module has no outputs and is built again.
 
+#[cfg(unix)]
 use nix::sys::signal::{Signal, kill};
+#[cfg(unix)]
 use nix::unistd::Pid;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -55,21 +57,25 @@ pub fn output(cmd: &mut Command, files: &[PathBuf]) -> std::io::Result<Output> {
 /// exit with 128 plus the signal. Installed once per process; without it a signal ends the process
 /// as by default.
 pub fn stop_with_signals() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
-        let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
-            return;
-        };
-        let _ = std::thread::Builder::new()
-            .name("slean-build-signals".into())
-            .spawn(move || {
-                if let Some(sig) = signals.forever().next() {
-                    stop(Duration::from_secs(2));
-                    std::process::exit(128 + sig);
-                }
-            });
-    });
+    #[cfg(unix)]
+    {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+            let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP])
+            else {
+                return;
+            };
+            let _ = std::thread::Builder::new()
+                .name("slean-build-signals".into())
+                .spawn(move || {
+                    if let Some(sig) = signals.forever().next() {
+                        stop(Duration::from_secs(2));
+                        std::process::exit(128 + sig);
+                    }
+                });
+        });
+    }
 }
 
 /// Stops every running child ([`end`]) and keeps the registry locked: the process exits next.
@@ -82,16 +88,31 @@ pub fn stop(grace: Duration) {
 /// Ends the children `running`: SIGTERM, then SIGKILL for those still there after `grace`; then
 /// removes the files they were writing.
 fn end(running: &[Running], grace: Duration) {
-    let alive = |pid: u32| kill(Pid::from_raw(pid as i32), None).is_ok();
-    for r in running {
-        let _ = kill(Pid::from_raw(r.pid as i32), Signal::SIGTERM);
+    #[cfg(unix)]
+    {
+        let alive = |pid: u32| kill(Pid::from_raw(pid as i32), None).is_ok();
+        for r in running {
+            let _ = kill(Pid::from_raw(r.pid as i32), Signal::SIGTERM);
+        }
+        let deadline = Instant::now() + grace;
+        while Instant::now() < deadline && running.iter().any(|r| alive(r.pid)) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        for r in running.iter().filter(|r| alive(r.pid)) {
+            let _ = kill(Pid::from_raw(r.pid as i32), Signal::SIGKILL);
+        }
     }
-    let deadline = Instant::now() + grace;
-    while Instant::now() < deadline && running.iter().any(|r| alive(r.pid)) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    for r in running.iter().filter(|r| alive(r.pid)) {
-        let _ = kill(Pid::from_raw(r.pid as i32), Signal::SIGKILL);
+    #[cfg(windows)]
+    {
+        let _ = grace;
+        for r in running {
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &r.pid.to_string()])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
     }
     for r in running {
         for f in &r.files {

@@ -8,13 +8,9 @@
 //! port's value with them, and [`original`] and [`original_global`] reach them (spec 002 FR22).
 
 use slean_rt::lean::*;
-use std::ffi::{CString, c_char, c_void};
+use std::ffi::{CString, c_void};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
-
-unsafe extern "C" {
-    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-}
 
 /// With `SLEAN_LOG=originals=<file>`, appends each symbol looked up at run time (a compiled
 /// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches, for
@@ -659,8 +655,7 @@ fn exe_symbols() -> &'static ExeSymbols {
         let strtab = read_at(str_off, str_size as usize);
         // The bias: where a known global function is now, minus where the symbol table puts it.
         let probe = CString::new("lean_initialize_runtime_module").unwrap();
-        // SAFETY: RTLD_DEFAULT lookup.
-        let now = unsafe { dlsym(lean_obj::dynsym::RTLD_DEFAULT, probe.as_ptr()) } as usize;
+        let now = lean_obj::dynsym::dlsym_addr(&probe);
         let mut bias = None;
         for e in symtab.chunks_exact(24) {
             let name = &strtab[u32_at(e, 0) as usize..];

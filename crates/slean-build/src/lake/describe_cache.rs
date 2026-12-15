@@ -34,14 +34,11 @@ pub struct Key {
 
 /// A file's identity for the key: its size, modification time and inode.
 fn stamp(p: &Path) -> Option<String> {
-    use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(p).ok()?;
+    let id = slean_olean::archive::FileId::of_metadata(&m);
     Some(format!(
         "{} {} {} {}",
-        m.len(),
-        m.mtime(),
-        m.mtime_nsec(),
-        m.ino()
+        id.size, id.mtime, id.mtime_ns, id.ino
     ))
 }
 

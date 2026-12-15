@@ -39,7 +39,14 @@ pub struct Unit {
     /// Read-only C strings (literals), by contents.
     cstrings: HashMap<String, DataId>,
     /// Unwind information of the functions defined.
+    #[allow(dead_code)]
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
+    #[cfg(windows)]
+    pub(super) win_unwind: Vec<(
+        FuncId,
+        usize,
+        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
+    )>,
     /// Variables holding this module's string and big-number literals, by contents: built once,
     /// persistent, when the module is initialized ([`define_literal_init`]), as the interpreter
     /// uses the IR's own literal objects and allocates nothing for them.
@@ -705,6 +712,8 @@ fn compile_module_with(
             reference_native: HashMap::new(),
             lazy: HashMap::new(),
             unwind: Vec::new(),
+            #[cfg(windows)]
+            win_unwind: Vec::new(),
             renamed,
             renamed_decls: Default::default(),
         })),
@@ -889,6 +898,8 @@ fn compile_module_with(
     let unit = *unit;
     let cie = unit.module.isa().create_systemv_cie();
     let unwind = unit.unwind;
+    #[cfg(windows)]
+    let win_unwind = unit.win_unwind;
     let mut product = unit.module.finish();
     // The lazy slots, weak definitions in every object that uses them, are hidden: the library
     // links one per symbol, which it does not export (spec 015 FR13).
@@ -899,9 +910,72 @@ fn compile_module_with(
     if let Some(cie) = cie {
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
     }
+    #[cfg(windows)]
+    write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
     let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
     std::fs::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
+}
+
+/// Emits COFF `.xdata` (`UNWIND_INFO`) and `.pdata` (`RUNTIME_FUNCTION`) sections for Windows x64
+/// AOT objects (spec 035 FR11), using `IMAGE_REL_AMD64_ADDR32NB` image-relative relocations.
+#[cfg(windows)]
+fn write_win_unwind(
+    product: &mut cranelift_object::ObjectProduct,
+    funcs: &[(
+        FuncId,
+        usize,
+        cranelift_codegen::isa::unwind::winx64::UnwindInfo,
+    )],
+) -> Result<(), String> {
+    use cranelift_object::object::write::Relocation;
+    use cranelift_object::object::{RelocationFlags, SectionKind, pe};
+    if funcs.is_empty() {
+        return Ok(());
+    }
+    let xdata =
+        product
+            .object
+            .add_section(Vec::new(), b".xdata".to_vec(), SectionKind::ReadOnlyData);
+    let pdata =
+        product
+            .object
+            .add_section(Vec::new(), b".pdata".to_vec(), SectionKind::ReadOnlyData);
+    let xdata_sym = product.object.section_symbol(xdata);
+    let flags = RelocationFlags::Coff {
+        typ: pe::IMAGE_REL_AMD64_ADDR32NB,
+    };
+    for (func, code_len, info) in funcs {
+        if *code_len == 0 {
+            continue;
+        }
+        let Some((func_sym, _)) = product.functions[*func] else {
+            continue;
+        };
+        let mut buf = vec![0u8; info.emit_size()];
+        info.emit(&mut buf);
+        let xdata_off = product.object.append_section_data(xdata, &buf, 4);
+        let pdata_off = product.object.append_section_data(pdata, &[0u8; 12], 4);
+        for (slot, symbol, addend) in [
+            (0u64, func_sym, 0i64),
+            (4, func_sym, *code_len as i64),
+            (8, xdata_sym, xdata_off as i64),
+        ] {
+            product
+                .object
+                .add_relocation(
+                    pdata,
+                    Relocation {
+                        offset: pdata_off + slot,
+                        symbol,
+                        addend,
+                        flags,
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 /// The `.eh_frame` contents and the relocations gimli records while writing them.
@@ -1783,7 +1857,13 @@ pub fn link_shared_sealed_with(
     let rsp = out.with_extension(format!("{tag}.rsp"));
     let mut args = String::new();
     for o in objs {
-        args.push_str(&format!("\"{}\"\n", o.display()));
+        // Clang parses `\` in `@response` files as an escape character; normalize to `/` on Windows.
+        let p = if cfg!(windows) {
+            o.display().to_string().replace('\\', "/")
+        } else {
+            o.display().to_string()
+        };
+        args.push_str(&format!("\"{p}\"\n"));
     }
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
     let list = out.with_extension(format!("{tag}.dynlist"));
@@ -1805,7 +1885,7 @@ pub fn link_shared_sealed_with(
     // dynamic list's symbols (C symbols: no quoting; the heartbeat switch is in every object).
     preemptible.sort();
     preemptible.dedup();
-    let bind = if preemptible.is_empty() || cfg!(target_vendor = "apple") {
+    let bind = if preemptible.is_empty() || cfg!(target_vendor = "apple") || cfg!(windows) {
         "-Wl,-Bsymbolic".to_string()
     } else {
         let mut text = String::from("{\n");
@@ -1817,7 +1897,7 @@ pub fn link_shared_sealed_with(
         format!("-Wl,--dynamic-list={}", list.display())
     };
     let tmp = out.with_extension(format!("{tag}.tmp"));
-    let mut cc = std::process::Command::new("cc");
+    let mut cc = std::process::Command::new(if cfg!(windows) { "clang" } else { "cc" });
     if cfg!(target_vendor = "apple") {
         // Mach-O (spec 035 FR7): references to the host slean resolve when the library is
         // loaded, as `-shared` leaves them undefined on Linux; the two-level namespace already
@@ -1829,6 +1909,10 @@ pub fn link_shared_sealed_with(
             std::fs::write(&list, text).map_err(|e| format!("{}: {e}", list.display()))?;
             cc.arg(format!("-Wl,-interposable_list,{}", list.display()));
         }
+    } else if cfg!(windows) {
+        // Windows PE/COFF (spec 035 FR11): DLLs always bind intra-DLL references directly; export
+        // every global definition so `GetProcAddress` finds all module symbols.
+        cc.args(["-shared", "-Wl,--export-all-symbols"]);
     } else {
         cc.arg("-shared").arg(bind);
     }
@@ -1870,8 +1954,14 @@ fn defined_symbols(path: &Path) -> Result<Vec<String>, String> {
     let f = cranelift_object::object::File::parse(&*data)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let macho = f.format() == BinaryFormat::MachO;
+    let coff = f.format() == BinaryFormat::Coff;
     Ok(f.symbols()
-        .filter(|s| s.is_global() && s.is_definition() && s.scope() == SymbolScope::Dynamic)
+        .filter(|s| {
+            s.is_global()
+                && s.is_definition()
+                && (s.scope() == SymbolScope::Dynamic
+                    || (coff && s.scope() == SymbolScope::Linkage))
+        })
         .filter_map(|s| s.name().ok())
         .map(|n| match n.strip_prefix('_') {
             Some(c) if macho => c.to_string(),
@@ -1914,9 +2004,29 @@ fn exe_build_id() -> Option<String> {
     Some(uuid.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// The running executable's build identity on Windows: PDB GUID when present, else BLAKE3-128 of
+/// the executable file (identical across copies of one build, spec 035 FR11).
+#[cfg(target_os = "windows")]
+fn exe_build_id() -> Option<String> {
+    use object::Object as _;
+    let data = std::fs::read(std::env::current_exe().ok()?).ok()?;
+    if let Ok(file) = object::File::parse(&*data)
+        && let Ok(Some(pdb)) = file.pdb_info()
+    {
+        return Some(pdb.guid().iter().map(|b| format!("{b:02x}")).collect());
+    }
+    let digest = blake3::hash(&data);
+    Some(
+        digest.as_bytes()[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
+}
+
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
 /// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
 fn exe_build_id() -> Option<String> {
     #[repr(C)]
     struct PhdrInfo {
@@ -2302,47 +2412,60 @@ struct DirKey {
 
 impl DirKey {
     fn new(dir: &Path) -> DirKey {
-        use std::os::unix::ffi::OsStrExt;
-        let mut b = dir.as_os_str().as_bytes();
+        #[cfg(unix)]
+        let b = {
+            use std::os::unix::ffi::OsStrExt;
+            dir.as_os_str().as_bytes()
+        };
+        #[cfg(not(unix))]
+        let owned = dir.to_string_lossy().into_owned().into_bytes();
+        #[cfg(not(unix))]
+        let b = owned.as_slice();
+        let mut b = b;
         while b.len() > 1 && b.ends_with(b"/") {
             b = &b[..b.len() - 1];
         }
         DirKey {
             bytes: b.to_vec(),
-            spelled: spelled_as_components(b),
+            spelled: cfg!(unix) && spelled_as_components(b),
         }
     }
 }
 
 /// The first of the library directories `dirs` that the imported `.olean` path `p` is under, and
-/// its path there, as `Path::strip_prefix` says. Imported paths are their directory joined with
-/// the module's path, so bytes decide when the path and the directories are spelled as their
-/// components (one pass over the path's bytes and a prefix comparison per directory, where
-/// comparing components cost 1.2% of `import Mathlib`'s instructions: 9,117 imports, each
-/// against every directory); otherwise components are compared.
+/// its path there, as `Path::strip_prefix` says.
 fn import_dir<'a, D>(
     p: &'a Path,
     dirs: &[D],
     key: impl Fn(&D) -> (&Path, &DirKey),
 ) -> Option<(usize, &'a Path)> {
-    use std::os::unix::ffi::OsStrExt;
-    let pb = p.as_os_str().as_bytes();
-    if !spelled_as_components(pb) || dirs.iter().any(|d| !key(d).1.spelled) {
-        return dirs
-            .iter()
-            .enumerate()
-            .find_map(|(i, d)| p.strip_prefix(key(d).0).ok().map(|rel| (i, rel)));
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let pb = p.as_os_str().as_bytes();
+        if !spelled_as_components(pb) || dirs.iter().any(|d| !key(d).1.spelled) {
+            return dirs
+                .iter()
+                .enumerate()
+                .find_map(|(i, d)| p.strip_prefix(key(d).0).ok().map(|rel| (i, rel)));
+        }
+        dirs.iter().enumerate().find_map(|(i, d)| {
+            let k = key(d).1;
+            let rest = pb.strip_prefix(&k.bytes[..])?;
+            let rest = if k.bytes == b"/" || rest.is_empty() {
+                rest
+            } else {
+                rest.strip_prefix(b"/")?
+            };
+            Some((i, Path::new(std::ffi::OsStr::from_bytes(rest))))
+        })
     }
-    dirs.iter().enumerate().find_map(|(i, d)| {
-        let k = key(d).1;
-        let rest = pb.strip_prefix(&k.bytes[..])?;
-        let rest = if k.bytes == b"/" || rest.is_empty() {
-            rest
-        } else {
-            rest.strip_prefix(b"/")?
-        };
-        Some((i, Path::new(std::ffi::OsStr::from_bytes(rest))))
-    })
+    #[cfg(not(unix))]
+    {
+        dirs.iter()
+            .enumerate()
+            .find_map(|(i, d)| p.strip_prefix(key(d).0).ok().map(|rel| (i, rel)))
+    }
 }
 
 /// Called with the path of each imported module's `.olean` as it is read, before any module

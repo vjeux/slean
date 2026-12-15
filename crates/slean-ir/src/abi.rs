@@ -129,10 +129,70 @@ fn fns() -> &'static Fns {
 }
 
 unsafe extern "C" {
+    #[cfg(unix)]
     fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+    #[cfg(unix)]
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    #[cfg(unix)]
     fn dlerror() -> *mut c_char;
     fn fflush(stream: *mut c_void) -> c_int;
+}
+
+#[cfg(windows)]
+unsafe fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    type WinSymtabLookup = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+    static SYMTAB: OnceLock<Option<WinSymtabLookup>> = OnceLock::new();
+    // SAFETY: queries Win32 module handle(s) and slean's in-process PE symbol table (spec 035 FR11)
+    // for the NUL-terminated ASCII symbol name `symbol`.
+    unsafe {
+        if !handle.is_null() {
+            return GetProcAddress(handle, symbol.cast())
+                .map_or(std::ptr::null_mut(), |p| p as *mut c_void);
+        }
+        let lookup = *SYMTAB.get_or_init(|| {
+            let main = GetModuleHandleW(std::ptr::null());
+            if main.is_null() {
+                return None;
+            }
+            GetProcAddress(main, c"slean_win_symtab_lookup".as_ptr().cast())
+                .map(|p| std::mem::transmute::<_, WinSymtabLookup>(p))
+        });
+        if let Some(f) = lookup {
+            let p = f(symbol);
+            if !p.is_null() {
+                return p;
+            }
+        }
+        let main = GetModuleHandleW(std::ptr::null());
+        if !main.is_null()
+            && let Some(p) = GetProcAddress(main, symbol.cast())
+        {
+            return p as *mut c_void;
+        }
+        let proc = GetCurrentProcess();
+        let mut mods = [std::ptr::null_mut(); 256];
+        let mut needed: u32 = 0;
+        if EnumProcessModules(
+            proc,
+            mods.as_mut_ptr(),
+            std::mem::size_of_val(&mods) as u32,
+            &mut needed,
+        ) != 0
+        {
+            let count = (needed as usize / std::mem::size_of::<*mut c_void>()).min(mods.len());
+            for &m in &mods[..count] {
+                if !m.is_null()
+                    && let Some(p) = GetProcAddress(m, symbol.cast())
+                {
+                    return p as *mut c_void;
+                }
+            }
+        }
+        std::ptr::null_mut()
+    }
 }
 
 /// Prints an error message on stderr as Lean's C++ code does (`std::cerr << msg`): `std::cerr` is
@@ -159,10 +219,11 @@ fn cxx_fns() -> (
 ) {
     static F: std::sync::OnceLock<(usize, usize, usize)> = std::sync::OnceLock::new();
     let &(g, s, r) = F.get_or_init(|| {
-        // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS.
-        #[cfg(target_vendor = "apple")]
+        // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and
+        // Windows (LLP64, spec 035 FR7, FR11).
+        #[cfg(any(target_vendor = "apple", target_os = "windows"))]
         let set = lookup_symbol("_ZN4lean14set_heartbeatsEy") as usize;
-        #[cfg(not(target_vendor = "apple"))]
+        #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
         let set = lookup_symbol("_ZN4lean14set_heartbeatsEm") as usize;
         (
             lookup_symbol("_ZN4lean18get_num_heartbeatsEv") as usize,
@@ -596,9 +657,46 @@ fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
 fn in_executable(addr: usize) -> bool {
     static RANGES: std::sync::OnceLock<Vec<(usize, usize)>> = std::sync::OnceLock::new();
     RANGES
-        .get_or_init(|| auxv_executable_ranges().unwrap_or_else(mach_o_executable_ranges))
+        .get_or_init(|| {
+            auxv_executable_ranges()
+                .or_else(pe_executable_ranges)
+                .unwrap_or_else(mach_o_executable_ranges)
+        })
         .iter()
         .any(|&(start, end)| start <= addr && addr < end)
+}
+
+/// On Windows: the running executable's loaded PE image range via `GetModuleHandleW(NULL)` +
+/// `GetModuleInformation` (spec 035 FR11).
+fn pe_executable_ranges() -> Option<Vec<(usize, usize)>> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows_sys::Win32::System::ProcessStatus::{GetModuleInformation, MODULEINFO};
+        use windows_sys::Win32::System::Threading::GetCurrentProcess;
+        // SAFETY: queries the main executable's own base address and image size.
+        unsafe {
+            let hmod = GetModuleHandleW(std::ptr::null());
+            if hmod.is_null() {
+                return None;
+            }
+            let mut info: MODULEINFO = std::mem::zeroed();
+            if GetModuleInformation(
+                GetCurrentProcess(),
+                hmod,
+                &mut info,
+                std::mem::size_of::<MODULEINFO>() as u32,
+            ) == 0
+                || info.SizeOfImage == 0
+            {
+                return None;
+            }
+            let start = info.lpBaseOfDll as usize;
+            return Some(vec![(start, start + info.SizeOfImage as usize)]);
+        }
+    }
+    #[allow(unreachable_code)]
+    None
 }
 
 /// Without `/proc` (macOS): the executable's segments from its Mach-O load commands (read through
@@ -718,25 +816,55 @@ fn elf_load_ranges(phdr: usize, header: &[u8], phdrs: &[u8]) -> Option<Vec<(usiz
     )
 }
 
-/// `dlopen(name, flags)`: the handle, or `dlerror`'s message.
+/// `dlopen(name, flags)`: the handle, or `dlerror`'s message (on Windows, `GetModuleHandleW` for
+/// `RTLD_NOLOAD` or `LoadLibraryW` otherwise).
 fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
-    // SAFETY: dlopen with a valid C string; dlerror returns a C string, or null when nothing
-    // failed (a `RTLD_NOLOAD` miss sets no error).
-    let (h, err) = unsafe {
-        let h = dlopen(name.as_ptr(), flags);
-        let err = h.is_null().then(|| {
-            let e = dlerror();
-            if e.is_null() {
-                "not loaded".to_string()
+    #[cfg(unix)]
+    {
+        // SAFETY: dlopen with a valid C string; dlerror returns a C string, or null when nothing
+        // failed (a `RTLD_NOLOAD` miss sets no error).
+        let (h, err) = unsafe {
+            let h = dlopen(name.as_ptr(), flags);
+            let err = h.is_null().then(|| {
+                let e = dlerror();
+                if e.is_null() {
+                    "not loaded".to_string()
+                } else {
+                    std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned()
+                }
+            });
+            (h, err)
+        };
+        match err {
+            Some(e) => Err(e),
+            None => Ok(h),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::GetLastError;
+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+        let s = name.to_string_lossy();
+        let wide: Vec<u16> = std::ffi::OsStr::new(s.as_ref())
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        // SAFETY: `wide` is a NUL-terminated UTF-16 module path/name.
+        let h = unsafe {
+            if flags & RTLD_NOLOAD != 0 {
+                GetModuleHandleW(wide.as_ptr())
             } else {
-                std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned()
+                LoadLibraryW(wide.as_ptr())
             }
-        });
-        (h, err)
-    };
-    match err {
-        Some(e) => Err(e),
-        None => Ok(h),
+        };
+        if h.is_null() {
+            // SAFETY: reads thread-local Win32 error code.
+            let code = unsafe { GetLastError() };
+            Err(format!("Win32 error {code}"))
+        } else {
+            Ok(h)
+        }
     }
 }
 
@@ -856,10 +984,19 @@ pub fn is_slean_library(path: &Path) -> bool {
     let own = std::fs::File::open(&real).is_ok_and(|file| {
         let cache = object::read::ReadCache::new(file);
         object::File::parse(&cache).is_ok_and(|f| {
-            // A Mach-O library's exports are in its symbol table, named with a leading underscore.
+            // A Mach-O library's exports are in its symbol table, named with a leading underscore;
+            // a PE DLL's exports are in its export table (`f.exports()`).
             if f.format() == object::BinaryFormat::MachO {
                 f.symbols()
                     .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "_slean_lib_main"))
+            } else if f.format() == object::BinaryFormat::Pe {
+                f.exports().is_ok_and(|mut ex| {
+                    ex.any(|e| {
+                        e.is_ok_and(|e| {
+                            matches!(e.name(), object::NameOrOrdinal::Name(b"slean_lib_main"))
+                        })
+                    })
+                })
             } else {
                 f.dynamic_symbols()
                     .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == "slean_lib_main"))
@@ -892,6 +1029,7 @@ pub fn load_library(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(unix)]
 #[repr(C)]
 struct DlInfo {
     dli_fname: *const std::ffi::c_char,
@@ -900,6 +1038,7 @@ struct DlInfo {
     dli_saddr: *mut c_void,
 }
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn dladdr(addr: *const c_void, info: *mut DlInfo) -> std::ffi::c_int;
 }
@@ -907,20 +1046,53 @@ unsafe extern "C" {
 /// The object (its file, as the dynamic loader names it, and its load address) that defines the
 /// address `addr`.
 fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
-    let mut info = DlInfo {
-        dli_fname: std::ptr::null(),
-        dli_fbase: std::ptr::null_mut(),
-        dli_sname: std::ptr::null(),
-        dli_saddr: std::ptr::null_mut(),
-    };
-    // SAFETY: dladdr fills `info` for an address of the process; its file name is a C string
-    // owned by the dynamic loader, copied here.
-    unsafe {
-        if dladdr(addr, &mut info) == 0 || info.dli_fname.is_null() {
-            return None;
+    #[cfg(unix)]
+    {
+        let mut info = DlInfo {
+            dli_fname: std::ptr::null(),
+            dli_fbase: std::ptr::null_mut(),
+            dli_sname: std::ptr::null(),
+            dli_saddr: std::ptr::null_mut(),
+        };
+        // SAFETY: dladdr fills `info` for an address of the process; its file name is a C string
+        // owned by the dynamic loader, copied here.
+        unsafe {
+            if dladdr(addr, &mut info) == 0 || info.dli_fname.is_null() {
+                return None;
+            }
+            let file = std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy();
+            Some((PathBuf::from(file.as_ref()), info.dli_fbase as usize))
         }
-        let file = std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy();
-        Some((PathBuf::from(file.as_ref()), info.dli_fbase as usize))
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::LibraryLoader::{
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            GetModuleFileNameW, GetModuleHandleExW,
+        };
+        // SAFETY: queries the loaded PE module containing `addr` and copies its UTF-16 path.
+        unsafe {
+            let mut hmod = std::ptr::null_mut();
+            if GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                    | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                addr as *const u16,
+                &mut hmod,
+            ) == 0
+                || hmod.is_null()
+            {
+                return None;
+            }
+            let mut buf = vec![0u16; 1024];
+            let n = GetModuleFileNameW(hmod, buf.as_mut_ptr(), buf.len() as u32) as usize;
+            if n == 0 || n >= buf.len() {
+                return None;
+            }
+            Some((
+                PathBuf::from(String::from_utf16_lossy(&buf[..n])),
+                hmod as usize,
+            ))
+        }
     }
 }
 
@@ -1379,7 +1551,11 @@ mod native_tests {
     /// has `system`, `execve`, `memcpy` and `dlsym`, and `lookup_native` gives none of them.
     #[test]
     fn natives_from_the_system_libraries_are_refused_but_libm_math() {
-        for name in ["system", "execve", "memcpy", "dlsym", "mprotect"] {
+        #[cfg(unix)]
+        let refused = ["system", "execve", "memcpy", "dlsym", "mprotect"];
+        #[cfg(windows)]
+        let refused = ["system", "_execve", "memcpy", "VirtualProtect"];
+        for name in refused {
             assert!(
                 !super::lookup_symbol(name).is_null(),
                 "{name}: in the process"
@@ -1388,6 +1564,7 @@ mod native_tests {
         }
         // The C library's math functions, loaded here as slean's binary links them (and not
         // among the libraries slean-ir opened).
+        #[cfg(unix)]
         let _ = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL);
         for name in ["sqrt", "sin", "atan2f", "fma"] {
             assert!(
@@ -1403,6 +1580,7 @@ mod native_tests {
     /// shim loaded later sat, and its functions were refused (`plugin_shim`'s two tests, run
     /// together, failed 1 run in 3).
     #[test]
+    #[cfg(target_os = "linux")]
     fn a_stale_mapping_does_not_refuse_a_native() {
         let _ = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL);
         let p = super::lookup_symbol("lgamma");

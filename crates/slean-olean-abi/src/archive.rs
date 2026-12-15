@@ -52,13 +52,26 @@ pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
     (id == e.source).then_some((a, e))
 }
 
+fn is_sep_byte(c: u8) -> bool {
+    c == b'/' || (cfg!(windows) && c == b'\\')
+}
+
+fn is_abs_path(bytes: &[u8]) -> bool {
+    if cfg!(windows) {
+        bytes.first().is_some_and(|&c| is_sep_byte(c))
+            || (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
+    } else {
+        bytes.first() == Some(&b'/')
+    }
+}
+
 /// The entry an archive in one of `path`'s directories holds for it, whatever its identity.
 fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
-    if !enabled() || !path.starts_with('/') {
+    let bytes = path.as_bytes();
+    if !enabled() || !is_abs_path(bytes) {
         return None;
     }
-    let bytes = path.as_bytes();
-    let first = bytes.iter().rposition(|&c| c == b'/')?;
+    let first = bytes.iter().rposition(|&c| is_sep_byte(c))?;
     let mut st = archives().lock().unwrap();
     let serving = match st.serving.get(&bytes[..first]).cloned() {
         Some(s) if !s.as_ref().is_some_and(|(a, _)| a.is_gone()) => s,
@@ -73,12 +86,21 @@ fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     };
     drop(st);
     let (a, slash) = serving?;
-    let e = a.find(&bytes[slash + 1..])?;
+    let rel = &bytes[slash + 1..];
+    let e = if cfg!(windows) && rel.contains(&b'\\') {
+        let norm: Vec<u8> = rel
+            .iter()
+            .map(|&b| if b == b'\\' { b'/' } else { b })
+            .collect();
+        a.find(&norm)?
+    } else {
+        a.find(rel)?
+    };
     Some((a, e))
 }
 
-/// The archive serving the file `bytes` (its last `/` at `first`): that of the innermost of the
-/// file's directories that has one, with the position of the `/` ending that directory.
+/// The archive serving the file `bytes` (its last separator at `first`): that of the innermost of
+/// the file's directories that has one, with the position of the separator ending that directory.
 fn serving_archive(bytes: &[u8], first: usize) -> Option<(Arc<Archive>, usize)> {
     let mut slash = first;
     loop {
@@ -89,7 +111,7 @@ fn serving_archive(bytes: &[u8], first: usize) -> Option<(Arc<Archive>, usize)> 
         if slash == 0 {
             return None;
         }
-        slash = bytes[..slash].iter().rposition(|&c| c == b'/')?;
+        slash = bytes[..slash].iter().rposition(|&c| is_sep_byte(c))?;
     }
 }
 

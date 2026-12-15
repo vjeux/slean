@@ -326,8 +326,13 @@ fn place_store(
         let _ = std::fs::remove_file(&tmp);
         if std::fs::hard_link(from, &tmp).is_err() {
             match link_to {
-                // Another file system: a link to the installed store, not another copy.
+                // Another file system: a link to the installed store on Unix, a copy on Windows.
+                #[cfg(unix)]
                 Some(to) => std::os::unix::fs::symlink(to, &tmp).map_err(|e| err(&tmp, &e))?,
+                #[cfg(not(unix))]
+                Some(to) => {
+                    std::fs::copy(to, &tmp).map_err(|e| err(&tmp, &e))?;
+                }
                 None => {
                     std::fs::copy(from, &tmp).map_err(|e| err(&tmp, &e))?;
                 }

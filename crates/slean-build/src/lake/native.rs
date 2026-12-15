@@ -422,10 +422,13 @@ static TOOLCHAIN: std::sync::Mutex<Option<(PathBuf, Stamp, Toolchain)>> =
 /// daemon runs `lean --version` (most of a no-op's time) once, not for every request (spec 030
 /// FR19).
 fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
-    use std::os::unix::fs::MetadataExt;
-    let stamp = std::fs::metadata(sysroot.join("bin").join("lean"))
+    let lean_name = if cfg!(windows) { "lean.exe" } else { "lean" };
+    let stamp = std::fs::metadata(sysroot.join("bin").join(lean_name))
         .ok()
-        .map(|m| (m.len(), m.mtime(), m.mtime_nsec(), m.ino()));
+        .map(|m| {
+            let id = slean_olean::archive::FileId::of_metadata(&m);
+            (id.size, id.mtime, id.mtime_ns as i64, id.ino)
+        });
     let mut memo = TOOLCHAIN.lock().unwrap_or_else(|e| e.into_inner());
     if let (Some(s), Some((root, st, tc))) = (stamp, memo.as_ref())
         && *root == sysroot
@@ -1056,10 +1059,17 @@ fn spawn_with_env(cmd: &str, rest: &[String], vars: &[(&str, Option<String>)]) -
     }
     match c.status() {
         Ok(st) => {
-            use std::os::unix::process::ExitStatusExt;
-            st.code()
-                .or_else(|| st.signal().map(|s| 128 + s))
-                .unwrap_or(1)
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::ExitStatusExt;
+                st.code()
+                    .or_else(|| st.signal().map(|s| 128 + s))
+                    .unwrap_or(1)
+            }
+            #[cfg(not(unix))]
+            {
+                st.code().unwrap_or(1)
+            }
         }
         // What Lean's runtime prints when `IO.Process.spawn` cannot execute the command.
         Err(_) => {
@@ -1075,7 +1085,8 @@ fn spawn_with_env(cmd: &str, rest: &[String], vars: &[(&str, Option<String>)]) -
 fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<String>)>> {
     let exe = std::env::current_exe().ok()?;
     let bin = exe.parent()?;
-    if !bin.join("lean").exists()
+    let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
+    if !bin.join(lean_bin).exists()
         || env_var("LAKE_OVERRIDE_LEAN")
             .as_deref()
             .and_then(env_to_bool)

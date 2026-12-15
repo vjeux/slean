@@ -34,7 +34,8 @@ fn mac(key: &Key, bytes: &[u8]) -> blake3::Hash {
 /// The identity of the file at `path` that a change of its contents always alters: device,
 /// inode, size, and modification and status-change times (ns). Its owner can set the
 /// modification time back, but not the status-change time, so a file written since never shows
-/// an identity recorded before. `None` where there is no such metadata (not Unix).
+/// an identity recorded before. `None` where there is no such metadata (not Unix; Windows has no
+/// unforgeable inode status-change time, so `verify_with` always checks the full MAC).
 fn identity(path: &Path) -> Option<String> {
     #[cfg(unix)]
     {
@@ -238,7 +239,11 @@ mod tests {
         );
         verify_with(&key, &lib).expect("a full check");
         let seal = std::fs::read_to_string(seal_path(&lib)).unwrap();
-        assert_eq!(seal.lines().count(), 2, "the identity recorded: {seal}");
+        if cfg!(unix) {
+            assert_eq!(seal.lines().count(), 2, "the identity recorded: {seal}");
+        } else {
+            assert_eq!(seal.lines().count(), 1, "no ctime fast path on non-Unix");
+        }
         verify_with(&key, &lib).expect("unchanged: accepted from its identity");
         // the same size, the modification time set back: the status-change time moved on
         let modified = std::fs::metadata(&lib).unwrap().modified().unwrap();
@@ -256,18 +261,16 @@ mod tests {
                 .contains("does not match")
         );
         // the seal's identity line rewritten to the file's current identity, without the key
-        let first = seal.lines().next().unwrap();
-        let forged = format!(
-            "{first}\n{} {}\n",
-            identity(&lib).unwrap(),
-            blake3::hash(b"no key").to_hex()
-        );
-        std::fs::write(seal_path(&lib), forged).unwrap();
-        assert!(
-            verify_with(&key, &lib)
-                .unwrap_err()
-                .contains("does not match")
-        );
+        if let Some(id) = identity(&lib) {
+            let first = seal.lines().next().unwrap();
+            let forged = format!("{first}\n{id} {}\n", blake3::hash(b"no key").to_hex());
+            std::fs::write(seal_path(&lib), forged).unwrap();
+            assert!(
+                verify_with(&key, &lib)
+                    .unwrap_err()
+                    .contains("does not match")
+            );
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 }

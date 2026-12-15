@@ -56,8 +56,14 @@ fn run(args: Vec<CString>) -> i32 {
 fn run_with(main: fn(lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>) -> i32 {
     keep_entry_points();
     let program = std::env::args_os().next().unwrap_or_default();
-    use std::os::unix::ffi::OsStrExt;
-    let args = vec![CString::new(program.as_bytes()).expect("no NUL")];
+    #[cfg(unix)]
+    let arg = {
+        use std::os::unix::ffi::OsStrExt;
+        CString::new(program.as_bytes()).expect("no NUL")
+    };
+    #[cfg(not(unix))]
+    let arg = CString::new(program.to_string_lossy().as_bytes()).expect("no NUL");
+    let args = vec![arg];
     slean_lake::lake_main::run_with(args, main)
 }
 
@@ -83,7 +89,17 @@ pub fn main() -> ! {
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-    use std::os::unix::ffi::OsStrExt;
+    let os_to_cstring = |a: &std::ffi::OsStr| -> Result<CString, std::ffi::NulError> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            CString::new(a.as_bytes())
+        }
+        #[cfg(not(unix))]
+        {
+            CString::new(a.to_string_lossy().as_bytes())
+        }
+    };
     // The warm daemon (spec 030 FR19), started by a client with its own environment (v4.35-v4.36;
     // on <= v4.34 and >= v4.37 Lake is Lean's compiled code).
     slean_version::if_ge_4_35! {
@@ -128,16 +144,21 @@ pub fn main() -> ! {
         && utf8.iter().any(|a| a == "--olean")
         && std::env::var_os("SLEAN_OLEAN").is_none_or(|v| v != "1")
     {
-        use std::os::unix::process::CommandExt;
         let rest: Vec<&String> = utf8.iter().filter(|a| *a != "--olean").collect();
         let arg0 = std::env::args_os().next().unwrap_or_default();
         let exe = std::env::current_exe().unwrap_or_else(|_| arg0.clone().into());
         // The same program under the same name (a multi-call binary dispatches on it).
-        let status = std::process::Command::new(exe)
-            .arg0(&arg0)
-            .args(rest)
-            .env("SLEAN_OLEAN", "1")
-            .status();
+        let mut cmd = std::process::Command::new(if cfg!(windows) && !arg0.is_empty() {
+            std::path::PathBuf::from(&arg0)
+        } else {
+            exe
+        });
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.arg0(&arg0);
+        }
+        let status = cmd.args(rest).env("SLEAN_OLEAN", "1").status();
         std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
     }
     // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
@@ -164,12 +185,12 @@ pub fn main() -> ! {
     }
     let program = std::env::args_os().next().unwrap_or_default();
     let args: Vec<CString> = match relayed {
-        Some(rest) => std::iter::once(CString::new(program.as_bytes()))
+        Some(rest) => std::iter::once(os_to_cstring(&program))
             .chain(rest.into_iter().map(CString::new))
             .map(|a| a.expect("command-line argument contains a NUL byte"))
             .collect(),
         None => std::env::args_os()
-            .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+            .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
     std::process::exit(run(args));

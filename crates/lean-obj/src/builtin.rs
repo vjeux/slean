@@ -84,7 +84,7 @@ pub enum BuiltinTable {
 pub type BuiltinPos = (u64, u64, u64);
 
 /// What an entry registers, as data.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum BuiltinData {
     /// `addBuiltin table key decl v`, `v` the closure of the declaration: its boxed entry `boxed`
     /// (a C symbol) of `arity` arguments; with `arity` 0, the declaration's constant: the value of
@@ -170,7 +170,7 @@ pub enum BuiltinData {
 
 /// A registration of the declaration `decl` of `module` (both Lean names, printed), run when the
 /// module initializes.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct BuiltinEntry {
     pub module: &'static str,
     pub decl: &'static str,
@@ -180,6 +180,17 @@ pub struct BuiltinEntry {
     pub ordinal: u32,
     pub data: BuiltinData,
 }
+
+/// Pointer wrapper placed in COFF `.slean$m` on Windows (spec 035 FR11): every slot in `.slean$a`
+/// .. `.slean$z` is a single pointer (`size == align == 8`), so COFF inter-object section padding
+/// (zero bytes, read as null pointers and skipped) can never misalign `BuiltinEntry` structs.
+#[cfg(windows)]
+#[repr(transparent)]
+pub struct BuiltinEntryPtr(pub *const BuiltinEntry);
+
+#[cfg(windows)]
+// SAFETY: `BuiltinEntryPtr` points exclusively to immutable `'static BuiltinEntry` statics.
+unsafe impl Sync for BuiltinEntryPtr {}
 
 impl BuiltinEntry {
     /// The kind of `_regBuiltin…` init entry the entry replaces.
@@ -202,14 +213,25 @@ impl BuiltinEntry {
 }
 
 /// `builtin_entry!(NAME = BuiltinEntry { .. })`: adds the entry to the registry (a static in the
-/// `slean_builtins` link section, kept by the linker; Mach-O names it `__DATA,slean_builtins`).
+/// `slean_builtins` link section, kept by the linker; Mach-O names it `__DATA,slean_builtins`;
+/// PE/COFF groups pointers in `.slean$a`/`.slean$m`/`.slean$z`, spec 035 FR11).
 #[macro_export]
 macro_rules! builtin_entry {
     ($name:ident = $entry:expr) => {
+        #[cfg(not(target_os = "windows"))]
         #[used]
-        #[cfg_attr(not(target_os = "macos"), unsafe(link_section = "slean_builtins"))]
+        #[cfg_attr(target_os = "linux", unsafe(link_section = "slean_builtins"))]
         #[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,slean_builtins"))]
         static $name: $crate::builtin::BuiltinEntry = $entry;
+
+        #[cfg(target_os = "windows")]
+        const _: () = {
+            static ENTRY: $crate::builtin::BuiltinEntry = $entry;
+            #[used]
+            #[unsafe(link_section = ".slean$m")]
+            static $name: $crate::builtin::BuiltinEntryPtr =
+                $crate::builtin::BuiltinEntryPtr(&ENTRY as *const $crate::builtin::BuiltinEntry);
+        };
     };
 }
 
@@ -224,6 +246,7 @@ builtin_entry!(
     }
 );
 
+#[cfg(not(windows))]
 unsafe extern "C" {
     // The bounds of the section the linker defines (markers, not values): ELF linkers'
     // `__start_`/`__stop_<section>`, ld64's `section$start$<segment>$<section>` (a name LLVM
@@ -240,8 +263,19 @@ unsafe extern "C" {
     static __stop_slean_builtins: u8;
 }
 
+#[cfg(windows)]
+#[used]
+#[unsafe(link_section = ".slean$a")]
+static SLEAN_BUILTINS_START: [BuiltinEntryPtr; 0] = [];
+
+#[cfg(windows)]
+#[used]
+#[unsafe(link_section = ".slean$z")]
+static SLEAN_BUILTINS_STOP: [BuiltinEntryPtr; 0] = [];
+
 /// Every entry of the binary.
 pub fn entries() -> &'static [BuiltinEntry] {
+    #[cfg(not(windows))]
     // SAFETY: the linker places the `builtin_entry!` statics, all of type `BuiltinEntry` (one size
     // and alignment, so no padding between them), contiguously in `slean_builtins` and defines
     // `__start_`/`__stop_slean_builtins` at its bounds; the sentinel makes the section nonempty.
@@ -251,6 +285,26 @@ pub fn entries() -> &'static [BuiltinEntry] {
         let stop = (&raw const __stop_slean_builtins).cast::<BuiltinEntry>();
         let n = (stop as usize - start as usize) / size_of::<BuiltinEntry>();
         std::slice::from_raw_parts(start, n)
+    }
+    #[cfg(windows)]
+    {
+        static ENTRIES: OnceLock<Vec<BuiltinEntry>> = OnceLock::new();
+        ENTRIES.get_or_init(|| {
+            // SAFETY: `.slean$a`..`.slean$z` holds pointer-aligned `BuiltinEntryPtr` slots (and
+            // any zero-filled inter-object COFF alignment padding, which reads as null and is
+            // skipped); every non-null slot points to an immutable `'static BuiltinEntry`.
+            unsafe {
+                let start = (&raw const SLEAN_BUILTINS_START).cast::<*const BuiltinEntry>();
+                let stop = (&raw const SLEAN_BUILTINS_STOP).cast::<*const BuiltinEntry>();
+                let n = (stop as usize - start as usize) / size_of::<*const BuiltinEntry>();
+                let ptrs = std::slice::from_raw_parts(start, n);
+                ptrs.iter()
+                    .copied()
+                    .filter(|p| !p.is_null())
+                    .map(|p| (*p).clone())
+                    .collect()
+            }
+        })
     }
 }
 
@@ -367,23 +421,17 @@ pub fn decl_closure(boxed: &str, arity: u32) -> crate::closure::Closure {
 /// spec 002 FR19: [`decl_closure`] with its first arguments `fixed` (fewer than `arity`), as a
 /// wrapper applied to a declaration compiles (`SimpleHandler.toHandler D`: `pap(toHandler, [D])`).
 pub fn decl_pap(boxed: &str, arity: u32, fixed: Vec<Obj>) -> crate::closure::Closure {
-    use std::ffi::{CString, c_char, c_void};
-    unsafe extern "C" {
-        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-    }
+    use std::ffi::{CString, c_void};
     let name = CString::new(boxed).expect("a C symbol");
-    // SAFETY: dlsym with RTLD_DEFAULT searches the executable, linked with -rdynamic, and
-    // only reads the NUL-terminated name; a found boxed entry takes `arity` boxed arguments, of
-    // which `fixed` (owned objects, fewer than `arity`, checked by `Closure::pap`) are the first:
-    // what `Closure::pap` requires of its function.
-    unsafe {
-        let f = dlsym(crate::dynsym::RTLD_DEFAULT, name.as_ptr());
-        if f.is_null() {
-            eprintln!("slean: {boxed} is not linked");
-            std::process::abort();
-        }
-        crate::closure::Closure::pap(f.cast_const(), arity, fixed)
+    let f = crate::dynsym::dlsym_addr(&name) as *const c_void;
+    if f.is_null() {
+        eprintln!("slean: {boxed} is not linked");
+        std::process::abort();
     }
+    // SAFETY: `dlsym_addr` searches the executable/loaded modules; a found boxed entry takes
+    // `arity` boxed arguments, of which `fixed` (owned objects, fewer than `arity`, checked by
+    // `Closure::pap`) are the first.
+    unsafe { crate::closure::Closure::pap(f, arity, fixed) }
 }
 
 /// spec 002 FR19: the value of a constant, its global `global` (the C symbol of a `lean_object*`
