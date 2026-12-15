@@ -342,7 +342,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +5 (runtime, spec 010 FR26, FR27): freeze_persistent and its external-object callback, fork_runtime's
     // fork and child-side reset, TaskManager::forget_threads.
     // +3 (runtime, spec 010 FR27, FR28): fork_runtime's flush, redirect_stdio's flush and dup2.
-    ("slean-rt-core", 921),
+    // +2 (runtime, spec 010 FR29): the thread pointer read (x86-64 and AArch64 Linux), for the free
+    // path's owner check.
+    ("slean-rt-core", 923),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

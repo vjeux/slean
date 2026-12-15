@@ -271,10 +271,41 @@ unsafe extern "C" fn abandon_at_exit(h: *mut libc::c_void) {
     unsafe { abandon_heap(h as *mut Heap) };
 }
 
-/// A unique id of the current thread (the address of its thread-local block, never 0).
+/// A unique id of the current thread, never 0. spec 010 FR29: on Linux (x86-64, AArch64) it is
+/// the thread pointer, read with one instruction; a thread-local access would be a
+/// `__tls_get_addr` call in the static runtime archive (position-independent code), which made the
+/// free path save four registers around it even where the linker relaxes the call away.
 #[inline(always)]
 fn thread_id() -> usize {
-    TLS.with(|t| t as *const Tls as usize)
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    {
+        let tp: usize;
+        // SAFETY: reads the thread control block's self pointer at `%fs:0` (the x86-64 TLS ABI),
+        // set up before the thread runs: it writes nothing.
+        unsafe {
+            core::arch::asm!("mov {}, qword ptr fs:[0]", out(reg) tp,
+                options(nostack, readonly, preserves_flags, pure))
+        };
+        tp
+    }
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    {
+        let tp: usize;
+        // SAFETY: reads the thread pointer register, which the C library sets before the thread
+        // runs: it touches no memory.
+        unsafe {
+            core::arch::asm!("mrs {}, tpidr_el0", out(reg) tp,
+                options(nostack, nomem, preserves_flags, pure))
+        };
+        tp
+    }
+    #[cfg(not(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )))]
+    {
+        TLS.with(|t| t as *const Tls as usize)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1495,6 +1526,35 @@ mod tests {
             }
         }
         assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
+    }
+
+    /// spec 010 FR29: a thread's identity (the thread pointer on Linux) is never 0, the same
+    /// throughout the thread, and different for threads alive together, so a segment's owner
+    /// check tells its thread from any other (the cross-thread frees themselves: the heap_* tests).
+    #[test]
+    fn thread_ids_tell_live_threads_apart() {
+        let me = thread_id();
+        assert_ne!(me, 0);
+        assert_eq!(me, thread_id());
+        // every thread reads its identity, then waits until all five have: they are alive together
+        let all = std::sync::Arc::new(std::sync::Barrier::new(5));
+        let others: Vec<_> = (0..4)
+            .map(|_| {
+                let all = all.clone();
+                std::thread::spawn(move || {
+                    let id = thread_id();
+                    all.wait();
+                    id
+                })
+            })
+            .collect();
+        all.wait();
+        let mut ids: Vec<usize> = others.into_iter().map(|t| t.join().unwrap()).collect();
+        ids.push(me);
+        let n = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "five live threads, five identities");
     }
 }
 
