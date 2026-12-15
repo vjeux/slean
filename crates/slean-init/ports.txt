@@ -267,6 +267,32 @@ UInt16.pow = arith::init::data::u_int::basic::u_int16_pow
 UInt32.pow = arith::init::data::u_int::basic::u_int32_pow
 UInt64.pow = arith::init::data::u_int::basic::u_int64_pow
 UInt8.pow = arith::init::data::u_int::basic::u_int8_pow
+# Init.Data.UInt.BasicAux
+UInt8.toFin = arith::init::data::u_int::basic_aux::u_int8_to_fin
+UInt8.ofNatClamp = arith::init::data::u_int::basic_aux::u_int8_of_nat_clamp
+UInt8.ofNatTruncate = arith::init::data::u_int::basic_aux::u_int8_of_nat_truncate
+Nat.toUInt8 = arith::init::data::u_int::basic_aux::nat_to_u_int8
+UInt8.instOfNat = arith::init::data::u_int::basic_aux::u_int8_inst_of_nat
+UInt16.toFin = arith::init::data::u_int::basic_aux::u_int16_to_fin
+UInt16.ofNatClamp = arith::init::data::u_int::basic_aux::u_int16_of_nat_clamp
+UInt16.ofNatTruncate = arith::init::data::u_int::basic_aux::u_int16_of_nat_truncate
+Nat.toUInt16 = arith::init::data::u_int::basic_aux::nat_to_u_int16
+UInt16.instOfNat = arith::init::data::u_int::basic_aux::u_int16_inst_of_nat
+UInt32.toFin = arith::init::data::u_int::basic_aux::u_int32_to_fin
+UInt32.ofNatClamp = arith::init::data::u_int::basic_aux::u_int32_of_nat_clamp
+UInt32.ofNatTruncate = arith::init::data::u_int::basic_aux::u_int32_of_nat_truncate
+Nat.toUInt32 = arith::init::data::u_int::basic_aux::nat_to_u_int32
+UInt32.instOfNat = arith::init::data::u_int::basic_aux::u_int32_inst_of_nat
+UInt64.toFin = arith::init::data::u_int::basic_aux::u_int64_to_fin
+UInt64.ofNatClamp = arith::init::data::u_int::basic_aux::u_int64_of_nat_clamp
+UInt64.ofNatTruncate = arith::init::data::u_int::basic_aux::u_int64_of_nat_truncate
+Nat.toUInt64 = arith::init::data::u_int::basic_aux::nat_to_u_int64
+UInt64.instOfNat = arith::init::data::u_int::basic_aux::u_int64_inst_of_nat
+USize.toFin = arith::init::data::u_int::basic_aux::u_size_to_fin
+USize.ofNatClamp = arith::init::data::u_int::basic_aux::u_size_of_nat_clamp
+USize.ofNatTruncate = arith::init::data::u_int::basic_aux::u_size_of_nat_truncate
+Nat.toUSize = arith::init::data::u_int::basic_aux::nat_to_u_size
+USize.instOfNat = arith::init::data::u_int::basic_aux::u_size_inst_of_nat
 
 # ---- tactics (tactics): Init.Tactics, Init.Omega.*, Init.Grind.*, Init.Simproc*, Std.Tactic.Do.* ----
 
@@ -618,6 +644,12 @@ instLTUInt64 = gen_constants::c_l_instltuint64
 # pending (generated constants, off until their landing gate): instXorOpUInt64 = gen_constants::c_l_instxoropuint64
 # pending (generated constants, off until their landing gate): instXorOpUInt8 = gen_constants::c_l_instxoropuint8
 # pending (generated constants, off until their landing gate): instXorOpUSize = gen_constants::c_l_instxoropusize
+# pending (generated constants, off until their landing gate): instAddUInt32 = gen_constants::c_l_instadduint32
+# pending (generated constants, off until their landing gate): instAddUSize = gen_constants::c_l_instaddusize
+instLEUSize = gen_constants::c_l_instleusize
+instLTUSize = gen_constants::c_l_instltusize
+# pending (generated constants, off until their landing gate): instSubUInt32 = gen_constants::c_l_instsubuint32
+# pending (generated constants, off until their landing gate): instSubUSize = gen_constants::c_l_instsubusize
 _private.Init.Dynamic.0.DynamicPointed = gen_constants::c_l_private_init_dynamic_0_dynamicpointed
 ShareCommon.StateFactoryPointed = gen_constants::c_l_sharecommon_statefactorypointed
 # pending (generated constants, off until their landing gate): System.FilePath.instDiv = gen_constants::c_l_system_filepath_instdiv
