@@ -554,7 +554,7 @@ pub fn category_parser_fn(cat: Name) -> Obj {
 /// `whitespace >> categoryParserFn cat`.
 pub fn whitespace_then_category(cat: Name) -> Obj {
     andthen(
-        parser_fn(lean_calls::lean::parser::basic::whitespace),
+        parser_fn(slean_parser::safe::entries::whitespace),
         category_parser_fn(cat),
     )
 }
@@ -582,7 +582,7 @@ names! {
 /// `suggestName code`: `name` when the code is an identifier naming a constant or a local without
 /// field accesses, else `given` for a one-component identifier.
 pub fn suggest_name_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
-    let p = parser_fn(lean_calls::lean::parser::basic::ident_fn);
+    let p = parser_fn(slean_parser::safe::entries::ident_fn);
     let stx = parse_verso_code(m, p, &code)?;
     let mut suggestions = Vec::new();
     let resolved = lean_obj::except::try_catch(
@@ -931,7 +931,7 @@ pub fn suggest_syntax_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     for cat_name in cats {
         let p = slean_parser::safe::entries::category_parser(cat_name.clone(), Nat::small(0));
         let p = andthen(
-            parser_fn(lean_calls::lean::parser::basic::whitespace),
+            parser_fn(slean_parser::safe::entries::whitespace),
             p.r#fn().clone(),
         );
         let parsed = lean_obj::except::try_catch(
@@ -1033,7 +1033,7 @@ pub fn given_r(
             if slean_init::core_data::init::prelude::syntax_is_missing(&ty_stx) {
                 match r#type.get() {
                     Some(type_str) => {
-                        let p = andthen(parser_fn(lean_calls::lean::parser::basic::whitespace), {
+                        let p = andthen(parser_fn(slean_parser::safe::entries::whitespace), {
                             use lean_types::lean::parser::types::ParserApi;
                             slean_parser::safe::entries::term_parser(Nat::small(0))
                                 .r#fn()
@@ -1173,9 +1173,9 @@ pub fn given_r(
     }
     ds::modify_state(m, |st| st.with_lctx(lctx));
     if !show {
-        return Ok(lean_calls::lean::doc_string::types::inline_empty::<
-            ElabInline,
-        >());
+        return Ok(lean_obj::retype(
+            slean_data::doc_string_types::inline_empty(),
+        ));
     }
     let text = ds::get_file_map(m);
     let mut out = Vec::new();
@@ -1285,9 +1285,9 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         st.with_lctx(lctx).with_local_instances(local_instances)
     });
     if !show {
-        return Ok(lean_calls::lean::doc_string::types::inline_empty::<
-            ElabInline,
-        >());
+        return Ok(lean_obj::retype(
+            slean_data::doc_string_types::inline_empty(),
+        ));
     }
     let text = ds::get_file_map(m);
     let mut out = Vec::new();
@@ -1803,10 +1803,7 @@ type Blk = lean_types::lean::doc_string::types::Block<
 >;
 
 fn block_empty() -> Blk {
-    lean_calls::lean::doc_string::types::block_empty::<
-        ElabInline,
-        lean_types::lean::doc_string::extension::ElabBlock,
-    >()
+    lean_obj::retype(slean_data::doc_string_types::block_empty())
 }
 
 /// `getOptionDecl optionName` lifted into `DocM`: an I/O error becomes an error at the current
@@ -2328,10 +2325,7 @@ pub fn suggest_lean_block(
         slean_parser::safe::entries::many1_fn(caps[0].clone(), c, s).into_obj()
     })
     .into_obj();
-    let p = andthen(
-        parser_fn(lean_calls::lean::parser::basic::whitespace),
-        many1,
-    );
+    let p = andthen(parser_fn(slean_parser::safe::entries::whitespace), many1);
     let ok = lean_obj::except::try_catch(
         m,
         |m| parsing::parse_verso_code_block(m, &p, &code).map(|_| true),
@@ -2468,7 +2462,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
                 Some(ty_str) => {
                     use lean_types::lean::parser::types::ParserApi;
                     let p = andthen(
-                        parser_fn(lean_calls::lean::parser::basic::whitespace),
+                        parser_fn(slean_parser::safe::entries::whitespace),
                         slean_parser::safe::entries::term_parser(Nat::small(0))
                             .r#fn()
                             .clone(),
@@ -3864,7 +3858,7 @@ fn term_contents_parser() -> Obj {
     let opt = slean_grammar::extra::optional(colon_term);
     let p = pb::node(&pb::null_kind(), &pb::andthen(&term(), &opt));
     andthen(
-        parser_fn(lean_calls::lean::parser::basic::whitespace),
+        parser_fn(slean_parser::safe::entries::whitespace),
         p.r#fn().clone().into_obj(),
     )
 }

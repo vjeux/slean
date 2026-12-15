@@ -296,7 +296,8 @@ pub fn builtin_deferred_doc_check_attr_add(
         slean_data::vocab::to_expr::name_to_expr_aux(key),
         Expr::r#const(decl.clone(), lean_types::List::nil()),
     );
-    lean_calls::lean::compiler::init_attr::declare_builtin(m, decl, value)
+    slean_compiler_ir::compiler::init_attr::declare_builtin(m, decl, value)
+        .map(|()| lean_obj::Obj::boxed(0))
 }
 
 lean_obj::global! {
