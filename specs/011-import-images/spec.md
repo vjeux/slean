@@ -38,6 +38,8 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 - **FR21 — An image over a quarter of the budget is not kept.** A saved image larger than a quarter of the directory's budget MUST be removed at once and its size recorded in `<key>.toobig`, and a later save of the key MUST NOT run while that size is still over a quarter of the budget (logged `too-big <key>`): keeping it would evict most of what the directory holds.
 - **FR22 — A Lake build saves no key covering its own outputs.** When the parent process is Lake, a save of a key covering a file modified after the Lake build started (a module this build compiled) MUST NOT run (logged `fresh-outputs <key>`): the next build of the project writes those files again, so the key is never seen again. FR12's `same-build` rule keeps such a save out of the build that wrote them; this one keeps it out of the next.
 - **FR23 — Markers expire.** Eviction MUST remove a key's marker (`.seen`, `.evicted`, `.toobig`, `.unsaveable`) unchanged for 30 days, and an image's record (`.files`) whose image is gone and that is older than ten minutes: a marker only shapes its key's next save, and a directory of builds' keys kept one per import set ever seen (5,884 after industry20's 20 projects).
+- **FR24 — A Lake build saves one image at a time, and half the budget at most.** Within one Lake build (`build_epoch`), a save MUST take the build's slot (an `flock` on `build-<tag>.saving`, the tag naming the build) and skip at once when another of the build's processes holds it (logged `build-busy <key>`), and MUST NOT run once the images the build saved add up to half the directory's budget (`build-<tag>.bytes`; logged `build-budget <key>`). A rebuild whose keys all recurred forked a saver for every module at once: 222 saves of ~100 MB on the build's own 8 cores, 3.35 T instructions against 1.61 T without images, for a 3 GB directory that kept 30 of them (perf-daemon, aeneas). A build's slot and count are removed a day after it last saved.
+- **FR25 — A save evicts no image in more demand.** A save MUST NOT run when the image directory is full (its images, plus one more of their average size, over the budget) of images all used after the key's first sighting (its marker's time): it would evict one of them, LRU first, and with more recurring keys than the budget holds every save evicted an image hit since, whose key saved again (one save every build, for nothing). Logged `full <key>`. A key whose image was evicted unused (FR20) or too big (FR21) MUST be skipped before its sighting is read: its save removed its `.seen`, so it would otherwise be sighted anew and get a new marker every build.
 
 ## Verification plan
 
@@ -65,6 +67,8 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 | FR21 | `images_over_a_quarter_of_the_budget_are_too_big` (slean-image's unit tests) | unit |
 | FR22 | `keys_covering_files_newer_than_the_build_cover_its_outputs` (slean-image's unit tests) | unit |
 | FR23 | `old_markers_and_orphan_records_expire` (slean-image's unit tests) | unit |
+| FR24 | `a_build_saves_one_image_at_a_time_and_half_the_budget` (slean-image's unit tests) | unit |
+| FR25 | `a_full_directory_keeps_images_used_since_the_key_appeared` (slean-image's unit tests) | unit |
 
 ## Decision log
 

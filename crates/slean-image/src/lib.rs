@@ -1503,6 +1503,14 @@ pub fn expire_markers(dir: &Path, days: u64) {
         let Some(ext) = p.extension().and_then(|x| x.to_str()) else {
             continue;
         };
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if name.starts_with("build-") {
+            // spec 011 FR24: a build's slot and byte count, a day after it last saved
+            if age(&p).is_some_and(|a| a.as_secs() > 24 * 3600) {
+                let _ = std::fs::remove_file(&p);
+            }
+            continue;
+        }
         let old = match ext {
             "seen" | "evicted" | "toobig" | "unsaveable" => {
                 age(&p).is_some_and(|a| a.as_secs() > days * 24 * 3600)
@@ -1796,6 +1804,22 @@ pub unsafe extern "C" fn slean_import_image_save(
             let seen = path.with_extension("seen");
             let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
             if !always {
+                // spec 011 FR20: a key whose image was evicted before any process loaded it (the
+                // directory's budget cannot hold it with the rest) is not saved again soon, and
+                // gets no new marker (its save removed the old one)
+                if recently_evicted(&path.with_extension("evicted"), evicted_window()) {
+                    log_event("evicted", &fp);
+                    return None;
+                }
+                // spec 011 FR21: nor a key whose image was over a quarter of the budget
+                if std::fs::read_to_string(path.with_extension("toobig"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u64>().ok())
+                    .is_some_and(|size| too_big(size, max_bytes()))
+                {
+                    log_event("too-big", &fp);
+                    return None;
+                }
                 // spec 011 FR12: saved on a key's recurrence, not by a second module of the build
                 // that first saw it
                 let build = build_epoch().unwrap_or_default();
@@ -1812,19 +1836,13 @@ pub unsafe extern "C" fn slean_import_image_save(
                     }
                     Sighting::Recurrence => {}
                 }
-                // spec 011 FR20: a key whose image was evicted before any process loaded it (the
-                // directory's budget cannot hold it with the rest) is not saved again soon
-                if recently_evicted(&path.with_extension("evicted"), evicted_window()) {
-                    log_event("evicted", &fp);
-                    return None;
-                }
-                // spec 011 FR21: nor a key whose image was over a quarter of the budget
-                if std::fs::read_to_string(path.with_extension("toobig"))
-                    .ok()
-                    .and_then(|s| s.trim().parse::<u64>().ok())
-                    .is_some_and(|size| too_big(size, max_bytes()))
-                {
-                    log_event("too-big", &fp);
+                // spec 011 FR25: nor a key whose image would evict one used since the key was
+                // first seen (its marker's time): the directory then holds images in more demand
+                let first_seen = std::fs::metadata(&seen)
+                    .and_then(|m| m.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                if full_of_newer_uses(&dir, max_bytes(), first_seen) {
+                    log_event("full", &fp);
                     return None;
                 }
                 // spec 011 FR22: nor, in a Lake build, a key covering files the build wrote
@@ -1836,6 +1854,26 @@ pub unsafe extern "C" fn slean_import_image_save(
             // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
             // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
             std::fs::create_dir_all(path.parent()?).ok()?;
+            // spec 011 FR24: a Lake build saves one image at a time (the others skip), and stops
+            // once its images add up to half the budget
+            let build_slot = match build_epoch() {
+                Some(epoch) if !always => {
+                    let tag = dir.join(format!("build-{}", build_tag(&epoch)));
+                    let Some(slot) = SaveLock::acquire(&tag.with_extension("img")) else {
+                        log_event("build-busy", &fp);
+                        return None;
+                    };
+                    if build_budget_spent(
+                        build_saved_bytes(&tag.with_extension("bytes")),
+                        max_bytes(),
+                    ) {
+                        log_event("build-budget", &fp);
+                        return None;
+                    }
+                    Some((slot, tag.with_extension("bytes")))
+                }
+                _ => None,
+            };
             let Some(_lock) = SaveLock::acquire(&path) else {
                 log_event("busy", &fp);
                 return None;
@@ -1917,6 +1955,10 @@ pub unsafe extern "C" fn slean_import_image_save(
                 }
                 log_event_pid("save", &fp, importer);
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                if let Some((slot, bytes)) = &build_slot {
+                    add_build_saved_bytes(bytes, size);
+                    slot.release();
+                }
                 if slean_config::log("image-stats").is_some() {
                     stats!("slean-image: saved {size} bytes in {:?}", t.elapsed());
                 }
@@ -1939,6 +1981,9 @@ pub unsafe extern "C" fn slean_import_image_save(
             // child releases the lock
             if in_background(&save, &_lock) {
                 _lock.close_in_parent();
+                if let Some((slot, _)) = build_slot {
+                    slot.close_in_parent();
+                }
                 return Some(());
             }
             save()
@@ -2121,6 +2166,65 @@ pub fn recently_evicted(evicted: &Path, window: std::time::Duration) -> bool {
 /// keeping it would evict most of what the directory holds.
 pub fn too_big(size: u64, max_bytes: u64) -> bool {
     size > max_bytes / 4
+}
+
+/// spec 011 FR25: whether the image directory `dir` is full (its images, plus one more of their
+/// average size, over `max_bytes`) of images all used after `since`: a new image would evict one
+/// of them, used more recently than the new key was first seen.
+pub fn full_of_newer_uses(dir: &Path, max_bytes: u64, since: std::time::SystemTime) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    let images: Vec<(u64, std::time::SystemTime)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            if p.extension()? != "img" {
+                return None;
+            }
+            let m = e.metadata().ok()?;
+            let marker = std::fs::metadata(marker_path(&p))
+                .and_then(|o| o.modified())
+                .ok();
+            Some((m.len(), marker.max(m.modified().ok())?))
+        })
+        .collect();
+    if images.is_empty() {
+        return false;
+    }
+    let total: u64 = images.iter().map(|i| i.0).sum();
+    if total + total / images.len() as u64 <= max_bytes {
+        return false;
+    }
+    images.iter().all(|&(_, used)| used > since)
+}
+
+/// spec 011 FR24: a short name of a Lake build ([`build_epoch`]): FNV-1a of its text, in hex.
+pub fn build_tag(epoch: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in epoch.bytes() {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// spec 011 FR24: the bytes of the images a Lake build saved so far (its `build-<tag>.bytes`).
+pub fn build_saved_bytes(bytes: &Path) -> u64 {
+    std::fs::read_to_string(bytes)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// spec 011 FR24: adds `n` to a Lake build's saved bytes (by its build slot's holder only).
+pub fn add_build_saved_bytes(bytes: &Path, n: u64) {
+    let _ = std::fs::write(bytes, (build_saved_bytes(bytes) + n).to_string());
+}
+
+/// spec 011 FR24: whether a Lake build's images reached half the budget `max_bytes`: more would
+/// evict what the build saved itself before any load.
+pub fn build_budget_spent(saved: u64, max_bytes: u64) -> bool {
+    saved >= max_bytes / 2
 }
 
 /// `slean_import_image_load` and `_save`, for a binary that must keep them in its link (in place
@@ -2424,6 +2528,65 @@ mod save_policy_tests {
             .collect();
         left.sort();
         assert_eq!(left, ["b.seen", "e.files", "e.img"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR25: a full directory keeps images used since a new key appeared, and gives
+    /// way to it when its least recently used image is older than the key.
+    #[test]
+    fn a_full_directory_keeps_images_used_since_the_key_appeared() {
+        let dir = temp_dir("policy-full");
+        let now = std::time::SystemTime::now();
+        let at = |s: u64| now - std::time::Duration::from_secs(s);
+        for (name, used) in [("a", 3600), ("b", 60)] {
+            let img = dir.join(format!("{name}.img"));
+            std::fs::write(&img, vec![0u8; 100]).unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(&img)
+                .unwrap()
+                .set_modified(at(7200))
+                .unwrap();
+            let marker = marker_path(&img);
+            std::fs::write(&marker, b"").unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(&marker)
+                .unwrap()
+                .set_modified(at(used))
+                .unwrap();
+        }
+        // room for another: never full
+        assert!(!full_of_newer_uses(&dir, 1000, at(1800)));
+        // full, `a` last used before the key appeared (30 minutes ago): it may go
+        assert!(!full_of_newer_uses(&dir, 250, at(1800)));
+        // full, both used since the key appeared (2 hours ago): the key waits
+        assert!(full_of_newer_uses(&dir, 250, at(7000)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR24: one save at a time per Lake build, and no more once its images reach half
+    /// the budget; a build's files are tagged by its epoch.
+    #[test]
+    fn a_build_saves_one_image_at_a_time_and_half_the_budget() {
+        let dir = temp_dir("policy-build");
+        let tag = dir.join(format!("build-{}", build_tag("lake 12 345 boot")));
+        assert_ne!(build_tag("lake 12 345 boot"), build_tag("lake 13 345 boot"));
+        let slot = SaveLock::acquire(&tag.with_extension("img")).expect("free");
+        assert!(
+            SaveLock::acquire(&tag.with_extension("img")).is_none(),
+            "one at a time"
+        );
+        let bytes = tag.with_extension("bytes");
+        assert_eq!(build_saved_bytes(&bytes), 0);
+        add_build_saved_bytes(&bytes, 300);
+        add_build_saved_bytes(&bytes, 199);
+        assert_eq!(build_saved_bytes(&bytes), 499);
+        assert!(!build_budget_spent(499, 1000));
+        assert!(build_budget_spent(500, 1000));
+        slot.release();
+        drop(slot);
+        assert!(SaveLock::acquire(&tag.with_extension("img")).is_some());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
