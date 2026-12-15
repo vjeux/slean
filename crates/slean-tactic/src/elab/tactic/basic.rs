@@ -446,9 +446,13 @@ pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Ob
     // spec 023 FR8: avoid cloning `meta.mctx` (which pins `mctx` to `rc >= 2` and forces
     // copy-on-write during the tactic) when info trees are disabled or slim batch mode elides
     // `mctxBefore`. `get_unsolved_goals` MUST still run because it prunes solved goals.
+    // On >= v4.37, stock `evalTactic` may call this function while omitting unused `Core.State`
+    // (`x8`), so avoid reading `core(t)` there (defense in depth, spec 036 FR4).
     let goals_before = get_unsolved_goals(t);
-    let mctx_before = if !core(t).with_state(|s| s.info_state().enabled())
-        || slean_elab::info_tree::batch::elide_tactic_before_state()
+    let info_disabled = slean_version::if_else_ge_4_37!({ false } else {
+        !core(t).with_state(|s| s.info_state().enabled())
+    });
+    let mctx_before = if info_disabled || slean_elab::info_tree::batch::elide_tactic_before_state()
     {
         slean_core::rt::imports::metavar_context_default()
     } else {

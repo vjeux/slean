@@ -328,7 +328,13 @@ fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
 }
 
 /// Whether a Rust snippet carries a version gate touching the `lo..hi` boundary.
+/// Whether a Rust snippet carries a version gate touching the `lo..hi` boundary, delegates layout
+/// differences to `lean_types::compat::*`, or carries an explicit `// version-diff: same` marker
+/// for a verified behavior-preserving refactor.
 pub(crate) fn text_has_boundary_gate(text: &str, lo: LeanMinor, hi: LeanMinor) -> bool {
+    if text.contains("version-diff: same") || text.contains("lean_types::compat::") {
+        return true;
+    }
     let lm = lo.minor();
     let hm = hi.minor();
     let needles = [
@@ -350,20 +356,20 @@ pub(crate) fn text_has_boundary_gate(text: &str, lo: LeanMinor, hi: LeanMinor) -
 /// Indexed Rust source files of the workspace (excluding `gen/` and `target/`) for fast function-
 /// body gate detection and direct-caller checks.
 struct RustIndex {
-    /// `(crate_dir, file_path)` -> file text
+    /// `file_path` -> file text
     files: HashMap<PathBuf, String>,
     /// `crate_dir` -> list of `file_path`
     crate_files: HashMap<String, Vec<PathBuf>>,
-    /// `fn_ident` -> list of `(crate_dir, file_path, line_idx)` where `ident(` is called outside
-    /// `fn ident(` / `pub mod exports` / `#[cfg(test)]`.
-    call_sites: HashMap<String, Vec<(String, PathBuf)>>,
+    /// `fn_ident` -> list of `(crate_dir, file_path, enclosing_fn)` where `ident(` is called
+    /// outside `fn ident(` / `pub mod exports` / `#[cfg(test)]`.
+    call_sites: HashMap<String, Vec<(String, PathBuf, String)>>,
 }
 
 impl RustIndex {
     fn build(root: &Path) -> Self {
         let mut files = HashMap::new();
         let mut crate_files: HashMap<String, Vec<PathBuf>> = HashMap::new();
-        let mut call_sites: HashMap<String, Vec<(String, PathBuf)>> = HashMap::new();
+        let mut call_sites: HashMap<String, Vec<(String, PathBuf, String)>> = HashMap::new();
         let mut stack = vec![root.join("crates")];
         while let Some(dir) = stack.pop() {
             let Ok(rd) = std::fs::read_dir(&dir) else {
@@ -386,6 +392,7 @@ impl RustIndex {
                         .map(|c| c.as_os_str().to_string_lossy().into_owned())
                         .unwrap_or_default();
                     let mut in_test_or_exports = false;
+                    let mut enclosing = String::new();
                     for line in t.lines() {
                         let tr = line.trim();
                         if tr.starts_with("#[cfg(test)]") || tr.starts_with("pub mod exports") {
@@ -393,6 +400,19 @@ impl RustIndex {
                         }
                         if in_test_or_exports || tr.starts_with("//") {
                             continue;
+                        }
+                        if let Some(rest) = tr.split("fn ").nth(1)
+                            && (tr.starts_with("fn ")
+                                || tr.starts_with("pub fn ")
+                                || tr.starts_with("pub(crate) fn ")
+                                || tr.starts_with("pub(super) fn ")
+                                || tr.starts_with("pub unsafe fn ")
+                                || tr.starts_with("unsafe fn "))
+                        {
+                            enclosing = rest
+                                .chars()
+                                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                                .collect();
                         }
                         let b = line.as_bytes();
                         let mut j = 0;
@@ -409,10 +429,11 @@ impl RustIndex {
                                 {
                                     let id = &line[s..j];
                                     if id.len() >= 4 {
-                                        call_sites
-                                            .entry(id.to_owned())
-                                            .or_default()
-                                            .push((krate.clone(), p.clone()));
+                                        call_sites.entry(id.to_owned()).or_default().push((
+                                            krate.clone(),
+                                            p.clone(),
+                                            enclosing.clone(),
+                                        ));
                                     }
                                 }
                             } else {
@@ -481,23 +502,38 @@ impl RustIndex {
         None
     }
 
-    /// Extract the source text of `fn <name>`, also following one level of `super::<delegate>(`
-    /// when `fn <name>` is an `exports::` forwarding wrapper.
+    /// Extract the source text of `fn <name>`, also following one level of same-file callees
+    /// (`super::<callee>(` and direct `callee(` defined in the same file) so thin entry wrappers
+    /// pick up gates in their underlying implementation.
     fn fn_bodies(&self, path: &Path, fn_name: &str) -> String {
         let primary = self.fn_bodies_direct(path, fn_name);
         let mut combined = primary.clone();
-        // Follow `super::<ident>(` forwarding calls inside `exports::` wrappers.
-        let mut rest = primary.as_str();
         let mut seen = vec![fn_name.to_owned()];
-        while let Some(idx) = rest.find("super::") {
-            rest = &rest[idx + "super::".len()..];
-            let target: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            if !target.is_empty() && !seen.contains(&target) {
-                seen.push(target.clone());
-                combined.push_str(&self.fn_bodies_direct(path, &target));
+        // Collect every `ident(` invoked inside `primary` (including `super::ident(`) and follow
+        // any same-file helper definition one level deep.
+        let b = primary.as_bytes();
+        let mut j = 0;
+        while j < b.len() {
+            if b[j].is_ascii_alphabetic() || b[j] == b'_' {
+                let s = j;
+                while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+                    j += 1;
+                }
+                if j < b.len() && (b[j] == b'(' || (b[j] == b':' && b.get(j + 1) == Some(&b':'))) {
+                    let target = &primary[s..j];
+                    if target.len() >= 3
+                        && !matches!(target, "pub" | "let" | "for" | "match" | "while" | "return")
+                        && !seen.iter().any(|x| x == target)
+                    {
+                        let body = self.fn_bodies_direct(path, target);
+                        if !body.is_empty() {
+                            seen.push(target.to_owned());
+                            combined.push_str(&body);
+                        }
+                    }
+                }
+            } else {
+                j += 1;
             }
         }
         combined
@@ -562,21 +598,29 @@ impl RustIndex {
         !crate::import_drift::compiled_for(&gates, minor.minor() as u32)
     }
 
-    /// True if any Rust code outside `exports`/`tests` calls `fn_name(` (and isn't excluded on
-    /// `minor`).
+    /// True if any Rust code outside `exports`/`tests` calls `fn_name(` from a function that is
+    /// neither module-excluded nor itself held on `minor`.
     fn has_direct_rust_caller(
         &self,
         root: &Path,
         krate: &str,
         fn_name: &str,
         minor: LeanMinor,
+        held_fns: &HashMap<String, std::collections::HashSet<String>>,
     ) -> bool {
         let Some(sites) = self.call_sites.get(fn_name) else {
             return false;
         };
         let krate_ident = krate.replace('-', "_");
-        sites.iter().any(|(caller_krate, caller_path)| {
+        sites.iter().any(|(caller_krate, caller_path, enclosing)| {
             if self.module_excluded_on(root, caller_krate, caller_path, minor) {
+                return false;
+            }
+            if !enclosing.is_empty()
+                && held_fns
+                    .get(caller_krate)
+                    .is_some_and(|s| s.contains(enclosing))
+            {
                 return false;
             }
             if caller_krate == krate {
@@ -715,6 +759,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
 
+    // For each minor, the Rust function names whose ports are held in ports-compat.txt on that
+    // minor (so intra-file calls from one held function to another aren't flagged HELD-DIRECT-CALL).
+    let mut held_fns_by_minor: HashMap<
+        LeanMinor,
+        HashMap<String, std::collections::HashSet<String>>,
+    > = HashMap::new();
+    for &v in &needed_versions {
+        let mut per_crate: HashMap<String, std::collections::HashSet<String>> = HashMap::new();
+        for (krate, entries) in &ports {
+            let Some(rules) = compat_by_crate.get(krate) else {
+                continue;
+            };
+            let set = per_crate.entry(krate.clone()).or_default();
+            for (lean, rust) in entries {
+                if compat_status(rules, lean, v) == Some(CompatRule::Held)
+                    && let Some(fn_name) = rust.rsplit("::").next()
+                {
+                    set.insert(fn_name.trim_start_matches("r#").to_owned());
+                }
+            }
+        }
+        held_fns_by_minor.insert(v, per_crate);
+    }
+
     // Per-version file-line cache for fast source extraction.
     let mut file_caches: HashMap<LeanMinor, HashMap<PathBuf, Vec<String>>> = needed_versions
         .iter()
@@ -849,8 +917,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     )
                 } else if all_compat_covered && any_compat_held {
                     // Held in ports-compat.txt — check if Rust still calls this function directly!
+                    let empty_held = HashMap::new();
+                    let held_on_side = held_fns_by_minor
+                        .get(&non_default_side)
+                        .unwrap_or(&empty_held);
                     let direct_call = resolved_fn.as_ref().is_some_and(|(_, f)| {
-                        rust_idx.has_direct_rust_caller(&root, krate, f, non_default_side)
+                        rust_idx.has_direct_rust_caller(
+                            &root,
+                            krate,
+                            f,
+                            non_default_side,
+                            held_on_side,
+                        )
                     });
                     if direct_call {
                         (
@@ -1130,6 +1208,16 @@ mod tests {
         let with_436 = "slean_version::if_else_ge_4_36!({ new_cfg } else { old_cfg })";
         assert!(text_has_boundary_gate(
             with_436,
+            LeanMinor::V4_35,
+            LeanMinor::V4_36
+        ));
+        assert!(text_has_boundary_gate(
+            "lean_types::compat::ir_decl_info_mk(a, b)",
+            LeanMinor::V4_35,
+            LeanMinor::V4_36
+        ));
+        assert!(text_has_boundary_gate(
+            "// version-diff: same (takeNewEntries pure refactor)",
             LeanMinor::V4_35,
             LeanMinor::V4_36
         ));
