@@ -627,7 +627,7 @@ pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> 
     unsafe {
         let cp = c as RawLean;
         let c = lean_obj::ffi::borrow::<LObj>(&cp);
-        let r = catch(|| name_id(c))
+        let r = catch(|| Ok(name_id(c)))
             .and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
         match r {
             Ok(v) => {
@@ -648,14 +648,14 @@ pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> 
 ///
 /// # Safety
 /// `args` is a valid `List String`.
-unsafe fn run_main(i: &Interp, args: Obj) -> u32 {
+unsafe fn run_main(i: &Interp, args: Obj) -> interp::IResult<u32> {
     let f = intern(&Name::from_dotted("main"));
     // `get_decl("main")`
     let n = cpp_name("main");
     let code = i.env().code(f);
     drop(n);
     let Some(code) = code else {
-        interp::throw("(interpreter) unknown declaration 'main'");
+        return Err(interp::fail("(interpreter) unknown declaration 'main'"));
     };
     // SAFETY: Lean objects as `run_main` builds and passes them; `w` is the owned IO result.
     unsafe {
@@ -668,9 +668,9 @@ unsafe fn run_main(i: &Interp, args: Obj) -> u32 {
         call_args.push(abi::lean_io_mk_world());
         // `call_boxed("main", ...)`
         let n = cpp_name("main");
-        let w = i.call_boxed(f, &mut call_args);
+        let w = i.call_boxed(f, &mut call_args)?;
         drop(n);
-        if abi::lean_io_result_is_ok(w) {
+        Ok(if abi::lean_io_result_is_ok(w) {
             // `m_env.get("main").get_type()`
             let n = cpp_name("main");
             let ret = if i.env().main_returns_uint32() {
@@ -685,7 +685,7 @@ unsafe fn run_main(i: &Interp, args: Obj) -> u32 {
             abi::lean_io_result_show_error(w);
             abi::lean_dec_ref(w);
             1
-        }
+        })
     }
 }
 
@@ -741,7 +741,7 @@ macro_rules! lean_run_init {
                     lean_obj::ffi::borrow::<LObj>(&dp),
                     lean_obj::ffi::borrow::<LObj>(&ip),
                 );
-                match catch(|| (name_id(d), name_id(i))) {
+                match catch(|| Ok((name_id(d), name_id(i)))) {
                     Ok((decl, init_decl)) => {
                         with_lean_env(env, opts, decl, |i| interp::run_init(i, decl, init_decl))
                     }
@@ -923,7 +923,7 @@ pub extern "C" fn slean_cold_tail_init_exit() {
 pub unsafe extern "C" fn slean_resolve_stub(symbol: *const std::ffi::c_char) -> usize {
     // SAFETY: the stub passes its own NUL-terminated constant.
     let s = unsafe { std::ffi::CStr::from_ptr(symbol) }.to_string_lossy();
-    match crate::interp::catch(|| crate::jit::shim::resolve_symbol(&s)).and_then(|r| r) {
+    match crate::interp::catch(|| Ok(crate::jit::shim::resolve_symbol(&s))).and_then(|r| r) {
         Ok(a) => a,
         Err(e) => {
             eprintln!("slean: {s} (an Init/Std function no port defines) cannot be compiled: {e}");
@@ -947,7 +947,7 @@ pub unsafe extern "C" fn slean_b0_resolve(symbol: *const std::ffi::c_char, mode:
     }
     // SAFETY: the caller passes a NUL-terminated name.
     let s = unsafe { std::ffi::CStr::from_ptr(symbol) }.to_string_lossy();
-    let r = crate::interp::catch(|| crate::jit::resolve::resolve_for_original(&s, mode == 1))
+    let r = crate::interp::catch(|| Ok(crate::jit::resolve::resolve_for_original(&s, mode == 1)))
         .and_then(|r| r);
     match r {
         Ok(a) => a,

@@ -230,7 +230,7 @@ fn compile_main_module(
             .collect();
         names.retain(|n| keep.contains(&base(n)));
     }
-    let compiled = interp::catch(|| jit.compile(&names)).and_then(|r| r)?;
+    let compiled = interp::catch(|| Ok(jit.compile(&names))).and_then(|r| r)?;
     if verbose {
         for n in &compiled {
             eprintln!("jit: {n}");
