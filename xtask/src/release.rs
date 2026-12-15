@@ -1372,7 +1372,8 @@ const SMOKE_META_MAIN: &str = "import Lean\nopen Lean\n\ndef main : IO Unit := d
 const SMOKE_LAKEFILE_LEAN: &str =
     "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
 
-/// A smoke step: its label, program, arguments, directory and expected output.
+/// A smoke step: its label, program, arguments, directory, expected output (on stdout or stderr),
+/// environment and bar.
 type SmokeStep<'a> = (
     &'a str,
     PathBuf,
@@ -1392,33 +1393,42 @@ struct Bar {
     rss_mib: u64,
 }
 
-/// The bars of `import Lean`, from v4.36.0-slean.1.3.1 (olean/db, Dec 14): with a cold cache it
-/// fills the whole Lean core, 47-58 s user and 3.8-4.4 GB on quiet machines (56.6 s and 3.0 GiB
-/// in its release verify, on a shared machine at load 172: user time grows with the load), and
-/// warm it takes about 0.2 s and 1 GB. No release does worse. On macOS a warm import took 2.5 s
-/// user and 1.7 GB on a macos-15 runner (the release-macos workflow, Dec 14), so its warm bar is
-/// 4 s until that gap with Linux closes.
+/// The bars of the three runs of `import Lean` (spec 038 DEC-2), from v4.36.0-slean.1.4.0 (perf-db, Dec
+/// 14). The first, with a cold cache, fills the whole Lean core: 26-37 s user and 2.0-2.1 GB on
+/// Linux (user time grows with a shared machine's load), 29.5 s and 1.5 GB on an Apple Silicon
+/// laptop. Its import image is saved by the second run (an image is written the second time its key
+/// misses): 0.2-0.3 s and 1 GB on Linux, 1.1-1.8 s and 1.6 GB on macOS. The third loads that
+/// image: 0.07 s and 433 MB on macOS. No release does worse.
 const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
 };
+const SAVE_IMPORT_BAR: Bar = Bar {
+    user_s: 4.0,
+    rss_mib: 3072,
+};
 const WARM_IMPORT_BAR: Bar = Bar {
-    user_s: if cfg!(target_os = "macos") { 4.0 } else { 1.0 },
+    user_s: 1.0,
     rss_mib: 2048,
 };
 
-/// The bars of the cold and the warm `import Lean` of the toolchain `tc`: those of a release's Lean
-/// core held as a value store (spec 038 DEC-2). A toolchain without one (a gate build smoked by
-/// hand) decodes the core's .olean files on every import, warm or not, and is not barred.
-fn import_bars(tc: &Path) -> (Option<Bar>, Option<Bar>) {
+/// The bars of the three `import Lean` runs of the toolchain `tc` (cold, image save, image load):
+/// those of a release's Lean core held as a value store (spec 038 DEC-2). A toolchain without one
+/// (a gate build smoked by hand) decodes the core's .olean files on every import, warm or not, and
+/// is not barred.
+fn import_bars(tc: &Path) -> [Option<Bar>; 3] {
     if tc
         .join("lib/lean")
         .join(slean_db::native::STORE_FILE)
         .is_file()
     {
-        (Some(COLD_IMPORT_BAR), Some(WARM_IMPORT_BAR))
+        [
+            Some(COLD_IMPORT_BAR),
+            Some(SAVE_IMPORT_BAR),
+            Some(WARM_IMPORT_BAR),
+        ]
     } else {
-        (None, None)
+        [None; 3]
     }
 }
 
@@ -1502,7 +1512,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         bin.join("lean").display().to_string(),
         home256.display().to_string(),
     );
-    let (cold_bar, warm_bar) = import_bars(tc);
+    let [cold_bar, save_bar, warm_bar] = import_bars(tc);
     let steps: Vec<SmokeStep> = vec![
         (
             "lean --version",
@@ -1516,7 +1526,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         // A shell's open-file limit on macOS (256, launchd's default) while `lean` fills a cold region
         // cache with the Lean core: a fill once kept a file open per module and failed with "Too many
         // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold: this first
-        // run fills it, under the cold bar; the next, warm, under the warm one.
+        // run fills it, under the cold bar, and leaves its import image's marker; the second saves the
+        // image, under the save bar; the third loads it, under the warm bar. Each run's image event is
+        // expected (`SLEAN_LOG=image`), so that the warm bar holds a warm import (vjeux-mac, Dec 14:
+        // the second run, an image save, had been barred as the warm one).
         (
             "lean ImportLean.lean (a cold cache, at most 256 open files)",
             PathBuf::from("/bin/sh"),
@@ -1527,17 +1540,26 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "ImportLean.lean",
             ],
             &elab,
-            vec![],
-            vec![("HOME", &home256_s)],
+            vec!["marker ".into()],
+            vec![("HOME", &home256_s), ("SLEAN_LOG", "image")],
             cold_bar,
         ),
         (
-            "lean ImportLean.lean (a warm cache)",
+            "lean ImportLean.lean (a warm cache, saving its import image)",
             bin.join("lean"),
             vec!["ImportLean.lean"],
             &elab,
-            vec![],
-            vec![("HOME", &home256_s)],
+            vec!["save ".into()],
+            vec![("HOME", &home256_s), ("SLEAN_LOG", "image")],
+            save_bar,
+        ),
+        (
+            "lean ImportLean.lean (a warm cache, from its import image)",
+            bin.join("lean"),
+            vec!["ImportLean.lean"],
+            &elab,
+            vec!["hit ".into()],
+            vec![("HOME", &home256_s), ("SLEAN_LOG", "image")],
             warm_bar,
         ),
         (
@@ -1713,7 +1735,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         let st = r.status;
         let missing: Vec<&String> = expect
             .iter()
-            .filter(|e| !stdout.contains(e.as_str()))
+            .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
             .collect();
         if !st.success() || !missing.is_empty() || stdout.contains("error:") {
             return Err(format!(
@@ -2670,10 +2692,11 @@ mod tests {
         let tc = std::env::temp_dir().join(format!("slean-bars-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tc);
         std::fs::create_dir_all(tc.join("lib/lean")).unwrap();
-        assert!(matches!(import_bars(&tc), (None, None)));
+        assert!(import_bars(&tc).iter().all(Option::is_none));
         std::fs::write(tc.join("lib/lean").join(slean_db::native::STORE_FILE), b"").unwrap();
-        let (cold, warm) = import_bars(&tc);
+        let [cold, save, warm] = import_bars(&tc);
         assert_eq!(cold.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
+        assert_eq!(save.map(|b| b.user_s), Some(SAVE_IMPORT_BAR.user_s));
         assert_eq!(warm.map(|b| b.rss_mib), Some(WARM_IMPORT_BAR.rss_mib));
         let _ = std::fs::remove_dir_all(&tc);
     }
@@ -2700,7 +2723,8 @@ mod tests {
             big.contains("4096 MiB") && big.contains("over its bar"),
             "{big}"
         );
-        assert!(COLD_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
+        assert!(COLD_IMPORT_BAR.user_s > SAVE_IMPORT_BAR.user_s);
+        assert!(SAVE_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
     }
 
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
