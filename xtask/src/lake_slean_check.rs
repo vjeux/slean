@@ -36,7 +36,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       (`--wfail`, `--iofail`, `--fail-level`, `--log-level`, `-q`) must run natively and report as
       Lake's own build does, a replay included; and a bare build with no default targets must
       print Lake's warning and summary natively; and Lake's artifact cache holding only another
-      project's entries must leave a build native. BIN is a
+      project's entries must leave a build native; and `-K`/`-R` builds must run natively. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -934,6 +934,49 @@ pub fn run(args: &Args) -> Result<(), String> {
             && a2.code == 0
             && second.contains("artifact cache"),
         format!("with another project's entries: {first}with the workspace's own: {second}"),
+    );
+    // 22. `-K` and `-R` run natively (spec 031 FR1): a `lakefile.lean` reading `get_config?` is
+    // elaborated by Lake's describing child with them, so the native build passes what they
+    // select; a `lakefile.toml` reads neither.
+    let kr = scratch.join("kopts");
+    std::fs::create_dir_all(kr.join("K")).map_err(|e| e.to_string())?;
+    std::fs::write(
+        kr.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage kopts\n\n@[default_target]\nlean_lib K where\n  moreLeanArgs := if (get_config? flag).isSome then #[\"-DmaxRecDepth=1234\"] else #[]\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(kr.join("K.lean"), "def k := 1\n").map_err(|e| e.to_string())?;
+    run_in(&kr, &lake, &["update"], &native_env)?;
+    let kr_log = scratch.join("kopts.log");
+    let kr_log_arg = format!("lake-native={}", kr_log.to_string_lossy());
+    let k1 = run_in(
+        &kr,
+        &lake,
+        &["build", "-v", "-R", "-Kflag=1"],
+        &[native_env[0], ("SLEAN_LOG", kr_log_arg.as_str())],
+    )?;
+    let k_path = std::fs::read_to_string(&kr_log).unwrap_or_default();
+    let toml_ws = scratch.join("nodefault");
+    let _ = std::fs::remove_file(&kr_log);
+    let k2 = run_in(
+        &toml_ws,
+        &lake,
+        &["build", "Foo", "-R", "-Kx=y"],
+        &[native_env[0], ("SLEAN_LOG", kr_log_arg.as_str())],
+    )?;
+    let t_path = std::fs::read_to_string(&kr_log).unwrap_or_default();
+    step(
+        22,
+        "-K and -R run natively",
+        k1.code == 0
+            && k_path.lines().any(|l| l.starts_with("native:"))
+            && format!("{}{}", k1.out, k1.err).contains("-DmaxRecDepth=1234")
+            && k2.code == 0
+            && t_path.lines().any(|l| l.starts_with("native:")),
+        format!(
+            "lakefile.lean -R -Kflag=1 (exit {}): {k_path}{}{}\nlakefile.toml -R -Kx=y (exit {}): {t_path}{}{}",
+            k1.code, k1.out, k1.err, k2.code, k2.out, k2.err
+        ),
     );
     if failures.is_empty() {
         Ok(())

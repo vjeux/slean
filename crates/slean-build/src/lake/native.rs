@@ -220,8 +220,8 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
     inv.process_options().map_err(|_| "arguments")?;
-    if !inv.opts.other.is_empty() {
-        return Err(format!("option {}", inv.opts.other[0]).into());
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
@@ -482,6 +482,24 @@ fn header_json(s: &str) -> Option<super::header::Header> {
 /// The header is the file's own, or JSON given as the second argument, or a line on stdin for
 /// `-`. Once that line is read, a delegated invocation passes it as the argument instead, which
 /// Lake reads the same way.
+/// The first of a build's options (`Options::other`) the native path does not handle. `-K` and
+/// `-R`/`--reconfigure` are handled: they change only how a `lakefile.lean` is elaborated (its
+/// `get_config?`, its `.olean`), which Lake's describing child does with the same arguments
+/// (FR14); a `lakefile.toml` reads neither.
+fn unhandled_option(other: &[String]) -> Option<&str> {
+    let mut rest = other.iter();
+    while let Some(o) = rest.next() {
+        match o.as_str() {
+            "-R" | "--reconfigure" => {}
+            "-K" => {
+                rest.next()?;
+            }
+            o => return Some(o),
+        }
+    }
+    None
+}
+
 fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     inv.process_options().map_err(|_| "arguments")?;
     if !inv.opts.other.is_empty() {
@@ -1254,6 +1272,20 @@ mod tests {
         )
         .is_none());
         assert!(header_json("{\"isModule\":tru").is_none());
+    }
+
+    /// spec 031 FR1: `-K` and `-R` are a native build's options (they change only a `lakefile.lean`'s
+    /// elaboration, which Lake's describing child does); any other unhandled option is not.
+    #[test]
+    fn config_options_are_native() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(unhandled_option(&s(&[])), None);
+        assert_eq!(
+            unhandled_option(&s(&["-R", "-K", "env=dev", "--reconfigure"])),
+            None
+        );
+        assert_eq!(unhandled_option(&s(&["-K", "a=b", "--old"])), Some("--old"));
+        assert_eq!(unhandled_option(&s(&["-U"])), Some("-U"));
     }
 
     /// spec 031 FR15: Lake's artifact cache, when it is written (`LAKE_ARTIFACT_CACHE`) or holds

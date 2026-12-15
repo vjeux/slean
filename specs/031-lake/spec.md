@@ -46,7 +46,7 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle lean-tests` (tests/lake and tests/pkg); `setup_file_matches_lake`; `xtask lake-slean-check` step 20 (a bare build where the root package has no default targets: Lake's warning, its summary and exit code under -v, -q, --no-build, --wfail and --allow-empty, natively) | integration |
+| FR1 | `oracle lean-tests` (tests/lake and tests/pkg); `setup_file_matches_lake`; `xtask lake-slean-check` step 20 (a bare build where the root package has no default targets: Lake's warning, its summary and exit code under -v, -q, --no-build, --wfail and --allow-empty, natively); `xtask lake-slean-check` step 22 (a lakefile.lean reading get_config? built with -R and -Kkey=value, and a lakefile.toml with them, natively); `short_options_take_the_rest_as_their_argument`; `config_options_are_native` | integration |
 | FR2 | `oracle lean-tests` | integration |
 | FR3 | `package_ids_print_as_lean_prints_options`; `as_lake_writes_them`; `lake_and_slean_agree`; `oracle lean-tests` | unit, integration |
 | FR4 | `what_lake_reports_itself`; `oracle lean-tests` | unit, integration |

@@ -153,8 +153,11 @@ impl Invocation {
                 args.insert(0, v);
                 self.short(chars[1], args)?;
             } else {
-                // `-long`: Lake's long-short form; the native paths do not need it.
-                return Err(Unparsed);
+                // `-xarg` (`lakeOption`'s `longShort`: `shortOptionWithArg`): the rest is the next
+                // argument, so `-Kkey=value` is `-K key=value` (and `-qv` is `-q` and an argument).
+                let v: String = chars[2..].iter().collect();
+                args.insert(0, v);
+                self.short(chars[1], args)?;
             }
         }
         Ok(false)
@@ -363,5 +366,17 @@ mod tests {
         );
         let bad = parse(&["build", "--fail-level=loud"]).and_then(|mut i| i.process_options());
         assert_eq!(bad, Err(Unparsed));
+    }
+
+    /// spec 031 FR1: `-xarg` is `-x arg`, as Lake's `shortOptionWithArg` reads it: `-Kkey=value`.
+    #[test]
+    fn short_options_take_the_rest_as_their_argument() {
+        let mut i = parse(&["build", "-Kflag=1", "-R"]).unwrap();
+        i.process_options().unwrap();
+        assert_eq!(i.opts.other, ["-K", "flag=1", "-R"]);
+        let mut j = parse(&["build", "-qv"]).unwrap();
+        j.process_options().unwrap();
+        assert!(j.opts.quiet);
+        assert_eq!(j.args, ["v"]);
     }
 }
