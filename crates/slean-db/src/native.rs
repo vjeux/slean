@@ -348,13 +348,22 @@ pub fn cache_root() -> Option<&'static PathBuf> {
     static R: OnceLock<Option<PathBuf>> = OnceLock::new();
     R.get_or_init(|| {
         if slean_config::env::off("regions") {
-            None
-        } else {
-            cache_dir("regions")
+            return None;
         }
+        let root = cache_dir("regions")?;
+        // A cache that cannot be made (a read-only or missing home, a sandbox) is no cache: its
+        // modules are decoded in memory rather than filled again for each module read (a
+        // store-only toolchain under `HOME=/nonexistent` spun at 600% CPU, each module read
+        // decoding the store to fill entries it could not write).
+        std::fs::create_dir_all(&root).ok()?;
+        Some(root)
     })
     .as_ref()
 }
+
+/// Set once a cache entry could not be written: the cache is not filled again in this process,
+/// its modules decoded in memory instead (spec 038 FR7).
+static UNWRITABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// slean's machine-local cache directory `kind` (`regions`: [`cache_root`]'s default; `proofs`:
 /// spec 038 FR6's proof-term cache): `$XDG_CACHE_HOME/slean/<kind>`, else
@@ -448,6 +457,9 @@ pub fn ensure_cached(
     name: &str,
     search: &dyn Fn() -> Vec<PathBuf>,
 ) -> Option<Result<PathBuf>> {
+    if UNWRITABLE.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
     let id = module_id(held, name, search)?;
     let dir = entry_dir(&id)?;
     // Complete when its archive opens (opened once a process, the reader then maps the regions
@@ -483,6 +495,7 @@ pub fn ensure_cached(
                 return Some(Err(e));
             }
             if unwritable.load(std::sync::atomic::Ordering::Relaxed) {
+                UNWRITABLE.store(true, std::sync::atomic::Ordering::Relaxed);
                 return None;
             }
         }
@@ -496,7 +509,10 @@ pub fn ensure_cached(
                 Ok(f) => f,
                 Err(e) => return Some(Err(e)),
             };
-            write_entry(&dir, &files)?;
+            if write_entry(&dir, &files).is_none() {
+                UNWRITABLE.store(true, std::sync::atomic::Ordering::Relaxed);
+                return None;
+            }
         }
     }
     entry(&id).filter(|(_, c)| *c).map(|(d, _)| Ok(d.join("m")))
