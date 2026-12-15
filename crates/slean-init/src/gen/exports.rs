@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3a2f4e4efec1af84
+//! ports.txt fingerprint: 21ee43d95004005a
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -5660,6 +5660,54 @@ lean_obj::export! {
         fn l_List_lengthTRAux(x0: _ O, x1: &lean_types::List<lean_obj::Obj>, x2: lean_obj::Nat) -> lean_obj::Nat;
         boxed l_List_lengthTRAux___boxed;
         red_arg l_List_lengthTRAux___redArg(x1 borrowed, x2) boxed l_List_lengthTRAux___redArg___boxed;
+    }
+    port "Lean.Macro.instInhabitedMethods.default._lam_0" = crate::core_data::init::prelude::macro_default_expand_macro_q_lam {
+        fn l_Lean_Macro_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instInhabitedMethods_default___lam__0___boxed;
+    }
+    port "Lean.Macro.instInhabitedMethods.default._lam_1" = crate::core_data::init::prelude::macro_default_get_curr_namespace_lam {
+        fn l_Lean_Macro_instInhabitedMethods_default___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instInhabitedMethods_default___lam__1___boxed;
+    }
+    port "Lean.Macro.instInhabitedMethods.default._lam_2" = crate::core_data::init::prelude::macro_default_has_decl_lam {
+        fn l_Lean_Macro_instInhabitedMethods_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instInhabitedMethods_default___lam__2___boxed;
+    }
+    port "Lean.Macro.instInhabitedMethods.default._lam_3" = crate::core_data::init::prelude::macro_default_resolve_lam {
+        fn l_Lean_Macro_instInhabitedMethods_default___lam__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instInhabitedMethods_default___lam__3___boxed;
+    }
+    port "Lean.Macro.instInhabitedMethods.default._lam_4" = crate::core_data::init::prelude::macro_default_resolve_global_name_lam {
+        fn l_Lean_Macro_instInhabitedMethods_default___lam__4(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instInhabitedMethods_default___lam__4___boxed;
+    }
+    port "Lean.Macro.instMonadQuotationMacroM._lam_0" = crate::core_data::init::prelude::macro_get_curr_macro_scope_lam {
+        fn l_Lean_Macro_instMonadQuotationMacroM___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instMonadQuotationMacroM___lam__0___boxed;
+    }
+    port "Lean.Macro.instMonadQuotationMacroM._lam_1" = crate::core_data::init::prelude::macro_get_context_lam {
+        fn l_Lean_Macro_instMonadQuotationMacroM___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instMonadQuotationMacroM___lam__1___boxed;
+    }
+    port "Lean.Macro.instMonadRefMacroM._lam_0" = crate::core_data::init::prelude::macro_get_ref_lam {
+        fn l_Lean_Macro_instMonadRefMacroM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instMonadRefMacroM___lam__0___boxed;
+    }
+    port "Lean.Macro.instMonadRefMacroM._lam_1" = crate::core_data::init::prelude::macro_with_ref_lam {
+        fn l_Lean_Macro_instMonadRefMacroM___lam__1(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Macro_instMonadRefMacroM___lam__1___boxed;
+    }
+    port "Lean.PrettyPrinter.instMonadQuotationUnexpandM._lam_0" = crate::core_data::init::prelude::unexpand_with_ref_lam {
+        fn l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__0___boxed;
+    }
+    port "Lean.PrettyPrinter.instMonadQuotationUnexpandM._lam_1" = crate::core_data::init::prelude::unexpand_with_fresh_macro_scope_lam {
+        fn l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__1(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__1___boxed;
+    }
+    port "instMinNat._lam_0" = crate::core_data::init::prelude::inst_min_nat_lam {
+        fn l_instMinNat___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instMinNat___lam__0___boxed;
     }
     port "panic" = crate::core_data::init::prelude::panic {
         fn l_panic(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::LString) -> lean_obj::Obj;
