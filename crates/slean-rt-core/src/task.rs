@@ -197,6 +197,15 @@ pub fn fork_runtime() -> Result<libc::pid_t, String> {
                 "fork_runtime: {n} threads, of which {known} are known to hold nothing"
             ));
         }
+        // what the process buffered is written once, by the parent, not again by the child
+        {
+            use std::io::Write as _;
+            let _ = std::io::stdout().flush();
+            let _ = std::io::stderr().flush();
+        }
+        // SAFETY: `fflush(NULL)` flushes every open C stream, each under its own lock (no parked
+        // thread holds one).
+        unsafe { libc::fflush(core::ptr::null_mut()) };
         // SAFETY: every other thread holds nothing: parked workers and waiters (the manager's lock
         // held, `with_workers_parked`), `lean_main`'s main thread blocked joining; the allocator's
         // locks are held across the fork.

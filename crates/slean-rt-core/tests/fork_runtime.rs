@@ -1,10 +1,14 @@
 //! spec 010 FR27: a process forks a child that goes on running tasks, from a quiet task manager
 //! (its workers parked). Without the test harness: the harness's threads would be threads the
-//! runtime does not know to hold nothing, which `fork_runtime` refuses.
+//! runtime does not know to hold nothing, which `fork_runtime` refuses. A child's standard streams
+//! go to its parent's pipe after `redirect_stdio` (spec 010 FR28).
 
 use core::ffi::c_void;
 use slean_rt_core::lean::*;
+use slean_rt_core::process::redirect_stdio;
 use slean_rt_core::task::{fork_runtime, lean_init_task_manager_using, lean_task_spawn_core};
+use std::io::Read as _;
+use std::os::fd::{FromRawFd as _, OwnedFd};
 
 /// A task's function: its unit argument ignored, the number 42.
 extern "C" fn answer(_unit: *mut lean_object) -> *mut lean_object {
@@ -69,5 +73,48 @@ fn main() {
     }
     // the parent's parked workers go on
     assert_eq!(run(answer), 42);
+
+    // spec 010 FR28: a child's standard streams redirected to the parent's pipe, every writer
+    // included; what the parent buffered before the fork is written once
+    print!("buffered before the fork ");
+    let mut fds = [0; 2];
+    // SAFETY: a fresh pipe, its two ends owned below.
+    assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    match fork_runtime() {
+        Ok(0) => {
+            // SAFETY: the pipe's ends, owned by this process alone from here.
+            let (w, w2) = unsafe {
+                libc::close(fds[0]);
+                (
+                    OwnedFd::from_raw_fd(fds[1]),
+                    OwnedFd::from_raw_fd(libc::dup(fds[1])),
+                )
+            };
+            redirect_stdio(w, w2).expect("redirected");
+            println!("child out");
+            eprintln!("child err");
+            // SAFETY: a write of a static buffer to descriptor 1.
+            unsafe { libc::write(1, b"raw\n".as_ptr().cast(), 4) };
+            std::process::exit(0);
+        }
+        Ok(pid) => {
+            // SAFETY: the write end is the child's; the read end is read to its end below.
+            let mut r = unsafe {
+                libc::close(fds[1]);
+                std::fs::File::from_raw_fd(fds[0])
+            };
+            let mut got = String::new();
+            r.read_to_string(&mut got).unwrap();
+            let mut status = 0;
+            // SAFETY: waits for the child forked above.
+            assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid);
+            assert_eq!(
+                got, "child out\nchild err\nraw\n",
+                "the child's three writers"
+            );
+        }
+        Err(e) => panic!("fork_runtime refused a quiet task manager: {e}"),
+    }
     println!("fork_runtime: ok");
 }
