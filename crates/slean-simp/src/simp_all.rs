@@ -60,8 +60,8 @@ impl State {
 /// `initEntries`.
 fn init_entries(m: &mut MetaM<'_>, s: &mut State) -> R<()> {
     let id = s.mvar_id.clone();
-    let hs = m.with_mvar_context(&id, |m| lc::meta::tactic::util::get_prop_hyps(m))?;
-    let hs_non_deps = lc::meta::tactic::util::get_nondep_prop_hyps(m, s.mvar_id.clone())?;
+    let hs = m.with_mvar_context(&id, |m| slean_meta::tactic_util::exports::get_prop_hyps(m))?;
+    let hs_non_deps = slean_meta::tactic_util::exports::get_nondep_prop_hyps(m, s.mvar_id.clone())?;
     let mut simp_thms = s.simp_theorems();
     for h in hs.iter() {
         let origin = Origin::fvar(h.clone());

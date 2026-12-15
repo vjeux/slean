@@ -111,7 +111,7 @@ fn find_go(m: &mut MetaM<'_>, e: &Expr, k: &mut FindK<'_>) -> Res<(Expr, Expr)> 
 /// `deltaRHS? mvarId declName`: the goal with its right side's `declName` unfolded once.
 pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res<Option<MVarId>> {
     with_context(m, mvar_id, |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return Ok(None);
         };

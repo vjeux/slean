@@ -9,7 +9,6 @@
 use crate::handles::Res;
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq};
-use lean_calls::lean::meta::tactic::util::{get_tag, get_type, set_tag};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
@@ -190,7 +189,7 @@ pub fn mk_motive_and_refls(
     m.forall_telescope_reducing_aux(aux_type, Some(discrs.len()), false, false, |m, xs, _| {
         let xs = xs.to_vec();
         with_new_eqs(m, &discrs, &xs, |m, eqs, eq_refls| {
-            let ty = get_type(m, mvar_id.clone())?;
+            let ty = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
             let ty = slean_meta::binding::exports::mk_forall_fvars(
                 m,
                 &LArray::from_vec(eqs),
@@ -218,13 +217,13 @@ pub fn mk_motive_and_refls(
 /// `casesMatch.updateTags mvarId mvars`: the new goals tagged `tag`, or `tag.i` when there are
 /// several.
 pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> Res<()> {
-    let tag: Name = get_tag(m, mvar_id)?;
+    let tag: Name = slean_meta::tactic_util::exports::get_tag(m, mvar_id)?;
     let all: Vec<&Expr> = mvars.iter().collect();
     if let [only] = all.as_slice() {
-        set_tag(m, slean_data::vocab::expr::mvar_id_bang(only), tag)?;
+        slean_meta::tactic_util::exports::set_tag(m, slean_data::vocab::expr::mvar_id_bang(only), tag)?;
     } else {
         for (idx, mvar) in all.into_iter().enumerate() {
-            set_tag(
+            slean_meta::tactic_util::exports::set_tag(
                 m,
                 slean_data::vocab::expr::mvar_id_bang(mvar),
                 Name::num(tag.clone(), Nat::small(idx + 1)),
@@ -260,7 +259,7 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
                 "`match`-expression expected",
                 slean_core::rt::message::indent_expr(&e)
             );
-            return lean_calls::lean::meta::tactic::util::throw_tactic_ex::<lean_obj::Obj>(
+            return slean_meta::tactic_util::exports::throw_tactic_ex(
                 m,
                 CM_TACTIC.get().clone(),
                 mvar_id.clone(),
@@ -270,7 +269,7 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
         };
         let r = mk_motive_and_refls(m, mvar_id.clone(), &e, app.clone())?;
         let (motive, eq_refls) = (r.fst().clone(), r.snd().clone());
-        let target = get_type(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
         let mut us: Vec<Level> = app.matcher_levels().iter().cloned().collect();
         if let Some(i) = app.to_matcher_info().u_elim_pos_q().get().cloned() {
             let l = get_level(m, target)?;

@@ -105,7 +105,7 @@ pub fn mvar_id_assign_false_proof(
 ) -> Res<()> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
         if expr_is_false(&target) {
             let hint = crate::meta_calls::mk_expected_prop_hint(
                 false_proof,
@@ -326,10 +326,10 @@ pub fn goal_mk_aux_mvar(
     let mvar_id = goal.mvar_id().clone();
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let tag = lean_calls::lean::meta::tactic::util::get_tag(m, mvar_id.clone())?;
-        let ty = lean_calls::lean::meta::tactic::util::get_type(m, mvar_id)?;
+        let tag = slean_meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
+        let ty = slean_meta::tactic_util::exports::get_type(m, mvar_id)?;
         let mv =
-            lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(m, ty, tag)?;
+            slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)?;
         Ok(slean_data::vocab::expr::mvar_id_bang(&mv))
     })
 }
@@ -339,7 +339,7 @@ pub fn goal_admit(
     m: &mut MetaM<'_>,
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> Res<()> {
-    lean_calls::lean::meta::tactic::util::admit(m, goal.mvar_id().clone(), true).map(|_| ())
+    slean_meta::tactic_util::exports::admit(m, goal.mvar_id().clone(), true).map(|_| ())
 }
 
 /// `SplitSource.toMessageData`'s C entry signature.

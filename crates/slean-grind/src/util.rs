@@ -10,9 +10,6 @@
 use crate::handles::Res;
 use lean_calls::lean::meta::sym::sym_m::unfold_reducible as sym_unfold_reducible;
 use lean_calls::lean::meta::tactic::clear::clear;
-use lean_calls::lean::meta::tactic::util::{
-    check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_m_var, throw_tactic_ex,
-};
 use lean_containers::PersistentArrayExt;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Value};
@@ -57,10 +54,10 @@ fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
 
 /// `mvarId.ensureNoMVar`: the tactic error "goal contains metavariables" when the target has some.
 pub fn mvar_id_ensure_no_mvar(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<()> {
-    let ty = get_type(m, mvar_id.clone())?;
+    let ty = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
     let ty = m.instantiate_mvars(ty);
     if ty.has_expr_mvar() {
-        throw_tactic_ex::<lean_obj::Obj>(
+        slean_meta::tactic_util::exports::throw_tactic_ex(
             m,
             GRIND.get().clone(),
             mvar_id,
@@ -78,11 +75,11 @@ fn transform_target_with(
 ) -> Res<MVarId> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
-        let tag = get_tag(m, mvar_id.clone())?;
-        let ty = get_type(m, mvar_id.clone())?;
+        slean_meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
+        let tag = slean_meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
+        let ty = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
         let ty_new = f(m, ty)?;
-        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, ty_new, tag)?;
+        let mvar_new = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, ty_new, tag)?;
         assign(m, &mvar_id, mvar_new.clone());
         Ok(new_mvar_id(&mvar_new))
     })
@@ -119,8 +116,8 @@ pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
 pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        check_not_assigned(m, mvar_id.clone(), GRIND_BY_CONTRA.get().clone())?;
-        let target = get_type(m, mvar_id.clone())?;
+        slean_meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND_BY_CONTRA.get().clone())?;
+        let target = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
         if slean_data::vocab::expr2::is_false(target.clone()) {
             return Ok(LOption::none());
         }
@@ -129,8 +126,8 @@ pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MV
             slean_data::vocab::expr3::mk_not(target.clone()),
             konst(FALSE.get()),
         )?;
-        let tag = get_tag(m, mvar_id.clone())?;
-        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, target_new, tag)?;
+        let tag = slean_meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
+        let mvar_new = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
         let val = Expr::app(
             Expr::app(konst(BY_CONTRADICTION.get()), target),
             mvar_new.clone(),
@@ -145,7 +142,7 @@ pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MV
 pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        check_not_assigned(m, mvar_id.clone(), GRIND_CLEAR_AUX_DECLS.get().clone())?;
+        slean_meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND_CLEAR_AUX_DECLS.get().clone())?;
         let lctx = m.lctx().clone();
         let mut to_clear: Vec<FVarId> = Vec::new();
         let decls = lctx.decls().clone();
@@ -178,7 +175,7 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
                             user_name,
                             "` before using `grind`."
                         );
-                        throw_tactic_ex::<lean_obj::Obj>(m, GRIND.get().clone(), mvar_id.clone(), LOption::some(msg))?;
+                        slean_meta::tactic_util::exports::throw_tactic_ex(m, GRIND.get().clone(), mvar_id.clone(), LOption::some(msg))?;
                     }
                 }
             }
@@ -410,7 +407,7 @@ pub fn add_pre_match_cond_simproc(
 /// target and hypotheses instantiated, as a fresh synthetic-opaque goal.
 pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
+    slean_meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
     let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id.clone())?;
     let lctx = instantiate_lctx_mvars(m, decl.lctx())?;
     let ty = m.instantiate_mvars(decl.r#type().clone());
@@ -431,8 +428,8 @@ pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res
 /// abstracted as universally quantified variables.
 pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-    check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
-    let ty = get_type(m, mvar_id.clone())?;
+    slean_meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
+    let ty = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
     let ty = m.instantiate_mvars(ty);
     if !ty.has_expr_mvar() {
         return Ok(mvar_id);
@@ -461,8 +458,8 @@ pub fn mvar_id_abstract_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId>
                 )
             },
         )?;
-        let tag = get_tag(m, mvar_id.clone())?;
-        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, ty_new, tag)?;
+        let tag = slean_meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
+        let mvar_new = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, ty_new, tag)?;
         let val = r
             .mvars()
             .iter()

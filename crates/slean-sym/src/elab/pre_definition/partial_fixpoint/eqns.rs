@@ -61,7 +61,7 @@ pub fn delta_lhs_until_fix(
     decl_name_non_rec: &Name,
     mvar_id: &MVarId,
 ) -> Res<MVarId> {
-    with_context(m, mvar_id, |m| {
+    ::lean_obj::retype_result(with_context(m, mvar_id, |m| {
         let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             let msg = lean_types::Option::some(of_str("equality expected"));
@@ -91,7 +91,7 @@ pub fn delta_lhs_until_fix(
         )?;
         let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
         lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)
-    })
+    }))
 }
 
 /// `rwFixUnder lhs`: the fixpoint equation of the `Order.fix`/`lfp_monotone` application under
@@ -146,7 +146,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
     const DECL: &str =
         "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq";
     with_context(m, mvar_id, |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return unreachable_at(DECL, "113:41");
         };
@@ -178,8 +178,8 @@ pub fn rw_fix_eq_with(
     mvar_id: &MVarId,
 ) -> Res<MVarId> {
     const DECL: &str = "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEqWith";
-    with_context(m, mvar_id, |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+    ::lean_obj::retype_result(with_context(m, mvar_id, |m| {
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return unreachable_at(DECL, "128:41");
         };
@@ -240,7 +240,7 @@ pub fn rw_fix_eq_with(
         let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
         Ok(slean_data::vocab::expr::mvar_id_bang(&mvar_new))
-    })
+    }))
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -599,7 +599,7 @@ fn mk_unfold_eq_do_realize(
                 let goal = m.with_new_mctx_depth(false, |m| {
                     let r = (|| -> Res<Expr> {
                         let goal =
-                            lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                            slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
                                 m,
                                 ty.clone(),
                                 Name::anonymous(),

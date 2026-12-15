@@ -286,10 +286,8 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     ]),
                 ),
                 [next] => {
-                    let goal_ty = lean_calls::lean::meta::tactic::util::get_type(
-                        m.inner_mut(),
-                        next.clone(),
-                    )?;
+                    let goal_ty =
+                        slean_meta::tactic_util::exports::get_type(m.inner_mut(), next.clone())?;
                     let p = check_goal_imports::match_check_goal_type(
                         m.inner_mut(),
                         stx.clone(),
@@ -390,8 +388,7 @@ pub fn elab_check_tactic_failure(
             let pp_goal = |m: &mut lean_types::monad::TermM<'_>,
                            g: &lean_types::lean::expr::MVarId|
              -> TermResult<MessageData> {
-                let goal_ty =
-                    lean_calls::lean::meta::tactic::util::get_type(m.inner_mut(), g.clone())?;
+                let goal_ty = slean_meta::tactic_util::exports::get_type(m.inner_mut(), g.clone())?;
                 let p =
                     check_goal_imports::match_check_goal_type(m.inner_mut(), stx.clone(), goal_ty)?;
                 Ok(slean_data::vocab::message_format::indent_expr_port(

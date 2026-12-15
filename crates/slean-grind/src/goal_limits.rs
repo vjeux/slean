@@ -8,7 +8,6 @@
 
 use crate::handles::{Res, config, grind_ctx, meta, throw_error, trace};
 use crate::meta_calls::{infer_type, is_def_eq};
-use lean_calls::lean::meta::tactic::util::get_tag;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::meta_types::TransparencyMode;
@@ -106,7 +105,7 @@ pub fn update_last_tag(g: &mut GoalM<'_>) -> Res<()> {
         return Ok(());
     }
     let goal = crate::handles::get_goal(g);
-    let tag = get_tag(meta(g), goal.mvar_id().clone())?;
+    let tag = slean_meta::tactic_util::exports::get_tag(meta(g), goal.mvar_id().clone())?;
     let last = crate::handles::grind(g)
         .inner_mut()
         .state()

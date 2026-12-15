@@ -138,7 +138,7 @@ fn throw_tactic_ex<T: Value>(
 pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
     use slean_meta::basic::MetaOps;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((lhs, rhs)) = eq_sides(&target) else {
             return throw_tactic_ex(m, mvar_id, "deltaLHS", "equality expected");
         };
@@ -183,7 +183,7 @@ fn whnf_aux(
 pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
     use slean_meta::basic::MetaOps;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((lhs, rhs)) = eq_sides(&target) else {
             return Ok(LOption::none());
         };

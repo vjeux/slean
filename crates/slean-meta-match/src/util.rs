@@ -322,7 +322,7 @@ pub fn throw_tactic_ex<T>(
     mvar_id: &MVarId,
     msg: Option<MessageData>,
 ) -> R<T> {
-    let r: R<Obj> = lean_calls::lean::meta::tactic::util::throw_tactic_ex(
+    let r: R<Obj> = slean_meta::tactic_util::exports::throw_tactic_ex(
         m,
         tactic_name.clone(),
         mvar_id.clone(),

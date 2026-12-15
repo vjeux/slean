@@ -14,7 +14,6 @@ use lean_calls::lean::meta::tactic::assert::{assert, assert_ext};
 use lean_calls::lean::meta::tactic::cases::generalize_indices_prime;
 use lean_calls::lean::meta::tactic::induction::mk_recursor_app_prefix;
 use lean_calls::lean::meta::tactic::intro::intro1;
-use lean_calls::lean::meta::tactic::util::{get_tag, throw_tactic_ex};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -247,12 +246,12 @@ fn cases_k(
             ..
         } = t.view()
         else {
-            return throw_tactic_ex(
+            return ::lean_obj::retype_result(slean_meta::tactic_util::exports::throw_tactic_ex(
                 m,
                 GRIND_CASES.get().clone(),
                 mvar_id,
                 LOption::some(m!("unexpected recursor type")),
-            );
+            ));
         };
         let (target_new, recursor_type_new) = (target_new.clone(), recursor_type_new.clone());
         recursor_type = recursor_type_new;
@@ -283,11 +282,11 @@ fn cases_k(
 pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let tag = get_tag(m, mvar_id.clone())?;
+        let tag = slean_meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
         let t = infer_type(m, e.clone())?;
         let ty = whnf(m, t)?;
         let throw_inductive_expected = |m: &mut MetaM<'_>| -> Res<List<MVarId>> {
-            throw_tactic_ex(
+            ::lean_obj::retype_result(slean_meta::tactic_util::exports::throw_tactic_ex(
                 m,
                 GRIND_CASES.get().clone(),
                 mvar_id.clone(),
@@ -296,7 +295,7 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
                     e.clone(),
                     indent_expr(&ty)
                 )),
-            )
+            ))
         };
         let mut f = &ty;
         while let ExprView::App { r#fn, .. } = f.view() {

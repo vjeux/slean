@@ -1695,7 +1695,7 @@ pub fn with_catching_runtime_ex<T>(
         let diag = m.with_simp_state(|s| s.diag().clone());
         crate::diagnostics::report_diag(m.meta_m(), &diag)?;
         if lean_obj::except::LeanException::is_runtime(&ex) {
-            lc::meta::tactic::util::throw_nested_tactic_ex::<lean_obj::Obj>(
+            slean_meta::tactic_util::exports::throw_nested_tactic_ex(
                 m.meta_m(),
                 N_SIMP_TACTIC.get().clone(),
                 ex,
@@ -1954,7 +1954,7 @@ pub fn simp_target(
     stats: Stats,
 ) -> R<(Option<MVarId>, Stats)> {
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        lc::meta::tactic::util::check_not_assigned(
+        slean_meta::tactic_util::exports::check_not_assigned(
             m,
             mvar_id.clone(),
             N_SIMP_TACTIC.get().clone(),
@@ -2003,7 +2003,7 @@ pub fn simp_local_decl(
 ) -> R<(Option<(FVarId, MVarId)>, Stats)> {
     use slean_meta::basic::LocalDeclExt as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        lc::meta::tactic::util::check_not_assigned(
+        slean_meta::tactic_util::exports::check_not_assigned(
             m,
             mvar_id.clone(),
             N_SIMP_TACTIC.get().clone(),
@@ -2045,7 +2045,7 @@ pub fn simp_goal(
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     use slean_meta::basic::LocalDeclExt as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        lc::meta::tactic::util::check_not_assigned(
+        slean_meta::tactic_util::exports::check_not_assigned(
             m,
             mvar_id.clone(),
             N_SIMP_TACTIC.get().clone(),
@@ -2167,7 +2167,7 @@ pub fn simp_target_star(
     use lean_types::lean::meta::tactic::util::TacticResultCNMApi as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
         let mut ctx = ctx;
-        for h in lc::meta::tactic::util::get_prop_hyps(m)?.iter() {
+        for h in slean_meta::tactic_util::exports::get_prop_hyps(m)?.iter() {
             let _decl = slean_meta::imports::fvar_id_get_decl(m, h.clone())?;
             let proof = Expr::fvar(h.clone());
             let thms = crate::simp_theorems::simp_theorems_array_add_theorem(
@@ -2227,7 +2227,7 @@ pub fn dsimp_goal(
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     use slean_meta::basic::LocalDeclExt as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        lc::meta::tactic::util::check_not_assigned(
+        slean_meta::tactic_util::exports::check_not_assigned(
             m,
             mvar_id.clone(),
             N_SIMP_TACTIC.get().clone(),

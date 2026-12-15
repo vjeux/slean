@@ -6791,7 +6791,7 @@ pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
         .get()
         .clone();
     let inner = slean_init::system::init::control::state_ref::inst_monad(meta);
-    let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
+    let i = slean_init::core_data::init::prelude::reader_t_inst_monad(inner);
     let app: Applicative<Obj> = i.to_applicative().clone();
     let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(
         term_monad_paps::pure().into_obj(),

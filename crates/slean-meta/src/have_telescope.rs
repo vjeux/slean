@@ -336,9 +336,11 @@ pub mod exports {
         lean_types::init::prelude::Hashable<Nat>,
     ) {
         (
-            lean_calls::init::prelude::inst_b_eq_of_decidable_eq(lean_obj::Value::into_obj(
-                dec_eq_nat(),
-            )),
+            ::lean_obj::retype(
+                slean_init::core_data::init::prelude::inst_beq_of_decidable_eq(
+                    lean_obj::Value::into_obj(dec_eq_nat()),
+                ),
+            ),
             lean_calls::init::data::hashable::INST_HASHABLE_NAT
                 .get()
                 .clone(),

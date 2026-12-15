@@ -42,7 +42,7 @@ fn usize_of(n: &Nat) -> usize {
 
 /// `rewriteGoalUsingEq goal eq symm`.
 pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: bool) -> R<MVarId> {
-    let ty = lc::meta::tactic::util::get_type(m, goal.clone())?;
+    let ty = crate::tactic_util::exports::get_type(m, goal.clone())?;
     let cfg = RewriteConfig::mk(
         TransparencyMode::Reducible,
         true,
@@ -79,7 +79,7 @@ fn goal_sparse_cases_on(
     lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo,
     Vec<Expr>,
 )> {
-    let ty = lc::meta::tactic::util::get_type(m, goal.clone())?;
+    let ty = crate::tactic_util::exports::get_type(m, goal.clone())?;
     let Some(p) = crate::match_util::exports::match_eq_heq_lhs_q(m, ty)?
         .get()
         .cloned()
@@ -254,7 +254,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                                 );
                                 return throw(m, msg);
                             }
-                            let ty = lc::meta::tactic::util::get_type(m, g.clone())?;
+                            let ty = crate::tactic_util::exports::get_type(m, g.clone())?;
                             let Some(p) = crate::match_util::exports::match_eq_heq_lhs_q(m, ty)?
                                 .get()
                                 .cloned()

@@ -66,12 +66,11 @@ pub fn result_to_simp_goal_result(
             proof: h,
             ..
         } => {
-            let mvar_new =
-                lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
-                    s.inner_mut(),
-                    target2.clone(),
-                    decl.user_name().clone(),
-                )?;
+            let mvar_new = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                s.inner_mut(),
+                target2.clone(),
+                decl.user_name().clone(),
+            )?;
             let ty = decl.r#type().clone();
             let u = get_level(s, ty.clone())?;
             let p = mk_app_n(

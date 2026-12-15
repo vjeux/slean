@@ -139,8 +139,8 @@ pub fn nth_constructor(
     goal: &MVarId,
 ) -> R<Vec<MVarId>> {
     m.with_mvar_context(goal, |m| {
-        lc::meta::tactic::util::check_not_assigned(m, goal.clone(), name.clone())?;
-        let ty = lc::meta::tactic::util::get_type_prime(m, goal.clone())?;
+        crate::tactic_util::exports::check_not_assigned(m, goal.clone(), name.clone())?;
+        let ty = crate::tactic_util::exports::get_type_prime(m, goal.clone())?;
         let f = ty.get_app_fn().clone();
         let ival = match f.view() {
             ExprView::Const { decl_name, us } => {
@@ -156,7 +156,7 @@ pub fn nth_constructor(
         };
         let Some((ival, us)) = ival else {
             let msg = m!("target is not an inductive datatype");
-            return lc::meta::tactic::util::throw_tactic_ex::<Obj>(
+            return crate::tactic_util::exports::throw_tactic_ex(
                 m,
                 name.clone(),
                 goal.clone(),
@@ -171,7 +171,7 @@ pub fn nth_constructor(
                     "{} tactic works for inductive types with exactly {e} constructors",
                     name_to_string(name)
                 );
-                return lc::meta::tactic::util::throw_tactic_ex::<Obj>(
+                return crate::tactic_util::exports::throw_tactic_ex(
                     m,
                     name.clone(),
                     goal.clone(),
@@ -195,7 +195,7 @@ pub fn nth_constructor(
                 "index {idx} out of bounds, only {} constructors",
                 ctors.len()
             );
-            lc::meta::tactic::util::throw_tactic_ex::<Obj>(
+            crate::tactic_util::exports::throw_tactic_ex(
                 m,
                 name.clone(),
                 goal.clone(),
@@ -713,7 +713,7 @@ pub fn to_inductive(
             let c = crate::diagnostics::mk_const_with_level_params(m, constr_name)?;
             let e = app_n(c, &args);
             let t = m.infer_type(e.clone())?;
-            let mt = lc::meta::tactic::util::get_type(m, mvar2.clone())?;
+            let mt = crate::tactic_util::exports::get_type(m, mvar2.clone())?;
             m.is_def_eq(t, mt)?;
             crate::imports::mvar_id_assign(m, mvar2.clone(), e)
         })?;

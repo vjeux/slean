@@ -7,9 +7,6 @@
 use crate::handles::Res;
 use crate::meta_calls::infer_type;
 use lean_calls::lean::meta::tactic::clear::try_clear;
-use lean_calls::lean::meta::tactic::util::{
-    get_tag, get_type, mk_fresh_expr_synthetic_opaque_m_var,
-};
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::monad::MetaM;
@@ -41,7 +38,7 @@ pub fn injection_q(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> Res<L
         if ac.to_constant_val().name() != bc.to_constant_val().name() {
             return Ok(LOption::none());
         }
-        let target = get_type(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
         let val = slean_meta::app_builder::exports::mk_no_confusion(
             m,
             target,
@@ -57,8 +54,8 @@ pub fn injection_q(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> Res<L
             return Ok(LOption::none());
         };
         let target_new = slean_data::vocab::expr2::head_beta(target_new.clone());
-        let tag = get_tag(m, mvar_id.clone())?;
-        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, target_new, tag)?;
+        let tag = slean_meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
+        let mvar_new = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
         let assigned = Expr::app(val, mvar_new.clone());
         let id = mvar_id.clone();
         m.modify_mctx(|mctx| slean_data::vocab::metavar_context::assign_exp(mctx, id, assigned));

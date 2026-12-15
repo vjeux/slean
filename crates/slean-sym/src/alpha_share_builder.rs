@@ -549,8 +549,8 @@ pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
 /// `instMonadShareCommonAlphaShareBuilderM`: `⟨Builder.share1, Builder.assertShared, read⟩`, the
 /// debug flag read from the `ReaderT Bool` layer (over `AlphaShareCommonM`'s monad, as compiled).
 pub fn inst_monad_share_common_alpha_share_builder_m() -> lean_obj::Obj {
-    let m = lean_calls::init::prelude::reader_t_inst_monad(
-        lean_calls::init::prelude::e_state_m_inst_monad(),
+    let m = slean_init::core_data::init::prelude::reader_t_inst_monad(
+        slean_init::core_data::init::prelude::e_state_m_inst_monad(),
     );
     let read = reader_read_pap(
         lean_obj::Obj::boxed(0),

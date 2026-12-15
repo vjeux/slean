@@ -247,7 +247,7 @@ fn find_original_generalized_pattern_lhs(
 fn process_delayed(m: &mut EMatchM<'_>, c: &Choice, mvars: &[Expr], i: usize) -> Res<bool> {
     let thm = thm_of(m);
     let mvar_id = mvar_id_of(&mvars[i]);
-    let ty = lean_calls::lean::meta::tactic::util::get_type(meta_m(m), mvar_id.clone())?;
+    let ty = slean_meta::tactic_util::exports::get_type(meta_m(m), mvar_id.clone())?;
     let ty = meta_m(m).instantiate_mvars(ty);
     let (h, a) = spine(&ty);
     let (lhs, rhs, heq) = if let Some([_, lhs, rhs]) = app_of(&h, &a, EQ.get(), 3) {
@@ -299,7 +299,7 @@ fn process_unassigned(
     let num_params = thm.num_params().to_u64().unwrap_or(0) as usize;
     let bidx = Nat::from_u64(num_params.saturating_sub(i).saturating_sub(1) as u64);
     let mvar_id = mvar_id_of(&mvars[i]);
-    let mvar_type = lean_calls::lean::meta::tactic::util::get_type(meta_m(m), mvar_id.clone())?;
+    let mvar_type = slean_meta::tactic_util::exports::get_type(meta_m(m), mvar_id.clone())?;
     let v_type = infer_type(meta_m(m), v.clone())?;
     let unassign_or_fail = |m: &mut EMatchM<'_>, c: &mut Choice| -> Res<bool> {
         if crate::meta_calls::is_prop(meta_m(m), v_type.clone())? {

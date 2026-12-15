@@ -33,8 +33,8 @@ fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 /// `rwFixEq mvarId`: the goal's `WellFounded.fix` (or `WellFounded.Nat.fix`) application on the
 /// left unrolled once with its `fix_eq`.
 pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
-    with_context(m, mvar_id, |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+    ::lean_obj::retype_result(with_context(m, mvar_id, |m| {
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             crate::sym_m::lean_panic(
                 "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq Lean.Elab.PreDefinition.WF.Unfold:34:41: unreachable code has been reached",
@@ -102,7 +102,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
         Ok(slean_data::vocab::expr::mvar_id_bang(&mvar_new))
-    })
+    }))
 }
 
 /// `isForallMotive matcherApp`: the motive's codomain without its leading (non-dependent)
@@ -297,12 +297,11 @@ pub fn mk_binary_unfold_eq(
                     xs,
                 );
                 let ty = slean_meta::app_builder::exports::mk_eq(m, lhs, body)?;
-                let main =
-                    lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
-                        m,
-                        ty.clone(),
-                        Name::anonymous(),
-                    )?;
+                let main = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                    m,
+                    ty.clone(),
+                    Name::anonymous(),
+                )?;
                 let mvar_id = slean_data::vocab::expr::mvar_id_bang(&main);
                 // unfold the function
                 let mvar_id =
@@ -399,7 +398,7 @@ pub fn mk_unfold_eq(
                     );
                     let ty = slean_meta::app_builder::exports::mk_eq(m, lhs, body)?;
                     let main =
-                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                        slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
                             m,
                             ty.clone(),
                             Name::anonymous(),
@@ -719,7 +718,7 @@ fn mk_match_arg_pusher_body(
                                 );
                                 let lhs = Expr::app(lhs, extra_arg);
                                 let goal = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs.clone())?;
-                                let value = lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                                let value = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
                                     m,
                                     goal.clone(),
                                     Name::anonymous(),

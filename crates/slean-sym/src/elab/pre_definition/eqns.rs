@@ -34,7 +34,7 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
                 mvar_id.clone(),
             );
         };
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return throw(
                 m,
@@ -107,7 +107,7 @@ pub fn expand(progress: bool, e: &Expr) -> (bool, Expr) {
 
 /// `expandRHS? mvarId`: the goal with `expand` applied to its right side, when it changes.
 pub fn expand_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> {
-    let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+    let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
     let Some((_, lhs, rhs)) = eq_q(&target) else {
         return Ok(None);
     };
