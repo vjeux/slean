@@ -1538,9 +1538,13 @@ fn decode_own<B: TermsMut>(
             })));
         }
         DeclKind::Definition => {
-            own.push(ExportDecl::Constant(ConstantInfo::Defn(
-                dec.defn(d.field(0), true),
-            )));
+            let mut v = dec.defn(d.field(0), true);
+            // `add_definition` checks a partial definition as a safe one, alone (`check_definition`:
+            // the safe mode, itself not visible); slean-kernel's partial mode is `add_mutual`'s.
+            if v.safety == td::DefinitionSafety::Partial {
+                v.safety = td::DefinitionSafety::Safe;
+            }
+            own.push(ExportDecl::Constant(ConstantInfo::Defn(v)));
         }
         DeclKind::Theorem => {
             let o = d.field(0);
@@ -1634,6 +1638,60 @@ const BIG_INDEX: &str = "an index or a count past 2^32";
 /// constant, which must never resolve (spec 014 FR20).
 const ANONYMOUS_CONSTANT: &str = "the anonymous name as a constant";
 
+/// Why a mutual block (`Declaration.mutualDefnDecl`) is the reference kernel's, if it is. slean-kernel
+/// checks a block's members one after another, the others visible while it checks a value (its
+/// `check_decl`, spec 014 FR20), where `add_mutual` checks every member's type before any member is
+/// visible, then every value with all of them: the verdicts agree unless a member's type names a
+/// member (visible to the fast kernel when a member before it named it). The block's own checks
+/// (a safe block, members of another safety or other universe parameters) are left to the
+/// reference, with its messages. An empty block is [`decode_with`]'s.
+fn mutual_unsupported(d: &Obj) -> Option<&'static str> {
+    use crate::declaration::{DefinitionSafety, Val};
+    let members: Vec<Val<'_>> = list_iter(d.field(0)).map(Val).collect();
+    let first = members.first()?;
+    let safety = first.get_safety();
+    if safety == DefinitionSafety::Safe {
+        return Some("a safe mutual block");
+    }
+    let lparams = first.get_lparams();
+    if members.iter().any(|v| {
+        v.get_safety() != safety || !crate::environment::names_eq(v.get_lparams(), lparams)
+    }) {
+        return Some("a mutual block of mixed safety or universe parameters");
+    }
+    let names: Vec<&Obj> = members.iter().map(|v| v.get_name()).collect();
+    if members.iter().any(|v| names_any(v.get_type(), &names)) {
+        return Some("a mutual block whose types name its members");
+    }
+    None
+}
+
+/// Whether `e` holds a constant named one of `names` (each node visited once).
+fn names_any(e: &Obj, names: &[&Obj]) -> bool {
+    let mut seen: FxHashSet<usize> = FxHashSet::default();
+    let mut stack = vec![e];
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e.addr()) {
+            continue;
+        }
+        match expr_kind(e) {
+            ExprKind::Const => {
+                let n = const_name(e);
+                if names.iter().any(|m| crate::name::name_eq(m, n)) {
+                    return true;
+                }
+            }
+            ExprKind::App => stack.extend([app_fn(e), app_arg(e)]),
+            ExprKind::Lambda | ExprKind::Pi => stack.extend([binding_domain(e), binding_body(e)]),
+            ExprKind::Let => stack.extend([let_type(e), let_value(e), let_body(e)]),
+            ExprKind::MData => stack.push(mdata_expr(e)),
+            ExprKind::Proj => stack.push(proj_expr(e)),
+            _ => {}
+        }
+    }
+    false
+}
+
 /// Whether a term nested `depth` deep is near the reference's recursion limit, which reports
 /// `deepRecursion` where the fast kernel would not: such a check is the reference's.
 fn too_deep_for_the_reference(depth: usize) -> bool {
@@ -1653,19 +1711,13 @@ fn decode_with<B: TermsMut>(
     if kind == DeclKind::MutualDefinition && own_names.is_empty() {
         return Err(Verdict::Unsupported("an empty mutual block"));
     }
-    // A mutual block, and an unsafe or partial definition, are the reference kernel's
-    // (`add_mutual`, `add_definition`): it checks a block's safety and universe parameters, every
-    // member's type before any member is visible, and lets only an unsafe definition name
-    // itself; the fast kernel checks a block's members one after another, each seeing those
-    // before it.
-    if kind == DeclKind::MutualDefinition {
-        return Err(Verdict::Unsupported("a mutual block"));
-    }
-    if kind == DeclKind::Definition
-        && crate::declaration::Val(d.field(0)).get_safety()
-            != crate::declaration::DefinitionSafety::Safe
+    // spec 014 FR15: a mutual block is checked as `add_mutual` checks it when the fast kernel's
+    // order cannot tell (see [`mutual_unsupported`]); the others are the reference's, with its
+    // messages.
+    if kind == DeclKind::MutualDefinition
+        && let Some(why) = mutual_unsupported(d)
     {
-        return Err(Verdict::Unsupported("an unsafe or partial definition"));
+        return Err(Verdict::Unsupported(why));
     }
     // A name the environment already has: Lean's kernel rejects the declaration.
     for n in &own_names {

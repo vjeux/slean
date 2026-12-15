@@ -21,6 +21,7 @@ const OTHER_IMPORTS: &str = "fast_kernel_other_imports.lean";
 const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
 const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
+const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -108,9 +109,11 @@ fn a_name_number_past_a_machine_word_is_the_references() {
     assert!(out.contains("declaration type mismatch, 'bad'"), "{out}");
 }
 
-/// spec 014 FR15 (the kernel soundness audit, Dec 14): a mutual block and a partial definition
-/// are the reference kernel's: it rejects a block whose member's type names another member, and
-/// a partial definition that names itself; the fast kernel accepted both.
+/// spec 014 FR15 (the kernel soundness audit, Dec 14): a mutual block whose member's type names
+/// another member is the reference kernel's, which rejects it (`add_mutual` checks every type
+/// before any member is visible), and a partial definition that names itself is rejected, as the
+/// reference rejects it (`add_definition` checks it as a safe one, alone); the fast kernel
+/// accepted both.
 #[test]
 fn a_mutual_block_and_a_partial_definition_are_the_references() {
     let Some(out) = the_references_output(MUTUAL_BLOCK) else {
@@ -119,6 +122,35 @@ fn a_mutual_block_and_a_partial_definition_are_the_references() {
     };
     assert!(out.contains("block rejected"), "{out}");
     assert!(out.contains("unknown constant 'loop'"), "{out}");
+}
+
+/// spec 014 FR15: unsafe definitions, partial definitions and unsafe or partial mutual blocks are
+/// checked by the fast kernel (none is left to the reference: Lean's library has some 3,800, its
+/// tests some 8,300), with the reference's outcome.
+#[test]
+fn unsafe_and_partial_declarations_are_the_fast_kernels() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-unsafe-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        UNSAFE_BLOCKS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(&lean, UNSAFE_BLOCKS, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("true") && nbe.contains("seven' does not depend"), "{nbe}");
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(!l.contains("unsupported") && !l.contains("reject"), "{l}");
+    }
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): the fast kernel keeps the imported
