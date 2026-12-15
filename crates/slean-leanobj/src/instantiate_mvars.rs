@@ -11,6 +11,7 @@ use crate::instantiate::apply_beta;
 use crate::level::{update_max, update_succ};
 use crate::obj::*;
 use lean_obj::{LArray, Nat, Obj, Value};
+use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 
 lean_obj::import! {
@@ -929,9 +930,71 @@ fn mk_pair(a: ObjRef, b: ObjRef) -> ObjRef {
     Obj::new_ctor(0, [a, b], 0).finish()
 }
 
+/// A recorded run of [`run_instantiate_all`] that left the metavariable context as it was: the
+/// level and delayed assignment maps it ran under, its result and the heartbeats it counted.
+type Recorded = Option<(ObjRef, ObjRef, Expr, u64)>;
+
+thread_local! {
+    /// [`run_instantiate_all`]'s runs, by the identities of the expression assignment map and of
+    /// the expression.
+    static INSTANTIATED: RefCell<
+        lean_containers::id_memo::IdMemo<std::rc::Rc<RefCell<Recorded>>>,
+    > = const { RefCell::new(lean_containers::id_memo::IdMemo::new()) };
+}
+
 /// `instantiateExprMVars`'s kernel (`lean_instantiate_expr_mvars`, C++ `run_instantiate_all`):
 /// `(mctx, e)` with the assigned metavariables of `e` instantiated.
+///
+/// Elaboration instantiates the same expression under the same assignments again and again:
+/// `isExprDefEqAuxImpl` instantiates both sides before its cache lookup (Lean's own TODO asks
+/// whether that is a bottleneck), simp's `theoremTelescope` its lemma's type, and failed
+/// unifications restore the same assignments. What a run computes depends only on the
+/// expression and the three assignment maps (expression, level, delayed), never on the
+/// declarations, counters or depths, all of them immutable objects while referenced. A run
+/// that left the context unchanged (no normalized assignment written back) is recorded by the
+/// identities of the expression assignment map and the expression (lean_containers' IdMemo, which
+/// holds both: spec 010 FR24, spec 003 FR17), with the level and delayed maps (held too) and its
+/// result. The same expression under the same three maps gets that result back, with the current
+/// context unchanged, and the heartbeats the run counted (spec 001 FR5).
 pub fn run_instantiate_all(m: ObjRef, e: Expr) -> ObjRef {
+    use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi as _};
+    // Shallow expressions are cheaper to instantiate again than to look up.
+    if (ExprNode::of(&e).data >> 32) & 255 < MEMO_MIN_DEPTH {
+        return run_instantiate_all_uncached(m, e);
+    }
+    let mc = <MetavarContext as Value>::cast_ref(&m);
+    let (la, da) = (
+        mc.l_assignment().as_obj().clone(),
+        mc.d_assignment().as_obj().clone(),
+    );
+    let rec = lean_containers::id_memo::id_memoized(
+        &INSTANTIATED,
+        mc.e_assignment().as_obj(),
+        e.obj(),
+        || std::rc::Rc::new(RefCell::new(None)),
+    );
+    if let Some((l, d, r, cost)) = rec.borrow().as_ref()
+        && l.ptr_eq(&la)
+        && d.ptr_eq(&da)
+    {
+        crate::abi::add_heartbeats(*cost);
+        return mk_pair(m, r.clone().into_obj());
+    }
+    let h0 = crate::abi::heartbeats();
+    let m_in = m.clone();
+    let out = run_instantiate_all_uncached(m, e);
+    if out.field(0).ptr_eq(&m_in) {
+        let cost = crate::abi::heartbeats().saturating_sub(h0);
+        *rec.borrow_mut() = Some((la, da, Expr::cast_ref(out.field(1)).clone(), cost));
+    }
+    out
+}
+
+/// The `approxDepth` from which [`run_instantiate_all`] memoizes.
+const MEMO_MIN_DEPTH: u64 = 8;
+
+/// [`run_instantiate_all`] without the memo.
+fn run_instantiate_all_uncached(m: ObjRef, e: Expr) -> ObjRef {
     let mctx = Mctx(m);
     let mut pass1 = DirectFn::new(mctx);
     let e1 = pass1.visit(&e);
