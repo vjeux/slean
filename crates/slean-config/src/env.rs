@@ -302,6 +302,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Compiled code calling a closure with up to 16 arguments through `lean_apply_<n>` (spec 015 FR26); `lean_apply_n` with an array instead.",
     ),
     e(
+        "aot-tail-calls",
+        "Object code's `tail`-convention twins and `return_call`s between a module's functions (spec 015 FR27).",
+    ),
+    e(
         "native-slean",
         "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
     ),

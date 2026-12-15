@@ -489,3 +489,61 @@ fn closure_calls_use_lean_apply_n_direct() {
     assert!(!imported.contains("lean_apply_n"), "{imported:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR27: a module's function calling another of its functions in tail position compiles
+/// to `tail` twins (local `<symbol>$t`) jumping to each other, the C symbols forwarding to them.
+#[test]
+fn tail_calls_are_jumps_between_twins() {
+    use cranelift_object::object::read::{Object, ObjectSymbol};
+    use slean_ir::fileenv::FileEnv;
+    use slean_ir::jit::aot;
+    use std::sync::Arc;
+    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-tail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Tc.lean"),
+        "def Tc.g (n : Nat) : Nat := n * 5 + 2\n@[noinline] def Tc.h (n : Nat) : Nat := Tc.g (n + 3) * 7 + Tc.g n\ndef Tc.f (n : Nat) : Nat := Tc.h (n + 1)\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Tc.olean", "Tc.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let name = slean_ir::Name::from_dotted("Tc");
+    let env = FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.clone(), tc.join("lib/lean")],
+    )
+    .unwrap();
+    let info = env
+        .module_infos()
+        .into_iter()
+        .find(|m| m.name == name)
+        .expect("Tc");
+    let (objs, _) = aot::compile_modules_with(
+        Arc::new(env),
+        &[Arc::new(info)],
+        &dir.join("o"),
+        1,
+        &aot::CompileOptions::default(),
+    )
+    .unwrap();
+    let data = std::fs::read(&objs[0]).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    let names: std::collections::HashSet<String> = file
+        .symbols()
+        .filter_map(|s| s.name().ok().map(String::from))
+        .collect();
+    assert!(names.contains("l_Tc_f"), "the C symbol stays: {names:?}");
+    assert!(names.contains("l_Tc_f$t"), "its tail twin: {names:?}");
+    assert!(names.contains("l_Tc_h$t"), "{names:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -848,7 +848,8 @@ mod sr_tests {
             },
         };
         let lookup = |f: &Name| (f == pair.name()).then(|| pair.clone());
-        let Some((Decl::Fdecl { body, .. }, charged)) = inline_calls_charging(&main, &lookup) else {
+        let Some((Decl::Fdecl { body, .. }, charged)) = inline_calls_charging(&main, &lookup)
+        else {
             panic!("not inlined");
         };
         let dec = |x| Instr::Dec {

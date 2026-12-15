@@ -699,6 +699,9 @@ pub struct Jit {
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: std::collections::HashSet<VarId>,
+    /// spec 015 FR27: whether the function being defined is a `tail`-convention twin (its calls of
+    /// other twins in tail position are `return_call`s).
+    in_tail_body: bool,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1023,6 +1026,7 @@ impl Jit {
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
+            in_tail_body: false,
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -1790,6 +1794,15 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(h, &[]);
                         return Ok(());
                     }
+                    // spec 015 FR27: a call of another `tail` twin of this module in tail position.
+                    if let Expr::Fap(c, ys) = e
+                        && self.jit.in_tail_body
+                        && k + 1 == b.instrs.len()
+                        && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
+                        && self.tail_call(c, ys)?
+                    {
+                        return Ok(());
+                    }
                     if self.jit.alloc_charges.contains(x) {
                         self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
                     }
@@ -2116,6 +2129,41 @@ impl Translator<'_, '_> {
         self.b.ins().iconst(types::I64, h)
     }
 
+    /// spec 015 FR27: a `return_call` of the `tail` twin of `c`, a function of this module, from a
+    /// twin with nothing left to do after the call; `false` (nothing emitted) when it does not apply.
+    fn tail_call(&mut self, c: &Name, ys: &[Arg]) -> Result<bool, String> {
+        let Some((twin, sig)) = self.jit.tail_twin(c) else {
+            return Ok(false);
+        };
+        if sig.returns != self.b.func.signature.returns {
+            return Ok(false);
+        }
+        // A constructor in this frame (spec 015 FR25) dies with it: a callee given one must run
+        // before the frame goes.
+        if ys
+            .iter()
+            .any(|a| matches!(a, Arg::Var(v) if self.jit.stack_ctors.contains(v)))
+        {
+            return Ok(false);
+        }
+        let Some(decl) = self.jit.decl(c) else {
+            return Ok(false);
+        };
+        // Heartbeats charged after the call (`--aot`'s reference parity) need the frame.
+        if self.jit.reference_native(&decl) && aot::boxing_heartbeats(&decl) != (0, 0) {
+            return Ok(false);
+        }
+        let mut args = Vec::new();
+        for (p, a) in decl.params().iter().zip(ys) {
+            if !matches!(p.ty, IrType::Void) {
+                args.push(self.arg(a));
+            }
+        }
+        let fr = self.jit.m().declare_func_in_func(twin, self.b.func);
+        self.b.ins().return_call(fr, &args);
+        Ok(true)
+    }
+
     fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
         match self.callee(f)? {
             Callee::Direct {
@@ -2130,7 +2178,16 @@ impl Translator<'_, '_> {
                 } else {
                     (0, 0)
                 };
-                let fr = self.jit.m().declare_func_in_func(func, self.b.func);
+                // spec 015 FR27: this module's functions are called through their `tail` twins.
+                let twin = if extern_c {
+                    None
+                } else {
+                    self.jit.tail_twin(decl.name()).map(|t| t.0)
+                };
+                let fr = self
+                    .jit
+                    .m()
+                    .declare_func_in_func(twin.unwrap_or(func), self.b.func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void) || (extern_c && matches!(p.ty, IrType::Erased))

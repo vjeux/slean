@@ -42,6 +42,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 - **FR24 — Which borrowed parameters never escape.** For the functions compiled to object code together (but ported ones, whose code is Rust's), a borrowed object parameter MUST count as non-escaping only if the function never `inc`s it, returns it, stores it in a constructor, a partial application or another object, or passes it to a closure, to an argument that may escape, or to a function other than those analyzed and the runtime primitives audited as read-only; the analysis is a greatest fixpoint, so mutual recursion that only reads keeps it.
 - **FR25 — Constructors that never escape live on the stack.** A heap constructor (object fields only, at most 8) that a compiled function only reads, releases and passes to parameters FR24 found non-escaping MUST be built in that function's stack frame with a persistent header (`m_rc` 0: `inc`/`dec` skip it, nothing frees it, no callee takes it as exclusive), its release releasing its fields instead. `SLEAN_OFF=aot-stack-alloc` turns it off; with `SLEAN_DEBUG=stack-sentinel` when compiling, such a constructor is heap-allocated and checked exclusive where it dies, and a retained one aborts.
 - **FR26 — Closure calls go through `lean_apply_<n>`.** Compiled code applying a closure to 1 to 16 arguments MUST call `lean_apply_<n>` with the arguments in registers, as Lean's C backend does, not `lean_apply_n` over an array it spills; `SLEAN_OFF=apply-n-direct` restores the latter.
+- **FR27 — A module's calls in tail position are jumps.** Compiling a module to object code, each of its own functions (not a ported one, not one taking its arguments as an array) MUST get a twin in Cranelift's `tail` calling convention holding its body, which the module's own calls reach, a call in tail position (`let r := f ys; ret r`) being a `return_call`; the function's C symbol MUST forward to the twin, for the interpreter, closures, other modules and Rust. `SLEAN_OFF=aot-tail-calls` turns it off.
 
 ## Verification plan
 
@@ -73,6 +74,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR24 | slean-ir `direct_uses_decide_escape`, `calls_pass_escape_on` | unit |
 | FR25 | slean-ir `a_constructor_passed_only_to_non_escaping_parameters_is_on_the_stack`; review: the landing gate on a `--cold-tail` toolchain compiled with `SLEAN_DEBUG=stack-sentinel` (no abort) and with it off | unit, review |
 | FR26 | slean-ir `plugin_shim::closure_calls_use_lean_apply_n_direct` | integration |
+| FR27 | slean-ir `plugin_shim::tail_calls_are_jumps_between_twins`; review: the landing gate on a `--cold-tail` toolchain with it | integration, review |
 
 ## Decision log
 

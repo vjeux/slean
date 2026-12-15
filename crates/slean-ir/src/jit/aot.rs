@@ -60,6 +60,9 @@ pub struct Unit {
     /// The declarations defined under a name of `renamed`, which calls in this object reach
     /// through their own symbol, not their renamed definition.
     renamed_decls: std::collections::HashSet<FnId>,
+    /// spec 015 FR27: the `tail`-convention twins of this module's functions (their bodies), which
+    /// the module's own calls reach, by `return_call` in tail position.
+    tail_twins: HashMap<FnId, (FuncId, ir::Signature)>,
 }
 
 /// spec 002 FR30: whether object code records each function's first run (`slean_cold_tail_hit`), for
@@ -127,6 +130,15 @@ impl Jit {
         match &mut self.backend {
             Backend::Aot(u) => u,
             Backend::Jit { .. } => unreachable!("not compiling an object file"),
+        }
+    }
+
+    /// spec 015 FR27: the `tail` twin of `f` (a function of the module being compiled to object
+    /// code), with its signature; `None` just in time or for another function.
+    pub(super) fn tail_twin(&mut self, f: &Name) -> Option<(FuncId, ir::Signature)> {
+        match &self.backend {
+            Backend::Aot(u) => u.tail_twins.get(&intern(f)).cloned(),
+            Backend::Jit { .. } => None,
         }
     }
 
@@ -707,6 +719,7 @@ fn compile_module_with(
             unwind: Vec::new(),
             renamed,
             renamed_decls: Default::default(),
+            tail_twins: Default::default(),
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
@@ -720,6 +733,7 @@ fn compile_module_with(
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
+        in_tail_body: false,
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -813,6 +827,29 @@ fn compile_module_with(
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
     // let an argument escape (a ported function's code is Rust's: not analyzed), and the
     // constructors passed only to those, kept on the stack.
+    // spec 015 FR27: each of this module's own functions (not a ported one, not one taking its
+    // arguments as an array) gets a `tail`-convention twin holding its body, which the module's calls
+    // reach (by `return_call` in tail position); its C symbol forwards to the twin.
+    if !slean_config::env::off("aot-tail-calls") {
+        for d in &funcs {
+            let id = intern(d.name());
+            if ported.contains(&id) {
+                continue;
+            }
+            let n = super::c_params(d.params(), false).len();
+            if super::takes_array(d.name(), n) {
+                continue;
+            }
+            let mut sig = jit.signature(d, false);
+            sig.call_conv = cranelift_codegen::isa::CallConv::Tail;
+            let sym = jit.defined[&id].1.clone();
+            let twin = jit
+                .m()
+                .declare_function(&format!("{sym}$t"), Linkage::Local, &sig)
+                .map_err(|e| format!("{sym}: {e}"))?;
+            jit.unit().tail_twins.insert(id, (twin, sig));
+        }
+    }
     let stack_alloc = !slean_config::env::off("aot-stack-alloc");
     let summary = if let Some(s) = batch_summary {
         s
@@ -862,7 +899,16 @@ fn compile_module_with(
             }
             None => std::borrow::Cow::Borrowed(d),
         };
-        let r = jit.define(&d);
+        let twin = jit.unit().tail_twins.get(&intern(d.name())).cloned();
+        let r = match twin {
+            Some((twin, sig)) => {
+                jit.in_tail_body = true;
+                let r = jit.define_as(&d, twin, sig);
+                jit.in_tail_body = false;
+                r.and_then(|()| define_forwarder(&mut jit, &d, twin))
+            }
+            None => jit.define(&d),
+        };
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
@@ -3037,6 +3083,40 @@ fn traced_init_wrapper(
     jit.m()
         .define_function(func, &mut ctx)
         .map_err(|e| format!("{outer}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    Ok(())
+}
+
+/// spec 015 FR27: `d`'s C symbol (its SystemV entry, for the interpreter, closures, other modules
+/// and Rust) forwarding to its `tail`-convention twin `twin`.
+fn define_forwarder(jit: &mut Jit, d: &Decl, twin: FuncId) -> Result<(), String> {
+    let (func, sym) = jit.defined[&intern(d.name())].clone();
+    let sig = jit.signature(d, false);
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let params = b.block_params(entry).to_vec();
+        let fr = jit.m().declare_func_in_func(twin, b.func);
+        let call = b.ins().call(fr, &params);
+        let results = b.inst_results(call).to_vec();
+        b.ins().return_(&results);
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{sym}: {e:?}"))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
