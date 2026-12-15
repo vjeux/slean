@@ -290,6 +290,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Scalar replacement of the constructors inlining leaves unescaped (spec 015 FR23).",
     ),
     e(
+        "aot-stack-alloc",
+        "Constructors passed only to parameters that never let them escape, kept in their caller's stack frame (spec 015 FR25).",
+    ),
+    e(
         "native-slean",
         "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
     ),
@@ -581,6 +585,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "compact",
         "A native value an `.olean` cannot hold is named by its class's finalizer (spec 017 FR1).",
+    ),
+    e(
+        "stack-sentinel",
+        "The constructors spec 015 FR25 would keep on the stack are heap-allocated and checked exclusive where they die: a retained one aborts (FR24's escape analysis checked).",
     ),
 ];
 

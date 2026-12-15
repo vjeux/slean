@@ -869,3 +869,14 @@ pub unsafe extern "C" fn slean_cold_tail_hit(symbol: *const std::ffi::c_char) {
         std::process::id()
     ));
 }
+
+/// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: object code calls it where a constructor the
+/// escape analysis would keep on the stack dies while something else still holds it, which would
+/// be a use after free with the stack allocation: a bug of spec 015 FR24's analysis.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_ir_rt_stack_escape() {
+    eprintln!(
+        "slean: a constructor spec 015 FR25 would keep on the stack is still referenced where it dies (the escape analysis is wrong)"
+    );
+    std::process::abort();
+}
