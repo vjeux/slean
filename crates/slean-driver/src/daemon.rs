@@ -153,7 +153,6 @@ fn link_ports() {
     std::hint::black_box(slean_frontend::meta_entry_points());
     std::hint::black_box(slean_frontend::kernel_entry_points());
     std::hint::black_box(slean_frontend::legacy_entry_points());
-    std::hint::black_box(slean_frontend::do_entry_points());
     std::hint::black_box(slean_frontend::parser_entry_points());
     std::hint::black_box(slean_frontend::tactic_entry_points());
     std::hint::black_box(slean_frontend::meta_match_entry_points());

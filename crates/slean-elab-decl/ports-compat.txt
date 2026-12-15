@@ -2,6 +2,12 @@
 <=4.35 _private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg = compat_entries::idbg_send_msg
 
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Elab.Do.DoElemCont.mkBindUnlessPure = pending
+>=4.37 Lean.Elab.Do.elabDoElem = pending
+>=4.37 Lean.Elab.Do.elabDoTry = pending
+>=4.37 Lean.Elab.Do.enterFinally = pending
+>=4.37 Lean.Elab.Do.withoutControl = pending
+>=4.37 _private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabMatchAlts = pending
 # ---- end of port-drift 4.37 ----
 # ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
 # v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean) whose imported constants the ports only look up: the suggestion scan over every constant runs compiled.

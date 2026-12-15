@@ -46,8 +46,8 @@ const ALL_PAIRS: [(LeanMinor, LeanMinor); 4] = [
 fn crate_tier(krate: &str) -> u8 {
     match krate {
         "slean-meta" | "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-elab"
-        | "slean-elab-decl" | "slean-elab-do" | "slean-kernel" | "slean-kernel-lean"
-        | "slean-env" | "slean-grind" | "slean-grind-elab" | "slean-sym" => 1,
+        | "slean-elab-decl" | "slean-kernel" | "slean-kernel-lean" | "slean-env"
+        | "slean-grind" | "slean-grind-elab" | "slean-sym" => 1,
         _ => 2,
     }
 }
@@ -58,8 +58,9 @@ fn lane_owner(krate: &str) -> &'static str {
         "slean-meta" | "slean-meta-match" => "elaborator-core / perf-meta",
         "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-tactic-do" => "tactics",
         "slean-grind" | "slean-grind-elab" | "slean-sym" => "kernel / grind",
-        "slean-elab" | "slean-elab-decl" | "slean-elab-do" | "slean-linter" | "slean-server"
-        | "slean-doc" => "frontend",
+        "slean-elab" | "slean-elab-decl" | "slean-linter" | "slean-server" | "slean-doc" => {
+            "frontend"
+        }
         "slean-env" => "olean/db",
         "slean-compiler" | "slean-compiler-ir" => "IR / compiler",
         "slean-lake" | "slean-lake-runner" | "slean-build" => "build / lake",

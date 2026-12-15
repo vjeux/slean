@@ -30,6 +30,43 @@ pub(crate) mod term;
 pub(crate) mod util;
 pub mod util_commands;
 
+// Lean's `do`-notation elaborator (`src/Lean/Elab/Do`, `src/Lean/Elab/BuiltinDo`), merged from the
+// former slean-elab-do crate (spec 016 FR58). spec 036 FR4: v4.33/v4.34 run their compiled `do`
+// elaborator whole (abi-gen exports none of its ports there: v4.35 reworked it), so these modules
+// are only built from v4.35.
+slean_version::if_ge_4_35! {
+pub mod dm;
+pub mod quote;
+pub mod do_ {
+    pub mod basic;
+    pub mod control;
+    pub mod forward_syntax;
+    pub mod infer_control_info;
+    pub mod legacy;
+    pub mod pattern_var;
+    pub mod switch;
+}
+pub mod builtin_do {
+    pub mod basic;
+    #[path = "for_.rs"]
+    pub mod r#for;
+    pub mod forward;
+    #[path = "if_.rs"]
+    pub mod r#if;
+    pub mod jump;
+    #[path = "let_.rs"]
+    pub mod r#let;
+    #[path = "match_.rs"]
+    pub mod r#match;
+    pub mod match_expr;
+    pub mod misc;
+    pub mod repeat;
+    pub mod try_catch;
+}
+pub mod do_options_startup;
+pub mod do_trace_startup;
+}
+
 pub mod attr_startup;
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]

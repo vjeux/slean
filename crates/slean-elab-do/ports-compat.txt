@@ -1,9 +1,0 @@
-
-# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
->=4.37 Lean.Elab.Do.DoElemCont.mkBindUnlessPure = pending
->=4.37 Lean.Elab.Do.elabDoElem = pending
->=4.37 Lean.Elab.Do.elabDoTry = pending
->=4.37 Lean.Elab.Do.enterFinally = pending
->=4.37 Lean.Elab.Do.withoutControl = pending
->=4.37 _private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabMatchAlts = pending
-# ---- end of port-drift 4.37 ----

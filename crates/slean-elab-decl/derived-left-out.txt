@@ -8,3 +8,11 @@ Lean.Elab.Command.instInhabitedInductiveElabStep1
 Lean.Elab.Command.instInhabitedInductiveElabStep1.default
 Lean.Elab.Command.instInhabitedInductiveElabStep2
 Lean.Elab.Command.instInhabitedInductiveElabStep2.default
+Lean.Elab.Do.instInhabitedContInfo
+Lean.Elab.Do.instInhabitedContInfo.default
+Lean.Elab.Do.instInhabitedDoElemCont
+Lean.Elab.Do.instInhabitedDoElemCont.default
+Lean.Elab.Do.instInhabitedDoOps
+Lean.Elab.Do.instInhabitedDoOps.default
+Lean.Elab.Do.instInhabitedReturnCont
+Lean.Elab.Do.instInhabitedReturnCont.default

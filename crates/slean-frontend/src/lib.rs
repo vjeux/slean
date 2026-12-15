@@ -53,7 +53,6 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(meta_entry_points());
     std::hint::black_box(kernel_entry_points());
     std::hint::black_box(legacy_entry_points());
-    std::hint::black_box(do_entry_points());
     std::hint::black_box(parser_entry_points());
     std::hint::black_box(tactic_entry_points());
     std::hint::black_box(meta_match_entry_points());
@@ -158,9 +157,9 @@ pub fn server_entry_points() -> Vec<*const ()> {
     slean_server::entry_points()
 }
 
-/// The elab-decl track's ports of the declaration elaborators (slean-elab-decl:
-/// `Lean.Elab.Structure`, `Inductive`, `MutualInductive`, `ComputedFields`, `PatternVar`), which
-/// `lake` links too. A reference from code the binary runs keeps them in the link.
+/// slean-elab-decl's ports: the declaration elaborators (`Lean.Elab.Structure`, `Inductive`,
+/// `MutualInductive`, `ComputedFields`, `PatternVar`), which `lake` links too, and the `do` elaborator
+/// (`Lean.Elab.Do.*`, `Lean.Elab.BuiltinDo.*`). A reference from code the binary runs keeps them in the link.
 pub fn elab_decl_entry_points() -> Vec<*const ()> {
     slean_elab_decl::entry_points()
 }
@@ -179,12 +178,6 @@ pub fn kernel_entry_points() -> Vec<*const ()> {
     // The ports of `Init` and `Std` (slean-init, spec 002 FR29).
     v.extend(slean_init::entry_points());
     v
-}
-
-/// The elab-do track's ports of the `do` elaborator (slean-elab-do: `Lean.Elab.Do.*`,
-/// `Lean.Elab.BuiltinDo.*`). A reference from code the binary runs keeps them in the link.
-pub fn do_entry_points() -> Vec<*const ()> {
-    slean_elab_do::entry_points()
 }
 
 /// The first attempt's module ports (slean-elab's `legacy`) and slean-core's, referenced so
