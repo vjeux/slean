@@ -90,40 +90,47 @@ pub fn try_elab_forward_app_q(
     let body_info = crate::do_::infer_control_info::of_seq(dm::term(m), fwd_arg.body().clone())?;
     let forwarder = crate::do_::control::effect_forwarder_of_cont(m, &body_info, dec)?;
     // `controlAtTermElabM fun runInBase => do …`
-    // The binders take their types from the wrapper's body slot.
-    let ty = slean_meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
-    let slot_type =
-        slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;
-    // `(← `(_))`
-    let hole = {
-        let q = Q::of_core(dm::core_ctx(m));
-        q.node(K_HOLE.get(), vec![q.atom("_")])
-    };
-    let binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
+    // version-diff 4.34..4.35 (V4_35): v4.34 elaborates the binders as written, with no expected
+    // type: no slot type and no check for patterns.
+    let raw_binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
-    let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-        slean_elab::binders::expand_fun_binders(
-            &binders,
-            hole.clone(),
-            lean_types::init::prelude::Context::cast_ref(&args[0]),
-            lean_types::init::prelude::State::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(
-        slean_elab::util::lift_macro_m(dm::term(m), &x.into_obj())?,
-    );
-    let (binders, rest) = r.view();
-    let is_pattern = rest.view().1.get();
-    if is_pattern {
-        return crate::do_::basic::term_throw_error(
-            dm::term(m),
-            text(
-                "A `do←` binder must be a variable. Bind a variable and `match` on it in the body.",
-            ),
+    let (binders, slot_type_q) = if slean_version::if_else_ge_4_35!({ true } else { false }) {
+        // The binders take their types from the wrapper's body slot.
+        let ty = slean_meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
+        let slot_type = slean_elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;
+        // `(← `(_))`
+        let hole = {
+            let q = Q::of_core(dm::core_ctx(m));
+            q.node(K_HOLE.get(), vec![q.atom("_")])
+        };
+        let binders = raw_binders;
+        let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
+            slean_elab::binders::expand_fun_binders(
+                &binders,
+                hole.clone(),
+                lean_types::init::prelude::Context::cast_ref(&args[0]),
+                lean_types::init::prelude::State::from_obj(args[1].clone()),
+            )
+            .into_obj()
+        });
+        let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(
+            slean_elab::util::lift_macro_m(dm::term(m), &x.into_obj())?,
         );
-    }
+        let (binders, rest) = r.view();
+        let is_pattern = rest.view().1.get();
+        if is_pattern {
+            return crate::do_::basic::term_throw_error(
+                dm::term(m),
+                text(
+                    "A `do←` binder must be a variable. Bind a variable and `match` on it in the body.",
+                ),
+            );
+        }
+        (binders.clone(), LOption::some(::lean_obj::retype(slot_type)))
+    } else {
+        (raw_binders, LOption::none())
+    };
     let ctx = dm::ctx(m).clone();
     let (fw, body) = (forwarder.clone(), fwd_arg.body().clone());
     let k = dm::term_fn(ctx, 2, move |m, args| {
@@ -136,8 +143,8 @@ pub fn try_elab_forward_app_q(
     });
     let lifted_body: Expr = ::lean_obj::retype(slean_elab::binders::elab_fun_binders(
         dm::term(m),
-        binders,
-        LOption::some(::lean_obj::retype(slot_type)),
+        &binders,
+        slot_type_q,
         k.into_obj(),
     )?);
     let mvar_id = slean_data::vocab::expr::mvar_id_bang(&forwarded);

@@ -263,6 +263,11 @@ fn match_alt_rhs(alt: &Syntax) -> Option<Syntax> {
 
 /// `InferControlInfo.ofElem stx`: the control information of a `do` element.
 pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
+    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
+    // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
+    // instead of `doErased`, matching the same node kind.
     let s = Syntax::from_obj(stx.clone().into_obj());
     let env = term_env(m);
     let (env2, s2) = (env.clone(), s.clone());

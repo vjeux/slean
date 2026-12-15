@@ -142,6 +142,9 @@ fn loop_tuple(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<(Expr, Expr)> {
     lean_src = "Lean/Elab/BuiltinDo/For.lean:274"
 )]
 pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     // `(doFor| for%$tk $[$h? : ]? $x:ident in $xs $[$inv?:doLoopInvariant]?
     //    $[$dec?:doLoopDecreasing]? do $body)`
     let s = raw(&stx);
@@ -627,6 +630,9 @@ pub fn expand_do_for(
     ctx: &lean_types::init::prelude::Context,
     st: lean_types::init::prelude::State,
 ) -> MacroResult {
+    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     use lean_types::init::prelude::{ContextApi as _, ExceptionApi, ResultApi};
     let unsupported = |st| {
         MacroResult::error(

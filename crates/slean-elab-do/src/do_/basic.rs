@@ -328,6 +328,8 @@ pub fn mk_bind_app(m: &mut DoElabM<'_>, alpha: Expr, beta: Expr, e: Expr, k: Exp
 
 /// `declareMutVar x erased k`: `k` with `x` registered as a `mut` variable.
 pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, erased: bool, k: Obj) -> R<Obj> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let fvar = get_fvar_from_user_name(m, get_id(&x))?;
     let mut_var = MutVar::mk(x.clone(), fvar_id_bang(&fvar), erased);
     dm::with_do_ctx_map(
@@ -343,6 +345,8 @@ pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, erased: bool, k: Obj) ->
 
 /// `declareMutVars xs erased k`: `k` with `xs` registered as `mut` variables.
 pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, erased: bool, k: Obj) -> R<Obj> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let mut fvars = Vec::with_capacity(xs.len());
     for x in xs.iter() {
         fvars.push(get_fvar_from_user_name(m, get_id(x))?);
@@ -377,6 +381,8 @@ pub fn declare_mut_var_q(
     erased: bool,
     k: Obj,
 ) -> R<Obj> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     if mut_tk_q.get().is_some() {
         declare_mut_var(m, x, erased, k)
     } else {
@@ -392,6 +398,8 @@ pub fn declare_mut_vars_q(
     erased: bool,
     k: Obj,
 ) -> R<Obj> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     if mut_tk_q.get().is_some() {
         declare_mut_vars(m, xs, erased, k)
     } else {
@@ -988,6 +996,8 @@ pub fn bind_mut_vars_from_tuple(
     tuple_var: FVarId,
     k: Obj,
 ) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     bind_mut_vars_from_tuple_r(
         m,
         vars,
@@ -1031,6 +1041,8 @@ pub fn bind_mut_vars_from_tuple_go(
     let_fvars: LArray<Expr>,
     k: Obj,
 ) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let vars: Vec<Name> = vars.iter().cloned().collect();
     let k: ExprK =
         std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)));
@@ -1280,6 +1292,8 @@ pub fn do_elem_cont_with_duplicable_cont(
     caller_info: ControlInfo,
     caller: Obj,
 ) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     with_duplicable_cont_r(
         m,
         nondup_dec,

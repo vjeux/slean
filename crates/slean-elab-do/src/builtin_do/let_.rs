@@ -68,6 +68,8 @@ fn optional(s: &Syntax, n: usize, i: u64) -> Result<Option<Syntax>, ()> {
 
 /// `LetOrReassign.getLetMutTk? letOrReassign`.
 pub fn let_or_reassign_get_let_mut_tk_q(let_or_reassign: &LetOrReassign) -> LOption<Syntax> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     match let_or_reassign.view() {
         LetOrReassignView::Let { mut_tk_q, .. } => mut_tk_q.clone(),
         _ => LOption::none(),
@@ -109,6 +111,8 @@ pub fn let_or_reassign_check_mut_vars(
     let_or_reassign: &LetOrReassign,
     vars: &LArray<TSyntax>,
 ) -> R<()> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     match let_or_reassign.view() {
         LetOrReassignView::Reassign => {
             throw_unless_mut_vars_declared(m, vars)?;
@@ -158,6 +162,8 @@ pub fn elab_with_reassignments(
     vars: LArray<TSyntax>,
     k: Obj,
 ) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     elab_with_reassignments_r(
         m,
         let_or_reassign,
@@ -222,6 +228,8 @@ pub fn elab_do_let_or_reassign(
     tk: Syntax,
     dec: DoElemCont,
 ) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     check_let_config_in_do(m, &config)?;
     let vars = get_let_decl_vars(dm::term(m), decl.clone())?;
     let_or_reassign_check_mut_vars(m, &let_or_reassign, &vars)?;
@@ -632,6 +640,8 @@ fn let_config(nondep: bool) -> LetConfig {
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:193"
 )]
 pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     // `(doLet| let%$tk $[mut%$mutTk?]? $config:letConfig $decl:letDecl)`
     let s = raw(&stx);
     if !(is_kind(&s, &K_DO_LET)
@@ -681,6 +691,8 @@ pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:257"
 )]
 pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     // `(doLetArrow| let%$tk $[mut%$mutTk?]? $cfg:letConfig $decl)`
     let s = raw(&stx);
     if !(is_kind(&s, &K_DO_LET_ARROW) && is_kind(&arg(&s, 2), &K_LET_CONFIG)) {
@@ -1221,6 +1233,8 @@ fn q_pure_unit_seq(q: &Q) -> Syntax {
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:239"
 )]
 pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     // `(doLetElse| let $[mut%$mutTk?]? $cfg:letConfig $pattern := $rhs | $otherwise $(body?)?)`
     let s = raw(&stx);
@@ -1314,6 +1328,8 @@ pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:286"
 )]
 pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let s = raw(&stx);
     if !is_kind(&s, &K_DO_REASSIGN_ARROW) {
         return throw_unsupported_syntax();
@@ -1427,6 +1443,8 @@ static K_DO_ERASED_ARROW: LeanLazy<Name> =
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:198"
 )]
 pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
+    // instead of `doErased`, matching the same node kind.
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     // `(doElem| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? := $e)`
     let s = raw(&stx);
@@ -1475,6 +1493,8 @@ pub fn expand_do_erased_arrow(
     lean_types::init::prelude::State,
     Syntax,
 > {
+    // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
+    // instead of `doErased`, matching the same node kind.
     use lean_types::init::prelude::{ExceptionApi, ResultApi};
     type MR = lean_types::init::prelude::Result<
         lean_types::init::prelude::Exception,

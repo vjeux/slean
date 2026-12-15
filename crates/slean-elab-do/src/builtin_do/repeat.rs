@@ -86,6 +86,8 @@ fn q_seq(q: &Q, elems: Vec<Syntax>) -> Syntax {
     doc
 )]
 pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     // `(doElem| repeat%$tk $[$inv?:doLoopInvariant]? $[$var?:doLoopDecreasing]? $seq)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
     if !is_kind(&s, &K_DO_REPEAT) {
@@ -173,6 +175,8 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:41"
 )]
 pub fn expand_do_while(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     // `(doElem| while%$tk $cond:doIfCond $[$inv?:doLoopInvariant]? $[$dec?:doLoopDecreasing]? do $seq)`
     if !is_kind(&stx, &K_DO_WHILE) {
         return MacroResult::error(MacroException::unsupported_syntax(), st);
@@ -217,6 +221,8 @@ pub fn expand_do_while(stx: Syntax, ctx: &MacroContext, st: MacroState) -> Macro
     lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:47"
 )]
 pub fn expand_do_repeat_until(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     // `(doElem| repeat%$tk $[$inv?:doLoopInvariant]? $[$dec?:doLoopDecreasing]? $seq until $cond)`
     if !is_kind(&stx, &K_DO_REPEAT_UNTIL) {
         return MacroResult::error(MacroException::unsupported_syntax(), st);

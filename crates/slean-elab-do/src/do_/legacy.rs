@@ -1502,6 +1502,8 @@ static K_DO_SKIP: LeanLazy<Name> =
 /// head element is rewritten by quotation, so such a sequence goes to the compiled original
 /// before any effect (a macro that expands to one reaches it through the recursive call).
 pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<CodeBlock> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     let elems: Vec<Syntax> = do_elems.iter().cloned().collect();
     let Some((do_elem, rest)) = elems.split_first() else {
         return Ok(CodeBlock::from_obj(tcb_lift_macro(m, |c, st| {
@@ -4237,6 +4239,9 @@ pub fn do_for_to_code(
     do_for: Syntax,
     do_elems: List<Syntax>,
 ) -> R<CodeBlock> {
+    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
+    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
+    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     // The `invariant` and `decreasing` clauses elaborate to `vcgen` gadgets, which only the new
     // `do` elaborator builds.
     if !(slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_for, 2))

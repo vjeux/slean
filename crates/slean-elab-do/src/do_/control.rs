@@ -122,6 +122,8 @@ pub fn control_stack_state_t(
     sigma: Expr,
     base: ControlStack,
 ) -> ControlStack {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let (b, s) = (base.clone(), sigma.clone());
     let description = Closure::from_fn_local(1, move |_| {
         msg(vec![
@@ -228,6 +230,8 @@ pub fn control_stack_state_t_get_sigma(
     base_monad_info: MonadInfo,
     muts: LArray<MutVar>,
 ) -> R<Expr> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let mut tys = Vec::with_capacity(muts.len());
     for mv in muts.iter() {
         tys.push(mut_var_state_type(dm::meta(m), mv)?);
@@ -700,6 +704,8 @@ pub fn effect_forwarder_of_cont(
     info: &ControlInfo,
     dec: DoElemCont,
 ) -> R<EffectForwarder> {
+    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
+    // mutable variables elaborate the same (DIFFERENCES.md).
     let mi = dm::ctx(m).monad_info().clone();
     let reassigned: Vec<MutVar> = dm::ctx(m)
         .mut_vars()
