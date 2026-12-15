@@ -115,10 +115,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// free variable. While both bodies are binders of the same kind, the closures are walked
     /// as chains of terms (spec 014 DEC-6): a value is made only for the bodies the walk
     /// stops at.
-    fn def_eq_binding(&mut self, mut t: V, mut s: V) -> R<bool> {
+    fn def_eq_binding(&mut self, t: V, s: V) -> R<bool> {
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = self.def_eq_binding_open(t, s, &mut opened);
+        // Locals close in the reverse order of their opening (the scope is a stack), on an
+        // error too: one left open made the binding around it close another, and stayed in
+        // scope (a debug build's check that locals close in order failed on the Mathlib export).
+        for x in opened.into_iter().rev() {
+            self.close(x);
+        }
+        r
+    }
+
+    /// [`Vk::def_eq_binding`], with the locals it opens in `opened`.
+    fn def_eq_binding_open(
+        &mut self,
+        mut t: V,
+        mut s: V,
+        opened: &mut smallvec::SmallVec<[V; 8]>,
+    ) -> R<bool> {
         let lam = self.tag(t) == Tag::Lam;
         let kind = if lam { ExprKind::Lam } else { ExprKind::Pi };
-        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = 'cmp: loop {
             let (nt, ns) = (self.node(t), self.node(s));
             if nt.tag == Tag::PiTyped || ns.tag == Tag::PiTyped {
@@ -183,10 +200,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 break self.def_eq(t, s);
             }
         };
-        // Locals close in the reverse order of their opening (the scope is a stack).
-        for x in opened.into_iter().rev() {
-            self.close(x);
-        }
         r
     }
 
@@ -892,5 +905,40 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let ts = self.type_of(s)?;
         self.def_eq_core(t_type, ts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{EnvId, Sub, Vk};
+    use slean_term::{BinderInfo, LevelId, NameId, TermsMut};
+
+    /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's
+    /// steps) closes the locals it opened: the scope is as it was.
+    #[test]
+    fn a_failed_comparison_of_binders_closes_its_locals() {
+        let store = slean_term::Store::new();
+        let (t, s) = {
+            let mut b = store.builder();
+            let s0 = b.mk_sort(LevelId::ZERO);
+            let one = b.mk_succ(LevelId::ZERO);
+            let s1 = b.mk_sort(one);
+            let x = b.mk_bvar(1);
+            let inner_t = b.mk_pi(NameId::ANONYMOUS, s0, x, BinderInfo::Default);
+            let inner_s = b.mk_pi(NameId::ANONYMOUS, s1, x, BinderInfo::Default);
+            (
+                b.mk_pi(NameId::ANONYMOUS, s0, inner_t, BinderInfo::Default),
+                b.mk_pi(NameId::ANONYMOUS, s0, inner_s, BinderInfo::Default),
+            )
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let tv = w.eval(t, EnvId::EMPTY, Sub(0)).expect("a value");
+        let sv = w.eval(s, EnvId::EMPTY, Sub(0)).expect("a value");
+        // The inner domains differ: comparing them takes a step, and there is none.
+        w.budget = 0;
+        assert!(w.def_eq_binding(tv, sv).is_err());
+        assert!(w.scope.is_empty(), "the outer binder's local is closed");
     }
 }
