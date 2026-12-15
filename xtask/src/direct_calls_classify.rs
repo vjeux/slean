@@ -861,9 +861,24 @@ pub fn move_report(
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
         })
     };
-    let refs: Vec<Classed> = classify(root, None)
-        .into_iter()
+    let all = classify(root, None);
+    let refs: Vec<&Classed> = all
+        .iter()
         .filter(|c| c.owner == from && in_moved(&c.port))
+        .collect();
+    // The moved modules' own references (their sites move with them).
+    let dirs: Vec<String> = mods
+        .iter()
+        .map(|m| format!("crates/{from}/src/{}", m.replace("::", "/")))
+        .collect();
+    let own: Vec<&Classed> = all
+        .iter()
+        .filter(|c| {
+            c.krate == from
+                && dirs.iter().any(|d| {
+                    c.site.starts_with(&format!("{d}.rs:")) || c.site.starts_with(&format!("{d}/"))
+                })
+        })
         .collect();
     let mut resolved: BTreeMap<String, usize> = BTreeMap::new();
     let mut kept: BTreeMap<String, usize> = BTreeMap::new();
@@ -885,6 +900,16 @@ pub fn move_report(
             .entry(c.krate.clone())
             .or_default() += 1;
     }
+    let reach = closures(&deps);
+    let mut own_direct: BTreeMap<String, usize> = BTreeMap::new();
+    let mut own_kept = 0usize;
+    for c in &own {
+        if c.owner == to || reach.get(to).is_some_and(|s| s.contains(&c.owner)) {
+            *own_direct.entry(c.owner.clone()).or_default() += 1;
+        } else {
+            own_kept += 1;
+        }
+    }
     let after = finish_times(&deps, &weight);
     let pct = |new: u64, old: u64| (new as f64 / old.max(1) as f64 - 1.0) * 100.0;
     let list = |m: &BTreeMap<String, usize>| {
@@ -894,7 +919,7 @@ pub fn move_report(
             .join(", ")
     };
     Ok(format!(
-        "direct-calls --move: {} module(s), {} KB of {from} to {to}{}\n  longest chain {:+.1}% ({} -> {} KB)\n  {from} finishes {:+.1}%, {to} finishes {}\n  references made direct: {} ({})\n  references kept (the caller is {to}'s dependency): {} ({})\n",
+        "direct-calls --move: {} module(s), {} KB of {from} to {to}{}\n  longest chain {:+.1}% ({} -> {} KB)\n  {from} finishes {:+.1}%, {to} finishes {}\n  references made direct: {} ({})\n  references kept (the caller is {to}'s dependency): {} ({})\n  the modules' own references made direct: {} ({}), kept: {}\n",
         mods.len(),
         moved / 1024,
         if new_crate {
@@ -914,5 +939,8 @@ pub fn move_report(
         list(&resolved),
         kept.values().sum::<usize>(),
         list(&kept),
+        own_direct.values().sum::<usize>(),
+        list(&own_direct),
+        own_kept,
     ))
 }
