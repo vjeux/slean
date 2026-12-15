@@ -97,6 +97,20 @@ thread_local! {
     /// this, so that the memo costs nothing where it cannot pay (a call's bookkeeping holds its
     /// term, which also costs the term's in-place updates).
     static COSTS: RefCell<Vec<(u64, u64)>> = RefCell::new(vec![(0, 0); COST_SLOTS]);
+    /// The same for unification problems with metavariables (their own table: they are many, and
+    /// would evict the free-variable problems' costs).
+    static COSTS_MV: RefCell<Vec<(u64, u64)>> = RefCell::new(vec![(0, 0); COST_SLOTS]);
+}
+
+fn known_cost_mv(data: u64) -> Option<u64> {
+    COSTS_MV.with(|c| {
+        let (d, cost) = c.borrow()[cost_slot(data)];
+        (d == data).then_some(cost)
+    })
+}
+
+fn note_cost_mv(data: u64, cost: u64) {
+    COSTS_MV.with(|c| c.borrow_mut()[cost_slot(data)] = (data, cost));
 }
 
 fn cost_slot(data: u64) -> usize {
@@ -1118,14 +1132,8 @@ pub fn is_def_eq(
     f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
 ) -> crate::imports::MetaResult<bool> {
     tick();
-    if !enabled()
-        || !(t.has_fvar() || s.has_fvar())
-        || t.has_expr_mvar()
-        || t.has_level_mvar()
-        || s.has_expr_mvar()
-        || s.has_level_mvar()
-        || !unlimited(m)
-    {
+    let mvars = t.has_expr_mvar() || t.has_level_mvar() || s.has_expr_mvar() || s.has_level_mvar();
+    if !enabled() || !(t.has_fvar() || s.has_fvar() || mvars) || !unlimited(m) {
         return f(m, t, s);
     }
     let custom = slean_version::if_else_ge_4_34!({
@@ -1138,14 +1146,40 @@ pub fn is_def_eq(
     }
     // A pair first seen, or last seen cheap: decide it, noting what it took.
     let data = pair_data(&t, &s);
-    if known_cost(data).is_none_or(|c| c < min_cost()) {
+    let gate = if mvars {
+        static MV: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        *MV.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work-mvars").unwrap_or(64))
+    } else {
+        min_cost()
+    };
+    let known = if mvars {
+        known_cost_mv(data)
+    } else {
+        known_cost(data)
+    };
+    if known.is_none_or(|c| c < gate) {
         let w0 = work();
         let r = f(m, t, s);
-        note_cost(data, work().wrapping_sub(w0));
+        let took = work().wrapping_sub(w0);
+        if mvars {
+            note_cost_mv(data, took);
+        } else {
+            note_cost(data, took);
+        }
         return r;
     }
     let env = m.inner().with_state(|st| st.env().as_obj().addr());
-    let (parts, held_ctx) = context_parts(m);
+    let (mut parts, mut held_ctx) = context_parts(m);
+    if mvars {
+        // With metavariables, the metavariable context itself (their assignments, declarations
+        // and depth), by object, held.
+        let mctx = m.with_state(|st| {
+            use lean_types::lean::meta::basic::StateApi as _;
+            st.mctx().as_obj().clone()
+        });
+        parts[8] = mctx.addr() as u64;
+        held_ctx.push(mctx);
+    }
     let depth = {
         use lean_types::lean::core_m::ContextApi as _;
         m.inner()
@@ -1236,9 +1270,13 @@ pub fn is_def_eq(
             let after = snap(m);
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
             let took = work().wrapping_sub(w0);
-            note_cost(data, took);
+            if mvars {
+                note_cost_mv(data, took);
+            } else {
+                note_cost(data, took);
+            }
             let pure = !overflowed && replayable(&before, &after, &writes, &logged);
-            let cheap = took < min_cost();
+            let cheap = took < gate;
             if pure && cheap {
                 DEFEQ.with(|memo| memo.borrow_mut().stats.cheap += 1);
             }

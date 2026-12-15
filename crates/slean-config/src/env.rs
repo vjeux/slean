@@ -570,6 +570,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The elaboration time (ms, a decimal) below which a body is not stored (default 5; 0: every body).",
     ),
     e(
+        "whnf-memo-min-work-mvars",
+        "The recording gate of the isDefEq replay memo for problems with metavariables (default 64; spec 027 FR13).",
+    ),
+    e(
         "whnf-memo-min-work",
         "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 8; spec 027 FR12, FR13).",
     ),
