@@ -1356,7 +1356,7 @@ fn ext_attr_add_term(
 
 lean_obj::import! {
     /// `Lean.evalPrio stx : MacroM Nat` (Init), as a `MacroM` action.
-    pap fn eval_prio_pap(stx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalPrio" / 3;
+    pap fn eval_prio_pap(stx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalPrio___boxed" / 3;
 }
 
 /// The `ext` attribute's `add` (`initFn._lam_4`; its six hoisted constants first): the body at

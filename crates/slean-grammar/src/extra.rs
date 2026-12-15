@@ -153,7 +153,7 @@ pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep:
 )]
 pub fn char_lit() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("char"),
-        slean_init::lean_globals::init::prelude::CHAR_LIT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::CHAR_LIT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::CHAR_LIT_NO_ANTIQUOT.get().clone())
 }
 
@@ -184,7 +184,7 @@ pub fn pp_real_group_entry(p0: &Parser) -> Parser {
 )]
 pub fn scientific_lit() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("scientific"),
-        slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::SCIENTIFIC_LIT_NO_ANTIQUOT.get().clone())
 }
 
@@ -267,7 +267,7 @@ pub fn not_symbol(s: LString) -> Parser {
 )]
 pub fn hygiene_info() -> Parser {
     slean_parser::safe::entries::with_antiquot_accept_lhs(slean_parser::safe::entries::mk_antiquot(LString::new(
-        "hygieneInfo"), slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false),
+        "hygieneInfo"), lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false),
         slean_parser::lean_globals::lean::parser::basic::HYGIENE_INFO_NO_ANTIQUOT.get().clone())
 }
 
@@ -283,7 +283,7 @@ pub fn hygiene_info() -> Parser {
     doc
 )]
 pub fn group(p: Parser) -> Parser {
-    slean_parser::safe::entries::node(slean_init::lean_globals::init::prelude::GROUP_KIND.get().clone(), p.clone())
+    slean_parser::safe::entries::node(lean_calls::init::prelude::GROUP_KIND.get().clone(), p.clone())
 }
 
 /// The parser `many1(p)`, or `p+`, repeats `p` until it fails, and returns the list of results.
@@ -337,7 +337,7 @@ pub fn many_indent(p: Parser) -> Parser {
 )]
 pub fn name_lit() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("name"),
-        slean_init::lean_globals::init::prelude::NAME_LIT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::NAME_LIT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::NAME_LIT_NO_ANTIQUOT.get().clone())
 }
 
@@ -355,7 +355,7 @@ pub fn name_lit() -> Parser {
 )]
 pub fn hexnum() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("hexnum"),
-        slean_init::lean_globals::init::prelude::HEXNUM_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::HEXNUM_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::HEXNUM_NO_ANTIQUOT.get().clone())
 }
 
@@ -392,7 +392,7 @@ pub fn many1_indent(p: Parser) -> Parser {
 )]
 pub fn num_lit() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("num"),
-        slean_init::lean_globals::init::prelude::NUM_LIT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::NUM_LIT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::NUM_LIT_NO_ANTIQUOT.get().clone())
 }
 
@@ -414,7 +414,7 @@ pub fn num_lit() -> Parser {
 )]
 pub fn ident() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("ident"),
-        slean_init::lean_globals::init::prelude::IDENT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::IDENT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::IDENT_NO_ANTIQUOT.get().clone())
 }
 
@@ -456,7 +456,7 @@ pub fn pp_indent_entry(p0: &Parser) -> Parser {
 /// `Lean.Parser.rawIdent`
 pub fn raw_ident() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("ident"),
-        slean_init::lean_globals::init::prelude::IDENT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::IDENT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::RAW_IDENT_NO_ANTIQUOT.get().clone())
 }
 
@@ -486,7 +486,7 @@ pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: 
 )]
 pub fn str_lit() -> Parser {
     slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("str"),
-        slean_init::lean_globals::init::prelude::STR_LIT_KIND.get().clone(), true, false),
+        lean_calls::init::prelude::STR_LIT_KIND.get().clone(), true, false),
         slean_parser::lean_globals::lean::parser::basic::STR_LIT_NO_ANTIQUOT.get().clone())
 }
 }

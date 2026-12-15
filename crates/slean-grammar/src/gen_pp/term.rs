@@ -3864,8 +3864,9 @@ pp_closures! {
         slean_pp::paren_entries::check_stack_top_parenthesizer(m).map(drop) } };
     F PP_C520 pp_c520 |m| { crate::gen_pp::extra::mk_antiquot_formatter(m, PP_S180.get().clone(), PP_N89.get().clone(),
         true, false).map(drop) };
-    F PP_C521 pp_c521 |m| { { { { term_ident_formatter(m)?; slean_pp::formatter::entries2::raw_ch_formatter(m,
-        slean_init::core_data::init::prelude::char_of_nat(&Nat::small(96)), false).map(drop) }?;
+    F PP_C521 pp_c521 |m| { { { { term_ident_formatter(m)?;
+        lean_calls::lean::pretty_printer::formatter::raw_ch_formatter(m,
+        lean_calls::init::prelude::char_of_nat(&Nat::small(96)), false).map(drop) }?;
         slean_pp::entries::check_no_ws_before_formatter(m).map(drop) }?; crate::gen_pp::extra::symbol_formatter(m,
         PP_S181.get().clone()).map(drop) } };
     F PP_C522 pp_c522 |m| { crate::gen_pp::extra::leading_node_formatter_entry(m, PP_N89.get().clone(), &Nat::small(1024),
@@ -4358,8 +4359,9 @@ pp_closures! {
         PP_C732.get().clone()).map(drop) };
     P PP_C734 pp_c734 |m| { crate::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S180.get().clone(),
         PP_N89.get().clone(), true, false).map(drop) };
-    P PP_C735 pp_c735 |m| { { { { term_ident_parenthesizer(m)?; slean_pp::paren_entries::raw_ch_parenthesizer(m,
-        slean_init::core_data::init::prelude::char_of_nat(&Nat::small(96))).map(drop) }?;
+    P PP_C735 pp_c735 |m| { { { { term_ident_parenthesizer(m)?;
+        lean_calls::lean::pretty_printer::parenthesizer::raw_ch_parenthesizer(m,
+        lean_calls::init::prelude::char_of_nat(&Nat::small(96))).map(drop) }?;
         slean_pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::gen_pp::extra::symbol_parenthesizer(m, PP_S181.get().clone()).map(drop) } };
     P PP_C736 pp_c736 |m| { slean_pp::paren_entries::leading_node_parenthesizer(m, PP_N89.get().clone(), Nat::small(1024),

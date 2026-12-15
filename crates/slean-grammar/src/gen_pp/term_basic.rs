@@ -533,7 +533,7 @@ pub fn tactic_seq1_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> { 
 /// `Lean.Parser.Term.binderType.formatter`
 pub fn term_binder_type_formatter(m: &mut FormatterM<'_>, require_type: bool) -> Result<(),
         Exception> { if require_type.clone() { slean_pp::entries::node_formatter(m,
-        slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(), fclo({ let require_type = require_type.clone();
+        lean_calls::init::prelude::NULL_KIND.get().clone(), fclo({ let require_type = require_type.clone();
         Box::new(move |m: &mut FormatterM<'_>| { crate::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::gen_pp::extra::symbol_formatter(m,
         PP_S11.get().clone()).map(drop) }) })).map(drop) } else { crate::gen_pp::extra::optional_formatter(m,
@@ -631,7 +631,7 @@ pub fn term_struct_inst_field_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
 /// `Lean.Parser.Term.binderType.parenthesizer`
 pub fn term_binder_type_parenthesizer(m: &mut ParenthesizerM<'_>, require_type: bool) -> Result<(),
         Exception> { if require_type.clone() { slean_pp::paren_entries::node_parenthesizer(m,
-        slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(), pclo({ let require_type = require_type.clone();
+        lean_calls::init::prelude::NULL_KIND.get().clone(), pclo({ let require_type = require_type.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| { crate::gen_pp::extra::term_parser_parenthesizer(m,
         Nat::small(0)).map(drop)?; crate::gen_pp::extra::symbol_parenthesizer(m,
         PP_S11.get().clone()).map(drop) }) })).map(drop) } else { crate::gen_pp::extra::optional_parenthesizer(m,

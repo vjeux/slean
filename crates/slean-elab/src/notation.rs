@@ -572,7 +572,7 @@ mod en_imports {
         pub pap fn mk_unexpander_pap(attr_kind: lean_types::init::prelude::Syntax, pat: lean_types::init::prelude::Syntax, qrhs: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
             "l_Lean_Elab_Command_mkUnexpander___boxed" / 5;
         /// `evalOptPrio prio?`, as a MacroM closure.
-        pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
+        pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
     }
 }
 

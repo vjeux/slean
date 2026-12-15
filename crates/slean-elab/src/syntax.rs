@@ -447,7 +447,7 @@ use lean_types::monad::TermM;
 mod pd_imports {
     lean_obj::import! {
         /// `expandMacro? stx`, as a MacroM closure.
-        pub pap fn expand_macro_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f" / 3;
+        pub pap fn expand_macro_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f___boxed" / 3;
         /// `expandOptPrecedence stx`, as a MacroM closure.
         pub pap fn expand_opt_precedence_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_expandOptPrecedence___boxed" / 3;
     }
@@ -1293,7 +1293,7 @@ pub(crate) mod es_imports {
         /// `evalPrec stx`, as a MacroM closure.
         pub pap fn eval_prec_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_evalPrec___boxed" / 3;
         /// `evalOptPrio prio?`, as a MacroM closure.
-        pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
+        pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
         /// `mkNameFromParserSyntax catName stx` (private), as a MacroM closure.
         pub pap fn mk_name_from_parser_syntax_pap(cat: lean_types::init::prelude::Name, stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure =
             "l___private_Lean_Elab_Syntax_0__Lean_Elab_Command_mkNameFromParserSyntax___boxed" / 4;

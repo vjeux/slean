@@ -385,8 +385,8 @@ pub fn term_double_quoted_name() -> Parser {
         slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "doubleQuotedName"]), Nat::small(1024),
         slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("`")),
         slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_no_ws_before(LString::new(
-        "no space before")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::raw_ch(
-        slean_init::core_data::init::prelude::char_of_nat(&Nat::small(96)), false),
+        "no space before")), slean_parser::safe::entries::andthen(lean_calls::lean::parser::basic::raw_ch(
+        lean_calls::init::prelude::char_of_nat(&Nat::small(96)), false),
         crate::lean_globals::lean::parser::term::IDENT.get().clone()))))))
 }
 

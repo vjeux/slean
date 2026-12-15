@@ -34,7 +34,7 @@ lean_obj::import! {
     /// `elabSyntax stx` (CommandElabM): the new node kind.
     fn elab_syntax(m: &mut CommandM<'_>, stx: Syntax) -> Result<Name, Exception> = "l_Lean_Elab_Command_elabSyntax"(stx, m..2);
     /// `evalOptPrio prio?`, as a MacroM closure.
-    pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio" / 3;
+    pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
 }
 
 /// The namespaces open at `Lean/Elab/Macro.lean`'s quotations (their `hygieneInfo`).
