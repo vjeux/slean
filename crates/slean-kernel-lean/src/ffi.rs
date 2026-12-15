@@ -221,7 +221,7 @@ fn fast_query(
     lctx: &Obj,
     q: Query,
     args: &[&Obj],
-) -> Option<Result<Obj, Box<crate::exception::KernelError>>> {
+) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
     let kenv = to_kernel_env(elab_env);
     crate::nbe_bridge::kernel_query(&kenv, lctx, q, args)
 }
@@ -230,24 +230,24 @@ fn fast_query(
 /// otherwise (with `SLEAN_DEBUG=fast-kernel-check`, held against slean-kernel's).
 fn answer(
     q: Query,
-    fast: Option<Result<Obj, Box<crate::exception::KernelError>>>,
+    fast: Result<Result<Obj, Box<crate::exception::KernelError>>, String>,
     reference: impl FnOnce() -> Obj,
 ) -> Obj {
-    match crate::nbe_bridge::mode() {
+    let why = match crate::nbe_bridge::mode() {
         crate::nbe_bridge::Mode::Nbe => match fast {
-            Some(Ok(v)) => return except_ok(&v),
+            Ok(Ok(v)) => return except_ok(&v),
             // spec 014 FR31: Lean's exception, as the reference raises it.
-            Some(Err(ex)) => return ex.into_except(),
-            None => {}
+            Ok(Err(ex)) => return ex.into_except(),
+            Err(why) => why,
         },
         crate::nbe_bridge::Mode::Shadow => {
             let r = reference();
-            crate::nbe_bridge::compare_query(q, fast, &r);
+            crate::nbe_bridge::compare_query(q, fast.ok(), &r);
             return r;
         }
-        crate::nbe_bridge::Mode::Off => {}
-    }
-    crate::nbe_bridge::census(|| (q.label().into(), "entry".into()));
+        crate::nbe_bridge::Mode::Off => "the reference kernel alone".into(),
+    };
+    crate::nbe_bridge::census(|| (q.label().into(), why));
     reference()
 }
 

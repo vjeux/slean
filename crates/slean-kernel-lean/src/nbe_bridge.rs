@@ -2742,17 +2742,20 @@ pub(crate) fn kernel_query(
     lctx: &Obj,
     q: Query,
     args: &[&Obj],
-) -> Option<Result<Obj, Box<crate::exception::KernelError>>> {
-    if mode() == Mode::Off || args.iter().any(|a| crate::expr::has_mvar(a)) {
-        return None;
+) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
+    if mode() == Mode::Off {
+        return Err("the reference kernel alone".into());
     }
-    let decls = query_decls(lctx, args)?;
+    if args.iter().any(|a| crate::expr::has_mvar(a)) {
+        return Err(QUERY_MVAR.into());
+    }
+    let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
     with_known(|known| {
         let store = thaw_for(known, env);
         let based = decode_query(env, &store, known);
         known.store = Some(store.freeze());
-        based.ok()?;
-        let frozen = known.store.as_ref()?;
+        based.map_err(|v| format!("decoding: {}", v.label()))?;
+        let frozen = known.store.as_ref().ok_or("no store")?;
         let skip = FxHashSet::default();
         let loading = slean_kernel::Loading::new(Loader::new(
             env,
@@ -2769,9 +2772,9 @@ pub(crate) fn kernel_query(
         let kvt = &known.kvt;
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
-        let run = || -> Option<Result<Obj, Box<crate::exception::KernelError>>> {
+        let run = || -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
             if room < slean_kernel::tc::STACK_MARGIN {
-                return None;
+                return Err("no stack".into());
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
@@ -2795,8 +2798,8 @@ pub(crate) fn kernel_query(
                     let value = d.get_value().map(|v| dec.expr(&v));
                     let name = dec.name(d.get_user_name());
                     let fv = dec.name(d.get_name());
-                    if dec.unsupported.is_some() {
-                        return None;
+                    if let Some(why) = dec.unsupported {
+                        return Err(why.into());
                     }
                     outside.append(&mut dec.outside);
                     by_id = dec.by_id.take().unwrap_or_default();
@@ -2819,8 +2822,8 @@ pub(crate) fn kernel_query(
                 dec.by_id = Some(std::mem::take(&mut by_id));
                 dec.mdatas = mdatas.take();
                 let ids = args.iter().map(|a| dec.expr(a)).collect();
-                if dec.unsupported.is_some() {
-                    return None;
+                if let Some(why) = dec.unsupported {
+                    return Err(why.into());
                 }
                 outside.append(&mut dec.outside);
                 by_id = dec.by_id.take().unwrap_or_default();
@@ -2841,18 +2844,24 @@ pub(crate) fn kernel_query(
                     enc.fvars = fvars;
                     enc.mdatas = kvs;
                     enc.kvt = Some(kvt);
-                    enc.expr(e).map(Ok)
+                    enc.expr(e)
+                        .map(Ok)
+                        .ok_or_else(|| "a term not given back".into())
                 }
-                Ok(Err(b)) => Some(Ok(Obj::boxed(usize::from(b)))),
+                Ok(Err(b)) => Ok(Ok(Obj::boxed(usize::from(b)))),
                 // spec 014 FR31: Lean's exception, in the query's local context with the binders
                 // opened after it.
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
-                    let rej = e.detail.as_deref()?;
+                    let rej = e
+                        .detail
+                        .as_deref()
+                        .ok_or("a rejection the port does not report")?;
                     let base = Some((lctx, fvars));
                     encode_rejection(env, None, &tc.st, &e.msg, rej, (by_id, kvs, kvt), base)
                         .map(Err)
+                        .ok_or_else(|| "a term not given back".into())
                 }
-                Err(_) => None,
+                Err(e) => Err(format!("declined: {}", e.msg)),
             }
         };
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
@@ -2862,7 +2871,7 @@ pub(crate) fn kernel_query(
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
         known.keep_loaded(imported, fresh, asked);
-        r.ok().flatten()
+        r.unwrap_or_else(|_| Err("a panic".into()))
     })
 }
 
