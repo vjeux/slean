@@ -30,8 +30,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       must be built and replayed; SIGTERM to a building `lake` must stop its `lean` (exit 143,
       the child gone, no temporary file left); a failing rebuild must leave no `.slean` of the
       module, natively and through Lake's own build (SLEAN_OFF=lake-native); and a failed module's
-      report and its dependents' module-system warnings must be Lake's own build's; and a no-op
-      must run on a handful of threads whatever the core count. BIN is a
+      report and its dependents' module-system warnings must be Lake's own build's; a no-op must
+      run on a handful of threads whatever the core count; and `lake build --ansi` (a terminal's
+      mode) must run natively and show what Lake's own build shows. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -663,6 +664,68 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a no-op starts no pool of threads",
         code == 0 && threads <= 6,
         format!("no-op exit {code}, at most {threads} threads"),
+    );
+    // 18. Lake's ANSI mode (`--ansi`, as on a terminal) natively (spec 031 FR23): the same
+    // reports as Lake's own build in that mode, colored, only jobs with output, the spinner line
+    // cleared before each (compared as a terminal shows them: each line's text after its last
+    // carriage return, the clear-line sequence and leftover spinner lines dropped).
+    clean();
+    let ansi_log = scratch.join("ansi-native.log");
+    let ansi_log_s = ansi_log.to_string_lossy().into_owned();
+    let lake_log = format!("lake-native={ansi_log_s}");
+    let own = run_in(
+        &fw_root,
+        &lake,
+        &["build", "--ansi"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
+    clean();
+    let native = run_in(
+        &fw_root,
+        &lake,
+        &["build", "--ansi"],
+        &[native_env[0], ("SLEAN_LOG", lake_log.as_str())],
+    )?;
+    let on_terminal = |o: &Outcome| -> (i32, Vec<String>) {
+        let shown = |s: &str| -> String {
+            s.lines()
+                .map(|l| l.rsplit('\r').next().unwrap_or("").replace("\x1b[2K", ""))
+                .filter(|l| {
+                    !l.is_empty()
+                        && !['⣾', '⣷', '⣯', '⣟', '⡿', '⢿', '⣻', '⣽']
+                            .iter()
+                            .any(|c| l.starts_with(*c))
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+                + "\n"
+        };
+        let o = Outcome {
+            code: o.code,
+            out: shown(&o.out),
+            err: shown(&o.err),
+        };
+        let (code, lines) = comparable(&o, &fw_root);
+        let lines = lines
+            .into_iter()
+            .filter(|l| !l.contains("trace:") && !l.starts_with("info:"))
+            .collect();
+        (code, lines)
+    };
+    let (want, got) = (on_terminal(&own), on_terminal(&native));
+    let path = std::fs::read_to_string(&ansi_log).unwrap_or_default();
+    let colored = got.1.iter().any(|l| l.contains("\x1b[1;31m✖"));
+    step(
+        18,
+        "lake build --ansi natively, as Lake's own build",
+        path.lines().any(|l| l.starts_with("native:")) && want == got && colored,
+        format!(
+            "lake path: {path}\nLake's own build (exit {}):\n{}\nnative (exit {}):\n{}",
+            want.0,
+            want.1.join("\n"),
+            got.0,
+            got.1.join("\n")
+        ),
     );
     if failures.is_empty() {
         Ok(())

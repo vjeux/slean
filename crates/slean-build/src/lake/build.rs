@@ -446,6 +446,9 @@ pub struct BuildOptions {
     pub lake_output: bool,
     /// Lake's `BuildConfig.out` is stderr (`lake setup-file`) rather than stdout (`lake build`).
     pub lake_stderr: bool,
+    /// spec 031 FR23: Lake's ANSI mode (`--ansi`, or a terminal): reports colored and only with
+    /// output, and a spinner line of the running jobs.
+    pub ansi: bool,
     /// What runs each module's `lean` (spec 030 FR20); `None`: a fresh process each time.
     pub runner: Option<std::sync::Arc<dyn LeanRunner>>,
 }
@@ -467,6 +470,15 @@ pub trait LeanRunner: Send + Sync + std::fmt::Debug {
 /// Writes Lake's monitor output to the stream `opts` names.
 pub fn lake_write(opts: &BuildOptions, out: &str) {
     use std::io::Write;
+    if opts.ansi {
+        let text = super::ansi::render(out, opts.verbose);
+        if opts.lake_stderr {
+            super::ansi::write(&mut std::io::stderr().lock(), &text);
+        } else {
+            super::ansi::write(&mut std::io::stdout().lock(), &text);
+        }
+        return;
+    }
     let _ = if opts.lake_stderr {
         std::io::stderr().lock().write_all(out.as_bytes())
     } else {
@@ -2282,7 +2294,18 @@ impl Plan {
         let co_done: Vec<OnceLock<Option<Hash>>> = (0..n_co).map(|_| OnceLock::new()).collect();
         let logged = std::sync::Mutex::new(Vec::new());
         let failed_jobs = std::sync::Mutex::new(Vec::new());
+        // spec 031 FR23: the jobs running now, for the terminal's spinner line.
+        let running = super::ansi::Running::default();
         let job = |i: usize| {
+            let _running = (opts.ansi && opts.lake_output).then(|| {
+                running.start(if i < n {
+                    self.modules[i].name.to_string()
+                } else if i < n + n_co {
+                    format!("{}:c.o", self.modules[self.cos[i - n]].name)
+                } else {
+                    format!("{}:exe", self.exes[i - n - n_co].name)
+                })
+            });
             if i >= n {
                 // An object file or an executable: `None` when what it needs did not build.
                 let (r, caption) = if i < n + n_co {
@@ -2337,7 +2360,52 @@ impl Plan {
             }
         };
         self.lake_report_start(opts);
-        dag::run(&deps, &order_prio, opts.jobs, job);
+        // spec 031 FR23: Lake's monitor in ANSI mode rewrites a spinner line of the running jobs
+        // every 100 ms (`renderProgress`, `showProgress`: not under `-q`).
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            if opts.ansi && opts.lake_output && !opts.quiet {
+                s.spawn(|| {
+                    let mut frame = 0;
+                    while !stop.load(Ordering::Relaxed) {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                        if stop.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let done = finished.load(Ordering::Relaxed);
+                        let total = self.lake_job_count();
+                        let running = running.snapshot();
+                        if opts.lake_stderr {
+                            super::ansi::progress(
+                                &mut std::io::stderr().lock(),
+                                frame,
+                                done,
+                                total,
+                                &running,
+                            );
+                        } else {
+                            super::ansi::progress(
+                                &mut std::io::stdout().lock(),
+                                frame,
+                                done,
+                                total,
+                                &running,
+                            );
+                        }
+                        frame += 1;
+                    }
+                });
+            }
+            dag::run(&deps, &order_prio, opts.jobs, job);
+            stop.store(true, Ordering::Relaxed);
+        });
+        if opts.ansi && opts.lake_output {
+            if opts.lake_stderr {
+                super::ansi::finish(&mut std::io::stderr().lock());
+            } else {
+                super::ansi::finish(&mut std::io::stdout().lock());
+            }
+        }
         self.lake_report_end(opts);
         let mut report = BuildReport {
             modules: n,

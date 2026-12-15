@@ -138,6 +138,7 @@ fn no_build_failures_are_lakes() {
         dry_run: false,
         lake_output: true,
         lake_stderr: false,
+        ansi: false,
         runner: None,
     };
     let report = plan.build(&opts);

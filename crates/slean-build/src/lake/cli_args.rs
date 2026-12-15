@@ -14,6 +14,8 @@ pub struct Options {
     pub no_build: bool,
     pub rehash: bool,
     pub json: bool,
+    /// `--ansi` (`Some(true)`), `--no-ansi` (`Some(false)`), else Lake's `AnsiMode.auto`.
+    pub ansi: Option<bool>,
     /// Options and their arguments the native paths do not handle (by their spelling).
     pub other: Vec<String>,
 }
@@ -179,6 +181,8 @@ impl Invocation {
             "--rehash" => self.opts.rehash = true,
             "--json" => self.opts.json = true,
             "--text" => self.opts.json = false,
+            "--ansi" => self.opts.ansi = Some(true),
+            "--no-ansi" => self.opts.ansi = Some(false),
             "--dir" => self.opts.root_dir = Some(Self::take_arg(args)?),
             "--file" => self.opts.config_file = Some(Self::take_arg(args)?),
             n if LONG_WITH_ARG.contains(&n) => {
@@ -296,5 +300,19 @@ mod tests {
         assert_eq!(parse(&["build", "-d"]), Err(Unparsed));
         let i = parse(&["build", "--log-level", "info"]).unwrap();
         assert_eq!(i.opts.other, ["--log-level", "info"]);
+    }
+
+    /// spec 031 FR23: `--ansi` and `--no-ansi` force Lake's ANSI mode (else `AnsiMode.auto`).
+    #[test]
+    fn ansi_options_force_the_mode() {
+        let mode = |args: &[&str]| {
+            let mut i = parse(args).unwrap();
+            i.process_options().unwrap();
+            assert!(i.opts.other.is_empty(), "{:?}", i.opts.other);
+            i.opts.ansi
+        };
+        assert_eq!(mode(&["build"]), None);
+        assert_eq!(mode(&["build", "--ansi"]), Some(true));
+        assert_eq!(mode(&["build", "--ansi", "--no-ansi"]), Some(false));
     }
 }

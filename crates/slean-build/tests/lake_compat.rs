@@ -91,6 +91,7 @@ fn slean_with(
         dry_run,
         lake_output: false,
         lake_stderr: false,
+        ansi: false,
         runner,
     });
     (

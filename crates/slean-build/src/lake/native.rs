@@ -226,14 +226,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
-    // On a terminal Lake draws its progress line in ANSI (`useAnsi`), which the native report
-    // does not.
-    {
-        use std::io::IsTerminal;
-        if std::io::stdout().is_terminal() {
-            return Err("terminal".into());
-        }
-    }
+    // A terminal gets Lake's ANSI mode natively (spec 031 FR23: `BuildOptions::ansi`).
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if needs_lake_loader(&dir) {
         return build_through_lake(&inv, args);
@@ -266,6 +259,12 @@ fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
         dry_run: false,
         lake_output: true,
         lake_stderr: false,
+        // spec 031 FR23: Lake's `AnsiMode`: forced by `--ansi`/`--no-ansi`, else on for a
+        // terminal.
+        ansi: inv.opts.ansi.unwrap_or_else(|| {
+            use std::io::IsTerminal;
+            std::io::stdout().is_terminal()
+        }),
         runner: None,
     };
     let report = plan.build(&opts);
@@ -596,6 +595,7 @@ fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation)
         dry_run: false,
         lake_output: true,
         lake_stderr: true,
+        ansi: false,
         runner: None,
     };
     let mut setup = None;
