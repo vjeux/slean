@@ -187,7 +187,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "nbe-heavy",
-        "Each declaration after whose check a fast-kernel worker holds 256 MiB or more (`SLEAN_TUNE=nbe-heavy-mib`): its name, the worker's bytes, values and overlay terms. And each wait of a heavy worker for the run's heavy budget (spec 014 FR28).",
+        "Each declaration after whose check a fast-kernel worker holds 256 MiB or more (`SLEAN_TUNE=nbe-heavy-mib`): its name, the worker's bytes, values and overlay terms. And each declaration deferred by the run's heavy budget (spec 014 FR28).",
     ),
     e(
         "nbe-stats-decl",
@@ -487,7 +487,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "nbe-heavy-budget-mib",
-        "The MiB a fast-kernel run's heavy workers (256 MiB or more each) hold together before the next waits (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
+        "The MiB a fast-kernel run's heavy workers (128 MiB or more each) hold together before the next one's declaration is deferred (spec 014 FR28; default three quarters of the memory available to the process when the run starts).",
     ),
     e(
         "kcheck-cold-proofs",

@@ -671,6 +671,8 @@ pub(crate) struct Vk<
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
     heavy: Option<Box<heavy::Claim>>,
+    /// The ticket and bytes of the declaration whose check the gate deferred.
+    heavy_deferred: Option<(u64, usize)>,
 }
 
 /// Values the checker refers to.
@@ -1002,6 +1004,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             limit_hit: false,
             keep_levels: false,
             heavy: None,
+            heavy_deferred: None,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1237,7 +1240,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         fn map<K, T>(m: &FxHashMap<K, T>) -> usize {
             m.capacity() * (std::mem::size_of::<(K, T)>() + 1)
         }
-        let values = vec(&self.vals) + vec(&self.memo) + vec(&self.spine) + self.val_index.bytes();
+        let values = vec(&self.vals)
+            + vec(&self.memo)
+            + vec(&self.spine)
+            + self.val_index.bytes()
+            + vec(&self.big_nats)
+            + vec(&self.big_hashes)
+            + self.big_index.capacity() * 4;
         let envs =
             vec(&self.envs) + vec(&self.frame_vals) + self.env_index.bytes() + map(&self.collapsed);
         let overlay = self.st.local_bytes() + vec(&self.lctx);
@@ -1339,10 +1348,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.limit_hit = true;
             return decline("step budget exhausted");
         }
-        // A worker of under 2^20 values, environment nodes and overlay terms holds well under
-        // [`heavy::HEAVY_FROM`] (a Mathlib check's heaviest, 170 MiB, holds 2^21 values).
+        // A worker of under 2^18 values, environment nodes and overlay terms holds well under
+        // [`heavy::HEAVY_FROM`].
         if self.heavy.is_some()
-            && (self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 20
+            && (self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 18
         {
             self.heavy_poll()?;
         }
@@ -1350,46 +1359,58 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// spec 014 FR28: registers this worker's growth past [`heavy::HEAVY_FROM`] with the run's
-    /// gate, in steps of [`heavy::HEAVY_STEP`], waiting while the run's heavy workers hold its
-    /// budget (unless this declaration is the oldest of theirs).
+    /// gate, in steps of [`heavy::HEAVY_STEP`]; declines, deferring the declaration, when the
+    /// run's heavy workers then hold more than its budget and this declaration is not the
+    /// oldest of theirs.
     #[cold]
     #[inline(never)]
     fn heavy_poll(&mut self) -> R<()> {
         let held: usize = self.held_bytes().iter().sum();
-        let cancel = self.cancel;
         let Some(claim) = self.heavy.as_deref_mut() else {
             return Ok(());
         };
         if held < heavy::HEAVY_FROM || held < claim.held + heavy::HEAVY_STEP {
             return Ok(());
         }
-        let t = std::time::Instant::now();
         let more = held - claim.held;
         // Registered at once: the worker holds those bytes already.
         claim.held = held;
-        match claim
-            .gate
-            .grow(&mut claim.ticket, more, &|| cancel.is_some_and(|c| c()))
-        {
-            Ok(waited) => {
-                if waited {
-                    let (used, n) = claim.gate.held();
-                    slean_config::logln!(
-                        "nbe-heavy",
-                        "nbe-heavy: a worker holding {} MiB waited {} ms for the run's heavy budget ({} of {} MiB, {n} heavy declarations)",
-                        held >> 20,
-                        t.elapsed().as_millis(),
-                        used >> 20,
-                        claim.gate.budget() >> 20
-                    );
-                }
-                Ok(())
-            }
-            Err(()) => {
-                self.limit_hit = true;
-                decline("cancelled")
-            }
+        if claim.gate.grow(&mut claim.ticket, more) {
+            return Ok(());
         }
+        // Past the budget: this check stops, its session gives its bytes back, and the
+        // declaration is checked again when there is room for them (`Worker::check`'s caller).
+        let (used, n) = claim.gate.held();
+        slean_config::logln!(
+            "nbe-heavy",
+            "nbe-heavy: a worker holding {} MiB defers its declaration ({} of {} MiB, {n} heavy declarations)",
+            held >> 20,
+            used >> 20,
+            claim.gate.budget() >> 20
+        );
+        self.heavy_deferred = Some((claim.ticket, held));
+        self.limit_hit = true;
+        decline("deferred: the run's heavy declarations hold its memory budget")
+    }
+
+    /// The ticket and bytes of the declaration whose check [`Vk::heavy_poll`] deferred.
+    pub(crate) fn take_deferral(&mut self) -> Option<(u64, usize)> {
+        self.heavy_deferred.take()
+    }
+
+    /// Resumes, for a deferred declaration checked again, the claim of `ticket` whose `bytes`
+    /// the gate reserved ([`heavy::HeavyGate::try_reserve`]).
+    pub(crate) fn heavy_resume(&mut self, ticket: u64, bytes: usize) {
+        self.heavy_release();
+        if let Some(claim) = self.heavy.as_deref_mut() {
+            claim.ticket = ticket;
+            claim.held = bytes;
+        }
+    }
+
+    /// The run's heavy-declaration gate, if any.
+    pub(crate) fn heavy_gate(&self) -> Option<&heavy::HeavyGate> {
+        self.heavy.as_deref().map(|c| &*c.gate)
     }
 
     /// Gives back what this worker registered with the run's heavy-declaration gate (spec 014
