@@ -560,7 +560,7 @@ impl Todo {
 unsafe fn push_children(
     o: *mut lean_object,
     todo: &mut Todo,
-    visit: impl Fn(*mut lean_object) -> bool,
+    mut visit: impl FnMut(*mut lean_object) -> bool,
     on_external: unsafe extern "C-unwind" fn(lean_obj_arg) -> lean_obj_res,
 ) {
     let mut push = |c: *mut lean_object| {
@@ -763,27 +763,45 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
         if lean_is_scalar(o) || !is_unshared(o) {
             return;
         }
-        let mut todo = Todo::new(o);
         // spec 010 FR35: the census remembers which call marked each object
         let census = crate::rc_census::on();
         let mut marked = Vec::new();
-        while let Some(o) = todo.pop() {
-            if !lean_is_scalar(o) && is_unshared(o) {
-                if census {
-                    marked.push(o as usize);
-                }
-                let rc = lean_internal_get_rc(o);
-                lean_internal_set_rc(
-                    o,
-                    if rc < 0 || -rc <= LEAN_RC_STICKY_DROP {
-                        LEAN_RC_STICKY
-                    } else {
-                        -rc
-                    },
-                );
-                let visit = |c: *mut lean_object| !lean_is_scalar(c) && is_unshared(c);
-                push_children(o, &mut todo, visit, mark_mt_fn);
+        // spec 010 FR39: an object is marked when it is pushed, not when it is popped, so a child
+        // that several parents share is pushed once (a shared DAG's edges cost a header read each,
+        // not a push and a pop), and a leaf (no children) is marked without a push. The order
+        // cannot matter: until marked, only this thread holds these objects.
+        let mut mark = |o: *mut lean_object| {
+            if census {
+                marked.push(o as usize);
             }
+            let rc = lean_internal_get_rc(o);
+            lean_internal_set_rc(
+                o,
+                if rc < 0 || -rc <= LEAN_RC_STICKY_DROP {
+                    LEAN_RC_STICKY
+                } else {
+                    -rc
+                },
+            );
+        };
+        mark(o);
+        let mut todo = Todo::new(o);
+        while let Some(o) = todo.pop() {
+            let visit = |c: *mut lean_object| {
+                if lean_is_scalar(c) || !is_unshared(c) {
+                    return false;
+                }
+                mark(c);
+                // a leaf (no children: a scalar array, string or big number, or a constructor
+                // without object fields) is not pushed
+                let tag = lean_ptr_tag(c);
+                if tag <= LeanMaxCtorTag {
+                    lean_ctor_num_objs(c) != 0
+                } else {
+                    !matches!(tag, LeanScalarArray | LeanString | LeanMPZ)
+                }
+            };
+            push_children(o, &mut todo, visit, mark_mt_fn);
         }
         if census {
             crate::rc_census::marked(&marked);

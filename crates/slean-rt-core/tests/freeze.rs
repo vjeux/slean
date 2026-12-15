@@ -187,3 +187,48 @@ fn a_never_freed_thunk_freezes_its_value() {
         lean_dec(shared);
     }
 }
+
+/// spec 010 FR39: marking a graph multi-threaded marks each object once, however many parents
+/// share it: a node whose two fields are the same child, a child shared by many parents, leaves
+/// (a constructor without object fields, a string) and an object several references hold, whose
+/// count is kept (negated) rather than reset.
+#[test]
+fn marking_a_shared_dag_marks_each_object_once() {
+    // SAFETY: objects built and owned here, single-threaded until marked.
+    unsafe {
+        let leaf = ctor(&[lean_box(1)]);
+        let s = lean_mk_string(c"shared".as_ptr());
+        // a chain of nodes each holding its child twice: two references to every child
+        let mut chain = ctor(&[leaf, s]);
+        let mut nodes = vec![chain];
+        for _ in 0..20 {
+            lean_inc(chain);
+            chain = ctor(&[chain, chain]);
+            nodes.push(chain);
+        }
+        // 64 parents sharing the chain's top
+        let arr = lean_alloc_array(64, 64);
+        for i in 0..64 {
+            lean_inc(chain);
+            lean_array_set_core(arr, i, ctor(&[chain, lean_box(i)]));
+        }
+        lean_dec(chain);
+        lean_mark_mt(arr);
+        assert!(lean_internal_get_rc(arr) == -1);
+        for i in 0..64 {
+            assert_eq!(lean_internal_get_rc(lean_array_get_core(arr, i)), -1);
+        }
+        // the top: 64 parents' references; below it, each node two (its parent's fields)
+        assert_eq!(lean_internal_get_rc(*nodes.last().unwrap()), -64);
+        for &n in &nodes[1..nodes.len() - 1] {
+            assert_eq!(lean_internal_get_rc(n), -2);
+        }
+        assert_eq!(lean_internal_get_rc(nodes[0]), -2);
+        assert_eq!(lean_internal_get_rc(leaf), -1);
+        assert_eq!(lean_internal_get_rc(s), -1);
+        // marking again changes nothing
+        lean_mark_mt(arr);
+        assert_eq!(lean_internal_get_rc(*nodes.last().unwrap()), -64);
+        lean_dec(arr);
+    }
+}
