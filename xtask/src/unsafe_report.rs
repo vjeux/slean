@@ -267,7 +267,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +1 (perf-jit, spec 002 FR30, B0): ffi::null_global_filler calls slean-ir's filler by its symbol.
     // +3 (runtime, spec 011 FR19): the exported slots' walk (dynsym::object_slots), an object
     // global's value (dynsym::slot_obj) and the recorded cells handed over (init_snapshot::stop).
-    ("lean-obj", 155),
+    // -6 (runtime, vjeux's Dec 15 ask to shrink the budgets): LString's size and capacity read in one
+    // helper, copy_nonlinear and LScalarArray::from_slice through the functions that
+    // already do the same, and the array builder's push through LArray::push.
+    ("lean-obj", 149),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the

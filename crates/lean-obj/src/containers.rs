@@ -275,11 +275,8 @@ impl<T: Value> ArrayMut<'_, T> {
 
     /// Appends `v` (growing the array as Lean's `Array.push` does).
     pub fn push(&mut self, v: T) {
-        let a = std::mem::replace(&mut self.arr.obj, Obj::boxed(0));
-        // SAFETY: lean_array_push consumes the exclusive array and the element and returns the
-        // (possibly moved) array, still exclusive.
-        self.arr.obj =
-            unsafe { Obj::from_raw(lean_array_push(a.into_raw(), v.into_obj().into_raw())) };
+        // in place: the array is exclusive
+        *self.arr = std::mem::take(&mut *self.arr).push(v);
     }
 
     /// Removes and returns the last element, `None` when empty.
@@ -397,6 +394,13 @@ impl LString {
         unsafe { lean_string_len(self.obj.as_raw()) }
     }
 
+    /// The size in bytes (NUL included) and the capacity of the string object.
+    fn size_cap(&self) -> (usize, usize) {
+        let p = self.obj.as_raw();
+        // SAFETY: a string object's header fields.
+        unsafe { (lean_string_size(p), lean_string_capacity(p)) }
+    }
+
     /// `String.markLinear`: sets the linear bit (in place when exclusive, else on a copy, as
     /// Lean's `lean_string_mark_linear` does through `lean_string_ensure_exclusive`).
     pub fn mark_linear(self) -> LString {
@@ -404,8 +408,7 @@ impl LString {
         let s = if self.obj.is_exclusive() {
             self
         } else {
-            // SAFETY: a string object's header field.
-            let cap = unsafe { lean_string_capacity(self.obj.as_raw()) };
+            let (_, cap) = self.size_cap();
             self.copy_nonlinear_unchecked(cap)
         };
         mark_linear_exclusive(&s.obj);
@@ -428,20 +431,7 @@ impl LString {
                 b"string marked by `String.markLinear` was used non-linearly",
             );
         }
-        let p = self.obj.as_raw();
-        // SAFETY: a fresh string object with the source's size (bytes and NUL) and length and a
-        // capacity of at least that size; the bytes copied are valid UTF-8 with their NUL.
-        unsafe {
-            let size = lean_string_size(p);
-            let o = lean_alloc_string(size, cap.max(size), lean_string_len(p));
-            if lean_string_is_marked_linear(p) {
-                lean_string_mark_linear_core(o);
-            }
-            std::ptr::copy_nonoverlapping(lean_string_cstr(p), lean_string_wcstr(o), size);
-            LString {
-                obj: Obj::from_raw(o),
-            }
-        }
+        self.copy_nonlinear_unchecked(cap)
     }
 
     /// Room for `extra` more bytes, by Lean's growth rules: a shared string is copied with
@@ -449,9 +439,7 @@ impl LString {
     /// `capacity + size + extra` (`string_ensure_capacity`), keeping the linear mark.
     pub fn reserve(self, extra: usize) -> LString {
         self.check();
-        let p = self.obj.as_raw();
-        // SAFETY: a string object's header fields.
-        let (size, cap) = unsafe { (lean_string_size(p), lean_string_capacity(p)) };
+        let (size, cap) = self.size_cap();
         if !self.obj.is_exclusive() {
             return self.copy_nonlinear((size + extra) * 2);
         }
@@ -465,7 +453,8 @@ impl LString {
     /// `copy_nonlinear` without the linearity check (an exclusive string's reallocation).
     fn copy_nonlinear_unchecked(&self, cap: usize) -> LString {
         let p = self.obj.as_raw();
-        // SAFETY: as in `copy_nonlinear`.
+        // SAFETY: a fresh string object with the source's size (bytes and NUL) and length and a
+        // capacity of at least that size; the bytes copied are valid UTF-8 with their NUL.
         unsafe {
             let size = lean_string_size(p);
             let o = lean_alloc_string(size, cap.max(size), lean_string_len(p));
@@ -504,9 +493,7 @@ impl LString {
         self.check();
         let mut buf = [0u8; 4];
         let t = c.encode_utf8(&mut buf);
-        let p = self.obj.as_raw();
-        // SAFETY: a string object's header fields.
-        let (size, cap) = unsafe { (lean_string_size(p), lean_string_capacity(p)) };
+        let (size, cap) = self.size_cap();
         let s = if self.obj.is_exclusive() && size + 4 <= cap {
             self
         } else {
@@ -533,8 +520,7 @@ impl LString {
         let s = if self.obj.is_exclusive() {
             self
         } else {
-            // SAFETY: a string object's header field.
-            let cap = unsafe { lean_string_capacity(self.obj.as_raw()) };
+            let (_, cap) = self.size_cap();
             self.copy_nonlinear(cap)
         };
         // SAFETY: the only reference; an ASCII byte replaces an ASCII byte, so the bytes stay

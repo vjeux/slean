@@ -72,14 +72,7 @@ impl<E: ScalarElem> LScalarArray<E> {
     }
 
     pub fn from_slice(v: &[E]) -> Self {
-        let a = Self::with_capacity(v.len());
-        // SAFETY: the fresh array (the only reference) has capacity for `v.len()` elements; its
-        // size is set after they are copied.
-        unsafe {
-            let p = a.obj.as_raw();
-            std::ptr::copy_nonoverlapping(v.as_ptr(), lean_sarray_cptr(p) as *mut E, v.len());
-            (*lean_to_sarray(p)).m_size = v.len();
-        }
+        let a = Self::copy_with_capacity(v, v.len());
         a.check();
         a
     }
