@@ -3003,6 +3003,45 @@ mod buffers_tests {
         assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
     }
 
+    /// spec 014 FR30: a region's rollback carries what it found about older values (a memo field
+    /// naming a literal it made is made again past the rollback), and a region that found what
+    /// it cannot carry (a closure) is kept.
+    #[test]
+    fn a_rollback_carries_what_it_found_about_older_values() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let old = w.mk_nat_small(1);
+        let x = w.mk_app(w.w.nat_succ, old);
+        let m = w.region_mark();
+        for i in 0..20 {
+            w.mk_nat_small(100 + i);
+        }
+        let found = w.mk_nat_small(2);
+        w.memo_mut(x).whnf = found;
+        let r = w.region_close(m, Ok(old)).expect("a result");
+        assert_eq!(r, old);
+        assert_eq!(w.region_rollbacks, 1, "rolled back");
+        let carried = w.memo(x).whnf;
+        assert_eq!(
+            w.node(carried),
+            Node::new(Tag::Nat, false, 2, 0, 0, 0),
+            "carried"
+        );
+        // A closure found about an older value: the region is kept.
+        let m = w.region_mark();
+        for i in 0..20 {
+            w.mk_nat_small(200 + i);
+        }
+        let y = w.mk_app(w.w.nat_succ, carried);
+        let _ = y;
+        let lam = w.intern(Node::new(Tag::Lam, false, 0, 0, 0, 0));
+        w.memo_mut(x).ty = lam;
+        w.region_close(m, Ok(old)).expect("a result");
+        assert_eq!(w.region_rollbacks, 1, "kept");
+        assert_eq!(w.memo(x).ty, lam);
+    }
+
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
     /// session ends.
     #[test]
