@@ -671,7 +671,9 @@ pub mod nat {
         let a = if ctx.is_empty() {
             RArray::leaf(nat_lit(&Nat::small(0)))
         } else {
-            lc::data::r_array::of_array(LArray::from_vec(ctx.to_vec()))
+            lean_obj::retype(slean_data::data::rarray::of_array(lean_obj::retype(
+                LArray::from_vec(ctx.to_vec()),
+            )))
         };
         r_array_to_expr(
             m,
@@ -1373,7 +1375,9 @@ pub mod int {
         let a = if ctx.is_empty() {
             RArray::leaf(slean_data::vocab::expr3::mk_int_lit(&int(0)))
         } else {
-            lc::data::r_array::of_array(LArray::from_vec(ctx.to_vec()))
+            lean_obj::retype(slean_data::data::rarray::of_array(lean_obj::retype(
+                LArray::from_vec(ctx.to_vec()),
+            )))
         };
         r_array_to_expr(m, konst(N_INT.get()), a)
     }

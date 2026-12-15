@@ -131,7 +131,8 @@ fn unfold_definition_any_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     if let Some(n) = e.get_app_fn().const_name() {
         // `isIrreducible declName`.
         let st = m.with_env_ref(|env| {
-            lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone())
+            slean_env::reducibility_attrs::get_reducibility_status_core_ex(env.clone(), n.clone())
+                as u8
         });
         if st == 2 {
             return Ok(None);

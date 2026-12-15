@@ -1196,7 +1196,11 @@ pub fn simprocs_add(
 
 /// `{} : Simprocs`.
 pub fn simprocs_empty() -> Simprocs {
-    let empty_tree = lc::meta::discr_tree::basic::empty::<SimprocEntry>;
+    let empty_tree = || {
+        lean_obj::retype::<_, lean_types::lean::meta::discr_tree::types::DiscrTree<SimprocEntry>>(
+            slean_meta::discr_tree::basic::exports::empty(),
+        )
+    };
     let empty_set = || PersistentHashSet::<Name>::empty().into_obj();
     Simprocs::mk(
         empty_tree(),
