@@ -6,10 +6,10 @@
 //! then walks the imports its preload file lists (a module setup: `imports` and their
 //! `importArts`) with slean-env's part memo recording: every dependency module's parts read once,
 //! kept frozen, nothing finalized and no initializer run. It then serves jobs on a Unix socket, one
-//! connection each: a JSON line `{"args": [...], "stdout": FILE, "stderr": FILE, "walk": FILE}`,
-//! the arguments Lake gives `lean` and a module setup of the job's own imports, which the server
-//! walks first (the parts of modules the build made since are read and kept then). Each job runs
-//! in a child forked from the warm server (`fork_runtime`), its
+//! connection each: a JSON line `{"args": [...], "stdout": FILE, "stderr": FILE}`, the arguments
+//! Lake gives `lean`. The server reads no module after its preload (a read would start pools,
+//! whose threads no fork may outlive), so a child reads the modules the build made since itself.
+//! Each job runs in a child forked from the warm server (`fork_runtime`), its
 //! standard streams on those files (`redirect_stdio`), as `lean <args>` (`run_shell`): its import
 //! takes the kept parts instead of opening, mapping and validating the files again, and is
 //! otherwise a fresh process's. The server answers with the child's pid (`{"pid": N}`) once it
@@ -245,12 +245,6 @@ impl Server {
             answer(&conn, serde_json::json!({ "declined": "malformed job" }));
             return None;
         };
-        // The job's own imports, read here first (kept for every later child too); a walk that
-        // fails leaves the child to read, and report, for itself.
-        if let Some(walk) = job.get("walk").and_then(|v| v.as_str()) {
-            let _ = preload_walk(Path::new(walk));
-            slean_olean::prevalidate::quiesce();
-        }
         match slean_rt::task::fork_runtime() {
             Err(e) => {
                 answer(&conn, serde_json::json!({ "declined": e }));

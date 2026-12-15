@@ -16,7 +16,7 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// A running fork-server and where its jobs' output goes.
 #[derive(Debug)]
@@ -28,6 +28,12 @@ pub struct ForkServer {
     socket: PathBuf,
     child: Mutex<Option<std::process::Child>>,
     seq: AtomicUsize,
+    /// The jobs forked, and the time they waited for the server (from the request to the child's
+    /// pid), in all and at most, in microseconds: `SLEAN_LOG=fork-server` reports them when the
+    /// build ends.
+    forked: AtomicUsize,
+    waited_us: AtomicU64,
+    max_wait_us: AtomicU64,
     /// Set once the server failed: every job then runs in a fresh process.
     broken: AtomicBool,
 }
@@ -126,6 +132,9 @@ impl ForkServer {
             socket,
             child: Mutex::new(Some(child)),
             seq: AtomicUsize::new(0),
+            forked: AtomicUsize::new(0),
+            waited_us: AtomicU64::new(0),
+            max_wait_us: AtomicU64::new(0),
             broken: AtomicBool::new(false),
         })
     }
@@ -162,14 +171,7 @@ impl LeanRunner for ForkServer {
         let n = self.seq.fetch_add(1, Ordering::Relaxed);
         let out = self.dir.join(format!("{n}.out"));
         let err = self.dir.join(format!("{n}.err"));
-        // What the server walks before forking the job, so that every part its child reads was
-        // read in the server, those of modules this build made included: the module's own imports
-        // and the artifacts its setup lists, at its level.
-        let walk = self.dir.join(format!("{n}.walk.json"));
-        let walk = match walk_setup(args) {
-            Some(v) if std::fs::write(&walk, v.to_string()).is_ok() => Some(walk),
-            _ => None,
-        };
+        let asked = std::time::Instant::now();
         let mut conn = match UnixStream::connect(&self.socket) {
             Ok(c) => c,
             Err(e) => {
@@ -181,7 +183,6 @@ impl LeanRunner for ForkServer {
             "args": args,
             "stdout": out.display().to_string(),
             "stderr": err.display().to_string(),
-            "walk": walk.as_ref().map(|w| w.display().to_string()),
         });
         if writeln!(conn, "{job}").and_then(|_| conn.flush()).is_err() {
             self.fail("the server closed the connection");
@@ -209,6 +210,10 @@ impl LeanRunner for ForkServer {
             }
             return None;
         };
+        let waited = asked.elapsed().as_micros() as u64;
+        self.forked.fetch_add(1, Ordering::Relaxed);
+        self.waited_us.fetch_add(waited, Ordering::Relaxed);
+        self.max_wait_us.fetch_max(waited, Ordering::Relaxed);
         // The files `lean` writes, from its arguments: a stopped build removes them (spec 031 FR22).
         let written: Vec<PathBuf> = args
             .windows(2)
@@ -239,9 +244,6 @@ impl LeanRunner for ForkServer {
         let stderr = std::fs::read(&err).unwrap_or_default();
         let _ = std::fs::remove_file(&out);
         let _ = std::fs::remove_file(&err);
-        if let Some(w) = &walk {
-            let _ = std::fs::remove_file(w);
-        }
         Some(Ok(std::process::Output {
             status,
             stdout,
@@ -250,36 +252,18 @@ impl LeanRunner for ForkServer {
     }
 }
 
-/// The module setup the server walks before a job (`lean <file> … --setup <setup>`): the job's
-/// setup with the imports of the file's header and whether it is a `module`.
-fn walk_setup(args: &[String]) -> Option<serde_json::Value> {
-    let setup = args
-        .windows(2)
-        .find(|w| w[0] == "--setup")
-        .map(|w| PathBuf::from(&w[1]))?;
-    let file = args.iter().find(|a| a.ends_with(".lean"))?;
-    let header = super::header::parse_header(&std::fs::read_to_string(file).ok()?).ok()?;
-    let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(setup).ok()?).ok()?;
-    let imports: Vec<serde_json::Value> = header
-        .imports
-        .iter()
-        .map(|i| {
-            serde_json::json!({
-                "module": i.module.to_string(),
-                "importAll": i.import_all,
-                "isExported": i.is_exported,
-                "isMeta": i.is_meta,
-            })
-        })
-        .collect();
-    let o = v.as_object_mut()?;
-    o.insert("imports".into(), serde_json::Value::Array(imports));
-    o.insert("isModule".into(), serde_json::Value::Bool(header.is_module));
-    Some(v)
-}
-
 impl Drop for ForkServer {
     fn drop(&mut self) {
+        let forked = self.forked.load(Ordering::Relaxed);
+        if forked > 0
+            && let Some(t) = slean_config::log("fork-server")
+        {
+            t.write(&format!(
+                "fork-server: {forked} jobs forked, waiting {:.2} s in all for the server (at most {:.2} s)\n",
+                self.waited_us.load(Ordering::Relaxed) as f64 / 1e6,
+                self.max_wait_us.load(Ordering::Relaxed) as f64 / 1e6
+            ));
+        }
         if let Some(mut c) = self.child.lock().unwrap_or_else(|e| e.into_inner()).take() {
             let _ = c.kill();
             let _ = c.wait();
