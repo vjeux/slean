@@ -19,6 +19,10 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       longest dependency chain (crates weighted by their Rust source bytes; spec 016 FR58).
       --add-free-edges: adds those of them that lengthen no chain and form no cycle, most references
       first (slean-ir gains none).
+      --move FROM:MODULE,MODULE… --to CRATE[:DEP,DEP…]: what moving those modules (Rust paths under
+      FROM's src) to CRATE would do: the longest chain before and after (crates weighted by their
+      Rust source bytes), and the references the move makes direct; a CRATE not in the workspace is a
+      new crate on the DEPs (spec 016 FR58).
       --add-edges-off-critical-path: also those that only lengthen their crate's own chain, the
       longest one (the cold build's critical path) unchanged.
   direct-calls --unwrap-args <callee>[,<callee>...] [--crate <crate>|all]
@@ -2101,6 +2105,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut list = false;
     let mut add_deps = false;
     let mut edges = false;
+    let mut move_from: Option<(String, Vec<String>)> = None;
+    let mut move_to: Option<String> = None;
     let mut free_edges = false;
     let mut off_critical = false;
     let mut unwrap: Option<String> = None;
@@ -2124,6 +2130,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--list" => list = true,
             "--add-deps" => add_deps = true,
             "--edges" => edges = true,
+            "--move" => {
+                let spec = args.next().ok_or("--move needs FROM:MODULE,MODULE…")?;
+                let (from, mods) = spec
+                    .split_once(':')
+                    .ok_or("--move needs FROM:MODULE,MODULE…")?;
+                move_from = Some((
+                    from.to_string(),
+                    mods.split(',').map(|m| m.trim().to_string()).collect(),
+                ));
+            }
+            "--to" => move_to = Some(args.next().ok_or("--to needs a crate")?),
             "--add-free-edges" => free_edges = true,
             "--add-edges-off-critical-path" => off_critical = true,
             "--unwrap-args" => unwrap = Some(args.next().ok_or("--unwrap-args needs callees")?),
@@ -2164,6 +2181,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             } else {
                 " and no crate's own chain longer"
             }
+        );
+        return Ok(());
+    }
+    if let Some((from, mods)) = &move_from {
+        let to = move_to
+            .as_deref()
+            .ok_or("--move needs --to CRATE[:DEP,DEP…]")?;
+        let (to, new_deps) = match to.split_once(':') {
+            Some((t, d)) => (t, d.split(',').map(str::to_string).collect::<Vec<_>>()),
+            None => (to, Vec::new()),
+        };
+        print!(
+            "{}",
+            crate::direct_calls_classify::move_report(
+                &util::repo_root(),
+                from,
+                mods,
+                to,
+                &new_deps
+            )?
         );
         return Ok(());
     }

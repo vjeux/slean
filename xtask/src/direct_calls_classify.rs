@@ -792,3 +792,127 @@ pub fn list(root: &Path, only: Option<&str>) -> String {
     }
     out
 }
+
+/// spec 016 FR58: what moving the modules `mods` (Rust paths under `from`'s `src`) to the crate
+/// `to` would do, before any code moves: the longest dependency chain (crates weighted by their
+/// Rust source bytes, as `--edges` weighs them) before and after, `from`'s and `to`'s own finish,
+/// and the counted references into those modules that `to` would let their callers make direct.
+/// A `to` that is no crate yet is a new one depending on `new_deps`, `from` and the callers that
+/// need it depending on it (a caller it would put in a cycle keeps its reference).
+pub fn move_report(
+    root: &Path,
+    from: &str,
+    mods: &[String],
+    to: &str,
+    new_deps: &[String],
+) -> Result<String, String> {
+    let mut deps = dependency_graph(root);
+    if !deps.contains_key(from) {
+        return Err(format!("direct-calls --move: no crate {from}"));
+    }
+    let mut weight: BTreeMap<String, u64> = deps
+        .keys()
+        .map(|k| {
+            let mut files = vec![];
+            crate::util::walk(&root.join("crates").join(k).join("src"), &mut files);
+            let bytes = files
+                .iter()
+                .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+                .filter_map(|f| f.metadata().ok())
+                .map(|m| m.len())
+                .sum();
+            (k.clone(), bytes)
+        })
+        .collect();
+    let src = root.join("crates").join(from).join("src");
+    let mut moved = 0u64;
+    for m in mods {
+        let rel = m.replace("::", "/");
+        let file = src.join(format!("{rel}.rs"));
+        let mut files = vec![];
+        crate::util::walk(&src.join(&rel), &mut files);
+        let n: u64 = std::iter::once(file)
+            .chain(files)
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+            .filter_map(|f| f.metadata().ok())
+            .map(|m| m.len())
+            .sum();
+        if n == 0 {
+            return Err(format!("direct-calls --move: no module {m} in {from}"));
+        }
+        moved += n;
+    }
+    let base = finish_times(&deps, &weight);
+    let longest = |f: &BTreeMap<String, u64>| f.values().copied().max().unwrap_or(0).max(1);
+    let base_max = longest(&base);
+    let new_crate = !deps.contains_key(to);
+    if new_crate {
+        deps.insert(to.to_string(), new_deps.iter().cloned().collect());
+        deps.entry(from.to_string())
+            .or_default()
+            .insert(to.to_string());
+        weight.insert(to.to_string(), 0);
+    }
+    *weight.get_mut(from).expect("from") -= moved.min(weight[from]);
+    *weight.entry(to.to_string()).or_default() += moved;
+    let in_moved = |port: &str| {
+        mods.iter().any(|m| {
+            port.strip_prefix(m.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+        })
+    };
+    let refs: Vec<Classed> = classify(root, None)
+        .into_iter()
+        .filter(|c| c.owner == from && in_moved(&c.port))
+        .collect();
+    let mut resolved: BTreeMap<String, usize> = BTreeMap::new();
+    let mut kept: BTreeMap<String, usize> = BTreeMap::new();
+    for c in &refs {
+        let reach = closures(&deps);
+        let reaches = |a: &str, b: &str| reach.get(a).is_some_and(|s| s.contains(b));
+        let ok = if c.krate == to || reaches(&c.krate, to) {
+            true
+        } else if !reaches(to, &c.krate) && c.krate != from {
+            // The caller gains the dependency (the new crate's, or one the move makes free).
+            deps.entry(c.krate.clone())
+                .or_default()
+                .insert(to.to_string());
+            true
+        } else {
+            false
+        };
+        *if ok { &mut resolved } else { &mut kept }
+            .entry(c.krate.clone())
+            .or_default() += 1;
+    }
+    let after = finish_times(&deps, &weight);
+    let pct = |new: u64, old: u64| (new as f64 / old.max(1) as f64 - 1.0) * 100.0;
+    let list = |m: &BTreeMap<String, usize>| {
+        m.iter()
+            .map(|(k, n)| format!("{k} {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Ok(format!(
+        "direct-calls --move: {} module(s), {} KB of {from} to {to}{}\n  longest chain {:+.1}% ({} -> {} KB)\n  {from} finishes {:+.1}%, {to} finishes {}\n  references made direct: {} ({})\n  references kept (the caller is {to}'s dependency): {} ({})\n",
+        mods.len(),
+        moved / 1024,
+        if new_crate {
+            format!(" (a new crate on {})", new_deps.join(", "))
+        } else {
+            String::new()
+        },
+        pct(longest(&after), base_max),
+        base_max / 1024,
+        longest(&after) / 1024,
+        pct(after[from], base[from]),
+        match base.get(to) {
+            Some(&b) => format!("{:+.1}%", pct(after[to], b)),
+            None => format!("at {} KB", after[to] / 1024),
+        },
+        resolved.values().sum::<usize>(),
+        list(&resolved),
+        kept.values().sum::<usize>(),
+        list(&kept),
+    ))
+}
