@@ -5,6 +5,7 @@ pub mod random;
 pub mod array;
 pub mod byte_array;
 pub mod format;
+pub mod hashable;
 pub mod list;
 pub mod repr;
 pub mod string;

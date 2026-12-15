@@ -1851,3 +1851,98 @@ fn repr_instance_lambdas_match_lean() {
     );
     assert_eq!(fmt(r::inst_repr_usize_lam(7, &prec)), "7");
 }
+
+/// spec 002 FR29: the compiled lambdas of Init.Data.ToString.Basic's, Init.Data.Hashable's and
+/// Init.Data.Format's instances agree with stock Lean v4.36.0 (`toString (some "a b")` is
+/// `(some (a b))`, `hash ((1 : Nat), (2 : Nat))` is 16582581243253999004, ...).
+#[test]
+fn to_string_hashable_and_format_lambdas_match_lean() {
+    use slean_init::core_data::init::data::format::basic as fb;
+    use slean_init::core_data::init::data::format::instances::inst_to_format_pos_raw_lam;
+    use slean_init::core_data::init::data::format::syntax as fs;
+    use slean_init::core_data::init::data::hashable::inst_hashable_prod_lam;
+    use slean_init::core_data::init::data::to_string::basic as ts;
+    let st = |o: lean_obj::Obj| LString::from_obj(o).as_str().to_string();
+    assert_eq!(st(ts::inst_to_string_bool_lam(1)), "true");
+    assert_eq!(st(ts::inst_to_string_bool_lam(0)), "false");
+    let id = || Closure::from_fn(1, |a| a[0].clone()).into_obj();
+    let nat_str = || Closure::from_fn(1, |a| s(&nat_of(&a[0]).to_string()).into_obj()).into_obj();
+    let some = |x: lean_obj::Obj| lean_types::Option::some(x).into_obj();
+    assert_eq!(
+        st(ts::inst_to_string_option_lam(
+            id(),
+            some(s("a b").into_obj())
+        )),
+        "(some (a b))"
+    );
+    assert_eq!(
+        st(ts::inst_to_string_option_lam(
+            id(),
+            some(s("[x y]").into_obj())
+        )),
+        "(some [x y])"
+    );
+    assert_eq!(
+        st(ts::inst_to_string_option_lam(
+            nat_str(),
+            some(Nat::small(5).into_obj())
+        )),
+        "(some 5)"
+    );
+    assert_eq!(
+        st(ts::inst_to_string_option_lam(
+            id(),
+            lean_types::Option::<lean_obj::Obj>::none().into_obj()
+        )),
+        "none"
+    );
+    let pair =
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(Nat::small(1).into_obj(), s("x y").into_obj());
+    assert_eq!(
+        st(ts::inst_to_string_prod_lam(
+            nat_str(),
+            id(),
+            pair.into_obj()
+        )),
+        "(1, x y)"
+    );
+    assert_eq!(st(ts::inst_to_string_string_lam(&s("q").into_obj())), "q");
+    let h = || nat_hashable().into_obj();
+    let p12 = Prod::<lean_obj::Obj, lean_obj::Obj>::new(
+        Nat::small(1).into_obj(),
+        Nat::small(2).into_obj(),
+    );
+    assert_eq!(
+        inst_hashable_prod_lam(h(), h(), p12.into_obj()),
+        16582581243253999004
+    );
+    let pbig = Prod::<lean_obj::Obj, lean_obj::Obj>::new(
+        Nat::small(123456789).into_obj(),
+        Nat::small(987654321).into_obj(),
+    );
+    assert_eq!(
+        inst_hashable_prod_lam(h(), h(), pbig.into_obj()),
+        8318846314971339648
+    );
+    // `text "ab" ++ line ++ "c"` through the Format lambdas, rendered by `instToStringFormat`.
+    let f = fb::format_inst_append_lam(
+        fb::format_inst_append_lam(
+            fb::inst_to_format_string_lam(s("ab").into_obj()),
+            Format::line().into_obj(),
+        ),
+        fb::format_inst_coe_string_lam(s("c").into_obj()),
+    );
+    assert_eq!(st(ts::inst_to_string_format_lam(f.clone())), "ab\nc");
+    assert_eq!(st(fs::syntax_inst_to_string_lam(f)), "ab\nc");
+    assert_eq!(
+        render(Format::from_obj(inst_to_format_pos_raw_lam(
+            Nat::small(12).into_obj()
+        ))),
+        "12"
+    );
+    let atom = p::mk_atom(s("tok")).into_obj();
+    assert_eq!(
+        render(Format::from_obj(fs::syntax_inst_to_format_lam(atom))),
+        "\"tok\""
+    );
+}
