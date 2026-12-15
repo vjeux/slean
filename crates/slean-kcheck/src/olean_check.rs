@@ -1,4 +1,4 @@
-//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--stats]`:
+//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted). With
 //! `--db`, the declarations are a slean-db database's: its mapped store, and its proofs loaded
@@ -10,8 +10,11 @@
 //! failures are reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
 
 use slean_kernel::{Checker, Failure, check_decl, tc};
+use slean_olean::closure::ClosureModule;
 use slean_olean::closure::{mod_name, open_closure};
-use slean_olean::decls::closure_decls;
+use slean_olean::decls::{
+    ClosureInfos, OrderedDecls, closure_decls, closure_infos_lazy, order_decls,
+};
 use slean_term::Terms;
 use slean_term::decl::ExportDecl;
 use std::path::PathBuf;
@@ -24,6 +27,94 @@ use std::time::{Duration, Instant};
 /// 2^12 to 2^14 values as with 2^16, in far less memory.
 const OLEAN_SESSION_BUDGET: usize = 1 << 20;
 
+/// The `.olean` bytes of a closure past which `--olean` leaves its theorems' proofs out of the
+/// store as with `--cold-proofs` (spec 014 FR26): decoded whole, their expressions overflowed the
+/// store's 2^31 ids (the CFSG closure, 180 GB of `.olean` files, gruszka-verify, Dec 15).
+const COLD_PROOFS_BYTES: u64 = 48 << 30;
+
+/// The threads that decode a closure for `--cold-proofs`, at most: on more, each decoding a
+/// module at once, the decode is no faster and holds more (as `leanchecker`'s, spec 014 FR17).
+const DECODE_THREADS: usize = 32;
+
+/// The proofs of a closure's theorems that `--cold-proofs` leaves out of the store, decoded from
+/// their modules' images into the overlay of the checker that needs them (spec 014 FR12, FR26).
+struct ClosureProofs {
+    closure: std::sync::Arc<Vec<ClosureModule>>,
+    /// Each such theorem's module and proof object, by name.
+    at: rustc_hash::FxHashMap<slean_term::NameId, (u32, slean_olean::Ptr)>,
+}
+
+impl slean_kernel::TheoremValues for ClosureProofs {
+    fn value(
+        &self,
+        name: slean_term::NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<slean_term::ExprId, String> {
+        let &(m, p) = self.at.get(&name).ok_or("no proof of that name")?;
+        let mut sink = slean_olean::term::TermsSink(&mut *local);
+        let mut dec = slean_olean::decode::Decoder::new(&self.closure[m as usize].image, &mut sink);
+        dec.expr(p).map_err(|e| e.to_string())
+    }
+}
+
+/// The kernel input of `closure` with its theorems' proofs left out of the store
+/// ([`closure_infos_lazy`]: but the copies of a theorem several modules declare), and where
+/// they come from when a check needs one.
+fn closure_decls_cold(
+    closure: &std::sync::Arc<Vec<ClosureModule>>,
+    threads: usize,
+) -> Result<
+    (
+        slean_olean::decls::ClosureDecls,
+        slean_kernel::TheoremSource,
+    ),
+    String,
+> {
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads.clamp(1, DECODE_THREADS))
+        .build()
+        .map_err(|e| format!("starting the decoding threads: {e}"))?;
+    let ClosureInfos {
+        store,
+        infos,
+        proofs,
+        proof_refs,
+    } = pool
+        .install(|| closure_infos_lazy(closure))
+        .map_err(|e| e.to_string())?;
+    drop(pool);
+    let OrderedDecls {
+        decls,
+        module_of,
+        duplicates,
+    } = order_decls(&store, &infos, &|m, i, out| {
+        if let Some(rs) = proof_refs[m as usize].get(&(i as u32)) {
+            out.extend(rs.iter().copied());
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    let mut at = rustc_hash::FxHashMap::default();
+    for (m, ps) in proofs.iter().enumerate() {
+        for &(i, p) in ps {
+            at.entry(infos[m][i as usize].name())
+                .or_insert((m as u32, p));
+        }
+    }
+    let values = slean_kernel::TheoremSource(std::sync::Arc::new(ClosureProofs {
+        closure: closure.clone(),
+        at,
+    }));
+    Ok((
+        slean_olean::decls::ClosureDecls {
+            store,
+            decls,
+            module_of,
+            duplicates,
+        },
+        values,
+    ))
+}
+
 /// Local terms a worker keeps before starting a new session.
 const SESSION_EXPRS: usize = 1 << 22;
 /// Declarations a worker takes at a time (consecutive, so each worker's order increases).
@@ -31,7 +122,7 @@ const CHUNK: usize = 16;
 
 fn usage(msg: &str) -> i32 {
     eprintln!(
-        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--stats]"
+        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--stats]"
     );
     eprintln!("slean: unsupported: {msg}");
     2
@@ -122,6 +213,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut nbe = true;
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut db_path: Option<PathBuf> = None;
+    let mut cold_proofs = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -136,6 +228,7 @@ pub fn main(args: &[String]) -> i32 {
                 }
             }
             "--stats" => stats = true,
+            "--cold-proofs" => cold_proofs = true,
             "--kernel" => match it.next().map(String::as_str) {
                 Some("nbe") => nbe = true,
                 Some("ref") => nbe = false,
@@ -210,20 +303,50 @@ pub fn main(args: &[String]) -> i32 {
         if roots.is_empty() || dirs.is_empty() {
             return usage("--roots and at least one search directory, or --db, are required");
         }
-        closure = match open_closure(&slean_db::native::search_path(dirs), &roots) {
-            Ok(c) => c,
-            Err(e) => {
-                println!("rejected: {e}");
-                return 1;
-            }
-        };
+        closure = std::sync::Arc::new(
+            match open_closure(&slean_db::native::search_path(dirs), &roots) {
+                Ok(c) => c,
+                Err(e) => {
+                    println!("rejected: {e}");
+                    return 1;
+                }
+            },
+        );
         t_open = t0.elapsed();
         let t1 = Instant::now();
-        input = match closure_decls(&closure) {
-            Ok(d) => d,
-            Err(e) => {
-                println!("rejected: {e}");
-                return 1;
+        // spec 014 FR26: with `--cold-proofs`, or for a closure too large for the store whole,
+        // the theorems' proofs stay in the `.olean` files until a check needs one.
+        let bytes: u64 = closure
+            .iter()
+            .flat_map(|m| m.image.parts())
+            .map(|p| p.len() as u64)
+            .sum();
+        let cold = cold_proofs || bytes >= COLD_PROOFS_BYTES;
+        if cold && !cold_proofs {
+            eprintln!(
+                "note: the closure's .olean files hold {} GiB: its theorems' proofs stay out of the store (as with --cold-proofs)",
+                bytes >> 30
+            );
+        }
+        let mut cold_values = None;
+        input = if cold {
+            match closure_decls_cold(&closure, threads) {
+                Ok((d, v)) => {
+                    cold_values = Some(v);
+                    d
+                }
+                Err(e) => {
+                    println!("rejected: {e}");
+                    return 1;
+                }
+            }
+        } else {
+            match closure_decls(&closure) {
+                Ok(d) => d,
+                Err(e) => {
+                    println!("rejected: {e}");
+                    return 1;
+                }
             }
         };
         t_decode = t1.elapsed();
@@ -235,7 +358,7 @@ pub fn main(args: &[String]) -> i32 {
             .map(|m| slean_olean::closure::mod_name_string(&m.name))
             .collect();
         duplicates = input.duplicates.len();
-        values = None;
+        values = cold_values;
     }
     let t2 = Instant::now();
     let env = match slean_kernel::build_env(store, decls) {
