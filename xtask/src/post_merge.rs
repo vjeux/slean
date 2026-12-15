@@ -145,25 +145,54 @@ fn ide_smoke_passes(root: &Path) -> Result<bool, String> {
     xtask(root, &["ide-smoke", "--slean", &slean.to_string_lossy()])
 }
 
-/// The lean-tests items of a list of failures, and whether it holds [`IDE_SMOKE_ITEM`].
-pub fn split_smoke(items: &[String]) -> (Vec<String>, bool) {
+/// spec 004 FR6: the prefix of a slean-tests failure among a cycle's failures (our own regression
+/// suite runs every cycle too: kernel perf, Dec 15: a heartbeat bound in slean-tests broke on main
+/// and no cycle saw it).
+pub const SLEAN_TESTS_PREFIX: &str = "slean-tests:";
+
+/// A list of failures as lean-tests items, slean-tests items (without [`SLEAN_TESTS_PREFIX`]) and
+/// whether it holds [`IDE_SMOKE_ITEM`].
+pub fn split_items(items: &[String]) -> (Vec<String>, Vec<String>, bool) {
     let smoke = items.iter().any(|i| i == IDE_SMOKE_ITEM);
-    (
-        items
-            .iter()
-            .filter(|i| *i != IDE_SMOKE_ITEM)
-            .cloned()
-            .collect(),
-        smoke,
-    )
+    let slean = items
+        .iter()
+        .filter_map(|i| i.strip_prefix(SLEAN_TESTS_PREFIX))
+        .map(String::from)
+        .collect();
+    let lean = items
+        .iter()
+        .filter(|i| *i != IDE_SMOKE_ITEM && !i.starts_with(SLEAN_TESTS_PREFIX))
+        .cloned()
+        .collect();
+    (lean, slean, smoke)
+}
+
+/// The oracle run judging slean-tests items (`--strict`: any failing one fails the run).
+pub fn slean_tests_command(ids: &[String]) -> Vec<String> {
+    let mut c: Vec<String> = ["oracle", "slean-tests", "--strict", "--no-latest"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    for id in ids {
+        c.push("--filter".into());
+        c.push(id.clone());
+    }
+    c
 }
 
 /// spec 004 FR6: whether every one of `items` passes at the checked-out commit (its tests run
 /// alone, [`bisect_command`], and `xtask ide-smoke` when it is among them).
 fn items_pass(root: &Path, items: &[String]) -> Result<bool, String> {
-    let (tests, smoke) = split_smoke(items);
+    let (tests, slean, smoke) = split_items(items);
     if !tests.is_empty() {
         let c = bisect_command(&tests);
+        let args: Vec<&str> = c.iter().map(String::as_str).collect();
+        if !xtask(root, &args)? {
+            return Ok(false);
+        }
+    }
+    if !slean.is_empty() {
+        let c = slean_tests_command(&slean);
         let args: Vec<&str> = c.iter().map(String::as_str).collect();
         if !xtask(root, &args)? {
             return Ok(false);
@@ -310,6 +339,33 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ],
     )?;
     let mut failing = failing_items(&report);
+    // spec 004 FR6: our own regression suite, its failures prefixed.
+    let st_report = state_path().with_file_name("post-merge-slean-tests.json");
+    let st_report_s = st_report.to_string_lossy().to_string();
+    let _ = std::fs::remove_file(&st_report);
+    let st_ok = xtask(
+        &root,
+        &[
+            "oracle",
+            "slean-tests",
+            "--strict",
+            "--no-latest",
+            "--json",
+            &st_report_s,
+        ],
+    )?;
+    let st_failing = failing_items(&st_report);
+    println!(
+        "post-merge: {head}: slean-tests {} ({} failing)",
+        if st_ok { "PASS" } else { "FAIL" },
+        st_failing.len()
+    );
+    failing.extend(
+        st_failing
+            .iter()
+            .map(|i| format!("{SLEAN_TESTS_PREFIX}{i}")),
+    );
+    let ok = ok && st_ok;
     // spec 004 FR29: a new user's first hour, a pseudo-item of the failures.
     if !ide_smoke_passes(&root)? {
         println!("post-merge: {head}: ide-smoke FAIL");
@@ -1280,12 +1336,12 @@ mod tests {
             super::IDE_SMOKE_ITEM.to_string(),
         ];
         assert_eq!(
-            super::split_smoke(&items),
-            (vec!["tests/elab/a.lean".to_string()], true)
+            super::split_items(&items),
+            (vec!["tests/elab/a.lean".to_string()], vec![], true)
         );
         assert_eq!(
-            super::split_smoke(&items[..1]),
-            (vec!["tests/elab/a.lean".to_string()], false)
+            super::split_items(&items[..1]),
+            (vec!["tests/elab/a.lean".to_string()], vec![], false)
         );
         // A new ide-smoke failure is new like a test's.
         assert_eq!(
@@ -1485,6 +1541,32 @@ mod tests {
         let (line, all) = versions_line("abc", &[("4.35.0", None), ("4.37.0", None)], 1);
         assert!(all, "{line}");
         assert_eq!(OTHER_VERSIONS.len(), 2);
+    }
+
+    /// spec 004 FR6: slean-tests failures join a cycle's failures under their prefix and are
+    /// judged by a slean-tests run (positive control: lean-tests items and ide-smoke keep theirs).
+    #[test]
+    fn slean_tests_failures_are_bisected_like_tests() {
+        let items = vec![
+            "tests/elab/a.lean".to_string(),
+            format!("{SLEAN_TESTS_PREFIX}crates/slean-tests/lean/heartbeat_simp.lean"),
+            IDE_SMOKE_ITEM.to_string(),
+        ];
+        let (lean, slean, smoke) = split_items(&items);
+        assert_eq!(lean, ["tests/elab/a.lean"]);
+        assert_eq!(slean, ["crates/slean-tests/lean/heartbeat_simp.lean"]);
+        assert!(smoke);
+        assert_eq!(
+            slean_tests_command(&slean),
+            [
+                "oracle",
+                "slean-tests",
+                "--strict",
+                "--no-latest",
+                "--filter",
+                "crates/slean-tests/lean/heartbeat_simp.lean"
+            ]
+        );
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
