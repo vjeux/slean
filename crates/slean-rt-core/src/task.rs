@@ -163,6 +163,60 @@ pub fn with_workers_parked<R>(f: impl FnOnce(usize) -> R) -> Option<R> {
     quiet.then(|| f(holding_nothing))
 }
 
+/// This process's threads (`/proc/self/status`), `None` where it cannot be read.
+fn threads() -> Option<usize> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("Threads:"))?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// spec 010 FR27: forks a process that goes on running Lean code, tasks included, from a parent
+/// whose task manager is quiet: no task queued or running, every worker parked
+/// ([`with_workers_parked`]), and no thread alive but those, the caller and `lean_main`'s blocked
+/// main thread (`/proc/self/status`, where there is one). The allocator's process-wide locks are
+/// held across the fork (`alloc::fork_with_allocator`). The child forgets the parked workers, which
+/// it does not have, so its first task starts a worker of its own; the parent's stay parked, then
+/// go on. Returns the child's pid in the parent and 0 in the child; an error, with no fork, when a
+/// task runs or is queued, when the caller runs one, or when another thread lives (a pool of another
+/// library, a child process's reaper). A child ends with `std::process::exit`: under `lean_main`'s
+/// stand-in thread it has no main thread to return to.
+pub fn fork_runtime() -> Result<libc::pid_t, String> {
+    if CURRENT_TASK.with(|c| !c.get().is_null()) {
+        return Err("fork_runtime: called from a task".into());
+    }
+    with_workers_parked(|holding_nothing| {
+        let known = 1 + holding_nothing + usize::from(crate::init::waiting_main_thread());
+        if let Some(n) = threads()
+            && n != known
+        {
+            return Err(format!(
+                "fork_runtime: {n} threads, of which {known} are known to hold nothing"
+            ));
+        }
+        // SAFETY: every other thread holds nothing: parked workers and waiters (the manager's lock
+        // held, `with_workers_parked`), `lean_main`'s main thread blocked joining; the allocator's
+        // locks are held across the fork.
+        let pid = unsafe { crate::alloc::fork_with_allocator() };
+        if pid == 0
+            && let Some(m) = tm()
+        {
+            // SAFETY: T1: the manager's lock is held: `with_workers_parked`'s, which the child
+            // holds too, as the thread that forked.
+            unsafe { m.forget_threads() };
+        }
+        if pid < 0 {
+            Err(format!("fork_runtime: {}", std::io::Error::last_os_error()))
+        } else {
+            Ok(pid)
+        }
+    })
+    .unwrap_or_else(|| Err("fork_runtime: a task is running or queued".into()))
+}
+
 #[inline(always)]
 fn tm() -> Option<&'static TaskManager> {
     let p = TASK_MANAGER.load(Ordering::Acquire);
@@ -289,6 +343,23 @@ impl TaskManager {
             }
             lock.lock();
         }
+    }
+
+    /// spec 010 FR27: in the child of a fork, the threads the state names (workers, waiters) are
+    /// gone; they are forgotten, their join handles leaked (no thread to join or detach).
+    ///
+    /// # Safety
+    /// T1: the lock is held; no task runs (a fork from a quiet manager, [`fork_runtime`]).
+    unsafe fn forget_threads(&self) {
+        // SAFETY: T1, the caller's contract.
+        let st = unsafe { self.st() };
+        for h in st.std_workers.drain(..) {
+            core::mem::forget(h);
+        }
+        st.idle_std_workers = 0;
+        st.num_dedicated_workers = 0;
+        st.waiters.clear();
+        st.any_waiters = 0;
     }
 
     unsafe fn spawn_worker(&'static self) {

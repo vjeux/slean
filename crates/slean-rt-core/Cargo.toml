@@ -44,3 +44,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)", "cfg(slea
 [dev-dependencies]
 # The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
 slean-init = { path = "../slean-init" }
+
+# spec 010 FR27: a fork from a quiet task manager, without the test harness's threads.
+[[test]]
+name = "fork_runtime"
+harness = false
+required-features = ["abi"]
