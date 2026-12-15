@@ -384,7 +384,18 @@ unsafe fn from_archive(
         // A content-addressed archive recorded whole (its regions written and validated together)
         // stands for each of its regions: one seal checked a module (spec 017 FR22).
         let id = match e.whole {
-            Some(w) if !policy.allow_code && crate::valid_cache::known(&w, Policy::DATA) => w,
+            Some(w)
+                if !policy.allow_code
+                    && std::path::Path::new(path).parent().is_some_and(|d| {
+                        crate::valid_cache::known_archive(
+                            &w,
+                            &d.join(slean_olean::archive::FILE_NAME),
+                        )
+                    }) =>
+            {
+                // Recorded, and looked up when its regions are read, without its device and inode.
+                crate::valid_cache::archive_id(&w)
+            }
             _ => e.source,
         };
         Some(finish(

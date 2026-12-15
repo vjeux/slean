@@ -83,8 +83,8 @@ pub const VERSION: u32 = 4;
 const SNAPSHOT_VERSION: u32 = 2;
 /// A snapshot's seal file: its identity's words, then their seal.
 const SNAPSHOT_ENTRY: usize = 8 * 8 + 32;
-/// The digest of an entry recorded without one (a file the compactor wrote, a whole archive): a
-/// moved change time is then walked again.
+/// The digest of an entry recorded without one (a region file the compactor wrote): a moved change
+/// time is then walked again.
 pub const NO_DIGEST: [u8; 32] = [0; 32];
 
 type Words = [u64; 8];
@@ -430,13 +430,38 @@ pub fn note_written(path: &Path) {
         && let Some(a) = path.parent().and_then(crate::archive::Archive::open)
         && let Some(whole) = a.whole()
     {
-        // Its regions together, under the archive's identity ([`crate::archive::Entry::whole`]).
-        note(&whole, Policy::DATA, &NO_DIGEST);
+        // Its regions together, under the archive's identity ([`crate::archive::Entry::whole`]) without
+        // its device and inode ([`archive_id`]), with the digest of its bytes, which bridges a copy.
+        let d = digest_file(&path.to_string_lossy(), &whole).unwrap_or(NO_DIGEST);
+        note(&archive_id(&whole), Policy::DATA, &d);
         return;
     }
     if let Some(id) = FileId::of_path(path.as_os_str().as_encoded_bytes()) {
         note(&id, Policy::DATA, &NO_DIGEST);
     }
+}
+
+/// A content-addressed archive's identity as its whole is recorded ([`note_written`]) and looked up
+/// ([`known_archive`]): without its device and inode, so that a copy of the region cache (a backup
+/// restored, a cache copied for each round of a benchmark) finds its entries, by its size and
+/// modification time (which `cp -a` and `rsync -a` keep), bridged by the digest of its bytes recorded
+/// when it was written. Every archive of a copied cache had a new inode, and each module was walked
+/// again: an `import Lean` of a store-only toolchain cost 15.97 G instructions instead of 1.73 G.
+pub fn archive_id(id: &FileId) -> FileId {
+    FileId {
+        dev: 0,
+        ino: 0,
+        ..*id
+    }
+}
+
+/// Whether the content-addressed archive `archive` (its file), of identity `whole`, was recorded whole
+/// ([`note_written`]): at this identity, or as the same bytes at another device, inode or change time
+/// (a copy: its bytes then hashed once, and its new identity recorded).
+pub fn known_archive(whole: &FileId, archive: &Path) -> bool {
+    let path = archive.to_string_lossy();
+    let digest = || digest_file(&path, whole).unwrap_or(NO_DIGEST);
+    lookup(&archive_id(whole), Policy::DATA, Some(&digest)) == Seen::Known
 }
 
 /// Records that the region file of identity `id`, whose bytes have the digest `digest` ([`digest`];
@@ -928,6 +953,43 @@ mod tests {
         assert_eq!(found.words, moved);
         assert_eq!(verdict(&keyed, &found, &moved, None), Verdict::Known);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR22: a content-addressed archive is recorded and looked up without its device and
+    /// inode ([`archive_id`]): a copy (another device, inode and change time, its size and modification
+    /// time kept, as `cp -a` keeps them) finds the archive's entry and stands for it when its bytes have
+    /// the digest recorded, not with other bytes; an identity with its device and inode is not the
+    /// archive's. (A copied region cache was walked whole again: 15.97 G instructions for an `import
+    /// Lean` of a store-only toolchain instead of 1.73 G.)
+    #[test]
+    fn a_copied_archive_is_bridged_by_its_digest() {
+        let key = [6u8; 32];
+        let keyed = Keyed::new(&key);
+        let (bytes, other) = (
+            b"an archive's bytes".as_slice(),
+            b"other bytes!!".as_slice(),
+        );
+        let w = words(&archive_id(&id()), Policy::DATA);
+        let e = Entry {
+            words: w,
+            digest: digest(bytes),
+            seal: keyed.seal(&w, &digest(bytes)),
+        };
+        let mut copy = id();
+        copy.dev += 1;
+        copy.ino += 100;
+        copy.ctime += 9;
+        let c = words(&archive_id(&copy), Policy::DATA);
+        assert_eq!(stable(&c), stable(&w));
+        assert_eq!(
+            verdict(&keyed, &e, &c, Some(&|| digest(bytes))),
+            Verdict::Moved
+        );
+        assert_eq!(
+            verdict(&keyed, &e, &c, Some(&|| digest(other))),
+            Verdict::Churned
+        );
+        assert_ne!(stable(&words(&copy, Policy::DATA)), stable(&w));
     }
 
     /// spec 017 FR22: a seal is the keyed BLAKE3 hash, under the key, of the version, the identity
