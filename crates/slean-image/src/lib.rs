@@ -585,24 +585,76 @@ fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, S
 /// Whether the code at `f` is an exported Lean function, which an image can name (a thunk of
 /// any other code is forced when saved: [`slean_olean_abi::live::LiveGraph::keep_lazy`]).
 fn exported_code(f: usize) -> bool {
-    exported_table().is_ok_and(|t| t.get(&(f as u64)).is_some_and(|n| verify::is_code_name(n)))
-        || library_code_name(f as u64, &loaded_libs()).is_some()
+    if exported_table().is_ok_and(|t| t.get(&(f as u64)).is_some_and(|n| verify::is_code_name(n))) {
+        return true;
+    }
+    // macOS reads every image's table once ([`macho_table`]): no list of libraries per call
+    let libs = if cfg!(target_os = "macos") {
+        Vec::new()
+    } else {
+        loaded_libs()
+    };
+    library_code_name(f as u64, &libs).is_some()
 }
 
-/// macOS (Mach-O, no ELF `.dynsym` to read): the name `dladdr` gives for exactly `f`, when it is a
-/// Lean function's and `dlsym` gives `f` back for it (the executable's functions too).
+/// macOS: the Lean functions the executable and its dylibs export, by run-time address, and the
+/// run-time code ranges of the images read: read once from their files' Mach-O symbol tables, each
+/// image's header at its load address ([`loaded_libs`]). A lookup per closure, where `dladdr`
+/// searched a symbol table per address (275 ms of an image save on macOS, perf-db Dec 14). A
+/// library loaded after the first read, or whose file cannot be read (dyld's shared cache), goes to
+/// `dladdr`.
+#[cfg(target_os = "macos")]
+struct MachoTable {
+    functions: std::collections::HashMap<u64, String>,
+    ranges: Vec<(u64, u64)>,
+}
+
+#[cfg(target_os = "macos")]
+fn macho_table() -> &'static MachoTable {
+    static T: std::sync::OnceLock<MachoTable> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let cputype = if cfg!(target_arch = "aarch64") {
+            0x0100_000c
+        } else {
+            0x0100_0007
+        };
+        let mut t = MachoTable {
+            functions: Default::default(),
+            ranges: Vec::new(),
+        };
+        for lib in loaded_libs() {
+            let Ok(e) = verify::macho_exported_functions(Path::new(&lib.id), cputype) else {
+                continue;
+            };
+            let base = lib.base_addr as u64;
+            t.ranges.push((base, base + e.text_size));
+            t.functions
+                .extend(e.functions.into_iter().map(|(off, n)| (base + off, n)));
+        }
+        t
+    })
+}
+
+/// macOS (Mach-O, no ELF `.dynsym` to read): the name of exactly `f` when it is a Lean function an
+/// image exports ([`macho_table`], else `dladdr`'s) and `dlsym` gives `f` back for it (the
+/// executable's functions too).
 #[cfg(target_os = "macos")]
 fn library_code_name(f: u64, _libs: &[slean_olean_abi::libs::LibInfo]) -> Option<String> {
-    match dl_info(f as *const core::ffi::c_void) {
-        Some(DlInfo {
-            symbol: Some((n, start)),
-            ..
-        }) if start as u64 == f && verify::is_code_name(&n) => {
-            let c = std::ffi::CString::new(n.as_str()).ok()?;
-            (lean_obj::dynsym::dlsym_addr(&c) as u64 == f).then_some(n)
-        }
-        _ => None,
-    }
+    let t = macho_table();
+    let name = match t.functions.get(&f) {
+        Some(n) => n.clone(),
+        // the code of an image read whole: not a function it exports
+        None if t.ranges.iter().any(|&(lo, hi)| (lo..hi).contains(&f)) => return None,
+        None => match dl_info(f as *const core::ffi::c_void) {
+            Some(DlInfo {
+                symbol: Some((n, start)),
+                ..
+            }) if start as u64 == f && verify::is_code_name(&n) => n,
+            _ => return None,
+        },
+    };
+    let c = std::ffi::CString::new(name.as_str()).ok()?;
+    (lean_obj::dynsym::dlsym_addr(&c) as u64 == f).then_some(name)
 }
 
 #[cfg(not(target_os = "macos"))]
