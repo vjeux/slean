@@ -308,3 +308,95 @@ fn forwarder_targets_are_named_slean_lean() {
     assert!(text_sections >= 3, "{text_sections} function sections");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 002 FR30: a function of a module compiled for the IR archive builds the module's literals
+/// at its first use of one when the module's initializers have not run (C emits string literals
+/// as static data, so `lake` runs Lake's code without initializing every Lake module): its code
+/// calls the literals' builder.
+#[test]
+fn literals_are_built_at_first_use() {
+    use cranelift_object::object::read::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    use slean_ir::fileenv::FileEnv;
+    use slean_ir::jit::aot;
+    use std::sync::Arc;
+    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-cold-lits-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Lits.lean"),
+        "def Lits.greet (n : Nat) : String := \"hello \" ++ toString n\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Lits.olean", "Lits.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let search = [dir.clone(), tc.join("lib/lean")];
+    let name = slean_ir::Name::from_dotted("Lits");
+    let env = FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
+    let info = env
+        .module_infos()
+        .into_iter()
+        .find(|m| m.name == name)
+        .expect("Lits");
+    let opts = aot::CompileOptions {
+        function_sections: true,
+        ..Default::default()
+    };
+    let (objs, _) =
+        aot::compile_modules_with(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1, &opts)
+            .unwrap();
+    let data = std::fs::read(&objs[0]).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    // The functions (initializers aside) whose code calls the builder: the literal's users,
+    // found by the function symbol each relocation falls in.
+    let funcs: Vec<(
+        Option<cranelift_object::object::SectionIndex>,
+        u64,
+        u64,
+        String,
+    )> = file
+        .symbols()
+        .filter(|y| y.kind() == cranelift_object::object::SymbolKind::Text)
+        .filter_map(|y| {
+            Some((
+                y.section_index(),
+                y.address(),
+                y.size(),
+                y.name().ok()?.to_string(),
+            ))
+        })
+        .collect();
+    let mut users = vec![];
+    for s in file.sections() {
+        for (off, r) in s.relocations() {
+            let RelocationTarget::Symbol(i) = r.target() else {
+                continue;
+            };
+            if !file
+                .symbol_by_index(i)
+                .is_ok_and(|y| y.name() == Ok("_slean_init_literals_initialize_Lits"))
+            {
+                continue;
+            }
+            let at = s.address() + off;
+            if let Some((_, _, _, f)) = funcs
+                .iter()
+                .find(|(si, a, n, _)| *si == Some(s.index()) && *a <= at && at < a + n)
+                && !f.contains("initialize_")
+                && !f.starts_with("_slean_init_literals_")
+            {
+                users.push(f.clone());
+            }
+        }
+    }
+    assert!(!users.is_empty(), "no literal user calls the builder");
+    let _ = std::fs::remove_dir_all(&dir);
+}

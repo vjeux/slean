@@ -464,15 +464,39 @@ impl Translator<'_, '_> {
         r
     }
 
+    /// The literal object in `slot`: null until the module's literals are built (by its
+    /// initializers, which may never run: spec 002 FR30), in which case it builds them.
+    fn lit_load(&mut self, slot: DataId) -> ir::Value {
+        let addr = self.data_addr(slot);
+        let v = self.b.ins().load(types::I64, NOTRAP, addr, 0);
+        let build = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(build);
+        self.b.ins().brif(v, join, &[v.into()], build, &[]);
+        self.b.switch_to_block(build);
+        let lits = self
+            .jit
+            .unit()
+            .lits_init
+            .expect("declared before the bodies");
+        let fr = self.jit.m().declare_func_in_func(lits, self.b.func);
+        self.b.ins().call(fr, &[]);
+        let v = self.b.ins().load(types::I64, NOTRAP, addr, 0);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
     /// A literal in object code, built as the C backend builds it (`emitLit`).
     pub(super) fn aot_lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
         match v {
-            // Built once at module initialization, persistent (so `inc`/`dec` skip it).
+            // Built once, persistent (so `inc`/`dec` skip it): at module initialization, else at
+            // its first use (the builder is guarded).
             LitVal::Str(_) => {
                 let slot = self.jit.literal_slot(v)?;
-                let addr = self.data_addr(slot);
-                Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
+                Ok(self.lit_load(slot))
             }
             LitVal::Num(n) if !t.is_scalar() => match n {
                 Nat::Small(v) if *v < 1 << 32 => {
@@ -480,8 +504,7 @@ impl Translator<'_, '_> {
                 }
                 _ => {
                     let slot = self.jit.literal_slot(v)?;
-                    let addr = self.data_addr(slot);
-                    Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
+                    Ok(self.lit_load(slot))
                 }
             },
             LitVal::Num(_) => {
@@ -666,6 +689,22 @@ fn compile_module_with(
         .filter(|(_, _, builtin)| !builtin)
         .map(|(d, _, _)| d)
         .collect();
+    // The literals' builder, declared first: a literal is built at its first use when the module's
+    // initializers have not run (spec 002 FR30: C emits string literals and closed terms as static
+    // data, so a module of the IR archive that no one initializes, Lake's in the `lake` process or
+    // a port's with Rust steps, must not depend on its initializer for them).
+    {
+        let sym = format!(
+            "_slean_init_literals_{}",
+            module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
+        );
+        let sig = jit.m().make_signature();
+        let func = jit
+            .m()
+            .declare_function(&sym, Linkage::Local, &sig)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        jit.unit().lits_init = Some(func);
+    }
     // Declarations first, so that bodies can refer to any of them.
     let mut funcs = Vec::new();
     let mut consts = Vec::new();
@@ -1408,22 +1447,17 @@ fn static_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 }
 
 /// Defines the function building this module's string and big-number literals (once, guarded,
-/// persistent), which each of its initializers calls first, if any literal was used.
+/// persistent), which each of its initializers calls first, and a literal's first use when they
+/// have not run.
 fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     let lits = jit.unit().lit_values.clone();
-    if lits.is_empty() {
-        return Ok(());
-    }
     let sym = format!(
         "_slean_init_literals_{}",
         module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
     );
     let flag = jit.declare_data(&format!("{sym}_done"), Linkage::Local, 1, true)?;
     let sig = jit.m().make_signature();
-    let func = jit
-        .m()
-        .declare_function(&sym, Linkage::Local, &sig)
-        .map_err(|e| format!("{sym}: {e}"))?;
+    let func = jit.unit().lits_init.expect("declared before the bodies");
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
     let fresh = jit.m_ref().make_context();
@@ -1492,7 +1526,6 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    jit.unit().lits_init = Some(func);
     Ok(())
 }
 
