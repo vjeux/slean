@@ -154,3 +154,18 @@ pub fn name_to_string_with_token(n: Name, esc: bool, is_token: lean_obj::Obj) ->
 pub fn name_to_string(n: Name, esc: bool) -> LString {
     to_string_with_token_fn(&n, esc, &mut |_| false)
 }
+
+/// `Name.toStringWithSep sep escape n` specialized for `Name.toString`'s `toStringWithToken`
+/// (`toStringWithSep._at_.toStringWithToken._at_.toString.spec_0.spec_0`, untyped as
+/// compiler-made functions are): no name part is a token.
+pub fn to_string_with_sep_no_tokens(
+    sep: &lean_obj::Obj,
+    escape: u8,
+    n: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let sep = LString::cast_ref(sep);
+    to_string_with_sep(sep.as_str(), escape != 0, &Name::from_obj(n), &mut |_| {
+        false
+    })
+    .into_obj()
+}

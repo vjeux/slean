@@ -360,6 +360,7 @@ instReprUSize._lam_0 = core_data::init::data::repr::inst_repr_usize_lam
 Lean.Name.escapePart = core_data::init::data::to_string::name::escape_part
 Lean.Name.toStringWithToken = core_data::init::data::to_string::name::name_to_string_with_token
 Lean.Name.toString = core_data::init::data::to_string::name::name_to_string
+Lean.Name.toStringWithSep._at_.Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0.spec_0 = core_data::init::data::to_string::name::to_string_with_sep_no_tokens
 
 # Init.Data.String.Extra (Init/Data/String/Extra.lean)
 String.crlfToLf = core_data::init::data::string::extra::string_crlf_to_lf
