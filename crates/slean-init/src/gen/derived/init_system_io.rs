@@ -151,4 +151,38 @@ pub fn io_inst_repr_task_state() -> lean_types::init::data::repr::Repr<lean_type
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::system::io::TaskState>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::system::io::TaskState>>>::mk(
         lean_obj::Value::into_obj(io_inst_repr_task_state_closure()))
 }
+/// `IO.FS.instInhabitedStream.default._lam_1`: a derived default's closure (its IR, straight-line).
+pub fn io_fs_inst_inhabited_stream_default_lam_1() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
+    x_3
+}
+/// `IO.FS.instInhabitedStream.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn io_fs_inst_inhabited_stream_default_lam_0() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
+    x_3
+}
+/// `IO.FS.instInhabitedStream.default._lam_4`: a derived default's closure (its IR, straight-line).
+pub fn io_fs_inst_inhabited_stream_default_lam_4(_x_1: usize) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
+    let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+    x_4
+}
+/// `IO.FS.instInhabitedStream.default._lam_2`: a derived default's closure (its IR, straight-line).
+pub fn io_fs_inst_inhabited_stream_default_lam_2(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
+    let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+    x_4
+}
+/// `IO.FS.instInhabitedStream.default._lam_3`: a derived default's closure (its IR, straight-line).
+pub fn io_fs_inst_inhabited_stream_default_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
+    let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+    x_4
+}
+/// `IO.FS.instInhabitedStream.default._lam_5`: a derived default's closure (its IR, straight-line).
+pub fn io_fs_inst_inhabited_stream_default_lam_5(x_1: u8) -> u8 {
+    x_1
+}
 }

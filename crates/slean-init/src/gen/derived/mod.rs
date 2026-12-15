@@ -63,3 +63,37 @@ mod std_time_format_basic;
 pub use std_time_format_basic::*;
 mod std_time_zoned_zonerules;
 pub use std_time_zoned_zonerules::*;
+lean_types::lean_items! {
+/// `IO.FS.instInhabitedStream.default._lam_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"));
+    x_1
+});
+/// `IO.FS.instInhabitedStream.default._lam_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(18, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Std.Time.instInhabitedGenericFormat.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i1_2: lean_obj::Obj = K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___REDARG___CLOSED__0.get().clone();
+        i1_2 };
+    x_1
+});
+/// `Std.Time.instInhabitedGenericFormat.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = G_L_STD_TIME_INSTINHABITEDFORMATCONFIG_DEFAULT.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+lean_obj::global! {
+    /// The constant `l_Std_Time_instInhabitedFormatConfig_default`.
+    pub static G_L_STD_TIME_INSTINHABITEDFORMATCONFIG_DEFAULT: lean_obj::Obj = "l_Std_Time_instInhabitedFormatConfig_default";
+}
+}

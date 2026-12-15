@@ -5510,9 +5510,14 @@ fn derived_exports(
         let Some(module) = tdb.module_of(&default) else {
             continue;
         };
-        if ["Init", "Std"]
-            .iter()
-            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        // An Init or Std module's default goes to the crate that ports the module (slean-init,
+        // spec 002 DEC-14), like any other's: FR46 generates it there from its IR. A parametric
+        // type's instance stays compiled there: its typed signature needs views of Init's
+        // parametric types (`String.Slice`'s searchers) that lean-types does not have yet.
+        if parametric
+            && ["Init", "Std"]
+                .iter()
+                .any(|l| module == *l || module.starts_with(&format!("{l}.")))
         {
             continue;
         }

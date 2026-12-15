@@ -152,6 +152,8 @@ pub mod init {
             pub static INTERPOLATED_STR_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_interpolatedStrLitKind;
             /// `Lean.numLitKind`
             pub static NUM_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_numLitKind;
+            /// `Lean.Macro.instInhabitedMethods.default`
+            pub static INST_INHABITED_METHODS_DEFAULT: lean_types::init::prelude::Methods = crate::exports::init_prelude::l_Lean_Macro_instInhabitedMethods_default;
             /// `Lean.choiceKind`
             pub static CHOICE_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_choiceKind;
             /// `Lean.hexnumKind`

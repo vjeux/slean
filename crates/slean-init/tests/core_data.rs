@@ -3009,3 +3009,23 @@ fn task_map_list_maps_the_results_in_order() {
         123
     );
 }
+
+/// spec 002 FR31: `Name`'s computed-field overrides (`Lean.Name.str._override`, `num._override`,
+/// `hash._override`, which a B0 needs at start-up) build the same names, with the same hash, as
+/// `Name.str`/`Name.num` and `Hashable Name`.
+#[test]
+fn name_overrides_build_names_with_their_hash() {
+    use slean_init::core_data::init::prelude as p;
+    let a = p::name_str_override(Name::anonymous(), s("a"));
+    let a1 = p::name_num_override(a.clone(), Nat::small(1));
+    let expected = Name::num(Name::str(Name::anonymous(), s("a")), Nat::small(1));
+    assert_eq!(
+        p::name_hash_override(&a1),
+        lean_types::derive::Hashable::hash(&expected)
+    );
+    assert_eq!(
+        p::name_hash_override(&a),
+        lean_types::derive::Hashable::hash(&Name::str(Name::anonymous(), s("a")))
+    );
+    assert_ne!(p::name_hash_override(&a), p::name_hash_override(&a1));
+}

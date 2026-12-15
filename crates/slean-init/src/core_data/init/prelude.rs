@@ -156,6 +156,22 @@ pub fn name_mk_num(p: Name, v: Nat) -> Name {
     Name::num(p, v)
 }
 
+/// `Lean.Name.str._override` (Init/Prelude.lean): the constructor Lean's compiler makes for `Name`'s
+/// computed field `hash`, which `Name.str` computes as it builds the name.
+pub fn name_str_override(p: Name, s: LString) -> Name {
+    Name::str(p, s)
+}
+
+/// `Lean.Name.num._override` (Init/Prelude.lean): `Name.num` with its computed hash.
+pub fn name_num_override(p: Name, v: Nat) -> Name {
+    Name::num(p, v)
+}
+
+/// `Lean.Name.hash._override` (Init/Prelude.lean): the computed field `hash` of `Name`.
+pub fn name_hash_override(n: &Name) -> u64 {
+    lean_types::derive::Hashable::hash(n)
+}
+
 /// `Lean.Name.mkSimple s`: `.str .anonymous s`.
 pub fn name_mk_simple(s: LString) -> Name {
     Name::str(Name::anonymous(), s)

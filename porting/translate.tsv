@@ -41,3 +41,6 @@ Std.Time.Internal.UnitVal	l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0
 Std.Time.Zoned.Database.PosixTz	l_instBEqOption_beq___at___00__private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName_spec__0
 Std.Time.Zoned.Database.TZdb	l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Std_Time_Database_TZdb_getZoneRules_spec__0
 Std.Time.Zoned.Database.TzIf	l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0
+# elaborator core (spec 002 FR31): frontend's `Array.appendList` port leaves this specialization of
+# `List.foldl` to Init's original, which a B0 must compile from IR at start-up.
+Init.Data.Array.Basic	l_List_foldl___at___00Array_appendList_spec__0___redArg

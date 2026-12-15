@@ -36,4 +36,14 @@ pub fn _private_std_time_format_basic_0_std_time_inst_beq_reason() -> lean_types
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean_std::time::format::basic::Reason>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean_std::time::format::basic::Reason>>>::mk(
         lean_obj::Value::into_obj(_private_std_time_format_basic_0_std_time_inst_beq_reason_closure()))
 }
+/// `Std.Time.instInhabitedGenericFormat`: a derived instance of a parametric type (its IR, straight-line).
+pub fn std_time_inst_inhabited_generic_format<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___CLOSED__0.get().clone();
+    x_2
+}
+/// `Std.Time.instInhabitedGenericFormat.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn std_time_inst_inhabited_generic_format_default<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___CLOSED__0.get().clone();
+    x_2
+}
 }
