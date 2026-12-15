@@ -898,3 +898,8 @@ pub fn inst_inhabited_of_monad(
 ) -> Inhabited<lean_obj::Obj> {
     Inhabited::from_obj(monad_pure(&inst, inst_a.into_obj()))
 }
+
+/// `List.lengthTRAux as n`: `n` plus the length of `as`.
+pub fn list_length_tr_aux(as_: &List<lean_obj::Obj>, n: Nat) -> Nat {
+    n.add(&Nat::from_u64(as_.iter().count() as u64))
+}
