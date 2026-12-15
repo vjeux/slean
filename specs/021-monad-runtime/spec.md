@@ -37,6 +37,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR20 — Extra module uses are recorded through the monad.** *(review)* `record_extra_mod_use_core(m, module, is_meta, hint)` and `record_extra_mod_use_from_decl(m, decl, is_meta)` in slean-env MUST be Lean's `recordExtraModUseCore`/`recordExtraModUseFromDecl` for every monad at or above `CoreM` (`m: &mut impl TraceM`): the entry added through `m.modify_env_m` (FR19), the `extraModUses` trace through `m`'s `addMessageContext`.
 - **FR21 — CoreM's asynchronous helpers without the original.** `Core.wrapAsyncAsSnapshot`'s isolated action (its message log marked reported, trace state, snapshot tasks and info state reset, the action under an `Elab.async` trace node, its exception logged unless an interrupt, `addTraceAsMessages` after it, the output captured by `IO.FS.withIsolatedStreams`) and `Core.traceBlock`'s wait on an unfinished task (under an `Elab.block` trace node, profiled as `blocked`) MUST run in Rust as Lean/CoreM.lean does: the all-Rust binary has no compiled original to delegate to.
 - **FR22 — instantiateValueLevelParams' error without the original.** `Core.instantiateValueLevelParams` on a constant without a value (or an opaque one without `allowOpaque`) MUST throw Lean's `Not a definition or theorem: {.ofConstName c.name}` from Rust: through `lean_calls` it bound back to the port itself once its entry is on (the all-Rust binary).
+- **FR23 — Generic runtime code keeps its type-independent work out of line.** A runtime function generic over closures, handles or function types that thousands of call sites instantiate MUST keep the work that does not depend on its type parameters in non-generic functions: `lean_obj::slot::register` boxes the entry and leaves the locking and insertion to one `register_any` (and a lookup's locking and logging to one function each); `with_trace_node` and `with_trace_node_before` leave their setup, threshold check, children and node insertion to the `trace_node_*` functions. Behaviour MUST NOT change. Why: each instance carried a copy (3,539 copies of `register`, 1.6 MB; 720 symbols of the trace nodes, 0.8 MB), costing binary size and instruction cache.
 
 ## Verification plan
 
@@ -64,6 +65,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR20 | `oracle slean-tests` (tests/lean/env/extra_mod_use_meta_cache.lean); `review: record_extra_mod_use goes through modify_env_m and addMessageContext` | integration, review |
 | FR21 | `oracle slean-tests` (tests/lean/env/core_async_snapshot.lean: what asynchronously elaborated proofs log and print, compared with the reference) | integration |
 | FR22 | `oracle slean-tests` (tests/lean/env/instantiate_value_level_params_error.lean: an inductive's error and a definition's value) | integration |
+| FR23 | `an_import_calls_the_registered_rust_entry`; `oracle slean-tests` (tests/lean/elab/trace_generic.lean, tests/lean/env/add_decl_traces.lean: trace trees as the reference prints them); `xtask slean` (before and after: the binary's .text size, in the commit message) | unit, integration, manual |
 
 ## Decision log
 
