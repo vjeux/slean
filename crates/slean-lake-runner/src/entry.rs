@@ -175,6 +175,29 @@ fn split_options(args: &[String]) -> Vec<String> {
     out
 }
 
+/// The command line without the offer (`--slean-describe=<dir>`, or the option then its
+/// argument), every other argument as given; nothing after `--` is touched.
+pub fn without_offer(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--" {
+            out.push(a.clone());
+            out.extend(it.by_ref().cloned());
+            break;
+        }
+        if a.starts_with("--slean-describe=") {
+            continue;
+        }
+        if a == OPTION {
+            let _ = it.next();
+            continue;
+        }
+        out.push(a.clone());
+    }
+    out
+}
+
 /// Parses `lake --slean-describe=<dir> build …` (`None` when the entry declines it): the command
 /// must be `build`, and every option one whose effect the entry reproduces.
 pub fn parse(args: &[String]) -> Option<Invocation> {
@@ -516,7 +539,10 @@ pub fn main(args: Obj) -> Result<Obj, Obj> {
 
 fn run(list: &[String], args: Obj) -> u32 {
     let Some(inv) = parse(list) else {
-        return lake_cli(args);
+        // A command line the entry declines goes to Lake's own CLI without the offer, which Lake
+        // does not know (stock Lake's CLI rejects the option): Lake runs the command itself, and
+        // its exit code (never the offer's 254) tells the build so.
+        return lake_cli(string_list(&without_offer(list)));
     };
     // `-U`'s deprecation, logged as its option is processed (`MainM`'s logger).
     if inv.deprecated_u {
@@ -689,6 +715,29 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|a| a.to_string()).collect()
+    }
+
+    /// spec 031 FR25: a command line the entry declines reaches Lake's own CLI without the offer,
+    /// in either form, the rest as given and nothing after `--` touched.
+    #[test]
+    fn a_declined_command_line_loses_only_the_offer() {
+        assert_eq!(
+            without_offer(&s(&["--slean-describe=/d", "build", "--zzz", "A"])),
+            s(&["build", "--zzz", "A"])
+        );
+        assert_eq!(
+            without_offer(&s(&["-v", "--slean-describe", "/d", "serve"])),
+            s(&["-v", "serve"])
+        );
+        assert_eq!(
+            without_offer(&s(&[
+                "--slean-describe=/d",
+                "env",
+                "--",
+                "--slean-describe=/x"
+            ])),
+            s(&["env", "--", "--slean-describe=/x"])
+        );
     }
 
     /// spec 031 FR25: the entry takes `lake --slean-describe=<dir> build …`: the options that shape
