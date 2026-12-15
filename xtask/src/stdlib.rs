@@ -336,10 +336,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         "target/slean-toolchain".to_string()
     };
-    // spec 035 FR10: a non-PIC build (spec 004 FR22: thin LTO and PGO on x86-64 Linux) cannot link
-    // its objects into a shared library, so its libleanshared is the gate build's of the same
-    // sources (PIC), built first (an --lto toolchain takes the gate's directory) and kept aside;
-    // PGO's instrumented toolchain, which only trains, keeps the stock libraries.
+    // spec 035 FR10: a non-PIC build (spec 004 FR22: thin LTO and PGO on x86-64 Linux) — and any
+    // Linux thin-LTO/PGO executable build (e.g. aarch64 Linux, where LLVM relaxes executable
+    // `thread_local!` to `R_AARCH64_TLSLE_*` local-exec TLS) — cannot link its objects into a
+    // shared library, so its libleanshared is the gate build's of the same sources (PIC), built
+    // first (an --lto toolchain takes the gate's directory) and kept aside; PGO's instrumented
+    // toolchain, which only trains, keeps the stock libraries.
     let nonpic = binary_rustflags(
         toolchain_profile(
             args.has("lto") || pgo != Pgo::Off,
@@ -352,7 +354,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     )
     .iter()
     .any(|f| f == "-Crelocation-model=static");
-    let pic_shared = if shared_from(nonpic, pgo == Pgo::Generate) == SharedFrom::PicGate {
+    let pic_shared = if shared_from(
+        needs_pic_gate_shared(
+            nonpic,
+            cfg!(target_os = "linux") && (args.has("lto") || pgo != Pgo::Off),
+        ),
+        pgo == Pgo::Generate,
+    ) == SharedFrom::PicGate
+    {
         Some(pic_shared_library(&args, minor, &root)?)
     } else {
         None
@@ -1050,7 +1059,14 @@ enum SharedFrom {
     Stock,
 }
 
-/// [`SharedFrom`] for a build (`nonpic`: its binaries compile with the static relocation model;
+/// Whether a build's executable objects cannot be re-linked into `libleanshared.so` (`nonpic`:
+/// static relocation model on x86-64 Linux; `linux_lto`: thin LTO/PGO on Linux, including
+/// aarch64 where LLVM relaxes executable `thread_local!` to `R_AARCH64_TLSLE_*`).
+fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
+    nonpic || linux_lto
+}
+
+/// [`SharedFrom`] for a build (`nonpic`: its binaries cannot be re-linked into a shared library;
 /// `pgo_generate`: PGO's instrumented build) on this platform.
 fn shared_from(nonpic: bool, pgo_generate: bool) -> SharedFrom {
     if !cfg!(any(target_os = "linux", target_os = "macos")) || pgo_generate {
@@ -3687,6 +3703,10 @@ mod tests {
         }
         assert_eq!(shared_from(false, false), SharedFrom::Link);
         assert_eq!(shared_from(true, false), SharedFrom::PicGate);
+        assert_eq!(
+            shared_from(super::needs_pic_gate_shared(false, true), false),
+            SharedFrom::PicGate
+        );
         assert_eq!(shared_from(true, true), SharedFrom::Stock);
         assert_eq!(shared_from(false, true), SharedFrom::Stock);
     }
