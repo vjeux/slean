@@ -19,7 +19,7 @@ use crate::util::{self, Args};
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["out", "jobs", "ar", "packages"])?;
-    args.check(&["out", "jobs", "ar", "packages"])?;
+    args.check(&["out", "jobs", "ar", "packages", "trace"])?;
     let root = util::repo_root();
     let out = args
         .value("out")
@@ -28,7 +28,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let ar = args.value("ar").unwrap_or("ar").to_string();
     let pkgs = packages(args.value("packages"));
     // Standalone, the swapped modules are those with files in `orig/` (stdlib's build passes its own).
-    let archive = build(&out, &lib_lean()?, &pkgs, None, &ar, util::jobs(&args))?;
+    let trace = args.has("trace");
+    let archive = build(
+        &out,
+        &lib_lean()?,
+        &pkgs,
+        None,
+        trace,
+        &ar,
+        util::jobs(&args),
+    )?;
     eprintln!("cold-tail: {}", archive.display());
     Ok(())
 }
@@ -159,6 +168,7 @@ pub fn build(
     lib_lean: &Path,
     pkgs: &[String],
     ported: Option<&BTreeSet<&str>>,
+    trace: bool,
     ar: &str,
     jobs: usize,
 ) -> Result<PathBuf, String> {
@@ -178,7 +188,13 @@ pub fn build(
             std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?,
         ));
     }
-    let key = cache_key(&slean_ir::jit::aot::compiler_key(), &irs, &renamed);
+    // A traced archive (each function records its first run) is another archive.
+    let compiler = format!(
+        "{}{}",
+        slean_ir::jit::aot::compiler_key(),
+        if trace { "+trace" } else { "" }
+    );
+    let key = cache_key(&compiler, &irs, &renamed);
     drop(irs);
     let dir = out.join("cold-tail").join(pkgs.concat());
     let archive = out.join("lib").join(archive_name(pkgs));
@@ -188,6 +204,7 @@ pub fn build(
     }
     // This process only compiles: no Lean code runs here (slean-ir's heartbeat bookkeeping).
     slean_ir::abi::set_compile_only();
+    slean_ir::jit::aot::set_trace_entries(trace);
     let started = std::time::Instant::now();
     let names: Vec<slean_ir::Name> = modules
         .iter()

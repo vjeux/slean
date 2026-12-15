@@ -308,7 +308,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-db", 4),
     // spec 003 DEC-4 (Dec 12, perf-jit's OK): the IR interpreter's and JIT's object handling and
     // native calls (SAFETY.md tier 1: JIT/AOT execution).
-    ("slean-ir", 87),
+    // +1 (perf-jit, spec 002 FR30): capi::slean_cold_tail_hit reads the symbol the traced object
+    // code passes.
+    ("slean-ir", 88),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.

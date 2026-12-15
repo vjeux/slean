@@ -187,7 +187,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     args.check(
         &[
             &flags[..],
-            &["coverage", "memcheck", "asan", "pgo-generate", "cold-tail"],
+            &[
+                "coverage",
+                "memcheck",
+                "asan",
+                "pgo-generate",
+                "cold-tail",
+                "cold-tail-trace",
+            ],
         ]
         .concat(),
     )?;
@@ -225,6 +232,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "debuginfo",
                 "library-from-source",
                 "cold-tail",
+                "cold-tail-trace",
             ],
         ]
         .concat(),
@@ -2381,6 +2389,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             &crate::cold_tail::lib_lean()?,
             &pkgs,
             Some(&ported),
+            args.has("cold-tail-trace"),
             &ar,
             jobs,
         )?;

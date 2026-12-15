@@ -682,6 +682,9 @@ pub struct Jit {
     /// The run count of the function being defined, when it counts them: never freed, as compiled
     /// code is not.
     counter: Option<&'static std::sync::atomic::AtomicU32>,
+    /// spec 002 FR30: the symbol of the function being defined, when object code records its
+    /// first run (`aot::set_trace_entries`).
+    trace_sym: Option<String>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1002,6 +1005,7 @@ impl Jit {
             inline_rc: true,
             counts_runs: quick,
             counter: None,
+            trace_sym: None,
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -1670,6 +1674,9 @@ impl Translator<'_, '_> {
         self.header = Some(header);
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
+        }
+        if let Some(sym) = self.jit.trace_sym.clone() {
+            self.trace_entry(&sym)?;
         }
         let mut work: Vec<(ir::Block, &FnBody, JpScope)> = Vec::new();
         self.body(body, JpScope::new(), &mut work)?;

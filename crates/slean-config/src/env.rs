@@ -218,6 +218,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each `lake` invocation: run natively (`native: …`) or handed to Lean's Lake (`delegated: …`).",
     ),
     e(
+        "cold-tail-trace",
+        "Each function of the IR archive (`xtask slean --cold-tail-trace`) at its first run: symbol, then CLOCK_REALTIME ns.",
+    ),
+    e(
         "cdn",
         "What the CDN installed, or why not: into the file only (never stdout or stderr; spec 037 FR5).",
     ),

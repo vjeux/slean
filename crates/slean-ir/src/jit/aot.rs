@@ -62,6 +62,15 @@ pub struct Unit {
     renamed_decls: std::collections::HashSet<FnId>,
 }
 
+/// spec 002 FR30: whether object code records each function's first run (`slean_cold_tail_hit`), for
+/// `xtask slean --cold-tail-trace`: set once by the process compiling the archive.
+static TRACE_ENTRIES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Has the object code compiled from now on record each function's first run.
+pub fn set_trace_entries(on: bool) {
+    TRACE_ENTRIES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// How [`compile_modules_with`] compiles: per module (by name), the symbols it defines under
 /// another name ([`Unit::renamed`]), and whether each function gets a section of its own (so that
 /// a static link's `--gc-sections` drops what nothing references).
@@ -488,6 +497,29 @@ impl Translator<'_, '_> {
         r
     }
 
+    /// spec 002 FR30: at the function's entry, its first run calls `slean_cold_tail_hit(symbol)`
+    /// (a cold branch behind a byte of its own), for `xtask slean --cold-tail-trace`.
+    pub(super) fn trace_entry(&mut self, sym: &str) -> Result<(), String> {
+        let flag = self
+            .jit
+            .declare_data(&format!("_slean_hit_{sym}"), Linkage::Local, 1, true)?;
+        let addr = self.data_addr(flag);
+        let hit = self.b.ins().uload8(types::I32, NOTRAP, addr, 0);
+        let first = self.b.create_block();
+        let cont = self.b.create_block();
+        self.b.set_cold_block(first);
+        self.b.ins().brif(hit, cont, &[], first, &[]);
+        self.b.switch_to_block(first);
+        let one = self.b.ins().iconst(types::I8, 1);
+        self.b.ins().store(NOTRAP, one, addr, 0);
+        let name = self.jit.cstring(sym)?;
+        let p = self.data_addr(name);
+        self.c_call("slean_cold_tail_hit", &[types::I64], types::INVALID, &[p]);
+        self.b.ins().jump(cont, &[]);
+        self.b.switch_to_block(cont);
+        Ok(())
+    }
+
     /// A literal in object code, built as the C backend builds it (`emitLit`).
     pub(super) fn aot_lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
@@ -681,6 +713,7 @@ fn compile_module_with(
         inline_rc: true,
         counts_runs: false,
         counter: None,
+        trace_sym: None,
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -783,6 +816,9 @@ fn compile_module_with(
         } else {
             None
         };
+        jit.trace_sym = TRACE_ENTRIES
+            .load(std::sync::atomic::Ordering::Relaxed)
+            .then(|| jit.c_name(d));
         jit.define(inlined.as_ref().unwrap_or(d))?;
         stats.functions += 1;
     }

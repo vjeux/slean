@@ -834,3 +834,25 @@ mod version_abi_tests {
         }}
     }
 }
+
+/// spec 002 FR30: called by a function of the IR archive compiled for `xtask slean
+/// --cold-tail-trace` at its first run: appends `symbol<TAB>CLOCK_REALTIME nanoseconds` to the file
+/// `SLEAN_LOG=cold-tail-trace=<file>` names (one write per line, so processes can share it), for
+/// the set of Init/Std functions a run executes.
+///
+/// # Safety
+/// `symbol` is a NUL-terminated string (the object code's own constant).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_cold_tail_hit(symbol: *const std::ffi::c_char) {
+    static LOG: std::sync::OnceLock<Option<slean_config::env::LogTarget>> =
+        std::sync::OnceLock::new();
+    let Some(log) = LOG.get_or_init(|| slean_config::env::log("cold-tail-trace")) else {
+        return;
+    };
+    // SAFETY: the object code passes its own NUL-terminated constant.
+    let s = unsafe { std::ffi::CStr::from_ptr(symbol) };
+    let ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    log.write(&format!("{}\t{ns}\n", s.to_string_lossy()));
+}
