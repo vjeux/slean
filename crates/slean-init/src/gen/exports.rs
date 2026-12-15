@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c1af43cfdb7a2cac
+//! ports.txt fingerprint: 464aee67ec60a741
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -3124,13 +3124,10 @@ lean_obj::export! {
         l_Std_Format_nest_elim___redArg(O, O) -> O; // Std.Format.nest.elim._redArg def (TObject, TObject) : TObject
         l_Std_Format_nil_elim(O, O, O, O) -> O; // Std.Format.nil.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Std_Format_nil_elim___redArg(O, O) -> O; // Std.Format.nil.elim._redArg def (TObject, TObject) : TObject
-        l_Std_Format_prettyM(O, O, O, O, O, O) -> O; // Std.Format.prettyM def (Erased, TObject, TObject, TObject, Object, Object) : TObject
-        l_Std_Format_prettyM___redArg(O, O, O, O, O) -> O; // Std.Format.prettyM._redArg def (TObject, TObject, TObject, Object, Object) : TObject
         l_Std_Format_tag_elim(O, O, O, O) -> O; // Std.Format.tag.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Std_Format_tag_elim___redArg(O, O) -> O; // Std.Format.tag.elim._redArg def (TObject, TObject) : TObject
         l_Std_Format_text_elim(O, O, O, O) -> O; // Std.Format.text.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Std_Format_text_elim___redArg(O, O) -> O; // Std.Format.text.elim._redArg def (TObject, TObject) : TObject
-        l___private_Init_Data_Format_Basic_0__Std_Format_spaceUptoLine_x27(O, O, O) -> O; // _private.Init.Data.Format.Basic.0.Std.Format.spaceUptoLine' def (TObject, TObject, TObject) : Object
     ];
     aliases [l_Std_Format_instBEqFlattenAllowability, l_Std_Format_instBEqFlattenBehavior, l_Std_Format_instInhabitedSpaceResult_default];
     globals [l_Std_Format_defIndent, l_Std_instInhabitedFormat, l_Std_instInhabitedFormat_default];
@@ -3171,11 +3168,71 @@ lean_obj::export! {
         fn l_Std_Format_pretty(x0: lean_types::init::data::format::basic::Format, x1: &lean_obj::Nat, x2: lean_obj::Nat, x3: lean_obj::Nat) -> lean_obj::LString;
         boxed l_Std_Format_pretty___boxed;
     }
+    port "Std.Format.prettyM" = crate::core_data::init::data::format::basic::pretty_m {
+        fn l_Std_Format_prettyM(x0: _ O, x1: lean_types::init::data::format::basic::Format, x2: lean_obj::Nat, x3: lean_obj::Nat, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::init::data::format::basic::MonadPrettyFormat<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Std_Format_prettyM___redArg(x1, x2, x3, x4, x5);
+    }
     port "Std.Format.sbracket" = crate::core_data::init::data::format::basic::sbracket {
         fn l_Std_Format_sbracket(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
     }
     port "Std.instToFormatString._lam_0" = crate::core_data::init::data::format::basic::inst_to_format_string_lam {
         fn l_Std_instToFormatString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be" = crate::core_data::init::data::format::basic::be_m {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be(x0: _ O, x1: lean_obj::Nat, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::data::format::basic::MonadPrettyFormat<lean_obj::Obj>, x4: lean_types::List<lean_types::init::data::format::basic::WorkGroup>) -> lean_obj::Obj;
+        red_arg l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_0" = crate::core_data::init::data::format::basic::be_lam_0 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_1" = crate::core_data::init::data::format::basic::be_lam_1 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_12" = crate::core_data::init::data::format::basic::be_lam_12 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_2" = crate::core_data::init::data::format::basic::be_lam_2 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_3" = crate::core_data::init::data::format::basic::be_lam_3 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_4" = crate::core_data::init::data::format::basic::be_lam_4 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_5" = crate::core_data::init::data::format::basic::be_lam_5 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_6" = crate::core_data::init::data::format::basic::be_lam_6 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: &lean_obj::Obj, x10: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_7" = crate::core_data::init::data::format::basic::be_lam_7 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_8" = crate::core_data::init::data::format::basic::be_lam_8 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_9" = crate::core_data::init::data::format::basic::be_lam_9 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: u8, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.pushGroup" = crate::core_data::init::data::format::basic::push_group_m {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup(x0: _ O, x1: u8 as lean_types::init::data::format::basic::FlattenBehavior, x2: lean_types::List<lean_types::init::data::format::basic::WorkItem>, x3: lean_types::List<lean_types::init::data::format::basic::WorkGroup>, x4: lean_obj::Nat, x5: lean_types::init::prelude::Monad<lean_obj::Obj>, x6: lean_types::init::data::format::basic::MonadPrettyFormat<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___boxed;
+        red_arg l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg(x1, x2, x3, x4, x5, x6) boxed l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.pushGroup._redArg._lam_0" = crate::core_data::init::data::format::basic::push_group_m_lam_0 {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0___boxed;
+    }
+    port "_private.Init.Data.Format.Basic.0.Std.Format.spaceUptoLine'" = crate::core_data::init::data::format::basic::space_upto_line_prime {
+        fn l___private_Init_Data_Format_Basic_0__Std_Format_spaceUptoLine_x27(x0: lean_types::List<lean_types::init::data::format::basic::WorkGroup>, x1: lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::init::data::format::basic::SpaceResult;
     }
     global l_Std_Format_instAppend = crate::gen_constants::c_l_std_format_instappend;
     global l_Std_Format_instCoeString = crate::gen_constants::c_l_std_format_instcoestring;
