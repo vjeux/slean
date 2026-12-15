@@ -301,3 +301,124 @@ fn a_deferred_index_finds_the_leaves() {
         }
     }
 }
+
+/// spec 014 FR21: an expression id is claimed by the first write only, at any id below the
+/// bound, so two parsers never write one slot.
+#[test]
+fn claims_are_taken_once() {
+    let c = Claims::new(200_001);
+    for id in [0u64, 1, 63, 64, 65_535, 65_536, 199_999, 200_000] {
+        assert!(c.claim(id), "first claim of {id}");
+        assert!(!c.claim(id), "second claim of {id}");
+    }
+    assert!(
+        !c.claim(200_064),
+        "an id past the bound's last word is never claimed"
+    );
+    assert!(!c.claim(1 << 40));
+}
+
+/// spec 014 FR21: a file that defines expression ids a second time in later chunks (each chunk's
+/// own ids consecutive) is read by the slow path, which reports it, at any thread count: the fast
+/// path's parsers find the ids claimed instead of writing their slots again.
+#[test]
+fn an_id_defined_in_two_chunks_is_refused() {
+    let mut text = String::new();
+    text.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let line = |i: u64| {
+        format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":1,\"type\":0}},\"ie\":{i}}}\n",
+            i - 1
+        )
+    };
+    for i in 1..60_000u64 {
+        text.push_str(&line(i));
+    }
+    for i in 1..60_000u64 {
+        text.push_str(&line(i));
+    }
+    let src = SliceSource(text.as_bytes());
+    for threads in [1, 4, 8] {
+        assert!(
+            read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+            "{threads} threads"
+        );
+        let e = read_bytes(text.as_bytes(), threads)
+            .err()
+            .expect("a duplicate");
+        assert!(e.msg.contains("defined twice"), "{}", e.msg);
+        assert_eq!(e.line, Some(60_002), "{threads} threads");
+    }
+}
+
+/// spec 014 FR21: every reference names an object of an earlier line, on the fast path as on the
+/// slow one: a declaration naming an expression defined after it, and an expression naming one
+/// defined after it (with ids that still look dense), are refused.
+#[test]
+fn a_reference_to_a_later_line_is_refused() {
+    let decl_first = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+"#;
+    let expr_first = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+{"ie":0,"sort":0}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
+"#;
+    for (text, line) in [(decl_first, 3), (expr_first, 2)] {
+        let src = SliceSource(text.as_bytes());
+        for threads in [1, 3] {
+            assert!(
+                read_fast(&src, text.len() as u64, threads, ReadOptions::default()).is_none(),
+                "{text}"
+            );
+            let e = read_bytes(text.as_bytes(), threads)
+                .err()
+                .expect("a later line");
+            assert!(e.msg.contains("undefined expression"), "{}", e.msg);
+            assert_eq!(e.line, Some(line), "{text}");
+        }
+    }
+    // The same files in file order are read, by the fast path.
+    let ordered = r#"{"in":1,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"forallE":{"binderInfo":"default","body":0,"name":1,"type":0},"ie":1}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":1}}
+"#;
+    let src = SliceSource(ordered.as_bytes());
+    let e = read_fast(&src, ordered.len() as u64, 1, ReadOptions::default()).expect("fast");
+    assert_eq!(e.decls.len(), 1);
+}
+
+/// spec 014 FR22: the store drops `mdata`, and the export says which constants' types had one,
+/// directly or deeper in the type, on any number of threads; a file without one names none.
+#[test]
+fn constants_whose_types_had_mdata_are_named() {
+    let text = r#"{"in":1,"str":{"pre":0,"str":"Eq"}}
+{"in":2,"str":{"pre":0,"str":"P"}}
+{"in":3,"str":{"pre":0,"str":"x"}}
+{"ie":0,"sort":0}
+{"ie":1,"mdata":{"data":{"k":{"bool":true}},"expr":0}}
+{"forallE":{"binderInfo":"default","body":1,"name":3,"type":0},"ie":2}
+{"forallE":{"binderInfo":"default","body":0,"name":3,"type":2},"ie":3}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":3}}
+{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":0}}
+"#;
+    for threads in [1, 3] {
+        let e = read_bytes(text.as_bytes(), threads).expect("read");
+        let names: Vec<String> = e
+            .mdata_types
+            .iter()
+            .map(|&n| e.store.name_to_string(n))
+            .collect();
+        assert_eq!(names, vec!["Eq".to_string()], "{threads} threads");
+    }
+    assert!(
+        read_bytes(SMALL.as_bytes(), 2)
+            .expect("read")
+            .mdata_types
+            .is_empty()
+    );
+}
