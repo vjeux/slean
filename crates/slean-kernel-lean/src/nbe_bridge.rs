@@ -370,13 +370,13 @@ fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
     num_bigint::BigUint::new(digits)
 }
 
-/// A small natural number as a `u32` (`u32::MAX` past it).
-fn nat_u32(o: &Obj) -> u32 {
+/// A small natural number as a `u32`; `None` past it.
+fn nat_u32(o: &Obj) -> Option<u32> {
     let k = Nat::view(o);
     if k.is_small() {
-        u32::try_from(k.get_small_value()).unwrap_or(u32::MAX)
+        u32::try_from(k.get_small_value()).ok()
     } else {
-        u32::MAX
+        None
     }
 }
 
@@ -418,11 +418,14 @@ struct Dec<'s, B: TermsMut> {
     /// Definitions' values too: a constant loaded or kept for later checks leaves them out, for
     /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
     values: bool,
-    /// A natural number literal holding a negative number was decoded (an `Int` cast to `Nat` by
-    /// `unsafeCast`: lake's tests/challenge-olean-issue): the reference computes with it as the
-    /// runtime does, the fast kernel's literals are natural numbers, so the check is the
-    /// reference's.
-    negative: bool,
+    /// Why the decoded terms are not the fast kernel's to check, if they are not (spec 014
+    /// FR15): something the store's terms cannot hold as Lean's objects do, which the reference
+    /// reads as it is, so the check is the reference's. A natural number literal holding a
+    /// negative number (an `Int` cast to `Nat` by `unsafeCast`: lake's
+    /// tests/challenge-olean-issue), which the reference computes with as the runtime does; a
+    /// name's number past 2^64, a variable's or projection's index or a count past 2^32, which
+    /// would be read as another (two names, or two indices, made one).
+    unsupported: Option<&'static str>,
     /// Constants named by the decoded terms and not yet looked up.
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
@@ -438,10 +441,28 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             max_depth: 0,
             scratch: false,
             values: true,
-            negative: false,
+            unsupported: None,
             pending: Vec::new(),
             queued: FxHashSet::default(),
         }
+    }
+
+    /// A variable's or projection's index, or a block's parameter count (a natural number
+    /// object): past 2^32, not one the store's terms hold ([`Dec::unsupported`]).
+    fn index(&mut self, o: &Obj) -> u32 {
+        nat_u32(o).unwrap_or_else(|| {
+            self.unsupported.get_or_insert(BIG_INDEX);
+            0
+        })
+    }
+
+    /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
+    /// the store's records hold ([`Dec::unsupported`]).
+    fn count(&mut self, v: usize) -> u32 {
+        u32::try_from(v).unwrap_or_else(|_| {
+            self.unsupported.get_or_insert(BIG_INDEX);
+            0
+        })
     }
 
     fn name(&mut self, n: &Obj) -> NameId {
@@ -473,8 +494,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 let v = if k.is_small() {
                     k.get_small_value() as u64
                 } else {
-                    // A numeral past a machine word in a name: keep it distinct.
-                    k.to_string().parse::<u64>().unwrap_or(u64::MAX)
+                    // A numeral past a machine word in a name: past 2^64 it is not one the
+                    // store's names hold (two such would be one).
+                    k.to_string().parse::<u64>().unwrap_or_else(|_| {
+                        self.unsupported.get_or_insert(BIG_NAME_NUMBER);
+                        u64::MAX
+                    })
                 };
                 self.b.intern_name(NameView::Num(id, v))
             };
@@ -558,7 +583,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             k[..n].copy_from_slice(&done[base..]);
             done.truncate(base);
             let v = match kind {
-                ExprKind::BVar => ExprView::BVar(nat_u32(bvar_idx(e))),
+                ExprKind::BVar => ExprView::BVar(self.index(bvar_idx(e))),
                 ExprKind::FVar => {
                     let n = self.name(fvar_name(e));
                     let next = self.m.fvars.len() as u32;
@@ -600,8 +625,15 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         let k = Nat::view(lit_value_nat(l));
                         match k.limbs() {
                             None => ExprView::NatSmall(k.get_small_value() as u64),
+                            Some(_) if k.is_negative() => {
+                                self.unsupported.get_or_insert(NEGATIVE_LITERAL);
+                                ExprView::NatSmall(0)
+                            }
+                            // Below 2^64 (a big number object from 2^63 on): the store's
+                            // literals below 2^64 are small ones, as the kernel's arithmetic
+                            // makes them, so that equal literals are one term.
+                            Some(&[v]) => ExprView::NatSmall(v),
                             Some(limbs) => {
-                                self.negative |= k.is_negative();
                                 ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs)))
                             }
                         }
@@ -626,7 +658,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     if self.queued.insert(s) {
                         self.pending.push(proj_sname(e).clone());
                     }
-                    ExprView::Proj(s, nat_u32(proj_idx(e)), k[0])
+                    ExprView::Proj(s, self.index(proj_idx(e)), k[0])
                 }
             };
             let id = self.b.intern_expr(v);
@@ -734,11 +766,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 ConstantInfo::Induct(td::InductiveVal {
                     cval: self.cval(v),
-                    num_params: v.ind_nparams() as u32,
-                    num_indices: v.ind_nindices() as u32,
+                    num_params: self.count(v.ind_nparams()),
+                    num_indices: self.count(v.ind_nindices()),
                     all: self.names(v.ind_all()),
                     ctors: self.names(v.ind_cnstrs()),
-                    num_nested: v.ind_nnested() as u32,
+                    num_nested: self.count(v.ind_nnested()),
                     is_rec: v.inductive_is_rec(),
                     is_unsafe: v.inductive_is_unsafe(),
                     is_reflexive: v.inductive_is_reflexive(),
@@ -749,9 +781,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ConstantInfo::Ctor(td::ConstructorVal {
                     cval: self.cval(v),
                     induct: self.name(v.ctor_induct()),
-                    cidx: v.ctor_cidx() as u32,
-                    num_params: v.ctor_nparams() as u32,
-                    num_fields: v.ctor_nfields() as u32,
+                    cidx: self.count(v.ctor_cidx()),
+                    num_params: self.count(v.ctor_nparams()),
+                    num_fields: self.count(v.ctor_nfields()),
                     is_unsafe: v.constructor_is_unsafe(),
                 })
             }
@@ -764,7 +796,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         self.queue_name(rule_cnstr(r));
                         td::RecursorRule {
                             ctor: self.name(rule_cnstr(r)),
-                            nfields: rule_nfields(r) as u32,
+                            nfields: self.count(rule_nfields(r)),
                             rhs: self.expr(rule_rhs(r)),
                         }
                     })
@@ -772,10 +804,10 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ConstantInfo::Rec(td::RecursorVal {
                     cval: self.cval(v),
                     all: self.names(v.rec_all()),
-                    num_params: v.rec_nparams() as u32,
-                    num_indices: v.rec_nindices() as u32,
-                    num_motives: v.rec_nmotives() as u32,
-                    num_minors: v.rec_nminors() as u32,
+                    num_params: self.count(v.rec_nparams()),
+                    num_indices: self.count(v.rec_nindices()),
+                    num_motives: self.count(v.rec_nmotives()),
+                    num_minors: self.count(v.rec_nminors()),
                     rules,
                     k: v.rec_is_k(),
                     is_unsafe: v.recursor_is_unsafe(),
@@ -935,8 +967,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         {
             return Err("a term nested near the reference's depth limit".into());
         }
-        if dec.negative {
-            return Err(NEGATIVE_LITERAL.into());
+        if let Some(why) = dec.unsupported {
+            return Err(why.into());
         }
         if local_const {
             self.fresh.borrow_mut().push((n, ci.0.clone()));
@@ -967,8 +999,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         {
             return Err("a term nested near the reference's depth limit".into());
         }
-        if dec.negative {
-            return Err(NEGATIVE_LITERAL.into());
+        if let Some(why) = dec.unsupported {
+            return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
         self.asked.borrow_mut().push((n, ci.0.clone()));
@@ -1037,6 +1069,8 @@ struct Known {
     values_next: Vec<(SharedObj, SharedObj)>,
     /// Lean's names of the store's name ids, made for the loads ([`Loader`]).
     names: std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
+    /// The imports the store's constants are of ([`Environment::imports_identity`]).
+    imports: Option<SharedObj>,
 }
 
 /// [`slean_env::free_regions::REGIONS_FREED`] now.
@@ -1057,6 +1091,7 @@ impl Drop for Known {
             std::mem::forget(std::mem::take(&mut self.locals_next));
             std::mem::forget(std::mem::take(&mut self.values_next));
             std::mem::forget(std::mem::take(self.names.get_mut()));
+            std::mem::forget(self.imports.take());
         }
     }
 }
@@ -1085,9 +1120,9 @@ thread_local! {
     /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-    /// The current check's own terms hold a natural number literal with a negative number
-    /// ([`Dec::negative`]).
-    static NEGATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Why the current check's own terms are not the fast kernel's to check, if they are not
+    /// ([`Dec::unsupported`]).
+    static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
 }
 
 /// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
@@ -1153,6 +1188,7 @@ impl Known {
             locals_next: Vec::new(),
             values_next: Vec::new(),
             names: Default::default(),
+            imports: None,
         }
     }
 
@@ -1223,7 +1259,7 @@ fn check_with(
     let quot = kind == DeclKind::Quot;
     // The deepest of the declaration's own terms, as the checker decodes them.
     let depth = std::cell::Cell::new(0usize);
-    NEGATIVE.with(|c| c.set(false));
+    UNSUPPORTED.with(|c| c.set(None));
     // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
     // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
     // needs more stack than is left declines.
@@ -1324,8 +1360,8 @@ fn check_with(
     if too_deep_for_the_reference(depth.get()) {
         return Verdict::Unsupported("a term nested near the reference's depth limit");
     }
-    if NEGATIVE.with(|c| c.get()) {
-        return Verdict::Unsupported(NEGATIVE_LITERAL);
+    if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
+        return Verdict::Unsupported(why);
     }
     match r {
         Ok(()) => Verdict::Accept,
@@ -1437,7 +1473,7 @@ fn decode_own<B: TermsMut>(
         }
         DeclKind::Inductive => {
             let lparams = dec.names(ind_decl_lparams(d));
-            let nparams = nat_u32(ind_decl_nparams(d));
+            let nparams = dec.index(ind_decl_nparams(d));
             let mut types = Vec::new();
             for t in list_iter(ind_decl_types(d)) {
                 let mut ctors = Vec::new();
@@ -1478,15 +1514,21 @@ fn decode_own_into(
     dec.scratch = true;
     let r = decode_own(d, kind, &mut dec);
     depth.set(depth.get().max(dec.max_depth));
-    if dec.negative {
-        NEGATIVE.with(|c| c.set(true));
+    if let Some(why) = dec.unsupported {
+        UNSUPPORTED.with(|c| c.set(Some(why)));
     }
     r
 }
 
 /// Why a check whose terms hold a natural number literal with a negative number is the
-/// reference's ([`Dec::negative`]).
+/// reference's ([`Dec::unsupported`]).
 const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
+/// Why a check whose terms hold a name with a number past 2^64 is the reference's
+/// ([`Dec::unsupported`]).
+const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
+/// Why a check whose terms hold an index or a count past 2^32 is the reference's
+/// ([`Dec::unsupported`]).
+const BIG_INDEX: &str = "an index or a count past 2^32";
 
 /// Whether a term nested `depth` deep is near the reference's recursion limit, which reports
 /// `deepRecursion` where the fast kernel would not: such a check is the reference's.
@@ -1506,6 +1548,20 @@ fn decode_with<B: TermsMut>(
     let own_names = own_names(d, kind);
     if kind == DeclKind::MutualDefinition && own_names.is_empty() {
         return Err(Verdict::Unsupported("an empty mutual block"));
+    }
+    // A mutual block, and an unsafe or partial definition, are the reference kernel's
+    // (`add_mutual`, `add_definition`): it checks a block's safety and universe parameters, every
+    // member's type before any member is visible, and lets only an unsafe definition name
+    // itself; the fast kernel checks a block's members one after another, each seeing those
+    // before it.
+    if kind == DeclKind::MutualDefinition {
+        return Err(Verdict::Unsupported("a mutual block"));
+    }
+    if kind == DeclKind::Definition
+        && crate::declaration::Val(d.field(0)).get_safety()
+            != crate::declaration::DefinitionSafety::Safe
+    {
+        return Err(Verdict::Unsupported("an unsafe or partial definition"));
     }
     // A name the environment already has: Lean's kernel rejects the declaration.
     for n in &own_names {
@@ -2047,6 +2103,19 @@ fn prepare(
     if known.epoch != regions_epoch() {
         *known = Known::new(known.theorems);
     }
+    // A store holds the constants of one set of imports: a check uses an imported constant it
+    // holds without asking the environment for it, so an environment of other imports (another
+    // `importModules` or `mkEmptyEnvironment`: the REPL, a program's own environments) starts
+    // afresh (spec 014 FR15).
+    let imports = env.imports_identity();
+    if !known
+        .imports
+        .as_ref()
+        .is_some_and(|i| i.get().ptr_eq(&imports))
+    {
+        *known = Known::new(known.theorems);
+        known.imports = Some(lean_obj::Shared::new(imports));
+    }
     // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
     // one may hold others under their names, which are loaded when needed.
     if !known.locals.is_empty() {
@@ -2134,7 +2203,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
         // the block's own terms decoded into the checker's overlay, gone with the check.
         let theorems = known.theorems;
         let depth = std::cell::Cell::new(0usize);
-        NEGATIVE.with(|c| c.set(false));
+        UNSUPPORTED.with(|c| c.set(None));
         let loading = slean_kernel::Loading::new(Loader::new(
             env,
             theorems,
@@ -2157,8 +2226,8 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             };
             let r = if too_deep_for_the_reference(depth.get()) {
                 slean_kernel::tc::decline("a term nested near the reference's depth limit")
-            } else if NEGATIVE.with(|c| c.get()) {
-                slean_kernel::tc::decline(NEGATIVE_LITERAL)
+            } else if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
+                slean_kernel::tc::decline(why)
             } else {
                 r
             };

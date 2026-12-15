@@ -1643,9 +1643,14 @@ impl<'d> TypeChecker<'d> {
         if r != LBool::Undef {
             return Ok(r == LBool::True);
         }
-        if (!has_fvar(t) || self.eager_reduce) && is_const_named(s, BOOL_TRUE.get()) {
+        // `Bool.true` with no universe levels, as `Bool.true` is: a constant of that name with
+        // levels is another (a `Bool.true.{u}` declared in a file without `Init`: Lean's
+        // `type_checker.cpp` compares the names alone, which takes `Bool.true.{0}` for
+        // `Bool.true.{1}` and proves `False`; the kernel soundness audit, Dec 14).
+        let is_true = |e: &Obj| is_const_named(e, BOOL_TRUE.get()) && list_is_nil(const_levels(e));
+        if (!has_fvar(t) || self.eager_reduce) && is_true(s) {
             let w = self.whnf(t)?;
-            if is_const_named(&w, BOOL_TRUE.get()) {
+            if is_true(&w) {
                 return Ok(true);
             }
         }

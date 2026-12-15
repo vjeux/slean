@@ -37,6 +37,7 @@ This is not a sandbox. As with stock Lean, building a project runs its code: `la
   Files that import `Init` are unaffected.
 - **A faster kernel by default.** By default, a faster kernel checks definitional equality by evaluation. When it rejects a declaration, slean's port of Lean's own kernel checks it again, and that verdict and message stand. `SLEAN_KERNEL=ref` uses only the port of Lean's kernel.
 - **Kernel messages and timeouts.** The wording of a kernel error (`(kernel) …`) can differ from stock Lean's, and so can the point at which a long kernel check hits its deterministic timeout.
+- **`Bool.true` with universe levels.** Stock Lean's kernel takes a proof by reflection to `Bool.true` whatever the universe levels of the constant named `Bool.true`, so a file without `Init` that declares a universe-polymorphic `Bool.true.{u}` can prove `False`. slean's kernel takes only `Bool.true` with no universe levels, and rejects such a proof.
 
 ## Heartbeats
 

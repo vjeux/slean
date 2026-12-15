@@ -90,6 +90,18 @@ impl Environment {
         self.get_diag().is_enabled()
     }
 
+    /// The environment's index of its imports' constants (`const2ModIdx`), made once by the
+    /// `importModules` (or `mkEmptyEnvironment`) the environment comes from and shared by every
+    /// environment made from it by adding declarations: an identity of its imported constants
+    /// (spec 014 FR15: the fast kernel keeps decoded imported constants only for one).
+    pub fn imports_identity(&self) -> Obj {
+        use lean_types::lean::environment::KernelEnvironmentApi as _;
+        let k = <lean_types::lean::environment::KernelEnvironment as lean_obj::Value>::cast_ref(
+            &self.0,
+        );
+        lean_obj::Value::as_obj(k.const2_mod_idx()).clone()
+    }
+
     /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
     /// `lean_environment_quot_init` (owned) it took and dropped a reference to the multi-threaded
     /// environment, two atomic updates, at every recursor reduction (`reduce_recursor` asks it
