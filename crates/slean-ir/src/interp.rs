@@ -726,6 +726,9 @@ pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
         ));
     }
     if !abi::lean_is_scalar(value) {
+        // spec 015 FR31: an image hit restores before anything bound the runtime (an OnceLock
+        // check; a scalar needs no runtime).
+        abi::load_process()?;
         // SAFETY: an object the caller owns or keeps alive; persistent objects are never freed.
         unsafe { abi::lean_mark_persistent(value) };
     }
@@ -2284,6 +2287,17 @@ mod env_factory_tests {
         let capi = include_str!("capi.rs");
         let ready = &capi[capi.find("fn slean_ir_ensure_ready").expect("the hook")..];
         assert!(ready[..ready.find("\n}").expect("its end")].contains("init();"));
+        let set = &src[src
+            .find("pub fn set_init_global(")
+            .expect("set_init_global")..];
+        let bind = set
+            .find("abi::load_process()")
+            .expect("set_init_global binds the runtime");
+        assert!(
+            bind < set
+                .find("abi::lean_mark_persistent(")
+                .expect("a runtime call")
+        );
     }
 
     /// spec 015 FR28: a stub closure over one of Lean's environment objects sets up the factory
