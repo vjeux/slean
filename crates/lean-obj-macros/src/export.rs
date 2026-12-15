@@ -1870,7 +1870,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     // the Rust value of a `global` port or the interpreter's evaluation of its IR, stored into
     // the Rust static and the original's storage (so that registrations, interpreted or
     // compiled, read it), and each init entry's function runs in order.
-    let original_body = |init: &str, what: &str| {
+    let original_body = |init: &str, what: &str, phase: u8| {
         let safety = format!("SAFETY: the original's {what} initializer, linked renamed.");
         quote! {
             #register_forcers
@@ -1881,6 +1881,13 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 return Some(res);
             }
             lean_dec_ref(res);
+            // spec 002 FR30: an original compiled from IR computes the constants C keeps as static
+            // data at their first use, so its storage may still be null here: compute them
+            // before the copies read it (a C original has no such function).
+            __static_init(#phase);
+            // The aliases point at the original's objects, which an original compiled from IR
+            // builds in its initializer rather than as static data.
+            __alias_statics();
             #copy
             None
         }
@@ -2057,8 +2064,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     };
     let (rt_body, meta_body) = match &m.init_steps {
         None => (
-            original_body(&rt_s, "runtime"),
-            original_body(&mt_s, "comptime"),
+            original_body(&rt_s, "runtime", 1),
+            original_body(&mt_s, "comptime", 2),
         ),
         Some((rs, ms)) => {
             // The `global` ports no step stores (constants the initializer does not compute:
@@ -2123,6 +2130,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     let __r: Option<O> = { #rt_steps };
                     if __r.is_none() {
                         __static_init(1);
+                        __alias_statics();
                     }
                     __r
                 },
@@ -2420,6 +2428,39 @@ mod tests {
         let cut = expand_port(&p, false).expect("expands").0.to_string();
         assert!(kept.contains("slean_orig_l_k"), "{kept}");
         assert!(!cut.contains("slean_orig_l_k"), "{cut}");
+    }
+
+    /// spec 002 FR30: a ported Init/Std module's runtime initializer computes the constants its
+    /// original keeps as static data and points the aliases at the original's objects AFTER the
+    /// original's initializer ran: an original compiled from IR builds them there, and an alias
+    /// taken before was null (`--cold-tail`: tests/compile_bench/sigmaIterator read a null
+    /// Std.Time.instOrdPlainDate, Dec 15).
+    #[test]
+    fn aliases_follow_the_originals_initializer() {
+        let src = r#"module std_t = "Std.T";
+            initializers runtime_initialize_Std_T, meta_initialize_Std_T, initialize_Std_T;
+            imports [];
+            phases runtime [] meta [];
+            forward [];
+            aliases [l_Std_T_inst];
+            globals [];
+            scalar_globals [];"#;
+        let Export::Module(m) = syn::parse_str::<Export>(src).expect("a module") else {
+            panic!("not a module");
+        };
+        let s = expand_module(&m).expect("expands").to_string();
+        let init = s
+            .find("original :: < Init > (\"runtime_initialize_Std_T\")")
+            .unwrap_or_else(|| panic!("no original initializer call: {s}"));
+        let after = &s[init..];
+        let stat = after
+            .find("__static_init (1u8)")
+            .expect("static data computed after");
+        let alias = after
+            .find("__alias_statics ()")
+            .expect("aliases taken after");
+        assert!(stat < alias, "{after}");
+        assert!(alias < after.find("None").unwrap(), "{after}");
     }
 
     fn expanded(port: &str) -> String {
