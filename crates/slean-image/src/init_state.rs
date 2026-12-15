@@ -414,7 +414,7 @@ impl<'a> Rewrite<'a> {
         }
     }
 
-    fn patch(&mut self, container: &Obj, field: usize, at: &(u32, Vec<u32>)) {
+    fn patch(&mut self, container: &Obj, field: usize, at: &(u32, Vec<u32>), print: u64) {
         let path: Vec<Obj> = at.1.iter().map(|&i| nat(i as usize)).collect();
         self.patches.push(
             Obj::new_ctor(
@@ -424,6 +424,8 @@ impl<'a> Rewrite<'a> {
                     nat(field),
                     nat(at.0 as usize),
                     LArray::from_vec(path).into_obj(),
+                    // the older object's fingerprint, which the hit's must have
+                    nat(print as usize),
                 ],
                 0,
             )
@@ -467,9 +469,13 @@ impl<'a> Rewrite<'a> {
                 .enumerate()
                 .map(|(i, k)| {
                     if let Some(at) = self.base.get(k) {
-                        patched.push((i, at.clone()));
+                        patched.push((i, at.clone(), fingerprint(k)));
                         changed = true;
-                        Obj::boxed(0)
+                        // a placeholder of its own: the image's compactor merges objects with
+                        // identical bytes, and two copies holding only placeholders (the nodes of a
+                        // rebuilt hash map holding older keys and values) would become one, their
+                        // references then all resolved into that one
+                        Obj::boxed(self.patches.len() + patched.len())
                     } else if let Some(Some(copy)) =
                         (k.unbox().is_none()).then(|| self.memo.get(&k.addr()).cloned().flatten())
                     {
@@ -486,8 +492,8 @@ impl<'a> Rewrite<'a> {
             let copy = lean_obj::graph::with_fields(&o, fields).ok_or(
                 "a reference cell, thunk or task lies between a kept value and an older object",
             )?;
-            for (i, at) in &patched {
-                self.patch(&copy, *i, at);
+            for (i, at, print) in &patched {
+                self.patch(&copy, *i, at, *print);
             }
             self.dirty.push(copy.clone());
             self.memo.insert(o.addr(), Some(copy));
@@ -502,13 +508,78 @@ impl<'a> Rewrite<'a> {
     /// pair's second field.
     fn entry(&mut self, label: Obj, v: &Obj) -> Result<Obj, String> {
         if let Some(at) = self.base.get(v).cloned() {
-            let p = pair(label, Obj::boxed(0));
-            self.patch(&p, 1, &at);
+            // a placeholder of its own (see `value`)
+            let p = pair(label, Obj::boxed(self.patches.len() + 1));
+            self.patch(&p, 1, &at, fingerprint(v));
             self.dirty.push(p.clone());
             return Ok(p);
         }
         Ok(pair(label, self.value(v)?))
     }
+}
+
+/// spec 011 FR19: a fingerprint of `o` the same in every process running this binary: its kind,
+/// constructor tag, scalar bytes, string bytes, scalar array, and its children's, two levels down
+/// (no address: a closure's function is its arity). A reference to an older object resolves by
+/// position (a path from a cell's value), and the hit's object there must have the fingerprint the
+/// saving process's had: a builtin initialization that built a registry in another shape (another
+/// insertion order) would otherwise put another object in its place.
+fn fingerprint(o: &Obj) -> u64 {
+    use std::hash::{Hash, Hasher};
+    fn go(o: &Obj, depth: u32, h: &mut std::hash::DefaultHasher) {
+        use lean_obj::graph::Node;
+        let kids: &[Obj] = match lean_obj::graph::node(o) {
+            Node::Scalar(w) => {
+                (0u8, w).hash(h);
+                &[]
+            }
+            Node::Ctor {
+                tag,
+                fields,
+                scalars,
+            } => {
+                (1u8, tag, fields.len(), scalars).hash(h);
+                fields
+            }
+            Node::Array(xs) => {
+                (2u8, xs.len()).hash(h);
+                xs
+            }
+            Node::ScalarArray { elem, data } => {
+                (3u8, elem, data).hash(h);
+                &[]
+            }
+            Node::String(b) => {
+                (4u8, b).hash(h);
+                &[]
+            }
+            Node::Closure { arity, fixed, .. } => {
+                (5u8, arity, fixed.len()).hash(h);
+                fixed
+            }
+            Node::Thunk(v) => {
+                (6u8, v.is_some()).hash(h);
+                &[]
+            }
+            Node::Ref(_) => {
+                7u8.hash(h);
+                &[]
+            }
+            Node::Opaque(t) => {
+                (8u8, t).hash(h);
+                &[]
+            }
+        };
+        if depth > 0 {
+            for k in kids {
+                go(k, depth - 1, h);
+            }
+        }
+    }
+    let mut h = std::hash::DefaultHasher::new();
+    go(o, 2, &mut h);
+    // a boxed scalar's range
+    h.finish() >> 2
 }
 
 /// The object at `path` from `root` ([`path_children`]), or why it is not there.
@@ -877,6 +948,13 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
             .map(nat_of)
             .collect::<Result<_, _>>()?;
         let target = follow(current.get(i).ok_or_else(malformed)?, &path)?;
+        // the object there must be the one the saving process referred to (its fingerprint)
+        let print = p.fields().get(4).ok_or_else(malformed)?;
+        if fingerprint(&target) as usize != nat_of(print)? {
+            return Err(format!(
+                "an older object differs from the image's (cell {i}, path {path:?})"
+            ));
+        }
         patches
             .entry(p.field(0).addr())
             .or_default()
@@ -1182,10 +1260,54 @@ mod tests {
         assert_eq!(now.as_slice()[2].ctor().unwrap().field(1).unbox(), Some(9));
         // a hit whose registry differs (another length): refused, nothing written
         cell.set(registry(3));
-        set_loaded(Some(state));
+        set_loaded(Some(state.clone()));
         let why = restore_with(&lookup).unwrap_err();
         assert!(why.contains("does not hold"), "{why}");
         assert_eq!(LArray::<Obj>::from_obj(cell.get()).len(), 3);
+        // copies that hold only older objects (a rebuilt hash map's nodes holding older keys and
+        // values) get placeholders of their own: the image's compactor merges objects with
+        // identical bytes, which would make them one object whose references all resolve alike
+        let pair_of = |n: usize| {
+            let (a, b) = (rust(n), rust(n + 1));
+            (
+                LArray::from_vec(vec![a.clone(), b.clone()]).into_obj(),
+                a,
+                b,
+            )
+        };
+        let (old, a, b) = pair_of(0);
+        cell.set(old);
+        assert!(begin());
+        cell.set(
+            LArray::from_vec(vec![
+                Obj::new_ctor(0, [a], 0).finish(),
+                Obj::new_ctor(0, [b], 0).finish(),
+            ])
+            .into_obj(),
+        );
+        end_with(&slots, &[]).unwrap();
+        let held = take_pending().unwrap();
+        let dirty = LArray::<Obj>::cast_ref(held.ctor().unwrap().field(5));
+        let marks: HashSet<Option<usize>> = dirty
+            .iter()
+            .filter_map(|d| d.ctor().filter(|c| c.fields().len() == 1))
+            .map(|c| c.field(0).unbox())
+            .collect();
+        assert_eq!(marks.len(), 2, "two copies, two placeholders: {marks:?}");
+        cell.set(registry(2));
+
+        // a hit whose registry holds another object where the image referred to one (a builtin
+        // initialization in another order): refused by the fingerprints, nothing written
+        let other = LArray::from_vec(vec![Obj::new_ctor(0, [Obj::boxed(5)], 0).finish(), rust(1)]);
+        cell.set(other.into_obj());
+        set_loaded(Some(state));
+        let why = restore_with(&lookup).unwrap_err();
+        assert!(why.contains("an older object differs"), "{why}");
+        assert_eq!(
+            LArray::<Obj>::from_obj(cell.get()).len(),
+            2,
+            "nothing written"
+        );
 
         // a map update (Std.HashMap's buckets): a new bucket list whose tail is an older one, beside
         // older buckets: the new nodes are copied, the older ones referred to
