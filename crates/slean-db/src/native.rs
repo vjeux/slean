@@ -473,8 +473,13 @@ pub fn ensure_cached(
         Held::Store(p) => {
             let store = store_at(p, search)?;
             // One process at a time fills the cache from a store; another waits, then maps what
-            // it wrote.
-            let _lock = fill_lock(&store.reader.content_id());
+            // it wrote. A lock that cannot be made is a cache that cannot be written (a read-only
+            // cache directory, kept as it is): no fill is tried, nothing decoded to be thrown away,
+            // the modules read in memory.
+            let Some(_lock) = fill_lock(&store.reader.content_id()) else {
+                UNWRITABLE.store(true, std::sync::atomic::Ordering::Relaxed);
+                return None;
+            };
             if entry(&id).is_some_and(|(_, c)| c) {
                 return Some(Ok(dir.join("m")));
             }
