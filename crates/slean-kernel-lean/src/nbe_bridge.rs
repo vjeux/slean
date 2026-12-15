@@ -113,8 +113,9 @@ fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
 /// tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 -> 2,916 MiB, a file worker's growth over
 /// an edit session +133 -> +270 MiB). A declaration's own terms now go with its check, loaded
 /// constants come without their values, the stores are pooled across threads and bounded
-/// ([`with_known`]): on main d816b8692 (perf-sat, Dec 14, 40 cores, best of 3, reference ->
-/// fast kernel) tactic-tree peaked at 460 -> 450 MiB, repl-multi-client 1,395 -> 1,535 MiB,
+/// ([`with_known`]): on main d816b8692 (perf-sat, Dec 14, 88 cores / 176 threads of a shared
+/// machine at load 9-14, both kernels alternating, best of 3, reference -> fast kernel)
+/// tactic-tree peaked at 460 -> 450 MiB, repl-multi-client 1,395 -> 1,535 MiB,
 /// lsp-proof-edit 558 -> 557 MiB and lsp-soak 524 -> 561 MiB, the soak's file worker settling
 /// +96 -> +80 MiB over its 25 edits, for 12-14% less CPU (the same wall time: those runs wait
 /// on the server's round trips).
