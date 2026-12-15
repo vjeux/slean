@@ -11,15 +11,15 @@ Pre-built Linux (`x86_64`, PGO) and macOS Apple Silicon (`darwin_aarch64`, LTO) 
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.2.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.5.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-linux` or `slean-install-darwin_aarch64` (~1.2 MB) from the [v4.36.0-slean.1.2.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.2.0) and run:
+Download `slean-install-linux` or `slean-install-darwin_aarch64` (~1.2 MB) from the [v4.36.0-slean.1.5.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.5.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.2.0
+./slean-install-linux --tag v4.36.0-slean.1.5.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
@@ -39,16 +39,16 @@ Windows and Linux ARM64 toolchains are not shipped yet.
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.2.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.5.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.2.0
+  elan override set vjeux/slean:v4.36.0-slean.1.5.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.2.0
+  vjeux/slean:v4.36.0-slean.1.5.0
   ```
 - **Verify `slean` is active:**
   ```bash
@@ -65,6 +65,7 @@ Windows and Linux ARM64 toolchains are not shipped yet.
 
 ## Benchmarks
 
+- **Latest release (`v4.36.0-slean.1.5.0`):** **`2.72×` faster** (`0.367×` wall time) and **`21%` less peak RAM** (`0.787×`) across all 29 benchmarks in the [v4.36.0-slean.1.5.0 scorecard](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.5.0) (`1.90×` faster wall / `1.46×` fewer instructions across 19 matching industry projects; `226/226` adversarial kernel vectors rejected).
 - **Full toolchain benchmark suite:** raw per-benchmark timings, memory measurements, commits, and reproduction commands live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
 - **Independent kernel verification:** live results for `slean` on the [Lean Kernel Arena](https://arena.lean-lang.org/).
 
