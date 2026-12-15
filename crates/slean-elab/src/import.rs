@@ -52,7 +52,24 @@ lean_obj::import! {
     fn import_image_init_restore() -> bool = "slean_import_image_init_restore";
     /// spec 011 FR19: after a restore, the `[init]` declarations whose values the image left out (they
     /// held an external object), in their original order: the importer runs each again.
-    fn import_image_init_take_rerun() -> LArray<Name> = "slean_import_image_init_take_rerun";
+    fn import_image_init_take_rerun() -> LArray<Obj> = "slean_import_image_init_take_rerun";
+}
+
+/// spec 011 FR19: the declaration name an image's state keeps as an array of its components
+/// (strings, and small natural numbers boxed: slean-image's `init_state::name_obj`), as a Lean
+/// `Name`; none for anything else.
+fn name_of_comps(comps: &Obj) -> Option<Name> {
+    let mut n = Name::anonymous();
+    for c in LArray::<Obj>::cast_ref(comps).iter() {
+        n = match c.unbox() {
+            Some(i) => lean_calls::init::prelude::mk_num(n, Nat::small(i)),
+            None if c.tag() == Some(slean_rt::lean::LeanString as u8) => {
+                lean_calls::init::prelude::mk_str(n, LString::cast_ref(c).clone())
+            }
+            None => return None,
+        };
+    }
+    Some(n)
 }
 
 /// `ImportState.imageKey s` (src/Lean/Environment.lean, lean-patches 0040): the import closure's
@@ -217,13 +234,14 @@ fn import_modules_with_image(
                 } else {
                     // The `[init]` values the image left out (they held an external object, as
                     // `Std.Mutex.new`'s does), run again in their order.
-                    for decl in import_image_init_take_rerun().iter() {
-                        slean_compiler_ir::compiler::init_attr::run_init_decl(&env, &opts, decl)
+                    for comps in import_image_init_take_rerun().iter() {
+                        let Some(decl) = name_of_comps(comps) else {
+                            continue;
+                        };
+                        slean_compiler_ir::compiler::init_attr::run_init_decl(&env, &opts, &decl)
                             .map_err(|e| {
-                                slean_init::system::init::system::io_error::user_error(
-                                    LString::new(&e),
-                                )
-                            })?;
+                            slean_init::system::init::system::io_error::user_error(LString::new(&e))
+                        })?;
                     }
                 }
                 // spec 017 FR27: the import state is leaked with the environment (`leakEnv`): freeing

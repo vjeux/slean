@@ -14,12 +14,22 @@ fn toolchain_lean() -> Option<PathBuf> {
 /// `ext`, also an environment extension and a builtin attribute (whose registries hold the
 /// builtin ones made at startup).
 fn module_source(name: &str, ext: bool) -> String {
+    let header = if ext {
+        "import Lean\nimport Std.Sync.Mutex\n"
+    } else {
+        "import Lean\n"
+    };
     let mut s = format!(
-        "import Lean\nopen Lean\n\nregister_option {name}.flag : Bool := {{ defValue := true, descr := \"a control option\" }}\ninitialize {name}Ref : IO.Ref Nat ← IO.mkRef 41\ninitialize registerTraceClass `{name}.trace\n"
+        "{header}open Lean\n\nregister_option {name}.flag : Bool := {{ defValue := true, descr := \"a control option\" }}\ninitialize {name}Ref : IO.Ref Nat ← IO.mkRef 41\ninitialize registerTraceClass `{name}.trace\n"
     );
     if ext {
         s.push_str(&format!(
             "initialize {name}Ext : SimplePersistentEnvExtension Name NameSet ←\n  registerSimplePersistentEnvExtension {{ addEntryFn := fun s n => s.insert n, addImportedFn := fun _ => {{}} }}\ninitialize registerBuiltinAttribute {{ name := `{name}Attr, descr := \"control\", add := fun _ _ _ => pure () }}\n"
+        ));
+        // An `[init]` value holding an external object (a mutex): left out of the state and run
+        // again on a hit.
+        s.push_str(&format!(
+            "initialize {name}Mutex : Std.Mutex Nat ← Std.Mutex.new 7\n"
         ));
     }
     s
@@ -33,6 +43,9 @@ fn use_source(name: &str, ext: bool) -> String {
     if ext {
         s.push_str(&format!(
             "#eval show IO Unit from do IO.println s!\"attr {{(← attributeMapRef.get).contains `{name}Attr}}\"\n"
+        ));
+        s.push_str(&format!(
+            "#eval show IO Unit from do IO.println s!\"mutex {{← {name}Mutex.atomically (return (← get))}}\"\n"
         ));
     }
     s
@@ -114,6 +127,12 @@ fn an_image_hit_restores_what_the_initializers_made() {
         assert!(
             hit.contains("initializers' state restored"),
             "{name}: the hit did not restore the initializers' state: {hit}"
+        );
+        // CtlA's mutex is left out of the state, its declaration run again on the hit (whose output
+        // the runs' comparison checks).
+        assert!(
+            !ext || hit.contains("rerun: 1"),
+            "{name}: the hit did not run the mutex's initializer again: {hit}"
         );
         // without the opt-in (SLEAN_DEBUG=image-init-restore), a hit runs the initializers: the
         // Rust-side registries they write are not part of the state yet

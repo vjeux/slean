@@ -2761,10 +2761,12 @@ pub unsafe extern "C" fn slean_import_image_init_end_skipping(env: b_lean_obj_ar
     u8::from(r.is_ok())
 }
 
-/// spec 011 FR19: `slean_import_image_init_take_rerun : Array Name` (no world argument; on a hit,
-/// right after the restore): the `[init]` declarations whose values the restored state left out
-/// (`init_state::take_rerun`: they held an external object), in their original order, taken: the
-/// importer runs each again (olean/db's import wiring, a small interface addition).
+/// spec 011 FR19: `slean_import_image_init_take_rerun : Array (Array Obj)` (no world argument; on a
+/// hit, right after the restore): the `[init]` declarations whose values the restored state left out
+/// (`init_state::take_rerun`: they held an external object), in their original order, taken, each
+/// name as the array of its components (`init_state::name_obj`: strings and boxed small numbers, not
+/// a Lean `Name`): the importer makes the names and runs each again (olean/db's import wiring, a
+/// small interface addition).
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_import_image_init_take_rerun() -> lean_obj::Obj {
     let names = init_state::take_rerun()
