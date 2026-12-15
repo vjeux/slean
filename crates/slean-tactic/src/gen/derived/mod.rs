@@ -63,8 +63,6 @@ mod lean_meta_tactic_rewrites;
 pub use lean_meta_tactic_rewrites::*;
 mod lean_meta_tactic_splitif;
 pub use lean_meta_tactic_splitif::*;
-mod lean_meta_tactic_util;
-pub use lean_meta_tactic_util::*;
 lean_types::lean_items! {
 /// `Array.repr._at_.Lean.Meta.instReprElimInfo.repr.spec_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRELIMINFO_REPR_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(

@@ -57,6 +57,8 @@ mod lean_meta_recursorinfo;
 pub use lean_meta_recursorinfo::*;
 mod lean_meta_synthinstance;
 pub use lean_meta_synthinstance::*;
+mod lean_meta_tactic_util;
+pub use lean_meta_tactic_util::*;
 mod lean_meta_transform;
 pub use lean_meta_transform::*;
 mod lean_meta_trythis;

@@ -41,7 +41,6 @@ pub fn entry_points() -> Vec<*const ()> {
 pub fn init_ports() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        meta::tactic::util::init();
         meta::tactic::clear::init();
         meta::tactic::rename::init();
         meta::tactic::assumption::init();

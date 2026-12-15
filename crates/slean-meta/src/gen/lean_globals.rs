@@ -177,6 +177,14 @@ pub mod lean {
                 pub static CANON_INSTANCES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = crate::exports::lean_meta_synthinstance::l_Lean_Meta_backward_synthInstance_canonInstances;
             }
         }
+        pub mod tactic {
+            pub mod util {
+                lean_obj::own_global! {
+                    /// `Lean.Meta.tactic.skipAssignedInstances`
+                    pub static SKIP_ASSIGNED_INSTANCES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = crate::exports::lean_meta_tactic_util::l_Lean_Meta_tactic_skipAssignedInstances;
+                }
+            }
+        }
         pub mod unification_hint {
             lean_obj::own_global! {
                 /// `Lean.Meta.unificationHintExtension`

@@ -102,12 +102,6 @@ pub mod lean {
                     pub static SYMM_EXT: lean_obj::Obj = crate::exports::lean_meta_tactic_symm::l_Lean_Meta_Symm_symmExt;
                 }
             }
-            pub mod util {
-                lean_obj::own_global! {
-                    /// `Lean.Meta.tactic.skipAssignedInstances`
-                    pub static SKIP_ASSIGNED_INSTANCES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = crate::exports::lean_meta_tactic_util::l_Lean_Meta_tactic_skipAssignedInstances;
-                }
-            }
         }
     }
 }
