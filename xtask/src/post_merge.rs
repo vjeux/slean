@@ -6,7 +6,9 @@
 use std::path::Path;
 use std::process::Command;
 
-pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--no-bisect] [--no-perf] [-j N]
+pub const USAGE: &str =
+    "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
+      [--no-version-tests] [--no-bisect] [--no-perf] [-j N]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -17,7 +19,8 @@ pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--versions-hours H] [
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
       regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
-      still compile (`--no-versions` skips it). State in
+      still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
+      rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
       ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing.
 ";
 
@@ -38,6 +41,12 @@ struct State {
     mathlib_failing: Vec<String>,
     #[serde(default)]
     last_mathlib_green: Option<String>,
+    /// spec 004 FR6 (layer 2): the next other version whose lean-tests a cycle runs, and each
+    /// version's failing tests at its last run.
+    #[serde(default)]
+    version_rotation: usize,
+    #[serde(default)]
+    version_failing: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 fn state_path() -> std::path::PathBuf {
@@ -556,6 +565,53 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             versions = Err(line);
         }
     }
+    // spec 004 FR6 (layer 2): one other version's lean-tests a cycle, in rotation (vjeux, Dec 15);
+    // `--version-tests V` runs V (a release's verdict) without moving the rotation.
+    let mut version_tests = Ok(String::new());
+    if !args.iter().any(|a| a == "--no-version-tests") {
+        let forced = args
+            .iter()
+            .position(|a| a == "--version-tests")
+            .and_then(|i| args.get(i + 1))
+            .cloned();
+        let v = forced.clone().unwrap_or_else(|| {
+            OTHER_VERSIONS[state.version_rotation % OTHER_VERSIONS.len()]
+                .0
+                .to_string()
+        });
+        let t = std::time::Instant::now();
+        let line = match version_lean_tests(&root, &v) {
+            Ok(failing) => {
+                let before = state.version_failing.get(&v).cloned();
+                let fresh_v = before
+                    .as_ref()
+                    .map(|b| new_failures(&failing, b))
+                    .unwrap_or_default();
+                let l = version_tests_line(
+                    &head,
+                    &v,
+                    &failing,
+                    &fresh_v,
+                    before.is_none(),
+                    t.elapsed().as_secs(),
+                );
+                state.version_failing.insert(v.clone(), failing);
+                if !fresh_v.is_empty() {
+                    version_tests = Err(l.clone());
+                }
+                l
+            }
+            Err(e) => {
+                let l = format!("post-merge: {head}: lean-tests on v{v}: {e}");
+                version_tests = Err(l.clone());
+                l
+            }
+        };
+        println!("{line}");
+        if forced.is_none() {
+            state.version_rotation += 1;
+        }
+    }
     state.last_run = Some(head.clone());
     if ok {
         state.last_green = Some(head.clone());
@@ -571,7 +627,75 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     image?;
     perf?;
     versions?;
+    version_tests?;
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
+}
+
+/// spec 004 FR6 (layer 2): `version`'s lean-tests: its toolchain built from its stock Lean
+/// (`cargo xtask stdlib --lean-version V`, target/slean-toolchain-<minor>), then
+/// `oracle lean-tests --lean-version V --strict` against that version's reference. The failing
+/// tests, or why the run could not tell.
+fn version_lean_tests(root: &Path, version: &str) -> Result<Vec<String>, String> {
+    let run = |args: &[&str]| -> Result<bool, String> {
+        let args = with_jobs(args, JOBS.get().copied());
+        Command::new("cargo")
+            .arg("xtask")
+            .args(&args)
+            .current_dir(root)
+            .env_remove("LEAN_SYSROOT")
+            .status()
+            .map(|s| s.success())
+            .map_err(|e| format!("cargo xtask {}: {e}", args.join(" ")))
+    };
+    if !run(&["stdlib", "--lean-version", version])? {
+        return Err(format!(
+            "its toolchain does not build (`cargo xtask stdlib --lean-version {version}`)"
+        ));
+    }
+    let report = state_path().with_file_name(format!("post-merge-lean-tests-{version}.json"));
+    let report_s = report.to_string_lossy().to_string();
+    let _ = std::fs::remove_file(&report);
+    run(&[
+        "oracle",
+        "lean-tests",
+        "--lean-version",
+        version,
+        "--strict",
+        "--no-latest",
+        "--json",
+        &report_s,
+    ])?;
+    if !report.is_file() {
+        return Err("its run wrote no report".into());
+    }
+    Ok(failing_items(&report))
+}
+
+/// The layer-2 report line: a version's lean-tests, its failures and the new ones (none on its
+/// first run, which records the baseline).
+pub fn version_tests_line(
+    head: &str,
+    version: &str,
+    failing: &[String],
+    fresh: &[String],
+    baseline: bool,
+    secs: u64,
+) -> String {
+    let verdict = if failing.is_empty() {
+        "PASS".to_string()
+    } else if baseline {
+        format!("{} failing (its first run: the baseline)", failing.len())
+    } else if fresh.is_empty() {
+        format!("{} failing, none new", failing.len())
+    } else {
+        format!(
+            "FAIL: {} failing, {} new: {}",
+            failing.len(),
+            fresh.len(),
+            fresh.iter().take(8).cloned().collect::<Vec<_>>().join(", ")
+        )
+    };
+    format!("post-merge: {head}: lean-tests on v{version} in {secs} s: {verdict}")
 }
 
 /// spec 004 FR6: how many of the new Mathlib failures a bisection step reruns.
@@ -1886,6 +2010,39 @@ mod tests {
                 d.iter().take(5).collect::<Vec<_>>()
             );
         }
+    }
+
+    /// spec 004 FR6 (layer 2): another version's lean-tests report its failures; the first run
+    /// records the baseline, later runs fail the cycle only on new failures (positive control: a
+    /// clean run passes); the versions rotate.
+    #[test]
+    fn other_versions_lean_tests_rotate_and_report() {
+        let f = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            version_tests_line("abc", "4.35.0", &[], &[], false, 300),
+            "post-merge: abc: lean-tests on v4.35.0 in 300 s: PASS"
+        );
+        assert!(
+            version_tests_line("abc", "4.35.0", &f(&["tests/a.lean"]), &[], true, 1)
+                .ends_with("1 failing (its first run: the baseline)")
+        );
+        assert!(
+            version_tests_line("abc", "4.35.0", &f(&["tests/a.lean"]), &[], false, 1)
+                .ends_with("1 failing, none new")
+        );
+        let l = version_tests_line(
+            "abc",
+            "4.37.0",
+            &f(&["tests/a.lean", "tests/b.lean"]),
+            &f(&["tests/b.lean"]),
+            false,
+            1,
+        );
+        assert!(l.ends_with("FAIL: 2 failing, 1 new: tests/b.lean"), "{l}");
+        let order: Vec<&str> = (0..5)
+            .map(|r| OTHER_VERSIONS[r % OTHER_VERSIONS.len()].0)
+            .collect();
+        assert_eq!(order, ["4.33.1", "4.34.1", "4.35.0", "4.37.0", "4.33.1"]);
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
