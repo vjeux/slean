@@ -1083,6 +1083,9 @@ pub fn is_def_eq(
     f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
 ) -> crate::imports::MetaResult<bool> {
     tick();
+    if (t.has_expr_mvar() || s.has_expr_mvar()) && mvar_census_on() {
+        return mvar_census(m, t, s, f);
+    }
     if !enabled()
         || !(t.has_fvar() || s.has_fvar())
         || t.has_expr_mvar()
@@ -1270,5 +1273,87 @@ pub fn is_def_eq(
         }
     }
     dump();
+    r
+}
+
+// ---------------------------------------------------------------------------------------------
+// Local measurement (not for landing): unifications with metavariables, `SLEAN_LOG=mvar-census`.
+
+fn mvar_census_on() -> bool {
+    static ON: std::sync::OnceLock<Option<slean_config::LogTarget>> = std::sync::OnceLock::new();
+    ON.get_or_init(|| slean_config::log("mvar-census"))
+        .is_some()
+}
+
+#[derive(Default)]
+struct MvarCensus {
+    env: usize,
+    calls: u64,
+    pure: u64,
+    rep_same: u64,
+    work_same: u64,
+    rep_any: u64,
+    work_any: u64,
+    work_all: u64,
+    same: slean_leanobj::fx::FxHashSet<(u64, u64, usize)>,
+    any: slean_leanobj::fx::FxHashSet<(u64, u64)>,
+    last: Option<std::time::Instant>,
+}
+
+thread_local! {
+    static MVC: RefCell<MvarCensus> = RefCell::new(MvarCensus::default());
+}
+
+fn mvar_census(
+    m: &mut MetaM<'_>,
+    t: Expr,
+    s: Expr,
+    f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
+) -> crate::imports::MetaResult<bool> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let key = (t.data(), s.data());
+    let env = m.inner().with_state(|st| st.env().as_obj().addr());
+    let held = m.with_state(|st| st.as_obj().clone());
+    let (mctx0, post0) =
+        m.with_state(|st| (st.mctx().as_obj().addr(), st.postponed().as_obj().addr()));
+    let w0 = work();
+    let r = f(m, t, s);
+    let took = work().wrapping_sub(w0);
+    let (mctx1, post1) =
+        m.with_state(|st| (st.mctx().as_obj().addr(), st.postponed().as_obj().addr()));
+    drop(held);
+    let pure = r.is_ok() && mctx0 == mctx1 && post0 == post1;
+    MVC.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.env != env {
+            c.env = env;
+            c.same.clear();
+            c.any.clear();
+        }
+        c.calls += 1;
+        c.work_all += took;
+        if pure {
+            c.pure += 1;
+            if !c.same.insert((key.0, key.1, mctx0)) {
+                c.rep_same += 1;
+                c.work_same += took;
+            }
+            if !c.any.insert(key) {
+                c.rep_any += 1;
+                c.work_any += took;
+            }
+        }
+        let now = std::time::Instant::now();
+        if c.last.is_none_or(|l| now.duration_since(l).as_millis() >= 500) {
+            c.last = Some(now);
+            static TO: std::sync::OnceLock<Option<slean_config::LogTarget>> = std::sync::OnceLock::new();
+            if let Some(to) = TO.get_or_init(|| slean_config::log("mvar-census")).as_ref() {
+                to.write(&format!(
+                    "mvar-census {:?}: calls {} pure {} repeat-same-mctx {} (work {}) repeat-any {} (work {}) work-all {}\n",
+                    std::thread::current().id(), c.calls, c.pure, c.rep_same, c.work_same, c.rep_any, c.work_any, c.work_all
+                ));
+            }
+        }
+    });
     r
 }

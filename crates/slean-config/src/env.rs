@@ -278,6 +278,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 038 FR6).",
     ),
     e(
+        "mvar-census",
+        "Unifications with metavariables: calls, pure ones, repeats (a measurement for spec 027).",
+    ),
+    e(
         "synth-census",
         "Each type class search that missed the cache: kind, class, canonical and raw hashes, environment, microseconds, found (a measurement for spec 027).",
     ),
