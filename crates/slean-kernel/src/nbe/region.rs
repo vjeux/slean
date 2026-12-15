@@ -26,7 +26,8 @@
 //! A region is kept (its log stays for the regions around it) when it made little, when its
 //! result is a closure or a neutral term over what it made, after an error, or when it did
 //! something the log cannot undo (a derived rule, spec 014 FR22, or a free variable still in
-//! scope): then none of the regions around it rolls back either. `debug_assertions` builds check
+//! scope, or a free variable of a local declaration from before it that it opened and that is
+//! still in scope): then none of the regions around it rolls back either. `debug_assertions` builds check
 //! after each rollback that no table, cache, memo or node names a value, environment or
 //! substitution past the arenas ([`Vk::verify_after_rollback`]).
 
@@ -38,6 +39,9 @@ pub(super) fn region_min() -> usize {
     static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *S.get_or_init(|| slean_config::tune::<usize>("nbe-region-min").unwrap_or(8))
 }
+
+/// The memo fields of older values a rollback carries, at most.
+const MAX_CARRIED_MEMOS: usize = 64;
 
 /// The regions open at once, at most (one per nested weak head normal form).
 const MAX_REGIONS: u32 = 256;
@@ -137,7 +141,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[cold]
     #[inline(never)]
-    fn region_mark(&mut self) -> RegionMark {
+    pub(super) fn region_mark(&mut self) -> RegionMark {
         if self.regions == 0 {
             self.region_base = (self.vals.len() as u32, self.envs.len() as u32);
         }
@@ -176,17 +180,65 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && self.vals.len() - m.vals as usize >= region_min()
             && !kept
             && !self.in_scope[m.lctx as usize..].iter().any(|&b| b)
+            // A free variable in scope that the region made (a local declaration from before it,
+            // opened again in it): its value would go.
+            && !self.scope.iter().any(|v| v.0 >= m.vals)
             && let Some(c) = self.carry(v, m.vals)
+            && let Some(memos) = self.carry_memos(&m)
         {
             self.region_rollbacks += 1;
             self.region_freed += (self.vals.len() - m.vals as usize) as u64;
             self.rollback(&m);
             out = Ok(self.recreate(c));
+            for (x, field, c) in memos {
+                let r = self.recreate(c);
+                let mm = self.memo_mut(V(x));
+                match field {
+                    0 => mm.whnf_core = r,
+                    1 => mm.whnf = r,
+                    2 => mm.ty = r,
+                    _ => mm.unfold = r,
+                }
+            }
         }
         if self.regions == 0 {
             self.undo.clear();
         }
         out
+    }
+
+    /// What the region found about older values (their memo fields naming values it made), to
+    /// carry across its rollback: none if one of them cannot be carried, or there are too many
+    /// (the region is then kept). Forgetting it made checks compute it again: a projection of a
+    /// value its region brought to normal form (`Rat.num`, then `Rat.den`, of a rational
+    /// computation) computed the value again, and again for each projection after (a Mathlib
+    /// declaration of rational arithmetic, `E₆_qExpansion_coeff_one`, made 41.5 M values for
+    /// its 42 k).
+    fn carry_memos(&self, m: &RegionMark) -> Option<Vec<(u32, u8, Carry)>> {
+        let mut out = Vec::new();
+        let mut seen: FxHashMap<u32, ()> = FxHashMap::default();
+        for u in &self.undo[m.undo as usize..] {
+            let Undo::Memo(x, _) = *u else { continue };
+            if x >= m.vals || seen.insert(x, ()).is_some() {
+                continue;
+            }
+            let mm = *self.memo(V(x));
+            for (field, f) in [
+                (0u8, mm.whnf_core),
+                (1, mm.whnf),
+                (2, mm.ty),
+                (3, mm.unfold),
+            ] {
+                if f == V::NONE || f == NO_UNFOLD || f.0 < m.vals {
+                    continue;
+                }
+                if out.len() >= MAX_CARRIED_MEMOS {
+                    return None;
+                }
+                out.push((x, field, self.carry(f, m.vals)?));
+            }
+        }
+        Some(out)
     }
 
     /// What of `v` a rollback to `mark` values keeps, if it can.
@@ -507,6 +559,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for d in &self.lctx {
             val(d.ty, "a local declaration");
             val(d.val, "a local declaration");
+        }
+        for &v in &self.scope {
+            val(v, "the scope");
+            let n = self.vals[v.0 as usize];
+            assert!(
+                n.tag == Tag::FVar && self.in_scope[n.a as usize],
+                "the scope's free variable {}",
+                v.0
+            );
         }
         for (&(_, en, s), &v) in self.eval_memo.entries() {
             env(en, "the evaluation memo");
