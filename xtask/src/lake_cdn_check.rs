@@ -26,8 +26,9 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       (spec 038 FR2), the object must be installed as the dependency's `.store.slean`, nothing
       hydrated, only the other dependency and the workspace built, and a second build must fetch
       and build nothing; its first build prefetches the object while the workspace is described
-      (FR9). BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE
-      Lean's (default $LEAN_SYSROOT/bin/lake).
+      (FR9), and after `lake clean` a build installs it again rather than building it (FR4).
+      BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
+      (default $LEAN_SYSROOT/bin/lake).
 ";
 
 struct Outcome {
@@ -495,6 +496,45 @@ pub fn run(args: &Args) -> Result<(), String> {
         failures.push(format!(
             "a workspace with no object and a never-built dependency: SLEAN_LOG=cdn lines after the first build {after_first}, after the second {after_second}:\n{}",
             std::fs::read_to_string(&lone_log).unwrap_or_default()
+        ));
+    }
+    // 10. `lake clean`, then a build: the dependency's build directory is gone while the workspace's
+    // CDN marker stays, and the CDN installs it again, prefetched first, instead of the build
+    // compiling it (FR4, FR9).
+    let before_clean = lines(&native_log);
+    let clean = run_in(&native_ws, &lake, &["clean"], &native_env)?;
+    let c1 = run_in(&native_ws, &lake, &["build"], &native_env)?;
+    let clog: String = std::fs::read_to_string(&native_log)
+        .unwrap_or_default()
+        .lines()
+        .skip(before_clean)
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let refilled = clean.code == 0
+        && c1.code == 0
+        && c1.out.contains("Built Consumer")
+        && c1.out.contains("Built Extra")
+        && !c1.out.contains("Built Dep")
+        && store.is_file()
+        && clog.contains("prefetched")
+        && clog.contains("installed");
+    println!(
+        "10. native, lake clean, build   exit {}  {}",
+        c1.code,
+        if refilled {
+            "the dependency's store prefetched and installed again, not built"
+        } else {
+            "WRONG"
+        }
+    );
+    if !refilled {
+        failures.push(format!(
+            "a native build after lake clean (store {}):\n{}{}\n{}{}\nSLEAN_LOG=cdn since the clean:\n{clog}",
+            store.is_file(),
+            clean.out,
+            clean.err,
+            c1.out,
+            c1.err
         ));
     }
     if failures.is_empty() {
