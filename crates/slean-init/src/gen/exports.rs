@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a66f99e81e66f0e5
+//! ports.txt fingerprint: 92b05ec0478b71a2
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -4815,15 +4815,8 @@ lean_obj::export! {
         l_Lean_Syntax_TSepArray_push(O, O, O, O) -> O; // Lean.Syntax.TSepArray.push def (@& TObject, Object, Object, TObject) : Object
         l_Lean_Syntax_TSepArray_push___boxed(O, O, O, O) -> O; // Lean.Syntax.TSepArray.push (boxed)
         l_Lean_Syntax_TSepArray_push___redArg(O, O, O) -> O; // Lean.Syntax.TSepArray.push._redArg def (Object, Object, TObject) : Object
-        l_Lean_Syntax_decodeCharLit(O) -> O; // Lean.Syntax.decodeCharLit def (@& Object) : TObject
-        l_Lean_Syntax_decodeCharLit___boxed(O) -> O; // Lean.Syntax.decodeCharLit (boxed)
-        l_Lean_Syntax_decodeQuotedChar(O, O) -> O; // Lean.Syntax.decodeQuotedChar def (@& Object, @& TObject) : TObject
-        l_Lean_Syntax_decodeQuotedChar___boxed(O, O) -> O; // Lean.Syntax.decodeQuotedChar (boxed)
         l_Lean_Syntax_decodeRawStrLitAux(O, O, O) -> O; // Lean.Syntax.decodeRawStrLitAux def (@& Object, TObject, TObject) : Object
         l_Lean_Syntax_decodeRawStrLitAux___boxed(O, O, O) -> O; // Lean.Syntax.decodeRawStrLitAux (boxed)
-        l_Lean_Syntax_decodeStrLitAux(O, O, O) -> O; // Lean.Syntax.decodeStrLitAux def (Object, TObject, Object) : TObject
-        l_Lean_Syntax_decodeStringGap(O, O) -> O; // Lean.Syntax.decodeStringGap def (Object, @& TObject) : TObject
-        l_Lean_Syntax_decodeStringGap___boxed(O, O) -> O; // Lean.Syntax.decodeStringGap (boxed)
         l_Lean_Syntax_findAux(O, O) -> O; // Lean.Syntax.findAux def (Object, TObject) : TObject
         l_Lean_Syntax_find_x3f(O, O) -> O; // Lean.Syntax.find? def (TObject, Object) : TObject
         l_Lean_Syntax_getOptionalIdent_x3f(O) -> O; // Lean.Syntax.getOptionalIdent? def (@& TObject) : TObject
@@ -4867,8 +4860,6 @@ lean_obj::export! {
         l_Lean_Syntax_instRepr_repr___boxed(O, O) -> O; // Lean.Syntax.instRepr.repr (boxed)
         l_Lean_Syntax_isInterpolatedStrLit_x3f(O) -> O; // Lean.Syntax.isInterpolatedStrLit? def (@& TObject) : TObject
         l_Lean_Syntax_isInterpolatedStrLit_x3f___boxed(O) -> O; // Lean.Syntax.isInterpolatedStrLit? (boxed)
-        l_Lean_Syntax_setHeadInfoAux(O, O) -> O; // Lean.Syntax.setHeadInfoAux def (TObject, TObject) : TObject
-        l_Lean_Syntax_setTailInfoAux(O, O) -> O; // Lean.Syntax.setTailInfoAux def (TObject, TObject) : TObject
         l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSepArray(O, O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray def (@& TObject, Object) : Object
         l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSepArray___boxed(O, O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray (boxed)
         l_Lean_TSyntax_Compat_instCoeTailArraySyntaxTSepArray___redArg(O) -> O; // Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray._redArg def (Object) : Object
@@ -4947,7 +4938,7 @@ lean_obj::export! {
         l_Lean_getGithash___boxed = lean_get_githash(O) -> O; // Lean.getGithash (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Name_instRepr, l_Lean_Syntax_instBEq, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved, l_Lean_TSyntax_instCoeCharLitTerm, l_Lean_TSyntax_instCoeIdentLevel, l_Lean_TSyntax_instCoeIdentTerm, l_Lean_TSyntax_instCoeNameLitTerm, l_Lean_TSyntax_instCoeNumLitPrec, l_Lean_TSyntax_instCoeNumLitPrio, l_Lean_TSyntax_instCoeNumLitTerm, l_Lean_TSyntax_instCoeScientificLitTerm, l_Lean_TSyntax_instCoeStrLitTerm, l_Lean_instQuoteBoolMkStr1, l_Lean_instQuoteCharCharLitKind, l_Lean_instQuoteNameMkStr1, l_Lean_instQuoteNatNumLitKind, l_Lean_instQuoteRawMkStr1, l_Lean_instQuoteStringStrLitKind, l_Lean_instQuoteTermMkStr1, l_Lean_origin];
-    globals [l_Lean_toolchain, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l_Lean_Syntax_decodeQuotedChar___boxed__const__1, l_Lean_Syntax_decodeQuotedChar___boxed__const__2, l_Lean_Syntax_decodeQuotedChar___boxed__const__3, l_Lean_Syntax_decodeQuotedChar___boxed__const__4, l_Lean_Syntax_decodeQuotedChar___boxed__const__5, l_Lean_Syntax_decodeQuotedChar___boxed__const__6, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2];
+    globals [l_Lean_toolchain, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2];
     scalar_globals [l_Lean_idBeginEscape: u32, l_Lean_idEndEscape: u32, l_Lean_version_isRelease: u8];
     port "Lean.isLetterLike" = crate::core_data::init::meta::defs::is_letter_like {
         fn l_Lean_isLetterLike(x0: char) -> bool;
@@ -5118,6 +5109,27 @@ lean_obj::export! {
     }
     port "Lean.Syntax.decodeStrLit" = crate::core_data::init::meta::defs::decode_str_lit {
         fn l_Lean_Syntax_decodeStrLit(x0: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Syntax.decodeQuotedChar" = crate::core_data::init::meta::defs::syntax_decode_quoted_char {
+        fn l_Lean_Syntax_decodeQuotedChar(x0: &lean_obj::LString, x1: &lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::Prod<lean_types::Boxed<u32>, lean_types::init::prelude::PosRaw>>;
+        boxed l_Lean_Syntax_decodeQuotedChar___boxed;
+    }
+    port "Lean.Syntax.decodeStringGap" = crate::core_data::init::meta::defs::syntax_decode_string_gap {
+        fn l_Lean_Syntax_decodeStringGap(x0: lean_obj::LString, x1: &lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l_Lean_Syntax_decodeStringGap___boxed;
+    }
+    port "Lean.Syntax.decodeStrLitAux" = crate::core_data::init::meta::defs::syntax_decode_str_lit_aux {
+        fn l_Lean_Syntax_decodeStrLitAux(x0: lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_obj::LString) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Syntax.decodeCharLit" = crate::core_data::init::meta::defs::syntax_decode_char_lit {
+        fn l_Lean_Syntax_decodeCharLit(x0: &lean_obj::LString) -> lean_types::Option<lean_types::Boxed<u32>>;
+        boxed l_Lean_Syntax_decodeCharLit___boxed;
+    }
+    port "Lean.Syntax.setHeadInfoAux" = crate::core_data::init::meta::defs::syntax_set_head_info_aux {
+        fn l_Lean_Syntax_setHeadInfoAux(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+    }
+    port "Lean.Syntax.setTailInfoAux" = crate::core_data::init::meta::defs::syntax_set_tail_info_aux {
+        fn l_Lean_Syntax_setTailInfoAux(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
     }
     port "Lean.Syntax.isStrLit?" = crate::core_data::init::meta::defs::syntax_is_str_lit_q {
         fn l_Lean_Syntax_isStrLit_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::LString>;
@@ -11436,15 +11448,15 @@ lean_obj::export! {
     global l_Lean_instQuoteStringStrLitKind = crate::gen_constants::c_l_lean_instquotestringstrlitkind;
     global l_Lean_instQuoteTermMkStr1 = crate::gen_constants::c_l_lean_instquotetermmkstr1;
     global l_Lean_origin = crate::gen_constants::c_l_lean_origin;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__1 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_1;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__2 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_2;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__3 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_3;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__4 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_4;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__5 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_5;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__6 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_6;
-    global l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1;
-    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1;
-    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2;
 }
 
 lean_obj::export! {
