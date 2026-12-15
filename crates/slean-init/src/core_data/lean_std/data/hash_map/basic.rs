@@ -32,12 +32,17 @@ pub(crate) struct Inst<'a> {
     pub hash: &'a Hashable<Obj>,
 }
 
+/// `k == a` through the instance.
+pub(crate) fn key_eq(beq: &BEq<Obj>, k: &Obj, a: &Obj) -> bool {
+    Closure::cast_ref(beq.beq())
+        .apply2(k.clone(), a.clone())
+        .unbox()
+        == Some(1)
+}
+
 impl Inst<'_> {
     fn eq(&self, k: &Obj, a: &Obj) -> bool {
-        Closure::cast_ref(self.beq.beq())
-            .apply2(k.clone(), a.clone())
-            .unbox()
-            == Some(1)
+        key_eq(self.beq, k, a)
     }
 
     fn hash(&self, a: &Obj) -> u64 {
@@ -75,10 +80,10 @@ fn of_entries(entries: impl DoubleEndedIterator<Item = (Obj, Obj)>) -> Al {
 }
 
 /// `AssocList.contains a l`.
-fn al_contains(inst: &Inst, a: &Obj, l: &Al) -> bool {
+pub(crate) fn al_contains(beq: &BEq<Obj>, a: &Obj, l: &Al) -> bool {
     let mut l = l;
     while let AssocListView::Cons { key, tail, .. } = l.view() {
-        if inst.eq(key, a) {
+        if key_eq(beq, key, a) {
             return true;
         }
         l = tail;
@@ -109,10 +114,10 @@ fn al_replace(inst: &Inst, a: Obj, b: Obj, l: &Al) -> Al {
 }
 
 /// `AssocList.get? a l` (`AssocList.getKey?` with `key`).
-fn al_find(inst: &Inst, a: &Obj, l: &Al) -> Option<(Obj, Obj)> {
+pub(crate) fn al_find(beq: &BEq<Obj>, a: &Obj, l: &Al) -> Option<(Obj, Obj)> {
     let mut l = l;
     while let AssocListView::Cons { key, value, tail } = l.view() {
-        if inst.eq(key, a) {
+        if key_eq(beq, key, a) {
             return Some((key.clone(), value.clone()));
         }
         l = tail;
@@ -179,7 +184,7 @@ pub(crate) fn insert(inst: &Inst, m: R, a: Obj, b: Obj) -> R {
     let buckets = m.buckets().clone();
     let i = mk_idx(buckets.len(), inst.hash(&a));
     let bkt = buckets.as_slice()[i].clone();
-    if al_contains(inst, &a, &bkt) {
+    if al_contains(inst.beq, &a, &bkt) {
         let bkt = al_replace(inst, a, b, &bkt);
         R::mk(Nat::small(size), buckets.set(i, bkt))
     } else {
@@ -193,7 +198,7 @@ pub(crate) fn insert_if_new(inst: &Inst, m: R, a: Obj, b: Obj) -> R {
     let buckets = m.buckets().clone();
     let i = mk_idx(buckets.len(), inst.hash(&a));
     let bkt = buckets.as_slice()[i].clone();
-    if al_contains(inst, &a, &bkt) {
+    if al_contains(inst.beq, &a, &bkt) {
         return m;
     }
     let size = size_of(&m);
@@ -205,14 +210,14 @@ pub(crate) fn insert_if_new(inst: &Inst, m: R, a: Obj, b: Obj) -> R {
 pub(crate) fn find(inst: &Inst, m: &R, a: &Obj) -> Option<(Obj, Obj)> {
     let buckets = m.buckets();
     let i = mk_idx(buckets.len(), inst.hash(a));
-    al_find(inst, a, &buckets.as_slice()[i])
+    al_find(inst.beq, a, &buckets.as_slice()[i])
 }
 
 /// `Raw₀.contains m a`.
 pub(crate) fn contains(inst: &Inst, m: &R, a: &Obj) -> bool {
     let buckets = m.buckets();
     let i = mk_idx(buckets.len(), inst.hash(a));
-    al_contains(inst, a, &buckets.as_slice()[i])
+    al_contains(inst.beq, a, &buckets.as_slice()[i])
 }
 
 /// `Raw₀.filter f m`: each bucket filtered (and reversed), the size recomputed.
@@ -242,7 +247,7 @@ fn alter(inst: &Inst, m: R, a: Obj, f: impl FnOnce(Option<Obj>) -> Option<Obj>) 
     let buckets = m.buckets().clone();
     let i = mk_idx(buckets.len(), inst.hash(&a));
     let bkt = buckets.as_slice()[i].clone();
-    if al_contains(inst, &a, &bkt) {
+    if al_contains(inst.beq, &a, &bkt) {
         // `AssocList.Const.alter`: the first entry whose key equals `a`
         let es = entries(&bkt);
         let j = es

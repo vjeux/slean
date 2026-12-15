@@ -1,0 +1,55 @@
+//! Std/Data/DHashMap/Internal/AssocList/Basic.lean (Lean 4, Apache 2.0): a bucket's `foldlM`,
+//! `get?` and `contains` (spec 002 FR29), over the bucket helpers of `Std.HashMap`'s port.
+
+use crate::core_data::init::prelude::{monad_bind, monad_pure};
+use crate::core_data::lean_std::data::hash_map::basic::{al_contains, al_find};
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::{BEq, Monad};
+use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
+    AssocList, AssocListView,
+};
+use lean_types::prelude::*;
+
+type Al = AssocList<Obj, Obj>;
+
+/// `foldlM f d l` from the bucket `l` on: `f d a b` for each entry in order, through the monad.
+fn foldl_m_from(inst: Obj, f: Obj, d: Obj, l: Al) -> Obj {
+    let m = Monad::<Obj>::from_obj(inst.clone());
+    let AssocListView::Cons { key, value, tail } = l.view() else {
+        return monad_pure(&m, d);
+    };
+    let x = Closure::cast_ref(&f).apply3(d, key.clone(), value.clone());
+    let k = Closure::from_fn_with(
+        vec![inst, f, tail.clone().into_obj()],
+        1,
+        |caps, mut args| {
+            let d = args.remove(0);
+            foldl_m_from(
+                caps[0].clone(),
+                caps[1].clone(),
+                d,
+                Al::from_obj(caps[2].clone()),
+            )
+        },
+    );
+    monad_bind(&m, x, k)
+}
+
+/// `Std.DHashMap.Internal.AssocList.foldlM f init l`.
+pub fn assoc_list_foldl_m(inst: Monad<Obj>, f: Obj, init: Obj, l: Al) -> Obj {
+    foldl_m_from(inst.into_obj(), f, init, l)
+}
+
+/// `Std.DHashMap.Internal.AssocList.get? a l`: the value of the first entry whose key equals `a`.
+pub fn assoc_list_get_q(beq: BEq<Obj>, a: Obj, l: Al) -> lean_types::Option<Obj> {
+    match al_find(&beq, &a, &l) {
+        Some((_, v)) => lean_types::Option::some(v),
+        None => lean_types::Option::none(),
+    }
+}
+
+/// `Std.DHashMap.Internal.AssocList.contains a l`.
+pub fn assoc_list_contains(beq: BEq<Obj>, a: Obj, l: Al) -> bool {
+    al_contains(&beq, &a, &l)
+}
