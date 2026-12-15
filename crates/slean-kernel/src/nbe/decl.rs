@@ -893,6 +893,13 @@ fn check_nbe_impl<
                                         , w.vk.region_rollbacks,
                                         w.vk.region_freed
                                     );
+                                    if slean_config::log("nbe-heavy-kinds").is_some() {
+                                        slean_config::logln!(
+                                            "nbe-heavy-kinds",
+                                            "nbe-heavy-kinds {name} (#{k}): {}",
+                                            w.vk.value_kinds(24)
+                                        );
+                                    }
                                 }
                             }
                             checked.fetch_add(1, Ordering::Relaxed);

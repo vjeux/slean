@@ -1294,6 +1294,41 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         [values, envs, overlay, caches]
     }
 
+    /// The kinds of values the session holds most of, with their counts (`SLEAN_LOG=nbe-heavy-kinds`):
+    /// a neutral application by its head constant and arity, a projection by its field, other
+    /// values by their tag.
+    pub fn value_kinds(&self, top: usize) -> String {
+        let mut by: FxHashMap<(u8, u32, u32), usize> = FxHashMap::default();
+        for n in &self.vals {
+            let key = match n.tag {
+                Tag::App => {
+                    let h = self.vals[n.a as usize];
+                    match h.tag {
+                        Tag::Const => (0, h.a, n.c),
+                        Tag::Proj => (1, h.b, n.c),
+                        t => (2 + t as u8, 0, n.c),
+                    }
+                }
+                Tag::Proj => (20, n.a, n.b),
+                t => (32 + t as u8, 0, 0),
+            };
+            *by.entry(key).or_default() += 1;
+        }
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by_key(|&(k, c)| (std::cmp::Reverse(c), k));
+        v.iter()
+            .take(top)
+            .map(|&((kind, a, b), c)| match kind {
+                0 => format!("{} {b} {c}", self.st.name_to_string(NameId(a))),
+                1 => format!("(projection {a}) {b} {c}"),
+                20 => format!("{}.{b} {c}", self.st.name_to_string(NameId(a))),
+                k if k < 20 => format!("({} head) {b} {c}", tag_name(k - 2)),
+                k => format!("{} {c}", tag_name(k - 32)),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
     /// The three largest of [`Vk::held_bytes`]'s caches, with their MiB (`SLEAN_LOG=nbe-heavy`).
     pub fn largest_caches(&self) -> String {
         fn map<K, T>(m: &FxHashMap<K, T>) -> usize {
@@ -2951,6 +2986,23 @@ mod buffers_tests {
         assert_eq!(w.trim(e, body), t, "found again by its values");
     }
 
+    /// spec 014 FR17: `SLEAN_LOG=nbe-heavy-kinds` counts a session's values by kind, the most
+    /// first: applications by head and arity, other values by tag.
+    #[test]
+    fn a_sessions_values_are_counted_by_kind() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        // Past the session's 7 well-known constants.
+        for i in 0..10 {
+            let n = w.mk_nat_small(i);
+            let f = w.w.nat_succ;
+            w.mk_app(f, n);
+        }
+        let kinds = w.value_kinds(3);
+        assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
+    }
+
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
     /// session ends.
     #[test]
@@ -3057,4 +3109,12 @@ mod buffers_tests {
         assert!(w.support_memo.is_empty(), "past the bound: dropped");
         assert_eq!(w.arg_masks.len(), 1, "under it: kept");
     }
+}
+
+/// A tag's name, by its number ([`Vk::value_kinds`]).
+fn tag_name(t: u8) -> &'static str {
+    const NAMES: [&str; 11] = [
+        "Sort", "Nat", "NatBig", "Str", "Pi", "PiTyped", "Lam", "Const", "FVar", "Proj", "App",
+    ];
+    NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }

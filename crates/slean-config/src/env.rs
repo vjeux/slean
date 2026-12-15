@@ -186,6 +186,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "The fast kernel's operation counts for the run (non-zero in `nbe-stats` feature builds).",
     ),
     e(
+        "nbe-heavy-kinds",
+        "With `SLEAN_LOG=nbe-heavy`, the kinds of values each declaration it reports left its worker most of: neutral applications by head constant and arity, projections by field.",
+    ),
+    e(
         "nbe-heavy",
         "Each declaration after whose check a fast-kernel worker holds 256 MiB or more (`SLEAN_TUNE=nbe-heavy-mib`): its name, the worker's bytes, values and overlay terms. And each declaration deferred by the run's heavy budget (spec 014 FR28).",
     ),
