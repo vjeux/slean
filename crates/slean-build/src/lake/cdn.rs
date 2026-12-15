@@ -36,7 +36,7 @@ pub fn fill_workspace(ws: &Workspace, toolchain: &Toolchain) -> bool {
     // package no module imports, or one its object lacks) is Lake's to build, and a build stays
     // offline.
     let root = &ws.root().dir;
-    if unbuilt > 0 && checked_already(root) {
+    if unbuilt > 0 && checked_already(root, &toolchain_key(toolchain)) {
         return false;
     }
     fill_if(unbuilt, "dependency packages never built", root, toolchain)
@@ -76,21 +76,44 @@ fn now_secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Whether the channel was checked already for the revisions the workspace's manifest pins (spec
-/// 037 FR4): its index was read for them (an object installed, none for these revisions, or a
-/// channel serving another Lean), or it could not be reached within the last hour. Every build of
-/// a workspace whose dependency stays unbuilt (one no module imports: Mathlib's `Cli`) otherwise
-/// fetched the index again.
-fn checked_already(ws: &Path) -> bool {
-    checked_already_at(ws, now_secs())
+/// The toolchain a check of the channel was for: its Lean and its Lean core's store (the base a
+/// delta object installs over, FR8), so that another toolchain checks again.
+fn toolchain_key(toolchain: &Toolchain) -> String {
+    format!(
+        "{} {}",
+        toolchain.githash,
+        slean_cdn::install::store_id_hex(&core_store(toolchain)).unwrap_or_else(|| "-".into())
+    )
+}
+
+/// The toolchain's Lean core store: `lib/lean/.store.slean` (spec 038 FR2), or, before spec 038,
+/// the store hydrated into lib/lean on first use.
+fn core_store(toolchain: &Toolchain) -> std::path::PathBuf {
+    let lib = toolchain.sysroot.join("lib").join("lean");
+    let native = lib.join(slean_db::native::STORE_FILE);
+    if native.is_file() {
+        native
+    } else {
+        lib.join(slean_cdn::core::STORE)
+    }
+}
+
+/// Whether the channel was checked already for the revisions the workspace's manifest pins and
+/// for this toolchain (`toolchain`, [`toolchain_key`]; spec 037 FR4): its index was read for them
+/// (an object installed, none for these revisions, a channel serving another Lean, or an object
+/// that is a delta over another Lean core), or it could not be reached within the last hour.
+/// Every build of a workspace whose dependency stays unbuilt (one no module imports: Mathlib's
+/// `Cli`) otherwise fetched the index again.
+fn checked_already(ws: &Path, toolchain: &str) -> bool {
+    checked_already_at(ws, toolchain, now_secs())
 }
 
 /// [`checked_already`] at `now` (unix seconds).
-fn checked_already_at(ws: &Path, now: u64) -> bool {
+fn checked_already_at(ws: &Path, toolchain: &str, now: u64) -> bool {
     let Some(pins) = pins_key(ws) else {
         return false;
     };
-    if installed_for(ws).as_deref() == Some(pins.as_str()) {
+    if installed_for(ws).as_deref() == Some(format!("{toolchain}\n{pins}").as_str()) {
         return true;
     }
     std::fs::read_to_string(offline_marker(ws)).is_ok_and(|text| {
@@ -103,14 +126,14 @@ fn checked_already_at(ws: &Path, now: u64) -> bool {
     })
 }
 
-/// Records that the channel was checked for the revisions `ws` pins: `reached` (its index read),
-/// or not reached (when, for a retry an hour later).
-fn record_check(ws: &Path, reached: bool) {
+/// Records that the channel was checked for the revisions `ws` pins: `reached` (its index read,
+/// for `toolchain`), or not reached (when, for a retry an hour later).
+fn record_check(ws: &Path, toolchain: &str, reached: bool) {
     let Some(pins) = pins_key(ws) else {
         return;
     };
     let _ = if reached {
-        std::fs::write(marker(ws), pins)
+        std::fs::write(marker(ws), format!("{toolchain}\n{pins}"))
     } else {
         std::fs::write(offline_marker(ws), format!("{}\n{pins}", now_secs()))
     };
@@ -124,7 +147,7 @@ pub fn fill(plan: &Plan) -> bool {
     let root = &plan.ws.root().dir;
     // As in `fill_workspace`: the channel checked for these revisions already, what is still
     // unbuilt is Lake's to build (an object never writes a trace for a module it lacks).
-    if unbuilt > 0 && checked_already(root) {
+    if unbuilt > 0 && checked_already(root, &toolchain_key(&plan.toolchain)) {
         return false;
     }
     fill_if(unbuilt, "dependency modules unbuilt", root, &plan.toolchain)
@@ -167,9 +190,10 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
     let Some(base) = slean_cdn::install::base_url(&channel) else {
         return false;
     };
+    let key = toolchain_key(toolchain);
     match fill_from(&base, ws, toolchain) {
         Ok(done) => {
-            record_check(ws, true);
+            record_check(ws, &key, true);
             slean_cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; installed {} modules ({} files written, {} kept)",
                 ws.display(),
@@ -185,10 +209,10 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
         }) => {
             // FR5: a missing or failing CDN is never an error; Lake's build goes on.
             if checked {
-                record_check(ws, true);
+                record_check(ws, &key, true);
             }
             if slean_cdn::unreachable(&e) {
-                record_check(ws, false);
+                record_check(ws, &key, false);
                 slean_cdn::notice(&format!(
                     "slean: {base} cannot be reached; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)"
                 ));
@@ -247,6 +271,13 @@ fn fill_from(
             checked: true,
         })?
         .clone();
+    // A delta over another Lean core (FR8) is refused before its object is fetched: checked for
+    // these revisions and this toolchain (FR4), not fetched and refused on every build.
+    let over = entry.base.as_ref().map(|_| core_store(toolchain));
+    slean_cdn::install::base_matches(&entry, over.as_deref()).map_err(|message| FillError {
+        message,
+        checked: true,
+    })?;
     if !fetcher.object_path(&entry).exists() {
         let bytes = entry.object().size + entry.lake_files.as_ref().map_or(0, |a| a.size);
         slean_cdn::notice(&format!(
@@ -259,17 +290,6 @@ fn fill_from(
     let lake_files = fetcher
         .fetch_lake_files(&entry)?
         .ok_or_else(|| format!("{}: no Lake files in the index", entry.project))?;
-    // A delta over the toolchain's own Lean core (FR8): its store, `lib/lean/.store.slean` (spec
-    // 038 FR2), or, before spec 038, the store hydrated into lib/lean on first use.
-    let over = entry.base.as_ref().map(|_| {
-        let lib = toolchain.sysroot.join("lib").join("lean");
-        let native = lib.join(slean_db::native::STORE_FILE);
-        if native.is_file() {
-            native
-        } else {
-            lib.join(slean_cdn::core::STORE)
-        }
-    });
     let packages = slean_cdn::install::packages(ws)?;
     // spec 038 FR2: a native build (slean-build's rule, `slean_files::from_env_for`) gets the object
     // as a package's `.store.slean`, nothing hydrated; otherwise its files are hydrated.
@@ -296,10 +316,12 @@ fn fill_from(
 mod tests {
     use super::*;
 
-    /// spec 037 FR4: the channel checked for a workspace's revisions (its index read, or found
-    /// unreachable within the hour) is not checked again until they change: a workspace whose
-    /// dependency stays unbuilt (Mathlib's `Cli`, which no module imports) fetched the index on
-    /// every build.
+    /// spec 037 FR4: the channel checked for a workspace's revisions and toolchain (its index read,
+    /// or found unreachable within the hour) is not checked again until they change: a workspace
+    /// whose dependency stays unbuilt (Mathlib's `Cli`, which no module imports) fetched the index
+    /// on every build, and a toolchain whose Lean core the channel's delta is not over also fetched
+    /// the object and the Lake files each time (Dec 15: a 3 s no-op); another toolchain checks
+    /// again.
     #[test]
     fn a_checked_channel_is_not_checked_again_for_the_same_revisions() {
         let ws = std::env::temp_dir().join(format!("slean-cdn-checked-{}", std::process::id()));
@@ -312,17 +334,20 @@ mod tests {
         };
         std::fs::write(ws.join("lake-manifest.json"), manifest("aaa")).unwrap();
         let now = now_secs();
-        assert!(!checked_already_at(&ws, now));
-        record_check(&ws, true);
-        assert!(checked_already_at(&ws, now));
+        let tc = "githash core";
+        assert!(!checked_already_at(&ws, tc, now));
+        record_check(&ws, tc, true);
+        assert!(checked_already_at(&ws, tc, now));
+        // Another toolchain (a Lean core the channel's deltas are over, say): checked again.
+        assert!(!checked_already_at(&ws, "githash other-core", now));
         // `lake update`: other revisions, checked again.
         std::fs::write(ws.join("lake-manifest.json"), manifest("bbb")).unwrap();
-        assert!(!checked_already_at(&ws, now));
+        assert!(!checked_already_at(&ws, tc, now));
         // Unreachable: left alone for an hour, then tried again.
-        record_check(&ws, false);
-        assert!(checked_already_at(&ws, now));
-        assert!(checked_already_at(&ws, now + OFFLINE_RETRY_SECS - 1));
-        assert!(!checked_already_at(&ws, now + OFFLINE_RETRY_SECS + 1));
+        record_check(&ws, tc, false);
+        assert!(checked_already_at(&ws, tc, now));
+        assert!(checked_already_at(&ws, tc, now + OFFLINE_RETRY_SECS - 1));
+        assert!(!checked_already_at(&ws, tc, now + OFFLINE_RETRY_SECS + 1));
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

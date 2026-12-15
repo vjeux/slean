@@ -272,6 +272,34 @@ pub fn fill_store(
         .map_err(|e| format!("{}: {e}", store.display()))
 }
 
+/// Whether `entry`'s object installs over the Lean core at `over` (FR8): a full object over any, a
+/// delta only over the core it was made over (the error says why not). A build checks it before
+/// fetching the object, and a refusal holds until the revisions or the toolchain change.
+pub fn base_matches(entry: &Entry, over: Option<&Path>) -> Result<(), String> {
+    let Some(base) = &entry.base else {
+        return Ok(());
+    };
+    let have = over
+        .and_then(|p| slean_db::values::store_id_of_path(p).ok().flatten())
+        .map(|id| hex(&id));
+    if have.as_deref() != Some(base.as_str()) {
+        return Err(format!(
+            "{}: a delta over {base}, which this toolchain's Lean core ({}) is not",
+            entry.project,
+            over.map_or("none".to_string(), |p| p.display().to_string())
+        ));
+    }
+    Ok(())
+}
+
+/// The store id of the Lean core at `path`, in hex (`None`: no store there).
+pub fn store_id_hex(path: &Path) -> Option<String> {
+    slean_db::values::store_id_of_path(path)
+        .ok()
+        .flatten()
+        .map(|id| hex(&id))
+}
+
 /// spec 038 FR2: `object` (fetched for `entry`) as the store, `<lib dir>/.store.slean`, of every
 /// package of the workspace's, past its own, that the entry's pins name (else of the workspace's
 /// own): hard-linked from the cache under a temporary name and renamed into place. The first is
@@ -284,18 +312,7 @@ fn place_store(
     over: Option<&Path>,
     packages: &[(String, PathBuf)],
 ) -> Result<PathBuf, String> {
-    if let Some(base) = &entry.base {
-        let have = over
-            .and_then(|p| slean_db::values::store_id_of_path(p).ok().flatten())
-            .map(|id| hex(&id));
-        if have.as_deref() != Some(base.as_str()) {
-            return Err(format!(
-                "{}: a delta over {base}, which this toolchain's Lean core ({}) is not",
-                entry.project,
-                over.map_or("none".to_string(), |p| p.display().to_string())
-            ));
-        }
-    }
+    base_matches(entry, over)?;
     let pins: std::collections::HashSet<&str> =
         entry.packages.iter().map(|p| p.name.as_str()).collect();
     // Every package the object holds a module of gets it as its store, so that `lean` finds that
