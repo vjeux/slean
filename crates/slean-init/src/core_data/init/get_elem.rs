@@ -1,6 +1,6 @@
 //! Init/GetElem.lean (Lean 4, Apache 2.0): `List.get?Internal` (spec 002 FR29).
 
-use lean_obj::{Nat, Obj};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi};
 
@@ -15,4 +15,11 @@ pub fn list_get_q_internal(as_: &List<Obj>, i: Nat) -> lean_types::Option<Obj> {
         Some(a) => lean_types::Option::some(a.clone()),
         None => lean_types::Option::none(),
     }
+}
+
+/// `Syntax.instGetElemNatTrue`'s `getElem stx i _` (`_lam_0`): `stx.getArg i`.
+pub fn syntax_get_elem_lam(stx: &Obj, i: &Obj) -> Obj {
+    use lean_types::init::prelude::Syntax;
+    crate::core_data::init::prelude::syntax_get_arg(Syntax::cast_ref(stx), Nat::cast_ref(i))
+        .into_obj()
 }
