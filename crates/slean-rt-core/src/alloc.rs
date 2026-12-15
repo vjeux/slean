@@ -765,6 +765,33 @@ unsafe fn alloc_slow(bin: usize) -> *mut u8 {
                 (*pg).in_full.store(false, Ordering::Relaxed);
                 queue_push_front(heap, pg);
             }
+            // EXPERIMENT: the fullest of the next few pages with free blocks goes first, so that
+            // sparse pages drain empty instead of taking new objects (mimalloc's candidate search).
+            static CANDIDATES: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+            let mut c = CANDIDATES.load(Ordering::Relaxed);
+            if c == 0 {
+                // getenv allocates nothing (this is the allocator)
+                c = if libc::getenv(c"SLEAN_ALLOC_CANDIDATES".as_ptr()).is_null() { 1 } else { 2 };
+                CANDIDATES.store(c, Ordering::Relaxed);
+            }
+            if c == 2 {
+                let mut best: *mut Page = null_mut();
+                let mut q = (*heap).direct[bin];
+                let mut seen = 0;
+                while q != empty_page() && !q.is_null() && seen < 8 {
+                    collect_thread_free(q);
+                    let has_free = !(*q).free.is_null() || (*q).bump < (*q).end;
+                    if has_free && (best.is_null() || (*q).used > (*best).used) {
+                        best = q;
+                    }
+                    seen += 1;
+                    q = (*q).next;
+                }
+                if !best.is_null() && best != (*heap).direct[bin] {
+                    queue_remove(heap, best);
+                    queue_push_front(heap, best);
+                }
+            }
         }
         let pg = alloc_page(heap, bin);
         extend_free(pg);
@@ -1112,7 +1139,353 @@ pub fn collect() -> bool {
         return false;
     }
     // SAFETY: I3: the calling thread's own live heap.
-    unsafe { sweep_heap(heap, Purge::Old) }
+    let pending = unsafe { sweep_heap(heap, Purge::Old) };
+    static CLIMBED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+    if let (Some(path), Some(t), Some(mark)) = (std::env::var_os("SLEAN_HEAP_CENSUS"), std::env::var_os("SLEAN_HEAP_CLIMB"), std::env::var_os("SLEAN_HEAP_CLIMB_MARK"))
+        && std::path::Path::new(&mark).exists()
+        && !CLIMBED.swap(true, Ordering::Relaxed)
+    {
+        let text = if t.as_encoded_bytes().starts_with(b"@chain:") { climb_chains(t.as_encoded_bytes()) } else { climb(t.as_encoded_bytes()) };
+        let _ = std::fs::write(format!("{}.climb.{}", path.to_string_lossy(), std::process::id()), text);
+    }
+    if let Some(path) = std::env::var_os("SLEAN_HEAP_CENSUS") {
+        let text = census();
+        use std::io::Write as _;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(format!("{}.{}", path.to_string_lossy(), std::process::id()))
+        {
+            let t = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis());
+            let heaps: Vec<&str> = text
+                .lines()
+                .skip_while(|l| !l.starts_with("heap owner"))
+                .skip(1)
+                .collect();
+            let _ = writeln!(f, "=== {t} {}", text.lines().next().unwrap_or(""));
+            for h in heaps {
+                let _ = writeln!(f, "H {h}");
+            }
+            for s in text.lines().filter(|l| l.starts_with("S ")) {
+                let _ = writeln!(f, "{s}");
+            }
+            for b in text.lines().filter(|l| l.contains(" | [") && l.starts_with(|c: char| c.is_ascii_digit())) {
+                let _ = writeln!(f, "B {b}");
+            }
+        }
+    }
+    pending
+}
+
+/// A census of every segment's pages, for `SLEAN_HEAP_CENSUS=<file>` (written, as `<file>.<pid>`,
+/// by each idle sweep): per size class, the pages, blocks handed out (remote frees not yet
+/// collected included), blocks pending on remote lists, capacity and a fill histogram; per heap,
+/// its pages and sparse pages. Page fields are read without their owners' synchronization: a
+/// statistic for a quiet process.
+pub fn census() -> String {
+    use std::fmt::Write as _;
+    #[derive(Default, Clone)]
+    struct Bin {
+        pages: usize,
+        used: usize,
+        pending: usize,
+        cap: usize,
+        hist: [usize; 10],
+        full: usize,
+    }
+    let mut bins = vec![Bin::default(); NBINS];
+    let mut heaps: Vec<(usize, usize, usize, usize, usize)> = Vec::with_capacity(1024); // heap, owner, pages, used bytes, sparse
+    // live Lean objects by shape (tag, m_other, m_cs_sz): an open-addressing table, preallocated (no
+    // allocation under the registry lock)
+    const SHAPES: usize = 1 << 14;
+    let mut shapes: Vec<(u32, usize)> = vec![(u32::MAX, 0); SHAPES];
+    let mut freebits: Vec<u64> = vec![0; PAGE_SIZE / 8 / 64 + 1];
+    let want_shapes = std::env::var_os("SLEAN_HEAP_SHAPES").is_some();
+    let (mut segs, mut free_pages, mut purged_pages, mut pooled) = (0usize, 0usize, 0usize, 0usize);
+    let head = SEGMENTS.lock();
+    let mut seg = head.get() as *mut Segment;
+    // SAFETY: I1: the registry, walked under its lock, links live segments only; page fields are
+    // read racily (owner-only fields of other threads' pages): plain loads of initialized integers
+    // and pointers inside the segment, for statistics; a remote list is walked only to count, a
+    // bounded number of steps, its blocks inside the page (I4).
+    unsafe {
+        while !seg.is_null() {
+            segs += 1;
+            let heap = (*seg).heap as usize;
+            if heap == 0 {
+                pooled += 1;
+            }
+            let owner = (*seg).owner.load(Ordering::Relaxed);
+            let hi = match heaps.iter().position(|h| h.0 == heap) {
+                Some(i) => i,
+                None => {
+                    heaps.push((heap, owner, 0, 0, 0));
+                    heaps.len() - 1
+                }
+            };
+            for i in 0..PAGES_PER_SEG {
+                let pg = (&raw const (*seg).pages[i]) as *const Page;
+                if !(*pg).assigned {
+                    free_pages += 1;
+                    if (*pg).purged {
+                        purged_pages += 1;
+                    }
+                    continue;
+                }
+                let bsize = (*pg).block_size as usize;
+                if bsize == 0 || (*pg).bin as usize >= NBINS {
+                    continue;
+                }
+                let cap = ((*pg).end as usize).saturating_sub((*pg).start as usize) / bsize;
+                let mut pending = 0usize;
+                let mut b = (*pg).thread_free.load(Ordering::Acquire);
+                while !b.is_null() && pending < cap {
+                    pending += 1;
+                    b = (*b).next;
+                }
+                let used = ((*pg).used as usize).saturating_sub(pending);
+                if want_shapes && cap > 0 {
+                    for w in freebits.iter_mut() {
+                        *w = 0;
+                    }
+                    let start = (*pg).start as usize;
+                    let mut mark = |p: usize| {
+                        if p >= start && p < (*pg).end as usize {
+                            let i = (p - start) / bsize;
+                            freebits[i / 64] |= 1 << (i % 64);
+                        }
+                    };
+                    let mut steps = 0;
+                    let mut b = (*pg).free;
+                    while !b.is_null() && steps <= cap {
+                        mark(b as usize);
+                        b = (*b).next;
+                        steps += 1;
+                    }
+                    let mut b = (*pg).thread_free.load(Ordering::Acquire);
+                    while !b.is_null() && steps <= 2 * cap {
+                        mark(b as usize);
+                        b = (*b).next;
+                        steps += 1;
+                    }
+                    let carved = (((*pg).bump as usize).saturating_sub(start) / bsize).min(cap);
+                    for i in 0..carved {
+                        if freebits[i / 64] & (1 << (i % 64)) != 0 {
+                            continue;
+                        }
+                        let o = (start + i * bsize) as *const lean_object;
+                        let sz = (*o).m_cs_sz as usize;
+                        if (*o).m_rc == 0 || sz == 0 || sz % 8 != 0 || sz > MEDIUM_MAX || bin_of(sz) != (*pg).bin as usize {
+                            continue;
+                        }
+                        let key = ((*o).m_tag as u32) << 24 | ((*o).m_other as u32) << 16 | sz as u32;
+                        let mut h = (key as usize).wrapping_mul(0x9e37_79b9) % SHAPES;
+                        for _ in 0..SHAPES {
+                            if shapes[h].0 == key { shapes[h].1 += 1; break; }
+                            if shapes[h].0 == u32::MAX { shapes[h] = (key, 1); break; }
+                            h = (h + 1) % SHAPES;
+                        }
+                    }
+                }
+                let e = &mut bins[(*pg).bin as usize];
+                e.pages += 1;
+                e.used += used;
+                e.pending += pending;
+                e.cap += cap.max(1);
+                let decile = (used * 10 / cap.max(1)).min(9);
+                e.hist[decile] += 1;
+                if (*pg).in_full.load(Ordering::Relaxed) {
+                    e.full += 1;
+                }
+                heaps[hi].2 += 1;
+                heaps[hi].3 += used * bsize;
+                if decile == 0 {
+                    heaps[hi].4 += 1;
+                }
+            }
+            seg = (*seg).registered_next;
+        }
+    }
+    // holders of Expr.app nodes that are not Exprs themselves (SLEAN_HEAP_SHAPES): which
+    // containers keep term graphs alive
+    let mut holders: Vec<(u32, usize)> = vec![(u32::MAX, 0); 4096];
+    if want_shapes {
+        // SAFETY: as the walk above (a racy statistic of a quiet process, under the registry
+        // lock): a pointer is classified only after its segment is found in the registry, its page
+        // assigned and the pointer a block start of that page.
+        unsafe {
+            let mut segs_list: Vec<usize> = Vec::with_capacity(8192);
+            let mut s = head.get() as *mut Segment;
+            while !s.is_null() && segs_list.len() < segs_list.capacity() {
+                segs_list.push(s as usize);
+                s = (*s).registered_next;
+            }
+            segs_list.sort_unstable();
+            // the target shape (`SLEAN_HEAP_TARGET=tag/other/size`, Expr.app by default)
+            let (t_tag, t_other, t_sz) = {
+                let mut v = [5usize, 2, 32];
+                let p = libc::getenv(c"SLEAN_HEAP_TARGET".as_ptr());
+                if !p.is_null() {
+                    let s = std::ffi::CStr::from_ptr(p).to_bytes();
+                    let mut i = 0;
+                    let mut cur = 0usize;
+                    let mut any = false;
+                    for &ch in s {
+                        if ch == b'/' {
+                            if any && i < 3 {
+                                v[i] = cur;
+                            }
+                            i += 1;
+                            cur = 0;
+                            any = false;
+                        } else if ch.is_ascii_digit() {
+                            cur = cur * 10 + (ch - b'0') as usize;
+                            any = true;
+                        }
+                    }
+                    if any && i < 3 {
+                        v[i] = cur;
+                    }
+                }
+                (v[0] as u8, v[1] as u8, v[2] as u16)
+            };
+            let t_bin = bin_of((t_sz as usize).max(8));
+            let is_app = |q: usize| -> bool {
+                if q & 7 != 0 || q == 0 {
+                    return false;
+                }
+                let sg = q & !(SEG_SIZE - 1);
+                if segs_list.binary_search(&sg).is_err() || q < sg + SEG_HEADER {
+                    return false;
+                }
+                let pg = page_of(sg as *mut Segment, q as *mut u8);
+                if !(*pg).assigned || (*pg).bin as usize != t_bin || (*pg).block_size == 0 {
+                    return false;
+                }
+                let off = q - (*pg).start as usize;
+                if off % (*pg).block_size as usize != 0 || q >= (*pg).bump as usize {
+                    return false;
+                }
+                let o = q as *const lean_object;
+                (*o).m_tag == t_tag && (*o).m_other == t_other && (*o).m_cs_sz == t_sz && (*o).m_rc != 0
+            };
+            let expr_shape = |tag: u8, other: u8, sz: u16| {
+                matches!(
+                    (tag, other, sz),
+                    (5, 2, 32) | (6, 3, 48) | (7, 3, 48) | (8, 4, 56) | (10, 2, 32) | (11, 3, 40)
+                )
+            };
+            for &sg in &segs_list {
+                let seg = sg as *mut Segment;
+                for i in 0..PAGES_PER_SEG {
+                    let pg = (&raw const (*seg).pages[i]) as *const Page;
+                    if !(*pg).assigned || (*pg).block_size == 0 {
+                        continue;
+                    }
+                    let bsize = (*pg).block_size as usize;
+                    let start = (*pg).start as usize;
+                    let carved = ((*pg).bump as usize).saturating_sub(start) / bsize;
+                    for k in 0..carved {
+                        let o = (start + k * bsize) as *const lean_object;
+                        if (*o).m_rc == 0 {
+                            continue;
+                        }
+                        let (tag, other, sz) = ((*o).m_tag, (*o).m_other, (*o).m_cs_sz);
+                        let (first, count, key) = if tag <= 244 && sz as usize == bsize.min(sz as usize).max(1) && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize {
+                            if (t_tag, t_other, t_sz) == (5, 2, 32) && expr_shape(tag, other, sz) {
+                                continue;
+                            }
+                            (8usize, other as usize, (tag as u32) << 24 | (other as u32) << 16 | sz as u32)
+                        } else if tag == 246 && sz == 0 {
+                            let n = *((o as usize + 8) as *const usize);
+                            (24usize, n.min((bsize.saturating_sub(24)) / 8), 246u32 << 24)
+                        } else if tag == 245 && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize {
+                            let fixed = *((o as usize + 18) as *const u16) as usize;
+                            (24usize, fixed.min((bsize.saturating_sub(24)) / 8), 245u32 << 24 | (fixed as u32 & 0xff) << 16)
+                        } else if (251..=253).contains(&tag) && sz != 0 && bin_of(sz as usize) == (*pg).bin as usize {
+                            // thunk (value, closure), task (value), ref (value)
+                            let n = if tag == 251 { 2 } else { 1 };
+                            (8usize, n, (tag as u32) << 24 | sz as u32)
+                        } else {
+                            continue;
+                        };
+                        let mut n_apps = 0usize;
+                        for j in 0..count {
+                            let q = *((o as usize + first + 8 * j) as *const usize);
+                            if is_app(q) {
+                                n_apps += 1;
+                            }
+                        }
+                        if n_apps == 0 {
+                            continue;
+                        }
+                        let mut h = (key as usize).wrapping_mul(0x9e37_79b9) % holders.len();
+                        for _ in 0..holders.len() {
+                            if holders[h].0 == key {
+                                holders[h].1 += 1;
+                                break;
+                            }
+                            if holders[h].0 == u32::MAX {
+                                holders[h] = (key, 1);
+                                break;
+                            }
+                            h = (h + 1) % holders.len();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    drop(head);
+    let assigned: usize = bins.iter().map(|b| b.pages).sum();
+    let used_bytes: usize = (0..NBINS).map(|i| bins[i].used * bin_size(i)).sum();
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "segments {segs} ({pooled} pooled), heaps {}, assigned pages {assigned} ({} MiB), live {} MiB, free pages {free_pages} ({purged_pages} purged)",
+        heaps.iter().filter(|h| h.0 != 0).count(),
+        assigned * PAGE_SIZE >> 20,
+        used_bytes >> 20
+    );
+    let _ = writeln!(out, "bin size pages full used pending cap fill% | pages by fill decile 0-10%..90-100%");
+    for (i, b) in bins.iter().enumerate() {
+        if b.pages == 0 {
+            continue;
+        }
+        let _ = writeln!(
+            out,
+            "{i} {} {} {} {} {} {} {:.0} | {:?}",
+            bin_size(i),
+            b.pages,
+            b.full,
+            b.used,
+            b.pending,
+            b.cap,
+            b.used as f64 * 100.0 / b.cap as f64,
+            b.hist
+        );
+    }
+    heaps.sort_by_key(|h| std::cmp::Reverse(h.2));
+    if want_shapes {
+        let mut v: Vec<(u32, usize)> = shapes.into_iter().filter(|s| s.0 != u32::MAX).collect();
+        v.sort_by_key(|s| std::cmp::Reverse(s.1 * (s.0 & 0xffff) as usize));
+        let mut hv: Vec<(u32, usize)> = holders.iter().copied().filter(|s| s.0 != u32::MAX).collect();
+        hv.sort_by_key(|s| std::cmp::Reverse(s.1));
+        for (k, n) in hv.iter().take(30) {
+            let _ = writeln!(out, "S H {} {} {} {} 0", k >> 24, (k >> 16) & 0xff, k & 0xffff, n);
+        }
+        let _ = writeln!(out, "shape tag other size count KiB");
+        for (k, n) in v.iter().take(40) {
+            let _ = writeln!(out, "S {} {} {} {} {}", k >> 24, (k >> 16) & 0xff, k & 0xffff, n, n * (k & 0xffff) as usize / 1024);
+        }
+    }
+    let _ = writeln!(out, "heap owner pages live_KiB sparse_pages");
+    for h in heaps.iter().filter(|h| h.0 != 0) {
+        let _ = writeln!(out, "{:#x} {} {} {} {}", h.0, h.1, h.2, h.3 >> 10, h.4);
+    }
+    out
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
@@ -1962,4 +2335,507 @@ mod segment_reuse {
             }
         }
     }
+}
+
+/// EXPERIMENT (`SLEAN_HEAP_CLIMB=<string>`): the holder chains of the small Lean strings equal to
+/// `target`, level by level up to the objects no heap object points to.
+pub fn climb(target: &[u8]) -> String {
+    use std::fmt::Write as _;
+    const CAP: usize = 1 << 20;
+    let mut segs_list: Vec<usize> = Vec::with_capacity(16384);
+    let mut frontier: Vec<usize> = Vec::with_capacity(CAP);
+    let mut next: Vec<(usize, u32)> = Vec::with_capacity(CAP);
+    let mut levels: Vec<(usize, Vec<(u32, usize)>, [usize; 4])> = Vec::with_capacity(64);
+    for _ in 0..40 {
+        levels.push((0, Vec::with_capacity(4096), [0; 4]));
+    }
+    // `@big:<n>`: start from the objects that point to a string of at least n bytes (read only
+    // through pointers inside a readable mapping of this process)
+    let big: Option<usize> = std::str::from_utf8(target).ok().and_then(|t| t.strip_prefix("@big:")).and_then(|n| n.parse().ok());
+    let mut readable: Vec<(usize, usize)> = Vec::with_capacity(65536);
+    if big.is_some() {
+        for l in std::fs::read_to_string("/proc/self/maps").unwrap_or_default().lines() {
+            let mut it = l.split_whitespace();
+            let (Some(range), Some(perms)) = (it.next(), it.next()) else { continue };
+            if !perms.starts_with('r') { continue; }
+            if let Some((a, b)) = range.split_once('-') {
+                if let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) {
+                    if readable.len() < readable.capacity() { readable.push((a, b)); }
+                }
+            }
+        }
+        readable.sort_unstable();
+    }
+    let is_readable = |q: usize, n: usize| -> bool {
+        let i = readable.partition_point(|r| r.0 <= q);
+        i > 0 && q + n <= readable[i - 1].1
+    };
+    let mut nlevels = 0;
+    let head = SEGMENTS.lock();
+    // SAFETY: as `census`: a racy read of a quiet process under the registry lock; a pointer is
+    // read as an object only after its segment, page and block start are checked.
+    unsafe {
+        let mut s = head.get() as *mut Segment;
+        while !s.is_null() && segs_list.len() < segs_list.capacity() {
+            segs_list.push(s as usize);
+            s = (*s).registered_next;
+        }
+        segs_list.sort_unstable();
+        // every live block: (object, first field offset, field count, shape key)
+        let each = |f: &mut dyn FnMut(usize, usize, usize, u32)| {
+            for &sg in &segs_list {
+                let seg = sg as *mut Segment;
+                for i in 0..PAGES_PER_SEG {
+                    let pg = &raw const (*seg).pages[i];
+                    if !(*pg).assigned || (*pg).block_size == 0 {
+                        continue;
+                    }
+                    let bsize = (*pg).block_size as usize;
+                    let start = (*pg).start as usize;
+                    let carved = ((*pg).bump as usize).saturating_sub(start) / bsize;
+                    for k in 0..carved {
+                        let o = (start + k * bsize) as *const lean_object;
+                        if (*o).m_rc == 0 {
+                            continue;
+                        }
+                        let (tag, other, sz) = ((*o).m_tag, (*o).m_other, (*o).m_cs_sz);
+                        if sz == 0 && tag != 246 {
+                            continue;
+                        }
+                        let (first, count) = if tag <= 244 {
+                            (8usize, (other as usize).min(bsize.saturating_sub(8) / 8))
+                        } else if tag == 246 {
+                            let n = *((o as usize + 8) as *const usize);
+                            (24usize, n.min(bsize.saturating_sub(24) / 8))
+                        } else if tag == 245 {
+                            let fixed = *((o as usize + 18) as *const u16) as usize;
+                            (24usize, fixed.min(bsize.saturating_sub(24) / 8))
+                        } else if (251..=253).contains(&tag) {
+                            (8usize, if tag == 251 { 2 } else { 1 })
+                        } else {
+                            (0, 0)
+                        };
+                        let key = (tag as u32) << 24 | (other as u32) << 16 | sz as u32;
+                        f(o as usize, first, count, key);
+                    }
+                }
+            }
+        };
+        each(&mut |o, first, count, key| {
+            if let Some(min) = big {
+                if key >> 24 <= 244 && frontier.len() < CAP {
+                    for j in 0..count {
+                        let q = *((o + first + 8 * j) as *const usize);
+                        if q & 7 == 0 && q != 0 && is_readable(q, 16) && *((q + 7) as *const u8) == 249 && *((q + 8) as *const usize) >= min {
+                            frontier.push(o);
+                            break;
+                        }
+                    }
+                }
+                return;
+            }
+            if key >> 24 == 249 && frontier.len() < CAP {
+                let size = *((o + 8) as *const usize);
+                if size == target.len() + 1 {
+                    let data = std::slice::from_raw_parts((o + 32) as *const u8, target.len());
+                    if data == target {
+                        frontier.push(o);
+                    }
+                }
+            }
+        });
+        frontier.sort_unstable();
+        frontier.dedup();
+        levels[0].0 = frontier.len();
+        for &o in frontier.iter() {
+            let key = ((*(o as *const lean_object)).m_tag as u32) << 24 | ((*(o as *const lean_object)).m_other as u32) << 16 | (*(o as *const lean_object)).m_cs_sz as u32;
+            if let Some(e) = levels[0].1.iter_mut().find(|e| e.0 == key) { e.1 += 1; } else if levels[0].1.len() < levels[0].1.capacity() { levels[0].1.push((key, 1)); }
+            if let Some(slot) = levels[0].2.iter_mut().find(|s| **s == 0) { *slot = o; }
+        }
+        nlevels = 1;
+        while !frontier.is_empty() && nlevels < levels.len() {
+            next.clear();
+            each(&mut |o, first, count, key| {
+                for j in 0..count {
+                    let q = *((o + first + 8 * j) as *const usize);
+                    if q & 7 == 0 && frontier.binary_search(&q).is_ok() && next.len() < CAP {
+                        next.push((o, key));
+                        break;
+                    }
+                }
+            });
+            next.sort_unstable();
+            next.dedup();
+            // drop holders already seen (cycles through shared structure)
+            let lv = &mut levels[nlevels];
+            lv.0 = next.len();
+            for &(o, key) in next.iter() {
+                if let Some(e) = lv.1.iter_mut().find(|e| e.0 == key) {
+                    e.1 += 1;
+                } else if lv.1.len() < lv.1.capacity() {
+                    lv.1.push((key, 1));
+                }
+                if let Some(slot) = lv.2.iter_mut().find(|s| **s == 0) {
+                    *slot = o;
+                }
+            }
+            frontier.clear();
+            frontier.extend(next.iter().map(|&(o, _)| o));
+            nlevels += 1;
+        }
+    }
+    drop(head);
+    let mut out = String::new();
+    let _ = writeln!(out, "climb {:?}: {} objects at level 0", String::from_utf8_lossy(target), levels[0].0);
+    for (k, lv) in levels.iter_mut().enumerate().take(nlevels) {
+        lv.1.sort_by(|a, b| b.1.cmp(&a.1));
+        let shapes: Vec<String> = lv
+            .1
+            .iter()
+            .take(8)
+            .map(|&(key, n)| format!("{}/{}/{}x{n}", key >> 24, (key >> 16) & 0xff, key & 0xffff))
+            .collect();
+        let _ = writeln!(out, "L{k} {} holders: {} | e.g. {:x?}", lv.0, shapes.join(" "), lv.2);
+    }
+    out
+}
+
+/// EXPERIMENT (`SLEAN_HEAP_CLIMB=@chain:<n>`): the big strings (at least n bytes) heap objects
+/// point to, then, from the objects other than substrings that point to them (input contexts,
+/// file maps), a breadth-first climb over objects not seen before, recording one parent per
+/// object, and each level-0 object's chain of first parents up to an object nothing points to.
+pub fn climb_chains(target: &[u8]) -> String {
+    use std::fmt::Write as _;
+    const CAP: usize = 1 << 21;
+    let min: usize = std::str::from_utf8(target)
+        .ok()
+        .and_then(|t| t.strip_prefix("@chain:"))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(30000);
+    let mut readable: Vec<(usize, usize)> = Vec::with_capacity(65536);
+    for l in std::fs::read_to_string("/proc/self/maps").unwrap_or_default().lines() {
+        let mut it = l.split_whitespace();
+        let (Some(range), Some(perms)) = (it.next(), it.next()) else { continue };
+        if !perms.starts_with('r') {
+            continue;
+        }
+        if let Some((a, b)) = range.split_once('-') {
+            if let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) {
+                if readable.len() < readable.capacity() {
+                    readable.push((a, b));
+                }
+            }
+        }
+    }
+    readable.sort_unstable();
+    let is_readable = |q: usize, n: usize| -> bool {
+        let i = readable.partition_point(|r| r.0 <= q);
+        i > 0 && q + n <= readable[i - 1].1
+    };
+    let mut segs_list: Vec<usize> = Vec::with_capacity(16384);
+    let mut bigs: Vec<(usize, usize, bool, bool)> = Vec::with_capacity(64); // string, size, "unfold", "h13"
+    let mut frontier: Vec<usize> = Vec::with_capacity(CAP);
+    let mut next: Vec<(usize, usize)> = Vec::with_capacity(CAP); // (holder, child)
+    let mut seen: Vec<usize> = Vec::with_capacity(4 * CAP);
+    let mut parent: Vec<(usize, usize)> = Vec::with_capacity(4 * CAP); // (child, holder), first found
+    let mut merged: Vec<usize> = Vec::with_capacity(4 * CAP);
+    let mut level0: Vec<(usize, u32, usize)> = Vec::with_capacity(4096); // object, shape, big string
+    let mut counts: Vec<usize> = Vec::with_capacity(256);
+    let head = SEGMENTS.lock();
+    // SAFETY: as `census`: a racy read of a quiet process under the registry lock; fields are read
+    // inside the block's page, and a field is dereferenced only inside a readable mapping.
+    unsafe {
+        let mut s = head.get() as *mut Segment;
+        while !s.is_null() && segs_list.len() < segs_list.capacity() {
+            segs_list.push(s as usize);
+            s = (*s).registered_next;
+        }
+        segs_list.sort_unstable();
+        let each = |f: &mut dyn FnMut(usize, usize, usize, u32)| {
+            for &sg in &segs_list {
+                let seg = sg as *mut Segment;
+                for i in 0..PAGES_PER_SEG {
+                    let pg = &raw const (*seg).pages[i];
+                    if !(*pg).assigned || (*pg).block_size == 0 {
+                        continue;
+                    }
+                    let bsize = (*pg).block_size as usize;
+                    let start = (*pg).start as usize;
+                    let carved = ((*pg).bump as usize).saturating_sub(start) / bsize;
+                    for k in 0..carved {
+                        let o = (start + k * bsize) as *const lean_object;
+                        if (*o).m_rc == 0 {
+                            continue;
+                        }
+                        let (tag, other, sz) = ((*o).m_tag, (*o).m_other, (*o).m_cs_sz);
+                        if sz == 0 && !matches!(tag, 244 | 246 | 252 | 253) {
+                            continue;
+                        }
+                        let (first, count) = if tag <= 243 {
+                            (8usize, (other as usize).min(bsize.saturating_sub(8) / 8))
+                        } else if tag == 244 {
+                            // a promise: its result task
+                            (8usize, 1)
+                        } else if tag == 246 {
+                            let n = *((o as usize + 8) as *const usize);
+                            (24usize, n.min(bsize.saturating_sub(24) / 8))
+                        } else if tag == 245 {
+                            let fixed = *((o as usize + 18) as *const u16) as usize;
+                            (24usize, fixed.min(bsize.saturating_sub(24) / 8))
+                        } else if tag == 252 {
+                            // a task: its value, and a pending one's closure and dependents
+                            // (`m_imp`: closure, head and next dependent)
+                            let imp = *((o as usize + 16) as *const usize);
+                            let key = (tag as u32) << 24 | (other as u32) << 16 | sz as u32;
+                            if imp != 0 && imp & 7 == 0 && is_readable(imp, 24) {
+                                f(o as usize, imp.wrapping_sub(o as usize), 3, key);
+                            }
+                            (8usize, 1)
+                        } else if (251..=253).contains(&tag) {
+                            (8usize, if tag == 251 { 2 } else { 1 })
+                        } else {
+                            (0, 0)
+                        };
+                        let key = (tag as u32) << 24 | (other as u32) << 16 | sz as u32;
+                        f(o as usize, first, count, key);
+                    }
+                }
+            }
+        };
+        let contains = |s: usize, n: usize, pat: &[u8]| -> bool {
+            let hay = std::slice::from_raw_parts((s + 32) as *const u8, n);
+            hay.windows(pat.len()).any(|w| w == pat)
+        };
+        // level 0: the non-substring objects that point to a big string
+        each(&mut |o, first, count, key| {
+            if key >> 24 > 244 || key == (3 << 16 | 32) {
+                return;
+            }
+            for j in 0..count {
+                let q = *((o + first + 8 * j) as *const usize);
+                if q & 7 != 0 || q == 0 || !is_readable(q, 32) || *((q + 7) as *const u8) != 249 {
+                    continue;
+                }
+                let size = *((q + 8) as *const usize);
+                if size < min || !is_readable(q, 32 + size) {
+                    continue;
+                }
+                let bi = match bigs.iter().position(|b| b.0 == q) {
+                    Some(i) => i,
+                    None if bigs.len() < bigs.capacity() => {
+                        bigs.push((q, size, contains(q, size, b"unfold"), contains(q, size, b"have h13")));
+                        bigs.len() - 1
+                    }
+                    None => continue,
+                };
+                if level0.len() < level0.capacity() {
+                    level0.push((o, key, bi));
+                }
+                break;
+            }
+        });
+        for bi in 0..bigs.len().min(2) {
+            frontier.clear();
+            seen.clear();
+            frontier.extend(level0.iter().filter(|l| l.2 == bi).map(|l| l.0));
+            frontier.sort_unstable();
+            frontier.dedup();
+            seen.extend(frontier.iter().copied());
+            let mut levels_n = 0usize;
+            while !frontier.is_empty() && levels_n < 200 {
+                levels_n += 1;
+                next.clear();
+                each(&mut |o, first, count, _| {
+                    for j in 0..count {
+                        let q = *((o + first + 8 * j) as *const usize);
+                        if q & 7 == 0 && frontier.binary_search(&q).is_ok() && next.len() < CAP {
+                            next.push((o, q));
+                        }
+                    }
+                });
+                // the frontier's objects nothing in the heap points to
+                next.sort_unstable_by_key(|&(_, c)| c);
+                for &c in frontier.iter() {
+                    let i = next.partition_point(|p| p.1 < c);
+                    if !(i < next.len() && next[i].1 == c) && parent.len() < parent.capacity() {
+                        parent.push((bi, c));
+                    }
+                }
+                next.sort_unstable_by_key(|&(h, _)| h);
+                frontier.clear();
+                for &(h, _) in next.iter() {
+                    if seen.binary_search(&h).is_err() && frontier.last() != Some(&h) && frontier.len() < CAP {
+                        frontier.push(h);
+                    }
+                }
+                frontier.dedup();
+                merged.clear();
+                let (mut a, mut b) = (0, 0);
+                while a < seen.len() || b < frontier.len() {
+                    if b >= frontier.len() || (a < seen.len() && seen[a] < frontier[b]) {
+                        merged.push(seen[a]);
+                        a += 1;
+                    } else {
+                        merged.push(frontier[b]);
+                        b += 1;
+                    }
+                    if merged.len() == merged.capacity() {
+                        break;
+                    }
+                }
+                std::mem::swap(&mut seen, &mut merged);
+            }
+            counts.push(seen.len());
+        }
+    }
+    drop(head);
+    let mut out = String::new();
+    for (i, b) in bigs.iter().enumerate() {
+        let _ = writeln!(out, "big {i}: {:#x} {} bytes, unfold {} h13 {}", b.0, b.1, b.2, b.3);
+    }
+    let _ = writeln!(out, "objects reached from each big string: {counts:?}");
+    let shape = |o: usize| -> String {
+        if o & 1 == 1 {
+            return "box".into();
+        }
+        if o == 0 || o & 7 != 0 || !is_readable(o, 8) {
+            return format!("?{o:#x}");
+        }
+        // SAFETY: a readable object address; its header only.
+        let h = unsafe { &*(o as *const lean_object) };
+        format!("{}/{}/{}", h.m_tag, h.m_other, h.m_cs_sz)
+    };
+    // the roots (tops) by big string and shape, with sample field shapes
+    let mut tops = std::mem::take(&mut parent);
+    tops.sort_unstable_by_key(|&(bi, o)| (bi, shape(o), o));
+    let mut i = 0;
+    while i < tops.len() {
+        let (bi, o) = tops[i];
+        let s = shape(o);
+        let mut j = i;
+        while j < tops.len() && tops[j].0 == bi && shape(tops[j].1) == s {
+            j += 1;
+        }
+        let mut samples = Vec::new();
+        for &(_, t) in tops[i..j].iter().take(3) {
+            // SAFETY: a readable object (checked by `shape`), its first fields read as words.
+            let fields: Vec<String> = (0..6)
+                .map(|k| shape(unsafe { *((t + 8 + 8 * k) as *const usize) }))
+                .collect();
+            samples.push(format!("{t:#x}[{}]", fields.join(",")));
+        }
+        let _ = writeln!(out, "big {bi} top {s} x{}: {}", j - i, samples.join(" "));
+        i = j;
+    }
+    // conservative scan of resident writable memory for what holds big 0's 0/4/48 roots, then for
+    // what holds the blocks found, a few rounds up
+    let tops1: Vec<usize> = tops.iter().filter(|&&(bi, _)| bi == 1).map(|&(_, o)| o).collect();
+    let mut targets: Vec<usize> = tops
+        .iter()
+        .filter(|&&(bi, o)| bi == 0 && !tops1.contains(&o))
+        .map(|&(_, o)| o)
+        .collect();
+    let _ = writeln!(out, "roots of big 0 only: {}", targets.len());
+    targets.sort_unstable();
+    let own: Vec<(usize, usize)> = [
+        (tops.as_ptr() as usize, tops.capacity() * 16),
+        (frontier.as_ptr() as usize, frontier.capacity() * 8),
+        (next.as_ptr() as usize, next.capacity() * 16),
+        (seen.as_ptr() as usize, seen.capacity() * 8),
+        (merged.as_ptr() as usize, merged.capacity() * 8),
+        (level0.as_ptr() as usize, level0.capacity() * 24),
+    ]
+    .to_vec();
+    let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+    let mut ranges: Vec<(usize, usize, String)> = Vec::new();
+    for l in maps.lines() {
+        let mut it = l.split_whitespace();
+        let (Some(range), Some(perms)) = (it.next(), it.next()) else { continue };
+        if !perms.starts_with("rw") {
+            continue;
+        }
+        let name = l.split_whitespace().nth(5).unwrap_or("[anon]").to_string();
+        let Some((a, b)) = range.split_once('-') else { continue };
+        let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) else {
+            continue;
+        };
+        ranges.push((a, b, name));
+    }
+    for round in 0..6 {
+        if targets.is_empty() {
+            break;
+        }
+        let mut hits: Vec<(String, usize, usize, usize, usize)> = Vec::new(); // name, addr, block, bsize, target
+        for (a, b, name) in &ranges {
+            let pages = (b - a) / 4096;
+            let mut vec = vec![0u8; pages];
+            // SAFETY: a page-aligned range of this process's mappings, `vec` one byte per page.
+            if unsafe { libc::mincore(*a as *mut libc::c_void, b - a, vec.as_mut_ptr()) } != 0 {
+                continue;
+            }
+            let my = (vec.as_ptr() as usize, vec.len());
+            let targets_buf = (targets.as_ptr() as usize, targets.capacity() * 8);
+            for (p, &r) in vec.iter().enumerate() {
+                if r & 1 == 0 {
+                    continue;
+                }
+                let base = a + p * 4096;
+                for w in 0..512 {
+                    let addr = base + w * 8;
+                    if own.iter().chain([&my, &targets_buf]).any(|&(s, n)| addr >= s && addr < s + n) {
+                        continue;
+                    }
+                    // SAFETY: a word of a resident page of a writable mapping (read racily).
+                    let v = unsafe { core::ptr::read_volatile(addr as *const usize) };
+                    if targets.binary_search(&v).is_err() || hits.len() >= 100_000 {
+                        continue;
+                    }
+                    // the heap block containing the word, if it is in a segment
+                    let sg = addr & !(SEG_SIZE - 1);
+                    let (mut block, mut bsize) = (0usize, 0usize);
+                    if segs_list.binary_search(&sg).is_ok() && addr >= sg + SEG_HEADER {
+                        // SAFETY: a registered segment's page metadata, read racily.
+                        unsafe {
+                            let pg = page_of(sg as *mut Segment, addr as *mut u8);
+                            if (*pg).assigned && (*pg).block_size != 0 && addr >= (*pg).start as usize {
+                                bsize = (*pg).block_size as usize;
+                                let start = (*pg).start as usize;
+                                block = start + (addr - start) / bsize * bsize;
+                            }
+                        }
+                    }
+                    hits.push((if block != 0 { "heap".into() } else { name.clone() }, addr, block, bsize, v));
+                }
+            }
+        }
+        let _ = writeln!(out, "round {round}: {} targets, {} words point to them", targets.len(), hits.len());
+        let mut by: Vec<(String, usize)> = Vec::new();
+        for h in &hits {
+            let k = if h.0 == "heap" { format!("heap bsize {}", h.3) } else { h.0.clone() };
+            if let Some(e) = by.iter_mut().find(|e| e.0 == k) {
+                e.1 += 1;
+            } else {
+                by.push((k, 1));
+            }
+        }
+        by.sort_by(|a, b| b.1.cmp(&a.1));
+        for (k, n) in by.iter().take(12) {
+            let _ = writeln!(out, "  {n} in {k}");
+        }
+        for h in hits.iter().take(10) {
+            let words: Vec<String> = if h.2 != 0 {
+                // SAFETY: the first words of a heap block found above (read racily).
+                (0..4).map(|k| format!("{:#x}", unsafe { *((h.2 + 8 * k) as *const usize) })).collect()
+            } else {
+                Vec::new()
+            };
+            let _ = writeln!(out, "  e.g. word {:#x} in {} block {:#x} (+{}) -> {:#x} [{}]", h.1, h.0, h.2, h.1.wrapping_sub(h.2), h.4, words.join(","));
+        }
+        // the next round: the heap blocks that are not Lean objects of the scanned kinds
+        let mut nt: Vec<usize> = hits.iter().filter(|h| h.2 != 0).map(|h| h.2).collect();
+        nt.sort_unstable();
+        nt.dedup();
+        targets = nt;
+    }
+    out
 }
