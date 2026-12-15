@@ -22,6 +22,7 @@ const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
 const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
+const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -145,11 +146,53 @@ fn unsafe_and_partial_declarations_are_the_fast_kernels() {
     );
     let reference = run(&lean, UNSAFE_BLOCKS, &[("SLEAN_KERNEL", "ref".into())]);
     assert_eq!(nbe, reference);
-    assert!(nbe.contains("true") && nbe.contains("seven' does not depend"), "{nbe}");
+    assert!(
+        nbe.contains("true") && nbe.contains("seven' does not depend"),
+        "{nbe}"
+    );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census.lines() {
         assert!(!l.contains("unsupported") && !l.contains("reject"), "{l}");
+    }
+}
+
+/// spec 014 FR15: the inductive blocks the elaborator adds without checking, which Lean's kernel
+/// checks and generates the constants of all the same (`add_inductive`), are the fast kernel's
+/// (none left to the reference: Lean's library adds some 2,300), with the reference's outcome.
+#[test]
+fn unchecked_inductive_blocks_are_the_fast_kernels() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-unchecked-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        UNCHECKED_INDUCTIVES,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(
+        &lean,
+        UNCHECKED_INDUCTIVES,
+        &[("SLEAN_KERNEL", "ref".into())],
+    );
+    assert_eq!(nbe, reference);
+    assert!(
+        nbe.contains("Color.green") && nbe.contains("Tree.rec_1"),
+        "{nbe}"
+    );
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(
+            !l.contains("unchecked") && !l.contains("reject") && !l.contains("no answer"),
+            "{l}"
+        );
     }
 }
 

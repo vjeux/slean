@@ -89,13 +89,7 @@ fn elab_add(
                 || k.add(d, true),
             )?
         } else {
-            crate::nbe_bridge::census(|| {
-                (
-                    crate::nbe_bridge::decl_label(d),
-                    crate::nbe_bridge::unchecked_label(d),
-                )
-            });
-            k.add(d, false)?
+            crate::nbe_bridge::add_unchecked(&k, d)?
         }
     };
     Ok(slean_version::if_else_ge_4_36!({
@@ -125,13 +119,7 @@ fn add_decl(
         let r = if check {
             crate::nbe_bridge::add_checked(&e, &d, || None, || e.add(&d, true))
         } else {
-            crate::nbe_bridge::census(|| {
-                (
-                    crate::nbe_bridge::decl_label(&d),
-                    crate::nbe_bridge::unchecked_label(&d),
-                )
-            });
-            e.add(&d, false)
+            crate::nbe_bridge::add_unchecked(&e, &d)
         }
         .map(Environment::into_obj);
         drop(d);

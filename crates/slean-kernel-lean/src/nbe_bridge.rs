@@ -2453,6 +2453,32 @@ fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
     }
 }
 
+/// `add(d, false)`, the addition without checking (`addDeclWithoutChecking`, and the elaborator's
+/// additions of what it already checked): a declaration is only added to the environment, except an
+/// inductive block and the quotient package, which Lean's kernel checks and generates the constants
+/// of either way (`add_inductive`, `add_quot`). With the fast kernel deciding, those are slean-kernel's,
+/// as on `addDecl` (spec 014 FR15): one it rejects or declines goes to the reference kernel, whose
+/// verdict stands.
+pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
+    if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
+        // The reference counts unfoldings for `diagnostics`, as on `addDecl`.
+        if mode() == Mode::Nbe && !env.get_diag().is_enabled() {
+            match nbe_inductive_caught(env, d) {
+                IndOutcome::Added(e) => return Ok(e),
+                IndOutcome::Rejected(m) => {
+                    census(|| (decl_label(d), Verdict::Reject(m).label()));
+                }
+                IndOutcome::Unknown => {
+                    census(|| (decl_label(d), "inductive (no answer)".into()));
+                }
+            }
+        } else {
+            census(|| (decl_label(d), unchecked_label(d)));
+        }
+    }
+    env.add(d, false)
+}
+
 /// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
