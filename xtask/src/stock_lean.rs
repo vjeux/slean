@@ -18,7 +18,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The packages whose C is generated (the others' objects are read from the archives).
+/// The packages whose C is generated on the default Lean version (the others' objects are read from
+/// the archives, never linked: their modules are ported, or compiled from their IR). Another Lean
+/// version generates every package's.
 pub const GENERATED: &[&str] = &["Init", "Std"];
 
 /// The tools' drivers: module, source root (under `src/lean`) and source file.
@@ -181,26 +183,36 @@ struct Source {
     c: PathBuf,
 }
 
-/// The sources of `GENERATED`'s modules and of the drivers in the toolchain at `stock`, their C in
+/// The sources of `packages`' modules and of the drivers in the toolchain at `stock`, their C in
 /// `out` laid out as a Lean build's `lib/temp` (`<Package>/<Path>.c`, `<Package>.c`, the drivers'
 /// at the top).
-fn sources(stock: &Path, out: &Path) -> Result<Vec<Source>, String> {
+fn sources(stock: &Path, out: &Path, packages: &[&str]) -> Result<Vec<Source>, String> {
     let src = stock.join("src/lean");
     let mut sources = Vec::new();
-    for p in GENERATED {
-        let mut files = vec![src.join(format!("{p}.lean"))];
-        crate::util::walk(&src.join(p), &mut files);
+    for p in packages {
+        // Lake's sources are under `src/lean/lake`, the others' under `src/lean`. A package's root
+        // file is a module of it, but `LeanExport.lean`, the `leanexport` driver (below).
+        let root = if *p == "Lake" {
+            src.join("lake")
+        } else {
+            src.clone()
+        };
+        let mut files = vec![];
+        if !DRIVERS.iter().any(|(m, _, _)| m == p) {
+            files.push(root.join(format!("{p}.lean")));
+        }
+        crate::util::walk(&root.join(p), &mut files);
         for lean in files {
             if lean.extension().is_none_or(|e| e != "lean") || !lean.is_file() {
                 continue;
             }
-            let rel = lean.strip_prefix(&src).map_err(|e| e.to_string())?;
+            let rel = lean.strip_prefix(&root).map_err(|e| e.to_string())?;
             sources.push(Source {
                 module: rel
                     .with_extension("")
                     .to_string_lossy()
                     .replace(['/', '\\'], "."),
-                root: src.clone(),
+                root: root.clone(),
                 lean: lean.clone(),
                 c: out.join(rel).with_extension("c"),
             });
@@ -224,10 +236,10 @@ fn sources(stock: &Path, out: &Path) -> Result<Vec<Source>, String> {
     Ok(sources)
 }
 
-/// Generates the C of `GENERATED`'s modules and of the drivers with the toolchain's `lean --c`
-/// into `out` (see [`sources`]), on `jobs` threads. A C file is generated again only when the
+/// Generates the C of `packages`' modules and of the drivers with the toolchain's `lean --c` into
+/// `out` (see [`sources`]), on `jobs` threads. A C file is generated again only when the
 /// toolchain's `lean` or the module's source changed (its `.key` sidecar).
-pub fn generate_c(stock: &Path, out: &Path, jobs: usize) -> Result<(), String> {
+pub fn generate_c(stock: &Path, out: &Path, jobs: usize, packages: &[&str]) -> Result<(), String> {
     let lean = stock.join(if cfg!(windows) {
         "bin/lean.exe"
     } else {
@@ -241,7 +253,7 @@ pub fn generate_c(stock: &Path, out: &Path, jobs: usize) -> Result<(), String> {
         meta.modified().ok()
     );
     let lib = stock.join("lib/lean");
-    let sources = sources(stock, out)?;
+    let sources = sources(stock, out, packages)?;
     if sources.is_empty() {
         return Err(format!(
             "{}: no Lean sources (spec 004 FR30)",
@@ -396,6 +408,75 @@ fn ldflags_of(text: &str, lib: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// spec 004 FR30: another Lean version generates every package's C from its release's sources:
+    /// Lake's from `src/lean/lake`, the others' from `src/lean`, each package's root file a module
+    /// of it but `LeanExport.lean`, the `leanexport` driver, which is generated once, as a driver;
+    /// the default version generates only `GENERATED`'s and the drivers'.
+    #[test]
+    fn every_package_s_c_is_generated_from_the_release_s_sources() {
+        let stock = std::env::temp_dir().join(format!("slean-stock-src-{}", std::process::id()));
+        let src = stock.join("src/lean");
+        for f in [
+            "Init.lean",
+            "Init/Core.lean",
+            "Std.lean",
+            "Lean.lean",
+            "Lean/Elab/Term.lean",
+            "LeanExport.lean",
+            "LeanExport/Parse.lean",
+            "LeanChecker.lean",
+            "lake/Lake.lean",
+            "lake/Lake/Build.lean",
+            "lake/LakeMain.lean",
+        ] {
+            std::fs::create_dir_all(src.join(f).parent().unwrap()).unwrap();
+            std::fs::write(src.join(f), b"").unwrap();
+        }
+        let out = Path::new("/out");
+        let all =
+            super::sources(&stock, out, &["Lake", "LeanExport", "Lean", "Std", "Init"]).unwrap();
+        let modules: Vec<(&str, &Path)> = all
+            .iter()
+            .map(|s| (s.module.as_str(), s.root.as_path()))
+            .collect();
+        let lake_root = src.join("lake");
+        assert_eq!(
+            modules,
+            [
+                ("Init", src.as_path()),
+                ("Init.Core", src.as_path()),
+                ("Lake", lake_root.as_path()),
+                ("Lake.Build", lake_root.as_path()),
+                ("LakeMain", lake_root.as_path()),
+                ("Lean", src.as_path()),
+                ("Lean.Elab.Term", src.as_path()),
+                ("LeanChecker", src.as_path()),
+                ("LeanExport", src.as_path()),
+                ("LeanExport.Parse", src.as_path()),
+                ("Std", src.as_path()),
+            ]
+        );
+        let lake_c = all.iter().find(|s| s.module == "Lake.Build").unwrap();
+        assert_eq!(lake_c.c, out.join("Lake/Build.c"));
+        let default: Vec<String> = super::sources(&stock, out, super::GENERATED)
+            .unwrap()
+            .into_iter()
+            .map(|s| s.module)
+            .collect();
+        assert_eq!(
+            default,
+            [
+                "Init",
+                "Init.Core",
+                "LakeMain",
+                "LeanChecker",
+                "LeanExport",
+                "Std"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&stock);
+    }
 
     /// spec 004 FR30: a module's initializer is found by Lean's mangling of its name.
     #[test]
