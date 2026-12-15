@@ -377,5 +377,10 @@ pub fn module_census(env: &LeanEnvironment, snapshots: &Obj) -> String {
         mb(after),
         slean_rt::alloc::segment_count()
     );
+    // The object allocator's and glibc's own census (spec 010 FR34): live blocks against free
+    // memory, per thread heap.
+    for l in slean_rt::alloc::heap_stats().to_string().lines() {
+        let _ = writeln!(out, "    {l}");
+    }
     out
 }
