@@ -220,12 +220,25 @@ pub fn resolve_for_original(symbol: &str, data: bool) -> Result<usize, String> {
     let f = crate::code::intern(&decl);
     let v = crate::interp::with_interpreter(env, None, |i| i.catch(|| i.eval_body(f)))? as usize;
     log_resolved(symbol);
-    if !crate::abi::lean_is_scalar(v as crate::abi::Obj) {
-        // SAFETY: an owned object the process keeps for good.
-        unsafe { crate::abi::lean_mark_persistent(v as crate::abi::Obj) };
-    }
     let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
     let r = g.as_mut().map_err(|e| e.clone())?;
+    let published = r.values.get(symbol).copied();
+    if !crate::abi::lean_is_scalar(v as crate::abi::Obj) {
+        // Published for every thread (a lazily filled global, read anywhere): marked
+        // multi-threaded, its reference kept for good. Never persistent: marking a graph
+        // persistent writes the reference counts of the objects it shares with other threads (a
+        // constant compiled code caches, multi-threaded) non-atomically, racing with their atomic
+        // updates, which freed an object still in use (elaborator core's parallel B0 build, Dec
+        // 15). Another thread's value published first: ours, ours alone, is released.
+        // SAFETY: `v` is the owned value this thread computed, reachable from nothing else yet.
+        unsafe {
+            if published.is_some() {
+                crate::abi::lean_dec(v as crate::abi::Obj);
+            } else {
+                crate::abi::lean_mark_mt(v as crate::abi::Obj);
+            }
+        }
+    }
     Ok(*r.values.entry(symbol.to_string()).or_insert(v))
 }
 
