@@ -438,3 +438,54 @@ fn a_shim_compiles_the_boxed_wrapper_of_what_it_compiles() {
     assert!(names.contains(&"Bx.f._boxed".to_string()), "{names:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR26: compiled code applies a closure to up to 16 arguments through `lean_apply_<n>`,
+/// as the C backend does, not `lean_apply_n` over a spilled array.
+#[test]
+fn closure_calls_use_lean_apply_n_direct() {
+    use slean_ir::fileenv::FileEnv;
+    use slean_ir::jit::aot;
+    use std::sync::Arc;
+    let tc = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-apply-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Ap.lean"),
+        "def Ap.twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Ap.olean", "Ap.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let name = slean_ir::Name::from_dotted("Ap");
+    let env = FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.clone(), tc.join("lib/lean")],
+    )
+    .unwrap();
+    let info = env
+        .module_infos()
+        .into_iter()
+        .find(|m| m.name == name)
+        .expect("Ap");
+    let (objs, _) = aot::compile_modules_with(
+        Arc::new(env),
+        &[Arc::new(info)],
+        &dir.join("o"),
+        1,
+        &aot::CompileOptions::default(),
+    )
+    .unwrap();
+    let (_, imported) = object_symbols(&objs[0]);
+    assert!(imported.contains("lean_apply_1"), "{imported:?}");
+    assert!(!imported.contains("lean_apply_n"), "{imported:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

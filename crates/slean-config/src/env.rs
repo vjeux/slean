@@ -294,6 +294,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Constructors passed only to parameters that never let them escape, kept in their caller's stack frame (spec 015 FR25).",
     ),
     e(
+        "apply-n-direct",
+        "Compiled code calling a closure with up to 16 arguments through `lean_apply_<n>` (spec 015 FR26); `lean_apply_n` with an array instead.",
+    ),
+    e(
         "native-slean",
         "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
     ),

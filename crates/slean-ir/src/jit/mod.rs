@@ -2547,6 +2547,21 @@ impl Translator<'_, '_> {
             Expr::Ap(x, ys) => {
                 let f = self.get(*x);
                 let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
+                if (1..=16).contains(&vals.len()) && !slean_config::env::off("apply-n-direct") {
+                    // spec 015 FR26: `lean_apply_<n>`, as the C backend calls it: the arguments in
+                    // registers, no array spilled for `lean_apply_n` to unpack.
+                    let mut args = vec![f];
+                    args.extend(&vals);
+                    let tys = vec![types::I64; args.len()];
+                    return Ok(self
+                        .c_call(
+                            &format!("lean_apply_{}", vals.len()),
+                            &tys,
+                            types::I64,
+                            &args,
+                        )
+                        .unwrap());
+                }
                 let arr = self.spill(&vals);
                 let n = self.b.ins().iconst(types::I32, ys.len() as i64);
                 self.c_call(
