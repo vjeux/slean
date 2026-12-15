@@ -131,6 +131,8 @@ pub fn elab_macro_rules_aux(
     k: &Name,
     alts: &[Syntax],
 ) -> R<Syntax> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 moves the alternatives check into mkMacroRulesFun and
+    // checkRuleAltKind, with the same checks, messages and syntax.
     let mut alts2 = Vec::with_capacity(alts.len());
     for alt in alts {
         let Some((pats, rhs)) = match_alt_parts(alt) else {

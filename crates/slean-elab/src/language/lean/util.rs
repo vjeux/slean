@@ -112,6 +112,8 @@ pub fn file_map_range_includes_requested_range(
 /// accumulator threaded through; `f`'s `Control` says whether to stop, and whether to fold a
 /// task's children. A task of the final accumulator.
 pub fn snapshot_tree_fold_snaps(tree: SnapshotTree, init: Obj, f: Obj) -> lean_types::Task<Obj> {
+    // version-diff 4.34..4.35 (V4_35): v4.34 runs the same traversal on `ServerTask`s with
+    // `bindCheap`, which v4.35 spells as `Task.bind (sync := true)`.
     lean_types::Task::from_obj(fold_snaps(&tree, init, f))
 }
 
@@ -233,6 +235,8 @@ pub fn snapshot_tree_find_info_tree_at_pos(
     hover_pos: PosRaw,
     include_stop: bool,
 ) -> lean_types::Task<LOption<InfoTree>> {
+    // version-diff 4.34..4.35 (V4_35): v4.34 maps a `ServerTask` with `mapCheap`, which
+    // v4.35 spells as `Task.map (sync := true)`.
     lean_types::Task::from_obj(find_info_tree_in(&text, &tree, &hover_pos, include_stop))
 }
 
@@ -294,6 +298,8 @@ pub fn snapshot_tree_fold_infos_in_range(
     init: Obj,
     f: Obj,
 ) -> lean_types::Task<Obj> {
+    // version-diff 4.34..4.35 (V4_35): v4.34 maps a `ServerTask` with `mapCheap`, which
+    // v4.35 spells as `Task.map (sync := true)`.
     let tree = &tree;
     let g = Closure::from_fn_with(
         vec![requested_range.clone().into_obj(), f],
@@ -358,6 +364,8 @@ pub fn snapshot_tree_collect_messages_in_range(
     tree: SnapshotTree,
     requested_range: Range,
 ) -> lean_types::Task<MessageLog> {
+    // version-diff 4.34..4.35 (V4_35): v4.34 maps a `ServerTask` with `mapCheap`,
+    // which v4.35 spells as `Task.map (sync := true)`.
     let tree = &tree;
     let f = Closure::from_fn_with(vec![requested_range.clone().into_obj()], 2, |caps, args| {
         let requested_range = Range::cast_ref(&caps[0]);

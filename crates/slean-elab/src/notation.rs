@@ -594,6 +594,8 @@ fn cmd_unsupported<T>() -> Result<T, Exception> {
     lean_src = "Lean/Elab/Notation.lean:135"
 )]
 pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+    // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol, held on
+    // v4.37, so v4.37 runs its compiled original.
     use crate::macro_arg_util::imports::lift_macro_m;
     let opt_node = |s: &Syntax, k: &Name| -> Option<Option<Syntax>> {
         if is_none(s) {

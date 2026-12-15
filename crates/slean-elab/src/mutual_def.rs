@@ -2413,10 +2413,15 @@ pub fn command_elab_mutual_def(
     let mut reused_all_headers = true;
     for (i, header_promise) in header_promises.iter().enumerate().take(ds.len()) {
         let d = ds.get(i).cloned().expect("a definition");
-        let is_example = is_of_kind(
-            &arg(&d, 1),
-            &name_of(&["Lean", "Parser", "Command", "example"]),
-        );
+        // version-diff 4.35..4.36 (V4_36): `elabModifiers (isExample := ...)` arrived in v4.36.
+        let is_example = slean_version::if_else_ge_4_36!({
+            is_of_kind(
+                &arg(&d, 1),
+                &name_of(&["Lean", "Parser", "Command", "example"]),
+            )
+        } else {
+            false
+        });
         let modifiers = crate::decl_modifiers::elab_modifiers_cmd(
             m,
             lean_types::init::prelude::TSyntax::from_obj(arg(&d, 0).into_obj()),
@@ -2786,6 +2791,8 @@ pub fn term_elab_mutual_def(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
+    // version-diff 4.35..4.36 (V4_36): the original kind of a public theorem is recorded from v4.36
+    // in elab_mutual_def_elab_async (`if_ge_4_36!`).
     // Held on v4.37 (it records each body's `DeclValueInfo` there): Rust callers reach the compiled
     // original.
     slean_version::if_else_ge_4_37!({
@@ -2824,6 +2831,8 @@ pub fn elab_mutual_def_go(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
+    // version-diff 4.36..4.37 (V4_37): held there, reached only from term_elab_mutual_def below its v4.37
+    // forward to the compiled original.
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     use lean_types::lean::elab::decl_modifiers::{
         ComputeKind, ExpandDeclIdResultApi, ModifiersApi,
@@ -3784,12 +3793,15 @@ pub fn elab_mutual_def_elab_async(
     let decl_name = decl_id.decl_name().clone();
     let is_private = slean_core::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();
+    // version-diff 4.35..4.36 (V4_36): v4.36 records a public theorem's original kind in modules.
+    slean_version::if_ge_4_36! {
     if slean_env::environment::header(&env).is_module() && !is_private {
         env = slean_env::add_decl::record_original_const_kind(
             env,
             decl_name.clone(),
             ConstantKind::Thm,
         );
+    }
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let private_in_public = {

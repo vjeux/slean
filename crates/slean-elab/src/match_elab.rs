@@ -2674,6 +2674,8 @@ pub fn expand_macros_in_patterns(
     lean_types::init::prelude::State,
     LArray<MatchAltView>,
 > {
+    // version-diff 4.36..4.37 (V4_37): held there, reached only below elab_match_aux and its v4.37
+    // forward to the compiled original.
     use lean_types::init::prelude::{ResultApi, ResultView};
     let _ = k;
     let mut st = st;

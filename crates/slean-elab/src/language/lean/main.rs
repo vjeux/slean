@@ -1591,6 +1591,8 @@ pub fn process_process_header(
     parser_state: lean_types::lean::parser::module::ModuleParserState,
     ctx: &LeanProcessingContext,
 ) -> SnapshotTask<HeaderProcessedSnapshot> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 keeps the earlier commands in a reversed list instead of
+    // an array: the same commands.
     let end_pos = ctx
         .to_processing_context()
         .to_input_context()
@@ -1961,6 +1963,8 @@ pub fn process_parse_header(
     old_q: LOption<HeaderParsedSnapshot>,
     ctx: &LeanProcessingContext,
 ) -> HeaderParsedSnapshot {
+    // version-diff 4.35..4.36 (V4_36): v4.36 keeps the earlier commands in a reversed list instead of
+    // an array: the same commands.
     let ictx = ctx.to_processing_context().to_input_context().clone();
     let old_q = old_q.get().cloned();
     // fast path: if we have parsed the header successfully...
@@ -2062,6 +2066,9 @@ pub fn process(
     old_q: LOption<HeaderParsedSnapshot>,
     ctx: &ProcessingContext,
 ) -> HeaderParsedSnapshot {
+    // version-diff 4.35..4.36 (V4_36): v4.36 keeps the commands in a reversed list and runs the module
+    // linters and code-quality tasks itself; do_elab and the snapshots gate those
+    // (`if_else_ge_4_36!`).
     // `parseHeader old? |>.run (old?.map (·.ictx))`
     let old_ictx: LOption<InputContext> = match old_q.get() {
         Some(old) => LOption::some(old.ictx().clone()),
@@ -2089,6 +2096,8 @@ pub fn process_commands(
     command_state: lean_types::lean::elab::command::State,
     old_q: LOption<Prod<InputContext, CommandParsedSnapshot>>,
 ) -> lean_types::Task<CommandParsedSnapshot> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 keeps the earlier commands in a reversed list instead of an
+    // array: the same commands.
     let prom = new_promise::<CommandParsedSnapshot>();
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let (old_ictx, old_cmd) = match old_q.get() {

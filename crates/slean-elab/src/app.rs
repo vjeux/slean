@@ -2936,6 +2936,8 @@ pub fn elab_app_fn_resolutions(
     acc: LArray<Obj>,
     force_term_info: bool,
 ) -> Result<LArray<Obj>> {
+    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_app_fn below its v4.37 forward
+    // to the compiled original.
     use lean_types::ProdApi;
     use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi};
     let n_fns = fns.iter().count();
@@ -3692,6 +3694,8 @@ pub fn elab_app_aux(
     ellipsis: bool,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
+    // version-diff 4.35..4.36 (V4_36): the `ChoiceResolutionInfo` filter exists from v4.36
+    // (`if_else_ge_4_36!` where the trees are kept).
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::elab::info_tree::types::{
         ChoiceInfo, ElabInfo, ElabInfoApi, Info, InfoApi,
@@ -3732,45 +3736,48 @@ pub fn elab_app_aux(
     let r#ref = m.inner().inner().ctx().r#ref().clone();
     let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
     let (et, f3) = (expected_type_q, f);
-    crate::info_tree::main::with_info_context(
-        m,
-        move |m| {
-            let mut msgs = Vec::new();
-            for success in successes.iter() {
-                let (tree_q, msg) = ambiguous_candidate_info(m, success, &et)?;
-                if let Some(tree) = tree_q {
-                    crate::info_tree::main::push_info_tree(m, tree);
-                }
-                msgs.push(msg);
+    // version-diff 4.34..4.35 (V4_35): before v4.35 the interpretations' info trees are not kept
+    // (no `ofChoiceInfo` node).
+    let keep_trees = slean_version::if_else_ge_4_35!({ true } else { false });
+    let body = move |m: &mut TermM<'_>| -> Result<Expr> {
+        let mut msgs = Vec::new();
+        for success in successes.iter() {
+            let (tree_q, msg) = ambiguous_candidate_info(m, success, &et)?;
+            if let Some(tree) = tree_q.filter(|_| keep_trees) {
+                crate::info_tree::main::push_info_tree(m, tree);
             }
-            let msg = [
-                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
-                    "Ambiguous term",
-                )),
-                slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
-                    f3.clone(),
-                )),
-                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
-                    "\nPossible interpretations:",
-                )),
-                slean_data::vocab::message_format::to_message_list(LArray::from_vec(msgs)),
-            ]
-            .into_iter()
-            .reduce(MessageData::compose)
-            .expect("nonempty");
-            crate::app::throw_error_at_term_spec(
-                m,
-                ::lean_obj::retype_ref(&f3),
-                ::lean_obj::retype(msg),
-            )?;
-            unreachable!("throwErrorAt returns no value")
-        },
-        move |_m| {
-            Ok(Info::of_choice_info(ChoiceInfo::from_obj(
-                ElabInfo::mk(anonymous, r#ref).into_obj(),
-            )))
-        },
-    )
+            msgs.push(msg);
+        }
+        let msg = [
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Ambiguous term",
+            )),
+            slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_syntax(
+                f3.clone(),
+            )),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "\nPossible interpretations:",
+            )),
+            slean_data::vocab::message_format::to_message_list(LArray::from_vec(msgs)),
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty");
+        crate::app::throw_error_at_term_spec(
+            m,
+            ::lean_obj::retype_ref(&f3),
+            ::lean_obj::retype(msg),
+        )?;
+        unreachable!("throwErrorAt returns no value")
+    };
+    if !keep_trees {
+        return body(m);
+    }
+    crate::info_tree::main::with_info_context(m, body, move |_m| {
+        Ok(Info::of_choice_info(ChoiceInfo::from_obj(
+            ElabInfo::mk(anonymous, r#ref).into_obj(),
+        )))
+    })
 }
 
 /// One successful interpretation of an ambiguous application: its message `e : type` and its info
@@ -5493,6 +5500,8 @@ pub fn resolve_dotted_ident_fn(
 /// `mergeFailures failures` (private in Lean): every failed overload's info tree (in its saved
 /// context) under one choice node, then the "overloaded" error with each failure nested.
 pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
+    // version-diff 4.34..4.35 (V4_35): the failures' trees get their command context from v4.35
+    // (merge_failures_push_trees, `if_else_ge_4_35!`).
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::elab::info_tree::types::{
@@ -6181,6 +6190,11 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
             .get(0)
             .cloned();
         if let Some(tree) = tree {
+            // version-diff 4.34..4.35 (V4_35): before v4.35 the tree is pushed as it is.
+            if slean_version::if_else_ge_4_35!({ false } else { true }) {
+                crate::info_tree::main::push_info_tree(m, tree);
+                continue;
+            }
             // withoutModifyingState do s.restore; CommandContextInfo.save
             let saved = crate::term::term_elab_m::save_state(m)?;
             let r = crate::term::term_elab_m::saved_state_restore(m, s.clone(), false)
@@ -6415,6 +6429,8 @@ pub fn elab_app_fn(
     overloaded: bool,
     acc: LArray<Obj>,
 ) -> Result<LArray<Obj>> {
+    // version-diff 4.35..4.36 (V4_36): add_choice_resolution_info records the choice from v4.36 only
+    // (`if_else_ge_4_36!`).
     // Held on v4.37 (deprecated fields and dotted identifiers are reported there): Rust callers reach
     // the compiled original.
     slean_version::if_else_ge_4_37!({

@@ -346,6 +346,8 @@ lean_obj::import! {
 
 /// `printIdCore sigOnly id` (private): the declaration `id` printed by its kind.
 pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
+    // version-diff 4.34..4.35 (V4_35): v4.34 prints recursors in full (`if_lt_4_35!` in
+    // print_recursor).
     use lean_types::lean::declaration::{
         AxiomValApi as _, ConstantValApi as _, ConstructorValApi as _, DefinitionValApi as _,
         InductiveValApi as _, OpaqueValApi as _, QuotValApi as _, TheoremValApi as _,

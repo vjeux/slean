@@ -1884,7 +1884,10 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
             "invalid 'add_decl_doc', declaration is in an imported module",
         );
     }
-    throw_if_has_doc_string(m, &decl_name)?;
+    // version-diff 4.35..4.36 (V4_36): v4.36 refuses a declaration that has a doc string already.
+    slean_version::if_ge_4_36! {
+        throw_if_has_doc_string(m, &decl_name)?;
+    }
     if crate::log::find_declaration_ranges_core_q(m, &decl_name)
         .get()
         .is_none()
@@ -1914,6 +1917,8 @@ slean_version::if_lt_4_37! {
     lean_src = "Lean/Elab/BuiltinCommand.lean:777"
 )]
 pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol,
+    // held on v4.37, so v4.37 runs its compiled original.
     use lean_types::lean::elab::deprecated_syntax::{
         SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
     };
@@ -2127,6 +2132,8 @@ fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
     doc
 )]
 pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    // version-diff 4.35..4.36 (V4_36): the since hint arrived in v4.36:
+    // `slean_core::rt::compat::mk_since_hint` is empty before.
     use lean_types::lean::deprecated_module::{
         DeprecatedModuleEntry, DeprecatedModuleEntryApi as _,
     };
@@ -2423,12 +2430,20 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), VARIABLE.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    if opt_part(&stx, 0, 1, 0).is_err() {
-        return Err(crate::exception::unsupported_syntax_exception());
-    }
-    let tk = arg(&stx, 1);
+    // version-diff 4.35..4.36 (V4_36): v4.36's parser adds `optional visibility` before
+    // `variable`; a v4.35 node (no visibility child, while slean's v4.35 grammar still follows
+    // v4.36's) has the keyword and the binders at 0 and 1.
+    let shift: u64 = if slean_init::core_data::init::meta::defs::syntax_is_atom(&arg(&stx, 0)) {
+        0
+    } else {
+        if opt_part(&stx, 0, 1, 0).is_err() {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        1
+    };
+    let tk = arg(&stx, shift);
     let mut binders: Vec<TSyntax> = Vec::new();
-    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 2)).iter() {
+    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, shift + 1)).iter() {
         let r = replace_binder_annotation(m, TSyntax::mk(b.clone()))?;
         binders.extend(r.iter().cloned());
     }
@@ -3488,6 +3503,8 @@ static SMART_UNFOLDING: LeanLazy<Name> = LeanLazy::new(|| name_of(&["smartUnfold
     selection = "265:43-265:53"
 )]
 pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from v4.36:
+    // core_m_ops::context_set_options through `lean_types::compat`.
     use lean_types::init::meta_types::{ReduceConfig, ReduceConfigApi as _, TransparencyMode};
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), REDUCE_CMD.get()) {
         return Err(crate::exception::unsupported_syntax_exception());

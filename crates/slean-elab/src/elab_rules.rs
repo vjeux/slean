@@ -218,6 +218,8 @@ pub fn elab_elab_rules_aux(
     expty: Option<Syntax>,
     alts: &[Syntax],
 ) -> R<Syntax> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 moves the alternatives check into checkRuleAltKind, with the
+    // same checks and messages.
     let alts = check_alts(m, k, alts)?;
     let cat_name = match (&cat, &expty) {
         (Some(c), _) => crate::quot::get_id(c),

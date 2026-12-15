@@ -422,7 +422,9 @@ pub fn mk_term_info(
         ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
     };
     if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
-        if !has_info_hole_for(m, mvar_id)? {
+        // version-diff 4.34..4.35 (V4_35): before v4.35 the hole is returned even when a nested
+        // elaboration emitted it already.
+        if slean_version::if_else_ge_4_35!({ !has_info_hole_for(m, mvar_id)? } else { true }) {
             return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
         }
     }
@@ -563,6 +565,8 @@ fn with_core_ctx<R>(
 /// `withSavedContext savedCtx x`: `x` in the context `saveContext` saved (its declaration name,
 /// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
 pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
+    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from
+    // v4.36 (`lean_types::compat`).
     with_saved_context_r(m, &saved_ctx, |m| run(m, &x))
 }
 
@@ -609,6 +613,8 @@ pub fn with_push_macro_expansion_stack(
     after_stx: Syntax,
     x: Obj,
 ) -> TermResult<Obj> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 generalizes the monad, with the same behavior in
+    // TermElabM.
     use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
     let elem = MacroStackElem::mk(before_stx, after_stx);
     with_reader(
@@ -1725,6 +1731,8 @@ pub fn mk_const(
     const_name: Name,
     explicit_levels: List<lean_types::lean::level::Level>,
 ) -> TermResult<Expr> {
+    // version-diff 4.34..4.35 (V4_35): `allowSuggestion := false` (from v4.35) is what v4.34 does
+    // without the parameter.
     use lean_types::lean::declaration::ConstantValApi;
     check_deprecated_core(m, const_name.clone(), false)?;
     let cinfo = get_const_val(m, const_name.clone())?;
@@ -2343,6 +2351,8 @@ static PP_MACRO_STACK: LeanLazy<Name> =
 
 /// `withoutMacroStackAtErr x`: `x` with `pp.macroStack` off in its errors.
 pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
+    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags
+    // from v4.36: core_m_ops::context_set_options through `lean_types::compat`.
     let core_ctx = m.inner().inner().ctx().clone();
     let opts = slean_data::data::options::set_bool(
         core_ctx.to_cold().options().clone(),
@@ -4751,6 +4761,8 @@ pub fn elab_term_aux(
     implicit_lambda: bool,
     stx: Syntax,
 ) -> TermResult<Expr> {
+    // version-diff 4.33..4.34 (V4_34): before v4.34 `checkDeprecated` cannot be false, so the check
+    // always runs, as there.
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     slean_version::if_else_ge_4_37!({
         elab_term_aux_v437(m, expected_type_q, catch_ex_postpone, implicit_lambda, stx)

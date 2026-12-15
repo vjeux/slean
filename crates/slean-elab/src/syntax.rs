@@ -37,6 +37,7 @@ pub fn str_lit_to_pattern(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
 
 /// `checkRuleKind actual expected`.
 pub fn check_rule_kind(actual: &Name, expected: &Name) -> bool {
+    // version-diff 4.34..4.35 (V4_35): v4.35 only renames the first parameter.
     *actual == *expected || *actual == Name::str(expected.clone(), LString::new("antiquot"))
 }
 

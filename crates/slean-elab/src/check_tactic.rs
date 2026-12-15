@@ -302,12 +302,19 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                         )
                     })?;
                     if !eq {
-                        let p = m.inner_mut().with_reducible(|mm| {
+                        // version-diff 4.35..4.36 (V4_36): v4.36 exposes the difference at
+                        // reducible transparency.
+                        let expose = |mm: &mut lean_types::monad::MetaM<'_>| {
                             slean_meta::check::exports::add_pp_explicit_to_expose_diff(
                                 mm,
                                 val.clone(),
                                 exp_term.clone(),
                             )
+                        };
+                        let p = slean_version::if_else_ge_4_36!({
+                            m.inner_mut().with_reducible(expose)
+                        } else {
+                            expose(m.inner_mut())
                         })?;
                         let (val, exp_term) = (p.fst().clone(), p.snd().clone());
                         return throw_error_at(

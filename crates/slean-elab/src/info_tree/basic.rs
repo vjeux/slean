@@ -367,6 +367,8 @@ pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
 
 /// `Info.toElabInfo?`.
 pub fn to_elab_info_q(i: Info) -> LOption<ElabInfo> {
+    // version-diff 4.35..4.36 (V4_36): `ofChoiceResolutionInfo` exists from v4.36 only: no other
+    // behavior.
     let e = match i.view() {
         InfoView::OfTacticInfo { i } => Some(i.to_elab_info()),
         InfoView::OfTermInfo { i } => Some(i.to_elab_info()),
@@ -551,6 +553,8 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
 /// to (children are visited even when their parent's syntax does not change), or `none` when
 /// nothing changed.
 pub fn add_trailing_q(trailing: SubstringRaw, t: InfoTree) -> LOption<InfoTree> {
+    // version-diff 4.33..4.34 (V4_34): the trailing position passed down is gated
+    // (`if_else_ge_4_34!`).
     LOption::from_option(add_trailing(&trailing, &t))
 }
 

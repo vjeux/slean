@@ -1175,6 +1175,8 @@ pub fn elab_attr(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: &Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol, held
+    // on v4.37, so v4.37 runs its compiled original.
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::monad::TermFamily;
@@ -1528,6 +1530,8 @@ pub fn elab_initialize(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    // version-diff 4.33..4.34 (V4_34): the visibility warning of unnamed blocks is gated where it
+    // is logged (`if_ge_4_34!`).
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());
@@ -1787,6 +1791,8 @@ fn elab_initialize_unnamed(
     let Some(mods) = init_modifiers(decl_modifiers) else {
         return invalid_init_modifiers(m, decl_modifiers);
     };
+    // version-diff 4.33..4.34 (V4_34): the warning arrived in v4.34.
+    slean_version::if_ge_4_34! {
     if let Some(vis) = &mods.vis_q {
         let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
@@ -1794,6 +1800,7 @@ fn elab_initialize_unnamed(
             )),
         );
         crate::log::log_warning_at(m, vis, msg)?;
+    }
     }
     let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
     let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);

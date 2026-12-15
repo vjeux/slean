@@ -44,6 +44,8 @@ fn phm_empty<K: Value + lean_containers::Key, V: Value>()
 /// replaced by the command's), snapshot tasks and lazy assignments, and appends the info trees and
 /// messages; an exception leaves the command state as it was.
 pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
+    // version-diff 4.36..4.37 (V4_37): the Core context gets v4.37 `checkDeprecated` where it is built
+    // (`if_else_ge_4_37!`).
     run_core_with(m, |core| {
         Closure::cast_ref(&x)
             .call(core, Vec::new())

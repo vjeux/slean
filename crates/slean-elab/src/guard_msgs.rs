@@ -354,6 +354,8 @@ pub fn run_and_collect_messages(
     m: &mut lean_types::monad::CommandM<'_>,
     cmd: lean_types::init::prelude::Syntax,
 ) -> GResult<lean_types::lean::message::MessageLog> {
+    // version-diff 4.35..4.36 (V4_36): `elabCommandTopLevel` loses its commands argument in
+    // v4.36 (`if_ge_4_36!` and `if_lt_4_36!` below).
     use lean_types::lean::elab::command::{ContextApi, StateApi};
     use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
     let ctx = m.ctx().clone().with_snap_q(LOption::none());

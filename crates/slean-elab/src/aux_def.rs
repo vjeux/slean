@@ -59,6 +59,7 @@ fn optional_of_kind(stx: &Syntax, kind: &Name) -> Option<Option<Syntax>> {
 
 /// `elabAuxDef stx`.
 pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 moves the name into mkAuxDefName, the same name.
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), AUX_DEF.get()) {
         return unsupported();

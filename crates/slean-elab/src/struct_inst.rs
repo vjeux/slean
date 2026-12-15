@@ -908,6 +908,8 @@ pub fn expand_fields(
     field_views: &lean_obj::LArray<lean_types::lean::elab::struct_inst::FieldView>,
     recover: bool,
 ) -> Result<lean_types::Prod<lean_types::Boxed<bool>, Obj>> {
+    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_struct_inst_view below its v4.37
+    // forward to the compiled original.
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::struct_inst::{
         ExpandedField, ExpandedFieldApi, ExpandedFieldVal, ExpandedFieldValApi,
@@ -1079,6 +1081,8 @@ pub fn normalize_field(
     struct_name: Name,
     field_view: lean_types::lean::elab::struct_inst::FieldView,
 ) -> Result<lean_types::lean::elab::struct_inst::FieldView> {
+    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_struct_inst_view below its v4.37
+    // forward to the compiled original.
     use lean_types::ListApi;
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::StateApi as _;

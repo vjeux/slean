@@ -87,6 +87,8 @@ fn with_options_meta<T>(
 /// `tryURefl mvarId`: `mvarId.refl` with `smartUnfolding` off; whether it closed the goal (an error
 /// the monad catches means no).
 pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+    // version-diff 4.36..4.37 (V4_37): v4.37 adds `declNames`, whose default (empty) gives `mvarId.refl`
+    // as here; its one caller passing names (mkEqnProof) calls the compiled original there.
     let set = |opts| {
         slean_data::data::options::set_bool(
             opts,

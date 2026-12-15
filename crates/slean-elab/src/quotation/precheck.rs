@@ -286,6 +286,8 @@ pub fn is_section_variable(m: &TermM<'_>, e: &Expr) -> bool {
 /// of the quotation, or (with `quotPrecheck.allowSectionVars`) a section variable; anything else
 /// is reported.
 pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
+    // version-diff 4.36..4.37 (V4_37): a builtin quotation precheck: its table entry is the C symbol,
+    // held on v4.37, so v4.37 runs its compiled original.
     use lean_obj::except::LeanException as _;
     let SyntaxView::Ident {
         val, preresolved, ..

@@ -181,6 +181,8 @@ pub fn elab_command_using(
     stx: Syntax,
     elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
 ) -> CommandResult<()> {
+    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_command below its v4.37 forward
+    // to the compiled original.
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     use lean_types::monad::CommandFamily;
     for elab_fn in elab_fns.iter() {
