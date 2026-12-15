@@ -2923,15 +2923,8 @@ fn elab_mutual_def_go_body(
                 .get()
                 .clone()
         });
-        // A theorem, as Lean's; and (spec 039 FR1) a Prop-typed `example`, whose proof nothing
-        // reads: the environment keeps nothing of it.
-        let async_kind = def_kind_is_theorem(view.kind())
-            || (def_kind_is_example(view.kind())
-                && async_examples()
-                && !slean_data::vocab::expr::has_mvar(&header_type(&header0))
-                && slean_meta::infer_type::is_prop(m.inner_mut(), &header_type(&header0))?);
         if opt_bool(slean_env::lean_globals::lean::core_m::R_ASYNC.get())
-            && async_kind
+            && def_kind_is_theorem(view.kind())
             && !opt_bool(crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS.get())
             && !slean_data::vocab::expr::has_mvar(&header_type(&header0))
         {
@@ -3711,151 +3704,7 @@ fn fill_holes_run(
     Ok(())
 }
 
-/// spec 039 FR1: whether a Prop-typed `example`'s proof is elaborated asynchronously, as a theorem's
-/// is (on unless `SLEAN_OFF=async-examples`).
-fn async_examples() -> bool {
-    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    !*OFF.get_or_init(|| slean_config::off("async-examples"))
-}
-
-/// spec 039 FR1: a Prop-typed `example` elaborated asynchronously: its header is elaborated (by the caller), its
-/// body, kernel check and diagnostics run in a snapshot task, as a theorem's (`elabAsync`), their
-/// info trees landing in a hole of the main info tree; nothing is added to the environment (the
-/// caller's `withoutModifyingEnv`), so nothing is committed.
-fn elab_example_async(
-    m: &mut TermM<'_>,
-    vars: LArray<Expr>,
-    sc: lean_types::lean::elab::command::scope::Scope,
-    views: LArray<DefView>,
-    header: DefViewElabHeader,
-) -> Result<()> {
-    use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
-    use lean_types::lean::elab::info_tree::types::{InfoStateApi, InfoTree, InfoTreeApi};
-    let info_hole = {
-        use slean_meta::basic::MetaOps;
-        lean_types::lean::expr::MVarId::mk(m.inner_mut().mk_fresh_id())
-    };
-    let info_promise: lean_types::init::system::promise::Promise<InfoTree> =
-        lean_calls::init::system::promise::new();
-    let dflt_tree =
-        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
-            .get()
-            .clone();
-    let lazy = promise_result_d(&info_promise, dflt_tree);
-    let hole = info_hole.clone();
-    m.inner_mut().inner_mut().state().update(move |s| {
-        use lean_types::lean::core_m::StateApi as CoreStateApi;
-        let is = s.info_state().clone();
-        let trees = lean_containers::persistent_array::PersistentArrayExt::push(
-            is.trees().clone(),
-            InfoTree::hole(hole.clone()),
-        );
-        let la = {
-            use lean_containers::PersistentHashMapExt as _;
-            is.lazy_assignment()
-                .clone()
-                .insert(hole, lean_obj::Value::from_obj(lazy.into_obj()))
-        };
-        s.with_info_state(is.with_trees(trees).with_lazy_assignment(la))
-    });
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
-    let desc = lean_obj::LString::new("elaborating example");
-    // the body runs on another thread: what it captures is shared (PORTING.md)
-    let (h2, vars2, sc2, views2, ip) = (
-        lean_obj::Shared::new(header.clone()),
-        lean_obj::Shared::new(vars.clone()),
-        lean_obj::Shared::new(sc.clone()),
-        lean_obj::Shared::new(views.clone()),
-        lean_obj::Shared::new(info_promise.clone()),
-    );
-    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
-        let (h, vars, sc, views, ip) = (
-            h2.get().clone(),
-            vars2.get().clone(),
-            sc2.get().clone(),
-            views2.get().clone(),
-            ip.get().clone(),
-        );
-        let (act, _scope_act) =
-            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                elab_example_async_body(m, &h, &vars, &sc, &views, &ip)
-                    .map(|_| lean_obj::Obj::boxed(0))
-                    .map_err(|e| e.into_obj())
-            });
-        let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
-        profileit_term(m, "elaboration", &opts, Name::anonymous(), act.into_obj())
-            .map_err(|e| e.into_obj())
-    });
-    let ct = cancel_tk.clone();
-    let hdn = header.to_def_view_elab_header_data().decl_name().clone();
-    let act = crate::port_util::with_decl_name(m, hdn, move |m| {
-        crate::term::term_elab_m::wrap_async_as_snapshot(
-            m,
-            body.clone().into_obj(),
-            LOption::some(ct.clone()),
-            desc.clone(),
-        )
-    })?;
-    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
-    let unit_act =
-        lean_obj::closure::Closure::from_obj(act.into_obj()).apply1(lean_obj::Obj::boxed(0));
-    let task = lean_calls::init::system::io::base_io_as_task::<
-        lean_types::lean::language::basic::SnapshotTree,
-    >(unit_act.into_obj(), Nat::from_u64(0));
-    slean_env::core_m_ops::log_snapshot_task(
-        m.inner_mut().inner_mut(),
-        SnapshotTask::mk(
-            LOption::none(),
-            crate::language::basic::default_reporting_range(&LOption::none()),
-            LOption::some(cancel_tk),
-            task,
-        ),
-    )
-}
-
-/// The task of [`elab_example_async`]: the body (`finishElab #[header]`, which adds and checks it in
-/// an environment nothing keeps), the diagnostics, then the info trees into the hole.
-fn elab_example_async_body(
-    m: &mut TermM<'_>,
-    header: &DefViewElabHeader,
-    vars: &LArray<Expr>,
-    sc: &lean_types::lean::elab::command::scope::Scope,
-    views: &LArray<DefView>,
-    info_promise: &lean_types::init::system::promise::Promise<
-        lean_types::lean::elab::info_tree::types::InfoTree,
-    >,
-) -> Result<()> {
-    use lean_types::lean::elab::info_tree::types::{
-        CustomInfo, CustomInfoApi, Info, InfoApi, InfoStateApi, InfoTree, InfoTreeApi,
-        PartialContextInfo, PartialContextInfoApi,
-    };
-    let headers = LArray::from_vec(vec![header.clone()]);
-    let r =
-        elab_mutual_def_finish_elab(m, vars.clone(), sc.clone(), views.clone(), headers.clone());
-    slean_meta::diagnostics::exports::report_diag(m.inner_mut())?;
-    // a node to fill the hole with several info trees (as `elabAsync`'s)
-    let tn = crate::lean_globals::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
-        .get()
-        .clone();
-    let dynamic = lean_types::Prod::new(tn.into_obj(), lean_obj::Obj::boxed(0));
-    let info = Info::of_custom_info(CustomInfo::mk(
-        header.to_def_view().value().clone(),
-        dynamic.into_obj(),
-    ));
-    let ctx = crate::info_tree::main::command_context_info_save_meta(m.inner());
-    let trees = {
-        use lean_types::lean::core_m::StateApi as CoreStateApi;
-        m.inner().inner().get_state().info_state().trees().clone()
-    };
-    let t = InfoTree::context(
-        PartialContextInfo::command_ctx(ctx),
-        InfoTree::node(info, trees),
-    );
-    lean_calls::init::system::promise::resolve(t, info_promise);
-    r
-}
-
-/// spec 039 FR2, spec 010 FR17: whether an asynchronous proof's environment is frozen: in a batch elaboration
+/// spec 039 FR1, spec 010 FR17: whether an asynchronous proof's environment is frozen: in a batch elaboration
 /// only (`slean_rt::init::batch_elaboration`), which keeps it to the end anyway; a long-lived
 /// process would keep every version. `SLEAN_OFF=async-freeze` turns it off.
 fn freeze_async_env() -> bool {
@@ -3884,12 +3733,7 @@ pub fn elab_mutual_def_elab_async(
         AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
     };
     use slean_core::rt::CoreOps;
-    if def_kind_is_example(view.kind()) {
-        let _ = decl_id;
-        return elab_example_async(m, vars, sc, views, header);
-    }
-    // `assert! view.kind.isTheorem`: the caller only goes async for theorems (and Prop examples,
-    // above)
+    // `assert! view.kind.isTheorem`: the caller only goes async for theorems
     let decl_name = decl_id.decl_name().clone();
     let is_private = slean_core::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();
@@ -3988,7 +3832,7 @@ pub fn elab_mutual_def_elab_async(
         lean_obj::Shared::new(views.clone()),
         lean_obj::Shared::new(info_promise.clone()),
     );
-    // spec 039 FR2, spec 010 FR17: the environment the proof elaborates in is shared with the main thread and
+    // spec 039 FR1, spec 010 FR17: the environment the proof elaborates in is shared with the main thread and
     // every other proof task; frozen, taking and dropping references to it touches no count's cache
     // line. A batch elaboration keeps it to the end (the environment it writes).
     if freeze_async_env() {
