@@ -872,6 +872,13 @@ struct Loader<'e> {
     skip: &'e FxHashSet<NameId>,
     /// This file's constants decoded into the store by earlier checks ([`Known::locals_held`]).
     held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    /// Their serials ([`Known::serials`]), and the objects of the constants the store's environment
+    /// holds ([`Known::objs`]).
+    serials: &'e FxHashMap<NameId, u64>,
+    objs: &'e FxHashMap<NameId, SharedObj>,
+    /// The serials of the constants this check loaded that the loader vouches for
+    /// ([`slean_kernel::EnvLoader::serial`]).
+    vouched: std::cell::RefCell<FxHashMap<NameId, u64>>,
     /// Lean's names of the store's name ids ([`Known::names`]).
     names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
     /// The imported constants loaded (persistent objects, which their names keep for the rest of
@@ -892,6 +899,8 @@ impl<'e> Loader<'e> {
         theorems: bool,
         skip: &'e FxHashSet<NameId>,
         held: &'e FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+        serials: &'e FxHashMap<NameId, u64>,
+        objs: &'e FxHashMap<NameId, SharedObj>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
     ) -> Loader<'e> {
         Loader {
@@ -899,6 +908,9 @@ impl<'e> Loader<'e> {
             theorems,
             skip,
             held,
+            serials,
+            objs,
+            vouched: Default::default(),
             names,
             imported: Default::default(),
             fresh: Default::default(),
@@ -955,6 +967,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(&ci.0)
         {
+            if let Some(&s) = self.serials.get(&name) {
+                self.vouched.borrow_mut().insert(name, s);
+            }
             return Ok(Some(c.clone()));
         }
         // A memo of this load's own: the overlay's ids may not outlive the session.
@@ -973,9 +988,28 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         if local_const {
             self.fresh.borrow_mut().push((n, ci.0.clone()));
         } else {
+            // An imported constant is the same for the life of the process.
+            self.vouched.borrow_mut().insert(name, 0);
             self.imported.borrow_mut().push(n);
         }
         Ok(Some(c))
+    }
+
+    /// spec 014 FR23: 0 for an imported constant (fixed for the process); for one of this file's
+    /// constants held in the store, the serial its object got when it was held: a constant Lean
+    /// declares again (another branch, an edit) is another object, decoded afresh, with no serial
+    /// until it is held under a new one.
+    fn serial(&self, name: NameId) -> Option<u64> {
+        if self.skip.contains(&name) {
+            return None;
+        }
+        if let Some(&s) = self.vouched.borrow().get(&name) {
+            return Some(s);
+        }
+        self.objs
+            .get(&name)
+            .filter(|o| o.get().rc() == 0)
+            .map(|_| 0)
     }
 
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
@@ -1061,6 +1095,10 @@ struct Known {
     /// This file's constants decoded into the store, by name, with the object each was decoded
     /// from: a check loads one from here when its environment holds the same object.
     locals_held: FxHashMap<NameId, (SharedObj, ConstantInfo)>,
+    /// A serial for each of them, new each time one is held (spec 014 FR23: a constant's value
+    /// the fast kernel kept stays good while the constant keeps its serial), and the last given.
+    serials: FxHashMap<NameId, u64>,
+    next_serial: u64,
     /// This file's constants the last checks loaded with none held for their object (name,
     /// constant), decoded into the store before the next check.
     locals_next: Vec<(SharedObj, SharedObj)>,
@@ -1185,6 +1223,8 @@ impl Known {
             locals: Vec::new(),
             persist: Vec::new(),
             locals_held: FxHashMap::default(),
+            serials: FxHashMap::default(),
+            next_serial: 0,
             locals_next: Vec::new(),
             values_next: Vec::new(),
             names: Default::default(),
@@ -1250,12 +1290,16 @@ fn check_with(
         theorems,
         &skip,
         &known.locals_held,
+        &known.serials,
+        &known.objs,
         &known.names,
     ));
-    let buffers = known
-        .buffers
-        .take()
-        .unwrap_or_else(slean_kernel::nbe::Buffers::small);
+    let buffers = known.buffers.take().unwrap_or_else(|| {
+        // spec 014 FR23: a closed constant's value one check computed, for the checks after it.
+        let mut b = slean_kernel::nbe::Buffers::small();
+        b.keep_closed_values();
+        b
+    });
     let quot = kind == DeclKind::Quot;
     // The deepest of the declaration's own terms, as the checker decodes them.
     let depth = std::cell::Cell::new(0usize);
@@ -1620,6 +1664,8 @@ fn decode_with<B: TermsMut>(
         }
         let c = dec.constant(&LConstantInfo(o.get().clone()));
         known.locals_held.insert(id, (o, c));
+        known.next_serial += 1;
+        known.serials.insert(id, known.next_serial);
     }
     // The values the last checks' kernel asked for go to the store with their constants' records,
     // for the checks after this one to unfold them without decoding them again: a value the
@@ -2209,6 +2255,8 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             theorems,
             &skip,
             &known.locals_held,
+            &known.serials,
+            &known.objs,
             &known.names,
         ));
         let outcome = {
