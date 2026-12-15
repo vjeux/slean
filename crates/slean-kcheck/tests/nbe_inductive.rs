@@ -55,7 +55,10 @@ fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
 #[test]
 fn a_nested_block_is_accepted_over_the_deferred_index() {
     for threads in [1, 3] {
-        let opts = slean_ndjson::ReadOptions { defer_index: true };
+        let opts = slean_ndjson::ReadOptions {
+            defer_index: true,
+            cold_proofs: false,
+        };
         let ex = slean_ndjson::read_file_with(std::path::Path::new(NESTED), threads, opts)
             .expect("read the export");
         let check = CheckOptions {

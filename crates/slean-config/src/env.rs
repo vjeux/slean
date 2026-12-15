@@ -402,6 +402,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
     ),
     e(
+        "kcheck-cold-proofs",
+        "`on`: `slean-kcheck` runs as with `--cold-proofs` (spec 014 FR26): the term store leaves out the expressions only theorems' values use, decoded for the checks that need them.",
+    ),
+    e(
         "check-order",
         "`file`: `slean check` checks declarations in file order rather than by dependencies.",
     ),

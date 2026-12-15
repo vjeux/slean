@@ -115,6 +115,8 @@ fn run() {
     let mut file = None;
     let mut threads = 4usize;
     let mut stats = false;
+    let mut cold_proofs =
+        slean_config::tune::<String>("kcheck-cold-proofs").is_some_and(|v| v == "on");
     let mut read_only = false;
     let mut digest = false;
     let mut slowest = 0usize;
@@ -133,6 +135,7 @@ fn run() {
                     .unwrap_or_else(|| usage("-j needs a thread count"));
             }
             "--stats" => stats = true,
+            "--cold-proofs" => cold_proofs = true,
             "--read-only" => read_only = true,
             "--digest" => digest = true,
             "--only" => only_names.push(
@@ -155,15 +158,16 @@ fn run() {
     // The expression index is built while the kernel starts (see below).
     let read_opts = slean_ndjson::ReadOptions {
         defer_index: !read_only,
+        cold_proofs,
     };
-    let export = match slean_ndjson::read_file_with(std::path::Path::new(&file), threads, read_opts)
-    {
-        Ok(e) => e,
-        Err(e) => {
-            println!("rejected: malformed export: {e}");
-            std::process::exit(1);
-        }
-    };
+    let mut export =
+        match slean_ndjson::read_file_with(std::path::Path::new(&file), threads, read_opts) {
+            Ok(e) => e,
+            Err(e) => {
+                println!("rejected: malformed export: {e}");
+                std::process::exit(1);
+            }
+        };
     if stats {
         eprintln!(
             "read {} lines, {} declarations, {} expression ids in {:.2?}",
@@ -172,7 +176,24 @@ fn run() {
             export.store.expr_capacity(),
             t0.elapsed()
         );
+        if let Some(c) = &export.cold {
+            let (held, total) = c.held();
+            eprintln!(
+                "the store holds {held} of {total} expressions; {} theorems' values left out{}",
+                c.theorems(),
+                if c.earlier_only() {
+                    ""
+                } else {
+                    " (some term names a later constant)"
+                }
+            );
+        }
     }
+    // spec 014 FR26: the theorems' values the store leaves out, decoded from the file.
+    let cold_values = export
+        .cold
+        .take()
+        .map(|c| slean_kernel::TheoremSource(std::sync::Arc::new(ColdValues(c))));
     if digest {
         eprintln!("store digest {:016x}", crate::store_digest(&export.store));
     }
@@ -205,7 +226,7 @@ fn run() {
         slowest,
         progress: None,
         keep_going: false,
-        theorem_values: None,
+        theorem_values: cold_values,
         renovation: renovation_of(&export),
     };
     // Only the reference port looks terms up in the store's expression index: it is built
@@ -249,4 +270,32 @@ fn usage(msg: &str) -> ! {
         "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only] [--digest]\n{msg}"
     );
     std::process::exit(2);
+}
+
+/// spec 014 FR26: the theorems' values an export's store leaves out (`--cold-proofs`), each
+/// decoded from the file into the checker's overlay when a check needs it.
+pub struct ColdValues(pub slean_ndjson::ColdProofs);
+
+impl slean_kernel::TheoremValues for ColdValues {
+    fn value(
+        &self,
+        name: slean_term::NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<slean_term::ExprId, String> {
+        let id = self.0.value_of(name).ok_or("no value of that name")?;
+        self.0.decode(id, local)
+    }
+
+    fn value_in_session(
+        &self,
+        name: slean_term::NameId,
+        local: &mut slean_term::Local<'_>,
+        session: u64,
+    ) -> Result<slean_term::ExprId, String> {
+        self.0.decode_value(name, local, session)
+    }
+
+    fn names_only_earlier(&self) -> bool {
+        self.0.earlier_only()
+    }
 }

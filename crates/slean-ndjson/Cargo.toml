@@ -10,3 +10,5 @@ repository.workspace = true
 memchr = { workspace = true }
 slean-config = { path = "../slean-config" }
 slean-term = { path = "../slean-term" }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }

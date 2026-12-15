@@ -658,6 +658,12 @@ fn check_nbe_impl<
     let checked = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
     let orders = super::ConstOrders::new(store);
+    // A theorem whose value is left out names only earlier constants when its source says so
+    // (spec 014 FR20): then checking it after a later declaration keeps what was learnt.
+    let values_name_only_earlier = opts
+        .theorem_values
+        .as_ref()
+        .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
     let t0 = std::time::Instant::now();
     std::thread::scope(|s| {
@@ -763,7 +769,7 @@ fn check_nbe_impl<
                             && (decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
                                 orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
                             }) || names_own_ctor_or_rec(store, &decls[k])
-                                || value_left_out(&decls[k]))
+                                || (value_left_out(&decls[k]) && !values_name_only_earlier))
                         {
                             w.reset();
                             latest = None;

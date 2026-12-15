@@ -214,6 +214,27 @@ pub struct CheckOptions {
 pub trait TheoremValues: Send + Sync {
     /// The value of theorem `name`, decoded into `local`.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String>;
+
+    /// [`TheoremValues::value`] for a worker's session `session` (a number no other session of
+    /// any worker has): a source MAY keep what it decoded into `local` for the session's later
+    /// values, as the overlay's terms stay valid until the session ends (spec 014 FR26).
+    fn value_in_session(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+        session: u64,
+    ) -> Result<ExprId, String> {
+        let _ = session;
+        self.value(name, local)
+    }
+
+    /// Whether every value this source holds names only constants declared at or before its
+    /// theorem (spec 014 FR26: a file read once shows it), so that a worker need not drop what it
+    /// learnt before checking such a theorem after a later declaration ([`nbe`]'s workers
+    /// otherwise do, not knowing what the value names before it is loaded).
+    fn names_only_earlier(&self) -> bool {
+        false
+    }
 }
 
 /// A shared [`TheoremValues`].

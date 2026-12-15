@@ -70,7 +70,8 @@ pub use slean_term::decl::ExportDecl;
 
 /// A parsed export.
 pub struct Export {
-    /// Every name, level and expression of the file.
+    /// Every name, level and expression of the file (with `ReadOptions::cold_proofs`, every
+    /// expression but those only theorems' values reach).
     pub store: Frozen,
     /// The `meta` record, if the file has one.
     pub meta: Option<Meta>,
@@ -88,7 +89,12 @@ pub struct Export {
     /// The inductive types whose record wrote no `isReflexive` (lean4export 3.1, for Lean 4.38),
     /// read as false: a checker comparing its own value with the file's has none to compare.
     pub reflexive_unwritten: Vec<NameId>,
+    /// spec 014 FR26: the theorems' values the store leaves out (their declarations hold
+    /// `ExprId::NONE`), when it leaves some out.
+    pub cold: Option<cold::ColdProofs>,
 }
+
+pub use cold::ColdProofs;
 
 /// Why an export could not be read.
 #[derive(Debug, Clone)]
@@ -126,6 +132,11 @@ pub struct ReadOptions {
     /// An overlay then gives its compound terms their own ids, even where the store has the
     /// same term (spec 014 DEC-15).
     pub defer_index: bool,
+    /// spec 014 FR26: the store holds only the expressions reachable from the declarations'
+    /// terms but theorems' values ([`Export::cold`] decodes those from the file when a check
+    /// needs one). Only for a file the fast path reads (with no `mdata`); otherwise every
+    /// expression is held.
+    pub cold_proofs: bool,
 }
 
 /// Reads an export file with `threads` parsing threads.
@@ -166,11 +177,21 @@ pub fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {
 trait Source: Sync {
     /// Reads up to `buf.len()` bytes at `offset`; returns the number read (0 at EOF).
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize>;
+
+    /// The file read, if it is one (spec 014 FR26: the theorems' values left out of the
+    /// store are read from it later).
+    fn file(&self) -> Option<&File> {
+        None
+    }
 }
 
 struct FileSource(File);
 
 impl Source for FileSource {
+    fn file(&self) -> Option<&File> {
+        Some(&self.0)
+    }
+
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
         #[cfg(unix)]
         {
@@ -213,8 +234,13 @@ struct Chunk {
     /// variables and small literals, which refer to nothing chunk-local), in id order.
     fix: Vec<u32>,
     /// Fast path: for each declaration record of `recs`, in order, the expressions placed before
-    /// its line (a declaration refers only to expressions of earlier lines: spec 014 FR21).
+    /// its line (a declaration refers only to expressions of earlier lines: spec 014 FR21); with
+    /// cold proofs (spec 014 FR26), the expression lines before it, held or not.
     decl_exprs: Vec<u64>,
+    /// The chunk's expression lines (held or not) and the export id after the last one: a
+    /// chunk's expressions have consecutive ids in file order (spec 014 FR21).
+    seen: u64,
+    next_id: u64,
 }
 
 /// Which expression ids the fast path's parsers have written (spec 014 FR21): a malformed file
@@ -264,6 +290,48 @@ struct Placer<'s> {
     id_bound: u64,
     /// The ids written so far, by any parser.
     claims: &'s Claims,
+    /// spec 014 FR26: the expressions the store holds, at their store ids (the others are
+    /// read again when a check needs them); `None`: every expression, at its export id.
+    remap: Option<&'s cold::Remap>,
+}
+
+/// Where [`place`] and [`place_app`] put a record.
+enum Placed {
+    /// At this store id.
+    At(u64),
+    /// Not in the store (spec 014 FR26).
+    Skipped,
+    /// Out of the fast path's range, or already written: the chunk falls back.
+    Fallback,
+}
+
+impl Placer<'_> {
+    /// The store id of the record with export id `id`, if the store holds it (`COLD`: the
+    /// store may not, spec 014 FR26; a read without cold proofs compiles the test out).
+    #[inline(always)]
+    fn store_id<const COLD: bool>(&self, id: u64) -> Option<u64> {
+        if !COLD {
+            return Some(id);
+        }
+        match self.remap {
+            None => Some(id),
+            Some(r) => r.held(id).then(|| u64::from(r.rank(id))),
+        }
+    }
+
+    /// The store id of a child (export id `id`) of a record the store holds: every child is
+    /// held then; `u64::MAX` (out of range) if not.
+    #[inline(always)]
+    fn child<const COLD: bool>(&self, id: u64) -> u64 {
+        if !COLD {
+            return id;
+        }
+        match self.remap {
+            None => id,
+            Some(r) if r.held(id) => u64::from(r.rank(id)),
+            Some(_) => u64::MAX,
+        }
+    }
 }
 
 /// Writes the expression record `raw` at its id `id` (below the placer's bound): false, writing
@@ -280,20 +348,24 @@ fn write_raw(p: Placer<'_>, id: u64, raw: RawExpr) -> bool {
     true
 }
 
-/// [`place`] of an application (the lines [`fast::app_line`] reads): false, writing nothing,
-/// if an id is out of the fast path's range or already written (the chunk then falls back).
+/// [`place`] of an application (the lines [`fast::app_line`] reads): writing nothing if the
+/// store does not hold it, or if an id is out of the fast path's range or already written (the
+/// chunk then falls back).
 #[inline(always)]
-fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64) -> bool {
-    let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
-    let (Some(fx), Some(ax)) = (small(f), small(a)) else {
-        return false;
-    };
+fn place_app<const COLD: bool>(p: Placer<'_>, id: u64, f: u64, a: u64) -> Placed {
     if id >= p.id_bound {
-        return false;
+        return Placed::Fallback;
     }
-    write_raw(
+    let Some(sid) = p.store_id::<COLD>(id) else {
+        return Placed::Skipped;
+    };
+    let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
+    let (Some(fx), Some(ax)) = (small(p.child::<COLD>(f)), small(p.child::<COLD>(a))) else {
+        return Placed::Fallback;
+    };
+    let written = write_raw(
         p,
-        id,
+        sid,
         RawExpr {
             kind: ExprKind::App,
             bits: 0,
@@ -302,7 +374,12 @@ fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64) -> bool {
             c: 0,
             d: 0,
         },
-    )
+    );
+    if written {
+        Placed::At(sid)
+    } else {
+        Placed::Fallback
+    }
 }
 
 /// Writes an expression record at its export id, with export ids for names and levels
@@ -310,12 +387,20 @@ fn place_app(p: Placer<'_>, id: u64, f: u64, a: u64) -> bool {
 /// expressions must have consecutive ids in file order (spec 014 FR21: then an id refers to an
 /// earlier line exactly when it is smaller); any other falls back.
 #[inline(always)]
-fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
-    if id >= p.id_bound || (chunk.n_exprs > 0 && id != chunk.expr_end) {
+fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
+    if id >= p.id_bound || (chunk.seen > 0 && id != chunk.next_id) {
         chunk.fallback = true;
         return;
     }
+    chunk.seen += 1;
+    chunk.next_id = id + 1;
+    // spec 014 FR26: an expression the store does not hold is read again when a check needs it.
+    let Some(id) = p.store_id::<COLD>(id) else {
+        return;
+    };
     let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
+    // Children at their store ids.
+    let ch = |v: u64| p.child::<COLD>(v);
     let mut ok = true;
     let mut c32 = |v: u64| match small(v) {
         Some(x) => x,
@@ -328,18 +413,18 @@ fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         ERec::BVar(i) => (ExprKind::BVar, 0, c32(i), 0, 0, 0),
         ERec::Sort(l) => (ExprKind::Sort, 0, c32(l), 0, 0, 0),
         ERec::Const(n, us) => (ExprKind::Const, 0, c32(n), p.chunk, us.start, us.len),
-        ERec::App(f, x) => (ExprKind::App, 0, c32(f), c32(x), 0, 0),
-        ERec::Lam(n, t, bd, bi) => (ExprKind::Lam, bi as u8, c32(n), c32(t), c32(bd), 0),
-        ERec::Pi(n, t, bd, bi) => (ExprKind::Pi, bi as u8, c32(n), c32(t), c32(bd), 0),
+        ERec::App(f, x) => (ExprKind::App, 0, c32(ch(f)), c32(ch(x)), 0, 0),
+        ERec::Lam(n, t, bd, bi) => (ExprKind::Lam, bi as u8, c32(n), c32(ch(t)), c32(ch(bd)), 0),
+        ERec::Pi(n, t, bd, bi) => (ExprKind::Pi, bi as u8, c32(n), c32(ch(t)), c32(ch(bd)), 0),
         ERec::Let(n, t, v, bd, nd) => (
             ExprKind::Let,
             if nd { 4 } else { 0 },
             c32(n),
-            c32(t),
-            c32(v),
-            c32(bd),
+            c32(ch(t)),
+            c32(ch(v)),
+            c32(ch(bd)),
         ),
-        ERec::Proj(s, i, x) => (ExprKind::Proj, 0, c32(s), c32(i), c32(x), 0),
+        ERec::Proj(s, i, x) => (ExprKind::Proj, 0, c32(s), c32(i), c32(ch(x)), 0),
         ERec::NatSmall(v) => (ExprKind::NatLit, 0, v as u32, (v >> 32) as u32, 0, 0),
         ERec::NatBig(s) => (ExprKind::NatLit, 8, p.chunk, s.start, s.len, 0),
         ERec::Str(s) => (ExprKind::StrLit, 0, p.chunk, s.start, s.len, 0),
@@ -414,7 +499,7 @@ fn read_range(src: &dyn Source, buf: &mut ReadBuf, off: u64, n: usize) -> Result
     Ok(got)
 }
 
-fn parse_chunk(
+fn parse_chunk<const COLD: bool>(
     src: &dyn Source,
     size: u64,
     start: u64,
@@ -433,6 +518,9 @@ fn parse_chunk(
         fallback: false,
         fix: Vec::new(),
         decl_exprs: Vec::new(),
+
+        seen: 0,
+        next_id: 0,
     };
     let read_start = start.saturating_sub(1);
     // The fast path interns names as it parses them (see below), while the thread interning
@@ -468,24 +556,47 @@ fn parse_chunk(
             let bytes = rb.bytes();
             let limit = end_rel.min(size.saturating_sub(read_start) as usize);
             // The id the chunk's next expression must have (consecutive ids, spec 014 FR21).
-            let mut next = (chunk.n_exprs > 0).then_some(chunk.expr_end);
+            let mut next = (chunk.seen > 0).then_some(chunk.next_id);
             let (mut lines, mut n, mut lo, mut hi) = (0u64, 0u64, u64::MAX, 0u64);
             while pos < limit
                 && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
             {
                 lines += 1;
-                if next.is_none_or(|x| x == id) && place_app(p, id, f, a) {
-                    n += 1;
-                    lo = lo.min(id);
-                    hi = hi.max(id + 1);
-                    next = Some(id + 1);
-                } else {
+                if !COLD {
+                    // Every expression in the store, at its id.
+                    if next.is_none_or(|x| x == id)
+                        && matches!(place_app::<false>(p, id, f, a), Placed::At(_))
+                    {
+                        n += 1;
+                        lo = lo.min(id);
+                        hi = hi.max(id + 1);
+                        next = Some(id + 1);
+                    } else {
+                        chunk.fallback = true;
+                    }
+                } else if next.is_some_and(|x| x != id) {
                     chunk.fallback = true;
+                } else {
+                    next = Some(id + 1);
+                    match place_app::<COLD>(p, id, f, a) {
+                        Placed::At(sid) => {
+                            n += 1;
+                            lo = lo.min(sid);
+                            hi = hi.max(sid + 1);
+                        }
+                        // spec 014 FR26: read again when a check needs it.
+                        Placed::Skipped => {}
+                        Placed::Fallback => chunk.fallback = true,
+                    }
                 }
                 pos += nl + 1;
             }
             if lines > 0 {
                 chunk.lines += lines;
+                chunk.seen += lines;
+                if let Some(x) = next {
+                    chunk.next_id = x;
+                }
                 chunk.n_exprs += n;
                 chunk.expr_min = chunk.expr_min.min(lo);
                 chunk.expr_end = chunk.expr_end.max(hi);
@@ -497,7 +608,7 @@ fn parse_chunk(
             && let Some((id, e, nl)) = fast::binder_line(&rb.bytes()[pos..])
         {
             chunk.lines += 1;
-            place(p, id, e, &mut chunk);
+            place::<COLD>(p, id, e, &mut chunk);
             pos += nl + 1;
             continue;
         }
@@ -507,7 +618,7 @@ fn parse_chunk(
             chunk.lines += 1;
             match r {
                 FastRec::Expr { id, e } if placer.is_some() => {
-                    place(placer.expect("checked"), id, e, &mut chunk);
+                    place::<COLD>(placer.expect("checked"), id, e, &mut chunk);
                 }
                 // The fast path interns the string of a name here, in parallel. While the
                 // thread interning records in file order is behind (`help`), it interns the
@@ -564,7 +675,7 @@ fn parse_chunk(
         if let Some(rec) = rec {
             match rec {
                 Ok(Rec::Expr { id, e }) if placer.is_some() => {
-                    place(placer.expect("checked"), id, e, &mut chunk);
+                    place::<COLD>(placer.expect("checked"), id, e, &mut chunk);
                 }
                 Ok(r) => push_rec(&mut chunk, r),
                 Err(e) => {
@@ -579,10 +690,10 @@ fn parse_chunk(
 }
 
 /// Keeps a record for the thread interning records in file order; for a declaration, with the
-/// expressions placed before its line ([`Chunk::decl_exprs`]).
+/// expression lines before its line ([`Chunk::decl_exprs`]).
 fn push_rec(chunk: &mut Chunk, r: Rec) {
     if matches!(r, Rec::Decl(_)) {
-        chunk.decl_exprs.push(chunk.n_exprs);
+        chunk.decl_exprs.push(chunk.seen);
     }
     chunk.recs.push(r);
 }
@@ -635,10 +746,21 @@ fn read_fast_with(
     let t0 = std::time::Instant::now();
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
+    // spec 014 FR26: which expressions the store holds, found by a pass of its own.
+    let hot = if opts.cold_proofs && src.file().is_some() {
+        cold::hot_pass(src, size, threads)
+    } else {
+        None
+    };
+    let t_hot = t0.elapsed();
+    let remap = hot.as_ref().map(|h| &h.remap);
     let store = Store::new();
     // The shortest expression line (`{"bvar":0,"ie":5}` and a newline) has 18 bytes:
     // an over-estimate of the expression count, for one contiguous block.
-    store.reserve_exprs((size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1);
+    store.reserve_exprs(match remap {
+        Some(r) => r.held_count() + 1,
+        None => (size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1,
+    });
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
     let claims = Claims::new((size / 18 + 1).min(id_bound));
     let next = AtomicUsize::new(0);
@@ -653,10 +775,13 @@ fn read_fast_with(
     let mut consumed = 0usize;
     // The expressions of the chunks consumed so far: chunk k's are `lo..hi`.
     let mut n: u64 = 0;
+    // The export ids of the chunks consumed so far (`n` with every expression held).
+    let mut n_all: u64 = 0;
     let mut t_parsed = t0;
     let mut t_built = t0;
     // The time the thread interning records in file order spends interning them.
     let mut records_busy = std::time::Duration::ZERO;
+    // spec 014 FR26: the expressions the store does not hold, chunk by chunk in file order.
     let (tx, rx) = mpsc::channel::<(usize, Chunk)>();
     let (btx, brx) = mpsc::channel::<(u32, u32, u32, Chunk)>();
     let brx = std::sync::Mutex::new(brx);
@@ -670,6 +795,7 @@ fn read_fast_with(
         for _ in 0..threads {
             let (next, bail, store, maps, records_at, claims) =
                 (&next, &bail, &store, &maps, &records_at, &claims);
+            let remap = remap;
             let tx = tx.clone();
             s.spawn(move || {
                 let mut rb = ReadBuf::default();
@@ -688,8 +814,13 @@ fn read_fast_with(
                         chunk: k as u32,
                         id_bound,
                         claims,
+                        remap,
                     };
-                    let c = parse_chunk(src, size, start, end, Some(placer), &mut rb);
+                    let c = if remap.is_some() {
+                        parse_chunk::<true>(src, size, start, end, Some(placer), &mut rb)
+                    } else {
+                        parse_chunk::<false>(src, size, start, end, Some(placer), &mut rb)
+                    };
                     if c.fallback || c.err.is_some() {
                         bail.store(true, Ordering::Relaxed);
                     }
@@ -803,12 +934,12 @@ fn read_fast_with(
                 let busy = std::time::Instant::now();
                 let recs = std::mem::take(&mut c.recs);
                 // spec 014 FR21: a declaration refers only to the expressions of earlier lines,
-                // those of the chunks before (ids below `n`) and the chunk's own before its line
-                // (consecutive ids from `n`, checked below).
+                // those of the chunks before (export ids below `n_all`) and the chunk's own before
+                // its line (consecutive ids from `n_all`, checked below).
                 let mut before = c.decl_exprs.iter();
                 for r in recs {
                     if matches!(r, Rec::Decl(_)) {
-                        let seen = n.saturating_add(before.next().copied().unwrap_or(u64::MAX));
+                        let seen = n_all.saturating_add(before.next().copied().unwrap_or(u64::MAX));
                         load.dense_exprs = Some(u32::try_from(seen).unwrap_or(u32::MAX));
                     }
                     if load.record(r, &c.ar).is_err() {
@@ -818,15 +949,19 @@ fn read_fast_with(
                 }
                 records_busy += busy.elapsed();
                 load.line += c.lines;
-                // Dense numbering: this chunk's expressions are the next ids.
+                // Dense numbering: this chunk's expressions are the next ids (the export ids
+                // from `n_all`; the store's from `n`, which differ when the store holds only
+                // some, spec 014 FR26).
                 let (lo, hi) = (n, n + c.n_exprs);
                 if c.n_exprs > 0 && (c.expr_min != lo || c.expr_end != hi)
+                    || c.seen > 0 && c.next_id != n_all + c.seen
                     || hi >= u64::from(LOCAL_BIT)
                 {
                     bail.store(true, Ordering::Relaxed);
                     break 'chunks;
                 }
                 n = hi;
+                n_all += c.seen;
                 if btx
                     .send((consumed as u32, lo as u32, hi as u32, c))
                     .is_err()
@@ -849,11 +984,11 @@ fn read_fast_with(
     });
     if bail.load(Ordering::Relaxed)
         || consumed != n_chunks
-        || load.max_expr_ref.load(Ordering::Relaxed) >= n
+        || load.max_expr_ref.load(Ordering::Relaxed) >= n_all
     {
         return None;
     }
-    load.dense_exprs = Some(n as u32);
+    load.dense_exprs = Some(n_all as u32);
     let t3 = std::time::Instant::now();
     // The index takes as many threads as the pipeline before it ran (the parsers, the
     // records thread, the fixers and the builder), now or after the read.
@@ -867,14 +1002,14 @@ fn read_fast_with(
     }
     if let Some(t) = &times {
         t.write(&format!(
-            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}\n",
+            "read phases: held expressions found in {t_hot:.2?}, parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}\n",
             t_parsed - t0,
             t_built.saturating_duration_since(t_parsed),
             t3.elapsed()
         ));
     }
     let Load {
-        decls,
+        mut decls,
         meta,
         line,
         mdata_types,
@@ -882,6 +1017,16 @@ fn read_fast_with(
         reflexive_unwritten,
         ..
     } = load;
+    // spec 014 FR26: the declarations' terms at their store ids, and the theorems' values
+    // the store leaves out.
+    let cold = match (hot, src.file()) {
+        (Some(hot), Some(file)) => {
+            let values = cold::translate_decls(&mut decls, &hot.remap, &hot.decl_pos)?;
+            let file = file.try_clone().ok()?;
+            Some(cold::ColdProofs::new(hot, maps, values, file, size))
+        }
+        _ => None,
+    };
     Some(Export {
         store: if opts.defer_index {
             store.freeze_deferring_expr_index(n as u32, 2 * threads)
@@ -894,6 +1039,7 @@ fn read_fast_with(
         mdata_types,
         renovation,
         reflexive_unwritten,
+        cold,
     })
 }
 
@@ -992,7 +1138,7 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
                     }
                     let start = k as u64 * chunk_size;
                     let end = (start + chunk_size).min(size);
-                    let c = parse_chunk(src, size, start, end, None, &mut rb);
+                    let c = parse_chunk::<false>(src, size, start, end, None, &mut rb);
                     if tx.send((k, c)).is_err() {
                         break;
                     }
@@ -1035,6 +1181,7 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
         mdata_types,
         renovation,
         reflexive_unwritten,
+        cold: None,
     })
 }
 
@@ -1497,3 +1644,5 @@ impl<'s, 'm> Load<'s, 'm> {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) mod cold;

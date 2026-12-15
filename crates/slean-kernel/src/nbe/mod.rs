@@ -92,6 +92,9 @@ const LEVEL_KEEP: usize = 1 << 20;
 /// sessions ([`Vk::give_back`]): past this many entries each, a session starts without them.
 const KEPT_MASKS: usize = 1 << 20;
 
+/// Sessions started so far, by every worker ([`Vk::session_key`]).
+static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 /// Counted steps between polls of a check's step budget and cancel callback ([`Vk::poll`]).
 const POLL_EVERY: u32 = 4096;
 
@@ -474,6 +477,9 @@ pub(crate) struct Vk<
     builtins: Option<crate::builtins::Builtins>,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
+    /// This session's number, no other session's (of any worker): theorem value sources key what
+    /// they keep for a session by it ([`crate::TheoremValues::value_in_session`]).
+    session_key: u64,
     /// A lookup found no constant where a loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
@@ -948,6 +954,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             own_consts: FxHashMap::default(),
             builtins: None,
             epoch: 0,
+            session_key: 0,
             missed: std::cell::Cell::new(false),
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
@@ -989,6 +996,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     fn start_session(&mut self) {
+        self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let keep_levels = std::mem::take(&mut self.keep_levels);
         self.builtins = None;
         self.vals.clear();
@@ -1292,7 +1300,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 "the value of a theorem outside the store needs a checker that reads overlay terms",
             );
         }
-        let e = match src.0.value(name, &mut self.st) {
+        let e = match src.0.value_in_session(name, &mut self.st, self.session_key) {
             Ok(e) => e,
             Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
         };

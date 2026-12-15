@@ -274,7 +274,10 @@ fn names_interned_by_parsers_do_not_matter() {
 /// term its own id (the deferred index holds the leaves alone).
 #[test]
 fn a_deferred_index_finds_the_leaves() {
-    let opts = ReadOptions { defer_index: true };
+    let opts = ReadOptions {
+        defer_index: true,
+        ..ReadOptions::default()
+    };
     for threads in [1, 3] {
         let plain = read_bytes(SMALL.as_bytes(), threads).expect("read");
         for ahead in [false, true] {

@@ -29,7 +29,8 @@ pub use parse::{
     RuleRec, Span,
 };
 pub use read::{
-    Export, ExportDecl, ExportError, Meta, ReadOptions, read_bytes, read_file, read_file_with,
+    ColdProofs, Export, ExportDecl, ExportError, Meta, ReadOptions, read_bytes, read_file,
+    read_file_with,
 };
 
 /// A binder's annotation (`Lean.BinderInfo`), numbered as in Lean.

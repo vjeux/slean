@@ -465,7 +465,10 @@ fn check(args: &[String]) -> i32 {
     };
     let t0 = Instant::now();
     // The expression index is built while the kernel starts (see below).
-    let read_opts = slean_ndjson::ReadOptions { defer_index: true };
+    let read_opts = slean_ndjson::ReadOptions {
+        defer_index: true,
+        cold_proofs: false,
+    };
     let export = match slean_ndjson::read_file_with(&a.file, a.threads, read_opts) {
         Ok(e) => e,
         Err(e) => {
