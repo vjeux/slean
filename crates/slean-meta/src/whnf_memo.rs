@@ -87,23 +87,38 @@ thread_local! {
     /// reduced: a term first seen, or last seen cheap, is reduced with no bookkeeping beyond
     /// this, so that the memo costs nothing where it cannot pay (a call's bookkeeping holds its
     /// term, which also costs the term's in-place updates).
-    static COSTS: RefCell<Vec<(u64, u64)>> = RefCell::new(vec![(0, 0); COST_SLOTS]);
+    static COSTS: RefCell<Vec<(u64, u32, u32)>> = RefCell::new(vec![(0, 0, 0); COST_SLOTS]);
 }
 
 fn cost_slot(data: u64) -> usize {
     ((data ^ (data >> 29) ^ (data >> 47)) as usize) & (COST_SLOTS - 1)
 }
 
-/// The heartbeats `data`'s term took last, if this thread saw it.
-fn known_cost(data: u64) -> Option<u64> {
+/// Whether `data`'s term is worth recording: this thread saw it [`MIN_SEEN`] times already, the
+/// last one making at least [`min_cost`] entries. A term seen once or twice is reduced with no
+/// bookkeeping (a term met twice is common, an entry for it is a loss: its recording holds the
+/// term and walks its declarations).
+fn worth(data: u64) -> bool {
     COSTS.with(|c| {
-        let (d, cost) = c.borrow()[cost_slot(data)];
-        (d == data).then_some(cost)
+        let (d, cost, seen) = c.borrow()[cost_slot(data)];
+        d == data && seen >= MIN_SEEN && u64::from(cost) >= min_cost()
     })
 }
 
+/// How many times a term is seen before it is recorded.
+const MIN_SEEN: u32 = 2;
+
 fn note_cost(data: u64, cost: u64) {
-    COSTS.with(|c| c.borrow_mut()[cost_slot(data)] = (data, cost));
+    COSTS.with(|c| {
+        let mut c = c.borrow_mut();
+        let slot = &mut c[cost_slot(data)];
+        let seen = if slot.0 == data {
+            slot.2.saturating_add(1)
+        } else {
+            1
+        };
+        *slot = (data, u32::try_from(cost).unwrap_or(u32::MAX), seen);
+    });
 }
 
 thread_local! {
@@ -482,7 +497,7 @@ pub fn whnf(
     }
     // A term first seen, or last seen cheap: reduce it, noting what it took.
     let data = e.data();
-    if known_cost(data).is_none_or(|c| c < min_cost()) {
+    if !worth(data) {
         let w0 = work();
         let r = f(m, e);
         note_cost(data, work().wrapping_sub(w0));
@@ -797,7 +812,7 @@ pub fn is_def_eq(
     }
     // A pair first seen, or last seen cheap: decide it, noting what it took.
     let data = pair_data(&t, &s);
-    if known_cost(data).is_none_or(|c| c < min_cost()) {
+    if !worth(data) {
         let w0 = work();
         let r = f(m, t, s);
         note_cost(data, work().wrapping_sub(w0));
