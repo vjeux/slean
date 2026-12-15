@@ -41,6 +41,11 @@ pub fn u_int64_pow(x: u64, n: &Nat) -> u64 {
     wrapping_pow(x, n, 1, u64::wrapping_mul)
 }
 
+/// `instMinUSize`'s function: `if x ≤ y then x else y`.
+pub fn inst_min_usize_lam(x: usize, y: usize) -> usize {
+    if x <= y { x } else { y }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

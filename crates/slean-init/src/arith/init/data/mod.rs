@@ -2,6 +2,7 @@
 
 pub mod bit_vec;
 pub mod fin;
+pub mod float;
 pub mod int;
 pub mod nat;
 pub mod rat;

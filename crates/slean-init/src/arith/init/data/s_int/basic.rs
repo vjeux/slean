@@ -5,7 +5,7 @@
 //! that is the unsigned wrapped power, computed by squaring.
 
 use crate::arith::init::data::u_int::basic::wrapping_pow;
-use lean_obj::Nat;
+use lean_obj::{Nat, Value};
 
 /// `Int8.pow x n`.
 pub fn int8_pow(x: u8, n: &Nat) -> u8 {
@@ -25,6 +25,11 @@ pub fn int32_pow(x: u32, n: &Nat) -> u32 {
 /// `Int64.pow x n`.
 pub fn int64_pow(x: u64, n: &Nat) -> u64 {
     wrapping_pow(x, n, 1, u64::wrapping_mul)
+}
+
+/// `instToStringInt8`'s function: `toString i.toInt`, the decimal of the signed byte.
+pub fn inst_to_string_int8_lam(i: u8) -> lean_obj::Obj {
+    lean_obj::LString::new(&(i as i8).to_string()).into_obj()
 }
 
 #[cfg(test)]
