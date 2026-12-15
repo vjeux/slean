@@ -825,6 +825,9 @@ fn build_toolchain(
     // spec 036 FR2, FR6: another Lean version than the default is `xtask slean --lean-version`'s.
     let mut cmd = Command::new(exe);
     cmd.args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }]);
+    if profile == "pgo" && std::env::var_os("GITHUB_ACTIONS").is_some() {
+        cmd.arg("--prune-pgo-gen");
+    }
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
@@ -1030,6 +1033,10 @@ fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<Pat
         .current_dir(root);
     if platform == Platform::Windows {
         cmd.args(["--target", "x86_64-pc-windows-gnullvm"]);
+    } else if cfg!(target_vendor = "apple")
+        && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none()
+    {
+        cmd.env("MACOSX_DEPLOYMENT_TARGET", "11.0");
     }
     let st = cmd
         .status()
@@ -1060,7 +1067,13 @@ fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<Pat
 /// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
 /// Dec 12); the dynamic symbol table it resolves Lean's originals through stays.
 fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
-    let strip = if cfg!(windows) { "llvm-strip" } else { "strip" };
+    let strip = if cfg!(windows) {
+        "llvm-strip"
+    } else if cfg!(target_os = "macos") {
+        "/usr/bin/strip"
+    } else {
+        "strip"
+    };
     let mut cmd = Command::new(strip);
     cmd.arg(if cfg!(target_os = "macos") {
         "-x"
@@ -3096,7 +3109,7 @@ fn llvm(args: &Args) -> Result<(), String> {
         .map_err(|e| format!("rustc -vV: {e}"))?;
     let version = llvm_version(&String::from_utf8_lossy(&vv.stdout))
         .ok_or("release llvm: `rustc -vV` names no LLVM version")?;
-    let name = llvm_release_name(&version, std::env::consts::ARCH)?;
+    let name = llvm_release_name(&version, std::env::consts::OS, std::env::consts::ARCH)?;
     let url = format!(
         "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{name}.tar.xz"
     );
@@ -3139,14 +3152,16 @@ fn llvm_version(rustc_vv: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// The name of LLVM's Linux release of `version` for the machine `arch`: `LLVM-23.1.5-Linux-X64`.
-fn llvm_release_name(version: &str, arch: &str) -> Result<String, String> {
-    let a = match arch {
-        "x86_64" => "X64",
-        "aarch64" => "ARM64",
-        _ => return Err(format!("release llvm: no LLVM release for {arch}")),
+/// The name of LLVM's release of `version` for `(os, arch)`: e.g. `LLVM-23.1.5-Linux-X64`,
+/// `LLVM-23.1.5-Linux-ARM64`, or `LLVM-23.1.5-macOS-ARM64`.
+fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, String> {
+    let suffix = match (os, arch) {
+        ("linux", "x86_64") => "Linux-X64",
+        ("linux", "aarch64") => "Linux-ARM64",
+        ("macos", "aarch64") => "macOS-ARM64",
+        _ => return Err(format!("release llvm: no LLVM release for {os}/{arch}")),
     };
-    Ok(format!("LLVM-{version}-Linux-{a}"))
+    Ok(format!("LLVM-{version}-{suffix}"))
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -3235,22 +3250,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&stock);
     }
 
-    /// spec 035 FR1, DEC-7: the release workflow's Linux PGO job fetches LLVM's own release of rustc's
-    /// LLVM version, named from `rustc -vV` and the machine's architecture.
+    /// spec 035 FR1, FR7, DEC-7: the release workflow's PGO jobs fetch LLVM's own release of
+    /// rustc's LLVM version for Linux X64, Linux ARM64, and macOS ARM64.
     #[test]
     fn rustcs_llvm_names_its_linux_release() {
         let vv = "rustc 1.100.1 (0123abcd 2026-12-01)\nbinary: rustc\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5\n";
         assert_eq!(llvm_version(vv).as_deref(), Some("23.1.5"));
         assert_eq!(llvm_version("rustc 1.100.1\n"), None);
         assert_eq!(
-            llvm_release_name("23.1.5", "x86_64").unwrap(),
+            llvm_release_name("23.1.5", "linux", "x86_64").unwrap(),
             "LLVM-23.1.5-Linux-X64"
         );
         assert_eq!(
-            llvm_release_name("23.1.5", "aarch64").unwrap(),
+            llvm_release_name("23.1.5", "linux", "aarch64").unwrap(),
             "LLVM-23.1.5-Linux-ARM64"
         );
-        assert!(llvm_release_name("23.1.5", "riscv64").is_err());
+        assert_eq!(
+            llvm_release_name("23.1.5", "macos", "aarch64").unwrap(),
+            "LLVM-23.1.5-macOS-ARM64"
+        );
+        assert!(llvm_release_name("23.1.5", "macos", "x86_64").is_err());
+        assert!(llvm_release_name("23.1.5", "linux", "riscv64").is_err());
     }
 
     /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
@@ -3484,6 +3504,64 @@ mod tests {
         assert_eq!(
             parse_archive_name("slean-4.36.0-slean.1.0.0-linux.tar.gz"),
             None
+        );
+    }
+
+    /// spec 035 FR3, FR9: all five release platforms (linux, linux_aarch64, darwin,
+    /// darwin_aarch64, windows) parse, match elan's asset picker without colliding with any
+    /// bootstrapper name, and pass `check_asset_names` together.
+    #[test]
+    fn all_five_platforms_parse_and_match_elan() {
+        let t = tag1();
+        let mut assets = vec![SUMS.to_string()];
+        for p in Platform::ALL {
+            assert_eq!(Platform::parse(p.informal()), Some(p));
+            let boot = bootstrapper_name(p);
+            assert_eq!(parse_bootstrapper_name(&boot), Some(p));
+            assets.push(t.archive(p));
+            assets.push(boot);
+        }
+        check_asset_names(&t, &assets).unwrap();
+        for p in Platform::ALL {
+            assert_eq!(elan_pick(&assets, p), Some(t.archive(p).as_str()));
+        }
+    }
+
+    /// spec 035 FR1, FR7, FR11, DEC-7: the unified release workflow routes all five platforms
+    /// (linux on ubuntu-24.04 PGO, linux_aarch64 on ubuntu-24.04-arm PGO, darwin_aarch64 on
+    /// macos-15 PGO, Intel darwin on macos-15-intel thin LTO, and windows on windows-latest thin
+    /// LTO with x86_64-pc-windows-gnullvm), exports macOS `SDKROOT`, keeps its default opt-in to
+    /// `["linux", "darwin_aarch64"]`, removes the duplicate `release-windows.yml`, and stays
+    /// read-only.
+    #[test]
+    fn release_workflow_routes_all_five_platforms() {
+        let yml = include_str!("../../.github/workflows/release.yml");
+        assert!(yml.contains("default: '[\"linux\", \"darwin_aarch64\"]'"));
+        assert!(yml.contains("ubuntu-24.04-arm"));
+        assert!(yml.contains("ubuntu-24.04"));
+        assert!(yml.contains("macos-15-intel"));
+        assert!(yml.contains("macos-15"));
+        assert!(yml.contains("windows-latest"));
+        assert!(yml.contains("x86_64-pc-windows-gnullvm"));
+        assert!(yml.contains("matrix.platform == 'linux_aarch64'"));
+        assert!(yml.contains("matrix.platform == 'darwin'"));
+        assert!(yml.contains("matrix.platform == 'windows'"));
+        assert!(yml.contains(
+            "PROFILE: ${{ (matrix.platform == 'darwin' || matrix.platform == 'windows') && 'release' || 'pgo' }}"
+        ));
+        assert!(yml.contains("SDKROOT=$(xcrun --show-sdk-path)"));
+        assert!(yml.contains("if: runner.os != 'Windows' && env.PROFILE == 'pgo'"));
+        assert!(yml.contains(
+            "if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'"
+        ));
+        assert!(yml.contains("mountpoint -q /mnt"));
+        assert!(yml.contains("target/slean-release/slean-install-*"));
+        assert!(yml.contains("contents: read"));
+        assert!(
+            !crate::util::repo_root()
+                .join(".github/workflows/release-windows.yml")
+                .exists(),
+            "Windows release workflow is folded into .github/workflows/release.yml"
         );
     }
 
