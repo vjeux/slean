@@ -939,7 +939,7 @@ pub fn rec_call_cache_eval(
         return Ok(r);
     }
     drop(rows);
-    let res = lean_calls::lean::elab::pre_definition::wf::guess_lex::eval_rec_call(
+    let res = crate::elab::pre_definition::wf::guess_lex::entry_eval_rec_call(
         m,
         rc.caller_name().clone(),
         rc.decr_tactic_q().clone(),
@@ -949,7 +949,6 @@ pub fn rec_call_cache_eval(
         i,
         j,
     )?;
-    let res = GuessLexRel::from_repr(res);
     // `rc.cache.modify (·.modify i (·.set! j res))`.
     let rows = CacheRows::from_obj(st_ref_take_gl(rc.cache()));
     let mut v: Vec<_> = rows.iter().cloned().collect();
@@ -1442,12 +1441,12 @@ pub fn complex_measures(
             );
             let varying_fvars: Vec<lean_types::lean::expr::FVarId> = varying_params
                 .iter()
-                .map(lean_calls::lean::expr::fvar_id_bang)
+                .map(slean_data::vocab::expr::fvar_id_bang)
                 .collect();
             let params: Vec<lean_types::lean::expr::FVarId> = rc
                 .params()
                 .iter()
-                .map(lean_calls::lean::expr::fvar_id_bang)
+                .map(slean_data::vocab::expr::fvar_id_bang)
                 .collect();
             let varying: Vec<Expr> = varying_params.iter().cloned().collect();
             let user_names = names_bang(&names, fun_idx);

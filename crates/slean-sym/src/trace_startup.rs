@@ -215,9 +215,10 @@ fn register_reserved_names(
     slean_env::resolve_name::register_reserved_name_predicate(
         lean_obj::Shared::new(p.into_obj()).into_inner(),
     )?;
-    lean_calls::lean::reserved_name_action::register_reserved_name_action(
+    slean_meta::reserved_name_action::register_reserved_name_action(
         lean_obj::Shared::new(act.into_obj()).into_inner(),
     )
+    .map(|()| lean_obj::Obj::boxed(0))
 }
 
 // spec 036 FR4: PartialFixpoint Induction initFn hygiene hash 411941085 exists on >= v4.35.

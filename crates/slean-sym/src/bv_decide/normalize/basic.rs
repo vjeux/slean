@@ -282,9 +282,22 @@ pub(crate) fn run_simp(
             Err(e) => Err(e.into_obj()),
         }
     });
-    let p = lean_calls::lean::meta::sym::simp::simp_m::run::<
-        lean_types::lean::meta::sym::simp::simp_m::Result,
-    >(sym(m), x.into_obj(), methods.clone(), config.clone(), state)?;
+    let p = crate::simp::simp_m::entry_simp_m_run(
+        sym(m),
+        x.into_obj(),
+        methods.clone(),
+        config.clone(),
+        state,
+    )
+    .map(
+        lean_obj::retype::<
+            _,
+            lean_types::Prod<
+                lean_types::lean::meta::sym::simp::simp_m::Result,
+                lean_types::lean::meta::sym::simp::simp_m::State,
+            >,
+        >,
+    )?;
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
@@ -306,9 +319,22 @@ fn run_dsimp(
             Err(e) => Err(e.into_obj()),
         }
     });
-    let p = lean_calls::lean::meta::sym::d_simp::d_simp_m::run::<
-        lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
-    >(sym(m), x.into_obj(), methods.clone(), config.clone(), state)?;
+    let p = crate::d_simp::d_simp_m::entry_d_simp_m_run(
+        sym(m),
+        x.into_obj(),
+        methods.clone(),
+        config.clone(),
+        state,
+    )
+    .map(
+        lean_obj::retype::<
+            _,
+            lean_types::Prod<
+                lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
+                lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+            >,
+        >,
+    )?;
     Ok((p.fst().clone(), p.snd().clone()))
 }
 

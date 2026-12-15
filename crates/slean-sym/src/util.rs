@@ -293,7 +293,7 @@ pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Ex
                 ),
             ),
             ExprView::Const { us, .. } => {
-                let us: Vec<_> = us.iter().map(lean_calls::lean::level::normalize).collect();
+                let us: Vec<_> = us.iter().map(slean_data::vocab::level::normalize).collect();
                 let us = us
                     .into_iter()
                     .rev()

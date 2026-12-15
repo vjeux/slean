@@ -62,15 +62,16 @@ pub fn delta_lhs_until_fix(
     mvar_id: &MVarId,
 ) -> Res<MVarId> {
     ::lean_obj::retype_result(with_context(m, mvar_id, |m| {
-        let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
+        let target = slean_meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             let msg = lean_types::Option::some(of_str("equality expected"));
-            return lean_calls::lean::meta::tactic::util::throw_tactic_ex(
+            return slean_meta::tactic_util::exports::throw_tactic_ex(
                 m,
                 DELTA_LHS_UNTIL_FIX.get().clone(),
                 mvar_id.clone(),
                 msg,
-            );
+            )
+            .map(lean_obj::Value::from_obj);
         };
         let captures = vec![
             decl_name.clone().into_obj(),
@@ -204,12 +205,13 @@ pub fn rw_fix_eq_with(
                 ),
                 of_str("` found"),
             );
-            return lean_calls::lean::meta::tactic::util::throw_tactic_ex(
+            return slean_meta::tactic_util::exports::throw_tactic_ex(
                 m,
                 RW_FIX_EQ_WITH.get().clone(),
                 mvar_id.clone(),
                 lean_types::Option::some(msg),
-            );
+            )
+            .map(lean_obj::Value::from_obj);
         };
         let pt = m.infer_type(packed.clone())?;
         let abst = slean_meta::kabstract::exports::kabstract(m, lhs.clone(), packed.clone(), {
