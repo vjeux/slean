@@ -260,6 +260,33 @@ instMonadAttachExcept._redArg._lam_0 = core_data::init::control::except::inst_mo
 instMonadAttachExceptTOfMonad = core_data::init::control::except::inst_monad_attach_except_t_of_monad
 instMonadAttachExceptTOfMonad._redArg._lam_0 = core_data::init::control::except::inst_monad_attach_lam_0
 instMonadAttachExceptTOfMonad._redArg._lam_1 = core_data::init::control::except::inst_monad_attach_lam_1
+Functor.mapRev = core_data::init::control::basic::functor_map_rev
+Functor.discard = core_data::init::control::basic::functor_discard
+Bind.bindLeft = core_data::init::control::basic::bind_bind_left
+Bind.kleisliRight = core_data::init::control::basic::bind_kleisli_right
+Bind.kleisliLeft = core_data::init::control::basic::bind_kleisli_left
+ForInStep.value = core_data::init::control::basic::for_in_step_value
+guard = core_data::init::control::basic::guard
+optional = core_data::init::control::basic::optional
+optional._redArg._lam_0 = core_data::init::control::basic::optional_lam_0
+optional._redArg._lam_1 = core_data::init::control::basic::optional_lam_1
+controlAt = core_data::init::control::basic::control_at
+control = core_data::init::control::basic::control
+instForInOfForIn' = core_data::init::control::basic::inst_for_in_of_for_in2
+instForInOfForIn'._redArg._lam_0 = core_data::init::control::basic::inst_for_in_lam_0
+instForInOfForIn'._redArg._lam_1 = core_data::init::control::basic::inst_for_in_lam_1
+instMonadControlTOfMonadControl = core_data::init::control::basic::inst_monad_control_t_of_monad_control
+instMonadControlTOfMonadControl._redArg._lam_0 = core_data::init::control::basic::inst_monad_control_t_lam_0
+instMonadControlTOfMonadControl._redArg._lam_1 = core_data::init::control::basic::inst_monad_control_t_lam_1
+instMonadControlTOfMonadControl._redArg._lam_2 = core_data::init::control::basic::inst_monad_control_t_lam_2
+instMonadControlTOfMonadControl._redArg._lam_3 = core_data::init::control::basic::inst_monad_control_t_lam_3
+instMonadControlTOfMonadControl._redArg._lam_4 = core_data::init::control::basic::inst_monad_control_t_lam_4
+instMonadControlTOfPure = core_data::init::control::basic::inst_monad_control_t_of_pure
+instMonadControlTOfPure._redArg._lam_0 = core_data::init::control::basic::inst_monad_control_pure_lam_0
+instMonadControlTOfPure._redArg._lam_1 = core_data::init::control::basic::inst_monad_control_pure_lam_1
+instMonadControlTOfPure._redArg._lam_2 = core_data::init::control::basic::inst_monad_control_pure_lam_2
+instOrElseOfAlternative = core_data::init::control::basic::inst_or_else_of_alternative
+instToBoolBool._lam_0 = core_data::init::control::basic::inst_to_bool_bool_lam_0
 
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
@@ -410,6 +437,7 @@ UInt8.pow = arith::init::data::u_int::basic::u_int8_pow
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+instToBoolBool = gen_constants::c_l_insttoboolbool
 Id.finally = gen_constants::c_l_id_finally
 Id.hasBind = gen_constants::c_l_id_hasbind
 Id.instMonad = gen_constants::c_l_id_instmonad
