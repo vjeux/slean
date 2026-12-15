@@ -23,6 +23,14 @@ slean-rt = { path = "../slean-rt" }
 slean-version = { path = "../slean-version" }
 libc = { workspace = true }
 rustc-hash = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
 # spec 017 FR22: the validation record's seals (HMAC-SHA256).
 
 [dev-dependencies]

@@ -302,7 +302,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // ioctls) and image.rs's file mapping; stat/pread/pwrite went to std. Dec 13 (the coordinator's
     // OK): `archive::map_readonly`, spec 017 FR22's validated-record index mapped rather than read
     // by every process.
-    ("slean-olean", 7),
+    // +5 (windows-port, spec 035 FR11): #[cfg(windows)] VirtualAlloc/CreateFileMappingW/
+    // MapViewOfFileEx/VirtualQuery/UnmapViewOfFile region mapping and Win32 process-exit check.
+    ("slean-olean", 12),
     // spec 003 DEC-4 (Dec 12, olean/db's OK): the database file's mapping and its DONTNEED advice,
     // and the record sections read and written in place (`#[repr(C)]` integer records); the owned
     // buffer became an anonymous mapping.
@@ -359,7 +361,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // from bytes in memory (spec 038 FR1: `reader::read_bytes_with` and its extern
     // `slean_compacted_region_read_bytes`). +1 (Dec 13, runtime, spec 036 FR3): `save_part` over
     // `save_part_as`, which lays out format 4 or 3.
-    ("slean-olean-abi", 65),
+    // +1 (windows-port, spec 035 FR11): #[cfg(windows)] EnumProcessModules/GetModuleFileNameW.
+    ("slean-olean-abi", 66),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),

@@ -17,8 +17,20 @@
 
 use slean_olean_abi::archive::FileId;
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+
+fn path_from_bytes(b: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        PathBuf::from(std::ffi::OsStr::from_bytes(b))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(b).into_owned())
+    }
+}
 
 /// A file an import key covers.
 pub struct KeyFile {
@@ -45,7 +57,7 @@ impl KeyFile {
             return Some(*blake3::hash(b).as_bytes());
         }
         let id = self.id?;
-        let mut f = std::fs::File::open(std::ffi::OsStr::from_bytes(&self.path)).ok()?;
+        let mut f = std::fs::File::open(path_from_bytes(&self.path)).ok()?;
         let same =
             |f: &std::fs::File| f.metadata().ok().map(|m| FileId::of_metadata(&m)) == Some(id);
         if !same(&f) {
@@ -120,15 +132,17 @@ fn decode(b: &[u8]) -> Option<Vec<Entry>> {
 /// Writes the record `entries` sealed under `key` to `path`, through a temporary file renamed
 /// into place, only this user able to read or write it.
 fn write(path: &Path, entries: &[Entry], key: &[u8; 32]) -> Option<()> {
-    use std::os::unix::fs::OpenOptionsExt;
     let mut bytes = encode(entries);
     crate::verify::seal(&mut bytes, key);
     let tmp = path.with_extension(format!("files.tmp.{}", std::process::id()));
-    let written = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let written = opts
         .open(&tmp)
         .and_then(|mut f| f.write_all(&bytes))
         .and_then(|()| std::fs::rename(&tmp, path));

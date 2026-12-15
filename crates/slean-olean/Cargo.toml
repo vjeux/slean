@@ -10,7 +10,6 @@ repository.workspace = true
 slean-config = { path = "../slean-config" }
 slean-term = { path = "../slean-term" }
 slean-ndjson = { path = "../slean-ndjson" }
-libc = { workspace = true }
 memmap2 = { workspace = true }
 rustc-hash = { workspace = true }
 blake3 = { workspace = true }
@@ -18,8 +17,17 @@ hashbrown = { workspace = true }
 rayon = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
 # Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
 nix = { workspace = true, features = ["signal", "time"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
 [dev-dependencies]
 serde_json = { workspace = true }

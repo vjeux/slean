@@ -48,17 +48,22 @@ impl AsRef<[u8]> for Bytes {
 
 impl proofs::Backing for Bytes {
     fn release(&self, range: Range<usize>) {
-        let Bytes::Mapped(m) = self else { return };
-        const PAGE: usize = 4096;
-        let (lo, hi) = (range.start.next_multiple_of(PAGE), range.end / PAGE * PAGE);
-        if lo < hi {
-            // SAFETY: a read-only shared mapping of a file that does not change while it is open:
-            // dropping its pages only makes the next read fault them back in from the file.
-            #[allow(unsafe_code)]
-            let _ = unsafe {
-                m.unchecked_advise_range(memmap2::UncheckedAdvice::DontNeed, lo, hi - lo)
-            };
+        #[cfg(unix)]
+        {
+            let Bytes::Mapped(m) = self else { return };
+            const PAGE: usize = 4096;
+            let (lo, hi) = (range.start.next_multiple_of(PAGE), range.end / PAGE * PAGE);
+            if lo < hi {
+                // SAFETY: a read-only shared mapping of a file that does not change while it is open:
+                // dropping its pages only makes the next read fault them back in from the file.
+                #[allow(unsafe_code)]
+                let _ = unsafe {
+                    m.unchecked_advise_range(memmap2::UncheckedAdvice::DontNeed, lo, hi - lo)
+                };
+            }
         }
+        #[cfg(not(unix))]
+        let _ = range;
     }
 }
 

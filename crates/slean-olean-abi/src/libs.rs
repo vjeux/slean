@@ -45,7 +45,7 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn loaded_libs_unsorted() -> Vec<LibInfo> {
     unsafe extern "C" fn cb(
         info: *mut libc::dl_phdr_info,
@@ -78,6 +78,62 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
             &mut libs as *mut Vec<LibInfo> as *mut libc::c_void,
         )
     };
+    libs
+}
+
+#[cfg(windows)]
+fn loaded_libs_unsorted() -> Vec<LibInfo> {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
+    use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    let mut libs = Vec::new();
+    // SAFETY: enumerates current process's loaded modules into a local buffer and queries each
+    // module handle's base address (the HMODULE value itself on Windows) and UTF-16 path.
+    unsafe {
+        let proc = GetCurrentProcess();
+        let mut mods = vec![core::ptr::null_mut(); 256];
+        let mut needed: u32 = 0;
+        if EnumProcessModules(
+            proc,
+            mods.as_mut_ptr(),
+            (mods.len() * core::mem::size_of::<*mut core::ffi::c_void>()) as u32,
+            &mut needed,
+        ) == 0
+        {
+            return libs;
+        }
+        let count = needed as usize / core::mem::size_of::<*mut core::ffi::c_void>();
+        if count > mods.len() {
+            mods.resize(count, core::ptr::null_mut());
+            if EnumProcessModules(
+                proc,
+                mods.as_mut_ptr(),
+                (mods.len() * core::mem::size_of::<*mut core::ffi::c_void>()) as u32,
+                &mut needed,
+            ) == 0
+            {
+                return libs;
+            }
+        }
+        let count =
+            (needed as usize / core::mem::size_of::<*mut core::ffi::c_void>()).min(mods.len());
+        let mut name_buf = vec![0u16; 1024];
+        for &m in &mods[..count] {
+            if m.is_null() {
+                continue;
+            }
+            let n = GetModuleFileNameW(m, name_buf.as_mut_ptr(), name_buf.len() as u32) as usize;
+            let id = if n > 0 && n < name_buf.len() {
+                String::from_utf16_lossy(&name_buf[..n])
+            } else {
+                String::new()
+            };
+            libs.push(LibInfo {
+                base_addr: m as usize,
+                id,
+            });
+        }
+    }
     libs
 }
 

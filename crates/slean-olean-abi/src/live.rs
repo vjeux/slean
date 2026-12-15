@@ -157,47 +157,53 @@ impl ObjGraph for LiveGraph<'_> {
                     let fin = (*lean_get_external_class(o))
                         .m_finalize
                         .map_or(core::ptr::null(), |f| f as *const libc::c_void);
-                    let mut info: libc::Dl_info = core::mem::zeroed();
-                    let found = !fin.is_null() && libc::dladdr(fin, &mut info) != 0;
-                    let class = if found && !info.dli_sname.is_null() {
-                        std::ffi::CStr::from_ptr(info.dli_sname)
-                            .to_string_lossy()
-                            .into_owned()
-                    } else if found && !info.dli_fname.is_null() {
-                        // a symbol of no dynamic table: its file and offset, for `addr2line -f`
-                        format!(
-                            "{fin:?} ({}+{:#x})",
-                            std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy(),
-                            fin as usize - info.dli_fbase as usize
-                        )
-                    } else {
-                        format!("{fin:?}")
-                    };
-                    // and, for a boxed Rust closure (a fat pointer: data, vtable), the code its vtable's
-                    // methods are in, for `addr2line -f`
-                    let data = lean_get_external_data(o) as *const usize;
-                    let mut boxed = String::new();
-                    let mut vinfo: libc::Dl_info = core::mem::zeroed();
-                    if !data.is_null() {
-                        let vtable = *data.add(1) as *const usize;
-                        if !vtable.is_null()
-                            && libc::dladdr(vtable as *const libc::c_void, &mut vinfo) != 0
-                            && !vinfo.dli_fbase.is_null()
-                        {
-                            // entries 3 to 5: the closure's `call_once`, `call_mut`, `call`
-                            let base = vinfo.dli_fbase as usize;
-                            let offs: Vec<String> = (3..6)
-                                .map(|i| *vtable.add(i))
-                                .filter(|&f| f > base)
-                                .map(|f| format!("{:#x}", f - base))
-                                .collect();
-                            boxed = format!(
-                                "; its data's vtable calls {}+[{}]",
-                                std::ffi::CStr::from_ptr(vinfo.dli_fname).to_string_lossy(),
-                                offs.join(", ")
-                            );
+                    #[cfg(unix)]
+                    let (class, boxed) = {
+                        let mut info: libc::Dl_info = core::mem::zeroed();
+                        let found = !fin.is_null() && libc::dladdr(fin, &mut info) != 0;
+                        let class = if found && !info.dli_sname.is_null() {
+                            std::ffi::CStr::from_ptr(info.dli_sname)
+                                .to_string_lossy()
+                                .into_owned()
+                        } else if found && !info.dli_fname.is_null() {
+                            // a symbol of no dynamic table: its file and offset, for `addr2line -f`
+                            format!(
+                                "{fin:?} ({}+{:#x})",
+                                std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy(),
+                                fin as usize - info.dli_fbase as usize
+                            )
+                        } else {
+                            format!("{fin:?}")
+                        };
+                        // and, for a boxed Rust closure (a fat pointer: data, vtable), the code its vtable's
+                        // methods are in, for `addr2line -f`
+                        let data = lean_get_external_data(o) as *const usize;
+                        let mut boxed = String::new();
+                        let mut vinfo: libc::Dl_info = core::mem::zeroed();
+                        if !data.is_null() {
+                            let vtable = *data.add(1) as *const usize;
+                            if !vtable.is_null()
+                                && libc::dladdr(vtable as *const libc::c_void, &mut vinfo) != 0
+                                && !vinfo.dli_fbase.is_null()
+                            {
+                                // entries 3 to 5: the closure's `call_once`, `call_mut`, `call`
+                                let base = vinfo.dli_fbase as usize;
+                                let offs: Vec<String> = (3..6)
+                                    .map(|i| *vtable.add(i))
+                                    .filter(|&f| f > base)
+                                    .map(|f| format!("{:#x}", f - base))
+                                    .collect();
+                                boxed = format!(
+                                    "; its data's vtable calls {}+[{}]",
+                                    std::ffi::CStr::from_ptr(vinfo.dli_fname).to_string_lossy(),
+                                    offs.join(", ")
+                                );
+                            }
                         }
-                    }
+                        (class, boxed)
+                    };
+                    #[cfg(windows)]
+                    let (class, boxed) = (format!("{fin:?}"), String::new());
                     return Err(err(format!(
                         "external objects cannot be compacted (an external object whose class finalizes with {class}{boxed})"
                     )));

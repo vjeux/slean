@@ -30,23 +30,147 @@
 // `FICLONE`.
 #![allow(unsafe_code)]
 
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
+#[cfg(unix)]
 use std::os::unix::fs::FileExt;
+#[cfg(unix)]
 use std::os::unix::io::AsRawFd;
+#[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
+
+/// Platform file handle accepted by [`map_at`]: `RawFd` on Unix (`< 0` for anonymous memory) or
+/// Win32 `HANDLE` as `isize` on Windows (`< 0` for anonymous memory).
+#[cfg(unix)]
+pub type RawFile = std::os::fd::RawFd;
+#[cfg(windows)]
+pub type RawFile = isize;
+
+#[inline]
+fn raw_file_of(f: &std::fs::File) -> RawFile {
+    #[cfg(unix)]
+    {
+        f.as_raw_fd()
+    }
+    #[cfg(windows)]
+    {
+        f.as_raw_handle() as isize
+    }
+}
+
+#[inline]
+fn os_from_bytes(b: &[u8]) -> Cow<'_, OsStr> {
+    #[cfg(unix)]
+    {
+        Cow::Borrowed(OsStr::from_bytes(b))
+    }
+    #[cfg(windows)]
+    {
+        match std::str::from_utf8(b) {
+            Ok(s) => Cow::Borrowed(OsStr::new(s)),
+            Err(_) => Cow::Owned(std::ffi::OsString::from(
+                String::from_utf8_lossy(b).into_owned(),
+            )),
+        }
+    }
+}
+
+#[inline]
+fn os_as_bytes(s: &OsStr) -> Cow<'_, [u8]> {
+    #[cfg(unix)]
+    {
+        Cow::Borrowed(s.as_bytes())
+    }
+    #[cfg(windows)]
+    {
+        match s.to_str() {
+            Some(t) => Cow::Borrowed(t.as_bytes()),
+            None => Cow::Owned(s.to_string_lossy().into_owned().into_bytes()),
+        }
+    }
+}
+
+fn file_read_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
+    #[cfg(unix)]
+    {
+        file.read_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt as _;
+        file.seek_read(buf, offset)
+    }
+}
+
+fn file_read_exact_at(
+    file: &std::fs::File,
+    mut buf: &mut [u8],
+    mut offset: u64,
+) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let _ = &mut offset;
+        file.read_exact_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt as _;
+        while !buf.is_empty() {
+            let n = file.seek_read(buf, offset)?;
+            if n == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "failed to fill whole buffer",
+                ));
+            }
+            buf = &mut buf[n..];
+            offset += n as u64;
+        }
+        Ok(())
+    }
+}
+
+fn file_write_all_at(file: &std::fs::File, mut buf: &[u8], mut offset: u64) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let _ = &mut offset;
+        file.write_all_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt as _;
+        while !buf.is_empty() {
+            let n = file.seek_write(buf, offset)?;
+            if n == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "failed to write whole buffer",
+                ));
+            }
+            buf = &buf[n..];
+            offset += n as u64;
+        }
+        Ok(())
+    }
+}
 
 pub const FILE_NAME: &str = ".slean-regions";
 const MAGIC: &[u8; 8] = b"SLREGION";
 const VERSION: u32 = 1;
 const HEADER: usize = PAGE as usize;
 const RECORD: usize = 80;
-/// The page size the regions and tables are aligned to, so that each maps at its offset:
-/// Apple Silicon's 16 KiB (spec 035 FR7), 4096 bytes elsewhere. Lean aligns region base
-/// addresses to 64 KiB (`library/module.cpp`), so they map at either.
+/// The page/allocation granularity the regions and tables are aligned to, so that each maps at
+/// its offset: Apple Silicon's 16 KiB (spec 035 FR7), Windows' 64 KiB `MapViewOfFileEx`
+/// granularity (spec 035 FR11), 4096 bytes elsewhere. Lean aligns region base addresses to 64 KiB
+/// (`library/module.cpp`), so they map at all three.
 const PAGE: u64 = if cfg!(all(target_vendor = "apple", target_arch = "aarch64")) {
     16 << 10
+} else if cfg!(windows) {
+    64 << 10
 } else {
     4096
 };
@@ -74,6 +198,7 @@ pub struct FileId {
 impl FileId {
     /// The identity in `st` (a `stat` the caller made: slean-olean-abi's reader keeps its file
     /// open through C calls).
+    #[cfg(unix)]
     pub fn of_stat(st: &libc::stat) -> FileId {
         FileId {
             size: st.st_size as u64,
@@ -88,18 +213,43 @@ impl FileId {
         }
     }
 
-    /// The identity in `m` (`stat`'s fields: `MetadataExt` reads them unchanged, `st_dev` widened
-    /// to `u64` as [`FileId::of_stat`] does, also where `dev_t` is `i32` (Darwin, spec 035 FR7)).
+    /// The identity in `m`.
     pub fn of_metadata(m: &std::fs::Metadata) -> FileId {
-        use std::os::unix::fs::MetadataExt;
-        FileId {
-            size: m.size(),
-            mtime: m.mtime(),
-            mtime_ns: m.mtime_nsec() as u64,
-            ctime: m.ctime(),
-            ctime_ns: m.ctime_nsec() as u64,
-            dev: m.dev(),
-            ino: m.ino(),
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            FileId {
+                size: m.size(),
+                mtime: m.mtime(),
+                mtime_ns: m.mtime_nsec() as u64,
+                ctime: m.ctime(),
+                ctime_ns: m.ctime_nsec() as u64,
+                dev: m.dev(),
+                ino: m.ino(),
+            }
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            const EPOCH_DIFF_100NS: i128 = 116_444_736_000_000_000;
+            let split = |ft: u64| -> (i64, u64) {
+                let d = ft as i128 - EPOCH_DIFF_100NS;
+                (
+                    d.div_euclid(10_000_000) as i64,
+                    (d.rem_euclid(10_000_000) * 100) as u64,
+                )
+            };
+            let (mtime, mtime_ns) = split(m.last_write_time());
+            let (ctime, ctime_ns) = split(m.creation_time());
+            FileId {
+                size: m.file_size(),
+                mtime,
+                mtime_ns,
+                ctime,
+                ctime_ns,
+                dev: 0,
+                ino: 0,
+            }
         }
     }
 
@@ -109,10 +259,12 @@ impl FileId {
     /// their own; the identity is the one their reader records, so that an import image keyed by
     /// its regions' identities finds them again).
     pub fn of_path(path: &[u8]) -> Option<FileId> {
-        match std::fs::metadata(OsStr::from_bytes(path)) {
+        match std::fs::metadata(&*os_from_bytes(path)) {
             Ok(m) => Some(FileId::of_metadata(&m)),
             Err(_) => {
-                let slash = path.iter().rposition(|&c| c == b'/')?;
+                let slash = path
+                    .iter()
+                    .rposition(|&c| c == b'/' || (cfg!(windows) && c == b'\\'))?;
                 let a = shared(&path[..slash.max(1)])?;
                 if !a.content_addressed() {
                     return None;
@@ -188,7 +340,7 @@ impl Archive {
         let meta = file.metadata().ok()?;
         let len = meta.len();
         let mut header = [0u8; 52];
-        file.read_exact_at(&mut header, 0).ok()?;
+        file_read_exact_at(&file, &mut header, 0).ok()?;
         if &header[..8] != MAGIC || u32_at(&header, 8) != VERSION {
             return None;
         }
@@ -204,9 +356,11 @@ impl Archive {
         }
         let tables_len = (rec_len + names_len) as usize;
         let content = u32_at(&header, 48) & FLAG_CONTENT != 0;
-        let tables = if content {
+        let tables = if content || tables_len == 0 {
             let mut b = vec![0u8; tables_len];
-            file.read_exact_at(&mut b, rec_off).ok()?;
+            if tables_len > 0 {
+                file_read_exact_at(&file, &mut b, rec_off).ok()?;
+            }
             Tables::Read(b)
         } else {
             // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the tables, inside
@@ -385,7 +539,7 @@ impl Archive {
         // to read instead).
         let p = self.with_file(|file| {
             map_at(
-                file.as_raw_fd(),
+                raw_file_of(file),
                 e.offset,
                 e.size as usize,
                 e.base_addr,
@@ -409,12 +563,11 @@ impl Archive {
     /// The `len` bytes of `e`'s region at `off`, read from the archive's file (a positioned read,
     /// without mapping the region), or `None` past its end.
     pub fn read_at(&self, e: &Entry, off: u64, len: usize) -> Option<Vec<u8>> {
-        use std::os::unix::fs::FileExt;
         if off.checked_add(len as u64)? > e.size || !self.inside(e) {
             return None;
         }
         let mut b = vec![0u8; len];
-        self.with_file(|file| file.read_exact_at(&mut b, e.offset + off).ok())?;
+        self.with_file(|file| file_read_exact_at(file, &mut b, e.offset + off).ok())?;
         Some(b)
     }
 }
@@ -460,8 +613,8 @@ fn copy_range_buffered(
     len: usize,
 ) -> std::io::Result<usize> {
     let mut buf = vec![0u8; len.min(1 << 20)];
-    let n = src.read_at(&mut buf, *off_in as u64)?;
-    out.write_all_at(&buf[..n], *off_out as u64)?;
+    let n = file_read_at(src, &mut buf, *off_in as u64)?;
+    file_write_all_at(out, &buf[..n], *off_out as u64)?;
     *off_in += n as i64;
     *off_out += n as i64;
     Ok(n)
@@ -472,52 +625,151 @@ fn copy_range_buffered(
 /// kernel honors when the range is free; [`Archive::map`] checks the address either way.
 #[cfg(target_os = "linux")]
 const AT_BASE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(unix, not(target_os = "linux")))]
 const AT_BASE: libc::c_int = 0;
 
 /// Maps `len` bytes of the file `fd` from `offset` (or anonymous memory, with `fd` negative)
 /// copy-on-write at the address `at` exactly, as Lean's region reader maps a region at its base
 /// address, or, `anywhere`, else where the kernel puts it (the caller relocates its pointers):
-/// `None` when neither can be had ([`AT_BASE`] never replaces a mapping; where it is only a hint,
-/// a mapping the kernel put elsewhere is unmapped). The archive's regions and slean-olean-abi's
-/// region files and bytes are all mapped through it.
-pub fn map_at(
-    fd: std::os::fd::RawFd,
-    offset: u64,
-    len: usize,
-    at: u64,
-    anywhere: bool,
-) -> Option<*mut u8> {
-    let (anon, offset) = if fd < 0 {
-        (libc::MAP_ANONYMOUS, 0)
-    } else {
-        (0, offset as libc::off_t)
-    };
-    let flags = libc::MAP_PRIVATE | anon;
-    let rw = libc::PROT_READ | libc::PROT_WRITE;
-    // SAFETY: fresh private mappings (of the file, or anonymous) at ranges no mapping holds:
-    // `AT_BASE` never replaces one, one the kernel placed elsewhere is unmapped at once, and the
-    // fallback lets the kernel choose.
+/// `None` when neither can be had. Release with [`unmap_at`].
+pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Option<*mut u8> {
+    #[cfg(unix)]
+    {
+        let (anon, offset) = if fd < 0 {
+            (libc::MAP_ANONYMOUS, 0)
+        } else {
+            (0, offset as libc::off_t)
+        };
+        let flags = libc::MAP_PRIVATE | anon;
+        let rw = libc::PROT_READ | libc::PROT_WRITE;
+        // SAFETY: fresh private mappings (of the file, or anonymous) at ranges no mapping holds:
+        // `AT_BASE` never replaces one, one the kernel placed elsewhere is unmapped at once, and the
+        // fallback lets the kernel choose.
+        unsafe {
+            let p = libc::mmap(
+                at as *mut libc::c_void,
+                len,
+                rw,
+                flags | AT_BASE,
+                fd,
+                offset,
+            );
+            if p != libc::MAP_FAILED && p as u64 == at {
+                return Some(p as *mut u8);
+            }
+            if p != libc::MAP_FAILED {
+                libc::munmap(p, len);
+            }
+            if !anywhere {
+                return None;
+            }
+            let p = libc::mmap(std::ptr::null_mut(), len, rw, flags, fd, offset);
+            (p != libc::MAP_FAILED).then_some(p as *mut u8)
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Memory::{
+            CreateFileMappingW, FILE_MAP_COPY, MEM_COMMIT, MEM_RESERVE, MapViewOfFileEx,
+            PAGE_READWRITE, PAGE_WRITECOPY, VirtualAlloc,
+        };
+        // SAFETY: allocates private RW memory (`VirtualAlloc`) or a copy-on-write file view
+        // (`CreateFileMappingW` + `MapViewOfFileEx`, closing the mapping handle once mapped).
+        unsafe {
+            if fd < 0 {
+                let p = VirtualAlloc(
+                    at as *mut core::ffi::c_void,
+                    len,
+                    MEM_RESERVE | MEM_COMMIT,
+                    PAGE_READWRITE,
+                );
+                if !p.is_null() && p as u64 == at {
+                    return Some(p as *mut u8);
+                }
+                if !p.is_null() {
+                    windows_sys::Win32::System::Memory::VirtualFree(
+                        p,
+                        0,
+                        windows_sys::Win32::System::Memory::MEM_RELEASE,
+                    );
+                }
+                if !anywhere {
+                    return None;
+                }
+                let p = VirtualAlloc(
+                    core::ptr::null_mut(),
+                    len,
+                    MEM_RESERVE | MEM_COMMIT,
+                    PAGE_READWRITE,
+                );
+                return (!p.is_null()).then_some(p as *mut u8);
+            }
+            let hmap = CreateFileMappingW(
+                fd as _,
+                core::ptr::null(),
+                PAGE_WRITECOPY,
+                0,
+                0,
+                core::ptr::null(),
+            );
+            if hmap.is_null() {
+                return None;
+            }
+            let hi = (offset >> 32) as u32;
+            let lo = offset as u32;
+            let mut view = MapViewOfFileEx(
+                hmap,
+                FILE_MAP_COPY,
+                hi,
+                lo,
+                len,
+                at as *mut core::ffi::c_void,
+            );
+            if view.Value.is_null() && anywhere {
+                view = MapViewOfFileEx(hmap, FILE_MAP_COPY, hi, lo, len, core::ptr::null_mut());
+            }
+            CloseHandle(hmap);
+            (!view.Value.is_null()).then_some(view.Value as *mut u8)
+        }
+    }
+}
+
+/// Releases a region mapped by [`map_at`].
+///
+/// # Safety
+/// `ptr` and `len` came from one [`map_at`] call and nothing references the region afterward.
+pub unsafe fn unmap_at(ptr: *mut u8, len: usize) {
+    #[cfg(unix)]
+    // SAFETY: releases the exact `mmap` mapping returned by `map_at`.
     unsafe {
-        let p = libc::mmap(
-            at as *mut libc::c_void,
-            len,
-            rw,
-            flags | AT_BASE,
-            fd,
-            offset,
+        let r = libc::munmap(ptr as *mut libc::c_void, len);
+        assert!(r == 0, "munmap of a compacted region failed");
+    }
+    #[cfg(windows)]
+    // SAFETY: queries whether `ptr` is `MEM_PRIVATE` (`VirtualAlloc`) or a mapped file view
+    // (`MapViewOfFileEx`), and releases it with the matching Win32 call.
+    unsafe {
+        let _ = len;
+        use windows_sys::Win32::System::Memory::{
+            MEM_PRIVATE, MEM_RELEASE, MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS,
+            UnmapViewOfFile, VirtualFree, VirtualQuery,
+        };
+        let mut mbi: MEMORY_BASIC_INFORMATION = core::mem::zeroed();
+        let q = VirtualQuery(
+            ptr as *const core::ffi::c_void,
+            &mut mbi,
+            core::mem::size_of::<MEMORY_BASIC_INFORMATION>(),
         );
-        if p != libc::MAP_FAILED && p as u64 == at {
-            return Some(p as *mut u8);
+        if q != 0 && mbi.Type == MEM_PRIVATE {
+            let r = VirtualFree(ptr as *mut core::ffi::c_void, 0, MEM_RELEASE);
+            assert!(r != 0, "VirtualFree of a compacted region failed");
+        } else {
+            let r = UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS {
+                Value: ptr as *mut core::ffi::c_void,
+            });
+            assert!(r != 0, "UnmapViewOfFile of a compacted region failed");
         }
-        if p != libc::MAP_FAILED {
-            libc::munmap(p, len);
-        }
-        if !anywhere {
-            return None;
-        }
-        let p = libc::mmap(std::ptr::null_mut(), len, rw, flags, fd, offset);
-        (p != libc::MAP_FAILED).then_some(p as *mut u8)
     }
 }
 
@@ -539,7 +791,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
         if t.is_dir() {
             walk(&p, out)?;
         } else if t.is_file() {
-            let name = p.file_name().map(OsStr::as_bytes).unwrap_or_default();
+            let name = p.file_name().map(os_as_bytes).unwrap_or(Cow::Borrowed(&[]));
             if EXTENSIONS.iter().any(|x| name.ends_with(x.as_bytes())) {
                 out.push(p);
             }
@@ -590,7 +842,13 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
     let mut items: Vec<(Vec<u8>, PathBuf)> = files
         .into_iter()
         .filter_map(|f| {
-            let rel = f.strip_prefix(dir).ok()?.as_os_str().as_bytes().to_vec();
+            let mut rel = os_as_bytes(f.strip_prefix(dir).ok()?.as_os_str()).into_owned();
+            #[cfg(windows)]
+            for b in &mut rel {
+                if *b == b'\\' {
+                    *b = b'/';
+                }
+            }
             Some((rel, f))
         })
         .collect();
@@ -603,11 +861,19 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
         let mut names: Vec<u8> = Vec::new();
         let mut pos = HEADER as u64;
         if let Some(b) = base {
-            const FICLONE: libc::c_ulong = 0x4004_9409;
-            let cloned = b.with_file(|bf| {
-                // SAFETY: both descriptors are ours.
-                Some(unsafe { libc::ioctl(out.as_raw_fd(), FICLONE, bf.as_raw_fd()) } == 0)
-            });
+            #[cfg(target_os = "linux")]
+            let cloned = {
+                const FICLONE: libc::c_ulong = 0x4004_9409;
+                b.with_file(|bf| {
+                    // SAFETY: both descriptors are ours.
+                    Some(unsafe { libc::ioctl(out.as_raw_fd(), FICLONE, bf.as_raw_fd()) } == 0)
+                })
+            };
+            #[cfg(not(target_os = "linux"))]
+            let cloned: Option<bool> = {
+                let _ = b;
+                Some(false)
+            };
             if cloned != Some(true) {
                 return Err(format!("{}: cannot clone the archive", dir.display()));
             }
@@ -618,7 +884,7 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
         let mut live = HEADER as u64;
         for (rel, f) in &items {
             if let Some(e) = base.and_then(|b| b.find(rel))
-                && FileId::of_path(f.as_os_str().as_bytes()) == Some(e.source)
+                && FileId::of_path(&os_as_bytes(f.as_os_str())) == Some(e.source)
             {
                 let id = e.source;
                 records.extend_from_slice(&(names.len() as u32).to_le_bytes());
@@ -654,7 +920,7 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
             };
             let id = FileId::of_metadata(&meta);
             let mut header = [0u8; crate::header::HEADER_SIZE];
-            if src.read_exact_at(&mut header, 0).is_err() || &header[..5] != b"olean" {
+            if file_read_exact_at(&src, &mut header, 0).is_err() || &header[..5] != b"olean" {
                 stats.skipped += 1;
                 continue;
             }
@@ -679,9 +945,9 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
                 }
             }
             if tail > 0 {
-                let mut block = [0u8; PAGE as usize];
-                src.read_exact_at(&mut block[..tail], off_in as u64)
-                    .and_then(|()| out.write_all_at(&block, off_out as u64))
+                let mut block = vec![0u8; PAGE as usize];
+                file_read_exact_at(&src, &mut block[..tail], off_in as u64)
+                    .and_then(|()| file_write_all_at(&out, &block, off_out as u64))
                     .map_err(|e| format!("{}: copy failed: {e}", f.display()))?;
             }
             records.extend_from_slice(&(names.len() as u32).to_le_bytes());
@@ -715,8 +981,7 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
         let rec_off = pos;
         let names_off = rec_off + records.len() as u64;
         let w = |b: &[u8], at: u64| -> Result<(), String> {
-            out.write_all_at(b, at)
-                .map_err(|_| format!("{}: write failed", tmp.display()))
+            file_write_all_at(&out, b, at).map_err(|_| format!("{}: write failed", tmp.display()))
         };
         w(&records, rec_off)?;
         w(&names, names_off)?;
@@ -730,6 +995,7 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
         w(&h, 0)?;
         out.flush().map_err(err)?;
         out.sync_data().map_err(err)?;
+        drop(out);
         std::fs::rename(&tmp, dir.join(FILE_NAME)).map_err(err)?;
         Ok(stats)
     })();
@@ -751,7 +1017,7 @@ pub fn shared_existing(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
     {
         return Some(a.clone());
     }
-    let a = Arc::new(Archive::open(Path::new(OsStr::from_bytes(dir)))?);
+    let a = Arc::new(Archive::open(Path::new(&*os_from_bytes(dir)))?);
     Some(
         shared_memo()
             .lock()
@@ -787,7 +1053,7 @@ pub fn shared(dir: &[u8]) -> Option<std::sync::Arc<Archive>> {
     {
         return a.clone();
     }
-    let a = Archive::open(Path::new(OsStr::from_bytes(dir))).map(Arc::new);
+    let a = Archive::open(Path::new(&*os_from_bytes(dir))).map(Arc::new);
     let mut memo = memo.lock().unwrap_or_else(|e| e.into_inner());
     let e = memo.entry(dir.to_vec()).or_insert_with(|| a.clone());
     if e.as_ref().is_some_and(|x| x.is_gone()) {
@@ -834,7 +1100,7 @@ pub fn write_content_addressed(dir: &Path, regions: &[(&str, &[u8])]) -> std::io
             if !base.is_multiple_of(PAGE) {
                 return Err(bad(format!("{name}: base address not page-aligned")));
             }
-            out.write_all_at(bytes, pos)?;
+            file_write_all_at(&out, bytes, pos)?;
             records.extend_from_slice(&(names.len() as u32).to_le_bytes());
             records.extend_from_slice(&(name.len() as u32).to_le_bytes());
             for w in [bytes.len() as u64, base, pos, 0, 0, 0, 0, 0, 0] {
@@ -844,8 +1110,8 @@ pub fn write_content_addressed(dir: &Path, regions: &[(&str, &[u8])]) -> std::io
             pos = (pos + bytes.len() as u64).div_ceil(PAGE) * PAGE;
         }
         let (rec_off, names_off) = (pos, pos + records.len() as u64);
-        out.write_all_at(&records, rec_off)?;
-        out.write_all_at(&names, names_off)?;
+        file_write_all_at(&out, &records, rec_off)?;
+        file_write_all_at(&out, &names, names_off)?;
         let mut h = Vec::with_capacity(52);
         h.extend_from_slice(MAGIC);
         h.extend_from_slice(&VERSION.to_le_bytes());
@@ -854,7 +1120,8 @@ pub fn write_content_addressed(dir: &Path, regions: &[(&str, &[u8])]) -> std::io
             h.extend_from_slice(&v.to_le_bytes());
         }
         h.extend_from_slice(&FLAG_CONTENT.to_le_bytes());
-        out.write_all_at(&h, 0)?;
+        file_write_all_at(&out, &h, 0)?;
+        drop(out);
         std::fs::rename(&tmp, dir.join(FILE_NAME))
     })();
     if result.is_err() {
@@ -871,7 +1138,7 @@ pub fn read_content_addressed(path: &Path) -> Option<Vec<u8>> {
     if !a.content_addressed() {
         return None;
     }
-    let e = a.find(path.file_name()?.as_bytes())?;
+    let e = a.find(&os_as_bytes(path.file_name()?))?;
     a.read_at(&e, 0, e.size as usize)
 }
 
@@ -938,28 +1205,83 @@ pub fn is_current(dir: &Path) -> bool {
         let Ok(rel) = f.strip_prefix(dir) else {
             return false;
         };
-        a.find(rel.as_os_str().as_bytes())
-            .is_some_and(|e| FileId::of_path(f.as_os_str().as_bytes()) == Some(e.source))
+        let mut rel_b = os_as_bytes(rel.as_os_str()).into_owned();
+        #[cfg(windows)]
+        for b in &mut rel_b {
+            if *b == b'\\' {
+                *b = b'/';
+            }
+        }
+        a.find(&rel_b)
+            .is_some_and(|e| FileId::of_path(&os_as_bytes(f.as_os_str())) == Some(e.source))
     })
 }
 
 /// Whether `dir`'s filesystem shares blocks between files (`FICLONE` on two temporary files),
 /// which makes an archive nearly free in disk and time.
 pub fn shares_blocks(dir: &Path) -> bool {
-    const FICLONE: libc::c_ulong = 0x4004_9409;
-    let src = dir.join(format!("{FILE_NAME}.probe-src.{}", std::process::id()));
-    let dst = dir.join(format!("{FILE_NAME}.probe-dst.{}", std::process::id()));
-    let shares = (|| -> std::io::Result<bool> {
-        std::fs::write(&src, [0u8; 4096])?;
-        let s = std::fs::File::open(&src)?;
-        let d = std::fs::File::create(&dst)?;
-        // SAFETY: FICLONE takes two open file descriptors, both owned by this closure.
-        Ok(unsafe { libc::ioctl(d.as_raw_fd(), FICLONE, s.as_raw_fd()) } == 0)
-    })()
-    .unwrap_or(false);
-    let _ = std::fs::remove_file(&src);
-    let _ = std::fs::remove_file(&dst);
-    shares
+    #[cfg(target_os = "linux")]
+    {
+        const FICLONE: libc::c_ulong = 0x4004_9409;
+        let src = dir.join(format!("{FILE_NAME}.probe-src.{}", std::process::id()));
+        let dst = dir.join(format!("{FILE_NAME}.probe-dst.{}", std::process::id()));
+        let shares = (|| -> std::io::Result<bool> {
+            std::fs::write(&src, [0u8; 4096])?;
+            let s = std::fs::File::open(&src)?;
+            let d = std::fs::File::create(&dst)?;
+            // SAFETY: FICLONE takes two open file descriptors, both owned by this closure.
+            Ok(unsafe { libc::ioctl(d.as_raw_fd(), FICLONE, s.as_raw_fd()) } == 0)
+        })()
+        .unwrap_or(false);
+        let _ = std::fs::remove_file(&src);
+        let _ = std::fs::remove_file(&dst);
+        shares
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = dir;
+        false
+    }
+}
+
+/// Windows boot identifier (seconds since epoch minus uptime, bucketed to 10s, matching macOS).
+#[cfg(windows)]
+pub(crate) fn win_boot_id() -> String {
+    // SAFETY: `GetTickCount64` takes no arguments.
+    let since_boot =
+        unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount64() } / 1000;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if since_boot > 0 && now > since_boot {
+        return format!("win-{}", (now - since_boot) / 10);
+    }
+    String::new()
+}
+
+/// Whether no Windows process with `pid` is currently running.
+#[cfg(windows)]
+pub fn win_process_exited(pid: u32) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, GetLastError};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    const STILL_ACTIVE: u32 = 259;
+    if pid == 0 {
+        return true;
+    }
+    // SAFETY: opens `pid` with query-only rights, checks its exit code, and closes the handle.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return GetLastError() == ERROR_INVALID_PARAMETER;
+        }
+        let mut code: u32 = 0;
+        let ok = GetExitCodeProcess(h, &mut code) != 0;
+        CloseHandle(h);
+        ok && code != STILL_ACTIVE
+    }
 }
 
 #[cfg(test)]
@@ -1115,11 +1437,11 @@ mod content_addressed_tests {
     /// the archive now there, or finds none.
     #[test]
     fn the_memo_opens_a_gone_archive_afresh() {
-        use std::os::unix::ffi::OsStrExt;
         let dir = std::env::temp_dir().join(format!("slean-archive-gone-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let key = dir.as_os_str().as_bytes();
+        let key_cow = os_as_bytes(dir.as_os_str());
+        let key = key_cow.as_ref();
         let a = region(6 << 40, 1, 3000);
         write_content_addressed(&dir, &[("m.olean", &a)]).unwrap();
         let first = shared(key).unwrap();
@@ -1201,7 +1523,7 @@ mod content_addressed_tests {
             assert_eq!(&read_content_addressed(&dir.join(name)).unwrap(), bytes);
             // Its identity, as a reader records it (an import image keys on it).
             assert_eq!(
-                FileId::of_path(dir.join(name).as_os_str().as_bytes()),
+                FileId::of_path(&os_as_bytes(dir.join(name).as_os_str())),
                 Some(e.source)
             );
             // Found and parsed (a fake region's header is refused, not missing).

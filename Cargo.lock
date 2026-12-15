@@ -1200,6 +1200,7 @@ name = "slean-config"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "getrandom",
 ]
 
 [[package]]
@@ -1563,6 +1564,7 @@ dependencies = [
  "slean-olean-abi",
  "slean-rt",
  "slean-term",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1898,6 +1900,7 @@ dependencies = [
  "slean-config",
  "slean-ndjson",
  "slean-term",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1919,6 +1922,7 @@ dependencies = [
  "slean-rt",
  "slean-term",
  "slean-version",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

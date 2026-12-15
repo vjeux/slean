@@ -15,16 +15,29 @@ pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 
 use std::ffi::OsString;
-use std::io::{Read, Write};
+#[cfg(unix)]
+use std::io::Read;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// `$<xdg>/slean`, else `$HOME/<fallback>/slean`, `var` reading the environment; an empty value
-/// is no value (the XDG base directory rule).
+/// is no value (the XDG base directory rule). On Windows, also falls back to `%LOCALAPPDATA%`
+/// (cache) / `%APPDATA%` (config) or `%USERPROFILE%/<fallback>` (spec 035 FR11).
 fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -> Option<PathBuf> {
     let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    set(xdg)
-        .or_else(|| set("HOME").map(|h| h.join(fallback)))
-        .map(|d| d.join("slean"))
+    let base = set(xdg).or_else(|| set("HOME").map(|h| h.join(fallback)));
+    #[cfg(windows)]
+    let base = base
+        .or_else(|| {
+            let win_var = if xdg == "XDG_CACHE_HOME" {
+                "LOCALAPPDATA"
+            } else {
+                "APPDATA"
+            };
+            set(win_var)
+        })
+        .or_else(|| set("USERPROFILE").map(|h| h.join(fallback)));
+    base.map(|d| d.join("slean"))
 }
 
 /// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
@@ -127,9 +140,12 @@ fn make_secret(path: &Path) -> Result<(), String> {
         .create(dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut secret = [0u8; 32];
+    #[cfg(unix)]
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut secret))
         .map_err(|e| format!("/dev/urandom: {e}"))?;
+    #[cfg(windows)]
+    getrandom::fill(&mut secret).map_err(|e| format!("system randomness: {e}"))?;
     let tmp = dir.join(format!(
         ".key.{}.{:?}",
         std::process::id(),

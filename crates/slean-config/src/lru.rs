@@ -264,7 +264,13 @@ mod tests {
         }
         let names: Vec<String> = stale_entries(&root, Some(&conf), "olean-validated-v2")
             .iter()
-            .map(|p| p.strip_prefix(&d).unwrap().display().to_string())
+            .map(|p| {
+                p.strip_prefix(&d)
+                    .unwrap()
+                    .display()
+                    .to_string()
+                    .replace('\\', "/")
+            })
             .collect();
         assert_eq!(
             names,
@@ -295,7 +301,21 @@ mod tests {
         // Made old (in the past by more than YOUNG), the directory goes whole and first.
         let old = SystemTime::now() - YOUNG - Duration::from_secs(60);
         for p in [d.join("pkg").join("x"), d.join("pkg")] {
+            #[cfg(unix)]
             std::fs::File::open(&p).unwrap().set_modified(old).unwrap();
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+                const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
+                std::fs::OpenOptions::new()
+                    .access_mode(FILE_WRITE_ATTRIBUTES)
+                    .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                    .open(&p)
+                    .unwrap()
+                    .set_modified(old)
+                    .unwrap();
+            }
         }
         assert_eq!(evict_lru(&d, 1500, &[]), (1, 3000));
         assert!(!d.join("pkg").exists() && d.join("y").exists());

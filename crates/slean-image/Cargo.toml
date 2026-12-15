@@ -21,6 +21,9 @@ lean-obj = { path = "../lean-obj" }
 # covers (spec 003 FR14, spec 011 FR11 and FR18).
 blake3 = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_LibraryLoader"] }
+
 [dev-dependencies]
 # Tests link slean-rt's own runtime.
 slean-rt = { path = "../slean-rt", features = ["abi"] }

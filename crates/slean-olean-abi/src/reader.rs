@@ -10,6 +10,7 @@ use crate::archive::FileId;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
 use slean_rt::lean::*;
+#[cfg(unix)]
 use std::ffi::{CStr, CString};
 use std::sync::OnceLock;
 
@@ -28,10 +29,12 @@ pub struct Loaded {
 }
 
 /// The calling thread's `errno` (portable: glibc's `__errno_location`, macOS's `__error`).
+#[cfg(unix)]
 fn errno() -> libc::c_int {
     std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
+#[cfg(unix)]
 fn strerror() -> String {
     // SAFETY: `strerror` returns a valid C string.
     unsafe {
@@ -42,6 +45,7 @@ fn strerror() -> String {
 }
 
 /// `readn`: read until `buf` is full, end of file or an error (then -1).
+#[cfg(unix)]
 fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
     let mut done = 0usize;
     while done < buf.len() {
@@ -67,8 +71,10 @@ fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
     done as isize
 }
 
+#[cfg(unix)]
 struct Fd(libc::c_int);
 
+#[cfg(unix)]
 impl Drop for Fd {
     fn drop(&mut self) {
         // SAFETY: our descriptor.
@@ -97,8 +103,7 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     // SAFETY: see the caller's contract.
     unsafe {
         if is_mmap {
-            let r = libc::munmap(buffer as *mut libc::c_void, size);
-            assert!(r == 0, "munmap of a compacted region failed");
+            slean_olean::archive::unmap_at(buffer, size);
         } else {
             libc::free(buffer as *mut libc::c_void);
         }
@@ -151,52 +156,111 @@ pub unsafe fn read_file_with(
     {
         return r;
     }
-    let cpath =
-        CString::new(path).map_err(|_| format!("failed to open file '{path}': invalid path"))?;
-    // SAFETY: a valid C string.
-    let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
-    if fd < 0 {
-        return Err(format!("failed to open file '{path}': {}", strerror()));
-    }
-    let fd = Fd(fd);
-    // SAFETY: `st` is written by fstat.
-    let mut st: libc::stat = unsafe { std::mem::zeroed() };
-    if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
-        return Err(format!("failed to stat file '{path}': {}", strerror()));
-    }
-    let file_id = Some(FileId::of_stat(&st));
-    identities()
-        .lock()
-        .unwrap()
-        .insert(path.as_bytes().into(), file_id.unwrap());
-    let size = st.st_size as usize;
-    let mut header = [0u8; HEADER_SIZE];
-    let n = readn(fd.0, &mut header);
-    if n < 0 {
-        return Err(format!("failed to read file '{path}': {}", strerror()));
-    }
-    let (version, base_addr) = region_header(path, &header[..n as usize])?;
+    #[cfg(unix)]
+    let (file_id, size, version, base_addr, buffer, is_mmap) = {
+        let cpath = CString::new(path)
+            .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
+        // SAFETY: a valid C string.
+        let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+        if fd < 0 {
+            return Err(format!("failed to open file '{path}': {}", strerror()));
+        }
+        let fd = Fd(fd);
+        // SAFETY: `st` is written by fstat.
+        let mut st: libc::stat = unsafe { std::mem::zeroed() };
+        if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
+            return Err(format!("failed to stat file '{path}': {}", strerror()));
+        }
+        let file_id = Some(FileId::of_stat(&st));
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.as_bytes().into(), file_id.unwrap());
+        let size = st.st_size as usize;
+        let mut header = [0u8; HEADER_SIZE];
+        let n = readn(fd.0, &mut header);
+        if n < 0 {
+            return Err(format!("failed to read file '{path}': {}", strerror()));
+        }
+        let (version, base_addr) = region_header(path, &header[..n as usize])?;
 
-    // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
-    // fixup walk may write into the mapping.
-    let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
-        .unwrap_or(std::ptr::null_mut());
-    let is_mmap = !buffer.is_null();
-    if buffer.is_null() {
-        // SAFETY: a heap buffer of `size` bytes, filled from the file.
-        unsafe {
-            buffer = libc::malloc(size.max(1)) as *mut u8;
-            if buffer.is_null() {
-                return Err(format!("failed to read file '{path}'"));
-            }
-            libc::lseek(fd.0, 0, libc::SEEK_SET);
-            let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
-            if r < 0 || r as usize != size {
-                libc::free(buffer as *mut libc::c_void);
-                return Err(format!("failed to read file '{path}'"));
+        // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
+        // fixup walk may write into the mapping.
+        let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
+            .unwrap_or(std::ptr::null_mut());
+        let is_mmap = !buffer.is_null();
+        if buffer.is_null() {
+            // SAFETY: a heap buffer of `size` bytes, filled from the file.
+            unsafe {
+                buffer = libc::malloc(size.max(1)) as *mut u8;
+                if buffer.is_null() {
+                    return Err(format!("failed to read file '{path}'"));
+                }
+                libc::lseek(fd.0, 0, libc::SEEK_SET);
+                let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
+                if r < 0 || r as usize != size {
+                    libc::free(buffer as *mut libc::c_void);
+                    return Err(format!("failed to read file '{path}'"));
+                }
             }
         }
-    }
+        (file_id, size, version, base_addr, buffer, is_mmap)
+    };
+    #[cfg(windows)]
+    let (file_id, size, version, base_addr, buffer, is_mmap) = {
+        use std::io::{Read, Seek, SeekFrom};
+        use std::os::windows::io::AsRawHandle;
+        let mut file =
+            std::fs::File::open(path).map_err(|e| format!("failed to open file '{path}': {e}"))?;
+        let meta = file
+            .metadata()
+            .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
+        let file_id = Some(FileId::of_metadata(&meta));
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.as_bytes().into(), file_id.unwrap());
+        let size = meta.len() as usize;
+        let mut header = [0u8; HEADER_SIZE];
+        let mut n = 0usize;
+        while n < HEADER_SIZE {
+            let r = file
+                .read(&mut header[n..])
+                .map_err(|e| format!("failed to read file '{path}': {e}"))?;
+            if r == 0 {
+                break;
+            }
+            n += r;
+        }
+        let (version, base_addr) = region_header(path, &header[..n])?;
+        let mut buffer = slean_olean::archive::map_at(
+            file.as_raw_handle() as isize,
+            0,
+            size,
+            base_addr as u64,
+            false,
+        )
+        .unwrap_or(std::ptr::null_mut());
+        let is_mmap = !buffer.is_null();
+        if buffer.is_null() {
+            // SAFETY: allocates a `size`-byte buffer via `libc::malloc`, filled from `file`.
+            unsafe {
+                buffer = libc::malloc(size.max(1)) as *mut u8;
+                if buffer.is_null() {
+                    return Err(format!("failed to read file '{path}'"));
+                }
+                let ok = file.seek(SeekFrom::Start(0)).is_ok()
+                    && file
+                        .read_exact(std::slice::from_raw_parts_mut(buffer, size))
+                        .is_ok();
+                if !ok {
+                    libc::free(buffer as *mut libc::c_void);
+                    return Err(format!("failed to read file '{path}'"));
+                }
+            }
+        }
+        (file_id, size, version, base_addr, buffer, is_mmap)
+    };
     // SAFETY: the buffer holds the file's `size` bytes.
     unsafe {
         finish(
@@ -283,7 +347,7 @@ unsafe fn from_archive(
         let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
         let ok = region_header(path, header).is_ok_and(|(_, base)| base as u64 == e.base_addr);
         if !ok {
-            libc::munmap(buffer as *mut libc::c_void, size);
+            slean_olean::archive::unmap_at(buffer, size);
             return None;
         }
         identities()
@@ -692,6 +756,7 @@ unsafe fn finish(
     match unsafe {
         let root = r.read(&lib_relocs, closure_table);
         if release_pages && root.is_ok() {
+            #[cfg(unix)]
             libc::madvise(buffer.cast(), size, libc::MADV_DONTNEED);
         }
         root

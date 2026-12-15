@@ -477,22 +477,55 @@ struct DlInfo {
 }
 
 fn dl_info(f: *const core::ffi::c_void) -> Option<DlInfo> {
-    // SAFETY: `dladdr` only reads the address and writes `info`; when it succeeds, its non-null
-    // `dli_sname` and `dli_fname` are NUL-terminated strings owned by the loader, alive while the
-    // object stays loaded (libraries are never unloaded here), copied before returning.
+    // SAFETY: queries the loaded image containing `f` (`dladdr` on Unix; `GetModuleHandleExW` +
+    // `GetModuleFileNameW` on Windows) into local buffers.
     unsafe {
-        let mut info: libc::Dl_info = std::mem::zeroed();
-        if libc::dladdr(f, &mut info) == 0 {
-            return None;
+        #[cfg(unix)]
+        {
+            let mut info: libc::Dl_info = std::mem::zeroed();
+            if libc::dladdr(f, &mut info) == 0 {
+                return None;
+            }
+            let s = |p: *const std::ffi::c_char| {
+                (!p.is_null()).then(|| CStr::from_ptr(p).to_string_lossy().into_owned())
+            };
+            Some(DlInfo {
+                file: s(info.dli_fname).unwrap_or_default(),
+                base: info.dli_fbase as usize,
+                symbol: s(info.dli_sname).map(|n| (n, info.dli_saddr as usize)),
+            })
         }
-        let s = |p: *const std::ffi::c_char| {
-            (!p.is_null()).then(|| CStr::from_ptr(p).to_string_lossy().into_owned())
-        };
-        Some(DlInfo {
-            file: s(info.dli_fname).unwrap_or_default(),
-            base: info.dli_fbase as usize,
-            symbol: s(info.dli_sname).map(|n| (n, info.dli_saddr as usize)),
-        })
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::LibraryLoader::{
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW,
+                GetModuleHandleExW,
+            };
+            let mut hmod = core::ptr::null_mut();
+            if GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                    | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                f as *const u16,
+                &mut hmod,
+            ) == 0
+                || hmod.is_null()
+            {
+                return None;
+            }
+            let mut buf = vec![0u16; 1024];
+            let n = GetModuleFileNameW(hmod, buf.as_mut_ptr(), buf.len() as u32) as usize;
+            let file = if n > 0 && n < buf.len() {
+                String::from_utf16_lossy(&buf[..n])
+            } else {
+                String::new()
+            };
+            Some(DlInfo {
+                file,
+                base: hmod as usize,
+                symbol: None,
+            })
+        }
     }
 }
 
@@ -1017,29 +1050,45 @@ pub unsafe fn save_image(
         let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
         // spec 003 FR14: only this user may write it (a load refuses an image others may write)
         let written = {
-            use std::os::unix::fs::OpenOptionsExt;
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&tmp)
+            let mut opts = std::fs::OpenOptions::new();
+            opts.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o600);
+            }
+            opts.open(&tmp)
         }
         .and_then(|mut f| {
             f.write_all(&bytes)?;
             f.sync_data()?;
-            Ok(f)
+            #[cfg(unix)]
+            {
+                Ok(f)
+            }
+            #[cfg(windows)]
+            {
+                drop(f);
+                Ok(())
+            }
         });
-        let f = match written.and_then(|f| std::fs::rename(&tmp, path).map(|()| f)) {
-            Ok(f) => f,
+        #[cfg(unix)]
+        let meta = match written.and_then(|f| std::fs::rename(&tmp, path).map(|()| f)) {
+            Ok(f) => f.metadata().ok(),
             Err(e) => {
                 let _ = std::fs::remove_file(&tmp);
                 return Err(format!("{}: {e}", path.display()));
             }
         };
-        // The marker of the image as renamed (renaming may change its change time), from the file
-        // this process wrote and still holds: no later replacement of the name can take it.
-        if let Ok(meta) = f.metadata() {
+        #[cfg(windows)]
+        let meta = match written.and_then(|()| std::fs::rename(&tmp, path)) {
+            Ok(()) => std::fs::metadata(path).ok(),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(format!("{}: {e}", path.display()));
+            }
+        };
+        if let Some(meta) = meta {
             write_marker(&marker_path(path), &verify::marker(&key, &meta));
         }
         Ok(())
@@ -1091,7 +1140,11 @@ pub unsafe fn load_image_why(
             .map_err(|e| format!("{}: {e}", path.display()))?;
         // The image is mapped copy-on-write: a write to the file after it is authenticated would
         // show in the mapping. Only this user may write it (its owner, not writable by others).
-        verify::writable_only_by_owner(&meta, libc::geteuid())?;
+        #[cfg(unix)]
+        let euid = libc::geteuid();
+        #[cfg(not(unix))]
+        let euid = 0u32;
+        verify::writable_only_by_owner(&meta, euid)?;
         // Authenticated by its marker (its MAC was checked at this identity before), else by its MAC,
         // after which the marker is written for later loads.
         let marker = marker_path(path);
@@ -1105,18 +1158,7 @@ pub unsafe fn load_image_why(
         };
         drop(file);
         // the file that was authenticated: the reader must map that one (not a replacement), unchanged
-        let authenticated = {
-            use std::os::unix::fs::MetadataExt;
-            slean_olean_abi::archive::FileId {
-                size: meta.size(),
-                mtime: meta.mtime(),
-                mtime_ns: meta.mtime_nsec() as u64,
-                ctime: meta.ctime(),
-                ctime_ns: meta.ctime_nsec() as u64,
-                dev: meta.dev(),
-                ino: meta.ino(),
-            }
-        };
+        let authenticated = slean_olean_abi::archive::FileId::of_metadata(&meta);
         let code = resolve_code(&names)?;
         let mac_time = t_mac.elapsed();
         let stats = slean_config::log("image-stats").is_some();
@@ -1309,15 +1351,15 @@ pub fn marker_path(image: &Path) -> PathBuf {
 /// Writes the marker file `path` (mode 0600, through a temporary name), best effort: without it the
 /// next load checks the image's MAC again.
 fn write_marker(path: &Path, m: &[u8; 32]) {
-    use std::os::unix::fs::OpenOptionsExt;
     let tmp = path.with_extension(format!("ok.tmp.{}", std::process::id()));
-    let written = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&tmp)
-        .and_then(|mut f| f.write_all(m));
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let written = opts.open(&tmp).and_then(|mut f| f.write_all(m));
     if written.and_then(|_| std::fs::rename(&tmp, path)).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
@@ -1681,22 +1723,31 @@ pub unsafe extern "C" fn slean_import_image_save(
 /// `import Lean`. The child that saves dies after 10 minutes, should it wait for a lock a thread
 /// of this process held at the fork.
 fn in_background(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
-    if slean_config::debug("image-sync") || !cfg!(target_os = "linux") {
-        return false;
+    #[cfg(target_os = "linux")]
+    {
+        if slean_config::debug("image-sync") {
+            return false;
+        }
+        // Only when every other thread of the process is known to hold nothing: the task manager's idle
+        // workers and the threads waiting for a task, kept so (its lock held across the fork), and
+        // `lean_main`'s own thread, blocked joining the shell's. Another thread (a busy worker, a pool
+        // of another library) may hold a lock of the C library, its loader or Rust's, which the children
+        // would wait for.
+        slean_rt::task::with_workers_parked(|holding_nothing| {
+            let known = 1 + holding_nothing + usize::from(slean_rt::init::waiting_main_thread());
+            threads() == Some(known) && fork_save(save, lock)
+        })
+        .unwrap_or(false)
     }
-    // Only when every other thread of the process is known to hold nothing: the task manager's idle
-    // workers and the threads waiting for a task, kept so (its lock held across the fork), and
-    // `lean_main`'s own thread, blocked joining the shell's. Another thread (a busy worker, a pool
-    // of another library) may hold a lock of the C library, its loader or Rust's, which the children
-    // would wait for.
-    slean_rt::task::with_workers_parked(|holding_nothing| {
-        let known = 1 + holding_nothing + usize::from(slean_rt::init::waiting_main_thread());
-        threads() == Some(known) && fork_save(save, lock)
-    })
-    .unwrap_or(false)
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (save, lock);
+        false
+    }
 }
 
 /// This process's threads (`/proc/self/status`).
+#[cfg(target_os = "linux")]
 fn threads() -> Option<usize> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     status
@@ -1708,6 +1759,7 @@ fn threads() -> Option<usize> {
 }
 
 /// The forks of [`in_background`]: whether the child that saves was started.
+#[cfg(target_os = "linux")]
 fn fork_save(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
     // SAFETY: the children call only `save` (allocating from this thread's heap, which
     // `fork_with_allocator` keeps usable, and from the C library, whose own locks `fork` resets)

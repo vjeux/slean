@@ -111,10 +111,38 @@ fn same_mac(a: &[u8; 32], b: &[u8; 32]) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+fn file_read_exact_at(
+    file: &std::fs::File,
+    mut buf: &mut [u8],
+    mut offset: u64,
+) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileExt;
+        let _ = &mut offset;
+        file.read_exact_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt;
+        while !buf.is_empty() {
+            let n = file.seek_read(buf, offset)?;
+            if n == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "failed to fill whole buffer",
+                ));
+            }
+            buf = &mut buf[n..];
+            offset += n as u64;
+        }
+        Ok(())
+    }
+}
+
 /// The MAC of the first `len` bytes of `file` under `key`, as [`mac`] computes it over them: each
 /// thread reads its parts (`pread`) and hashes them, so the file is never copied whole.
 fn mac_file(file: &std::fs::File, len: u64, key: &[u8; 32]) -> Result<[u8; MAC_LEN], String> {
-    use std::os::unix::fs::FileExt;
     let len = usize::try_from(len).map_err(|_| "image too large")?;
     let nparts = len.div_ceil(MAC_PART);
     let threads = threads().min(nparts.max(1));
@@ -129,10 +157,7 @@ fn mac_file(file: &std::fs::File, len: u64, key: &[u8; 32]) -> Result<[u8; MAC_L
                 for (j, d) in out.iter_mut().enumerate() {
                     let i = t * per + j;
                     let n = MAC_PART.min(len - i * MAC_PART);
-                    if file
-                        .read_exact_at(&mut buf[..n], (i * MAC_PART) as u64)
-                        .is_err()
-                    {
+                    if file_read_exact_at(file, &mut buf[..n], (i * MAC_PART) as u64).is_err() {
                         failed.store(true, std::sync::atomic::Ordering::Relaxed);
                         return;
                     }
@@ -172,10 +197,8 @@ pub fn open_sealed(
 
 /// `n` bytes of `file` at `o`.
 fn read_at(file: &std::fs::File, o: u64, n: usize) -> Result<Vec<u8>, String> {
-    use std::os::unix::fs::FileExt;
     let mut b = vec![0u8; n];
-    file.read_exact_at(&mut b, o)
-        .map_err(|_| "truncated image".to_string())?;
+    file_read_exact_at(file, &mut b, o).map_err(|_| "truncated image".to_string())?;
     Ok(b)
 }
 
@@ -261,16 +284,16 @@ pub fn unseal<'a>(bytes: &'a [u8], key: &[u8; 32]) -> Result<&'a [u8], String> {
 /// A file's identity, as bytes: device, inode, size, and modification and change times (seconds and
 /// nanoseconds). A write to the file changes its change time, which no user can set.
 pub fn identity_bytes(meta: &std::fs::Metadata) -> [u8; 56] {
-    use std::os::unix::fs::MetadataExt;
+    let id = slean_olean_abi::archive::FileId::of_metadata(meta);
     let mut b = [0u8; 56];
     for (i, v) in [
-        meta.dev(),
-        meta.ino(),
-        meta.size(),
-        meta.mtime() as u64,
-        meta.mtime_nsec() as u64,
-        meta.ctime() as u64,
-        meta.ctime_nsec() as u64,
+        id.dev,
+        id.ino,
+        id.size,
+        id.mtime as u64,
+        id.mtime_ns,
+        id.ctime as u64,
+        id.ctime_ns,
     ]
     .into_iter()
     .enumerate()
@@ -299,19 +322,24 @@ pub fn marker_matches(key: &[u8; 32], meta: &std::fs::Metadata, stored: &[u8]) -
 /// write the file would show in the mapping (a file in a shared directory owned by someone else,
 /// even a byte-for-byte copy of a valid image, is refused).
 pub fn writable_only_by_owner(meta: &std::fs::Metadata, euid: u32) -> Result<(), String> {
-    use std::os::unix::fs::MetadataExt;
-    if meta.uid() != euid {
-        return Err(format!(
-            "the image is owned by uid {}, not this user",
-            meta.uid()
-        ));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.uid() != euid {
+            return Err(format!(
+                "the image is owned by uid {}, not this user",
+                meta.uid()
+            ));
+        }
+        if meta.mode() & 0o022 != 0 {
+            return Err(format!(
+                "others may write the image (mode {:o})",
+                meta.mode() & 0o777
+            ));
+        }
     }
-    if meta.mode() & 0o022 != 0 {
-        return Err(format!(
-            "others may write the image (mode {:o})",
-            meta.mode() & 0o777
-        ));
-    }
+    #[cfg(not(unix))]
+    let _ = (meta, euid);
     Ok(())
 }
 

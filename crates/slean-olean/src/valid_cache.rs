@@ -23,9 +23,18 @@
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+
+fn private_mode(opts: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
+    #[cfg(unix)]
+    {
+        opts.mode(0o600);
+    }
+    opts
+}
 
 /// What a region may hold besides data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -375,11 +384,8 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     static APPEND: Mutex<()> = Mutex::new(());
     let pending = {
         let _turn = APPEND.lock().unwrap_or_else(|e| e.into_inner());
-        let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .mode(0o600)
-            .open(&path)
+        let Ok(mut f) =
+            private_mode(std::fs::OpenOptions::new().create(true).append(true)).open(&path)
         else {
             return;
         };
@@ -494,10 +500,7 @@ fn merge(log: &Path, index: &Path, max: usize) -> std::io::Result<()> {
 fn begin_merge(log: &Path, index: &Path) -> std::io::Result<Option<Pending>> {
     let lock = with_suffix(index, ".lock");
     let take = || {
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
+        private_mode(std::fs::OpenOptions::new().write(true).create_new(true))
             .open(&lock)
             .and_then(|mut f| f.write_all(&lock_owner()))
     };
@@ -572,23 +575,32 @@ fn boot_id() -> String {
         }
         String::new()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        crate::archive::win_boot_id()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .map(|s| s.trim().to_string())
         .unwrap_or_default()
 }
 
-/// Whether no process `pid` exists on this machine: `kill(pid, 0)` answers "no such process" (a
-/// process of another user answers "not permitted": it exists). Linux and macOS alike, where
-/// looking for `/proc/<pid>` would find no process.
+/// Whether no process `pid` exists on this machine.
 fn process_exited(pid: u32) -> bool {
-    match i32::try_from(pid) {
-        Ok(p) if p > 0 => {
-            nix::sys::signal::kill(nix::unistd::Pid::from_raw(p), None)
-                == Err(nix::errno::Errno::ESRCH)
+    #[cfg(unix)]
+    {
+        match i32::try_from(pid) {
+            Ok(p) if p > 0 => {
+                nix::sys::signal::kill(nix::unistd::Pid::from_raw(p), None)
+                    == Err(nix::errno::Errno::ESRCH)
+            }
+            // No process has such an id.
+            _ => true,
         }
-        // No process has such an id.
-        _ => true,
+    }
+    #[cfg(windows)]
+    {
+        crate::archive::win_process_exited(pid)
     }
 }
 
@@ -651,13 +663,14 @@ fn finish_merge(p: Pending, max: usize) -> std::io::Result<()> {
             out.extend_from_slice(&epoch.to_le_bytes());
         }
         let tmp = with_suffix(index, &format!(".tmp.{}", std::process::id()));
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&tmp)?
-            .write_all(&out)?;
+        private_mode(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true),
+        )
+        .open(&tmp)?
+        .write_all(&out)?;
         std::fs::rename(&tmp, index)?;
         for l in &logs {
             std::fs::remove_file(l)?;
