@@ -910,3 +910,24 @@ pub extern "C" fn slean_cold_tail_init_exit() {
         s.borrow_mut().pop();
     });
 }
+
+/// spec 002 FR30: what a link-time stub of an unported Init/Std function calls once, with the
+/// function's C symbol (NUL-terminated, the stub object's own constant), in a slean built with no
+/// Init/Std C and no cold tail (`xtask link-check --init-std --b0`): the address of the function
+/// compiled just in time ([`crate::jit::shim::resolve_symbol`]). A symbol that cannot be compiled
+/// aborts the process with its reason: there is no caller to report to.
+///
+/// # Safety
+/// `symbol` is a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_resolve_stub(symbol: *const std::ffi::c_char) -> usize {
+    // SAFETY: the stub passes its own NUL-terminated constant.
+    let s = unsafe { std::ffi::CStr::from_ptr(symbol) }.to_string_lossy();
+    match crate::interp::catch(|| crate::jit::shim::resolve_symbol(&s)).and_then(|r| r) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("slean: {s} (an Init/Std function no port defines) cannot be compiled: {e}");
+            std::process::abort();
+        }
+    }
+}

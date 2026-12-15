@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap] [--owner NAME] [--jobs N] [--profile P]
+pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap | --b0 DIR] [--owner NAME] [--jobs N] [--profile P]
       Links slean (the profile its toolchain was built with, or --profile) without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
       module outside Init and Std) and lists the unresolved symbols by owner and module: what the
       Rust port still needs from Lean's compiled code. Needs a `cargo xtask slean` build; captures
@@ -229,9 +229,14 @@ impl NoImplLink {
 fn left_out(a: &str, init_std: bool) -> bool {
     a.ends_with("/libLean.a")
         || (init_std
-            && ["/libInit.a", "/libStd.a", "/libInitStdOriginals.a"]
-                .iter()
-                .any(|l| a.ends_with(l)))
+            && [
+                "/libInit.a",
+                "/libStd.a",
+                "/libInitStdOriginals.a",
+                "/libInitStdIR.a",
+            ]
+            .iter()
+            .any(|l| a.ends_with(l)))
 }
 
 /// spec 040 FR27: the members of libLeanOriginals.a (its response file, one quoted object path per
@@ -365,16 +370,70 @@ pub fn stubs_source(syms: &[(String, char)]) -> String {
     s
 }
 
+/// spec 002 FR30: the B0 stubs (a slean built with no Init/Std C and no cold tail): a function
+/// stub calls `slean_resolve_stub` once with its symbol (the function compiled just in time with
+/// its module, `slean_ir::jit::shim::resolve_symbol`), keeps the address in a slot of its own and
+/// jumps to it with the caller's arguments untouched (a naked trampoline: the argument registers
+/// saved across the call, any signature); an initializer returns a static `IO` success (an
+/// unported module's constants come from its IR when read); a datum is a zeroed word. x86-64 only.
+pub fn stubs_resolve_source(syms: &[(String, char)]) -> String {
+    let mut s = String::from(
+        "#![no_std]\n#![allow(non_upper_case_globals, non_snake_case, static_mut_refs)]\n\
+         unsafe extern \"C\" {\n    fn slean_resolve_stub(symbol: *const u8) -> usize;\n    fn abort() -> !;\n}\n\
+         #[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! {\n    unsafe { abort() }\n}\n\
+         #[repr(C, align(8))]\npub struct IoOk([u64; 3]);\n\
+         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0001_0010_0000_0000, 1, 1]);\n",
+    );
+    for (i, (name, t)) in syms.iter().enumerate() {
+        if is_initializer(name) {
+            let _ = writeln!(
+                s,
+                "#[unsafe(no_mangle)]\npub extern \"C\" fn {name}() -> *const IoOk {{\n    &SLEAN_STUB_IO_OK\n}}"
+            );
+        } else if matches!(t, 'T' | 't' | 'W' | 'w') {
+            let _ = writeln!(
+                s,
+                "static mut SLOT_{i}: usize = 0;\nstatic NAME_{i}: [u8; {n}] = *b\"{name}\\0\";\n\
+                 #[unsafe(no_mangle)]\n#[unsafe(naked)]\npub unsafe extern \"C\" fn {name}() {{\n    core::arch::naked_asm!(\n\
+                 \"mov rax, qword ptr [rip + {{slot}}]\", \"test rax, rax\", \"jz 2f\", \"jmp rax\", \"2:\",\n\
+                 \"push rdi\", \"push rsi\", \"push rdx\", \"push rcx\", \"push r8\", \"push r9\", \"sub rsp, 136\",\n\
+                 \"movdqu [rsp], xmm0\", \"movdqu [rsp + 16], xmm1\", \"movdqu [rsp + 32], xmm2\", \"movdqu [rsp + 48], xmm3\",\n\
+                 \"movdqu [rsp + 64], xmm4\", \"movdqu [rsp + 80], xmm5\", \"movdqu [rsp + 96], xmm6\", \"movdqu [rsp + 112], xmm7\",\n\
+                 \"lea rdi, [rip + {{name}}]\", \"call {{resolve}}\", \"mov qword ptr [rip + {{slot}}], rax\",\n\
+                 \"movdqu xmm0, [rsp]\", \"movdqu xmm1, [rsp + 16]\", \"movdqu xmm2, [rsp + 32]\", \"movdqu xmm3, [rsp + 48]\",\n\
+                 \"movdqu xmm4, [rsp + 64]\", \"movdqu xmm5, [rsp + 80]\", \"movdqu xmm6, [rsp + 96]\", \"movdqu xmm7, [rsp + 112]\",\n\
+                 \"add rsp, 136\", \"pop r9\", \"pop r8\", \"pop rcx\", \"pop rdx\", \"pop rsi\", \"pop rdi\", \"jmp rax\",\n\
+                 slot = sym SLOT_{i}, name = sym NAME_{i}, resolve = sym slean_resolve_stub,\n    )\n}}",
+                n = name.len() + 1
+            );
+        } else {
+            let _ = writeln!(s, "#[unsafe(no_mangle)]\npub static mut {name}: usize = 0;");
+        }
+    }
+    s
+}
+
 /// The stubs of `syms` as one object file (log mode: a stub records its symbol once per process in
 /// the file `SLEAN_STUB_LOG` names, or on stderr, and returns), only the stubs global.
 fn stub_object(tmp: &Path, syms: &[(String, char)], log: bool) -> Result<PathBuf, String> {
     let tag = if log { "log" } else { "abort" };
-    let src = tmp.join(format!("stubs-{tag}.rs"));
     let text = if log {
         stubs_log_source(syms)
     } else {
         stubs_source(syms)
     };
+    stub_object_of(tmp, syms, tag, &text)
+}
+
+/// The stub source `text` (of `syms`, tagged `tag`) compiled into one object file, only the stubs
+/// global.
+fn stub_object_of(
+    tmp: &Path,
+    syms: &[(String, char)],
+    tag: &str,
+    text: &str,
+) -> Result<PathBuf, String> {
+    let src = tmp.join(format!("stubs-{tag}.rs"));
     std::fs::write(&src, text).map_err(|e| e.to_string())?;
     // One object file, not a staticlib: linked whole (the originals' stubs are found by dlsym, so
     // nothing references them), without the staticlib's core and compiler_builtins objects.
@@ -530,6 +589,64 @@ fn build_stubbed(
     if !ok {
         return Err(format!(
             "link-check: the all-Rust link with stubs failed:\n{}",
+            err.lines().take(20).collect::<Vec<_>>().join("\n")
+        ));
+    }
+    Ok(bin)
+}
+
+/// spec 002 FR30: B0, the toolchain at `out` (hard links of target/slean-toolchain) whose `lean` is
+/// linked without Init's and Std's compiled code (no C, no cold tail): each unported function is
+/// a B0 stub ([`stubs_resolve_source`]) compiled just in time at its first call, each initializer
+/// an `IO` success, each datum a zeroed word (the start-up closure ported to Rust covers the data
+/// read before a module is built).
+fn build_b0(
+    root: &Path,
+    tmp: &Path,
+    link: &NoImplLink,
+    syms: &[(String, char)],
+    out: &Path,
+) -> Result<PathBuf, String> {
+    let stubs = stub_object_of(tmp, syms, "resolve", &stubs_resolve_source(syms))?;
+    let _ = std::fs::remove_dir_all(out);
+    let linked = Command::new("cp")
+        .arg("-al")
+        .arg(root.join("target/slean-toolchain"))
+        .arg(out)
+        .status()
+        .is_ok_and(|s| s.success());
+    if !linked {
+        let _ = std::fs::remove_dir_all(out);
+        let st = Command::new("cp")
+            .arg("-r")
+            .arg(root.join("target/slean-toolchain"))
+            .arg(out)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !st.success() {
+            return Err("link-check: copying target/slean-toolchain failed".into());
+        }
+    }
+    let bin = out.join("bin/lean");
+    let tools: Vec<&str> = crate::stdlib::MULTICALL_TOOLS
+        .iter()
+        .copied()
+        .filter(|t| std::fs::read_link(out.join("bin").join(t)).is_ok())
+        .collect();
+    if tools.is_empty() {
+        let _ = std::fs::remove_file(&bin);
+    } else {
+        std::fs::rename(&bin, out.join("bin/lean-hybrid"))
+            .map_err(|e| format!("{}: {e}", bin.display()))?;
+        crate::stdlib::link_tools(&out.join("bin"), &tools, "lean-hybrid")?;
+    }
+    let script = tmp.join("all-rust-resolve.ver");
+    std::fs::write(&script, version_script(&all_rust_hidden(root, syms)))
+        .map_err(|e| format!("{}: {e}", script.display()))?;
+    let (ok, err) = link.link(&bin, &relink_args(&stubs, &script))?;
+    if !ok {
+        return Err(format!(
+            "link-check: the B0 link failed:\n{}",
             err.lines().take(20).collect::<Vec<_>>().join("\n")
         ));
     }
@@ -1614,6 +1731,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return discover_run(
             &root, &tmp, &link, &undefined, &index, sample, stubs, &owner_of,
         );
+    }
+    // spec 002 FR30: `--b0 DIR`: B0 (`xtask bootstrap`), its unported functions compiled just in time.
+    if let Some(out) = value("--b0") {
+        let syms: Vec<(String, char)> = undefined
+            .iter()
+            .map(|s| (s.clone(), index.get(s).map_or('T', |(_, t)| *t)))
+            .collect();
+        let data: Vec<&String> = syms
+            .iter()
+            .filter(|(s, t)| !is_initializer(s) && !matches!(t, 'T' | 't' | 'W' | 'w'))
+            .map(|(s, _)| s)
+            .collect();
+        let funcs = syms
+            .iter()
+            .filter(|(s, t)| !is_initializer(s) && matches!(t, 'T' | 't' | 'W' | 'w'))
+            .count();
+        std::fs::write(
+            tmp.join("b0-data.txt"),
+            data.iter().map(|s| format!("{s}\n")).collect::<String>(),
+        )
+        .map_err(|e| e.to_string())?;
+        let bin = build_b0(&root, &tmp, &link, &syms, Path::new(&out))?;
+        println!(
+            "\nB0: {} (functions compiled just in time: {funcs}; initializers: {}; data with no Rust value, null until ported: {}, listed in {})",
+            bin.display(),
+            syms.iter().filter(|(s, _)| is_initializer(s)).count(),
+            data.len(),
+            tmp.join("b0-data.txt").display()
+        );
+        return Ok(());
     }
     if !run_tests {
         return Ok(());

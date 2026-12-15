@@ -316,7 +316,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // code passes.
     // +7 (windows-port, spec 035 FR11): Win32 LoadLibraryW/GetProcAddress/GetModuleHandleExW/
     // GetModuleInformation/GetCurrentThreadStackLimits and RtlAddFunctionTable SEH JIT unwind.
-    ("slean-ir", 95),
+    // +1 (perf-jit, spec 002 FR30): capi::slean_resolve_stub reads the symbol a B0 stub passes.
+    ("slean-ir", 96),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.
