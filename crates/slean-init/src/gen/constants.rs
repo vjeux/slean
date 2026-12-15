@@ -46,7 +46,7 @@ lean_obj::import! {
     fn f_l_string_quote(a0: lean_obj::Obj) -> lean_obj::Obj = "l_String_quote";
     fn f_l_string_slice_pos_get_x21(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u32 = "l_String_Slice_Pos_get_x21";
     fn f_l_string_slice_pos_next_x21(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_String_Slice_Pos_next_x21";
-    fn f_lean_array_mk(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_array_mk";
+    fn f_lean_array_mk(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_array_mk";
     fn f_lean_byte_array_fget(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "lean_byte_array_fget";
     fn f_lean_byte_array_size(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_byte_array_size";
     fn f_lean_int16_to_int(a0: u16) -> lean_obj::Obj = "lean_int16_to_int";
@@ -6603,7 +6603,7 @@ pub fn c_l_private_init_data_repr_0_nat_reprarray() -> lean_obj::Obj {
             v717_x_2.clone(),
             v717_x_1.clone(),
         );
-        f_lean_array_mk(lean_obj::Obj::boxed(0), v718_x_1.clone())
+        f_lean_array_mk(v718_x_1.clone())
     });
     V.get().clone()
 }

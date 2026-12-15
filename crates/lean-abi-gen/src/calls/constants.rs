@@ -1234,14 +1234,15 @@ impl Tr<'_> {
                             return Err(format!("{f}: an over- or under-application"));
                         }
                         // EmitC passes an extern's C symbol only the relevant arguments (not the
-                        // world, nor type arguments and instances).
+                        // world, nor type arguments and instances), in a constant's body as in a
+                        // function's: `Array.mk`'s type argument passed to `lean_array_mk` made
+                        // the list its second argument, so `Nat.reprArray` was not the array its
+                        // users index (the SIGSEGV in Std.Data.Internal.List.Associative).
                         let relevant: Vec<(&Arg, &String)> = args
                             .iter()
                             .zip(&params)
                             .zip(d.params())
-                            .filter(|(_, p)| {
-                                !self.fr53 || !matches!(p.ty, IrType::Void | IrType::Erased)
-                            })
+                            .filter(|(_, p)| !matches!(p.ty, IrType::Void | IrType::Erased))
                             .map(|(at, _)| at)
                             .collect();
                         let bname = ident(self.names, self.taken, "f", csym);
@@ -2335,6 +2336,61 @@ mod tests {
             out.skipped[0].1.contains("an extern callee"),
             "{:?}",
             out.skipped
+        );
+    }
+
+    /// spec 016 FR46: an extern called from a constant gets only its relevant arguments, as EmitC
+    /// passes them: `Array.mk`'s type argument is not `lean_array_mk`'s (perf-kernel's P0 bisect:
+    /// `Nat.reprArray` built from the type argument, Dec 15).
+    #[test]
+    fn an_extern_called_by_a_constant_gets_only_its_relevant_arguments() {
+        use slean_ir::types::ExternEntry;
+        let mk = Decl::Extern {
+            name: n("M.mk"),
+            params: vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Erased,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+            ],
+            ty: IrType::Object,
+            ext: vec![ExternEntry::Standard(n("all"), "lean_internal_mk".into())],
+        };
+        let c = def(
+            "M.c",
+            0,
+            vec![
+                Instr::Vdecl(
+                    1,
+                    IrType::Object,
+                    Expr::Lit(LitVal::Num(Nat::Small(7)), LitObj(0)),
+                ),
+                Instr::Vdecl(
+                    2,
+                    IrType::Object,
+                    Expr::Fap(n("M.mk"), vec![Arg::Erased, Arg::Var(1)]),
+                ),
+            ],
+            ret(2),
+        );
+        let out = run(&[c], vec![mk], &["M.c"]);
+        assert!(
+            out.imports
+                .values()
+                .any(|i| i.contains("(a0: lean_obj::Obj) -> lean_obj::Obj = \"lean_internal_mk\"")),
+            "{:?}",
+            out.imports
+        );
+        assert!(
+            !out.fns["c_l_m_c"].contains("lean_obj::Obj::boxed(0), "),
+            "{:?}",
+            out.fns
         );
     }
 
