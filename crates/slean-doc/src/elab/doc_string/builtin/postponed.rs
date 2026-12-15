@@ -96,13 +96,14 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
             let inh = Inhabited::<LArray<DeferredCheck>>::from_obj(
                 LArray::<DeferredCheck>::new().into_obj(),
             );
-            let entries = lean_calls::lean::environment::get_module_entries(
-                inh,
-                ext,
-                &env,
-                &Nat::small(i),
-                0,
-            );
+            let entries: LArray<DeferredCheck> =
+                lean_obj::retype(slean_env::environment::get_module_entries(
+                    lean_obj::retype(inh),
+                    lean_obj::retype_ref(ext),
+                    &env,
+                    &Nat::small(i),
+                    lean_types::lean::environment::OLeanLevel::from_repr(0),
+                ));
             out.extend(entries.iter().map(|c| Prod::new(m.clone(), c.clone())));
         }
     }
