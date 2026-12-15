@@ -799,48 +799,37 @@ pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
 }
 
 /// `gcd a b` of magnitudes: Lehmer's algorithm (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; HAC
-/// 14.57). The top 64 bits of `x` and the same bits of `y` run single-precision Euclid while
-/// its quotient is certain; the steps then apply to the full numbers as one linear combination.
-/// When no quotient is certain, a full division step. Single-limb Euclid finishes.
+/// 14.57). The top word of `x` and the same bits of `y` run single-precision Euclid while its
+/// quotients are certain (Collins' condition, [`lehmer_simulate`]); the steps then apply to the
+/// full numbers as two linear combinations, in one pass into reused buffers. When no quotient is certain, a full division step. Single-limb
+/// Euclid finishes.
 pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     let (mut x, mut y) = if cmp_mag(a, b) == Ord::Less {
         (b.to_vec(), a.to_vec())
     } else {
         (a.to_vec(), b.to_vec())
     };
+    let (mut nx, mut ny) = (
+        Vec::with_capacity(x.len() + 1),
+        Vec::with_capacity(x.len() + 1),
+    );
     // invariant: x >= y
     while y.len() > 1 {
-        let n = x.len();
-        let s = x[n - 1].leading_zeros();
-        let limb = |v: &[u64], i: usize| if i < v.len() { v[i] } else { 0 };
-        let top = |v: &[u64]| -> u64 {
-            if s == 0 {
-                limb(v, n - 1)
-            } else {
-                (limb(v, n - 1) << s) | (limb(v, n - 2) >> (64 - s))
-            }
-        };
-        // Knuth's bounds keep `x̂ + A`, `ŷ + C`, `x̂ + B` and `ŷ + D` in `[0, 2^64]`
-        let (mut xh, mut yh) = (top(&x) as i128, top(&y) as i128);
-        let (mut ca, mut cb, mut cc, mut cd) = (1i128, 0i128, 0i128, 1i128);
-        while yh + cc != 0 && yh + cd != 0 {
-            let q = (xh + ca) / (yh + cc);
-            if q != (xh + cb) / (yh + cd) {
-                break;
-            }
-            (ca, cc) = (cc, ca - q * cc);
-            (cb, cd) = (cd, cb - q * cd);
-            (xh, yh) = (yh, xh - q * yh);
-        }
-        let fits = |c: i128| c.unsigned_abs() <= u64::MAX as u128;
-        if cb == 0 || !(fits(ca) && fits(cb) && fits(cc) && fits(cd)) {
+        let (u0, u1, v0, v1, even) = lehmer_simulate(&x, &y);
+        if v0 == 0 {
             let r = divrem_mag(&x, &y).1;
             x = core::mem::replace(&mut y, r);
         } else {
-            let nx = lin_comb(&x, &y, ca, cb);
-            let ny = lin_comb(&x, &y, cc, cd);
-            x = nx;
-            y = ny;
+            // even: x' = u0·x - v0·y, y' = v1·y - u1·x; odd: the signs swap
+            if even {
+                lin_comb_into(&x, u0, &y, v0, &mut nx);
+                lin_comb_into(&y, v1, &x, u1, &mut ny);
+            } else {
+                lin_comb_into(&y, v0, &x, u0, &mut nx);
+                lin_comb_into(&x, u1, &y, v1, &mut ny);
+            }
+            core::mem::swap(&mut x, &mut nx);
+            core::mem::swap(&mut y, &mut ny);
         }
     }
     let Some(&y0) = y.first() else {
@@ -858,31 +847,95 @@ pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     vec![u]
 }
 
-/// `p * x + q * y` for cofactors of opposite signs (or one zero) whose combination is
-/// nonnegative, as Lehmer's steps produce.
-fn lin_comb(x: &[u64], y: &[u64], p: i128, q: i128) -> Vec<u64> {
-    let ((pv, pm), (nv, nm)) = if q <= 0 {
-        ((x, p as u64), (y, q.unsigned_abs() as u64))
-    } else {
-        ((y, q as u64), (x, p.unsigned_abs() as u64))
+/// Lehmer's single-precision steps on the top word of `x` (two limbs or more) and the same bits
+/// of `y` (`y <= x`), with Collins' stopping condition (Jebelean, "Improving the multiprecision
+/// Euclidean algorithm", 1993, 4.2: the cosequences stay within the word), one division a step:
+/// the cosequences `(u0, u1, v0, v1)` of the quotients known to be the full numbers' too, and
+/// whether their count is even (the signs: even, `x' = u0·x - v0·y` and `y' = v1·y - u1·x`;
+/// odd, the opposite). `v0 == 0` when no quotient is known. As Go's `math/big` `lehmerSimulate`.
+fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
+    let (n, m) = (x.len(), y.len());
+    let h = x[n - 1].leading_zeros();
+    let top = |hi: u64, lo: u64| {
+        if h == 0 {
+            hi
+        } else {
+            (hi << h) | (lo >> (64 - h))
+        }
     };
+    let mut a1 = top(x[n - 1], x[n - 2]);
+    let mut a2 = match n - m {
+        0 => top(y[n - 1], y[n - 2]),
+        1 => top(0, y[n - 2]),
+        _ => 0,
+    };
+    let mut even = false;
+    let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
+    let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
+    while a2 >= v2 && a1 - a2 >= v1 + v2 {
+        let (q, r) = small_divrem(a1, a2);
+        (a1, a2) = (a2, r);
+        (u0, u1, u2) = (u1, u2, u1 + q * u2);
+        (v0, v1, v2) = (v1, v2, v1 + q * v2);
+        even = !even;
+    }
+    (u0, u1, v0, v1, even)
+}
+
+/// `(a / b, a % b)` for `a >= b > 0`: a subtraction for the quotients 1 to 3 (Gauss–Kuzmin: about
+/// 68% of a Euclidean algorithm's steps), a division above.
+#[inline(always)]
+fn small_divrem(a: u64, b: u64) -> (u64, u64) {
+    let r = a - b;
+    if r < b {
+        return (1, r);
+    }
+    let r = r - b;
+    if r < b {
+        return (2, r);
+    }
+    let r = r - b;
+    if r < b {
+        return (3, r);
+    }
+    (a / b, a % b)
+}
+
+/// `pm·pv - nm·nv` into `out` (cleared first), a nonnegative difference as Lehmer's steps make
+/// (`pv` and `nv` of any lengths): one pass, the carries of the two products and the borrow in
+/// registers.
+fn lin_comb_into(pv: &[u64], pm: u64, nv: &[u64], nm: u64, out: &mut Vec<u64>) {
     let n = pv.len().max(nv.len());
-    let limb = |v: &[u64], i: usize| if i < v.len() { v[i] } else { 0 };
-    let mut r = Vec::with_capacity(n + 1);
-    let (mut c1, mut c2, mut borrow) = (0u64, 0u64, false);
-    for i in 0..n {
-        let a = pm as u128 * limb(pv, i) as u128 + c1 as u128;
-        let b = nm as u128 * limb(nv, i) as u128 + c2 as u128;
-        c1 = (a >> 64) as u64;
-        c2 = (b >> 64) as u64;
-        let (d, o1) = (a as u64).overflowing_sub(b as u64);
+    let m = pv.len().min(nv.len());
+    out.clear();
+    out.resize(n + 1, 0);
+    let (mut cp, mut cn, mut borrow) = (0u64, 0u64, false);
+    let mut step = |p: u64, q: u64| -> u64 {
+        let s = pm as u128 * p as u128 + cp as u128;
+        let t = nm as u128 * q as u128 + cn as u128;
+        cp = (s >> 64) as u64;
+        cn = (t >> 64) as u64;
+        let (d, o1) = (s as u64).overflowing_sub(t as u64);
         let (d, o2) = d.overflowing_sub(borrow as u64);
         borrow = o1 | o2;
-        r.push(d);
+        d
+    };
+    let (head, tail) = out.split_at_mut(m);
+    for ((o, &p), &q) in head.iter_mut().zip(&pv[..m]).zip(&nv[..m]) {
+        *o = step(p, q);
     }
-    r.push(c1.wrapping_sub(c2).wrapping_sub(borrow as u64));
-    trim(&mut r);
-    r
+    let tail = &mut tail[..n - m];
+    if pv.len() > m {
+        for (o, &p) in tail.iter_mut().zip(&pv[m..]) {
+            *o = step(p, 0);
+        }
+    } else {
+        for (o, &q) in tail.iter_mut().zip(&nv[m..]) {
+            *o = step(0, q);
+        }
+    }
+    out[n] = cp.wrapping_sub(cn).wrapping_sub(borrow as u64);
+    trim(out);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1155,6 +1208,27 @@ mod tests {
             }
             assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
             assert_eq!(gcd_mag(&b, &a), gcd_binary(&a, &b));
+        }
+        // longer numbers (many Lehmer steps, the cosequences at their largest) and consecutive
+        // Fibonacci numbers times small factors (every quotient 1: the longest runs of steps)
+        for i in 0..40 {
+            let (mut a, mut b) = (rng.mag(120), rng.mag(120));
+            if i % 4 == 0 {
+                let c = rng.mag(30);
+                a = mul_mag(&a, &c);
+                b = mul_mag(&b, &c);
+            }
+            assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
+        }
+        let (mut f0, mut f1) = (vec![0u64], vec![1u64]);
+        for _ in 0..3000 {
+            let f2 = add_mag(&f0, &f1);
+            f0 = core::mem::replace(&mut f1, f2);
+        }
+        trim(&mut f0);
+        for k in [1u64, 3, 1 << 40, u64::MAX] {
+            let (a, b) = (mul_mag(&f0, &[k]), mul_mag(&f1, &[k]));
+            assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
         }
     }
 
