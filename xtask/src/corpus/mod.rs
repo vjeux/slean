@@ -1019,7 +1019,7 @@ fn run_package(
     let agree = res.verdict.agrees();
     let differs = matches!(
         res.verdict,
-        Verdict::Differs | Verdict::LeanDiffers | Verdict::HeartbeatTimeouts
+        Verdict::Differs | Verdict::LeanDiffers | Verdict::HeartbeatTimeouts | Verdict::MvarNumbers
     );
     let first: Vec<&Option<PathBuf>> = [res.reference.first(), res.slean.first()]
         .into_iter()
@@ -1269,11 +1269,12 @@ pub fn judge(
             }
         }
     }
-    // A difference only in heartbeat timeouts stays one, unless the no-op or later rounds add a
-    // problem of their own.
+    // A difference only in heartbeat timeouts or metavariable numbers stays one, unless the no-op
+    // or later rounds add a problem of their own.
     let verdict = if problems.is_empty()
         || verdict == Verdict::Timeout
-        || (verdict == Verdict::HeartbeatTimeouts && problems.len() == compared)
+        || (matches!(verdict, Verdict::HeartbeatTimeouts | Verdict::MvarNumbers)
+            && problems.len() == compared)
     {
         verdict
     } else if lean_results {

@@ -281,6 +281,10 @@ pub enum Verdict {
     /// `--out-of-the-box` (FR18): Lean's results differ only where one side hit a deterministic
     /// heartbeat timeout the other did not (heartbeat parity, spec 001 FR5).
     HeartbeatTimeouts,
+    /// `--out-of-the-box` (FR18): Lean's results differ only in metavariable numbers (`?m.93`
+    /// against `?m.99`) in messages both sides print: the same results, reached through a
+    /// different number of fresh metavariables.
+    MvarNumbers,
 }
 
 impl Verdict {
@@ -295,6 +299,7 @@ impl Verdict {
             Verdict::LeanMatch => "lean-results-match",
             Verdict::LeanDiffers => "lean-results-differ",
             Verdict::HeartbeatTimeouts => "lean-results-differ-heartbeat-timeouts",
+            Verdict::MvarNumbers => "lean-results-differ-mvar-numbers",
         }
     }
 
@@ -401,6 +406,9 @@ pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<Str
     let verdict = if !problems.is_empty() {
         if heartbeat_timeouts_only(r.log, s.log, &br, &bs) {
             Verdict::HeartbeatTimeouts
+        } else if r.exit == s.exit && r.log.summary == s.log.summary && mvar_numbers_only(&br, &bs)
+        {
+            Verdict::MvarNumbers
         } else {
             Verdict::LeanDiffers
         }
@@ -410,6 +418,51 @@ pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<Str
         Verdict::SameFailure
     };
     (verdict, problems)
+}
+
+/// The text with every metavariable number masked: `?m.93` and `?u.12` read `?m.N` and `?u.N`
+/// (named metavariables such as `?m` or `?a` stay as they are).
+fn mask_mvar_numbers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find('?') {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i..];
+        let prefix = ["?m.", "?u."].into_iter().find(|p| tail.starts_with(p));
+        let digits = prefix.map_or(0, |p| {
+            tail[p.len()..]
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count()
+        });
+        match prefix {
+            Some(p) if digits > 0 => {
+                out.push_str(p);
+                out.push('N');
+                rest = &tail[p.len() + digits..];
+            }
+            _ => {
+                out.push('?');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// FR18: whether the module results only one side reported pair up once metavariable numbers are
+/// masked: the same messages, with `?m.93` on one side where the other printed `?m.99`.
+fn mvar_numbers_only(only_r: &[String], only_s: &[String]) -> bool {
+    if only_r.is_empty() || only_r.len() != only_s.len() {
+        return false;
+    }
+    let masked = |v: &[String]| {
+        let mut m: Vec<String> = v.iter().map(|b| mask_mvar_numbers(b)).collect();
+        m.sort();
+        m
+    };
+    masked(only_r) == masked(only_s)
 }
 
 /// A job block's status mark, Lake verb and target (`⚠ Ran M` is `('⚠', "Ran", "M")`).
@@ -671,6 +724,41 @@ mod tests {
         let native = "✔ [0/2] Ran job computation\n✔ [1/2] Ran p:extraDep\n✔ [2/2] Built A\nBuild completed successfully (2 jobs).\n";
         assert_eq!(normalize_log(lake, &[]).jobs, Some(2));
         assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
+    }
+
+    /// spec 041 FR18: Lean's results that differ only in metavariable numbers (`?m.93` against
+    /// `?m.99` in a message both sides print) are told apart from other differences; a message
+    /// that differs in anything else stays a plain difference.
+    #[test]
+    fn mvar_number_differences_are_told_apart() {
+        let log = |mvar: &str, extra: &str| {
+            normalize_log(
+                &format!(
+                    "✖ [1/2] Building A (9s)\nerror: A.lean:233:2: Type mismatch\n  f x\nhas type\n  g (S x) = @OfNat.ofNat {mvar} 1 One.toOfNat1 ⊗ₜ[R] x{extra}\n✔ [2/2] Built C (1s)\nSome required targets logged failures:\n- A\nerror: build failed\n"
+                ),
+                &[],
+            )
+        };
+        let none = BTreeMap::new();
+        let side = |log| Side {
+            exit: Exit::Code(1),
+            log,
+            outputs: &none,
+        };
+        let (r, s) = (log("?m.93", ""), log("?m.99", ""));
+        let (v, p) = compare_lean_results(&side(&r), &side(&s), 5);
+        assert_eq!(v, Verdict::MvarNumbers, "{p:?}");
+        assert_eq!(v.as_str(), "lean-results-differ-mvar-numbers");
+        assert!(!v.agrees());
+        // Universe metavariables too; named metavariables are words, not numbers.
+        assert_eq!(
+            mask_mvar_numbers("?m.12 ?u.3 ?m ?a ?m.x ?"),
+            "?m.N ?u.N ?m ?a ?m.x ?"
+        );
+        // A message that differs in more than its metavariable numbers is a plain difference.
+        let other = log("?m.99", "\n  (extra)");
+        let (v, _) = compare_lean_results(&side(&r), &side(&other), 5);
+        assert_eq!(v, Verdict::LeanDiffers);
     }
 
     /// spec 041 FR18: Lean's results that differ only where one side hit a deterministic heartbeat

@@ -633,7 +633,7 @@ pub fn build_side(
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let o = process::run_split(&spec, &stdout, &stderr)?;
-    let reps = replacements(&tc, &work);
+    let reps = replacements(&tc, &work, &prepared.base);
     let outputs = compare::outputs(base_listing, &work, &reps)?;
     let text = format!(
         "{}\n{}",
@@ -704,20 +704,22 @@ pub fn build_side(
     })
 }
 
-/// The paths normalized in a side's logs and outputs: its toolchain directory (as given and
-/// canonical) and the build tree.
-pub fn replacements(toolchain: &Path, work: &Path) -> Vec<(String, String)> {
-    let mut v = vec![(
-        toolchain.to_string_lossy().to_string(),
-        "<toolchain>".to_string(),
-    )];
-    if let Ok(c) = toolchain.canonicalize() {
-        v.push((c.to_string_lossy().to_string(), "<toolchain>".to_string()));
-    }
-    v.push((work.to_string_lossy().to_string(), "<work>".to_string()));
-    // Lean and Lake print some paths resolved (a cache under a symbolic link prints its target).
-    if let Ok(c) = work.canonicalize() {
-        v.push((c.to_string_lossy().to_string(), "<work>".to_string()));
+/// The paths normalized in a side's logs and outputs: its toolchain directory, the build tree and
+/// the prepared tree it was copied from (each as given and canonical: Lean and Lake print some
+/// paths resolved, and a cache under a symbolic link prints its target). A workspace whose
+/// configuration recorded the prepared tree's path (a lakefile that names its own directory)
+/// prints that path on both sides.
+pub fn replacements(toolchain: &Path, work: &Path, base: &Path) -> Vec<(String, String)> {
+    let mut v = Vec::new();
+    for (p, token) in [
+        (toolchain, "<toolchain>"),
+        (work, "<work>"),
+        (base, "<base>"),
+    ] {
+        v.push((p.to_string_lossy().to_string(), token.to_string()));
+        if let Ok(c) = p.canonicalize() {
+            v.push((c.to_string_lossy().to_string(), token.to_string()));
+        }
     }
     v
 }
@@ -946,13 +948,40 @@ mod replacement_tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("real/work")).unwrap();
         crate::util::symlink_any(&root.join("real"), &root.join("link")).unwrap();
-        let reps = super::replacements(&root.join("tc"), &root.join("link/work"));
+        let reps = super::replacements(&root.join("tc"), &root.join("link/work"), &root.join("b"));
         let real = root.join("real/work").canonicalize().unwrap();
         let line = format!("error: {}/A.lean: no such file", real.display());
         assert_eq!(
             super::compare::replace_all(&line, &reps),
             "error: <work>/A.lean: no such file"
         );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 041 FR2: the prepared tree's path, which a workspace's configuration can record
+    /// (sparkle's lakefile links `<base>/.lake/build/c_src/*.a`), is masked under both its
+    /// spellings too, so one failure printed through a symbolic link on one side and resolved on
+    /// the other reads the same.
+    #[test]
+    fn prepared_tree_paths_are_masked_through_symbolic_links() {
+        let root = std::env::temp_dir().join(format!("corpus-reps-base-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("real/base/pkg")).unwrap();
+        crate::util::symlink_any(&root.join("real"), &root.join("link")).unwrap();
+        let reps = super::replacements(
+            &root.join("tc"),
+            &root.join("link/work/pkg"),
+            &root.join("link/base/pkg"),
+        );
+        let real = root.join("real/base/pkg").canonicalize().unwrap();
+        let via_link = root.join("link/base/pkg");
+        for p in [real, via_link] {
+            let line = format!("clang: error: no such file: '{}/c_src/libx.a'", p.display());
+            assert_eq!(
+                super::compare::replace_all(&line, &reps),
+                "clang: error: no such file: '<base>/c_src/libx.a'"
+            );
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
