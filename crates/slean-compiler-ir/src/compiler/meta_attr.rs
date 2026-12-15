@@ -70,10 +70,16 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
                 idx,
                 OLeanLevel::Exported,
             );
-            crate::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
+            let found = crate::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
                 quick_cmp(a, b).is_lt()
             })
-            .is_some()
+            .is_some();
+            // Before v4.36 an imported declaration's answer is its module's entries alone; v4.36
+            // also reads the local state, which `setDeclMeta` adds to (`leanir`).
+            if slean_version::LEAN_MINOR <= 35 {
+                return found;
+            }
+            found
         }
         None => false,
     };
