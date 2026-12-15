@@ -35,6 +35,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "bolt-args",
         "a",
         "b",
+        "tc",
         "runs",
         "suite",
         "elab-bench",
@@ -320,14 +321,29 @@ fn measure_one(lean: &Path, dir: &Path, file: &str, scratch: &Path) -> Result<Ru
 }
 
 fn measure_cmd(args: &Args) -> Result<(), String> {
-    let a = args
-        .value("a")
-        .map(PathBuf::from)
-        .ok_or_else(|| MEASURE_USAGE.to_string())?;
-    let b = args
-        .value("b")
-        .map(PathBuf::from)
-        .ok_or_else(|| MEASURE_USAGE.to_string())?;
+    // The toolchains, the first the base: `--tc NAME=DIR` (repeated), else `--a` and `--b`.
+    let mut tcs: Vec<(String, PathBuf)> = args
+        .flags
+        .iter()
+        .filter(|(k, _)| k == "tc")
+        .filter_map(|(_, v)| v.as_deref())
+        .map(|v| match v.split_once('=') {
+            Some((n, d)) => (n.to_string(), PathBuf::from(d)),
+            None => (v.to_string(), PathBuf::from(v)),
+        })
+        .collect();
+    if tcs.is_empty() {
+        for k in ["a", "b"] {
+            let d = args
+                .value(k)
+                .map(PathBuf::from)
+                .ok_or_else(|| MEASURE_USAGE.to_string())?;
+            tcs.push((k.to_string(), d));
+        }
+    }
+    if tcs.len() < 2 {
+        return Err(MEASURE_USAGE.to_string());
+    }
     let runs: usize = args
         .value("runs")
         .map_or(Ok(3), |v| v.parse().map_err(|_| format!("--runs: {v}")))?;
@@ -342,7 +358,8 @@ fn measure_cmd(args: &Args) -> Result<(), String> {
     );
     let scratch = std::env::temp_dir().join(format!("slean-bolt-measure-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
-    let mut rows = Vec::new();
+    // Per benchmark, each toolchain's best run.
+    let mut rows: Vec<(String, Vec<Run>)> = Vec::new();
     for name in args.positional.iter().skip(1) {
         let (dir, file) = match name.strip_prefix("elab_bench/") {
             Some(f) => (elab_bench.clone(), f.to_string()),
@@ -364,73 +381,85 @@ fn measure_cmd(args: &Args) -> Result<(), String> {
                 (dir, path)
             }
         };
-        let (la, lb) = (a.join("bin/lean"), b.join("bin/lean"));
+        let leans: Vec<PathBuf> = tcs.iter().map(|(_, d)| d.join("bin/lean")).collect();
         // Warm-up: each toolchain's import images, the page cache.
-        measure_one(&la, &dir, &file, &scratch)?;
-        measure_one(&lb, &dir, &file, &scratch)?;
-        let (mut ra, mut rb) = (Vec::new(), Vec::new());
+        for l in &leans {
+            measure_one(l, &dir, &file, &scratch)?;
+        }
+        let mut all: Vec<Vec<Run>> = vec![Vec::new(); leans.len()];
         for _ in 0..runs {
-            ra.push(measure_one(&la, &dir, &file, &scratch)?);
-            rb.push(measure_one(&lb, &dir, &file, &scratch)?);
-        }
-        let best = |rs: &[Run]| {
-            rs.iter()
-                .min_by(|x, y| x.wall.total_cmp(&y.wall))
-                .cloned()
-                .expect("a run")
-        };
-        let (ba, bb) = (best(&ra), best(&rb));
-        eprintln!(
-            "{name}: a {:.2}s b {:.2}s ({:+.1}%), cycles {:+.1}%, instructions {:+.1}%, icache {:+.1}%, itlb {:+.1}%{}",
-            ba.wall,
-            bb.wall,
-            pct(ba.wall, bb.wall),
-            pct(ba.counts[0], bb.counts[0]),
-            pct(ba.counts[1], bb.counts[1]),
-            pct(ba.counts[2], bb.counts[2]),
-            pct(ba.counts[3], bb.counts[3]),
-            if ra.iter().chain(&rb).all(|r| r.ok) {
-                ""
-            } else {
-                " (a run failed)"
+            for (i, l) in leans.iter().enumerate() {
+                all[i].push(measure_one(l, &dir, &file, &scratch)?);
             }
-        );
-        rows.push((name.clone(), ba, bb));
-    }
-    let mut out = String::from(
-        "| benchmark | wall a | wall b | Δ wall | cycles:u a | Δ cycles | instructions:u a | Δ instr | L1-icache misses a | Δ icache | iTLB misses a | Δ iTLB |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n",
-    );
-    let mut logs = [0.0f64; 5];
-    for (name, ba, bb) in &rows {
-        out.push_str(&format!(
-            "| {name} | {:.2} s | {:.2} s | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% |\n",
-            ba.wall,
-            bb.wall,
-            pct(ba.wall, bb.wall),
-            ba.counts[0],
-            pct(ba.counts[0], bb.counts[0]),
-            ba.counts[1],
-            pct(ba.counts[1], bb.counts[1]),
-            ba.counts[2],
-            pct(ba.counts[2], bb.counts[2]),
-            ba.counts[3],
-            pct(ba.counts[3], bb.counts[3]),
-        ));
-        logs[0] += (bb.wall / ba.wall).ln();
-        for i in 0..4 {
-            logs[i + 1] += (bb.counts[i] / ba.counts[i]).ln();
         }
+        let best: Vec<Run> = all
+            .iter()
+            .map(|rs| {
+                rs.iter()
+                    .min_by(|x, y| x.wall.total_cmp(&y.wall))
+                    .cloned()
+                    .expect("a run")
+            })
+            .collect();
+        let failed = all.iter().flatten().any(|r| !r.ok);
+        let mut line = format!("{name}: {} {:.2}s", tcs[0].0, best[0].wall);
+        for (k, b) in best.iter().enumerate().skip(1) {
+            line.push_str(&format!(
+                " | {} {:.2}s ({:+.1}%), cycles {:+.1}%, instr {:+.1}%, icache {:+.1}%, itlb {:+.1}%",
+                tcs[k].0,
+                b.wall,
+                pct(best[0].wall, b.wall),
+                pct(best[0].counts[0], b.counts[0]),
+                pct(best[0].counts[1], b.counts[1]),
+                pct(best[0].counts[2], b.counts[2]),
+                pct(best[0].counts[3], b.counts[3]),
+            ));
+        }
+        if failed {
+            line.push_str(" (a run failed)");
+        }
+        eprintln!("{line}");
+        rows.push((name.clone(), best));
     }
-    let n = rows.len().max(1) as f64;
-    let g = |l: f64| ((l / n).exp() - 1.0) * 100.0;
-    out.push_str(&format!(
-        "| geomean | | | {:+.1}% | | {:+.1}% | | {:+.1}% | | {:+.1}% | | {:+.1}% |\n",
-        g(logs[0]),
-        g(logs[1]),
-        g(logs[2]),
-        g(logs[3]),
-        g(logs[4])
-    ));
+    let mut out = String::new();
+    for k in 1..tcs.len() {
+        let (an, bn) = (&tcs[0].0, &tcs[k].0);
+        out.push_str(&format!(
+            "### {bn} vs {an} (best of {runs}, alternating)\n\n| benchmark | wall {an} | wall {bn} | Δ wall | cycles:u {an} | Δ cycles | instructions:u {an} | Δ instr | L1-icache misses {an} | Δ icache | iTLB misses {an} | Δ iTLB |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n"
+        ));
+        let mut logs = [0.0f64; 5];
+        for (name, best) in &rows {
+            let (ba, bb) = (&best[0], &best[k]);
+            out.push_str(&format!(
+                "| {name} | {:.2} s | {:.2} s | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% | {:.3e} | {:+.1}% |\n",
+                ba.wall,
+                bb.wall,
+                pct(ba.wall, bb.wall),
+                ba.counts[0],
+                pct(ba.counts[0], bb.counts[0]),
+                ba.counts[1],
+                pct(ba.counts[1], bb.counts[1]),
+                ba.counts[2],
+                pct(ba.counts[2], bb.counts[2]),
+                ba.counts[3],
+                pct(ba.counts[3], bb.counts[3]),
+            ));
+            logs[0] += (bb.wall / ba.wall).ln();
+            for i in 0..4 {
+                logs[i + 1] += (bb.counts[i] / ba.counts[i]).ln();
+            }
+        }
+        let n = rows.len().max(1) as f64;
+        let g = |l: f64| ((l / n).exp() - 1.0) * 100.0;
+        out.push_str(&format!(
+            "| geomean | | | {:+.1}% | | {:+.1}% | | {:+.1}% | | {:+.1}% | | {:+.1}% |\n\n",
+            g(logs[0]),
+            g(logs[1]),
+            g(logs[2]),
+            g(logs[3]),
+            g(logs[4])
+        ));
+    }
     println!("{out}");
     if let Some(f) = args.value("out") {
         std::fs::write(f, &out).map_err(|e| format!("{f}: {e}"))?;
