@@ -248,7 +248,13 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
         return Ok(());
     }
     notice_fetch(base, &fetcher, &entry);
-    slean_cdn::install::fetch_both(&fetcher, &entry).map(|_| ())
+    slean_cdn::install::fetch_both(&fetcher, &entry)?;
+    slean_cdn::log(&format!(
+        "slean-cdn: {}: prefetched {}: its object and Lake files are in the cache",
+        ws.display(),
+        entry.project
+    ));
+    Ok(())
 }
 
 /// The one line a terminal gets when the prebuilt object is downloaded (DEC-8), unless it is in

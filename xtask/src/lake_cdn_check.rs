@@ -25,8 +25,9 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
       (spec 038 FR2), the object must be installed as the dependency's `.store.slean`, nothing
       hydrated, only the other dependency and the workspace built, and a second build must fetch
-      and build nothing. BIN is a slean toolchain's lake (default
-      target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake).
+      and build nothing; its first build prefetches the object while the workspace is described
+      (FR9). BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE
+      Lean's (default $LEAN_SYSROOT/bin/lake).
 ";
 
 struct Outcome {
@@ -414,12 +415,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         && !n1.out.contains("Built Dep")
         && store.is_file()
         && !hydrated
-        && nlog.contains("installed");
+        && nlog.contains("installed")
+        // spec 037 FR9: its assets fetched while the workspace was described.
+        && nlog.contains("prefetched");
     println!(
         " 7. native, SLEAN_CDN           exit {}  {}",
         n1.code,
         if stored {
-            "the dependency's store installed, nothing hydrated, only Extra and Consumer built"
+            "the dependency's store prefetched and installed, nothing hydrated, only Extra and Consumer built"
         } else {
             "WRONG"
         }
