@@ -63,6 +63,7 @@ pub mod eval;
 pub mod exact_index;
 pub mod expr_def_eq;
 pub mod expr_match;
+pub mod fixed_params;
 pub mod for_each_expr;
 pub mod fun_info;
 pub mod generalize_telescope;

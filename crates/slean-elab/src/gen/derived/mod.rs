@@ -59,8 +59,6 @@ mod lean_elab_parseimportsfast;
 pub use lean_elab_parseimportsfast::*;
 mod lean_elab_predefinition_basic;
 pub use lean_elab_predefinition_basic::*;
-mod lean_elab_predefinition_fixedparams;
-pub use lean_elab_predefinition_fixedparams::*;
 mod lean_elab_predefinition_structural_indgroupinfo;
 pub use lean_elab_predefinition_structural_indgroupinfo::*;
 mod lean_elab_predefinition_terminationhint;
@@ -80,70 +78,6 @@ pub use lean_language_basic::*;
 mod lean_language_lean_util;
 pub use lean_language_lean_util::*;
 lean_types::lean_items! {
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("#["));
-    x_1
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_1`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
-    x_1
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_2`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_3`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_4`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_5`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_6`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_7`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("#[]"));
-    x_1
-});
-/// `Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0._closed_8`, a closed term the lambdas read, built once.
-static K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0___CLOSED__7.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr._redArg._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_ELAB_CONFIGEVAL_EVALEXPR_WITHSIMPLEEVALEXPR___REDARG___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -399,45 +333,6 @@ static K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0:
     let x_2: lean_obj::Obj = call_l_lean_language_snapshottask_defaultreportingrange(&x_1);
     x_2
 });
-/// `List.mapTR.loop._at_.Lean.Elab.FixedParams.Info.format.spec_3._closed_5`, a closed term the lambdas read, built once.
-static K_L_LIST_MAPTR_LOOP___AT___00LEAN_ELAB_FIXEDPARAMS_INFO_FORMAT_SPEC__3___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
-    x_1
-});
-/// `List.mapTR.loop._at_.Lean.Elab.FixedParams.Info.format.spec_3._closed_9`, a closed term the lambdas read, built once.
-static K_L_LIST_MAPTR_LOOP___AT___00LEAN_ELAB_FIXEDPARAMS_INFO_FORMAT_SPEC__3___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LIST_MAPTR_LOOP___AT___00LEAN_ELAB_FIXEDPARAMS_INFO_FORMAT_SPEC__3___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Option.repr._at_.Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0.spec_1._closed_0`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0_SPEC__1___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("none"));
-    x_1
-});
-/// `Option.repr._at_.Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0.spec_1._closed_1`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0_SPEC__1___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0_SPEC__1___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Option.repr._at_.Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0.spec_1._closed_2`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0_SPEC__1___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("some "));
-    x_1
-});
-/// `Option.repr._at_.Array.repr._at_.Array.repr._at_.Lean.Elab.instReprFixedParamPerms.repr.spec_0.spec_0.spec_1._closed_3`, a closed term the lambdas read, built once.
-static K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0_SPEC__1___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_OPTION_REPR___AT___00ARRAY_REPR___AT___00ARRAY_REPR___AT___00LEAN_ELAB_INSTREPRFIXEDPARAMPERMS_REPR_SPEC__0_SPEC__0_SPEC__1___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_ELAB_BUILTINCOMMAND_0__LEAN_ELAB_COMMAND_INSTEVALEXPRREDUCECONFIG_EVALEXPR___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
@@ -458,8 +353,6 @@ static K_L___PRIVATE_LEAN_ELAB_BUILTINCOMMAND_0__LEAN_ELAB_COMMAND_INSTEVALEXPRR
     x_2
 });
 lean_obj::import! {
-    fn call_l_array_repr_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_3_spec_7(
-        a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__3_spec__7";
     fn call_l_lean_elab_configeval_evalconfigitem_tryset_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj,
         a3: u8, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: &lean_obj::Obj, a8: &lean_obj::Obj,
         a9: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_ConfigEval_EvalConfigItem_trySet___redArg";
@@ -518,12 +411,6 @@ lean_obj::import! {
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_identComponents";
     fn call_l_lean_syntax_isofkind(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Syntax_isOfKind";
     fn call_l_lean_tsyntax_getid(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_TSyntax_getId";
-    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_3_spec_7_spec_9_spec_12_spec_15(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__3_spec__7_spec__9_spec__12_spec__15";
-    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_0_spec_0_spec_2_spec_4_spec_8(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__0_spec__0_spec__2_spec__4_spec__8";
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_structural_instreprindgroupinfo_repr_spec_0_spec_0_spec_2_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprIndGroupInfo_repr_spec__0_spec__0_spec__2_spec__3";
@@ -536,18 +423,6 @@ lean_obj::import! {
     fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00list_repr_at_00lean_elab_structural_instreprindgroupinst_repr_spec_0_spec_0_spec_1_spec_3(
         a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Elab_Structural_instReprIndGroupInst_repr_spec__0_spec__0_spec__1_spec__3";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_3_spec_7_spec_9_spec_12(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__3_spec__7_spec__9_spec__12";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_3_spec_8_spec_11(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__3_spec__8_spec__11";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_0_spec_1_spec_4(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__0_spec__1_spec__4";
-    fn call_l_list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_4_spec_10(
-        a0: lean_obj::Obj, a1: lean_obj::Obj,
-        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__4_spec__10";
     fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     fn call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_elab_configeval_foldconfigsm_at_00lean_elab_configeval_foldconfigm_at_00lean_elab_configeval_evalconfigitem_setconfig_spec_0_spec_1_spec_3_redarg(
         a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: usize, a5: usize, a6: lean_obj::Obj,
@@ -555,17 +430,6 @@ lean_obj::import! {
         a12: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_ConfigEval_foldConfigsM___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__1_spec__3___redArg";
     fn call_l_private_lean_expr_0_lean_expr_getappargsaux(a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux";
-    fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
-    fn call_l_std_format_fill(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_fill";
-    fn call_l_std_format_joinsep_at_00array_repr_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_3_spec_7_spec_9(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__3_spec__7_spec__9";
-    fn call_l_std_format_joinsep_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_0_spec_0_spec_2(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__0_spec__0_spec__2";
-    fn call_l_std_format_joinsep_at_00array_repr_at_00array_repr_at_00lean_elab_instreprfixedparamperms_repr_spec_1_spec_3_spec_8(
-        a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_Elab_instReprFixedParamPerms_repr_spec__1_spec__3_spec__8";
     fn call_l_string_toname(a0: lean_obj::Obj) -> lean_obj::Obj = "l_String_toName";
     fn call_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00lean_elab_configeval_foldconfigm_at_00lean_elab_configeval_evalconfigitem_setconfig_spec_0_spec_0_spec_1_redarg(
         a0: &lean_obj::Obj, a1: lean_obj::Obj,

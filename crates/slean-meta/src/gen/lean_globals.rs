@@ -12,6 +12,16 @@ pub mod lean {
             pub static BACKWARD_DEFEQ_ATTR: lean_types::lean::attributes::TagAttribute = crate::exports::lean_defeqattrib::l_Lean_backwardDefeqAttr;
         }
     }
+    pub mod elab {
+        pub mod pre_definition {
+            pub mod fixed_params {
+                lean_obj::own_global! {
+                    /// `Lean.Elab.instInhabitedFixedParamPerms`
+                    pub static INST_INHABITED_FIXED_PARAM_PERMS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> = crate::exports::lean_elab_predefinition_fixedparams::l_Lean_Elab_instInhabitedFixedParamPerms;
+                }
+            }
+        }
+    }
     pub mod meta {
         pub mod ac_lt {
             lean_obj::own_global! {
