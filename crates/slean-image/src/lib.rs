@@ -1438,7 +1438,7 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    let mut images: Vec<(std::time::SystemTime, u64, PathBuf)> = entries
+    let mut images: Vec<(std::time::SystemTime, u64, PathBuf, bool)> = entries
         .filter_map(|e| {
             let e = e.ok()?;
             let p = e.path();
@@ -1446,23 +1446,33 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
                 return None;
             }
             let m = e.metadata().ok()?;
+            let saved = m.modified().ok();
             // last use: the marker's time when there is one (loads touch it, not the image)
-            let used = std::fs::metadata(marker_path(&p))
+            let marker = std::fs::metadata(marker_path(&p))
                 .and_then(|o| o.modified())
-                .ok()
-                .max(m.modified().ok())?;
-            Some((used, m.len(), p))
+                .ok();
+            let used = marker.max(saved)?;
+            // never loaded since it was saved: its marker no later than a moment after the image
+            let unused = match (marker, saved) {
+                (Some(m), Some(s)) => m <= s + std::time::Duration::from_secs(2),
+                _ => true,
+            };
+            Some((used, m.len(), p, unused))
         })
         .collect();
     let mut total: u64 = images.iter().map(|i| i.1).sum();
     images.sort();
-    for (_, len, p) in images {
+    for (_, len, p, unused) in images {
         if total <= max_bytes {
             break;
         }
         if p != keep && std::fs::remove_file(&p).is_ok() {
             let _ = std::fs::remove_file(marker_path(&p));
             let _ = std::fs::remove_file(key_files::files_path(&p));
+            // spec 011 FR20: an image evicted before any process loaded it marks its key
+            if unused {
+                let _ = std::fs::write(p.with_extension("evicted"), b"");
+            }
             total -= len;
         }
     }
@@ -1561,19 +1571,53 @@ pub unsafe extern "C" fn slean_import_image_load(
     }
 }
 
-/// spec 011 FR10: the exclusive right to save one key: `<key>.saving`, created with `O_EXCL` and
-/// removed when dropped. Concurrent processes importing the same set (a parallel build's `lean`
-/// workers) would otherwise each compact and write the same image. A lock older than
-/// [`STALE_LOCK`] (its saver died) is taken over.
+/// spec 011 FR10: the exclusive right to save one key: an `flock` on `<key>.saving`, which the
+/// kernel releases when the holding process dies (a saver killed with its parent's process group,
+/// as a harness that cleans up after the program does, left a lock file every later save took for
+/// held, 30 minutes long), the file removed when the lock is dropped. Concurrent processes importing
+/// the same set (a parallel build's `lean` workers) would otherwise each compact and write the same
+/// image. Elsewhere than on Unix, the file is created with `O_EXCL` and a lock older than
+/// [`STALE_LOCK`] is taken over.
 pub struct SaveLock {
     path: PathBuf,
+    /// The locked file (Unix): the lock lasts as long as an open copy of it does, this process's
+    /// or a child's it forked.
+    #[cfg(unix)]
+    _file: Option<std::fs::File>,
+    /// Whether dropping the lock leaves the file to the child that saves (`close_in_parent`).
+    in_child: bool,
 }
 
-/// How long a `.saving` lock may stand before another process takes it over.
+/// How long a `.saving` lock may stand before another process takes it over (not on Unix, whose
+/// lock dies with its holder).
+#[cfg(not(unix))]
 const STALE_LOCK: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 impl SaveLock {
     /// The lock of the image at `image`, unless another process holds it.
+    #[cfg(unix)]
+    pub fn acquire(image: &Path) -> Option<SaveLock> {
+        use std::os::unix::io::AsRawFd;
+        let path = image.with_extension("saving");
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .ok()?;
+        // SAFETY: `flock` on a descriptor this function owns, open for the call.
+        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            return None;
+        }
+        Some(SaveLock {
+            path,
+            _file: Some(file),
+            in_child: false,
+        })
+    }
+
+    /// The lock of the image at `image`, unless another process holds it.
+    #[cfg(not(unix))]
     pub fn acquire(image: &Path) -> Option<SaveLock> {
         let path = image.with_extension("saving");
         for _ in 0..2 {
@@ -1582,7 +1626,12 @@ impl SaveLock {
                 .create_new(true)
                 .open(&path)
             {
-                Ok(_) => return Some(SaveLock { path }),
+                Ok(_) => {
+                    return Some(SaveLock {
+                        path,
+                        in_child: false,
+                    });
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                     let stale = std::fs::metadata(&path)
                         .and_then(|m| m.modified())
@@ -1603,15 +1652,25 @@ impl SaveLock {
 
 impl SaveLock {
     /// Removes the lock file (what dropping the lock does), for the child that saves in the
-    /// background while the importing process forgets its lock.
+    /// background; its copy of the locked file closes when it exits.
     fn release(&self) {
         let _ = std::fs::remove_file(&self.path);
+    }
+
+    /// The importing process's copy of a lock its child saves under: closed without removing the
+    /// file or unlocking (the child's copy of the open file keeps the lock until the child is done
+    /// or dead).
+    fn close_in_parent(mut self) {
+        self.in_child = true;
     }
 }
 
 impl Drop for SaveLock {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        // (the file, Unix, closes after: the lock is released once the file is gone)
+        if !self.in_child {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -1714,6 +1773,26 @@ pub unsafe extern "C" fn slean_import_image_save(
                         }
                         Sighting::Recurrence => {}
                     }
+                    // spec 011 FR20: a key whose image was evicted before any process loaded it (the
+                    // directory's budget cannot hold it with the rest) is not saved again soon
+                    if recently_evicted(&path.with_extension("evicted"), evicted_window()) {
+                        log_event("evicted", &fp);
+                        return None;
+                    }
+                    // spec 011 FR21: nor a key whose image was over a quarter of the budget
+                    if std::fs::read_to_string(path.with_extension("toobig"))
+                        .ok()
+                        .and_then(|s| s.trim().parse::<u64>().ok())
+                        .is_some_and(|size| too_big(size, max_bytes()))
+                    {
+                        log_event("too-big", &fp);
+                        return None;
+                    }
+                    // spec 011 FR22: nor, in a Lake build, a key covering files the build wrote
+                    if lake_start_unix().is_some_and(|start| covers_fresh_outputs(&files, start)) {
+                        log_event("fresh-outputs", &fp);
+                        return None;
+                    }
                 }
                 // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
                 // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
@@ -1782,18 +1861,29 @@ pub unsafe extern "C" fn slean_import_image_save(
                             return None;
                         }
                         log_event_pid("save", &fp, importer);
+                        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                         if slean_config::log("image-stats").is_some() {
-                            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                             stats!("slean-image: saved {size} bytes in {:?}", t.elapsed());
                         }
                         let _ = std::fs::remove_file(&seen);
+                        let _ = std::fs::remove_file(path.with_extension("evicted"));
+                        // spec 011 FR21: an image over a quarter of the budget is not kept, and its key not
+                        // saved again (its size recorded)
+                        if too_big(size, max_bytes()) {
+                            let _ = std::fs::remove_file(&path);
+                            let _ = std::fs::remove_file(marker_path(&path));
+                            let _ = std::fs::remove_file(key_files::files_path(&path));
+                            let _ = std::fs::write(path.with_extension("toobig"), size.to_string());
+                            log_event_pid("too-big-saved", &fp, importer);
+                            return None;
+                        }
                         evict(path.parent()?, max_bytes(), &path);
                         Some(())
                     };
                 // spec 011 FR15: written by a child process, off the import's critical path; the
                 // child releases the lock
                 if in_background(&save, &_lock) {
-                    std::mem::forget(_lock);
+                    _lock.close_in_parent();
                     return Some(());
                 }
                 save()
@@ -1858,6 +1948,10 @@ fn fork_save(save: &impl Fn() -> Option<()>, lock: &SaveLock) -> bool {
             -1 => false,
             0 => {
                 if slean_rt::alloc::fork_with_allocator() == 0 {
+                    // its own session and process group: a harness that kills the importing
+                    // process's group once it exits (slean-oracle's runner does) leaves the save to
+                    // finish (spec 011 FR15)
+                    libc::setsid();
                     libc::alarm(600);
                     let _ = save();
                     lock.release();
@@ -1902,21 +1996,76 @@ pub fn recurrence(marker: Option<&[u8]>, build: &str) -> Sighting {
 /// shares it. `None` when the parent is not Lake (`lean` run by hand, the language server): a key
 /// then recurs on its next sighting, as before. Linux only (`/proc`): elsewhere `None`, the second-sighting rule.
 pub fn build_epoch() -> Option<String> {
-    // `/proc/<pid>/stat`: the fields after the command name's closing parenthesis, from the
-    // third (`state`): `ppid` is the fourth field, `starttime` the twenty-second.
-    let fields = |pid: &str| -> Option<Vec<String>> {
-        let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-        let rest = s.get(s.rfind(')')? + 1..)?;
-        Some(rest.split_whitespace().map(str::to_owned).collect())
-    };
-    let ppid = fields("self")?.get(1)?.clone();
+    let (ppid, start) = lake_parent()?;
+    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
+    Some(format!("lake {ppid} {start} {}", boot.trim()))
+}
+
+/// `/proc/<pid>/stat`'s fields after the command name's closing parenthesis, from the third
+/// (`state`): `ppid` is the fourth field, `starttime` the twenty-second.
+fn proc_stat_fields(pid: &str) -> Option<Vec<String>> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let rest = s.get(s.rfind(')')? + 1..)?;
+    Some(rest.split_whitespace().map(str::to_owned).collect())
+}
+
+/// This process's parent when it is Lake: its pid and start time (clock ticks since boot).
+fn lake_parent() -> Option<(String, String)> {
+    let ppid = proc_stat_fields("self")?.get(1)?.clone();
     let comm = std::fs::read_to_string(format!("/proc/{ppid}/comm")).ok()?;
     if comm.trim_end() != "lake" {
         return None;
     }
-    let start = fields(&ppid)?.get(19)?.clone();
-    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
-    Some(format!("lake {ppid} {start} {}", boot.trim()))
+    let start = proc_stat_fields(&ppid)?.get(19)?.clone();
+    Some((ppid, start))
+}
+
+/// When the Lake build this process belongs to started (seconds since the epoch), when its parent
+/// is Lake (`/proc/stat`'s boot time plus the parent's start time); `None` otherwise.
+fn lake_start_unix() -> Option<f64> {
+    let (_, start) = lake_parent()?;
+    let ticks: f64 = start.parse().ok()?;
+    let stat = std::fs::read_to_string("/proc/stat").ok()?;
+    let btime: f64 = stat
+        .lines()
+        .find_map(|l| l.strip_prefix("btime "))?
+        .trim()
+        .parse()
+        .ok()?;
+    // SAFETY: `sysconf` only reads a configuration value.
+    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    (hz > 0).then(|| btime + ticks / hz as f64)
+}
+
+/// spec 011 FR22: whether a key covers a file written after `start` (the Lake build's start): a
+/// module this build compiled, which the next build of the project writes again, so an image of
+/// the key would never be found.
+pub fn covers_fresh_outputs(files: &[key_files::KeyFile], start: f64) -> bool {
+    files.iter().any(|f| {
+        f.id.is_some_and(|id| id.mtime as f64 + id.mtime_ns as f64 / 1e9 > start)
+    })
+}
+
+/// spec 011 FR20: how long a key whose image was evicted unused is not saved again
+/// (`SLEAN_TUNE=image-evicted-days`, default 7; 0: saved again at once).
+fn evicted_window() -> std::time::Duration {
+    let days = slean_config::tune::<u64>("image-evicted-days").unwrap_or(7);
+    std::time::Duration::from_secs(days * 24 * 3600)
+}
+
+/// spec 011 FR20: whether `evicted` (a key's `.evicted` mark) was left less than `window` ago.
+pub fn recently_evicted(evicted: &Path, window: std::time::Duration) -> bool {
+    std::fs::metadata(evicted)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < window)
+}
+
+/// spec 011 FR21: whether an image of `size` bytes is over a quarter of the budget `max_bytes`:
+/// keeping it would evict most of what the directory holds.
+pub fn too_big(size: u64, max_bytes: u64) -> bool {
+    size > max_bytes / 4
 }
 
 /// `slean_import_image_load` and `_save`, for a binary that must keep them in its link (in place
@@ -2087,7 +2236,7 @@ mod background_tests {
             "threads the save cannot account for"
         );
         assert!(fork_save(&save, &lock));
-        std::mem::forget(lock);
+        lock.close_in_parent();
         assert!(
             t.elapsed() < std::time::Duration::from_millis(250),
             "returned at once"
@@ -2101,6 +2250,127 @@ mod background_tests {
         let saver: u32 = std::fs::read_to_string(&out).unwrap().parse().unwrap();
         assert_ne!(saver, std::process::id(), "saved by another process");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod save_policy_tests {
+    use super::*;
+    use slean_olean_abi::archive::FileId;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("slean-image-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// spec 011 FR10: one holder at a time, and a lock file nobody holds (left by a saver that died,
+    /// or by a release that raced) is taken at once, not after a timeout.
+    #[test]
+    #[cfg(unix)]
+    fn a_lock_nobody_holds_is_taken_at_once() {
+        let dir = temp_dir("policy-lock");
+        let image = dir.join("k.img");
+        std::fs::write(image.with_extension("saving"), b"").unwrap();
+        let first = SaveLock::acquire(&image).expect("a leftover lock file is free");
+        assert!(SaveLock::acquire(&image).is_none(), "held");
+        drop(first);
+        assert!(
+            !image.with_extension("saving").exists(),
+            "removed when dropped"
+        );
+        let again = SaveLock::acquire(&image).expect("free again");
+        // a holder that dies (its file closed without the file being removed) frees it too
+        again.close_in_parent();
+        assert!(image.with_extension("saving").exists());
+        assert!(
+            SaveLock::acquire(&image).is_some(),
+            "free once no copy holds it"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR20: eviction marks the key of an image no process loaded since it was saved, and
+    /// only that one; the mark keeps the key from being saved for the window.
+    #[test]
+    fn evicting_an_unused_image_marks_its_key() {
+        let dir = temp_dir("policy-evict");
+        let t0 = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        for (name, loaded) in [("unused", false), ("used", true)] {
+            let img = dir.join(format!("{name}.img"));
+            std::fs::write(&img, vec![0u8; 100]).unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(&img)
+                .unwrap()
+                .set_modified(t0)
+                .unwrap();
+            let marker = marker_path(&img);
+            std::fs::write(&marker, b"").unwrap();
+            let used = if loaded {
+                t0 + std::time::Duration::from_secs(600)
+            } else {
+                t0
+            };
+            std::fs::File::options()
+                .write(true)
+                .open(&marker)
+                .unwrap()
+                .set_modified(used)
+                .unwrap();
+        }
+        evict(&dir, 0, Path::new(""));
+        assert!(!dir.join("unused.img").exists() && !dir.join("used.img").exists());
+        let mark = dir.join("unused.evicted");
+        assert!(mark.exists(), "an image evicted unused marks its key");
+        assert!(
+            !dir.join("used.evicted").exists(),
+            "a loaded image does not"
+        );
+        let week = std::time::Duration::from_secs(7 * 24 * 3600);
+        assert!(recently_evicted(&mark, week));
+        assert!(
+            !recently_evicted(&mark, std::time::Duration::ZERO),
+            "window 0: saved again"
+        );
+        assert!(!recently_evicted(&dir.join("other.evicted"), week));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR21: an image over a quarter of the budget is too big to keep.
+    #[test]
+    fn images_over_a_quarter_of_the_budget_are_too_big() {
+        assert!(!too_big(250, 1000));
+        assert!(too_big(251, 1000));
+    }
+
+    /// spec 011 FR22: a key covering a file written after the build started covers its outputs.
+    #[test]
+    fn keys_covering_files_newer_than_the_build_cover_its_outputs() {
+        let file = |mtime: i64| key_files::KeyFile {
+            path: b"/x.olean".to_vec(),
+            id: Some(FileId {
+                size: 1,
+                mtime,
+                mtime_ns: 500_000_000,
+                ctime: mtime,
+                ctime_ns: 0,
+                dev: 1,
+                ino: 1,
+            }),
+            mapped: None,
+        };
+        let absent = key_files::KeyFile {
+            path: b"/y.olean".to_vec(),
+            id: None,
+            mapped: None,
+        };
+        assert!(!covers_fresh_outputs(&[file(99), absent], 100.0));
+        assert!(
+            covers_fresh_outputs(&[file(99), file(100)], 100.0),
+            "100.5 > 100"
+        );
     }
 }
 

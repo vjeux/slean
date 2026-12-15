@@ -686,14 +686,15 @@ fn eviction_removes_least_recently_used_images() {
         f.set_modified(t0 - std::time::Duration::from_secs(100 - i as u64))
             .unwrap();
     }
-    // `a` is the oldest but kept; `b` goes, then the total fits
+    // `a` is the oldest but kept; `b` goes, then the total fits (`b`, never loaded, marks its key:
+    // spec 011 FR20)
     slean_image::evict(&dir, 200, &dir.join("a.img"));
     let mut left: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     left.sort();
-    assert_eq!(left, ["a.img", "c.img", "d.seen"]);
+    assert_eq!(left, ["a.img", "b.evicted", "c.img", "d.seen"]);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -1021,14 +1022,19 @@ fn eviction_reads_last_use_from_markers() {
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     left.sort();
-    assert_eq!(left, ["x.img", "x.ok", "z.img", "z.ok"]);
+    // `y`, never loaded (no marker), marks its key (spec 011 FR20)
+    assert_eq!(left, ["x.img", "x.ok", "y.evicted", "z.img", "z.ok"]);
     slean_image::evict(&dir, 100, &dir.join("none.img"));
     let mut left: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     left.sort();
-    assert_eq!(left, ["x.img", "x.ok"], "z goes with its marker");
+    assert_eq!(
+        left,
+        ["x.img", "x.ok", "y.evicted"],
+        "z goes with its marker; loaded after its save, it leaves no mark"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
