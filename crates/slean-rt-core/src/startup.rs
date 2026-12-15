@@ -51,11 +51,6 @@ unsafe extern "C-unwind" {
     fn lean_mk_bool_data_value(b: u8) -> lean_obj_res;
     fn lean_name_mk_string(p: lean_obj_arg, s: lean_obj_arg) -> lean_obj_res;
     fn lean_io_error_to_string(err: lean_obj_arg) -> lean_obj_res;
-    // glibc's `getopt_long` state
-    #[cfg(unix)]
-    static mut optarg: *mut c_char;
-    #[cfg(unix)]
-    static mut optind: c_int;
 }
 
 /// The message of the IO error result `r` (`lean_io_error_to_string`); consumes `r`.
@@ -225,53 +220,8 @@ pub unsafe extern "C-unwind" fn lean_initialize_minimal() {
     unsafe { initialize_impl(true) }
 }
 
-/// The `lean` executable's options (`g_long_options`, with `LEAN_MULTI_THREAD` and without
-/// `LEAN_DEBUG`, as Lean's release builds).
-const LONG_OPTIONS: &[(&core::ffi::CStr, c_int, u8)] = {
-    const NO: c_int = 0;
-    const REQ: c_int = 1;
-    const OPT: c_int = 2;
-    &[
-        (c"version", NO, b'v'),
-        (c"help", NO, b'h'),
-        (c"githash", NO, b'g'),
-        (c"short-version", NO, b'V'),
-        (c"run", NO, b'r'),
-        (c"o", OPT, b'o'),
-        (c"i", OPT, b'i'),
-        (c"stdin", NO, b'I'),
-        (c"root", REQ, b'R'),
-        (c"memory", REQ, b'M'),
-        (c"trust", REQ, b't'),
-        (c"profile", NO, b'P'),
-        (c"stats", NO, b'a'),
-        (c"quiet", NO, b'q'),
-        (c"deps", NO, b'd'),
-        (c"src-deps", NO, b'O'),
-        (c"deps-json", NO, b'N'),
-        (c"timeout", OPT, b'T'),
-        (c"c", OPT, b'c'),
-        (c"bc", OPT, b'b'),
-        (c"features", NO, b'f'),
-        (c"exitOnPanic", NO, b'e'),
-        (c"threads", REQ, b'j'),
-        (c"tstack", REQ, b's'),
-        (c"server", NO, b'S'),
-        (c"worker", NO, b'W'),
-        (c"plugin", REQ, b'p'),
-        (c"load-dynlib", REQ, b'l'),
-        (c"setup", REQ, b'u'),
-        (c"error", REQ, b'E'),
-        (c"json", NO, b'J'),
-        (c"print-prefix", NO, b'x'),
-        (c"print-libdir", NO, b'L'),
-        (c"incr-save", REQ, b'Y'),
-        (c"incr-load", REQ, b'Z'),
-        (c"incr-header-save", REQ, b'H'),
-    ]
-};
-/// `g_opt_str` (with `LEAN_MULTI_THREAD`).
-const OPT_STR: &core::ffi::CStr = c"PdD:o:i:b:c:C:qgvVht:012j:012rR:M:012T:012ap:eE:Y:Z:H:s:012";
+#[cfg(windows)]
+use crate::shell_args::{LONG_OPTIONS, OPT_STR};
 
 struct SendPtr<T>(T);
 // SAFETY: carries `lean_main`'s argv pointers and its shell options to the one thread that runs
@@ -436,66 +386,113 @@ impl WinGetopt {
     }
 }
 
-/// The `lean` executable's `main`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int {
-    // SAFETY: the process's `main` arguments: `getopt_long` walks `argv` (and sets `optarg` and
-    // `optind`, read right after each call on this thread); every Lean result is consumed and the
-    // shell options' references balanced around each borrowing call.
+/// How long `initialize_impl` took in this process (the `initialization` line of `--profile`).
+static INIT_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+
+/// spec 010 FR33: `lean_main`'s first half, and a fork server's setup: the runtime and the
+/// packages initialized, the search path read from `LEAN_PATH`, initializers' execution enabled
+/// and the thread stack default read from the environment. No command line is read and no task
+/// manager starts (tasks run where they are spawned until one does), and `IO.initializing` stays
+/// true, so that a fork server can import what its children share and then fork them
+/// ([`crate::task::fork_runtime`]), each running [`run_shell`]. The error is an IO error's
+/// message, when the search path cannot be read.
+pub fn init_fork_server() -> Result<(), String> {
+    // SAFETY: a process linked with Lean's packages (this module's feature): `initialize_impl` is
+    // idempotent; the Lean results are consumed.
     unsafe {
         let init_start = std::time::Instant::now();
         initialize_impl(false);
-        let init_time = init_start.elapsed();
+        let _ = INIT_TIME.set(init_start.elapsed());
         // Remark: This currently runs under `IO.initializing = true`.
         let r = lean_init_search_path();
         if !lean_io_result_is_ok(r) {
-            let msg = io_error_message(r);
-            crate::object::raw_stderr(format!("error: {msg}\n").as_bytes());
-            return 1;
+            return Err(io_error_message(r));
         }
         lean_dec(r);
         lean_dec(lean_enable_initializer_execution());
         // Default the configured thread stack size from the environment as in `lean_run_main`;
-        // `--tstack` below overrides it.
+        // `--tstack` overrides it.
         crate::init::set_thread_stack_size_from_env();
+        SET_UP.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// Whether [`init_fork_server`] succeeded in this process.
+static SET_UP: AtomicBool = AtomicBool::new(false);
+
+/// spec 010 FR33: `lean_main`'s second half on `args` (the arguments after the program's name), in
+/// a process [`init_fork_server`] set up (a fork server's child): the options parsed from the
+/// first argument whatever the process parsed before, the end of initialization, the task
+/// manager (one inherited across the fork keeps running, with the shell's worker limit), and the
+/// shell run on a thread with Lean's stack size (on this one with `LEAN_MAIN_USE_THREAD=0`).
+/// Returns the shell's exit code, which the caller exits with (`std::process::exit`, so that the
+/// process's exit handlers run as at the end of `lean`). A process not set up yet is set up first;
+/// shells run one at a time (the C library's option parser is the process's).
+pub fn run_shell(args: &[String]) -> i32 {
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    if !SET_UP.load(Ordering::SeqCst)
+        && let Err(msg) = init_fork_server()
+    {
+        crate::object::raw_stderr(format!("error: {msg}\n").as_bytes());
+        return 1;
+    }
+    let mut owned = Vec::with_capacity(args.len() + 1);
+    for a in std::iter::once("lean").chain(args.iter().map(String::as_str)) {
+        match std::ffi::CString::new(a) {
+            Ok(c) => owned.push(c),
+            Err(_) => {
+                crate::object::raw_stderr(
+                    format!("error: an argument holds a NUL byte: {a:?}\n").as_bytes(),
+                );
+                return 1;
+            }
+        }
+    }
+    let mut argv: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
+    argv.push(std::ptr::null_mut());
+    // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `shell` returns;
+    // the process is set up (above), and no other shell parses meanwhile (the lock).
+    unsafe { shell(owned.len() as c_int, argv.as_mut_ptr()) }
+}
+
+/// The `lean` executable's `main`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int {
+    // SAFETY: the process's `main` arguments, which `shell` parses.
+    unsafe {
+        if let Err(msg) = init_fork_server() {
+            crate::object::raw_stderr(format!("error: {msg}\n").as_bytes());
+            return 1;
+        }
+        shell(argc, argv)
+    }
+}
+
+/// `lean_main` after `init_fork_server`: the options of `argv` parsed into the shell's options, the
+/// end of initialization, the task manager, and the shell run on the remaining arguments.
+unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
+    // SAFETY: `argv` holds `argc` C strings (the C library's option parser may reorder them);
+    // every Lean result is consumed and the shell options' references balanced around each
+    // borrowing call.
+    unsafe {
+        let init_time = INIT_TIME.get().copied().unwrap_or_default();
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
         // the language server or one of its file workers: long-lived (`init::batch_elaboration`)
         let mut server = false;
         #[cfg(unix)]
         let rest_args: (c_int, *mut *mut c_char) = {
-            let options: Vec<libc::option> = LONG_OPTIONS
-                .iter()
-                .map(|(name, has_arg, val)| libc::option {
-                    name: name.as_ptr(),
-                    has_arg: *has_arg,
-                    flag: std::ptr::null_mut(),
-                    val: *val as c_int,
-                })
-                .chain(std::iter::once(libc::option {
-                    name: std::ptr::null(),
-                    has_arg: 0,
-                    flag: std::ptr::null_mut(),
-                    val: 0,
-                }))
-                .collect();
-            loop {
-                let c = libc::getopt_long(
-                    argc,
-                    argv,
-                    OPT_STR.as_ptr(),
-                    options.as_ptr(),
-                    std::ptr::null_mut(),
-                );
-                if c == -1 {
-                    break; // end of command line
-                }
+            use crate::shell_args::Next;
+            let parsed = crate::shell_args::each_option(argc, argv, |c, optarg| {
                 server |= c == b'S' as c_int || c == b'W' as c_int;
-                let arg = if optarg.is_null() {
-                    lean_box(0)
-                } else {
-                    let some = lean_alloc_ctor(1, 1, 0);
-                    lean_ctor_set(some, 0, lean_mk_string(optarg));
-                    some
+                let arg = match optarg {
+                    None => lean_box(0),
+                    Some(s) => {
+                        let some = lean_alloc_ctor(1, 1, 0);
+                        lean_ctor_set(some, 0, lean_mk_string(s.as_ptr()));
+                        some
+                    }
                 };
                 let r = lean_shell_options_process(shell_opts, c as u32, arg);
                 if lean_io_result_is_ok(r) {
@@ -506,14 +503,19 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
                     // option processing triggered an early exit
                     let rc = lean_unbox(lean_io_result_get_error(r)) as u32 as c_int;
                     lean_dec(r);
-                    return rc;
+                    return Next::Exit(rc);
                 }
                 lean_inc(shell_opts);
                 if lean_shell_options_get_run(shell_opts) != 0 {
-                    break; // stop consuming arguments after `--run`
+                    Next::Stop // stop consuming arguments after `--run`
+                } else {
+                    Next::Continue
                 }
+            });
+            match parsed {
+                Ok(first) => (argc - first, argv.add(first as usize)),
+                Err(rc) => return rc,
             }
-            (argc - optind, argv.add(optind as usize))
         };
         #[cfg(windows)]
         let win_rest_storage: (Vec<std::ffi::CString>, Vec<*mut c_char>) = {
@@ -575,7 +577,8 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
             crate::time_task::report_profiling_time("initialization", init_time.as_secs_f64());
         }
         lean_inc(shell_opts);
-        crate::task::lean_init_task_manager_using(lean_shell_options_get_num_threads(shell_opts));
+        // (a fork server's child keeps the manager it inherited, with the shell's worker limit)
+        crate::task::init_or_resize_task_manager(lean_shell_options_get_num_threads(shell_opts));
         let rest = rest_args;
         // Do not rely on OS thread stack size, as for Lean executables
         let job = SendPtr((rest, shell_opts));
@@ -593,7 +596,9 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
                 run()
             })
             .expect("failed to create thread");
-            match h.join() {
+            let r = h.join();
+            crate::init::set_waiting_main_thread(false);
+            match r {
                 Ok(rc) => rc,
                 Err(e) => std::panic::resume_unwind(e),
             }

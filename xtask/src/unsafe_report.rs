@@ -353,7 +353,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // after_declaration, out of sweep_heap's block.
     // +94 (windows-port, spec 035 FR11): #[cfg(windows)] Win32 FFI blocks across alloc, mutex,
     // stack_overflow, os, io, process, memcheck, and uv (WSAPoll/WinSock2/sys).
-    ("slean-rt-core", 1022),
+    // +6 (runtime, spec 010 FR33): the fork server's halves of lean_main (init_fork_server,
+    // run_shell, shell), the command-line parser (shell_args, and its test), the inherited task
+    // manager's limit.
+    ("slean-rt-core", 1028),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

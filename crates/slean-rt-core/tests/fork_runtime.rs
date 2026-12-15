@@ -6,7 +6,9 @@
 use core::ffi::c_void;
 use slean_rt_core::lean::*;
 use slean_rt_core::process::redirect_stdio;
-use slean_rt_core::task::{fork_runtime, lean_init_task_manager_using, lean_task_spawn_core};
+use slean_rt_core::task::{
+    fork_runtime, init_or_resize_task_manager, lean_init_task_manager_using, lean_task_spawn_core,
+};
 use std::io::Read as _;
 use std::os::fd::{FromRawFd as _, OwnedFd};
 
@@ -60,7 +62,9 @@ fn main() {
             // the child: its first task starts a worker of its own (and a hung child dies)
             // SAFETY: a timer for this process alone.
             unsafe { libc::alarm(30) };
-            let ok = run(answer) == 42 && run(answer) == 42;
+            // spec 010 FR33: a shell started here keeps the inherited manager, with its own limit
+            let kept = init_or_resize_task_manager(1);
+            let ok = kept && run(answer) == 42 && run(answer) == 42;
             std::process::exit(if ok { 0 } else { 1 });
         }
         Ok(pid) => {

@@ -829,6 +829,31 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
     TASK_MANAGER.store(Box::into_raw(m), Ordering::Release);
 }
 
+/// spec 010 FR33: the task manager of a shell started in a process that may hold one already (a
+/// fork server's child, `startup::run_shell`, whose parent ran tasks before forking): an existing
+/// manager keeps running, with `num_workers` (when not 0) as its worker limit when no task runs
+/// (a worker waiting inside a task holds a raised limit, which stays); otherwise one is made, as
+/// by [`lean_init_task_manager_using`]. Returns whether a manager existed.
+pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
+    let Some(m) = tm() else {
+        lean_init_task_manager_using(num_workers);
+        return false;
+    };
+    if num_workers > 0 {
+        let _lock = Lock::new(&m.mutex);
+        // SAFETY: T1: the state is read and written with the lock held.
+        unsafe {
+            let st = m.st();
+            let busy = st.std_workers.len() - st.idle_std_workers as usize
+                + st.num_dedicated_workers as usize;
+            if busy == 0 {
+                st.max_std_workers = num_workers;
+            }
+        }
+    }
+    true
+}
+
 fn get_lean_num_threads() -> u32 {
     if let Ok(n) = std::env::var("LEAN_NUM_THREADS") {
         // `atoi`: leading digits, 0 if none
