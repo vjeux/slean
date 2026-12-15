@@ -683,6 +683,11 @@ fn check_nbe_impl<
         .map(|_| std::sync::atomic::AtomicU64::new(0))
         .collect();
     let checked = AtomicUsize::new(0);
+    // Declarations whose check the heavy budget deferred (spec 014 FR28): (declaration, ticket, bytes
+    // reached), and the checks in flight (which may defer more).
+    let deferred: Mutex<std::collections::VecDeque<(usize, u64, usize)>> =
+        Mutex::new(Default::default());
+    let in_flight = AtomicUsize::new(0);
     let finished = AtomicBool::new(false);
     let orders = super::ConstOrders::new(store);
     // A theorem whose value is left out names only earlier constants when its source says so
@@ -757,6 +762,7 @@ fn check_nbe_impl<
         for i in 0..threads {
             let (env, stop, errors, times, todo, stats) =
                 (env, &stop, &errors, &times, &todo, &stats);
+            let (deferred, in_flight) = (&deferred, &in_flight);
             let gate = gate.clone();
             let (current, started, checked) = (&current[i], &started[i], &checked);
             let h = std::thread::Builder::new()
@@ -784,19 +790,49 @@ fn check_nbe_impl<
                         if stop.load(Ordering::Relaxed) {
                             break;
                         }
-                        let pos = match chunks[i].take() {
-                            Some(p) => p,
+                        // A deferred declaration first, when the heavy budget has room for the bytes
+                        // it reached (spec 014 FR28).
+                        let retry = w.vk.heavy_gate().and_then(|g| {
+                            let mut q = deferred.lock().unwrap_or_else(|p| p.into_inner());
+                            let &(k, ticket, bytes) = q.front()?;
+                            g.try_reserve(ticket, bytes).then(|| {
+                                q.pop_front();
+                                in_flight.fetch_add(1, Ordering::SeqCst);
+                                (k, ticket, bytes)
+                            })
+                        });
+                        let k = match retry {
+                            Some((k, _, _)) => k,
                             None => {
-                                // This worker's part is done: take half of the largest part
-                                // left, or the last declaration of one.
-                                match steal(chunks, i, last_pos) {
+                                let pos = match chunks[i].take() {
                                     Some(p) => p,
-                                    None => break,
-                                }
+                                    None => {
+                                        // This worker's part is done: take half of the largest
+                                        // part left, or the last declaration of one.
+                                        match steal(chunks, i, last_pos) {
+                                            Some(p) => p,
+                                            None => {
+                                                // Only deferred declarations are left, or may
+                                                // be (the checks in flight may defer theirs):
+                                                // wait for room, holding nothing.
+                                                let left = !deferred
+                                                    .lock()
+                                                    .unwrap_or_else(|p| p.into_inner())
+                                                    .is_empty();
+                                                if !left && in_flight.load(Ordering::SeqCst) == 0 {
+                                                    break;
+                                                }
+                                                std::thread::sleep(std::time::Duration::from_millis(20));
+                                                continue;
+                                            }
+                                        }
+                                    }
+                                };
+                                in_flight.fetch_add(1, Ordering::SeqCst);
+                                last_pos = Some(pos);
+                                todo[pos]
                             }
                         };
-                        last_pos = Some(pos);
-                        let k = todo[pos];
                         // After a later declaration, keep what was learnt only if this one names
                         // no constant after it (an invalid export can), so that no fact about a
                         // constant it must not see answers for it. An inductive block names its
@@ -820,8 +856,23 @@ fn check_nbe_impl<
                             let t = (opts.slowest > 0).then(std::time::Instant::now);
                             started.store(t0.elapsed().as_millis() as u64, Ordering::Relaxed);
                             current.store(k + 1, Ordering::Relaxed);
+                            // A deferred declaration starts a session, with the room it reached.
+                            if let Some((_, ticket, bytes)) = retry {
+                                w.vk.reset_session();
+                                w.vk.heavy_resume(ticket, bytes);
+                            }
                             let r = w.check(decls, k);
                             current.store(0, Ordering::Relaxed);
+                            if r.is_err()
+                                && let Some((ticket, bytes)) = w.vk.take_deferral()
+                            {
+                                deferred
+                                    .lock()
+                                    .unwrap_or_else(|p| p.into_inner())
+                                    .push_back((k, ticket, bytes));
+                                in_flight.fetch_sub(1, Ordering::SeqCst);
+                                continue;
+                            }
                             if heavy_log() {
                                 let [v, e, o, c] = w.vk.held_bytes();
                                 let r = w.tc.st.local_bytes();
@@ -874,6 +925,7 @@ fn check_nbe_impl<
                                 w.reset();
                                 latest = None;
                             }
+                            in_flight.fetch_sub(1, Ordering::SeqCst);
                             if stop.load(Ordering::Relaxed) {
                                 break;
                             }
