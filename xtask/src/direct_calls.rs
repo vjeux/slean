@@ -28,6 +28,8 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--re
       --classify: what each counted reference needs to become direct (spec 016 FR58): its port or
       storage in the crate or a direct dependency, a dependency's dependency, a crate it does not
       reach, a crate depending on it, or none; totals, per crate, the edges and the top declarations.
+      --list: with --classify, every counted reference on its own line (class, crate, owner,
+      declaration, the port's Rust path, site), tab-separated.
       --missing-deps: per crate, the calls whose declaration a crate it does not depend on ports,
       by that crate (`(cycle)`: it depends on this one), so the dependencies to add for --write.
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
@@ -2096,6 +2098,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut explain = false;
     let mut missing = false;
     let mut classify = false;
+    let mut list = false;
     let mut add_deps = false;
     let mut edges = false;
     let mut free_edges = false;
@@ -2118,6 +2121,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--explain" => explain = true,
             "--missing-deps" => missing = true,
             "--classify" => classify = true,
+            "--list" => list = true,
             "--add-deps" => add_deps = true,
             "--edges" => edges = true,
             "--add-free-edges" => free_edges = true,
@@ -2167,6 +2171,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         print!(
             "{}",
             crate::direct_calls_classify::edges_report(&util::repo_root())
+        );
+        return Ok(());
+    }
+    if classify && list {
+        print!(
+            "{}",
+            crate::direct_calls_classify::list(&util::repo_root(), krate.as_deref())
         );
         return Ok(());
     }
