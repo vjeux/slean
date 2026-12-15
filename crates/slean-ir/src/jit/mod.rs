@@ -35,6 +35,7 @@ pub mod aot;
 mod escape;
 mod inline;
 mod ops;
+pub mod resolve;
 pub mod seal;
 pub mod shim;
 mod stack_alloc;
@@ -1280,6 +1281,16 @@ impl Jit {
             .compile_inner(names, true)?
             .into_iter()
             .map(|(n, _)| n)
+            .collect())
+    }
+
+    /// spec 002 FR30: compiles `names` as [`Jit::compile`] does (registering their symbols), and
+    /// returns each compiled function's C symbol and address.
+    pub fn compile_addresses(&mut self, names: &[Name]) -> Result<Vec<(String, usize)>, String> {
+        let compiled = self.compile_inner(names, true)?;
+        Ok(compiled
+            .into_iter()
+            .map(|(n, a)| (self.defined[&intern(&n)].1.clone(), a))
             .collect())
     }
 
