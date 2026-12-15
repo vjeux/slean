@@ -12,240 +12,97 @@ use lean_types::prelude::*;
 
 use slean_core::rt::names::name;
 
+/// The module's parsers, laid out one line each by the generator.
+macro_rules! parser_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+
+parser_fns! {
 /// `Lean.Parser.Module.moduleTk`
 pub fn module_module_tk() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "moduleTk"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("moduleTk"),
-                name(&["Lean", "Parser", "Module", "moduleTk"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "moduleTk"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("module")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "moduleTk"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("moduleTk"),
+        name(&["Lean", "Parser", "Module", "moduleTk"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Module", "moduleTk"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "module")))))
 }
 
 /// `Lean.Parser.Module.public`
 pub fn module_public() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "public"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("public"),
-                name(&["Lean", "Parser", "Module", "public"]),
-                false,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "public"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("public")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "public"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("public"), name(
+        &["Lean", "Parser", "Module", "public"]), false, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "public"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("public")))))
 }
 
 /// `Lean.Parser.Module.header`
 pub fn module_header() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "header"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("header"),
-                name(&["Lean", "Parser", "Module", "header"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "header"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::module::syntax::MODULE_TK
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::module::syntax::PRELUDE
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                        )),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::many(slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::module::syntax::IMPORT
-                                    .get()
-                                    .clone(),
-                                crate::lean_globals::lean::parser::extra::PP_LINE
-                                    .get()
-                                    .clone(),
-                            )),
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "header"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("header"), name(
+        &["Lean", "Parser", "Module", "header"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "header"]), Nat::small(1024), slean_parser::safe::entries::andthen(crate::extra::optional(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::module::syntax::MODULE_TK.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()))), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::module::syntax::PRELUDE.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())), slean_parser::safe::entries::andthen(
+        crate::extra::many(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::module::syntax::IMPORT.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()))))))
 }
 
 /// `Lean.Parser.Module.all`
 pub fn module_all() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "all"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("all"),
-                name(&["Lean", "Parser", "Module", "all"]),
-                false,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "all"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("all")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "all"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("all"), name(
+        &["Lean", "Parser", "Module", "all"]), false, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "all"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("all")))))
 }
 
 /// `Lean.Parser.Module.import`
 pub fn module_import() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "import"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("import"),
-                name(&["Lean", "Parser", "Module", "import"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "import"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        crate::extra::optional(
-                            crate::lean_globals::lean::parser::module::syntax::PUBLIC
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::optional(
-                                crate::lean_globals::lean::parser::module::syntax::META
-                                    .get()
-                                    .clone(),
-                            ),
-                            slean_parser::safe::entries::symbol(LString::new("import ")),
-                        ),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(
-                            crate::lean_globals::lean::parser::module::syntax::ALL
-                                .get()
-                                .clone(),
-                        ),
-                        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "import"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("import"), name(
+        &["Lean", "Parser", "Module", "import"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "import"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::module::syntax::PUBLIC.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::module::syntax::META.get().clone()),
+        slean_parser::safe::entries::symbol(LString::new("import "))))), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::module::syntax::ALL.get().clone()),
+        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone())))))
 }
 
 /// `Lean.Parser.Module.prelude`
 pub fn module_prelude() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "prelude"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("prelude"),
-                name(&["Lean", "Parser", "Module", "prelude"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "prelude"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("prelude")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "prelude"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("prelude"), name(
+        &["Lean", "Parser", "Module", "prelude"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "prelude"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "prelude")))))
 }
 
 /// `Lean.Parser.Module.meta`
 pub fn module_meta() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "meta"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("meta"),
-                name(&["Lean", "Parser", "Module", "meta"]),
-                false,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "meta"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("meta")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "meta"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("meta"), name(
+        &["Lean", "Parser", "Module", "meta"]), false, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "meta"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("meta")))))
 }
 
 /// `Lean.Parser.Module.module`
 pub fn module_module() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Module", "module"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("module"),
-                name(&["Lean", "Parser", "Module", "module"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Module", "module"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::module::syntax::HEADER
-                        .get()
-                        .clone(),
-                    crate::extra::many(slean_parser::safe::entries::andthen(
-                        slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0)),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "module"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("module"), name(
+        &["Lean", "Parser", "Module", "module"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Module", "module"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::module::syntax::HEADER.get().clone(), crate::extra::many(
+        slean_parser::safe::entries::andthen(slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0)),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())))))))
+}
 }

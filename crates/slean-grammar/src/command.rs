@@ -12,156 +12,59 @@ use lean_types::prelude::*;
 
 use slean_core::rt::names::name;
 
+/// The module's parsers, laid out one line each by the generator.
+macro_rules! parser_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+
+parser_fns! {
 /// `Lean.Parser.Command.declModifiers`
 pub fn command_decl_modifiers(inline: bool) -> Parser {
-    slean_parser::safe::entries::with_antiquot(
-        slean_parser::safe::entries::mk_antiquot(
-            LString::new("declModifiers"),
-            name(&["Lean", "Parser", "Command", "declModifiers"]),
-            true,
-            false,
-        ),
-        slean_parser::safe::entries::leading_node(
-            name(&["Lean", "Parser", "Command", "declModifiers"]),
-            Nat::small(1024),
-            slean_parser::safe::entries::andthen(
-                crate::extra::optional(
-                    crate::lean_globals::lean::parser::term::DOC_COMMENT
-                        .get()
-                        .clone(),
-                ),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::term::ATTRIBUTES
-                            .get()
-                            .clone(),
-                        if inline.clone() {
-                            slean_parser::lean_globals::lean::parser::basic::SKIP
-                                .get()
-                                .clone()
-                        } else {
-                            crate::extra::pp_dedent_entry(
-                                &crate::lean_globals::lean::parser::extra::PP_LINE
-                                    .get()
-                                    .clone(),
-                            )
-                        },
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(
-                            crate::lean_globals::lean::parser::command::VISIBILITY
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::optional(
-                                crate::lean_globals::lean::parser::command::PROTECTED
-                                    .get()
-                                    .clone(),
-                            ),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::optional(slean_parser::safe::entries::orelse(
-                                    crate::lean_globals::lean::parser::command::META
-                                        .get()
-                                        .clone(),
-                                    crate::lean_globals::lean::parser::command::NONCOMPUTABLE
-                                        .get()
-                                        .clone(),
-                                )),
-                                slean_parser::safe::entries::andthen(
-                                    crate::extra::optional(
-                                        crate::lean_globals::lean::parser::command::R_UNSAFE
-                                            .get()
-                                            .clone(),
-                                    ),
-                                    crate::extra::optional(slean_parser::safe::entries::orelse(
-                                        crate::lean_globals::lean::parser::command::PARTIAL
-                                            .get()
-                                            .clone(),
-                                        crate::lean_globals::lean::parser::command::NONREC
-                                            .get()
-                                            .clone(),
-                                    )),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declModifiers"),
+        name(&["Lean", "Parser", "Command", "declModifiers"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "declModifiers"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::term::ATTRIBUTES.get().clone(),
+        if inline.clone() { slean_parser::lean_globals::lean::parser::basic::SKIP.get().clone() } else { crate::extra::pp_dedent_entry(
+        &crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()) })), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::command::VISIBILITY.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::command::PROTECTED.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::META.get().clone(),
+        crate::lean_globals::lean::parser::command::NONCOMPUTABLE.get().clone())), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::command::R_UNSAFE.get().clone()),
+        crate::extra::optional(slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::PARTIAL.get().clone(),
+        crate::lean_globals::lean::parser::command::NONREC.get().clone()))))))))))
 }
 
 /// `Lean.Parser.Command.contractDeclVal`
 pub fn command_contract_decl_val() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("contractDeclVal"),
-                name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(
-                        crate::lean_globals::lean::parser::command::GIVEN_CLAUSE
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(
-                            crate::lean_globals::lean::parser::command::REQUIRES_CLAUSE
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::optional(
-                                crate::lean_globals::lean::parser::command::ENSURES_CLAUSE
-                                    .get()
-                                    .clone(),
-                            ),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::many(
-                                    crate::lean_globals::lean::parser::command::THROWS_CLAUSE
-                                        .get()
-                                        .clone(),
-                                ),
-                                slean_parser::safe::entries::without_info(
-                                    crate::lean_globals::lean::parser::command::DECL_VAL
-                                        .get()
-                                        .clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "contractDeclVal"), name(&["Lean", "Parser", "Command", "contractDeclVal"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "contractDeclVal"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::command::GIVEN_CLAUSE.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::command::REQUIRES_CLAUSE.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::command::ENSURES_CLAUSE.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::many(crate::lean_globals::lean::parser::command::THROWS_CLAUSE.get().clone()),
+        slean_parser::safe::entries::without_info(
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.protected`
 pub fn command_protected() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "protected"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("protected"),
-                name(&["Lean", "Parser", "Command", "protected"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "protected"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("protected ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "protected"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("protected"),
+        name(&["Lean", "Parser", "Command", "protected"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "protected"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "protected ")))))
 }
 
 /// `Lean.Parser.Command.declModifiersT`
@@ -179,29 +82,28 @@ pub fn command_decl_modifiers_t() -> Parser {
     selection = "649:30-649:34"
 )]
 pub fn command_in() -> Parser {
-    slean_parser::safe::entries::trailing_node(
-        name(&["Lean", "Parser", "Command", "in"]),
-        Nat::small(1024),
-        Nat::small(0),
-        slean_parser::safe::extension::wrap_entries::with_open(
-            slean_parser::safe::extension::wrap_entries::with_set_option(
-                crate::extra::pp_dedent_entry(&slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new(" in")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                        slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0)),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::trailing_node(name(&["Lean", "Parser", "Command", "in"]), Nat::small(1024), Nat::small(
+        0), slean_parser::safe::extension::wrap_entries::with_open(
+        slean_parser::safe::extension::wrap_entries::with_set_option(crate::extra::pp_dedent_entry(
+        &slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" in")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0))))))))
 }
 
 /// `Lean.Parser.Command.structFields`
 pub fn command_struct_fields() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structFields"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structFields"), name(&["Lean", "Parser", "Command", "structFields"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "structFields"]), Nat::small(1024), crate::extra::many_indent(slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new("checkColGe")), crate::extra::pp_group_entry(&slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::STRUCT_EXPLICIT_BINDER.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::STRUCT_IMPLICIT_BINDER.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::STRUCT_INST_BINDER.get().clone(), crate::lean_globals::lean::parser::command::STRUCT_SIMPLE_BINDER.get().clone()))))))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structFields"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structFields"),
+        name(&["Lean", "Parser", "Command", "structFields"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "structFields"]), Nat::small(1024), crate::extra::many_indent(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_ge(LString::new("checkColGe")),
+        crate::extra::pp_group_entry(&slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::STRUCT_EXPLICIT_BINDER.get().clone(),
+        slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::STRUCT_IMPLICIT_BINDER.get().clone(),
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::STRUCT_INST_BINDER.get().clone(),
+        crate::lean_globals::lean::parser::command::STRUCT_SIMPLE_BINDER.get().clone()))))))))))
 }
 
 /// Adds more documentation as an extension of the documentation for a given tactic.
@@ -217,111 +119,39 @@ pub fn command_struct_fields() -> Parser {
     selection = "692:30-692:48"
 )]
 pub fn command_tactic_extension() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "tactic_extension"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("tactic_extension"),
-                name(&["Lean", "Parser", "Command", "tactic_extension"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "tactic_extension"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::term::DOC_COMMENT
-                            .get()
-                            .clone(),
-                        crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("tactic_extension ")),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "tactic_extension"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "tactic_extension"), name(&["Lean", "Parser", "Command", "tactic_extension"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "tactic_extension"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("tactic_extension ")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// `Lean.Parser.Command.abbrev`
 pub fn command_abbrev() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "abbrev"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("abbrev"),
-                name(&["Lean", "Parser", "Command", "abbrev"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "abbrev"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("abbrev ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::command::DECL_ID
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::pp_indent_entry(
-                                &crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                            crate::lean_globals::lean::parser::command::DECL_VAL
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "abbrev"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("abbrev"), name(
+        &["Lean", "Parser", "Command", "abbrev"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "abbrev"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("abbrev ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::DECL_ID.get().clone(), slean_parser::safe::entries::andthen(
+        crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.axiom`
 pub fn command_axiom() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "axiom"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("axiom"),
-                name(&["Lean", "Parser", "Command", "axiom"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "axiom"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("axiom ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::recover(
-                            crate::lean_globals::lean::parser::command::DECL_ID
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM
-                                .get()
-                                .clone(),
-                        ),
-                        crate::extra::pp_indent_entry(
-                            &crate::lean_globals::lean::parser::command::DECL_SIG
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "axiom"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("axiom"), name(
+        &["Lean", "Parser", "Command", "axiom"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "axiom"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("axiom ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()), crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::DECL_SIG.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.evalBang`
@@ -331,45 +161,21 @@ pub fn command_axiom() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0"
 )]
 pub fn command_eval_bang() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "evalBang"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("evalBang"),
-                name(&["Lean", "Parser", "Command", "evalBang"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "evalBang"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#eval! ")),
-                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "evalBang"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("evalBang"),
+        name(&["Lean", "Parser", "Command", "evalBang"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "evalBang"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#eval! ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0))))))
 }
 
 /// `Lean.Parser.Command.public`
 pub fn command_public() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "public"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("public"),
-                name(&["Lean", "Parser", "Command", "public"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "public"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("public ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "public"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("public"), name(
+        &["Lean", "Parser", "Command", "public"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "public"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "public ")))))
 }
 
 /// `Lean.Parser.Command.import`
@@ -381,42 +187,19 @@ pub fn command_public() -> Parser {
     selection = "507:30-507:38"
 )]
 pub fn command_import() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "import"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("import"),
-                name(&["Lean", "Parser", "Command", "import"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "import"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("import")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "import"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("import"), name(
+        &["Lean", "Parser", "Command", "import"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "import"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("import")))))
 }
 
 /// `Lean.Parser.Command.structureTk`
 pub fn command_structure_tk() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structureTk"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structureTk"),
-                name(&["Lean", "Parser", "Command", "structureTk"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structureTk"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("structure ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structureTk"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structureTk"),
+        name(&["Lean", "Parser", "Command", "structureTk"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "structureTk"]), Nat::small(1024), slean_parser::safe::entries::symbol(
+        LString::new("structure ")))))
 }
 
 /// `open Foo in tacs` (the tactic) acts like `open Foo` at command level,
@@ -430,39 +213,15 @@ pub fn command_structure_tk() -> Parser {
     selection = "746:29-746:35"
 )]
 pub fn tactic_open() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Tactic", "open"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("open"),
-                name(&["Lean", "Parser", "Tactic", "open"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Tactic", "open"]),
-                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
-                    .get()
-                    .clone(),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("open ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::command::OPEN_DECL
-                            .get()
-                            .clone(),
-                        slean_parser::safe::extension::wrap_entries::with_open_decl(
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::symbol(LString::new(" in ")),
-                                crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "open"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("open"), name(
+        &["Lean", "Parser", "Tactic", "open"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Tactic", "open"]), slean_parser::lean_globals::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("open ")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::OPEN_DECL.get().clone(),
+        slean_parser::safe::extension::wrap_entries::with_open_decl(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" in ")),
+        crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ.get().clone())))))))
 }
 
 /// `#show_deprecated_modules` displays all modules in the current environment that have been
@@ -474,197 +233,84 @@ pub fn tactic_open() -> Parser {
     doc
 )]
 pub fn command_show_deprecated_modules() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("showDeprecatedModules"),
-                name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("#show_deprecated_modules")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "showDeprecatedModules"), name(&["Lean", "Parser", "Command", "showDeprecatedModules"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
+        Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("#show_deprecated_modules")))))
 }
 
 /// `Lean.Parser.Command.declValSimple`
 pub fn command_decl_val_simple() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "declValSimple"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("declValSimple"),
-                name(&["Lean", "Parser", "Command", "declValSimple"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "declValSimple"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new(" :=")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_HARD_LINE_UNLESS_UNGROUPED
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::command::DECL_BODY
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::term::SUFFIX
-                                    .get()
-                                    .clone(),
-                                crate::extra::optional(
-                                    crate::lean_globals::lean::parser::term::WHERE_DECLS
-                                        .get()
-                                        .clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declValSimple"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declValSimple"),
+        name(&["Lean", "Parser", "Command", "declValSimple"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "declValSimple"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" :=")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_HARD_LINE_UNLESS_UNGROUPED.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::DECL_BODY.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::SUFFIX.get().clone(),
+        crate::extra::optional(crate::lean_globals::lean::parser::term::WHERE_DECLS.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.requiresClause`
 pub fn command_requires_clause() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "requiresClause"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("requiresClause"),
-                name(&["Lean", "Parser", "Command", "requiresClause"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "requiresClause"]),
-                Nat::small(1024),
-                crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_LINE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("requires"),
-                            false,
-                        ),
-                        slean_parser::safe::entries::with_forbiddens(
-                            lean_obj::LArray::from_vec(vec![
-                                LString::new("ensures"),
-                                LString::new("throws"),
-                            ]),
-                            slean_parser::safe::entries::orelse(
-                                slean_parser::safe::entries::atomic(
-                                    crate::lean_globals::lean::parser::term::BASIC_FUN
-                                        .get()
-                                        .clone(),
-                                ),
-                                slean_parser::safe::entries::andthen(
-                                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                                        .get()
-                                        .clone(),
-                                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                ),
-                            ),
-                        ),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "requiresClause"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "requiresClause"), name(&["Lean", "Parser", "Command", "requiresClause"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "requiresClause"]), Nat::small(
+        1024), crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("requires"), false),
+        slean_parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("ensures"),
+        LString::new("throws")]), slean_parser::safe::entries::orelse(slean_parser::safe::entries::atomic(
+        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::term_parser(
+        Nat::small(0)))))))))))
 }
 
 /// `Lean.Parser.Command.optionValue`
 pub fn command_option_value() -> Parser {
-    slean_parser::safe::entries::orelse(
-        slean_parser::safe::entries::non_reserved_symbol(LString::new("true"), false),
-        slean_parser::safe::entries::orelse(
-            slean_parser::safe::entries::non_reserved_symbol(LString::new("false"), false),
-            slean_parser::safe::entries::orelse(
-                crate::lean_globals::lean::parser::extra::STR_LIT
-                    .get()
-                    .clone(),
-                crate::lean_globals::lean::parser::extra::NUM_LIT
-                    .get()
-                    .clone(),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::orelse(slean_parser::safe::entries::non_reserved_symbol(LString::new("true"), false),
+        slean_parser::safe::entries::orelse(slean_parser::safe::entries::non_reserved_symbol(LString::new("false"),
+        false), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(),
+        crate::lean_globals::lean::parser::extra::NUM_LIT.get().clone())))
 }
 
 /// `Lean.Parser.Command.whereStructInst`
 pub fn command_where_struct_inst() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "whereStructInst"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("whereStructInst"), name(&["Lean", "Parser", "Command", "whereStructInst"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "whereStructInst"]), Nat::small(1024), slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone()), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("where")), slean_parser::safe::entries::andthen(crate::term_basic::term_struct_inst_fields(crate::extra::sep_by_indent(crate::lean_globals::lean::parser::term::basic::STRUCT_INST_FIELD.get().clone(), LString::new("; "), slean_parser::safe::entries::symbol(LString::new("; ")), true)), crate::extra::optional(crate::lean_globals::lean::parser::term::WHERE_DECLS.get().clone())))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "whereStructInst"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "whereStructInst"), name(&["Lean", "Parser", "Command", "whereStructInst"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "whereStructInst"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone()), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("where")), slean_parser::safe::entries::andthen(
+        crate::term_basic::term_struct_inst_fields(crate::extra::sep_by_indent(
+        crate::lean_globals::lean::parser::term::basic::STRUCT_INST_FIELD.get().clone(), LString::new("; "),
+        slean_parser::safe::entries::symbol(LString::new("; ")), true)), crate::extra::optional(
+        crate::lean_globals::lean::parser::term::WHERE_DECLS.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.instance`
 pub fn command_instance() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "instance"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("instance"),
-                name(&["Lean", "Parser", "Command", "instance"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "instance"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::term::ATTR_KIND
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("instance")),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::command::OPT_NAMED_PRIO
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::optional(slean_parser::safe::entries::andthen(
-                                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                                        .get()
-                                        .clone(),
-                                    crate::lean_globals::lean::parser::command::DECL_ID
-                                        .get()
-                                        .clone(),
-                                )),
-                                slean_parser::safe::entries::andthen(
-                                    crate::extra::pp_indent_entry(
-                                        &crate::lean_globals::lean::parser::command::DECL_SIG
-                                            .get()
-                                            .clone(),
-                                    ),
-                                    crate::lean_globals::lean::parser::command::DECL_VAL
-                                        .get()
-                                        .clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "instance"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("instance"),
+        name(&["Lean", "Parser", "Command", "instance"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "instance"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::term::ATTR_KIND.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("instance")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::OPT_NAMED_PRIO.get().clone(), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::lean_globals::lean::parser::command::DECL_ID.get().clone())), slean_parser::safe::entries::andthen(
+        crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::DECL_SIG.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.optNamedPrio`
 pub fn command_opt_named_prio() -> Parser {
-    crate::extra::optional(
-        crate::lean_globals::lean::parser::command::NAMED_PRIO
-            .get()
-            .clone(),
-    )
+    crate::extra::optional(crate::lean_globals::lean::parser::command::NAMED_PRIO.get().clone())
 }
 
 /// `#eval e` evaluates the expression `e` by compiling it and running the compiled code. It then
@@ -699,25 +345,12 @@ pub fn command_opt_named_prio() -> Parser {
     selection = "438:30-438:34"
 )]
 pub fn command_eval() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "eval"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("eval"),
-                name(&["Lean", "Parser", "Command", "eval"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "eval"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#eval ")),
-                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "eval"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("eval"), name(
+        &["Lean", "Parser", "Command", "eval"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "eval"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#eval ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0))))))
 }
 
 /// `Lean.Parser.Command.printSig`
@@ -727,33 +360,13 @@ pub fn command_eval() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0"
 )]
 pub fn command_print_sig() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "printSig"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("printSig"),
-                name(&["Lean", "Parser", "Command", "printSig"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "printSig"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#print ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("sig "),
-                            false,
-                        ),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printSig"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("printSig"),
+        name(&["Lean", "Parser", "Command", "printSig"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "printSig"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#print ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("sig "), false),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// Adds names from other namespaces to the current namespace.
@@ -788,166 +401,61 @@ pub fn command_print_sig() -> Parser {
     selection = "505:30-505:38"
 )]
 pub fn command_export() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "export"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("export"),
-                name(&["Lean", "Parser", "Command", "export"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "export"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("export ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new(" (")),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::many1(
-                                    crate::lean_globals::lean::parser::extra::IDENT
-                                        .get()
-                                        .clone(),
-                                ),
-                                slean_parser::safe::entries::symbol(LString::new(")")),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "export"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("export"), name(
+        &["Lean", "Parser", "Command", "export"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "export"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("export ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" (")), slean_parser::safe::entries::andthen(crate::extra::many1(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()), slean_parser::safe::entries::symbol(LString::new(
+        ")")))))))))
 }
 
 /// `Lean.Parser.Command.classTk`
 pub fn command_class_tk() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "classTk"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("classTk"),
-                name(&["Lean", "Parser", "Command", "classTk"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "classTk"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("class ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "classTk"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("classTk"), name(
+        &["Lean", "Parser", "Command", "classTk"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "classTk"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "class ")))))
 }
 
 /// `Lean.Parser.Command.throwsClause`
 pub fn command_throws_clause() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "throwsClause"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("throwsClause"),
-                name(&["Lean", "Parser", "Command", "throwsClause"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "throwsClause"]),
-                Nat::small(1024),
-                crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_LINE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("throws"),
-                            false,
-                        ),
-                        slean_parser::safe::entries::with_forbidden(
-                            LString::new("throws"),
-                            crate::lean_globals::lean::parser::term::BASIC_FUN
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "throwsClause"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("throwsClause"),
+        name(&["Lean", "Parser", "Command", "throwsClause"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "throwsClause"]), Nat::small(1024), crate::extra::pp_indent_entry(
+        &slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("throws"),
+        false), slean_parser::safe::entries::with_forbidden(LString::new("throws"),
+        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.derivingClass`
 pub fn command_deriving_class() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "derivingClass"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("derivingClass"),
-                name(&["Lean", "Parser", "Command", "derivingClass"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "derivingClass"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("@[")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::non_reserved_symbol(
-                                LString::new("expose"),
-                                false,
-                            ),
-                            slean_parser::safe::entries::symbol(LString::new("]")),
-                        ),
-                    )),
-                    slean_parser::safe::entries::with_forbidden(
-                        LString::new("for"),
-                        slean_parser::safe::entries::term_parser(Nat::small(0)),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "derivingClass"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("derivingClass"),
+        name(&["Lean", "Parser", "Command", "derivingClass"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "derivingClass"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "@[")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new(
+        "expose"), false), slean_parser::safe::entries::symbol(LString::new("]"))))),
+        slean_parser::safe::entries::with_forbidden(LString::new("for"), slean_parser::safe::entries::term_parser(
+        Nat::small(0)))))))
 }
 
 /// `Lean.Parser.Command.extends`
 pub fn command_extends() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "extends"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("extends"),
-                name(&["Lean", "Parser", "Command", "extends"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "extends"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new(" extends ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::sep_by1(
-                            crate::lean_globals::lean::parser::command::STRUCT_PARENT
-                                .get()
-                                .clone(),
-                            LString::new(", "),
-                            slean_parser::safe::entries::symbol(LString::new(", ")),
-                            false,
-                        ),
-                        crate::lean_globals::lean::parser::term::basic::OPT_TYPE
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "extends"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("extends"), name(
+        &["Lean", "Parser", "Command", "extends"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "extends"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" extends ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::sep_by1(crate::lean_globals::lean::parser::command::STRUCT_PARENT.get().clone(),
+        LString::new(", "), slean_parser::safe::entries::symbol(LString::new(", ")), false),
+        crate::lean_globals::lean::parser::term::basic::OPT_TYPE.get().clone())))))
 }
 
 /// `Lean.Parser.Command.check`
@@ -959,25 +467,12 @@ pub fn command_extends() -> Parser {
     selection = "434:30-434:35"
 )]
 pub fn command_check() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "check"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("check"),
-                name(&["Lean", "Parser", "Command", "check"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "check"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#check ")),
-                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "check"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("check"), name(
+        &["Lean", "Parser", "Command", "check"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "check"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#check ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0))))))
 }
 
 /// Documents a recommended spelling for a notation in identifiers.
@@ -1022,68 +517,22 @@ pub fn command_check() -> Parser {
     doc
 )]
 pub fn command_recommended_spelling() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "recommended_spelling"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("recommended_spelling"),
-                name(&["Lean", "Parser", "Command", "recommended_spelling"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "recommended_spelling"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::term::DOC_COMMENT
-                            .get()
-                            .clone(),
-                        crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("recommended_spelling ")),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::STR_LIT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::symbol(LString::new(" for ")),
-                                slean_parser::safe::entries::andthen(
-                                    crate::lean_globals::lean::parser::extra::STR_LIT
-                                        .get()
-                                        .clone(),
-                                    slean_parser::safe::entries::andthen(
-                                        slean_parser::safe::entries::symbol(LString::new(" in ")),
-                                        slean_parser::safe::entries::andthen(
-                                            slean_parser::safe::entries::symbol(LString::new("[")),
-                                            slean_parser::safe::entries::andthen(
-                                                slean_parser::safe::entries::sep_by1(
-                                                    crate::lean_globals::lean::parser::extra::IDENT
-                                                        .get()
-                                                        .clone(),
-                                                    LString::new(", "),
-                                                    slean_parser::safe::entries::symbol(
-                                                        LString::new(", "),
-                                                    ),
-                                                    false,
-                                                ),
-                                                slean_parser::safe::entries::symbol(LString::new(
-                                                    "]",
-                                                )),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "recommended_spelling"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "recommended_spelling"), name(&["Lean", "Parser", "Command", "recommended_spelling"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "recommended_spelling"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(crate::extra::optional(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("recommended_spelling ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" for ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" in ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("[")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::sep_by1(crate::lean_globals::lean::parser::extra::IDENT.get().clone(), LString::new(
+        ", "), slean_parser::safe::entries::symbol(LString::new(", ")), false), slean_parser::safe::entries::symbol(
+        LString::new("]")))))))))))))
 }
 
 /// In Lean, every concrete type other than the universes
@@ -1109,47 +558,41 @@ pub fn command_recommended_spelling() -> Parser {
     doc
 )]
 pub fn command_inductive() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "inductive"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("inductive"), name(&["Lean", "Parser", "Command", "inductive"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "inductive"]), Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("inductive ")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(), crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()), slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::orelse(slean_parser::safe::entries::symbol(LString::new(" :=")), slean_parser::safe::entries::symbol(LString::new(" where")))), slean_parser::safe::entries::andthen(crate::extra::many(crate::lean_globals::lean::parser::command::CTOR.get().clone()), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(crate::extra::pp_dedent_entry(&crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()), crate::lean_globals::lean::parser::command::COMPUTED_FIELDS.get().clone())), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::OPT_DERIVING.get().clone(), crate::extra::optional(crate::lean_globals::lean::parser::command::MONOTONICITY_BY.get().clone())))))))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "inductive"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("inductive"),
+        name(&["Lean", "Parser", "Command", "inductive"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "inductive"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("inductive ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::orelse(slean_parser::safe::entries::symbol(LString::new(
+        " :=")), slean_parser::safe::entries::symbol(LString::new(" where")))), slean_parser::safe::entries::andthen(
+        crate::extra::many(crate::lean_globals::lean::parser::command::CTOR.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::extra::pp_dedent_entry(&crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()),
+        crate::lean_globals::lean::parser::command::COMPUTED_FIELDS.get().clone())), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::OPT_DERIVING.get().clone(), crate::extra::optional(
+        crate::lean_globals::lean::parser::command::MONOTONICITY_BY.get().clone())))))))))))
 }
 
 /// `Lean.Parser.Command.noncomputable`
 pub fn command_noncomputable() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "noncomputable"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("noncomputable"),
-                name(&["Lean", "Parser", "Command", "noncomputable"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "noncomputable"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("noncomputable ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "noncomputable"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("noncomputable"),
+        name(&["Lean", "Parser", "Command", "noncomputable"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "noncomputable"]), Nat::small(1024), slean_parser::safe::entries::symbol(
+        LString::new("noncomputable ")))))
 }
 
 /// `Lean.Parser.Command.partial`
 pub fn command_partial() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "partial"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("partial"),
-                name(&["Lean", "Parser", "Command", "partial"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "partial"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("partial ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "partial"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("partial"), name(
+        &["Lean", "Parser", "Command", "partial"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "partial"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "partial ")))))
 }
 
 /// `set_option opt val in tacs` (the tactic) acts like `set_option opt val` at the command level,
@@ -1163,49 +606,18 @@ pub fn command_partial() -> Parser {
     selection = "751:29-751:41"
 )]
 pub fn tactic_set_option() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Tactic", "set_option"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("set_option"),
-                name(&["Lean", "Parser", "Tactic", "set_option"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Tactic", "set_option"]),
-                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
-                    .get()
-                    .clone(),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("set_option ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::command::OPTION_VALUE
-                                    .get()
-                                    .clone(),
-                                slean_parser::safe::extension::wrap_entries::with_set_option_value(
-                                    slean_parser::safe::entries::andthen(
-                                        slean_parser::safe::entries::symbol(LString::new(" in ")),
-                                        crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
-                                            .get()
-                                            .clone(),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "set_option"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("set_option"),
+        name(&["Lean", "Parser", "Tactic", "set_option"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Tactic", "set_option"]),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("set_option ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::OPTION_VALUE.get().clone(),
+        slean_parser::safe::extension::wrap_entries::with_set_option_value(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" in ")),
+        crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ.get().clone())))))))))
 }
 
 /// `with_weak_namespace <id> <cmd>` changes the current namespace to `<id>` for the duration of
@@ -1224,45 +636,17 @@ pub fn tactic_set_option() -> Parser {
     doc
 )]
 pub fn command_with_weak_namespace() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "withWeakNamespace"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("withWeakNamespace"),
-                name(&["Lean", "Parser", "Command", "withWeakNamespace"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "withWeakNamespace"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("with_weak_namespace ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::extra::PP_SPACE
-                                    .get()
-                                    .clone(),
-                                slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::check_col_gt(LString::new(
-                                        "checkColGt",
-                                    )),
-                                    slean_parser::safe::extension::wrap_entries::command_parser(
-                                        Nat::small(0),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "withWeakNamespace"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "withWeakNamespace"), name(&["Lean", "Parser", "Command", "withWeakNamespace"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "withWeakNamespace"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "with_weak_namespace ")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(
+        LString::new("checkColGt")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0))))))))))
 }
 
 /// `set_option opt val in e` is like `set_option opt val` but scoped to a single term.
@@ -1276,59 +660,24 @@ pub fn command_with_weak_namespace() -> Parser {
     selection = "739:27-739:39"
 )]
 pub fn term_set_option() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "set_option"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("set_option"),
-                name(&["Lean", "Parser", "Term", "set_option"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "set_option"]),
-                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
-                    .get()
-                    .clone(),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("set_option ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::command::OPTION_VALUE
-                                    .get()
-                                    .clone(),
-                                slean_parser::safe::extension::wrap_entries::with_set_option_value(
-                                    slean_parser::safe::entries::andthen(
-                                        slean_parser::safe::entries::symbol(LString::new(" in ")),
-                                        slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "set_option"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("set_option"),
+        name(&["Lean", "Parser", "Term", "set_option"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Term", "set_option"]),
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("set_option ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::OPTION_VALUE.get().clone(),
+        slean_parser::safe::extension::wrap_entries::with_set_option_value(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" in ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0)))))))))))
 }
 
 /// `Lean.Parser.Command.derivingClasses`
 pub fn command_deriving_classes() -> Parser {
-    slean_parser::safe::entries::sep_by1(
-        crate::lean_globals::lean::parser::command::DERIVING_CLASS
-            .get()
-            .clone(),
-        LString::new(", "),
-        slean_parser::safe::entries::symbol(LString::new(", ")),
-        false,
-    )
+    slean_parser::safe::entries::sep_by1(crate::lean_globals::lean::parser::command::DERIVING_CLASS.get().clone(),
+        LString::new(", "), slean_parser::safe::entries::symbol(LString::new(", ")), false)
 }
 
 /// `Lean.Parser.Command.synth`
@@ -1340,102 +689,40 @@ pub fn command_deriving_classes() -> Parser {
     selection = "440:30-440:35"
 )]
 pub fn command_synth() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "synth"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("synth"),
-                name(&["Lean", "Parser", "Command", "synth"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "synth"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#synth ")),
-                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "synth"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("synth"), name(
+        &["Lean", "Parser", "Command", "synth"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "synth"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#synth ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0))))))
 }
 
 /// `Lean.Parser.Command.structInstBinder`
 pub fn command_struct_inst_binder() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structInstBinder"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structInstBinder"),
-                name(&["Lean", "Parser", "Command", "structInstBinder"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structInstBinder"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        command_decl_modifiers(true),
-                        slean_parser::safe::entries::symbol(LString::new("[")),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::without_position(
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::many1(
-                                    crate::lean_globals::lean::parser::extra::IDENT
-                                        .get()
-                                        .clone(),
-                                ),
-                                crate::lean_globals::lean::parser::command::DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                        slean_parser::safe::entries::symbol(LString::new("]")),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structInstBinder"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "structInstBinder"), name(&["Lean", "Parser", "Command", "structInstBinder"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "structInstBinder"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(command_decl_modifiers(true), slean_parser::safe::entries::symbol(
+        LString::new("[")))), slean_parser::safe::entries::andthen(slean_parser::safe::entries::without_position(
+        slean_parser::safe::entries::andthen(crate::extra::many1(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_SIG.get().clone())), slean_parser::safe::entries::symbol(
+        LString::new("]")))))))
 }
 
 /// `Lean.Parser.Command.namedPrio`
 pub fn command_named_prio() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "namedPrio"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("namedPrio"),
-                name(&["Lean", "Parser", "Command", "namedPrio"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "namedPrio"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new(" (")),
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("priority"),
-                            false,
-                        ),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new(" := ")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::without_position(
-                                crate::attr::priority_parser(Nat::small(0)),
-                            ),
-                            slean_parser::safe::entries::symbol(LString::new(")")),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "namedPrio"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("namedPrio"),
+        name(&["Lean", "Parser", "Command", "namedPrio"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "namedPrio"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(
+        LString::new(" (")), slean_parser::safe::entries::non_reserved_symbol(LString::new("priority"), false))),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" := ")),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::without_position(crate::attr::priority_parser(
+        Nat::small(0))), slean_parser::safe::entries::symbol(LString::new(")"))))))))
 }
 
 /// `Lean.Parser.Command.declModifiersF`
@@ -1445,20 +732,11 @@ pub fn command_decl_modifiers_f() -> Parser {
 
 /// `Lean.Parser.Command.declBody`
 pub fn command_decl_body() -> Parser {
-    slean_parser::safe::entries::orelse(
-        slean_parser::safe::entries::andthen(
-            slean_parser::safe::entries::lookahead(slean_parser::safe::entries::set_expected(
-                lean_types::List::from_vec(vec![]),
-                slean_parser::safe::entries::symbol(LString::new("by")),
-            )),
-            slean_parser::safe::entries::term_parser(
-                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
-                    .get()
-                    .clone(),
-            ),
-        ),
-        slean_parser::safe::entries::term_parser(Nat::small(0)),
-    )
+    slean_parser::safe::entries::orelse(slean_parser::safe::entries::andthen(slean_parser::safe::entries::lookahead(
+        slean_parser::safe::entries::set_expected(lean_types::List::from_vec(vec![]), slean_parser::safe::entries::symbol(
+        LString::new("by")))), slean_parser::safe::entries::term_parser(
+        slean_parser::lean_globals::lean::parser::types::LEAD_PREC.get().clone())),
+        slean_parser::safe::entries::term_parser(Nat::small(0)))
 }
 
 /// `#import_path Foo` prints the transitive import chain that brings the declaration `Foo`
@@ -1470,27 +748,12 @@ pub fn command_decl_body() -> Parser {
     doc
 )]
 pub fn command_import_path() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "importPath"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("importPath"),
-                name(&["Lean", "Parser", "Command", "importPath"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "importPath"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#import_path ")),
-                    crate::lean_globals::lean::parser::extra::IDENT
-                        .get()
-                        .clone(),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "importPath"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("importPath"),
+        name(&["Lean", "Parser", "Command", "importPath"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "importPath"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#import_path ")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))
 }
 
 /// `recall` restates a previous declaration for illustrative purposes and checks that its type and
@@ -1502,110 +765,38 @@ pub fn command_import_path() -> Parser {
     doc
 )]
 pub fn command_recall_cmd() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "recallCmd"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("recallCmd"),
-                name(&["Lean", "Parser", "Command", "recallCmd"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "recallCmd"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(
-                        crate::lean_globals::lean::parser::term::DOC_COMMENT
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("recall ")),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::pp_indent_entry(
-                                    &crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                        .get()
-                                        .clone(),
-                                ),
-                                crate::extra::optional(
-                                    crate::lean_globals::lean::parser::command::DECL_VAL
-                                        .get()
-                                        .clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "recallCmd"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("recallCmd"),
+        name(&["Lean", "Parser", "Command", "recallCmd"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "recallCmd"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone()),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("recall ")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), crate::extra::optional(
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.openSimple`
 pub fn command_open_simple() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "openSimple"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("openSimple"),
-                name(&["Lean", "Parser", "Command", "openSimple"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "openSimple"]),
-                Nat::small(1024),
-                crate::extra::many1(slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openSimple"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("openSimple"),
+        name(&["Lean", "Parser", "Command", "openSimple"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "openSimple"]), Nat::small(1024), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.example`
 pub fn command_example() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "example"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("example"),
-                name(&["Lean", "Parser", "Command", "example"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "example"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("example")),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::pp_indent_entry(
-                            &crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                .get()
-                                .clone(),
-                        ),
-                        crate::lean_globals::lean::parser::command::DECL_VAL
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "example"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("example"), name(
+        &["Lean", "Parser", "Command", "example"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "example"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("example")), slean_parser::safe::entries::andthen(
+        crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone())))))
 }
 
 /// Manually prove that the predicate functor is `Lean.Order.monotone`, instead of relying on the
@@ -1617,34 +808,14 @@ pub fn command_example() -> Parser {
     doc
 )]
 pub fn command_monotonicity_by() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "monotonicityBy"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("monotonicityBy"),
-                name(&["Lean", "Parser", "Command", "monotonicityBy"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "monotonicityBy"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::pp_dedent_entry(
-                        &crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("monotonicity_by ")),
-                        crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_INDENT_GT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "monotonicityBy"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "monotonicityBy"), name(&["Lean", "Parser", "Command", "monotonicityBy"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "monotonicityBy"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(crate::extra::pp_dedent_entry(
+        &crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("monotonicity_by ")),
+        crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_INDENT_GT.get().clone())))))
 }
 
 /// `assert_not_imported Mod1 Mod2` asserts that the modules `Mod1` and `Mod2` are not
@@ -1656,29 +827,12 @@ pub fn command_monotonicity_by() -> Parser {
     doc
 )]
 pub fn command_assert_not_imported() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "assertNotImported"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("assertNotImported"),
-                name(&["Lean", "Parser", "Command", "assertNotImported"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "assertNotImported"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("assert_not_imported ")),
-                    crate::extra::many1(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "assertNotImported"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "assertNotImported"), name(&["Lean", "Parser", "Command", "assertNotImported"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "assertNotImported"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "assert_not_imported ")), crate::extra::many1(crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// `open Foo in e` is like `open Foo` but scoped to a single term.
@@ -1692,37 +846,15 @@ pub fn command_assert_not_imported() -> Parser {
     selection = "732:27-732:33"
 )]
 pub fn term_open() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "open"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("open"),
-                name(&["Lean", "Parser", "Term", "open"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "open"]),
-                slean_parser::lean_globals::lean::parser::types::LEAD_PREC
-                    .get()
-                    .clone(),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("open")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::command::OPEN_DECL
-                            .get()
-                            .clone(),
-                        slean_parser::safe::extension::wrap_entries::with_open_decl(
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::symbol(LString::new(" in ")),
-                                slean_parser::safe::entries::term_parser(Nat::small(0)),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "open"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("open"), name(
+        &["Lean", "Parser", "Term", "open"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Term", "open"]), slean_parser::lean_globals::lean::parser::types::LEAD_PREC.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("open")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::OPEN_DECL.get().clone(),
+        slean_parser::safe::extension::wrap_entries::with_open_decl(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" in ")), slean_parser::safe::entries::term_parser(Nat::small(
+        0)))))))))
 }
 
 /// Prints the axioms used by a declaration, directly or indirectly.
@@ -1736,75 +868,27 @@ pub fn term_open() -> Parser {
     selection = "446:30-446:41"
 )]
 pub fn command_print_axioms() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "printAxioms"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("printAxioms"),
-                name(&["Lean", "Parser", "Command", "printAxioms"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "printAxioms"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#print ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("axioms "),
-                            false,
-                        ),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printAxioms"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("printAxioms"),
+        name(&["Lean", "Parser", "Command", "printAxioms"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "printAxioms"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#print ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("axioms "), false),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// `Lean.Parser.Command.theorem`
 pub fn command_theorem() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "theorem"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("theorem"),
-                name(&["Lean", "Parser", "Command", "theorem"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "theorem"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("theorem ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::recover(
-                            crate::lean_globals::lean::parser::command::DECL_ID
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::pp_indent_entry(
-                                &crate::lean_globals::lean::parser::command::DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                            crate::lean_globals::lean::parser::command::DECL_VAL
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "theorem"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("theorem"), name(
+        &["Lean", "Parser", "Command", "theorem"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "theorem"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("theorem ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::DECL_SIG.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))
 }
 
 /// Debugging command. Runs the following command in an exported context just like elaboration of
@@ -1816,25 +900,12 @@ pub fn command_theorem() -> Parser {
     doc
 )]
 pub fn command_with_exporting() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "withExporting"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("withExporting"),
-                name(&["Lean", "Parser", "Command", "withExporting"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "withExporting"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#with_exporting ")),
-                    slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "withExporting"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("withExporting"),
+        name(&["Lean", "Parser", "Command", "withExporting"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "withExporting"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#with_exporting ")),
+        slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0))))))
 }
 
 /// `Lean.Parser.Term.precheckedQuot`
@@ -1846,27 +917,12 @@ pub fn command_with_exporting() -> Parser {
     selection = "16:27-16:46"
 )]
 pub fn term_prechecked_quot() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "precheckedQuot"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("precheckedQuot"),
-                name(&["Lean", "Parser", "Term", "precheckedQuot"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "precheckedQuot"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("`")),
-                    crate::lean_globals::lean::parser::command::TERM_QUOT
-                        .get()
-                        .clone(),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "precheckedQuot"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "precheckedQuot"), name(&["Lean", "Parser", "Term", "precheckedQuot"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "precheckedQuot"]), Nat::small(1024),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("`")),
+        crate::lean_globals::lean::parser::command::TERM_QUOT.get().clone()))))
 }
 
 /// `assert_not_exists Foo Bar` asserts that the declarations `Foo` and `Bar` do not exist
@@ -1878,93 +934,35 @@ pub fn term_prechecked_quot() -> Parser {
     doc
 )]
 pub fn command_assert_not_exists() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "assertNotExists"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("assertNotExists"),
-                name(&["Lean", "Parser", "Command", "assertNotExists"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "assertNotExists"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("assert_not_exists ")),
-                    crate::extra::many1(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "assertNotExists"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "assertNotExists"), name(&["Lean", "Parser", "Command", "assertNotExists"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "assertNotExists"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "assert_not_exists ")), crate::extra::many1(crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// `Lean.Parser.Command.unsafe`
 pub fn command_unsafe() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "unsafe"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("unsafe"),
-                name(&["Lean", "Parser", "Command", "unsafe"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "unsafe"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("unsafe ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "unsafe"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("unsafe"), name(
+        &["Lean", "Parser", "Command", "unsafe"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "unsafe"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "unsafe ")))))
 }
 
 /// `Lean.Parser.Command.opaque`
 pub fn command_opaque() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "opaque"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("opaque"),
-                name(&["Lean", "Parser", "Command", "opaque"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "opaque"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("opaque ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::recover(
-                            crate::lean_globals::lean::parser::command::DECL_ID
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::pp_indent_entry(
-                                &crate::lean_globals::lean::parser::command::DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                            crate::extra::optional(
-                                crate::lean_globals::lean::parser::command::DECL_VAL_SIMPLE
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "opaque"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("opaque"), name(
+        &["Lean", "Parser", "Command", "opaque"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "opaque"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("opaque ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::DECL_SIG.get().clone()), crate::extra::optional(
+        crate::lean_globals::lean::parser::command::DECL_VAL_SIMPLE.get().clone())))))))
 }
 
 /// `deprecated_module` marks the current module as deprecated.
@@ -1984,52 +982,19 @@ pub fn command_opaque() -> Parser {
     doc
 )]
 pub fn command_deprecated_module() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "deprecated_module"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("deprecated_module"),
-                name(&["Lean", "Parser", "Command", "deprecated_module"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "deprecated_module"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("deprecated_module")),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::extra::STR_LIT
-                                .get()
-                                .clone(),
-                        )),
-                        crate::extra::optional(slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new(" (")),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::non_reserved_symbol(
-                                    LString::new("since"),
-                                    false,
-                                ),
-                                slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::symbol(LString::new(" := ")),
-                                    slean_parser::safe::entries::andthen(
-                                        crate::lean_globals::lean::parser::extra::STR_LIT
-                                            .get()
-                                            .clone(),
-                                        slean_parser::safe::entries::symbol(LString::new(")")),
-                                    ),
-                                ),
-                            ),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "deprecated_module"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "deprecated_module"), name(&["Lean", "Parser", "Command", "deprecated_module"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "deprecated_module"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "deprecated_module")), slean_parser::safe::entries::andthen(crate::extra::optional(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone())), crate::extra::optional(
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" (")),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("since"),
+        false), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" := ")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(),
+        slean_parser::safe::entries::symbol(LString::new(")"))))))))))))
 }
 
 /// `Lean.Parser.Command.attribute`
@@ -2041,55 +1006,19 @@ pub fn command_deprecated_module() -> Parser {
     selection = "477:30-477:41"
 )]
 pub fn command_attribute() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "attribute"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("attribute"),
-                name(&["Lean", "Parser", "Command", "attribute"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "attribute"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("attribute ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("[")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::without_position(
-                                slean_parser::safe::entries::sep_by1(
-                                    slean_parser::safe::entries::orelse(
-                                        crate::lean_globals::lean::parser::command::ERASE_ATTR
-                                            .get()
-                                            .clone(),
-                                        crate::lean_globals::lean::parser::term::ATTR_INSTANCE
-                                            .get()
-                                            .clone(),
-                                    ),
-                                    LString::new(", "),
-                                    slean_parser::safe::entries::symbol(LString::new(", ")),
-                                    false,
-                                ),
-                            ),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::symbol(LString::new("]")),
-                                crate::extra::many1(slean_parser::safe::entries::andthen(
-                                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                                        .get()
-                                        .clone(),
-                                    crate::lean_globals::lean::parser::extra::IDENT
-                                        .get()
-                                        .clone(),
-                                )),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "attribute"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("attribute"),
+        name(&["Lean", "Parser", "Command", "attribute"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "attribute"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("attribute ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("[")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::without_position(slean_parser::safe::entries::sep_by1(
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::ERASE_ATTR.get().clone(),
+        crate::lean_globals::lean::parser::term::ATTR_INSTANCE.get().clone()), LString::new(", "),
+        slean_parser::safe::entries::symbol(LString::new(", ")), false)), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("]")), crate::extra::many1(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))))))
 }
 
 /// A `section`/`end` pair delimits the scope of `variable`, `include`, `open`, `set_option`, and `local`
@@ -2105,42 +1034,15 @@ pub fn command_attribute() -> Parser {
     selection = "250:30-250:39"
 )]
 pub fn command_section() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "section"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("section"),
-                name(&["Lean", "Parser", "Command", "section"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "section"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::command::SECTION_HEADER
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("section")),
-                        crate::extra::optional(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::check_col_gt(LString::new(
-                                    "checkColGt",
-                                )),
-                                crate::lean_globals::lean::parser::extra::IDENT
-                                    .get()
-                                    .clone(),
-                            ),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "section"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("section"), name(
+        &["Lean", "Parser", "Command", "section"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "section"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::SECTION_HEADER.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("section")), crate::extra::optional(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))))))
 }
 
 /// Registers a tactic tag, saving its user-facing name and docstring.
@@ -2155,42 +1057,16 @@ pub fn command_section() -> Parser {
     selection = "682:30-682:51"
 )]
 pub fn command_register_tactic_tag() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "register_tactic_tag"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("register_tactic_tag"),
-                name(&["Lean", "Parser", "Command", "register_tactic_tag"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "register_tactic_tag"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::term::DOC_COMMENT
-                            .get()
-                            .clone(),
-                        crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("register_tactic_tag ")),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::extra::STR_LIT
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "register_tactic_tag"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "register_tactic_tag"), name(&["Lean", "Parser", "Command", "register_tactic_tag"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "register_tactic_tag"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("register_tactic_tag ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone()))))))
 }
 
 /// Syntax quotation for (sequences of) commands.
@@ -2210,72 +1086,26 @@ pub fn command_register_tactic_tag() -> Parser {
     selection = "44:31-44:35"
 )]
 pub fn command_quot() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "quot"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("quot"),
-                name(&["Lean", "Parser", "Command", "quot"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "quot"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("`(")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::without_position(
-                            slean_parser::safe::entries::inc_quot_depth(
-                                slean_parser::safe::entries::many1_unbox(
-                                    slean_parser::safe::extension::wrap_entries::command_parser(
-                                        Nat::small(0),
-                                    ),
-                                ),
-                            ),
-                        ),
-                        slean_parser::safe::entries::symbol(LString::new(")")),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "quot"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("quot"), name(
+        &["Lean", "Parser", "Command", "quot"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "quot"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("`(")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::without_position(slean_parser::safe::entries::inc_quot_depth(
+        slean_parser::safe::entries::many1_unbox(slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(
+        0))))), slean_parser::safe::entries::symbol(LString::new(")")))))))
 }
 
 /// `Lean.Parser.Command.ensuresClause`
 pub fn command_ensures_clause() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "ensuresClause"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("ensuresClause"),
-                name(&["Lean", "Parser", "Command", "ensuresClause"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "ensuresClause"]),
-                Nat::small(1024),
-                crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_LINE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("ensures"),
-                            false,
-                        ),
-                        slean_parser::safe::entries::with_forbidden(
-                            LString::new("throws"),
-                            crate::lean_globals::lean::parser::term::BASIC_FUN
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "ensuresClause"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("ensuresClause"),
+        name(&["Lean", "Parser", "Command", "ensuresClause"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "ensuresClause"]), Nat::small(1024), crate::extra::pp_indent_entry(
+        &slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("ensures"),
+        false), slean_parser::safe::entries::with_forbidden(LString::new("throws"),
+        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone())))))))
 }
 
 /// Displays all available tactic tags, with documentation.
@@ -2288,157 +1118,61 @@ pub fn command_ensures_clause() -> Parser {
     selection = "453:30-453:42"
 )]
 pub fn command_print_tac_tags() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "printTacTags"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("printTacTags"),
-                name(&["Lean", "Parser", "Command", "printTacTags"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "printTacTags"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#print ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("tactic "),
-                            false,
-                        ),
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("tags"),
-                            false,
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printTacTags"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("printTacTags"),
+        name(&["Lean", "Parser", "Command", "printTacTags"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "printTacTags"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#print ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("tactic "), false),
+        slean_parser::safe::entries::non_reserved_symbol(LString::new("tags"), false))))))
 }
 
 /// `Lean.Parser.Command.structImplicitBinder`
 pub fn command_struct_implicit_binder() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structImplicitBinder"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structImplicitBinder"),
-                name(&["Lean", "Parser", "Command", "structImplicitBinder"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structImplicitBinder"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        command_decl_modifiers(true),
-                        slean_parser::safe::entries::symbol(LString::new("{")),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::without_position(
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::many1(
-                                    crate::lean_globals::lean::parser::extra::IDENT
-                                        .get()
-                                        .clone(),
-                                ),
-                                crate::lean_globals::lean::parser::command::DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                        slean_parser::safe::entries::symbol(LString::new("}")),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structImplicitBinder"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "structImplicitBinder"), name(&["Lean", "Parser", "Command", "structImplicitBinder"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "structImplicitBinder"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(command_decl_modifiers(true), slean_parser::safe::entries::symbol(
+        LString::new("{")))), slean_parser::safe::entries::andthen(slean_parser::safe::entries::without_position(
+        slean_parser::safe::entries::andthen(crate::extra::many1(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_SIG.get().clone())), slean_parser::safe::entries::symbol(
+        LString::new("}")))))))
 }
 
 /// `Lean.Parser.Command.nonrec`
 pub fn command_nonrec() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "nonrec"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("nonrec"),
-                name(&["Lean", "Parser", "Command", "nonrec"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "nonrec"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("nonrec ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "nonrec"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("nonrec"), name(
+        &["Lean", "Parser", "Command", "nonrec"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "nonrec"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "nonrec ")))))
 }
 
 /// `Lean.Parser.Command.openOnly`
 pub fn command_open_only() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "openOnly"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("openOnly"),
-                name(&["Lean", "Parser", "Command", "openOnly"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "openOnly"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::symbol(LString::new(" (")),
-                        )),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::many1(
-                                crate::lean_globals::lean::parser::extra::IDENT
-                                    .get()
-                                    .clone(),
-                            ),
-                            slean_parser::safe::entries::symbol(LString::new(")")),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openOnly"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("openOnly"),
+        name(&["Lean", "Parser", "Command", "openOnly"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "openOnly"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::symbol(LString::new(
+        " (")))), slean_parser::safe::entries::andthen(crate::extra::many1(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()), slean_parser::safe::entries::symbol(LString::new(
+        ")"))))))))
 }
 
 /// `Lean.Parser.Command.initializeKeyword`
 pub fn command_initialize_keyword() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "initializeKeyword"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("initializeKeyword"),
-                name(&["Lean", "Parser", "Command", "initializeKeyword"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "initializeKeyword"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::orelse(
-                    slean_parser::safe::entries::symbol(LString::new("initialize ")),
-                    slean_parser::safe::entries::symbol(LString::new("builtin_initialize ")),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "initializeKeyword"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "initializeKeyword"), name(&["Lean", "Parser", "Command", "initializeKeyword"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "initializeKeyword"]), Nat::small(
+        1024), slean_parser::safe::entries::orelse(slean_parser::safe::entries::symbol(LString::new("initialize ")),
+        slean_parser::safe::entries::symbol(LString::new("builtin_initialize "))))))
 }
 
 /// Syntax quotation for terms.
@@ -2451,72 +1185,28 @@ pub fn command_initialize_keyword() -> Parser {
     selection = "14:27-14:36"
 )]
 pub fn term_quot() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Term", "quot"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("quot"),
-                name(&["Lean", "Parser", "Term", "quot"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Term", "quot"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("`(")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::without_position(
-                            slean_parser::safe::entries::inc_quot_depth(
-                                slean_parser::safe::entries::term_parser(Nat::small(0)),
-                            ),
-                        ),
-                        slean_parser::safe::entries::symbol(LString::new(")")),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "quot"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("quot"), name(
+        &["Lean", "Parser", "Term", "quot"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Term", "quot"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("`(")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::without_position(slean_parser::safe::entries::inc_quot_depth(
+        slean_parser::safe::entries::term_parser(Nat::small(0)))), slean_parser::safe::entries::symbol(LString::new(
+        ")")))))))
 }
 
 /// `Lean.Parser.Command.ctor`
 pub fn command_ctor() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "ctor"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("ctor"),
-                name(&["Lean", "Parser", "Command", "ctor"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "ctor"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        crate::extra::optional(
-                            crate::lean_globals::lean::parser::term::DOC_COMMENT
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::symbol(LString::new("\n| ")),
-                    )),
-                    crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
-                        command_decl_modifiers(true),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::RAW_IDENT
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "ctor"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("ctor"), name(
+        &["Lean", "Parser", "Command", "ctor"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "ctor"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone()), slean_parser::safe::entries::symbol(
+        LString::new("\n| ")))), crate::extra::pp_group_entry(&slean_parser::safe::entries::andthen(
+        command_decl_modifiers(true), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::RAW_IDENT.get().clone(),
+        crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone())))))))
 }
 
 /// `declVal` matches the right-hand side of a declaration, one of:
@@ -2529,27 +1219,11 @@ pub fn command_ctor() -> Parser {
     doc
 )]
 pub fn command_decl_val() -> Parser {
-    slean_parser::safe::entries::with_antiquot(
-        slean_parser::safe::entries::mk_antiquot(
-            LString::new("declVal"),
-            name(&["Lean", "Parser", "Command", "declVal"]),
-            true,
-            true,
-        ),
-        slean_parser::safe::entries::orelse(
-            crate::lean_globals::lean::parser::command::DECL_VAL_SIMPLE
-                .get()
-                .clone(),
-            slean_parser::safe::entries::orelse(
-                crate::lean_globals::lean::parser::command::DECL_VAL_EQNS
-                    .get()
-                    .clone(),
-                crate::lean_globals::lean::parser::command::WHERE_STRUCT_INST
-                    .get()
-                    .clone(),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declVal"), name(
+        &["Lean", "Parser", "Command", "declVal"]), true, true), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::DECL_VAL_SIMPLE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::DECL_VAL_EQNS.get().clone(),
+        crate::lean_globals::lean::parser::command::WHERE_STRUCT_INST.get().clone())))
 }
 
 /// This is an auxiliary command to generate constructor injectivity theorems for
@@ -2565,90 +1239,36 @@ pub fn command_decl_val() -> Parser {
     selection = "701:30-701:50"
 )]
 pub fn command_gen_injective_theorems() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("genInjectiveTheorems"),
-                name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("gen_injective_theorems% ")),
-                    crate::lean_globals::lean::parser::extra::IDENT
-                        .get()
-                        .clone(),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "genInjectiveTheorems"), name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "gen_injective_theorems% ")), crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))
 }
 
 /// `Lean.Parser.Command.openRenaming`
 pub fn command_open_renaming() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "openRenaming"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("openRenaming"),
-                name(&["Lean", "Parser", "Command", "openRenaming"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "openRenaming"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::symbol(LString::new(" renaming ")),
-                        )),
-                        slean_parser::safe::entries::sep_by1(
-                            crate::lean_globals::lean::parser::command::OPEN_RENAMING_ITEM
-                                .get()
-                                .clone(),
-                            LString::new(", "),
-                            slean_parser::safe::entries::symbol(LString::new(", ")),
-                            false,
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openRenaming"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("openRenaming"),
+        name(&["Lean", "Parser", "Command", "openRenaming"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "openRenaming"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::symbol(LString::new(
+        " renaming ")))), slean_parser::safe::entries::sep_by1(
+        crate::lean_globals::lean::parser::command::OPEN_RENAMING_ITEM.get().clone(), LString::new(", "),
+        slean_parser::safe::entries::symbol(LString::new(", ")), false))))))
 }
 
 /// `Lean.Parser.Command.optDefDeriving`
 pub fn command_opt_def_deriving() -> Parser {
-    crate::extra::optional(slean_parser::safe::entries::andthen(
-        crate::extra::pp_dedent_entry(
-            &crate::lean_globals::lean::parser::extra::PP_LINE
-                .get()
-                .clone(),
-        ),
-        slean_parser::safe::entries::andthen(
-            slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                slean_parser::safe::entries::symbol(LString::new("deriving ")),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::not_symbol(LString::new("instance")),
-                    crate::extra::not_symbol(LString::new("noncomputable")),
-                ),
-            )),
-            crate::lean_globals::lean::parser::command::DERIVING_CLASSES
-                .get()
-                .clone(),
-        ),
-    ))
+    crate::extra::optional(slean_parser::safe::entries::andthen(crate::extra::pp_dedent_entry(
+        &crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(
+        LString::new("deriving ")), slean_parser::safe::entries::andthen(crate::extra::not_symbol(LString::new(
+        "instance")), crate::extra::not_symbol(LString::new("noncomputable"))))),
+        crate::lean_globals::lean::parser::command::DERIVING_CLASSES.get().clone())))
 }
 
 /// `recall?` suggests a `recall` statement for a previous declaration.
@@ -2659,27 +1279,12 @@ pub fn command_opt_def_deriving() -> Parser {
     doc
 )]
 pub fn command_recall_question_cmd() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "recallQuestionCmd"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("recallQuestionCmd"),
-                name(&["Lean", "Parser", "Command", "recallQuestionCmd"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "recallQuestionCmd"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("recall? ")),
-                    crate::lean_globals::lean::parser::extra::IDENT
-                        .get()
-                        .clone(),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "recallQuestionCmd"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "recallQuestionCmd"), name(&["Lean", "Parser", "Command", "recallQuestionCmd"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "recallQuestionCmd"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("recall? ")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))
 }
 
 /// Makes names from other namespaces visible without writing the namespace prefix.
@@ -2802,128 +1407,44 @@ pub fn command_recall_question_cmd() -> Parser {
     selection = "637:30-637:36"
 )]
 pub fn command_open() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "open"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("open"),
-                name(&["Lean", "Parser", "Command", "open"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "open"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::with_position(slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("open")),
-                    crate::lean_globals::lean::parser::command::OPEN_DECL
-                        .get()
-                        .clone(),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "open"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("open"), name(
+        &["Lean", "Parser", "Command", "open"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "open"]), Nat::small(1024), slean_parser::safe::entries::with_position(
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("open")),
+        crate::lean_globals::lean::parser::command::OPEN_DECL.get().clone())))))
 }
 
 /// `Lean.Parser.Command.structure`
 pub fn command_structure() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structure"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structure"),
-                name(&["Lean", "Parser", "Command", "structure"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structure"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::orelse(
-                        crate::lean_globals::lean::parser::command::STRUCTURE_TK
-                            .get()
-                            .clone(),
-                        crate::lean_globals::lean::parser::command::CLASS_TK
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::command::DECL_ID
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                    .get()
-                                    .clone(),
-                                crate::extra::optional(
-                                    crate::lean_globals::lean::parser::command::EXTENDS
-                                        .get()
-                                        .clone(),
-                                ),
-                            )),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::optional(slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::orelse(
-                                        slean_parser::safe::entries::symbol(LString::new(" := ")),
-                                        slean_parser::safe::entries::symbol(LString::new(
-                                            " where ",
-                                        )),
-                                    ),
-                                    slean_parser::safe::entries::andthen(
-                                        crate::extra::optional(
-                                            crate::lean_globals::lean::parser::command::STRUCT_CTOR
-                                                .get()
-                                                .clone(),
-                                        ),
-                                        crate::lean_globals::lean::parser::command::STRUCT_FIELDS
-                                            .get()
-                                            .clone(),
-                                    ),
-                                )),
-                                crate::lean_globals::lean::parser::command::OPT_DERIVING
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structure"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structure"),
+        name(&["Lean", "Parser", "Command", "structure"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "structure"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::STRUCTURE_TK.get().clone(),
+        crate::lean_globals::lean::parser::command::CLASS_TK.get().clone()), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::DECL_ID.get().clone(), slean_parser::safe::entries::andthen(
+        crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone(), crate::extra::optional(
+        crate::lean_globals::lean::parser::command::EXTENDS.get().clone()))), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::orelse(
+        slean_parser::safe::entries::symbol(LString::new(" := ")), slean_parser::safe::entries::symbol(LString::new(
+        " where "))), slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::command::STRUCT_CTOR.get().clone()),
+        crate::lean_globals::lean::parser::command::STRUCT_FIELDS.get().clone()))),
+        crate::lean_globals::lean::parser::command::OPT_DERIVING.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.computedFields`
 pub fn command_computed_fields() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "computedFields"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("computedFields"),
-                name(&["Lean", "Parser", "Command", "computedFields"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "computedFields"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("with")),
-                    crate::extra::many_indent(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                        crate::extra::pp_group_entry(
-                            &crate::lean_globals::lean::parser::command::COMPUTED_FIELD
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "computedFields"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "computedFields"), name(&["Lean", "Parser", "Command", "computedFields"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "computedFields"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("with")),
+        crate::extra::many_indent(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), crate::extra::pp_group_entry(
+        &crate::lean_globals::lean::parser::command::COMPUTED_FIELD.get().clone())))))))
 }
 
 /// `namespace <id>` opens a section with label `<id>` that influences naming and name resolution inside
@@ -2949,185 +1470,68 @@ pub fn command_computed_fields() -> Parser {
     selection = "268:30-268:41"
 )]
 pub fn command_namespace() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "namespace"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("namespace"),
-                name(&["Lean", "Parser", "Command", "namespace"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "namespace"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("namespace ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "namespace"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("namespace"),
+        name(&["Lean", "Parser", "Command", "namespace"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "namespace"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("namespace ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// `Lean.Parser.Command.openRenamingItem`
 pub fn command_open_renaming_item() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "openRenamingItem"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("openRenamingItem"),
-                name(&["Lean", "Parser", "Command", "openRenamingItem"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "openRenamingItem"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::IDENT
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::unicode_symbol(
-                            LString::new(" → "),
-                            LString::new(" -> "),
-                            false,
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openRenamingItem"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "openRenamingItem"), name(&["Lean", "Parser", "Command", "openRenamingItem"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "openRenamingItem"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::unicode_symbol(LString::new(" → "),
+        LString::new(" -> "), false), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(
+        LString::new("checkColGt")), crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.private`
 pub fn command_private() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "private"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("private"),
-                name(&["Lean", "Parser", "Command", "private"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "private"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("private ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "private"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("private"), name(
+        &["Lean", "Parser", "Command", "private"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "private"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "private ")))))
 }
 
 /// `Lean.Parser.Command.givenClause`
 pub fn command_given_clause() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "givenClause"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("givenClause"),
-                name(&["Lean", "Parser", "Command", "givenClause"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "givenClause"]),
-                Nat::small(1024),
-                crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_LINE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::non_reserved_symbol(
-                            LString::new("given"),
-                            false,
-                        ),
-                        slean_parser::safe::entries::with_forbiddens(
-                            lean_obj::LArray::from_vec(vec![
-                                LString::new("requires"),
-                                LString::new("ensures"),
-                                LString::new("throws"),
-                            ]),
-                            crate::extra::many1(slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::extra::PP_SPACE
-                                    .get()
-                                    .clone(),
-                                slean_parser::safe::entries::orelse(
-                                    crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
-                                        .get()
-                                        .clone(),
-                                    crate::term_basic::term_bracketed_binder(false),
-                                ),
-                            )),
-                        ),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "givenClause"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("givenClause"),
+        name(&["Lean", "Parser", "Command", "givenClause"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "givenClause"]), Nat::small(1024), crate::extra::pp_indent_entry(
+        &slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("given"),
+        false), slean_parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("requires"),
+        LString::new("ensures"), LString::new("throws")]), crate::extra::many1(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
+        crate::term_basic::term_bracketed_binder(false)))))))))))
 }
 
 /// `Lean.Parser.Command.declSig`
 pub fn command_decl_sig() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "declSig"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("declSig"),
-                name(&["Lean", "Parser", "Command", "declSig"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "declSig"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::many(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::orelse(
-                            crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
-                                .get()
-                                .clone(),
-                            crate::term_basic::term_bracketed_binder(false),
-                        ),
-                    )),
-                    crate::lean_globals::lean::parser::term::basic::TYPE_SPEC
-                        .get()
-                        .clone(),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declSig"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declSig"), name(
+        &["Lean", "Parser", "Command", "declSig"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "declSig"]), Nat::small(1024), slean_parser::safe::entries::andthen(crate::extra::many(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
+        crate::term_basic::term_bracketed_binder(false)))),
+        crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone()))))
 }
 
 /// `Lean.Parser.Command.defTypeSpec`
 pub fn command_def_type_spec() -> Parser {
-    slean_parser::safe::entries::with_forbiddens(
-        lean_obj::LArray::from_vec(vec![
-            LString::new("given"),
-            LString::new("requires"),
-            LString::new("ensures"),
-            LString::new("throws"),
-        ]),
-        crate::lean_globals::lean::parser::term::basic::TYPE_SPEC
-            .get()
-            .clone(),
-    )
+    slean_parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("given"), LString::new(
+        "requires"), LString::new("ensures"), LString::new("throws")]),
+        crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone())
 }
 
 /// Registers an error explanation.
@@ -3140,39 +1544,15 @@ pub fn command_def_type_spec() -> Parser {
     doc
 )]
 pub fn command_register_error_explanation_stx() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("registerErrorExplanationStx"),
-                name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(
-                        crate::lean_globals::lean::parser::term::DOC_COMMENT
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new(
-                            "register_error_explanation ",
-                        )),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "registerErrorExplanationStx"), name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(crate::extra::optional(
+        crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone()), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("register_error_explanation ")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        slean_parser::safe::entries::term_parser(Nat::small(0))))))))
 }
 
 /// `unlock_limits` disables all built-in resource limit options (currently `maxRecDepth`,
@@ -3184,22 +1564,11 @@ pub fn command_register_error_explanation_stx() -> Parser {
     doc
 )]
 pub fn command_unlock_limits() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "unlock_limits"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("unlock_limits"),
-                name(&["Lean", "Parser", "Command", "unlock_limits"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "unlock_limits"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("unlock_limits")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "unlock_limits"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("unlock_limits"),
+        name(&["Lean", "Parser", "Command", "unlock_limits"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "unlock_limits"]), Nat::small(1024), slean_parser::safe::entries::symbol(
+        LString::new("unlock_limits")))))
 }
 
 /// `Lean.Parser.Command.mutual`
@@ -3211,43 +1580,17 @@ pub fn command_unlock_limits() -> Parser {
     selection = "640:30-640:38"
 )]
 pub fn command_mutual() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "mutual"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("mutual"),
-                name(&["Lean", "Parser", "Command", "mutual"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "mutual"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("mutual")),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::many1(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::not_symbol(LString::new("end")),
-                                slean_parser::safe::extension::wrap_entries::command_parser(
-                                    Nat::small(0),
-                                ),
-                            ),
-                        )),
-                        crate::extra::pp_dedent_entry(&slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_LINE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::symbol(LString::new("end")),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "mutual"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("mutual"), name(
+        &["Lean", "Parser", "Command", "mutual"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "mutual"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("mutual")), slean_parser::safe::entries::andthen(
+        crate::extra::many1(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), slean_parser::safe::entries::andthen(
+        crate::extra::not_symbol(LString::new("end")), slean_parser::safe::extension::wrap_entries::command_parser(
+        Nat::small(0))))), crate::extra::pp_dedent_entry(&slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), slean_parser::safe::entries::symbol(LString::new(
+        "end")))))))))
 }
 
 /// `Lean.Parser.Command.exit`
@@ -3259,55 +1602,22 @@ pub fn command_mutual() -> Parser {
     selection = "442:30-442:34"
 )]
 pub fn command_exit() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "exit"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("exit"),
-                name(&["Lean", "Parser", "Command", "exit"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "exit"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("#exit")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "exit"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("exit"), name(
+        &["Lean", "Parser", "Command", "exit"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "exit"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("#exit")))))
 }
 
 /// `Lean.Parser.Command.openScoped`
 pub fn command_open_scoped() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "openScoped"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("openScoped"),
-                name(&["Lean", "Parser", "Command", "openScoped"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "openScoped"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new(" scoped")),
-                    crate::extra::many1(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openScoped"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("openScoped"),
+        name(&["Lean", "Parser", "Command", "openScoped"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "openScoped"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" scoped")), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.initialize`
@@ -3319,59 +1629,39 @@ pub fn command_open_scoped() -> Parser {
     selection = "645:30-645:42"
 )]
 pub fn command_initialize() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "initialize"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("initialize"),
-                name(&["Lean", "Parser", "Command", "initialize"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "initialize"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    command_decl_modifiers(false),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::command::INITIALIZE_KEYWORD
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::optional(slean_parser::safe::entries::atomic(
-                                slean_parser::safe::entries::andthen(
-                                    crate::lean_globals::lean::parser::extra::IDENT
-                                        .get()
-                                        .clone(),
-                                    slean_parser::safe::entries::andthen(
-                                        crate::lean_globals::lean::parser::term::basic::TYPE_SPEC
-                                            .get()
-                                            .clone(),
-                                        slean_parser::safe::entries::andthen(
-                                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                                .get()
-                                                .clone(),
-                                            crate::lean_globals::lean::parser::r#do::LEFT_ARROW
-                                                .get()
-                                                .clone(),
-                                        ),
-                                    ),
-                                ),
-                            )),
-                            crate::lean_globals::lean::parser::r#do::DO_SEQ
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "initialize"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("initialize"),
+        name(&["Lean", "Parser", "Command", "initialize"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "initialize"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        command_decl_modifiers(false), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::INITIALIZE_KEYWORD.get().clone(),
+        slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::lean_globals::lean::parser::r#do::LEFT_ARROW.get().clone()))))),
+        crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.coinductive`
 pub fn command_coinductive() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "coinductive"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("coinductive"), name(&["Lean", "Parser", "Command", "coinductive"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "coinductive"]), Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("coinductive ")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(), crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()), slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::orelse(slean_parser::safe::entries::symbol(LString::new(" :=")), slean_parser::safe::entries::symbol(LString::new(" where")))), slean_parser::safe::entries::andthen(crate::extra::many(crate::lean_globals::lean::parser::command::CTOR.get().clone()), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(crate::extra::pp_dedent_entry(&crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()), crate::lean_globals::lean::parser::command::COMPUTED_FIELDS.get().clone())), slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::OPT_DERIVING.get().clone(), crate::extra::optional(crate::lean_globals::lean::parser::command::MONOTONICITY_BY.get().clone())))))))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "coinductive"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("coinductive"),
+        name(&["Lean", "Parser", "Command", "coinductive"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "coinductive"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("coinductive ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::orelse(slean_parser::safe::entries::symbol(LString::new(
+        " :=")), slean_parser::safe::entries::symbol(LString::new(" where")))), slean_parser::safe::entries::andthen(
+        crate::extra::many(crate::lean_globals::lean::parser::command::CTOR.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::extra::pp_dedent_entry(&crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()),
+        crate::lean_globals::lean::parser::command::COMPUTED_FIELDS.get().clone())), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::OPT_DERIVING.get().clone(), crate::extra::optional(
+        crate::lean_globals::lean::parser::command::MONOTONICITY_BY.get().clone())))))))))))
 }
 
 /// `Lean.Parser.Command.check_failure`
@@ -3383,61 +1673,25 @@ pub fn command_coinductive() -> Parser {
     selection = "436:30-436:43"
 )]
 pub fn command_check_failure() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "check_failure"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("check_failure"),
-                name(&["Lean", "Parser", "Command", "check_failure"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "check_failure"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#check_failure ")),
-                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "check_failure"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("check_failure"),
+        name(&["Lean", "Parser", "Command", "check_failure"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "check_failure"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#check_failure ")), slean_parser::safe::entries::term_parser(
+        Nat::small(0))))))
 }
 
 /// `Lean.Parser.Command.optDeriving`
 pub fn command_opt_deriving() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "optDeriving"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("optDeriving"),
-                name(&["Lean", "Parser", "Command", "optDeriving"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "optDeriving"]),
-                Nat::small(1024),
-                crate::extra::optional(slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_LINE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new("deriving ")),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::not_symbol(LString::new("instance")),
-                                crate::extra::not_symbol(LString::new("noncomputable")),
-                            ),
-                        )),
-                        crate::lean_globals::lean::parser::command::DERIVING_CLASSES
-                            .get()
-                            .clone(),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "optDeriving"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("optDeriving"),
+        name(&["Lean", "Parser", "Command", "optDeriving"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "optDeriving"]), Nat::small(1024), crate::extra::optional(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("deriving ")), slean_parser::safe::entries::andthen(
+        crate::extra::not_symbol(LString::new("instance")), crate::extra::not_symbol(LString::new("noncomputable"))))),
+        crate::lean_globals::lean::parser::command::DERIVING_CLASSES.get().clone()))))))
 }
 
 /// Adds a docstring to an existing declaration, replacing any existing docstring.
@@ -3469,110 +1723,40 @@ pub fn command_opt_deriving() -> Parser {
     selection = "674:30-674:42"
 )]
 pub fn command_add_doc_string() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "addDocString"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("addDocString"),
-                name(&["Lean", "Parser", "Command", "addDocString"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "addDocString"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::term::DOC_COMMENT
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("add_decl_doc ")),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "addDocString"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("addDocString"),
+        name(&["Lean", "Parser", "Command", "addDocString"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "addDocString"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("add_decl_doc ")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// `Lean.Parser.Command.structSimpleBinder`
 pub fn command_struct_simple_binder() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structSimpleBinder"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structSimpleBinder"),
-                name(&["Lean", "Parser", "Command", "structSimpleBinder"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structSimpleBinder"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                        command_decl_modifiers(true),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                            .get()
-                            .clone(),
-                        crate::extra::optional(slean_parser::safe::entries::orelse(
-                            crate::lean_globals::lean::parser::term::basic::BINDER_TACTIC
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::term::basic::BINDER_DEFAULT
-                                .get()
-                                .clone(),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structSimpleBinder"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "structSimpleBinder"), name(&["Lean", "Parser", "Command", "structSimpleBinder"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "structSimpleBinder"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(command_decl_modifiers(true),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone(), crate::extra::optional(
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::BINDER_TACTIC.get().clone(),
+        crate::lean_globals::lean::parser::term::basic::BINDER_DEFAULT.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.structCtor`
 pub fn command_struct_ctor() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structCtor"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structCtor"),
-                name(&["Lean", "Parser", "Command", "structCtor"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structCtor"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::atomic(crate::extra::pp_indent_entry(
-                    &slean_parser::safe::entries::andthen(
-                        command_decl_modifiers(true),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::many(slean_parser::safe::entries::andthen(
-                                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                                        .get()
-                                        .clone(),
-                                    crate::term_basic::term_bracketed_binder(false),
-                                )),
-                                slean_parser::safe::entries::symbol(LString::new(" :: ")),
-                            ),
-                        ),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structCtor"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structCtor"),
+        name(&["Lean", "Parser", "Command", "structCtor"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "structCtor"]), Nat::small(1024), slean_parser::safe::entries::atomic(
+        crate::extra::pp_indent_entry(&slean_parser::safe::entries::andthen(command_decl_modifiers(true),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        slean_parser::safe::entries::andthen(crate::extra::many(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::term_basic::term_bracketed_binder(
+        false))), slean_parser::safe::entries::symbol(LString::new(" :: "))))))))))
 }
 
 /// `Lean.Parser.Command.init_quot`
@@ -3584,22 +1768,11 @@ pub fn command_struct_ctor() -> Parser {
     selection = "455:30-455:41"
 )]
 pub fn command_init_quot() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "init_quot"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("init_quot"),
-                name(&["Lean", "Parser", "Command", "init_quot"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "init_quot"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("init_quot")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "init_quot"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("init_quot"),
+        name(&["Lean", "Parser", "Command", "init_quot"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "init_quot"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "init_quot")))))
 }
 
 /// `set_option <id> <value>` sets the option `<id>` to `<value>`. Depending on the type of the option,
@@ -3624,89 +1797,30 @@ pub fn command_init_quot() -> Parser {
     selection = "473:30-473:42"
 )]
 pub fn command_set_option() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "set_option"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("set_option"),
-                name(&["Lean", "Parser", "Command", "set_option"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "set_option"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("set_option ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::OPTION_VALUE
-                                .get()
-                                .clone(),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "set_option"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("set_option"),
+        name(&["Lean", "Parser", "Command", "set_option"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "set_option"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("set_option ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone(),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::lean_globals::lean::parser::command::OPTION_VALUE.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.definition`
 pub fn command_definition() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "definition"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("definition"),
-                name(&["Lean", "Parser", "Command", "definition"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "definition"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("def ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::recover(
-                            crate::lean_globals::lean::parser::command::DECL_ID
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::pp_indent_entry(
-                                &crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::orelse(
-                                    crate::lean_globals::lean::parser::command::DECL_VAL
-                                        .get()
-                                        .clone(),
-                                    crate::lean_globals::lean::parser::command::CONTRACT_DECL_VAL
-                                        .get()
-                                        .clone(),
-                                ),
-                                crate::lean_globals::lean::parser::command::OPT_DEF_DERIVING
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "definition"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("definition"),
+        name(&["Lean", "Parser", "Command", "definition"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "definition"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("def ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::DECL_VAL.get().clone(),
+        crate::lean_globals::lean::parser::command::CONTRACT_DECL_VAL.get().clone()),
+        crate::lean_globals::lean::parser::command::OPT_DEF_DERIVING.get().clone())))))))
 }
 
 /// `omit` instructs Lean to not include a variable previously `include`d. Apart from variable names, it
@@ -3720,166 +1834,58 @@ pub fn command_definition() -> Parser {
     doc
 )]
 pub fn command_omit() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "omit"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("omit"),
-                name(&["Lean", "Parser", "Command", "omit"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "omit"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("omit")),
-                    crate::extra::many1(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                            slean_parser::safe::entries::orelse(
-                                crate::lean_globals::lean::parser::extra::IDENT
-                                    .get()
-                                    .clone(),
-                                crate::lean_globals::lean::parser::term::basic::INST_BINDER
-                                    .get()
-                                    .clone(),
-                            ),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "omit"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("omit"), name(
+        &["Lean", "Parser", "Command", "omit"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "omit"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("omit")), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        crate::lean_globals::lean::parser::term::basic::INST_BINDER.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.classInductive`
 pub fn command_class_inductive() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "classInductive"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("classInductive"),
-                name(&["Lean", "Parser", "Command", "classInductive"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "classInductive"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::atomic(crate::extra::group(
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new("class ")),
-                            slean_parser::safe::entries::symbol(LString::new("inductive ")),
-                        ),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::recover(
-                            crate::lean_globals::lean::parser::command::DECL_ID
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM
-                                .get()
-                                .clone(),
-                        ),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::pp_indent_entry(
-                                &crate::lean_globals::lean::parser::command::OPT_DECL_SIG
-                                    .get()
-                                    .clone(),
-                            ),
-                            slean_parser::safe::entries::andthen(
-                                crate::extra::optional(slean_parser::safe::entries::orelse(
-                                    slean_parser::safe::entries::symbol(LString::new(" :=")),
-                                    slean_parser::safe::entries::symbol(LString::new(" where")),
-                                )),
-                                slean_parser::safe::entries::andthen(
-                                    crate::extra::many(
-                                        crate::lean_globals::lean::parser::command::CTOR
-                                            .get()
-                                            .clone(),
-                                    ),
-                                    crate::lean_globals::lean::parser::command::OPT_DERIVING
-                                        .get()
-                                        .clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "classInductive"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "classInductive"), name(&["Lean", "Parser", "Command", "classInductive"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "classInductive"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(crate::extra::group(
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("class ")),
+        slean_parser::safe::entries::symbol(LString::new("inductive "))))), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::recover(crate::lean_globals::lean::parser::command::DECL_ID.get().clone(),
+        crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
+        slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(
+        &crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::orelse(slean_parser::safe::entries::symbol(LString::new(
+        " :=")), slean_parser::safe::entries::symbol(LString::new(" where")))), slean_parser::safe::entries::andthen(
+        crate::extra::many(crate::lean_globals::lean::parser::command::CTOR.get().clone()),
+        crate::lean_globals::lean::parser::command::OPT_DERIVING.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.sectionHeader`
 pub fn command_section_header() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "sectionHeader"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("sectionHeader"),
-                name(&["Lean", "Parser", "Command", "sectionHeader"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "sectionHeader"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("@[")),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::non_reserved_symbol(
-                                LString::new("expose"),
-                                false,
-                            ),
-                            slean_parser::safe::entries::symbol(LString::new("] ")),
-                        ),
-                    )),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
-                            "public ",
-                        ))),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new("noncomputable "),
-                            )),
-                            crate::extra::optional(slean_parser::safe::entries::symbol(
-                                LString::new("meta "),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "sectionHeader"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("sectionHeader"),
+        name(&["Lean", "Parser", "Command", "sectionHeader"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "sectionHeader"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "@[")), slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new(
+        "expose"), false), slean_parser::safe::entries::symbol(LString::new("] "))))),
+        slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
+        "public "))), slean_parser::safe::entries::andthen(crate::extra::optional(slean_parser::safe::entries::symbol(
+        LString::new("noncomputable "))), crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
+        "meta ")))))))))
 }
 
 /// `Lean.Parser.Command.declValEqns`
 pub fn command_decl_val_eqns() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "declValEqns"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("declValEqns"),
-                name(&["Lean", "Parser", "Command", "declValEqns"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "declValEqns"]),
-                Nat::small(1024),
-                crate::lean_globals::lean::parser::term::MATCH_ALTS_WHERE_DECLS
-                    .get()
-                    .clone(),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declValEqns"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declValEqns"),
+        name(&["Lean", "Parser", "Command", "declValEqns"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "declValEqns"]), Nat::small(1024),
+        crate::lean_globals::lean::parser::term::MATCH_ALTS_WHERE_DECLS.get().clone())))
 }
 
 /// `/-! <text> -/` defines a *module docstring* that can be displayed by documentation generation
@@ -3894,73 +1900,28 @@ pub fn command_decl_val_eqns() -> Parser {
     selection = "53:4-53:13"
 )]
 pub fn command_module_doc() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "moduleDoc"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("moduleDoc"),
-                name(&["Lean", "Parser", "Command", "moduleDoc"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "moduleDoc"]),
-                Nat::small(1024),
-                crate::extra::pp_dedent_entry(&slean_parser::safe::entries::andthen(
-                    crate::command_hand::doc_comment_open(LString::new("/-!")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::doc_entries::if_verso_module_docs(
-                            crate::lean_globals::lean::parser::term::VERSO_COMMENT_BODY
-                                .get()
-                                .clone(),
-                            crate::lean_globals::lean::parser::term::COMMENT_BODY
-                                .get()
-                                .clone(),
-                        ),
-                        crate::lean_globals::lean::parser::extra::PP_LINE
-                            .get()
-                            .clone(),
-                    ),
-                )),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "moduleDoc"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("moduleDoc"),
+        name(&["Lean", "Parser", "Command", "moduleDoc"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "moduleDoc"]), Nat::small(1024), crate::extra::pp_dedent_entry(
+        &slean_parser::safe::entries::andthen(crate::command_hand::doc_comment_open(LString::new("/-!")),
+        slean_parser::safe::entries::andthen(slean_parser::safe::doc_entries::if_verso_module_docs(
+        crate::lean_globals::lean::parser::term::VERSO_COMMENT_BODY.get().clone(),
+        crate::lean_globals::lean::parser::term::COMMENT_BODY.get().clone()),
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()))))))
 }
 
 /// `Lean.Parser.Command.computedField`
 pub fn command_computed_field() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "computedField"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("computedField"),
-                name(&["Lean", "Parser", "Command", "computedField"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "computedField"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    command_decl_modifiers(true),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new(" : ")),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                crate::term::term_match_alts(
-                                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "computedField"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("computedField"),
+        name(&["Lean", "Parser", "Command", "computedField"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "computedField"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        command_decl_modifiers(true), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new(" : ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::term_parser(Nat::small(0)), crate::term::term_match_alts(
+        slean_parser::safe::entries::term_parser(Nat::small(0))))))))))
 }
 
 /// Declares one or more universe variables.
@@ -4029,80 +1990,28 @@ pub fn command_computed_field() -> Parser {
     selection = "432:30-432:40"
 )]
 pub fn command_universe() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "universe"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("universe"),
-                name(&["Lean", "Parser", "Command", "universe"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "universe"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("universe")),
-                    crate::extra::many1(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "universe"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("universe"),
+        name(&["Lean", "Parser", "Command", "universe"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "universe"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("universe")), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.optDeclSig`
 pub fn command_opt_decl_sig() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "optDeclSig"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("optDeclSig"),
-                name(&["Lean", "Parser", "Command", "optDeclSig"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "optDeclSig"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::with_forbiddens(
-                        lean_obj::LArray::from_vec(vec![
-                            LString::new("given"),
-                            LString::new("requires"),
-                            LString::new("ensures"),
-                            LString::new("throws"),
-                        ]),
-                        crate::extra::many(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::orelse(
-                                crate::lean_globals::lean::parser::term::basic::BINDER_IDENT
-                                    .get()
-                                    .clone(),
-                                crate::term_basic::term_bracketed_binder(false),
-                            ),
-                        )),
-                    ),
-                    crate::extra::optional(
-                        crate::lean_globals::lean::parser::command::DEF_TYPE_SPEC
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "optDeclSig"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("optDeclSig"),
+        name(&["Lean", "Parser", "Command", "optDeclSig"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "optDeclSig"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("given"), LString::new(
+        "requires"), LString::new("ensures"), LString::new("throws")]), crate::extra::many(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
+        crate::term_basic::term_bracketed_binder(false))))), crate::extra::optional(
+        crate::lean_globals::lean::parser::command::DEF_TYPE_SPEC.get().clone())))))
 }
 
 /// `openDecl` is the body of an `open` declaration (see `open`)
@@ -4112,37 +2021,13 @@ pub fn command_opt_decl_sig() -> Parser {
     doc
 )]
 pub fn command_open_decl() -> Parser {
-    slean_parser::safe::entries::with_antiquot(
-        slean_parser::safe::entries::mk_antiquot(
-            LString::new("openDecl"),
-            name(&["Lean", "Parser", "Command", "openDecl"]),
-            true,
-            true,
-        ),
-        slean_parser::safe::entries::orelse(
-            crate::lean_globals::lean::parser::command::OPEN_HIDING
-                .get()
-                .clone(),
-            slean_parser::safe::entries::orelse(
-                crate::lean_globals::lean::parser::command::OPEN_RENAMING
-                    .get()
-                    .clone(),
-                slean_parser::safe::entries::orelse(
-                    crate::lean_globals::lean::parser::command::OPEN_ONLY
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::orelse(
-                        crate::lean_globals::lean::parser::command::OPEN_SIMPLE
-                            .get()
-                            .clone(),
-                        crate::lean_globals::lean::parser::command::OPEN_SCOPED
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("openDecl"), name(
+        &["Lean", "Parser", "Command", "openDecl"]), true, true), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::OPEN_HIDING.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::OPEN_RENAMING.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::OPEN_ONLY.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::OPEN_SIMPLE.get().clone(),
+        crate::lean_globals::lean::parser::command::OPEN_SCOPED.get().clone())))))
 }
 
 /// Declares one or more typed variables, or modifies whether already-declared variables are
@@ -4272,132 +2157,49 @@ pub fn command_open_decl() -> Parser {
     selection = "372:30-372:40"
 )]
 pub fn command_variable() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "variable"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("variable"),
-                name(&["Lean", "Parser", "Command", "variable"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "variable"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(
-                        crate::lean_globals::lean::parser::command::VISIBILITY
-                            .get()
-                            .clone(),
-                    ),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::symbol(LString::new("variable")),
-                        crate::extra::many1(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::check_col_gt(LString::new(
-                                    "checkColGt",
-                                )),
-                                crate::term_basic::term_bracketed_binder(false),
-                            ),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "variable"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("variable"),
+        name(&["Lean", "Parser", "Command", "variable"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "variable"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::extra::optional(crate::lean_globals::lean::parser::command::VISIBILITY.get().clone()),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("variable")),
+        crate::extra::many1(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")), crate::term_basic::term_bracketed_binder(
+        false)))))))))
 }
 
 /// `Lean.Parser.Command.eoi`
 pub fn command_eoi() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "eoi"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("eoi"),
-                name(&["Lean", "Parser", "Command", "eoi"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "eoi"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "eoi"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("eoi"), name(
+        &["Lean", "Parser", "Command", "eoi"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "eoi"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("")))))
 }
 
 /// `Lean.Parser.Command.eraseAttr`
 pub fn command_erase_attr() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "eraseAttr"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("eraseAttr"),
-                name(&["Lean", "Parser", "Command", "eraseAttr"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "eraseAttr"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("-")),
-                    crate::lean_globals::lean::parser::extra::RAW_IDENT
-                        .get()
-                        .clone(),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "eraseAttr"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("eraseAttr"),
+        name(&["Lean", "Parser", "Command", "eraseAttr"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "eraseAttr"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("-")),
+        crate::lean_globals::lean::parser::extra::RAW_IDENT.get().clone()))))
 }
 
 /// `Lean.Parser.Command.openHiding`
 pub fn command_open_hiding() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "openHiding"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("openHiding"),
-                name(&["Lean", "Parser", "Command", "openHiding"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "openHiding"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::lean_globals::lean::parser::extra::PP_SPACE
-                        .get()
-                        .clone(),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::symbol(LString::new(" hiding")),
-                        )),
-                        crate::extra::many1(slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::PP_SPACE
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::check_col_gt(LString::new(
-                                    "checkColGt",
-                                )),
-                                crate::lean_globals::lean::parser::extra::IDENT
-                                    .get()
-                                    .clone(),
-                            ),
-                        )),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openHiding"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("openHiding"),
+        name(&["Lean", "Parser", "Command", "openHiding"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "openHiding"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::symbol(LString::new(
+        " hiding")))), crate::extra::many1(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))))))
 }
 
 /// `Lean.Parser.Command.printEqns`
@@ -4409,39 +2211,14 @@ pub fn command_open_hiding() -> Parser {
     selection = "448:30-448:39"
 )]
 pub fn command_print_eqns() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "printEqns"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("printEqns"),
-                name(&["Lean", "Parser", "Command", "printEqns"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "printEqns"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#print ")),
-                    slean_parser::safe::entries::andthen(
-                        slean_parser::safe::entries::orelse(
-                            slean_parser::safe::entries::non_reserved_symbol(
-                                LString::new("equations "),
-                                false,
-                            ),
-                            slean_parser::safe::entries::non_reserved_symbol(
-                                LString::new("eqns "),
-                                false,
-                            ),
-                        ),
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printEqns"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("printEqns"),
+        name(&["Lean", "Parser", "Command", "printEqns"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "printEqns"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#print ")), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::orelse(slean_parser::safe::entries::non_reserved_symbol(LString::new("equations "),
+        false), slean_parser::safe::entries::non_reserved_symbol(LString::new("eqns "), false)),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))
 }
 
 /// Mark a syntax kind as deprecated. When this syntax is elaborated, a warning will be emitted.
@@ -4456,57 +2233,21 @@ pub fn command_print_eqns() -> Parser {
     doc
 )]
 pub fn command_deprecated_syntax() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "deprecatedSyntax"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("deprecatedSyntax"),
-                name(&["Lean", "Parser", "Command", "deprecatedSyntax"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "deprecatedSyntax"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("deprecated_syntax ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            crate::extra::optional(slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::extra::PP_SPACE
-                                    .get()
-                                    .clone(),
-                                crate::lean_globals::lean::parser::extra::STR_LIT
-                                    .get()
-                                    .clone(),
-                            )),
-                            crate::extra::optional(slean_parser::safe::entries::andthen(
-                                slean_parser::safe::entries::symbol(LString::new(" (")),
-                                slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::non_reserved_symbol(
-                                        LString::new("since"),
-                                        false,
-                                    ),
-                                    slean_parser::safe::entries::andthen(
-                                        slean_parser::safe::entries::symbol(LString::new(" := ")),
-                                        slean_parser::safe::entries::andthen(
-                                            crate::lean_globals::lean::parser::extra::STR_LIT
-                                                .get()
-                                                .clone(),
-                                            slean_parser::safe::entries::symbol(LString::new(")")),
-                                        ),
-                                    ),
-                                ),
-                            )),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "deprecatedSyntax"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "deprecatedSyntax"), name(&["Lean", "Parser", "Command", "deprecatedSyntax"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "deprecatedSyntax"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "deprecated_syntax ")), slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone())), crate::extra::optional(
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" (")),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::non_reserved_symbol(LString::new("since"),
+        false), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" := ")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(),
+        slean_parser::safe::entries::symbol(LString::new(")")))))))))))))
 }
 
 /// `include eeny meeny` instructs Lean to include the section `variable`s `eeny` and `meeny` in all
@@ -4521,35 +2262,14 @@ pub fn command_deprecated_syntax() -> Parser {
     doc
 )]
 pub fn command_include() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "include"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("include"),
-                name(&["Lean", "Parser", "Command", "include"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "include"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("include")),
-                    crate::extra::many1(slean_parser::safe::entries::andthen(
-                        crate::lean_globals::lean::parser::extra::PP_SPACE
-                            .get()
-                            .clone(),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                        ),
-                    )),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "include"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("include"), name(
+        &["Lean", "Parser", "Command", "include"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "include"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("include")), crate::extra::many1(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone())))))))
 }
 
 /// `#check_assertions` reports whether all `assert_not_exists` and `assert_not_imported`
@@ -4562,25 +2282,12 @@ pub fn command_include() -> Parser {
     doc
 )]
 pub fn command_check_assertions() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "checkAssertions"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("checkAssertions"),
-                name(&["Lean", "Parser", "Command", "checkAssertions"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "checkAssertions"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#check_assertions")),
-                    crate::extra::optional(slean_parser::safe::entries::symbol(LString::new("!"))),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "checkAssertions"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "checkAssertions"), name(&["Lean", "Parser", "Command", "checkAssertions"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "checkAssertions"]), Nat::small(
+        1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(
+        "#check_assertions")), crate::extra::optional(slean_parser::safe::entries::symbol(LString::new("!")))))))
 }
 
 /// (module system) The `meta` modifier can be applied to a `def` in order to make it available for
@@ -4606,27 +2313,28 @@ pub fn command_check_assertions() -> Parser {
     doc
 )]
 pub fn command_meta() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "meta"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("meta"),
-                name(&["Lean", "Parser", "Command", "meta"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "meta"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("meta ")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "meta"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("meta"), name(
+        &["Lean", "Parser", "Command", "meta"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "meta"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("meta ")))))
 }
 
 /// `Lean.Parser.Command.structExplicitBinder`
 pub fn command_struct_explicit_binder() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structExplicitBinder"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structExplicitBinder"), name(&["Lean", "Parser", "Command", "structExplicitBinder"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "structExplicitBinder"]), Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(command_decl_modifiers(true), slean_parser::safe::entries::symbol(LString::new("(")))), slean_parser::safe::entries::andthen(slean_parser::safe::entries::without_position(slean_parser::safe::entries::andthen(crate::extra::many1(crate::lean_globals::lean::parser::extra::IDENT.get().clone()), slean_parser::safe::entries::andthen(crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), crate::extra::optional(slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::BINDER_TACTIC.get().clone(), crate::lean_globals::lean::parser::term::basic::BINDER_DEFAULT.get().clone()))))), slean_parser::safe::entries::symbol(LString::new(")")))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structExplicitBinder"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "structExplicitBinder"), name(&["Lean", "Parser", "Command", "structExplicitBinder"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "structExplicitBinder"]),
+        Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::atomic(
+        slean_parser::safe::entries::andthen(command_decl_modifiers(true), slean_parser::safe::entries::symbol(
+        LString::new("(")))), slean_parser::safe::entries::andthen(slean_parser::safe::entries::without_position(
+        slean_parser::safe::entries::andthen(crate::extra::many1(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone()), slean_parser::safe::entries::andthen(
+        crate::extra::pp_indent_entry(&crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()),
+        crate::extra::optional(slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::term::basic::BINDER_TACTIC.get().clone(),
+        crate::lean_globals::lean::parser::term::basic::BINDER_DEFAULT.get().clone()))))),
+        slean_parser::safe::entries::symbol(LString::new(")")))))))
 }
 
 /// `#where` gives a description of the state of the current scope scope.
@@ -4639,52 +2347,21 @@ pub fn command_struct_explicit_binder() -> Parser {
     doc
 )]
 pub fn command_where() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "where"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("where"),
-                name(&["Lean", "Parser", "Command", "where"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "where"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("#where")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "where"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("where"), name(
+        &["Lean", "Parser", "Command", "where"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "where"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new("#where")))))
 }
 
 /// `Lean.Parser.Command.structParent`
 pub fn command_struct_parent() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "structParent"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("structParent"),
-                name(&["Lean", "Parser", "Command", "structParent"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "structParent"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    crate::extra::optional(slean_parser::safe::entries::atomic(
-                        slean_parser::safe::entries::andthen(
-                            crate::lean_globals::lean::parser::extra::IDENT
-                                .get()
-                                .clone(),
-                            slean_parser::safe::entries::symbol(LString::new(" : ")),
-                        ),
-                    )),
-                    slean_parser::safe::entries::term_parser(Nat::small(0)),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structParent"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("structParent"),
+        name(&["Lean", "Parser", "Command", "structParent"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "structParent"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::atomic(slean_parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), slean_parser::safe::entries::symbol(LString::new(
+        " : "))))), slean_parser::safe::entries::term_parser(Nat::small(0))))))
 }
 
 /// `Lean.Parser.Command.print`
@@ -4696,32 +2373,13 @@ pub fn command_struct_parent() -> Parser {
     selection = "444:30-444:35"
 )]
 pub fn command_print() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "print"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("print"),
-                name(&["Lean", "Parser", "Command", "print"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "print"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("#print ")),
-                    slean_parser::safe::entries::orelse(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        crate::lean_globals::lean::parser::extra::STR_LIT
-                            .get()
-                            .clone(),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "print"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("print"), name(
+        &["Lean", "Parser", "Command", "print"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "print"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("#print ")), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone())))))
 }
 
 /// `Lean.Parser.Command.declaration`
@@ -4733,7 +2391,22 @@ pub fn command_print() -> Parser {
     selection = "236:30-236:41"
 )]
 pub fn command_declaration() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declaration"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declaration"), name(&["Lean", "Parser", "Command", "declaration"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "declaration"]), Nat::small(1024), slean_parser::safe::entries::andthen(command_decl_modifiers(false), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::ABBREV.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::DEFINITION.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::THEOREM.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::OPAQUE.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::INSTANCE.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::AXIOM.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::EXAMPLE.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::INDUCTIVE.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::COINDUCTIVE.get().clone(), slean_parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::CLASS_INDUCTIVE.get().clone(), crate::lean_globals::lean::parser::command::STRUCTURE.get().clone()))))))))))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declaration"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("declaration"),
+        name(&["Lean", "Parser", "Command", "declaration"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "declaration"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        command_decl_modifiers(false), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::ABBREV.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::DEFINITION.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::THEOREM.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::OPAQUE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::INSTANCE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::AXIOM.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::EXAMPLE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::INDUCTIVE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::COINDUCTIVE.get().clone(), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::CLASS_INDUCTIVE.get().clone(),
+        crate::lean_globals::lean::parser::command::STRUCTURE.get().clone()))))))))))))))
 }
 
 /// Shows the current Lean version. Prints `Lean.versionString`.
@@ -4744,22 +2417,11 @@ pub fn command_declaration() -> Parser {
     doc
 )]
 pub fn command_version() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "version"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("version"),
-                name(&["Lean", "Parser", "Command", "version"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "version"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("#version")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "version"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("version"), name(
+        &["Lean", "Parser", "Command", "version"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "version"]), Nat::small(1024), slean_parser::safe::entries::symbol(LString::new(
+        "#version")))))
 }
 
 /// An internal bootstrapping command that reinterprets a Markdown docstring as Verso.
@@ -4770,32 +2432,13 @@ pub fn command_version() -> Parser {
     doc
 )]
 pub fn command_docs_to_verso() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "docs_to_verso"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("docs_to_verso"),
-                name(&["Lean", "Parser", "Command", "docs_to_verso"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "docs_to_verso"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("docs_to_verso ")),
-                    slean_parser::safe::entries::sep_by1(
-                        crate::lean_globals::lean::parser::extra::IDENT
-                            .get()
-                            .clone(),
-                        LString::new(", "),
-                        slean_parser::safe::entries::symbol(LString::new(", ")),
-                        false,
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "docs_to_verso"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("docs_to_verso"),
+        name(&["Lean", "Parser", "Command", "docs_to_verso"]), true, false), slean_parser::safe::entries::leading_node(
+        name(&["Lean", "Parser", "Command", "docs_to_verso"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("docs_to_verso ")), slean_parser::safe::entries::sep_by1(
+        crate::lean_globals::lean::parser::extra::IDENT.get().clone(), LString::new(", "),
+        slean_parser::safe::entries::symbol(LString::new(", ")), false)))))
 }
 
 /// `end` closes a `section` or `namespace` scope. If the scope is named `<id>`, it has to be closed
@@ -4809,27 +2452,22 @@ pub fn command_docs_to_verso() -> Parser {
     selection = "274:30-274:35"
 )]
 pub fn command_end() -> Parser {
-    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "end"]), slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("end"), name(&["Lean", "Parser", "Command", "end"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "end"]), Nat::small(1024), slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("end")), crate::extra::optional(slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")), crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone())))))))
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "end"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("end"), name(
+        &["Lean", "Parser", "Command", "end"]), true, false), slean_parser::safe::entries::leading_node(name(&["Lean",
+        "Parser", "Command", "end"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("end")), crate::extra::optional(
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::lean_globals::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.visibility`
 pub fn command_visibility() -> Parser {
-    slean_parser::safe::entries::with_antiquot(
-        slean_parser::safe::entries::mk_antiquot(
-            LString::new("visibility"),
-            name(&["Lean", "Parser", "Command", "visibility"]),
-            true,
-            true,
-        ),
-        slean_parser::safe::entries::orelse(
-            crate::lean_globals::lean::parser::command::PRIVATE
-                .get()
-                .clone(),
-            crate::lean_globals::lean::parser::command::PUBLIC
-                .get()
-                .clone(),
-        ),
-    )
+    slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("visibility"), name(
+        &["Lean", "Parser", "Command", "visibility"]), true, true), slean_parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::command::PRIVATE.get().clone(),
+        crate::lean_globals::lean::parser::command::PUBLIC.get().clone()))
 }
 
 /// Debugging command: Prints the result of `Environment.dumpAsyncEnvState`.
@@ -4840,22 +2478,11 @@ pub fn command_visibility() -> Parser {
     doc
 )]
 pub fn command_dump_async_env_state() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("dumpAsyncEnvState"),
-                name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::symbol(LString::new("#dump_async_env_state")),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new(
+        "dumpAsyncEnvState"), name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]), true, false),
+        slean_parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]), Nat::small(
+        1024), slean_parser::safe::entries::symbol(LString::new("#dump_async_env_state")))))
 }
 
 /// `Lean.Parser.Command.deriving`
@@ -4867,49 +2494,18 @@ pub fn command_dump_async_env_state() -> Parser {
     selection = "240:30-240:40"
 )]
 pub fn command_deriving() -> Parser {
-    slean_parser::safe::entries::with_cache(
-        name(&["Lean", "Parser", "Command", "deriving"]),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(
-                LString::new("deriving"),
-                name(&["Lean", "Parser", "Command", "deriving"]),
-                true,
-                false,
-            ),
-            slean_parser::safe::entries::leading_node(
-                name(&["Lean", "Parser", "Command", "deriving"]),
-                Nat::small(1024),
-                slean_parser::safe::entries::andthen(
-                    slean_parser::safe::entries::symbol(LString::new("deriving ")),
-                    slean_parser::safe::entries::andthen(
-                        crate::extra::optional(slean_parser::safe::entries::symbol(LString::new(
-                            "noncomputable ",
-                        ))),
-                        slean_parser::safe::entries::andthen(
-                            slean_parser::safe::entries::symbol(LString::new("instance ")),
-                            slean_parser::safe::entries::andthen(
-                                crate::lean_globals::lean::parser::command::DERIVING_CLASSES
-                                    .get()
-                                    .clone(),
-                                slean_parser::safe::entries::andthen(
-                                    slean_parser::safe::entries::symbol(LString::new(" for ")),
-                                    slean_parser::safe::entries::sep_by1(
-                                        slean_parser::safe::entries::recover(
-                                            slean_parser::safe::entries::term_parser(Nat::small(0)),
-                                            slean_parser::lean_globals::lean::parser::basic::SKIP
-                                                .get()
-                                                .clone(),
-                                        ),
-                                        LString::new(", "),
-                                        slean_parser::safe::entries::symbol(LString::new(", ")),
-                                        false,
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
+    slean_parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "deriving"]),
+        slean_parser::safe::entries::with_antiquot(slean_parser::safe::entries::mk_antiquot(LString::new("deriving"),
+        name(&["Lean", "Parser", "Command", "deriving"]), true, false), slean_parser::safe::entries::leading_node(name(
+        &["Lean", "Parser", "Command", "deriving"]), Nat::small(1024), slean_parser::safe::entries::andthen(
+        slean_parser::safe::entries::symbol(LString::new("deriving ")), slean_parser::safe::entries::andthen(
+        crate::extra::optional(slean_parser::safe::entries::symbol(LString::new("noncomputable "))),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new("instance ")),
+        slean_parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::DERIVING_CLASSES.get().clone(),
+        slean_parser::safe::entries::andthen(slean_parser::safe::entries::symbol(LString::new(" for ")),
+        slean_parser::safe::entries::sep_by1(slean_parser::safe::entries::recover(
+        slean_parser::safe::entries::term_parser(Nat::small(0)),
+        slean_parser::lean_globals::lean::parser::basic::SKIP.get().clone()), LString::new(", "),
+        slean_parser::safe::entries::symbol(LString::new(", ")), false)))))))))
+}
 }
