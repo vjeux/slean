@@ -59,6 +59,35 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> ForInApi<T0, T1> for ForIn<T0, T1
     }
 }
 
+/// `ForIn'`, represented by its field `forIn'`.
+impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::ForIn_<T0, T1> {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type ForIn_<T0, T1> = lean_obj::Lean<kinds::ForIn_<T0, T1>>;
+
+/// Constructor and field of [`ForIn_`].
+pub trait ForIn_Api<T0, T1>: Sized {
+    /// `ForIn'.mk`
+    fn mk(for_in_prime: lean_obj::Obj) -> Self;
+    fn for_in_prime(&self) -> &lean_obj::Obj;
+}
+
+impl<T0: lean_obj::Value, T1: lean_obj::Value> ForIn_Api<T0, T1> for ForIn_<T0, T1> {
+    fn mk(for_in_prime: lean_obj::Obj) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(for_in_prime))
+    }
+    fn for_in_prime(&self) -> &lean_obj::Obj {
+        self.view()
+    }
+}
+
 lean_inductive! {
     "ForInStep" ForInStep ForInStepView ForInStepApi [T0]
     boxed {
@@ -184,6 +213,7 @@ lean_inductive! {
 pub mod kinds {
     pub struct EmptyCollection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ForIn<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    pub struct ForIn_<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct ForInStep<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Insert<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     #[derive(lean_derive::Inhabited)]

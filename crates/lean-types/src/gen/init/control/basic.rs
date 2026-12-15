@@ -12,6 +12,35 @@ lean_structure! {
     }
 }
 
+/// `ForM`, represented by its field `forM`.
+impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::ForM<T0, T1> {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type ForM<T0, T1> = lean_obj::Lean<kinds::ForM<T0, T1>>;
+
+/// Constructor and field of [`ForM`].
+pub trait ForMApi<T0, T1>: Sized {
+    /// `ForM.mk`
+    fn mk(for_m: lean_obj::Obj) -> Self;
+    fn for_m(&self) -> &lean_obj::Obj;
+}
+
+impl<T0: lean_obj::Value, T1: lean_obj::Value> ForMApi<T0, T1> for ForM<T0, T1> {
+    fn mk(for_m: lean_obj::Obj) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(for_m))
+    }
+    fn for_m(&self) -> &lean_obj::Obj {
+        self.view()
+    }
+}
+
 lean_structure! {
     "MonadControl" MonadControl MonadControlView MonadControlApi [T1]
     tag 0 shape(2, 0)
@@ -32,9 +61,40 @@ lean_structure! {
     }
 }
 
+/// `ToBool`, represented by its field `toBool`.
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ToBool<T0> {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type ToBool<T0> = lean_obj::Lean<kinds::ToBool<T0>>;
+
+/// Constructor and field of [`ToBool`].
+pub trait ToBoolApi<T0>: Sized {
+    /// `ToBool.mk`
+    fn mk(to_bool: lean_obj::Obj) -> Self;
+    fn to_bool(&self) -> &lean_obj::Obj;
+}
+
+impl<T0: lean_obj::Value> ToBoolApi<T0> for ToBool<T0> {
+    fn mk(to_bool: lean_obj::Obj) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(to_bool))
+    }
+    fn to_bool(&self) -> &lean_obj::Obj {
+        self.view()
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Alternative<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct ForM<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct MonadControl<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadControlT<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    pub struct ToBool<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }
