@@ -3,7 +3,7 @@
 //! those types to lean-derive (its crate documentation gives the attribute syntax).
 
 use crate::safe_views::fty;
-use crate::types::{DerivedFn, Inductive, RustTy, TypeDb};
+use crate::types::{DerivedFn, Field, Inductive, RustTy, TypeDb};
 use crate::views::CtorView;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, Terms};
@@ -1329,6 +1329,9 @@ impl TypeDb {
                     cv.fields
                         .iter()
                         .enumerate()
+                        // spec 002 FR17: a field with no storage (a proof) is no field of the
+                        // comparison or hash, as Lean's handlers skip proofs.
+                        .filter(|(_, f)| !stored_not(f))
                         .map(|(i, f)| (f.ty.clone(), exprs.get(i).map(|(_, e)| *e)))
                         .collect()
                 }
@@ -1354,8 +1357,14 @@ impl TypeDb {
                             .filter(|(i, _)| {
                                 class != "Repr" || explicit.get(*i).copied().unwrap_or(true)
                             })
+                            // spec 002 FR17: a proof (no storage) is `_` to `Repr` and nothing to
+                            // the other classes, as Lean's handlers treat it.
+                            .filter(|(_, f)| class == "Repr" || !stored_not(f))
                             .map(|(i, f)| {
                                 let e = exprs.get(i).map(|(_, e)| *e);
+                                if stored_not(f) {
+                                    return (RustTy::Erased, None);
+                                }
                                 // An unboxed argument has no wrapper (`via` is structures').
                                 if matches!(f.ty, RustTy::Bool | RustTy::Scalar(_))
                                     && self.field_via(class, &f.ty, e).is_some()
@@ -1508,14 +1517,14 @@ impl TypeDb {
                     .iter()
                     .any(|c| matches!(*c, "BEq" | "Hashable" | "DecidableEq" | "Ord"))
                 {
-                    for f in &cv.fields {
+                    for f in cv.fields.iter().filter(|f| !stored_not(f)) {
                         s.push_str(&format!("#[lean(raw = {})]\n", f.ident));
                     }
                 }
                 if classes.contains(&"Repr") {
                     let exprs = self.ctor_field_types(&cv.lean_name, ind.num_params);
                     for (i, f) in cv.fields.iter().enumerate() {
-                        if matches!(f.ty, RustTy::Erased) {
+                        if matches!(f.ty, RustTy::Erased) || stored_not(f) {
                             s.push_str(&format!("#[lean(reprfield = \"{}\")]\n", f.lean_name));
                         } else {
                             // A field read as another type for its `Repr` (`cast_ty`).
@@ -1565,12 +1574,19 @@ impl TypeDb {
                 }
                 for c in &ctors {
                     let short = c.lean_name.rsplit('.').next().unwrap_or(&c.lean_name);
-                    let args: Vec<String> = c.fields.iter().map(|f| f.ident.clone()).collect();
+                    let args: Vec<String> = c
+                        .fields
+                        .iter()
+                        .filter(|f| !stored_not(f))
+                        .map(|f| f.ident.clone())
+                        .collect();
                     let exprs = self.ctor_field_types(&c.lean_name, ind.num_params);
                     let fields: Vec<String> = c
                         .fields
                         .iter()
                         .enumerate()
+                        // A proof has no storage: not in the view, not a constructor argument.
+                        .filter(|(_, f)| !stored_not(f))
                         .map(|(i, f)| {
                             let user = if hygienic(&f.lean_name) {
                                 "_".to_string()
@@ -1603,7 +1619,7 @@ impl TypeDb {
                             .enumerate()
                             .filter(|(i, _)| explicit.get(*i).copied().unwrap_or(true))
                             .map(|(_, f)| {
-                                if matches!(f.ty, RustTy::Erased) {
+                                if matches!(f.ty, RustTy::Erased) || stored_not(f) {
                                     "_".to_string()
                                 } else {
                                     f.ident.clone()
@@ -2093,4 +2109,10 @@ fn rpc_only(classes: &[&str]) -> bool {
         && classes
             .iter()
             .all(|c| matches!(*c, "RpcEncodable" | "Inhabited"))
+}
+
+/// spec 002 FR17: a field with no storage (a proof, a type): not in the view, not a constructor
+/// argument; Lean's derive handlers skip it (`Repr` shows it as `_`).
+fn stored_not(f: &crate::views::FieldView) -> bool {
+    matches!(f.place, Field::Erased | Field::Void)
 }
