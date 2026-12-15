@@ -319,14 +319,10 @@ pub unsafe fn read_bytes_with(
     }
 }
 
-/// The identities of the region files read so far (from the `fstat` of the open file, or the
-/// `stat` that validated an archived region): the identity of the bytes this process mapped,
-/// which a heap image's key records. Keyed by the path's bytes (an import key looks up every
-/// region file of the import: 55,625 for Mathlib).
+/// The identities of the region files read so far (slean-olean's record, which an import's module
+/// summaries are keyed by too).
 fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
-    static I: OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>>> =
-        OnceLock::new();
-    I.get_or_init(Default::default)
+    slean_olean::archive::read_identities()
 }
 
 /// The identity of the region file `path` when it was read, if it was.

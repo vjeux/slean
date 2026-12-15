@@ -30,6 +30,7 @@ pub mod image;
 pub mod layout;
 pub mod module;
 pub mod print;
+pub mod summary;
 pub mod term;
 pub mod valid_cache;
 pub mod writer;

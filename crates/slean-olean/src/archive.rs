@@ -1576,3 +1576,19 @@ mod content_addressed_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+/// The identities of the region files read so far (from the `fstat` of the open file, or the
+/// `stat` that validated an archived region): the identity of the bytes this process mapped,
+/// which a heap image's key and an import's module summaries (spec 017 FR27) record. Keyed by the
+/// path's bytes (an import key looks up every region file of the import: 55,625 for Mathlib);
+/// slean-olean-abi's reader fills it.
+pub fn read_identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
+    static I: std::sync::OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>>> =
+        std::sync::OnceLock::new();
+    I.get_or_init(Default::default)
+}
+
+/// The identity of the region file `path` when this process read it, if it did.
+pub fn read_identity(path: &[u8]) -> Option<FileId> {
+    read_identities().lock().unwrap().get(path).copied()
+}

@@ -160,6 +160,11 @@ fn import_modules_with_image(
                     &mods,
                     &opts,
                 )?;
+                // spec 017 FR27: the import state is leaked with the environment (`leakEnv`): freeing
+                // it would read the root of every module part, mapped from its file, and each first read
+                // of a file page makes the 64 KiB around it resident (olean/db, a small interface fix).
+                std::mem::forget(s);
+                std::mem::forget(st);
                 return Ok(env);
             }
             let env = slean_env::module_data::finalize_import(
@@ -182,6 +187,8 @@ fn import_modules_with_image(
                 &regions,
                 &env,
             )?;
+            std::mem::forget(s);
+            std::mem::forget(st);
             Ok(env)
         })();
         importing.set(Obj::boxed(0));

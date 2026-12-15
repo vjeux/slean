@@ -448,6 +448,12 @@ pub fn set_imported_entries(
             .get(entry_idx)
             .expect("an index of the extensions");
         let entries = e.snd().clone();
+        // spec 017 FR27: an empty array leaves the slot's shared empty array (`replicate`'s), so that
+        // reading the module's entries later (`[init]`'s scan of every module, also on an image
+        // hit) reads no object mapped from the module's file.
+        if entries.is_empty() {
+            return states;
+        }
         crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
             pees(s)
                 .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
@@ -609,6 +615,9 @@ pub fn set_imported_ir_entries(
                     .expect("an index of the extensions");
                 let entries = e.snd().clone();
                 let n = mods.len();
+                // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
+                // `set_imported_entries`); the module-sized array is made all the same.
+                let empty = entries.is_empty();
                 states =
                     crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
                         pees(s)
@@ -618,7 +627,11 @@ pub fn set_imported_ir_entries(
                                 } else {
                                     ie
                                 };
-                                array_set_bang(ie, mod_idx, entries)
+                                if empty {
+                                    ie
+                                } else {
+                                    array_set_bang(ie, mod_idx, entries)
+                                }
                             })
                             .into_obj()
                     });
@@ -650,18 +663,114 @@ pub fn read_module_data_parts_of_mod(
             name_string(&m)
         )));
     }
-    let main = region::read(&m_file, &LArray::new())?;
-    if !main.fst().is_module() {
-        return Ok(LArray::from_vec(vec![main]));
+    Ok(read_parts_summarized(&m_file)?.0)
+}
+
+/// [`read_module_data_parts_of_mod`], with the parts' summaries (none for a module read from a
+/// `.slean`).
+fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoError> {
+    let m_file = slean_data::util::path::find_olean(m.clone())?;
+    if crate::native_slean::read_store(&m, &m_file, false).is_some()
+        || !lean_calls::init::system::io::path_exists(&m_file)
+    {
+        return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
+    }
+    read_parts_summarized(&m_file)
+}
+
+/// spec 017 FR27: a module's part files and their summaries, the module system's parts when the
+/// main file's summary says it is in it (its `ModuleData` is not read when the summary was
+/// recorded).
+fn read_parts_summarized(m_file: &FilePath) -> Result<(Parts, PartSummaries), IoError> {
+    let main = region::read(m_file, &LArray::new())?;
+    let main_sum = part_summary(m_file, &main);
+    let is_module = main_sum
+        .as_ref()
+        .map_or_else(|| main.fst().is_module(), |s| s.is_module);
+    if !is_module {
+        return Ok((LArray::from_vec(vec![main]), vec![main_sum]));
     }
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
     let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
-    let p_file = adjust_file_name(m_file, OLeanLevel::Private);
+    let p_file = adjust_file_name(m_file.clone(), OLeanLevel::Private);
     let private = region::read(
         &p_file,
         &LArray::from_vec(vec![main.snd().clone(), server.snd().clone()]),
     )?;
-    Ok(LArray::from_vec(vec![main, server, private]))
+    let sums = vec![
+        main_sum,
+        part_summary(&s_file, &server),
+        part_summary(&p_file, &private),
+    ];
+    Ok((LArray::from_vec(vec![main, server, private]), sums))
+}
+
+/// The summaries of a module's part files, in the parts' order (`None`: no record for that file).
+type PartSummaries = Vec<Option<std::sync::Arc<slean_olean::summary::Summary>>>;
+
+/// The summary of the part file `path`, read into `part`: the recorded one, else made from its data
+/// (reading its root) and recorded.
+fn part_summary(
+    path: &FilePath,
+    part: &Prod<ModuleData, CompactedRegion>,
+) -> Option<std::sync::Arc<slean_olean::summary::Summary>> {
+    if !slean_olean::summary::enabled() {
+        return None;
+    }
+    // The identity of the bytes the reader mapped (its `fstat`), not of whatever the path names now.
+    let p = path.to_string();
+    let p = p.as_str().as_bytes();
+    let id = slean_olean::archive::read_identity(p)?;
+    if let Some(s) = slean_olean::summary::lookup(p, &id) {
+        return Some(s);
+    }
+    let d = part.fst();
+    let imports: Vec<slean_olean::summary::Import> = d
+        .imports()
+        .iter()
+        .map(|i| slean_olean::summary::Import {
+            module: name_components(i.module()),
+            import_all: i.import_all(),
+            is_exported: i.is_exported(),
+            is_meta: i.is_meta(),
+        })
+        .collect();
+    let s = slean_olean::summary::Summary::new(d.is_module(), &imports);
+    Some(slean_olean::summary::note(p, &id, s))
+}
+
+/// A name's components from its root.
+fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
+    use lean_types::init::prelude::NameView;
+    let mut out = Vec::new();
+    let mut n = n.clone();
+    loop {
+        match n.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str: s } => {
+                out.push(slean_olean::summary::Component::Str(s.as_str().to_owned()));
+                n = pre.clone();
+            }
+            NameView::Num { pre, i } => {
+                out.push(slean_olean::summary::Component::Num(
+                    i.to_u64().unwrap_or(u64::MAX),
+                ));
+                n = pre.clone();
+            }
+        }
+    }
+    out.reverse();
+    out
+}
+
+/// The name of `components` ([`name_components`]'s inverse).
+fn name_of_components<'a>(
+    components: impl Iterator<Item = slean_olean::summary::ComponentRef<'a>>,
+) -> Name {
+    components.fold(Name::anonymous(), |p, c| match c {
+        slean_olean::summary::ComponentRef::Str(s) => Name::str(p, lean_obj::LString::new(s)),
+        slean_olean::summary::ComponentRef::Num(k) => Name::num(p, Nat::from_u64(k)),
+    })
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
@@ -839,7 +948,30 @@ struct Core<'a> {
     arts: &'a Obj,
     load_ir_sig: bool,
     st: LeanRef<ImportState>,
+    /// spec 017 FR27: the summaries of each loaded module's data parts, by module name.
+    summaries: std::cell::RefCell<slean_leanobj::fx::FxHashMap<NameKey, PartSummaries>>,
+    /// The names made from summaries' components, each once.
+    imports: std::cell::RefCell<slean_leanobj::fx::FxHashMap<Box<[u8]>, Import>>,
 }
+
+/// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
+struct NameKey(Name);
+
+impl std::hash::Hash for NameKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        use lean_containers::Key as _;
+        h.write_u64(self.0.key_hash());
+    }
+}
+
+impl PartialEq for NameKey {
+    fn eq(&self, other: &Self) -> bool {
+        use lean_containers::Key as _;
+        self.0.key_eq(&other.0)
+    }
+}
+
+impl Eq for NameKey {}
 
 impl Core<'_> {
     fn find_arts(&self, m: &Name) -> Option<Obj> {
@@ -859,10 +991,68 @@ impl Core<'_> {
             }
             Some(a) => {
                 let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
-                read_module_data_parts(&import_artifacts_olean_parts(in_server, &a))
+                let files = import_artifacts_olean_parts(in_server, &a);
+                let parts = read_module_data_parts(&files)?;
+                let sums = files
+                    .iter()
+                    .zip(parts.iter())
+                    .map(|(f, p)| part_summary(f, p))
+                    .collect();
+                self.note_summaries(i.module(), sums);
+                Ok(parts)
             }
-            None => read_module_data_parts_of_mod(i.module().clone()),
+            None => {
+                let (parts, sums) = read_parts_of_mod_summarized(i.module().clone())?;
+                self.note_summaries(i.module(), sums);
+                Ok(parts)
+            }
         }
+    }
+    fn note_summaries(&self, m: &Name, sums: PartSummaries) {
+        self.summaries.borrow_mut().insert(NameKey(m.clone()), sums);
+    }
+    /// spec 017 FR27: the imports `goRec` walks for `m` (its `mainModule?`'s), from its parts'
+    /// summaries: `None` when one it needs was not recorded (the caller reads the data).
+    fn summary_imports(&self, m: &ImportedModule) -> Option<LArray<Import>> {
+        let ei = m.to_effective_import();
+        if !ei.has_data() {
+            return None;
+        }
+        let imp = ei.to_import();
+        let sums = self.summaries.borrow();
+        let sums = sums.get(&NameKey(imp.module().clone()))?;
+        // `mainModule?` = `getData? (if importAll then .private else .exported)`, whose level is
+        // `.exported` outside the module system: the part at that index, if there is one.
+        let public = sums.first()?.as_ref()?;
+        let level = if public.is_module && imp.import_all() {
+            OLeanLevel::Private
+        } else {
+            OLeanLevel::Exported
+        };
+        let Some(part) = sums.get(level as usize) else {
+            return Some(LArray::new());
+        };
+        let s = part.as_ref()?;
+        // Each distinct import made once, by its record.
+        Some(LArray::from_vec(
+            s.imports()
+                .map(|i| {
+                    if let Some(known) = self.imports.borrow().get(i.bytes) {
+                        return known.clone();
+                    }
+                    let made = Import::mk(
+                        name_of_components(i.components()),
+                        i.import_all,
+                        i.is_exported,
+                        i.is_meta,
+                    );
+                    self.imports
+                        .borrow_mut()
+                        .insert(i.bytes.into(), made.clone());
+                    made
+                })
+                .collect(),
+        ))
     }
     /// `loadIR i`.
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
@@ -888,8 +1078,17 @@ impl Core<'_> {
     }
     /// `goRec mod`: the module's imports, with the flags `goRec` was defined with.
     fn go_rec(&self, m: &ImportedModule, flags: (bool, bool, bool, bool)) -> Result<(), IoError> {
+        let (import_all, is_exported, needs_data, needs_ir_trans) = flags;
+        if let Some(imports) = self.summary_imports(m) {
+            return self.go(
+                &imports,
+                import_all,
+                is_exported,
+                needs_data,
+                needs_ir_trans,
+            );
+        }
         if let Some(d) = main_module(m) {
-            let (import_all, is_exported, needs_data, needs_ir_trans) = flags;
             self.go(
                 d.imports(),
                 import_all,
@@ -1036,8 +1235,12 @@ pub fn import_modules_core(
         arts: &arts,
         load_ir_sig,
         st: LeanRef::new(st.as_obj().clone()).expect("ImportStateM's state: an ST.Ref"),
+        summaries: Default::default(),
+        imports: Default::default(),
     };
     core.go(imports, true, is_exported, true, false)?;
+    // spec 017 FR27: the summaries the walk made, to their libraries' logs.
+    slean_olean::summary::flush();
     if (global_level as u8) < OLeanLevel::Private as u8 {
         for i in imports.iter() {
             if let Some(d) = core.lookup(i.module()).and_then(|m| main_module(&m)) {

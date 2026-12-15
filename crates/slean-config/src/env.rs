@@ -86,6 +86,10 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
+        "SLEAN_INTERNAL_MODULE_SUMMARIES",
+        "The directory of the logs of module files' summaries (imports, module system) an import reads instead of the files' objects (spec 017 FR27): another directory, or `0` for none (tests).",
+    ),
+    e(
         "SLEAN_INTERNAL_KEY_FILE",
         "The file of slean's secret (spec 007 FR2), for tests that keep their own.",
     ),
