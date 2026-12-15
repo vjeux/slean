@@ -1880,7 +1880,7 @@ pub unsafe extern "C" fn slean_import_image_save(
                     .or_else(|e| match &state {
                         Some(s) => {
                             let stats = slean_config::log("image-stats").is_some();
-                            let reduced = init_state::without_refused(s);
+                            let reduced = init_state::without_refused(s, &[env as usize]);
                             if let Ok((r, n)) = &reduced {
                                 let raw = lean_obj::ffi::as_raw(r);
                                 if save_image(&path, &fp, env, Some(raw), dep_regions(regions)).is_ok() {
@@ -1891,7 +1891,7 @@ pub unsafe extern "C" fn slean_import_image_save(
                                 }
                             }
                             if stats {
-                                let names = init_state::refused_entries(s, 1 << 20);
+                                let names = init_state::refused_entries(s, 1 << 20, &[env as usize]);
                                 stats!(
                                     "slean-image: saved without the initializers' state: {e} (entries holding an external object: {}; {})",
                                     names.join(", "),

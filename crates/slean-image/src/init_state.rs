@@ -529,9 +529,11 @@ impl std::hash::Hasher for AddrHasher {
 /// Which entries of `state` (as [`end_with`] made it: kind 0 the globals' cells, 1 the named cells,
 /// 2 the `[init]` values) have a value reaching an external object (a `Std.Mutex`, a Rust closure),
 /// as (kind, index): what makes an image fail to take the state. One walk for all the entries,
-/// each object visited once (whether it reaches one is remembered), at most `budget` objects
-/// (the values reach the whole environment): `None` when the budget ran out first.
-fn reaching_externals(state: &Obj, budget: usize) -> Option<Vec<(usize, usize)>> {
+/// each object visited once (whether it reaches one is remembered), at most `budget` objects:
+/// `None` when the budget ran out first. The objects at the addresses `skip` (the image's root,
+/// the import's environment, which the initializers' interpreted closures hold: the image saves it
+/// in any case) are not walked.
+fn reaching_externals(state: &Obj, budget: usize, skip: &[usize]) -> Option<Vec<(usize, usize)>> {
     use lean_obj::graph::Node;
     use slean_rt::lean::LeanExternal;
     let c = state.ctor()?;
@@ -539,6 +541,9 @@ fn reaching_externals(state: &Obj, budget: usize) -> Option<Vec<(usize, usize)>>
     // cycle through a reference cell is not followed twice)
     let mut memo: HashMap<usize, bool, std::hash::BuildHasherDefault<AddrHasher>> =
         HashMap::default();
+    for &a in skip {
+        memo.insert(a, false);
+    }
     let children = |o: &Obj| -> Vec<Obj> {
         match lean_obj::graph::node(o) {
             Node::Ctor { fields, .. } => fields.to_vec(),
@@ -606,8 +611,8 @@ fn entry_label(state: &Obj, kind: usize, i: usize) -> String {
 
 /// The entries of `state` whose values hold an external object, by name, at most 8, within a walk
 /// of at most `budget` objects (for the log of a save that failed on the state).
-pub(crate) fn refused_entries(state: &Obj, budget: usize) -> Vec<String> {
-    let hits = reaching_externals(state, budget).unwrap_or_default();
+pub(crate) fn refused_entries(state: &Obj, budget: usize, skip: &[usize]) -> Vec<String> {
+    let hits = reaching_externals(state, budget, skip).unwrap_or_default();
     hits.iter()
         .take(8)
         .map(|&(k, i)| entry_label(state, k, i))
@@ -618,9 +623,9 @@ pub(crate) fn refused_entries(state: &Obj, budget: usize) -> Vec<String> {
 /// `Std.Mutex.new` in Mathlib.Tactic.Linter.Header), their declarations recorded to run again on a
 /// hit ([`take_rerun`]), and how many. Refused (why) when a cell reaches an external object (a
 /// registry holding it), when such a declaration also wrote a cell during the recording (running
-/// it again would write it twice), or when the walk cannot tell.
-pub(crate) fn without_refused(state: &Obj) -> Result<(Obj, usize), String> {
-    let hits = reaching_externals(state, 1 << 22)
+/// it again would write it twice), or when the walk cannot tell. `skip`: as [`reaching_externals`].
+pub(crate) fn without_refused(state: &Obj, skip: &[usize]) -> Result<(Obj, usize), String> {
+    let hits = reaching_externals(state, 1 << 22, skip)
         .ok_or("the values reach too many objects to find the external ones")?;
     if hits.is_empty() {
         return Err("no value holds an external object".into());
@@ -934,13 +939,13 @@ mod tests {
         assert!(end_with(&slots, &[]).is_ok());
         let state = take_pending().unwrap();
         assert_eq!(
-            refused_entries(&state, 1 << 20),
+            refused_entries(&state, 1 << 20, &[]),
             vec!["l_test_initRef".to_string()]
         );
         // within a visit budget too small to reach the external object: nothing named
-        assert!(refused_entries(&state, 2).is_empty());
+        assert!(refused_entries(&state, 2, &[]).is_empty());
         // a cell holding one cannot be left out
-        let why = without_refused(&state).unwrap_err();
+        let why = without_refused(&state, &[]).unwrap_err();
         assert!(why.contains("the cell l_test_initRef"), "{why}");
 
         // the initializers that wrote cells are known to the save (a recording's producers)
@@ -974,10 +979,10 @@ mod tests {
         let held = Name::from_dotted("Test.mutexValue");
         let state = state_of(vec![pair(name_obj(&held), external())]);
         assert_eq!(
-            refused_entries(&state, 1 << 20),
+            refused_entries(&state, 1 << 20, &[]),
             vec!["Test.mutexValue".to_string()]
         );
-        let (reduced, n) = without_refused(&state).unwrap();
+        let (reduced, n) = without_refused(&state, &[]).unwrap();
         assert_eq!(n, 1);
         cell.set(Obj::boxed(1));
         set_loaded(Some(reduced));
@@ -988,9 +993,28 @@ mod tests {
         assert_eq!(rerun, vec!["Test.mutexValue".to_string()]);
         assert!(take_rerun().is_empty(), "taken once");
 
+        // the image's root (the environment the interpreted closures hold) is not walked: a value
+        // holding it and an external object is named within a budget the root alone would exhaust
+        let env_like = LArray::from_vec(
+            (0..64)
+                .map(|i| Obj::new_ctor(0, [Obj::boxed(i)], 0).finish())
+                .collect(),
+        )
+        .into_obj();
+        let both = Obj::new_ctor(0, [env_like.clone(), external()], 0).finish();
+        let with_root = state_of(vec![pair(name_obj(&held), both)]);
+        assert!(
+            refused_entries(&with_root, 16, &[]).is_empty(),
+            "the root exhausts the budget"
+        );
+        assert_eq!(
+            refused_entries(&with_root, 16, &[env_like.addr()]),
+            vec!["Test.mutexValue".to_string()]
+        );
+
         // such a declaration that also wrote a cell: refused (running it again would write twice)
         *CELL_WRITERS.lock().unwrap() = Some(HashSet::from(["Test.mutexValue".to_string()]));
-        let why = without_refused(&state).unwrap_err();
+        let why = without_refused(&state, &[]).unwrap_err();
         assert!(why.contains("wrote reference cells"), "{why}");
 
         // a registry the builtin initialization filled with Rust closures (envExtensionsRef), which an
@@ -1012,7 +1036,7 @@ mod tests {
         end_with(&slots, &[]).unwrap();
         let state = take_pending().unwrap();
         assert!(
-            refused_entries(&state, 1 << 20).is_empty(),
+            refused_entries(&state, 1 << 20, &[]).is_empty(),
             "no Rust closure kept"
         );
         // a hit: its own builtin registry, other objects of the same shape
@@ -1057,7 +1081,7 @@ mod tests {
         end_with(&slots, &[]).unwrap();
         let state = take_pending().unwrap();
         assert!(
-            refused_entries(&state, 1 << 20).is_empty(),
+            refused_entries(&state, 1 << 20, &[]).is_empty(),
             "no Rust closure kept"
         );
         let (o0, o1) = (bucket(0, Obj::boxed(0)), bucket(1, Obj::boxed(0)));
