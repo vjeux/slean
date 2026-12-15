@@ -192,15 +192,17 @@ fn verdict(e: Exit) -> &'static str {
 }
 
 pub const BUILD_USAGE: &str =
-    "  kbench-build [--portable] [--pgo] [--kcheck] [--train FILE]... [--out FILE]
+    "  kbench-build [--portable] [--pgo] [--kcheck] [--train FILE]... [--train-olean DIR]... [--out FILE]
       Build `slean` the way it is benchmarked: the `dist` profile (fat LTO, one codegen
       unit) for this machine's CPU (--portable: for the default target), in target/kbench
       (target/kbench-portable, target/kbench-pgo), and print its path (or copy it to FILE).
       --kcheck: build slean-kcheck instead (the kernel and reader alone: no Lean, elan or C++
       to build, as the Lean Kernel Arena builds a checker).
       --pgo: profile-guided, from slean-kcheck (the kernel and reader alone, which build
-      with instrumentation) checking the --train exports (default: the arena's lean-bench
-      exports, ~/kb/arena/tests/lean-bench). Needs the llvm-tools rustup component.
+      with instrumentation) checking the --train exports and the .olean closure of `Lean`
+      under each --train-olean directory (a toolchain's lib/lean, as macbench times on Apple
+      Silicon); with neither, the arena's lean-bench exports (~/kb/arena/tests/lean-bench).
+      Needs the llvm-tools rustup component.
 ";
 
 /// `cargo xtask kbench-build`.
@@ -209,6 +211,7 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut pgo = false;
     let mut kcheck = false;
     let mut train: Vec<PathBuf> = Vec::new();
+    let mut train_olean: Vec<PathBuf> = Vec::new();
     let mut out: Option<PathBuf> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -216,6 +219,9 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--pgo" => pgo = true,
             "--kcheck" => kcheck = true,
             "--train" => train.push(PathBuf::from(args.next().ok_or("--train needs a file")?)),
+            "--train-olean" => train_olean.push(PathBuf::from(
+                args.next().ok_or("--train-olean needs a directory")?,
+            )),
             "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file")?)),
             s => return Err(format!("unknown argument {s}\n{BUILD_USAGE}")),
         }
@@ -234,7 +240,7 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         flags.push_str("-C target-cpu=native");
     }
     if pgo {
-        let profile = pgo_profile(&root, &flags, &train)?;
+        let profile = pgo_profile(&root, &flags, &train, &train_olean)?;
         flags.push_str(&format!(" -Cprofile-use={}", profile.display()));
     }
     let (package, bin) = if kcheck {
@@ -271,8 +277,14 @@ fn cargo_dist(root: &Path, package: &str, target: &Path, flags: &str) -> Result<
 }
 
 /// The profile for `--pgo`: slean-kcheck built with instrumentation (into
-/// target/kbench-pgo-gen), run on the training exports at 4 threads, its counters merged.
-fn pgo_profile(root: &Path, flags: &str, train: &[PathBuf]) -> Result<PathBuf, String> {
+/// target/kbench-pgo-gen), run on the training exports and .olean closures at 4 threads, its
+/// counters merged.
+fn pgo_profile(
+    root: &Path,
+    flags: &str,
+    train: &[PathBuf],
+    train_olean: &[PathBuf],
+) -> Result<PathBuf, String> {
     let rustc_bin = std::env::var("RUSTC").unwrap_or_else(|_| {
         // Next to the cargo that runs xtask (rustup's proxies live side by side).
         std::env::var("CARGO")
@@ -299,7 +311,9 @@ fn pgo_profile(root: &Path, flags: &str, train: &[PathBuf]) -> Result<PathBuf, S
             profdata.display()
         ));
     }
-    let train: Vec<PathBuf> = if train.is_empty() {
+    let train: Vec<PathBuf> = if train.is_empty() && !train_olean.is_empty() {
+        Vec::new()
+    } else if train.is_empty() {
         let dir = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_default()
@@ -319,7 +333,7 @@ fn pgo_profile(root: &Path, flags: &str, train: &[PathBuf]) -> Result<PathBuf, S
     } else {
         train.to_vec()
     };
-    if train.is_empty() {
+    if train.is_empty() && train_olean.is_empty() {
         return Err("no training exports".into());
     }
     let gen_dir = root.join("target/kbench-pgo-gen");
@@ -339,6 +353,22 @@ fn pgo_profile(root: &Path, flags: &str, train: &[PathBuf]) -> Result<PathBuf, S
             .map_err(|e| format!("{}: {e}", kcheck.display()))?;
         if !status.success() {
             return Err(format!("slean-kcheck {} failed: {status}", t.display()));
+        }
+    }
+    for d in train_olean {
+        eprintln!(
+            "kbench-build: training on the .olean closure of Lean in {}",
+            d.display()
+        );
+        let status = std::process::Command::new(&kcheck)
+            .args(["check", "--olean", "--roots=Lean"])
+            .arg(d)
+            .args(["-j", "4"])
+            .stdout(std::process::Stdio::null())
+            .status()
+            .map_err(|e| format!("{}: {e}", kcheck.display()))?;
+        if !status.success() {
+            return Err(format!("slean-kcheck on {} failed: {status}", d.display()));
         }
     }
     let merged = raw.join("merged.profdata");
