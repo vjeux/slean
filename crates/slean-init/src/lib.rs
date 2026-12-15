@@ -33,6 +33,21 @@
 //! two lanes need is ported by the lane its prefix names above; a module is swapped by one crate
 //! only.
 //!
+//! # What not to port by hand
+//!
+//! - **Derived instances** (spec 002 FR17): `abi-gen --safe` derives an Init or Std module's into
+//!   `gen/derived` once a lane ports the module; one lean-derive cannot generate yet stays
+//!   compiled (`abi-gen --safe` lists them).
+//! - **Instance closed terms and instance builders** (`instHashableName`, `Name.instBEq`, ...):
+//!   never as a Rust closure (`Closure::from_fn`, an external object). Reachable from Init's
+//!   environment, such an object keeps `lean` from saving its import image ("external objects
+//!   cannot be compacted"), so every run imports again (the gate's startup check, +70% on
+//!   frontend's first batch). `abi-gen --exports --constants` builds the closed ones as partial
+//!   applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
+//!   SLEAN_LOG=image=/tmp/img.log lean empty.lean` logs a save, then a hit on the next run.
+//! - **The cold tail** (spec 002 FR30): what Rust reaches but no one runs hot is compiled from its
+//!   IR (perf-jit's cold tail); port what is hot or cheap.
+//!
 //! # Dependencies
 //!
 //! Only the layer below every crate that calls `Init` and `Std` (lean-obj, lean-types, lean-calls,
