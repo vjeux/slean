@@ -72,6 +72,7 @@ fn proof_of(m: &mut SimpM<'_>, r: &SimpResult) -> R<Expr> {
     crate::types::result_get_proof(m.meta_m(), r)
 }
 
+slean_version::if_ge_4_35! {
 /// `Decidable.decide i` as `.proj ``Decidable 0 i`, reduced with default transparency.
 fn decided(m: &mut SimpM<'_>, i: &Expr) -> R<Option<bool>> {
     let dec = Expr::proj(N_DECIDABLE.get().clone(), Nat::small(0), i.clone());
@@ -88,9 +89,36 @@ fn decided(m: &mut SimpM<'_>, i: &Expr) -> R<Option<bool>> {
         None
     })
 }
+}
 
 fn ctor_name(v: &ConstructorVal) -> Name {
     v.to_constant_val().name().clone()
+}
+
+slean_version::if_lt_4_35! {
+    slean_core::static_name! {
+        N_DECIDABLE_IS_TRUE = "Decidable.isTrue";
+        N_DECIDABLE_IS_FALSE = "Decidable.isFalse";
+    }
+
+    /// Up to v4.34 `Decidable` is an inductive (`isFalse`/`isTrue`), and `dreduceIte` and
+    /// `dreduceDIte` match `whnfD i` itself (`match_expr (← whnfD i) with | Decidable.isTrue _ h =>
+    /// … | Decidable.isFalse _ h => …`); v4.35 made it a structure over `decide : Bool`, which
+    /// [`decided`] reads (its projection is no projection of v4.34's inductive, so `dsimp` reduced
+    /// no `if` there). The constructor's proof comes back with the answer.
+    fn decided_ctor(m: &mut SimpM<'_>, i: &Expr) -> R<Option<(bool, Expr)>> {
+        let d = m
+            .meta_m()
+            .with_transparency(TransparencyMode::Default, |m| m.whnf(i.clone()))?;
+        let d = super::inst_if_mvar_app(m, &d);
+        Ok(if let Some(a) = match_expr(&d, N_DECIDABLE_IS_TRUE.get(), 2) {
+            Some((true, a[1].clone()))
+        } else if let Some(a) = match_expr(&d, N_DECIDABLE_IS_FALSE.get(), 2) {
+            Some((false, a[1].clone()))
+        } else {
+            None
+        })
+    }
 }
 
 /// The compiled entries.
@@ -106,6 +134,7 @@ pub mod exports {
         pre
     )]
     pub fn reduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_ITE.get(), 5) else {
             return Ok(scontinue());
         };
@@ -139,6 +168,7 @@ pub mod exports {
         pre
     )]
     pub fn reduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_DITE.get(), 5) else {
             return Ok(scontinue());
         };
@@ -184,7 +214,12 @@ pub mod exports {
         };
         let r = crate::types::simp(m, args[1].clone())?;
         if is_true(r.expr()) || is_false(r.expr()) {
-            return Ok(match decided(m, &args[2])? {
+            let d = slean_version::if_else_ge_4_35!({
+                decided(m, &args[2])?
+            } else {
+                decided_ctor(m, &args[2])?.map(|(b, _)| b)
+            });
+            return Ok(match d {
                 Some(true) => TransformStep::visit(args[3].clone()),
                 Some(false) => TransformStep::visit(args[4].clone()),
                 None => dcontinue(),
@@ -212,18 +247,46 @@ pub mod exports {
         let i = args[2].clone();
         let r = crate::types::simp(m, c.clone())?;
         if is_true(r.expr()) || is_false(r.expr()) {
-            let hint_proof = Expr::proj(N_DECIDABLE.get().clone(), Nat::small(1), i.clone());
-            return Ok(match decided(m, &i)? {
-                Some(true) => {
-                    let h = slean_meta::app_builder::mk_expected_prop_hint(hint_proof, c);
-                    TransformStep::visit(lc::expr::head_beta(Expr::app(args[3].clone(), h)))
+            // Up to v4.34 the branch takes the proof `isTrue`/`isFalse` carries (`decided_ctor`).
+            return slean_version::if_else_ge_4_35!({
+                {
+                    let hint_proof =
+                        Expr::proj(N_DECIDABLE.get().clone(), Nat::small(1), i.clone());
+                    Ok(match decided(m, &i)? {
+                        Some(true) => {
+                            let h = slean_meta::app_builder::mk_expected_prop_hint(hint_proof, c);
+                            TransformStep::visit(lc::expr::head_beta(Expr::app(
+                                args[3].clone(),
+                                h,
+                            )))
+                        }
+                        Some(false) => {
+                            let not_c = Expr::app(mk_const(N_NOT.get()), c);
+                            let h =
+                                slean_meta::app_builder::mk_expected_prop_hint(hint_proof, not_c);
+                            TransformStep::visit(lc::expr::head_beta(Expr::app(
+                                args[4].clone(),
+                                h,
+                            )))
+                        }
+                        None => dcontinue(),
+                    })
                 }
-                Some(false) => {
-                    let not_c = Expr::app(mk_const(N_NOT.get()), c);
-                    let h = slean_meta::app_builder::mk_expected_prop_hint(hint_proof, not_c);
-                    TransformStep::visit(lc::expr::head_beta(Expr::app(args[4].clone(), h)))
+            } else {
+                {
+                    let _ = c;
+                    Ok(match decided_ctor(m, &i)? {
+                        Some((true, h)) => TransformStep::visit(lc::expr::head_beta(Expr::app(
+                            args[3].clone(),
+                            h,
+                        ))),
+                        Some((false, h)) => TransformStep::visit(lc::expr::head_beta(Expr::app(
+                            args[4].clone(),
+                            h,
+                        ))),
+                        None => dcontinue(),
+                    })
                 }
-                None => dcontinue(),
             });
         }
         Ok(dcontinue())

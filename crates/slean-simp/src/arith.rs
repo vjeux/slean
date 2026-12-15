@@ -313,7 +313,14 @@ pub mod util {
             return is_supported_type(a[0]).then(|| a[0].clone());
         }
         if let Some(a) = s.app_of(N_HMUL.get(), 6) {
-            return if is_numeral(a[4]) || is_numeral(a[5]) {
+            // v4.34 added the numeral test (Lean/Meta/Tactic/Simp/Arith/Util.lean): up to v4.33
+            // any product of a supported type passes the filter.
+            let linear = slean_version::if_else_ge_4_34!({
+                is_numeral(a[4]) || is_numeral(a[5])
+            } else {
+                true
+            });
+            return if linear {
                 is_supported_type(a[0]).then(|| a[0].clone())
             } else {
                 None

@@ -136,6 +136,22 @@ pub fn simproc_core(
         trace_debug(m, || m!("no ", tag, "-simprocs found for ", e.clone()))?;
         return Ok(Step::r#continue(lean_types::Option::from_option(None)));
     }
+    slean_version::if_else_ge_4_35!({
+        simproc_core_first(m, post, erased, e, &candidates)
+    } else {
+        simproc_core_v434(m, post, erased, e, &candidates)
+    })
+}
+
+slean_version::if_ge_4_35! {
+/// [`simproc_core`]'s loop from v4.35: the first simproc that rewrites `e` ends it.
+fn simproc_core_first(
+    m: &mut SimpM<'_>,
+    post: bool,
+    erased: &Obj,
+    e: &Expr,
+    candidates: &LArray<lean_types::Prod<SimprocEntry, Nat>>,
+) -> R<Step> {
     for c in candidates.iter() {
         let entry = c.fst();
         let num_extra_args = c.snd().to_small().unwrap_or(usize::MAX);
@@ -158,6 +174,7 @@ pub fn simproc_core(
     }
     Ok(Step::r#continue(lean_types::Option::from_option(None)))
 }
+}
 
 /// `dsimprocCore post s erased e`.
 pub fn dsimproc_core(
@@ -177,6 +194,22 @@ pub fn dsimproc_core(
             None,
         )));
     }
+    slean_version::if_else_ge_4_35!({
+        dsimproc_core_first(m, post, erased, e, &candidates)
+    } else {
+        dsimproc_core_v434(m, post, erased, e, &candidates)
+    })
+}
+
+slean_version::if_ge_4_35! {
+/// [`dsimproc_core`]'s loop from v4.35: the first simproc that rewrites `e` ends it.
+fn dsimproc_core_first(
+    m: &mut SimpM<'_>,
+    post: bool,
+    erased: &Obj,
+    e: &Expr,
+    candidates: &LArray<lean_types::Prod<SimprocEntry, Nat>>,
+) -> R<TransformStep> {
     for c in candidates.iter() {
         let entry = c.fst();
         let num_extra_args = c.snd().to_small().unwrap_or(usize::MAX);
@@ -200,6 +233,123 @@ pub fn dsimproc_core(
     Ok(TransformStep::r#continue(lean_types::Option::from_option(
         None,
     )))
+}
+}
+
+slean_version::if_lt_4_35! {
+/// `simprocCore` up to v4.34 (Lean/Meta/Tactic/Simp/Simproc.lean): a simproc that rewrites `e`
+/// without finishing (`.continue (some r)`) does not end the loop; the remaining candidates run on
+/// the rewritten term (with the numbers of extra arguments found for `e`), the proofs chained, and
+/// the result is `.continue` with them once all have run. A `.visit` or `.done` returns at once,
+/// chained onto the proofs so far. v4.35 returns at the first rewrite.
+fn simproc_core_v434(
+    m: &mut SimpM<'_>,
+    post: bool,
+    erased: &Obj,
+    e: &Expr,
+    candidates: &LArray<lean_types::Prod<SimprocEntry, Nat>>,
+) -> R<Step> {
+    let mut e = e.clone();
+    let mut proof: Option<Expr> = None;
+    let mut found = false;
+    let mut cache = true;
+    for c in candidates.iter() {
+        let entry = c.fst();
+        let num_extra_args = c.snd().to_small().unwrap_or(usize::MAX);
+        let decl_name = entry.to_simproc_o_lean_entry().decl_name().clone();
+        if erased_contains(erased, &decl_name) {
+            continue;
+        }
+        let step = simproc_entry_try(m, entry, num_extra_args, &e)?;
+        let r = match step.view() {
+            StepView::Visit { e: r } | StepView::Done { r } => r.clone(),
+            StepView::Continue { e_q } => match e_q.get() {
+                Some(r) => r.clone(),
+                None => continue,
+            },
+        };
+        trace_debug(m, || m!("simproc result ", e.clone(), " => ", r.expr().clone()))?;
+        st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
+        match step.view() {
+            StepView::Visit { .. } => {
+                return Ok(Step::visit(st::mk_eq_trans_opt_proof_result(
+                    m.meta_m(),
+                    proof,
+                    cache,
+                    r,
+                )?));
+            }
+            StepView::Done { .. } => {
+                return Ok(Step::done(st::mk_eq_trans_opt_proof_result(
+                    m.meta_m(),
+                    proof,
+                    cache,
+                    r,
+                )?));
+            }
+            StepView::Continue { .. } => {
+                e = r.expr().clone();
+                proof = slean_meta::app_builder::exports::mk_eq_trans_q(
+                    m.meta_m(),
+                    lean_types::Option::from_option(proof),
+                    r.proof_q().clone(),
+                )?
+                .get()
+                .cloned();
+                cache = cache && r.cache();
+                found = true;
+            }
+        }
+    }
+    if found {
+        Ok(Step::r#continue(lean_types::Option::from_option(Some(
+            mk_result(e, proof, cache),
+        ))))
+    } else {
+        Ok(Step::r#continue(lean_types::Option::from_option(None)))
+    }
+}
+
+/// `dsimprocCore` up to v4.34: as [`simproc_core_v434`], without proofs.
+fn dsimproc_core_v434(
+    m: &mut SimpM<'_>,
+    post: bool,
+    erased: &Obj,
+    e: &Expr,
+    candidates: &LArray<lean_types::Prod<SimprocEntry, Nat>>,
+) -> R<TransformStep> {
+    let mut e = e.clone();
+    let mut found = false;
+    for c in candidates.iter() {
+        let entry = c.fst();
+        let num_extra_args = c.snd().to_small().unwrap_or(usize::MAX);
+        let decl_name = entry.to_simproc_o_lean_entry().decl_name().clone();
+        if erased_contains(erased, &decl_name) {
+            continue;
+        }
+        let step = simproc_entry_try_d(m, entry, num_extra_args, &e)?;
+        let e_new = match step.view() {
+            TransformStepView::Visit { e } | TransformStepView::Done { e } => e.clone(),
+            TransformStepView::Continue { e_q } => match e_q.get() {
+                Some(e_new) => e_new.clone(),
+                None => continue,
+            },
+        };
+        trace_debug(m, || m!("simproc result ", e.clone(), " => ", e_new.clone()))?;
+        st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
+        match step.view() {
+            TransformStepView::Visit { .. } => return Ok(TransformStep::visit(e_new)),
+            TransformStepView::Done { .. } => return Ok(TransformStep::done(e_new)),
+            TransformStepView::Continue { .. } => {
+                e = e_new;
+                found = true;
+            }
+        }
+    }
+    Ok(TransformStep::r#continue(lean_types::Option::from_option(
+        found.then_some(e),
+    )))
+}
 }
 
 /// `simprocArrayCore post ss e`.
