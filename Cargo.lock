@@ -2049,6 +2049,7 @@ dependencies = [
 name = "slean-rt-core"
 version = "0.0.0"
 dependencies = [
+ "hashbrown 0.17.2",
  "libc",
  "slean-config",
  "slean-hash",

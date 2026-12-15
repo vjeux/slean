@@ -9,7 +9,7 @@ use crate::abi;
 use crate::hash::{hash, hash_str};
 use crate::lean::*;
 use crate::nat::{mpz_is_neg, mpz_limbs};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
 const HEADER: usize = core::mem::size_of::<lean_object>();
@@ -437,25 +437,116 @@ impl Hasher for PassHasher {
 
 type Pass = BuildHasherDefault<PassHasher>;
 
-/// An object in the hash-consing set: structural hash and equality.
-#[derive(Clone, Copy)]
-struct Shared(*mut lean_object);
+/// This table's hash of a constructor object of header `(tag, other)` whose data past the header
+/// is `len` bytes read as `words` (the last one zero past `len`): FxHash's word step, then a final
+/// mix for the table's top bits. A constructor is only ever compared with constructors, so it
+/// need not agree with `lean_sharecommon_hash`.
+#[inline]
+fn ctor_hash(tag: u8, other: u32, words: &[u64], len: usize) -> u64 {
+    const K: u64 = 0x517c_c1b7_2722_0a95;
+    let mut h = ((tag as u64) | (other as u64) << 8 | (len as u64) << 40).wrapping_mul(K);
+    for &w in &words[..len.div_ceil(8)] {
+        h = (h.rotate_left(5) ^ w).wrapping_mul(K);
+    }
+    h ^ (h >> 29)
+}
 
-impl std::hash::Hash for Shared {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        // SAFETY: the set's elements are live objects (see `ShareCommonQuick`).
-        state.write_u64(unsafe { lean_sharecommon_hash(self.0) });
+/// Whether the constructor object `b` has header `(tag, other)` and `len` bytes of data past the
+/// header equal to `words`' (the last one zero past `len`), compared a word at a time.
+///
+/// # Safety
+/// `b` is a live constructor object.
+#[inline]
+unsafe fn ctor_data_eq(
+    b: *mut lean_object,
+    tag: u8,
+    other: u32,
+    words: &[u64],
+    len: usize,
+) -> bool {
+    unsafe {
+        if lean_ptr_tag(b) != tag
+            || lean_ptr_other(b) != other
+            || crate::object::lean_object_data_byte_size(b) != HEADER + len
+        {
+            return false;
+        }
+        let p = (b as *const u8).add(HEADER);
+        let full = len / 8;
+        for (i, &w) in words[..full].iter().enumerate() {
+            if (p.add(8 * i) as *const u64).read_unaligned() != w {
+                return false;
+            }
+        }
+        let rem = len % 8;
+        rem == 0 || {
+            // The tail's bytes one by one: the object may end before the word does.
+            let tail = core::slice::from_raw_parts(p.add(8 * full), rem);
+            let w = words[full].to_le_bytes();
+            tail == &w[..rem]
+        }
     }
 }
 
-impl PartialEq for Shared {
-    fn eq(&self, other: &Self) -> bool {
-        // SAFETY: as for `hash`.
-        unsafe { lean_sharecommon_eq(self.0, other.0) != 0 }
+/// The hash `a` has in the table: [`ctor_hash`] of its data for a constructor, else
+/// `lean_sharecommon_hash`.
+///
+/// # Safety
+/// `a` is a live heap object.
+unsafe fn struct_hash(a: *mut lean_object) -> u64 {
+    unsafe {
+        let tag = lean_ptr_tag(a);
+        if tag > LeanMaxCtorTag as u8 {
+            return lean_sharecommon_hash(a);
+        }
+        let len = crate::object::lean_object_data_byte_size(a) - HEADER;
+        let mut data = CtorData::new(len);
+        core::ptr::copy_nonoverlapping(
+            (a as *const u8).add(HEADER),
+            data.words_mut().as_mut_ptr() as *mut u8,
+            len,
+        );
+        ctor_hash(tag, lean_ptr_other(a), data.words(), len)
     }
 }
 
-impl Eq for Shared {}
+/// The data of a constructor object about to be built, as it will lie past its header: its
+/// object fields, then its scalars (spec 010 FR40). A member of the hash-consing set equal to it is
+/// found without allocating the copy, which most visited nodes of a term with repeated subterms
+/// would free again right away.
+struct CtorData {
+    /// Up to 32 words in line (an `Expr` node has at most four fields and eight scalar bytes).
+    small: [u64; 32],
+    big: Vec<u64>,
+}
+
+impl CtorData {
+    fn new(len: usize) -> Self {
+        let words = len.div_ceil(8);
+        CtorData {
+            small: [0; 32],
+            big: if words > 32 {
+                vec![0; words]
+            } else {
+                Vec::new()
+            },
+        }
+    }
+    fn words_mut(&mut self) -> &mut [u64] {
+        if self.big.is_empty() {
+            &mut self.small[..]
+        } else {
+            &mut self.big[..]
+        }
+    }
+    fn words(&self) -> &[u64] {
+        if self.big.is_empty() {
+            &self.small[..]
+        } else {
+            &self.big[..]
+        }
+    }
+}
 
 /// Takes a reference to a single-threaded object of the cache or the set; overflowing the count
 /// panics instead of wrapping into the sticky range.
@@ -476,12 +567,33 @@ unsafe fn inc_st(o: *mut lean_object) {
 #[derive(Default)]
 pub struct ShareCommonQuick {
     cache: HashMap<usize, *mut lean_object, Pass>,
-    set: HashSet<Shared, Pass>,
+    /// The hash-consed objects with their structural hashes (`lean_sharecommon_hash`), each
+    /// computed once: neither a lookup followed by an insertion nor the table's growth hashes an
+    /// object again.
+    set: hashbrown::HashTable<(u64, *mut lean_object)>,
     /// Also look `a` up in the set (when the input may contain already hash-consed terms).
     pub check_set: bool,
 }
 
 impl ShareCommonQuick {
+    /// The member of the set structurally equal to `a` (`lean_sharecommon_eq`), whose hash is `h`.
+    ///
+    /// # Safety
+    /// `a` is a live heap object (borrowed).
+    unsafe fn find(&self, h: u64, a: *mut lean_object) -> Option<*mut lean_object> {
+        self.set
+            .find(h, |&(h2, b)| {
+                // SAFETY: the set's members are live objects (see `visit`).
+                h2 == h && unsafe { lean_sharecommon_eq(b, a) } != 0
+            })
+            .map(|&(_, b)| b)
+    }
+
+    /// Adds `a` (not in the set), of hash `h`, to the set.
+    fn insert(&mut self, h: u64, a: *mut lean_object) {
+        self.set.insert_unique(h, (h, a), |&(h2, _)| h2);
+    }
+
     /// # Safety
     /// `a` is a live heap object reached from the argument being shared (borrowed).
     unsafe fn check_cache(&mut self, a: *mut lean_object) -> Option<*mut lean_object> {
@@ -494,9 +606,8 @@ impl ShareCommonQuick {
                 return Some(r);
             }
             if self.check_set
-                && let Some(r) = self.set.get(&Shared(a))
+                && let Some(r) = self.find(struct_hash(a), a)
             {
-                let r = r.0;
                 inc_st(r);
                 return Some(r);
             }
@@ -509,13 +620,13 @@ impl ShareCommonQuick {
     /// copy of it over shared children.
     unsafe fn save(&mut self, a: *mut lean_object, new_a: *mut lean_object) -> *mut lean_object {
         unsafe {
-            let result = match self.set.get(&Shared(new_a)) {
+            let h = lean_sharecommon_hash(new_a);
+            let result = match self.find(h, new_a) {
                 None => {
-                    self.set.insert(Shared(new_a));
+                    self.insert(h, new_a);
                     new_a
                 }
                 Some(r) => {
-                    let r = r.0;
                     lean_dec_ref(new_a);
                     inc_st(r);
                     r
@@ -535,10 +646,11 @@ impl ShareCommonQuick {
     /// (borrowed); returns a new reference.
     unsafe fn visit_terminal(&mut self, a: *mut lean_object) -> *mut lean_object {
         unsafe {
-            let a = match self.set.get(&Shared(a)) {
-                Some(r) => r.0,
+            let h = lean_sharecommon_hash(a);
+            let a = match self.find(h, a) {
+                Some(r) => r,
                 None => {
-                    self.set.insert(Shared(a));
+                    self.insert(h, a);
                     a
                 }
             };
@@ -564,6 +676,12 @@ impl ShareCommonQuick {
         }
     }
 
+    /// The copy of `a` over its shared children, built only when the set has no equal object: the
+    /// children's shared versions and `a`'s scalars are laid out as the copy's data, hashed as
+    /// `lean_sharecommon_hash` hashes the copy, and compared byte for byte with the set's members
+    /// of that hash, as `lean_sharecommon_eq` compares them with the copy (same tag, field count
+    /// and size: a constructor object holds no big number).
+    ///
     /// # Safety
     /// `a` is a live constructor object reached from the argument being shared (borrowed).
     unsafe fn visit_ctor(&mut self, a: *mut lean_object) -> *mut lean_object {
@@ -571,12 +689,57 @@ impl ShareCommonQuick {
             if let Some(r) = self.check_cache(a) {
                 return r;
             }
-            let new_a = copy_ctor_shell(a);
-            for i in 0..lean_ctor_num_objs(a) {
-                let c = self.visit(lean_ctor_get(a, i));
-                lean_ctor_set(new_a, i, c);
+            let n = lean_ctor_num_objs(a) as usize;
+            let sz = crate::object::lean_object_data_byte_size(a);
+            let off = HEADER + 8 * n;
+            let mut data = CtorData::new(sz - HEADER);
+            for i in 0..n {
+                let c = self.visit(lean_ctor_get(a, i as u32));
+                data.words_mut()[i] = c as usize as u64;
             }
-            self.save(a, new_a)
+            if sz > off {
+                core::ptr::copy_nonoverlapping(
+                    (a as *const u8).add(off),
+                    (data.words_mut().as_mut_ptr() as *mut u8).add(off - HEADER),
+                    sz - off,
+                );
+            }
+            let (tag, other) = (lean_ptr_tag(a), lean_ptr_other(a));
+            let len = sz - HEADER;
+            let h = ctor_hash(tag, other, data.words(), len);
+            let found = self
+                .set
+                .find(h, |&(h2, b)| {
+                    // SAFETY: the set's members are live objects (see `visit`); a member of hash
+                    // `h` that is no constructor differs in its tag.
+                    h2 == h && lean_ptr_tag(b) <= LeanMaxCtorTag as u8 && {
+                        ctor_data_eq(b, tag, other, data.words(), len)
+                    }
+                })
+                .map(|&(_, b)| b);
+            let result = match found {
+                Some(r) => {
+                    // The copy would have held these references and been freed at once.
+                    for i in 0..n {
+                        lean_dec(data.words_mut()[i] as usize as *mut lean_object);
+                    }
+                    inc_st(r);
+                    r
+                }
+                None => {
+                    let new_a = copy_ctor_shell(a);
+                    for i in 0..n {
+                        let c = data.words_mut()[i] as usize as *mut lean_object;
+                        lean_ctor_set(new_a, i as u32, c);
+                    }
+                    self.insert(h, new_a);
+                    new_a
+                }
+            };
+            if !lean_is_exclusive(a) {
+                self.cache.insert(a as usize, result);
+            }
+            result
         }
     }
 
