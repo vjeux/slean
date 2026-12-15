@@ -238,6 +238,8 @@ pub struct LeanLibConfig {
     pub allow_import_all: bool,
     /// `defaultFacets`, when the configuration sets it (Lake's default is `#[leanArts]`).
     pub default_facets: Option<Vec<Name>>,
+    /// `libName` (empty: Lake's default, the root's module initialization stem).
+    pub lib_name: String,
 }
 
 impl LeanLibConfig {

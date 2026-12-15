@@ -731,6 +731,7 @@ impl D {
             precompile_library: false,
             allow_import_all: false,
             default_facets: None,
+            lib_name: String::new(),
         };
         for (k, v) in &t.0 {
             if self.lean_config_field(k, v, &mut l.lean) {
@@ -757,7 +758,9 @@ impl D {
                     }
                 }
                 "libName" => {
-                    let _ = self.string(v);
+                    if let Ok(s) = self.string(v) {
+                        l.lib_name = s;
+                    }
                 }
                 "libPrefixOnWindows" => {
                     let _ = self.bool(v);

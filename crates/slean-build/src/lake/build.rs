@@ -31,6 +31,18 @@ pub struct Toolchain {
 }
 
 impl Toolchain {
+    /// `LeanInstall.ar`: `LEAN_AR`, else the toolchain's `bin/llvm-ar`, else `AR`, else `ar`.
+    pub fn ar(&self) -> PathBuf {
+        if let Some(a) = std::env::var_os("LEAN_AR") {
+            return PathBuf::from(a);
+        }
+        let bundled = self.sysroot.join("bin").join("llvm-ar");
+        if bundled.exists() {
+            return bundled;
+        }
+        PathBuf::from(std::env::var_os("AR").unwrap_or_else(|| "ar".into()))
+    }
+
     /// Finds the toolchain for the workspace at `dir`: `$LEAN_SYSROOT`, else the toolchain this
     /// executable is in (`<sysroot>/bin/<exe>` beside `<sysroot>/bin/lean`: elan starts the
     /// workspace's toolchain's `lake`), else the `lean` on `PATH` (an elan proxy picks the
@@ -605,6 +617,8 @@ pub struct Plan {
     root_order: Vec<usize>,
     /// The executable targets (spec 031 FR17).
     pub exes: Vec<PlanExe>,
+    /// The static libraries the library targets' `static` facet builds (spec 031 FR28).
+    pub statics: Vec<PlanStatic>,
     /// The modules whose object file a job builds (`M:c.o`), in the order the executables need them.
     pub cos: Vec<usize>,
     /// For each module, its object file job, if any.
@@ -615,6 +629,19 @@ pub struct Plan {
     /// The captions of the jobs the running build's logs failed, in the order they finished
     /// (`MonitorState.failures`: an error, or an entry at `failLv`, spec 031 FR24).
     failures: std::sync::Mutex<Vec<String>>,
+}
+
+/// A library's static archive (`LeanLib.recBuildStatic` without exports, spec 031 FR28): `ar`
+/// over the object files of the library's modules.
+#[derive(Clone, Debug)]
+pub struct PlanStatic {
+    pub pkg: usize,
+    pub lib: usize,
+    pub name: Name,
+    /// `LeanLib.staticLibFile`: `lib<libName>.a` in the package's `nativeLibDir`.
+    pub file: PathBuf,
+    /// The library's modules (`LeanLib.recCollectLocalModules`), whose object files it archives.
+    pub objs: Vec<usize>,
 }
 
 /// An executable target of the plan (spec 031 FR17).
@@ -925,6 +952,7 @@ fn add_exe_libs(
             precompile_library: false,
             allow_import_all: false,
             default_facets: None,
+            lib_name: String::new(),
         };
         let libs = &mut ws.packages[pi].config.lean_libs;
         libs.push(lib);
@@ -1040,9 +1068,13 @@ fn resolve_name(
     for &pi in pkgs {
         let p = &ws.packages[pi];
         if let Some(li) = p.config.lean_libs.iter().position(|l| l.name == name) {
-            // A library target builds its `defaultFacets`; slean-build builds `leanArts`.
+            // A library target builds its `defaultFacets`; slean-build builds `leanArts`, and
+            // `static` (spec 031 FR28: the library's static archive, which needs `leanArts`).
             if let Some(f) = &p.config.lean_libs[li].default_facets
-                && !(f.len() == 1 && f[0].to_string() == "leanArts")
+                && (f.is_empty()
+                    || !f
+                        .iter()
+                        .all(|n| matches!(n.to_string().as_str(), "leanArts" | "static")))
             {
                 return Err(format!(
                     "target '{t}': default facets {} are not supported by slean build yet",
@@ -1127,6 +1159,32 @@ impl Plan {
             })
             .collect();
         let _ = libs;
+        // spec 031 FR28: the library targets whose default facets include `static`.
+        let static_libs: Vec<(usize, usize)> = names
+            .iter()
+            .filter_map(|t| {
+                let (pkg, base) = match t.rsplit_once('/') {
+                    Some((p, b)) => (Some(p), b),
+                    None => (None, t.as_str()),
+                };
+                ws.packages
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| pkg.is_none_or(|n| p.config.orig_name.to_string() == n))
+                    .find_map(|(pi, p)| {
+                        let li = p
+                            .config
+                            .lean_libs
+                            .iter()
+                            .position(|l| l.name.to_string() == base)?;
+                        let facets = p.config.lean_libs[li].default_facets.as_ref()?;
+                        facets
+                            .iter()
+                            .any(|f| f.to_string() == "static")
+                            .then_some((pi, li))
+                    })
+            })
+            .collect();
         let mut ws = ws;
         let exe_libs = add_exe_libs(&mut ws, &toolchain, &exes)?;
         for r in roots.iter_mut().filter(|r| r.1 >= EXE_LIB) {
@@ -1136,7 +1194,87 @@ impl Plan {
         plan.lake_targets = lib_jobs.len();
         plan.lake_default_jobs = lib_jobs;
         plan.add_exes(exe_libs)?;
+        plan.add_statics(&static_libs)?;
         Ok(plan)
+    }
+
+    /// The plan's static libraries (spec 031 FR28) and the object files they archive, each built
+    /// once (an executable's are shared).
+    fn add_statics(&mut self, libs: &[(usize, usize)]) -> Result<(), String> {
+        for &(pi, li) in libs {
+            let p = &self.ws.packages[pi];
+            let l = &p.config.lean_libs[li];
+            // A `lakefile.lean` package may give a library `moreLinkObjs` its TOML cannot express.
+            if !p.config.described_targets.is_empty() {
+                return Err(format!(
+                    "target '{}': the static library of a package with targets only Lake evaluates: not supported by slean build yet",
+                    l.name
+                ));
+            }
+            // `LeanLib.recCollectLocalModules`: each root (in the library's order), its imports
+            // within the library first (depth first, each once).
+            let mut objs: Vec<usize> = Vec::new();
+            let mut seen = vec![false; self.modules.len()];
+            let roots: Vec<usize> = library_modules(&self.ws, pi, li)
+                .iter()
+                .filter_map(|n| self.by_name.get(n).copied())
+                .collect();
+            for r in roots {
+                self.collect_local(r, pi, li, &mut seen, &mut objs);
+            }
+            let lib_name = if l.lib_name.is_empty() {
+                super::mangle::module_initialization_stem(&l.name, p.id().as_deref())
+            } else {
+                l.lib_name.clone()
+            };
+            let file = super::workspace::join(&p.build_dir(), &p.config.native_lib_dir)
+                .join(format!("lib{lib_name}.a"));
+            self.statics.push(PlanStatic {
+                pkg: pi,
+                lib: li,
+                name: l.name.clone(),
+                file,
+                objs,
+            });
+        }
+        if self.co_of.len() != self.modules.len() {
+            self.co_of = vec![None; self.modules.len()];
+        }
+        for s in &self.statics {
+            for &m in &s.objs {
+                if self.co_of[m].is_none() {
+                    self.co_of[m] = Some(self.cos.len());
+                    self.cos.push(m);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// [`Self::add_statics`]'s walk: `m`'s imports in library `li` of package `pi` (header order),
+    /// then `m`.
+    fn collect_local(
+        &self,
+        m: usize,
+        pi: usize,
+        li: usize,
+        seen: &mut Vec<bool>,
+        out: &mut Vec<usize>,
+    ) {
+        if seen[m] {
+            return;
+        }
+        seen[m] = true;
+        let imports: Vec<usize> = self.inputs[m]
+            .imports
+            .iter()
+            .filter_map(|(_, r)| *r)
+            .filter(|&j| self.modules[j].pkg == pi && self.modules[j].lib == li)
+            .collect();
+        for j in imports {
+            self.collect_local(j, pi, li, seen, out);
+        }
+        out.push(m);
     }
 
     /// The plan's executables (spec 031 FR17) and the object files they link, each built once.
@@ -1341,6 +1479,7 @@ impl Plan {
             lake_custom: Vec::new(),
             root_order,
             exes: Vec::new(),
+            statics: Vec::new(),
             cos: Vec::new(),
             co_of: Vec::new(),
             native_slean,
@@ -1391,6 +1530,7 @@ impl Plan {
             + 2 * self.modules.len()
             + self.cos.len()
             + self.exes.len()
+            + self.statics.len()
             + self.lake_targets
     }
 
@@ -1707,8 +1847,11 @@ impl Plan {
         if !(opts.lake_output && opts.verbose) {
             return;
         }
-        let first =
-            self.lake_pkg_count() + 2 * self.modules.len() + self.cos.len() + self.exes.len();
+        let first = self.lake_pkg_count()
+            + 2 * self.modules.len()
+            + self.cos.len()
+            + self.exes.len()
+            + self.statics.len();
         let out: String = self
             .lake_default_jobs
             .iter()
@@ -2388,6 +2531,7 @@ impl Plan {
         let costs = self.estimated_costs(opts.lake_output);
         // The DAG: the modules, then the object files (each after its module), then the
         // executables (each after its object files) (spec 031 FR17).
+        // spec 031 FR28: then the static libraries (each after its object files).
         let (n_co, n_exe) = (self.cos.len(), self.exes.len());
         let mut deps = self.deps.clone();
         deps.extend(self.cos.iter().map(|&m| vec![m]));
@@ -2397,9 +2541,15 @@ impl Plan {
                 .filter_map(|&m| self.co_of[m].map(|j| n + j))
                 .collect()
         }));
+        deps.extend(self.statics.iter().map(|s| {
+            s.objs
+                .iter()
+                .filter_map(|&m| self.co_of[m].map(|j| n + j))
+                .collect()
+        }));
         let mut cost: Vec<u64> = costs.iter().map(|c| c.0).collect();
         cost.extend(self.cos.iter().map(|&m| (costs[m].0 / 8).max(1)));
-        cost.extend(std::iter::repeat_n(1000, n_exe));
+        cost.extend(std::iter::repeat_n(1000, n_exe + self.statics.len()));
         let order_prio = dag::critical_path(&deps, &cost);
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
         let co_done: Vec<OnceLock<Option<Hash>>> = (0..n_co).map(|_| OnceLock::new()).collect();
@@ -2416,8 +2566,10 @@ impl Plan {
                     self.modules[i].name.to_string()
                 } else if i < n + n_co {
                     format!("{}:c.o", self.modules[self.cos[i - n]].name)
-                } else {
+                } else if i < n + n_co + n_exe {
                     format!("{}:exe", self.exes[i - n - n_co].name)
+                } else {
+                    format!("{}:static", self.statics[i - n - n_co - n_exe].name)
                 })
             });
             if i >= n {
@@ -2426,10 +2578,19 @@ impl Plan {
                     let r = self.build_co(i - n, opts, &done, &finished);
                     let _ = co_done[i - n].set(r.as_ref().and_then(|r| r.as_ref().ok()).copied());
                     (r, format!("{}:c.o", self.modules[self.cos[i - n]].name))
-                } else {
+                } else if i < n + n_co + n_exe {
                     let k = i - n - n_co;
                     let r = self.build_exe(k, opts, &co_done, &finished);
                     (r, format!("{}:exe", self.exes[k].name))
+                } else {
+                    let k = i - n - n_co - n_exe;
+                    let r = self.build_static(k, opts, &co_done, &finished);
+                    let caption = if opts.verbose {
+                        format!("{}:static (without exports)", self.statics[k].name)
+                    } else {
+                        format!("{}:static", self.statics[k].name)
+                    };
+                    (r, caption)
                 };
                 match r {
                     Some(Ok(_)) => {}
@@ -3016,6 +3177,71 @@ impl Plan {
                     &[
                         "-o".into(),
                         e.file.display().to_string(),
+                        format!("@{}", rsp.display()),
+                    ],
+                )
+            }),
+        )
+    }
+
+    /// `LeanLib.recBuildStatic` without exports (spec 031 FR28): the library's object files
+    /// (`Job.collectArray … "objs"`, their traces mixed in order) archived by `compileStaticLib`
+    /// (`ar rcs <lib> @<lib>.rsp`, the toolchain's `ar`), as `buildArtifactUnlessUpToDate`
+    /// does with extension `a`; `None` when an object file did not build.
+    fn build_static(
+        &self,
+        k: usize,
+        opts: &BuildOptions,
+        co_done: &[OnceLock<Option<Hash>>],
+        finished: &AtomicUsize,
+    ) -> Option<Result<Hash, String>> {
+        let s = &self.statics[k];
+        let caption = if opts.verbose {
+            format!("{}:static (without exports)", s.name)
+        } else {
+            format!("{}:static", s.name)
+        };
+        let mut objs: Vec<(PathBuf, Hash)> = Vec::new();
+        for &m in &s.objs {
+            let hash = self.co_of[m]
+                .and_then(|j| co_done[j].get().copied())
+                .flatten();
+            let Some(hash) = hash else {
+                let index = self.take_job_index(finished, opts);
+                if opts.lake_output && opts.verbose {
+                    lake_write(opts, &self.lake_ran(index, &caption));
+                }
+                return None;
+            };
+            let c = &self.modules[m].c;
+            objs.push((PathBuf::from(format!("{}.o.export", c.display())), hash));
+        }
+        // The collected job's trace (`traceRoot … "objs"` mixed with each object file's), which
+        // `mapM` mixes into its own.
+        let collected = objs
+            .iter()
+            .fold(BuildTrace::nil("objs"), |t, (path, hash)| {
+                t.mix(BuildTrace::of_hash(*hash, path.display().to_string()))
+            });
+        let trace = BuildTrace::nil("").mix(collected);
+        let ar = self.toolchain.ar();
+        Some(
+            self.build_artifact(&s.file, "a", &caption, &trace, opts, finished, || {
+                let paths: Vec<String> =
+                    objs.iter().map(|(o, _)| o.display().to_string()).collect();
+                let rsp = PathBuf::from(format!("{}.rsp", s.file.display()));
+                if let Err(err) = std::fs::write(&rsp, exe::rsp_contents(&paths)) {
+                    let entry = LogEntry {
+                        level: "error".into(),
+                        message: format!("{}: {err}", rsp.display()),
+                    };
+                    return (vec![entry], false);
+                }
+                exe::run_proc(
+                    &ar,
+                    &[
+                        "rcs".into(),
+                        s.file.display().to_string(),
                         format!("@{}", rsp.display()),
                     ],
                 )

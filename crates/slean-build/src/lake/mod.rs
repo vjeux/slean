@@ -11,6 +11,7 @@ pub mod exe;
 pub mod hash;
 pub mod header;
 pub mod lean_json;
+pub mod mangle;
 pub mod native;
 pub mod offer;
 pub mod slean_files;

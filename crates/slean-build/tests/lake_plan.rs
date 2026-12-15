@@ -513,3 +513,60 @@ fn described_extern_libs_go_to_lake_when_needed() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 031 FR28: a library target whose default facets include `static` plans its static
+/// archive as Lake's `LeanLib.recBuildStatic`: the object file of each of its modules (imports
+/// within the library first), archived into `lib<libName>.a` in the package's `nativeLibDir`
+/// (`libName` from Lean's module initialization stem, or the configuration's), one job more than
+/// the modules', object files' and `default` jobs (stock Lake: 9 for a 2-module library).
+#[test]
+fn static_libraries_plan_as_lake_does() {
+    let root = fresh("static");
+    let sysroot = root.join("toolchain");
+    write(&sysroot.join("bin/clang"), "");
+    let tc = Toolchain {
+        sysroot: sysroot.clone(),
+        ..toolchain()
+    };
+    let config = |extra: &str| {
+        format!(
+            "name = \"st\"\ndefaultTargets = [\"Foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\ndefaultFacets = [\"static\"]\n{extra}"
+        )
+    };
+    write(&root.join("lakefile.toml"), &config(""));
+    write(&root.join("Foo.lean"), "import Foo.A\ndef b := a + 1\n");
+    write(&root.join("Foo/A.lean"), "def a := 1\n");
+    let plan_with = || {
+        let ws = Workspace::load(&root, Path::new("/nonexistent/bin/lake")).map_err(|e| e.0)?;
+        Plan::new(ws, tc.clone(), &[])
+    };
+    let p = plan_with().unwrap();
+    assert_eq!(p.statics.len(), 1);
+    let names = |ms: &[usize]| -> Vec<String> {
+        ms.iter().map(|&m| p.modules[m].name.to_string()).collect()
+    };
+    assert_eq!(names(&p.statics[0].objs), ["Foo.A", "Foo"]);
+    assert_eq!(names(&p.cos), ["Foo.A", "Foo"]);
+    let root_c = std::fs::canonicalize(&root).unwrap();
+    assert_eq!(
+        p.statics[0].file,
+        root_c.join(".lake/build/lib/libst_Foo.a")
+    );
+    assert_eq!(p.lake_job_count(), 9);
+    write(&root.join("lakefile.toml"), &config("libName = \"foo\"\n"));
+    let p = plan_with().unwrap();
+    assert_eq!(p.statics[0].file, root_c.join(".lake/build/lib/libfoo.a"));
+    // `leanArts` with it: the same plan; `shared`: Lake's.
+    write(
+        &root.join("lakefile.toml"),
+        &config("").replace("[\"static\"]", "[\"leanArts\", \"static\"]"),
+    );
+    assert_eq!(plan_with().unwrap().statics.len(), 1);
+    write(
+        &root.join("lakefile.toml"),
+        &config("").replace("[\"static\"]", "[\"static\", \"shared\"]"),
+    );
+    let err = plan_with().err().expect("planned");
+    assert!(err.contains("default facets"), "{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}

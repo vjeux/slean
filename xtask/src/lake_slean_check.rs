@@ -37,8 +37,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       Lake's own build does, a replay included; and a bare build with no default targets must
       print Lake's warning and summary natively; and Lake's artifact cache holding only another
       project's entries must leave a build native; `-K`/`-R` builds must run natively; and a
-      described library's default facets must come from Lake's description; and `lake exe` must
-      build and run the executable natively as Lake does. BIN is a
+      described library's default facets must come from Lake's description; `lake exe` must
+      build and run the executable natively as Lake does; and a library's static facet must build
+      natively. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -1102,6 +1103,74 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake exe natively, as Lake runs it",
         ex_wrong.is_empty(),
         ex_wrong.join("\n\n"),
+    );
+    // 25. A library whose default facets are `static` builds natively as Lake's own build does
+    // (its object files and `lib<libName>.a`, the monitor the same, durations and finishing order
+    // aside), and Lake's own build then replays it all (spec 031 FR28).
+    let static_ws = |name: &str| -> Result<PathBuf, String> {
+        let d = scratch.join(name);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"st\"\ndefaultTargets = [\"Foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\ndefaultFacets = [\"static\"]\n",
+        )?;
+        self::write(&d.join("Foo.lean"), "import Foo.A\ndef b := a + 1\n")?;
+        self::write(&d.join("Foo/A.lean"), "def a := 1\n")?;
+        run_in(&d, &lake, &["update"], &native_env)?;
+        Ok(d)
+    };
+    let st_own = static_ws("static-own")?;
+    let st_nat = static_ws("static-native")?;
+    let st_log = scratch.join("static.log");
+    let st_log_arg = format!("lake-native={}", st_log.to_string_lossy());
+    let own = run_in(
+        &st_own,
+        &lake,
+        &["build", "-v"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
+    let native = run_in(
+        &st_nat,
+        &lake,
+        &["build", "-v"],
+        &[native_env[0], ("SLEAN_LOG", st_log_arg.as_str())],
+    )?;
+    let st_path = std::fs::read_to_string(&st_log).unwrap_or_default();
+    let shown = |o: &Outcome, ws: &Path| {
+        let (code, lines) = comparable(o, ws);
+        let lines: Vec<String> = lines
+            .into_iter()
+            .filter(|l| !l.starts_with("trace:") && !l.starts_with("info:"))
+            .collect();
+        (code, lines)
+    };
+    let archive = st_nat.join(".lake/build/lib/libst_Foo.a");
+    let replay = run_in(
+        &st_nat,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
+    step(
+        25,
+        "a static library natively, as Lake's own build makes it",
+        own.code == 0
+            && shown(&own, &st_own) == shown(&native, &st_nat)
+            && st_path.lines().any(|l| l.starts_with("native:"))
+            && archive.is_file()
+            && replay.code == 0
+            && !replay.out.contains("Built"),
+        format!(
+            "Lake's own build exit {}:\n{}{}\nnative exit {} ({st_path}):\n{}{}\narchive: {}\nLake's own build after: {}{}",
+            own.code,
+            own.out,
+            own.err,
+            native.code,
+            native.out,
+            native.err,
+            archive.is_file(),
+            replay.out,
+            replay.err
+        ),
     );
     if failures.is_empty() {
         Ok(())
