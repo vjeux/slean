@@ -234,7 +234,9 @@ fn part(path: &Path) -> &'static str {
 /// `unsafe` blocks each may hold. Their `unsafe` is region and arena reads, allocation and
 /// mapped files. Raising a budget is a reviewed change.
 pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
-    ("slean-kernel", 11),
+    // +1 (kernel perf, Dec 15, coordinator's OK): `alloc::trim_system_heap`'s `malloc_trim(0)` after a
+    // heavy declaration's session (spec 014 FR28).
+    ("slean-kernel", 12),
     // +1 (Dec 14, perf-kernel; spec 014 FR8): `chunked::null_table`, the chunk-pointer tables allocated
     // zeroed (a null `AtomicPtr` is all zero bits) rather than written, so untouched pages stay out of
     // memory.
