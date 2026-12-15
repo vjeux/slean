@@ -33,7 +33,7 @@ pub fn pick_indices_major(info: &RecArgInfo, xs: &[Expr]) -> (Vec<Expr>, Vec<Exp
         Expr::sort(lean_types::lean::level::Level::zero());
         perm_num_fixed(perm)
     ]);
-    let all = lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
+    let all = slean_meta::fixed_params::perm_build_args_as::<Expr>(
         perm.clone(),
         &dummies,
         LArray::from_vec(xs.to_vec()),

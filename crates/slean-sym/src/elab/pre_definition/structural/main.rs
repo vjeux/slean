@@ -174,25 +174,21 @@ pub fn elim_mutual_recursion(
     let xs_arr = LArray::from_vec(xs.to_vec());
     let mut values = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {
-        values.push(
-            lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
-                m,
-                perm_bang(fixed_param_perms, i),
-                p.value().clone(),
-                xs_arr.clone(),
-            )?,
-        );
+        values.push(slean_meta::fixed_params::perm_instantiate_lambda(
+            m,
+            perm_bang(fixed_param_perms, i),
+            p.value().clone(),
+            xs_arr.clone(),
+        )?);
     }
     let mut fn_types = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {
-        fn_types.push(
-            lean_calls::lean::elab::pre_definition::fixed_params::instantiate_forall(
-                m,
-                perm_bang(fixed_param_perms, i),
-                p.r#type().clone(),
-                xs_arr.clone(),
-            )?,
-        );
+        fn_types.push(slean_meta::fixed_params::perm_instantiate_forall(
+            m,
+            perm_bang(fixed_param_perms, i),
+            p.r#type().clone(),
+            xs_arr.clone(),
+        )?);
     }
     let info0 = match rec_arg_infos.first() {
         Some(r) => r.clone(),
@@ -387,7 +383,7 @@ pub fn elim_mutual_recursion(
             let perm = perm_bang(fixed_param_perms, i);
             let vn = value_new.clone();
             values_new2.push(lambda_telescope(m, value.clone(), |m, ys, _| {
-                let all = lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
+                let all = slean_meta::fixed_params::perm_build_args_as::<Expr>(
                     perm.clone(),
                     &LArray::from_vec(xs.to_vec()),
                     LArray::from_vec(ys.to_vec()),
@@ -552,10 +548,7 @@ pub fn infer_rec_arg_pos(
         Ok(out)
     })?;
     let fixed_param_perms = with_rec_funs_as_axioms(m, &pre_defs, |m| {
-        lean_calls::lean::elab::pre_definition::fixed_params::get_fixed_param_perms(
-            m,
-            LArray::from_vec(pre_defs.clone()),
-        )
+        slean_meta::fixed_params::get_fixed_param_perms(m, LArray::from_vec(pre_defs.clone()))
     })?;
     let p0 = pre_def_bang(&pre_defs, 0);
     let perm0 = perm_bang(&fixed_param_perms, 0);
@@ -574,14 +567,12 @@ pub fn infer_rec_arg_pos(
             let xs_arr = LArray::from_vec(xs.clone());
             let mut values = Vec::with_capacity(pre_defs2.len());
             for (i, p) in pre_defs2.iter().enumerate() {
-                values.push(
-                    lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
-                        m,
-                        perm_bang(&fpp, i),
-                        p.value().clone(),
-                        xs_arr.clone(),
-                    )?,
-                );
+                values.push(slean_meta::fixed_params::perm_instantiate_lambda(
+                    m,
+                    perm_bang(&fpp, i),
+                    p.value().clone(),
+                    xs_arr.clone(),
+                )?);
             }
             let candidates = with_rec_funs_as_axioms(m, &pre_defs2, |m| {
                 find_rec_arg_candidates(m, &names2, &fpp, &xs, &values, &tms)
@@ -602,7 +593,7 @@ pub fn infer_rec_arg_pos(
                 }
                 let to_erase_pos =
                     LArray::from_vec(rec_arg_infos.iter().map(indices_and_rec_arg_pos).collect());
-                let t = lean_calls::lean::elab::pre_definition::fixed_params::erase(
+                let t = slean_meta::fixed_params::perms_erase(
                     fpp.clone(),
                     xs_arr.clone(),
                     to_erase_pos,

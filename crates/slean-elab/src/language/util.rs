@@ -74,7 +74,7 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
         desc,
         slean_init::core_data::init::data::format::basic::prefix_join(
             ::lean_obj::retype(
-                lean_calls::init::data::format::basic::INST_TO_FORMAT_STRING
+                slean_init::lean_globals::init::data::format::basic::INST_TO_FORMAT_STRING
                     .get()
                     .clone(),
             ),

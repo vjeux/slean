@@ -35,7 +35,7 @@ fn with_ref<R>(
 ) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(
         |term| term.map_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx))),
@@ -870,7 +870,9 @@ pub fn add_source_fields(
                 None => {
                     let val = ExpandedFieldVal::source(source.fvar().clone());
                     let f = ExpandedField::mk(
-                        lean_calls::init::meta::defs::mk_synthetic(source.stx().clone()),
+                        slean_init::core_data::init::meta::defs::syntax_mk_synthetic(
+                            source.stx().clone(),
+                        ),
                         field_name.clone(),
                         val,
                     );

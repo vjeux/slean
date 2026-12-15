@@ -704,7 +704,7 @@ pub fn cancel_rec(inst: Obj, t: SnapshotTask<Obj>) {
     let rec = leftover_paps::cancel_rec_lam_0(inst_to_snapshot_tree_snapshot_tree());
     let k = leftover_paps::cancel_rec_lam_1(
         inst,
-        lean_calls::init::system::io::INST_MONAD_BASE_IO
+        slean_init::lean_globals::init::system::io::INST_MONAD_BASE_IO
             .get()
             .clone()
             .into_obj(),

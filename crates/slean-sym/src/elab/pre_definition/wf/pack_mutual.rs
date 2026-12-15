@@ -62,7 +62,7 @@ pub fn mutual_name(
     pre_defs: &LArray<PreDefinition>,
 ) -> Name {
     let first = pre_def_bang(pre_defs, 0).decl_name().clone();
-    if lean_calls::lean::elab::pre_definition::fixed_params::fixed_are_prefix(fpp.clone())
+    if slean_meta::fixed_params::perms_fixed_are_prefix(fpp.clone())
         && slean_meta::args_packer::exports::only_one_unary(args_packer)
     {
         return first;
@@ -94,26 +94,22 @@ pub fn pack_mutual(
         let mut types = Vec::with_capacity(pre_defs.len());
         for (i, p) in pre_defs.iter().enumerate() {
             let perm = perm_bang(fpp, i);
-            types.push(
-                lean_calls::lean::elab::pre_definition::fixed_params::instantiate_forall(
-                    m,
-                    perm,
-                    p.r#type().clone(),
-                    ys_arr.clone(),
-                )?,
-            );
+            types.push(slean_meta::fixed_params::perm_instantiate_forall(
+                m,
+                perm,
+                p.r#type().clone(),
+                ys_arr.clone(),
+            )?);
         }
         let mut vals = Vec::with_capacity(pre_defs.len());
         for (i, p) in pre_defs.iter().enumerate() {
             let perm = perm_bang(fpp, i);
-            vals.push(
-                lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
-                    m,
-                    perm,
-                    p.value().clone(),
-                    ys_arr.clone(),
-                )?,
-            );
+            vals.push(slean_meta::fixed_params::perm_instantiate_lambda(
+                m,
+                perm,
+                p.value().clone(),
+                ys_arr.clone(),
+            )?);
         }
         let ty = slean_meta::args_packer::exports::uncurry_type(
             m,
@@ -225,8 +221,8 @@ pub fn pre_defs_from_unary_non_rec(
                     crate::sym_m::lean_panic(&format!("{UNARY_NON_REC}:135:8: assertion violation: arity = params.size\n        "));
                 }
                 let params_arr = LArray::from_vec(params.to_vec());
-                let xs = lean_calls::lean::elab::pre_definition::fixed_params::pick_fixed(&perm, &params_arr);
-                let ys = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(&perm, &params_arr);
+                let xs = slean_meta::fixed_params::perm_pick_fixed_as(&perm, &params_arr);
+                let ys = ::lean_obj::retype(slean_meta::fixed_params::perm_pick_varying(&perm, ::lean_obj::retype_ref(&params_arr)));
                 let xs: Vec<Expr> = xs.iter().cloned().collect();
                 let value = mk_app_n(Expr::r#const(unary.decl_name().clone(), us2), &xs);
                 let value = slean_meta::args_packer::exports::curry_proj(m, args_packer, value, Nat::from_u64(fidx as u64))?;
@@ -391,8 +387,7 @@ pub fn pack_calls(
         let perm = perm_bang(fixed_param_perms, fidx);
         let arity = perm.len();
         let e2 = with_app_n(m, arity, e, |m, args| {
-            let varying =
-                lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(&perm, &args);
+            let varying = slean_meta::fixed_params::perm_pick_varying_as(&perm, &args);
             let packed = slean_meta::args_packer::exports::pack(
                 m,
                 args_packer,

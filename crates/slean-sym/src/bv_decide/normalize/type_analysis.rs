@@ -434,8 +434,8 @@ pub fn type_analysis_run(m: &mut PreProcessM<'_>) -> Res<bool> {
         check_context(&mut am, &goal)?;
     }
     let analysis = m.with_state(|s| s.type_analysis().clone());
-    let beq = lean_calls::init::prelude::INST_B_EQ.get();
-    let hashable = lean_calls::init::prelude::INST_HASHABLE_NAME.get();
+    let beq = slean_init::lean_globals::init::prelude::INST_B_EQ.get();
+    let hashable = slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME.get();
     let names_msg = |l: lean_types::List<Name>| {
         let msgs: Vec<MessageData> = l
             .iter()

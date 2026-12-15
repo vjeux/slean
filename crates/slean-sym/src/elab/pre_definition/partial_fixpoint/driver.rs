@@ -5,7 +5,6 @@
 //! `mkMonoPProd` are main.rs's ports (called through their exports), `Lean.Meta.Order`'s
 //! constructions and `mkInhabitantFor` are called as their exports.
 
-use lean_calls::lean::elab::pre_definition::fixed_params as fp;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
@@ -498,10 +497,7 @@ pub fn partial_fixpoint(
                 slean_version::if_else_ge_4_37!({ (*p).clone() } else { p }),
             )?;
         }
-        lean_calls::lean::elab::pre_definition::fixed_params::get_fixed_param_perms(
-            m.inner_mut(),
-            pre_defs.clone(),
-        )
+        slean_meta::fixed_params::get_fixed_param_perms(m.inner_mut(), pre_defs.clone())
     })?;
     let perms: Vec<LArray<LOption<Nat>>> = fixed_param_perms.perms().iter().cloned().collect();
     let perm0 = get_bang(&perms, 0, LArray::new);
@@ -521,7 +517,7 @@ pub fn partial_fixpoint(
                 Ok(Prod::new(mm.ctx().clone(), LArray::<Expr>::from_obj(xs)).into_obj())
             },
         );
-        let r = fp::forall_telescope_impl::<Obj>(
+        let r = slean_meta::fixed_params::perm_forall_telescope_impl(
             m.inner_mut(),
             perm0,
             pre_def0.r#type().clone(),
@@ -567,7 +563,7 @@ fn partial_fixpoint_body(
     let perm = |i: usize| get_bang(&perms, i, LArray::new);
     let mut insts2 = Vec::with_capacity(insts.len());
     for (i, inst) in insts.iter().enumerate() {
-        insts2.push(fp::instantiate_lambda(
+        insts2.push(slean_meta::fixed_params::perm_instantiate_lambda(
             m.inner_mut(),
             perm(i),
             inst.clone(),
@@ -576,7 +572,7 @@ fn partial_fixpoint_body(
     }
     let mut types = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {
-        types.push(fp::instantiate_forall(
+        types.push(slean_meta::fixed_params::perm_instantiate_forall(
             m.inner_mut(),
             perm(i),
             p.r#type().clone(),
@@ -602,7 +598,7 @@ fn partial_fixpoint_body(
     let mut fs: Vec<Expr> = Vec::with_capacity(pre_defs.len());
     without_exporting(m, |m| {
         for (fun_idx, pre_def) in pre_defs.iter().enumerate() {
-            let body = fp::instantiate_lambda(
+            let body = slean_meta::fixed_params::perm_instantiate_lambda(
                 m.inner_mut(),
                 perm(fun_idx),
                 pre_def.value().clone(),
@@ -776,7 +772,9 @@ fn partial_fixpoint_body(
             .get()
             .clone()
     });
-    let decl_name = if pre_defs.len() == 1 && fp::fixed_are_prefix(fixed_param_perms.clone()) {
+    let decl_name = if pre_defs.len() == 1
+        && slean_meta::fixed_params::perms_fixed_are_prefix(fixed_param_perms.clone())
+    {
         pre_def0.decl_name().clone()
     } else {
         slean_init::core_data::init::prelude::name_append(
@@ -808,14 +806,15 @@ fn partial_fixpoint_body(
                         .map(|e| e.into_obj())
                         .collect::<Vec<Obj>>(),
                 );
-                let fixed: Vec<Expr> = fp::pick_fixed(&p, &params_arr)
+                let fixed: Vec<Expr> = slean_meta::fixed_params::perm_pick_fixed(&p, &params_arr)
                     .iter()
                     .map(|o| Expr::from_obj(o.clone()))
                     .collect();
-                let varying: Vec<Expr> = fp::pick_varying(&p, &params_arr)
-                    .iter()
-                    .map(|o| Expr::from_obj(o.clone()))
-                    .collect();
+                let varying: Vec<Expr> =
+                    slean_meta::fixed_params::perm_pick_varying(&p, &params_arr)
+                        .iter()
+                        .map(|o| Expr::from_obj(o.clone()))
+                        .collect();
                 let us = lean_types::List::from_vec(
                     pre_def_non_rec
                         .level_params()

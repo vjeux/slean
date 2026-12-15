@@ -1423,3 +1423,43 @@ mod telescopes {
         })
     }
 }
+
+/// [`perm_build_args`] over the caller's element type (lean-calls' signature, for Rust callers;
+/// spec 016 FR54).
+pub fn perm_build_args_as<T: lean_obj::Value>(
+    perm: LArray<LOption<Nat>>,
+    fixed_args: &LArray<T>,
+    varying_args: LArray<T>,
+) -> LArray<T> {
+    lean_obj::retype(perm_build_args(
+        perm,
+        lean_obj::retype_ref(fixed_args),
+        lean_obj::retype(varying_args),
+    ))
+}
+
+/// [`perm_pick_varying`] over the caller's element type (spec 016 FR54).
+pub fn perm_pick_varying_as<T: lean_obj::Value>(
+    perm: &LArray<LOption<Nat>>,
+    xs: &LArray<T>,
+) -> LArray<T> {
+    lean_obj::retype(perm_pick_varying(perm, lean_obj::retype_ref(xs)))
+}
+
+/// [`perm_pick_fixed`] over the caller's element type (spec 016 FR54).
+pub fn perm_pick_fixed_as<T: lean_obj::Value>(
+    perm: &LArray<LOption<Nat>>,
+    xs: &LArray<T>,
+) -> LArray<T> {
+    lean_obj::retype(perm_pick_fixed(perm, lean_obj::retype_ref(xs)))
+}
+
+/// [`perm_forall_telescope_impl`] with the continuation's result type (spec 016 FR54).
+pub fn perm_forall_telescope_impl_as<T: lean_obj::Value>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    perm: LArray<LOption<Nat>>,
+    ty: lean_types::lean::expr::Expr,
+    k: Obj,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    perm_forall_telescope_impl(m, perm, ty, k).map(T::from_obj)
+}

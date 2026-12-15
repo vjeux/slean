@@ -41,13 +41,12 @@ pub fn check_codomains(
                 LArray::from_vec(Vec::new())
             }
         };
-        let measure_type =
-            lean_calls::lean::elab::pre_definition::fixed_params::instantiate_forall(
-                m,
-                perm,
-                measure_type,
-                fixed_args.clone(),
-            )?;
+        let measure_type = slean_meta::fixed_params::perm_instantiate_forall(
+            m,
+            perm,
+            measure_type,
+            fixed_args.clone(),
+        )?;
         let arity_n = arity.to_usize().unwrap_or(usize::MAX);
         let mt = measure_type.clone();
         let codomain = m.forall_telescope_reducing_aux(
@@ -263,14 +262,12 @@ fn elab_wf_rel_body(
                 LArray::new()
             }
         };
-        fns.push(
-            lean_calls::lean::elab::pre_definition::fixed_params::instantiate_lambda(
-                m.inner_mut(),
-                perm,
-                measure.r#fn().clone(),
-                fixed_args.clone(),
-            )?,
-        );
+        fns.push(slean_meta::fixed_params::perm_instantiate_lambda(
+            m.inner_mut(),
+            perm,
+            measure.r#fn().clone(),
+            fixed_args.clone(),
+        )?);
     }
     let packed_f = slean_meta::args_packer::uncurry_nd(m.inner_mut(), &var_namess, &fns)?;
     let wf_ty = Expr::app(

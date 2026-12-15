@@ -1531,7 +1531,7 @@ pub fn elab_t_parser_macro_aux(
         unreachable!("throwError returns no value")
     };
     use lean_types::init::meta::defs::QuoteApi as _;
-    let quote = lean_calls::init::meta::defs::INST_QUOTE_NAME_MK_STR1
+    let quote = slean_init::lean_globals::init::meta::defs::INST_QUOTE_NAME_MK_STR1
         .get()
         .quote()
         .clone();

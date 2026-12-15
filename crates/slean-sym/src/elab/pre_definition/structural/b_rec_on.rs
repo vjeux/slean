@@ -771,9 +771,10 @@ fn process_app(
                 );
             }
         };
-        let ys: Vec<Expr> = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying::<
-            Expr,
-        >(info.fixed_param_perm(), &LArray::from_vec(args.clone()))
+        let ys: Vec<Expr> = slean_meta::fixed_params::perm_pick_varying_as::<Expr>(
+            info.fixed_param_perm(),
+            &LArray::from_vec(args.clone()),
+        )
         .iter()
         .cloned()
         .collect();

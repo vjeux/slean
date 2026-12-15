@@ -77,8 +77,8 @@ fn collect_above_threshold(
         lean_obj::Obj::boxed(r as usize)
     });
     lc::meta::diagnostics::collect_above_threshold::<Name>(
-        lean_calls::init::prelude::INST_B_EQ.get(),
-        lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
+        slean_init::lean_globals::init::prelude::INST_B_EQ.get(),
+        slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME.get(),
         counters.obj(),
         threshold.clone(),
         p.into_obj(),

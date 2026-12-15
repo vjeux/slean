@@ -65,7 +65,7 @@ pub fn pretty_rec_arg(
     rec_arg_info: RecArgInfo,
 ) -> MetaResult<MessageData> {
     lambda_telescope(m, value, |m, ys| {
-        let all = lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
+        let all = slean_meta::fixed_params::perm_build_args_as::<Expr>(
             rec_arg_info.fixed_param_perm().clone(),
             &xs,
             ys,
@@ -292,8 +292,8 @@ fn get_rec_arg_infos_body(
         lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure,
     >,
 ) -> MetaResult<Prod<LArray<RecArgInfo>, MessageData>> {
-    use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
     use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasureApi;
+    use slean_meta::fixed_params::perm_build_args_as as build_args;
     if let Some(term_measure) = term_measure_q.get().cloned() {
         let r = term_measure.r#ref().clone();
         let (fpp, xs, fn_name) = (fixed_param_perm.clone(), xs.clone(), fn_name.clone());
@@ -415,10 +415,10 @@ fn args_in_group_body(
     nested_type_formers: &LArray<Expr>,
     rec_arg_info: &RecArgInfo,
 ) -> MetaResult<LOption<RecArgInfo>> {
-    use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
     use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
         IndGroupInfoApi, IndGroupInstApi,
     };
+    use slean_meta::fixed_params::perm_build_args_as as build_args;
     let args = build_args::<Expr>(rec_arg_info.fixed_param_perm().clone(), xs, ys.clone());
     let x = args
         .get(idx(rec_arg_info.rec_arg_pos()))

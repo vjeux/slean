@@ -341,7 +341,7 @@ pub mod exports {
                     lean_obj::Value::into_obj(dec_eq_nat()),
                 ),
             ),
-            lean_calls::init::data::hashable::INST_HASHABLE_NAT
+            slean_init::lean_globals::init::data::hashable::INST_HASHABLE_NAT
                 .get()
                 .clone(),
         )

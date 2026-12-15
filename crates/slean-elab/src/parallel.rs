@@ -105,7 +105,7 @@ fn with_cancel(pairs: Vec<Obj>) -> Obj {
         cancels.push(c.field(0).clone());
         tasks.push(c.field(1).clone());
     }
-    let inst = lean_calls::init::system::io::INST_MONAD_BASE_IO
+    let inst = slean_init::lean_globals::init::system::io::INST_MONAD_BASE_IO
         .get()
         .clone()
         .into_obj();

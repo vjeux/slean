@@ -146,8 +146,16 @@ pub fn macro_decl_map() -> lean_obj::Obj {
             .collect(),
     );
     slean_init::core_data::lean_std::data::hash_map::basic::hash_map_of_list(
-        ::lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
-        ::lean_obj::retype(lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone()),
+        ::lean_obj::retype(
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .clone(),
+        ),
         ::lean_obj::retype(l),
     )
     .into_obj()
