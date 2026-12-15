@@ -983,7 +983,13 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
 
 /// `mkNoConfusionEnum enumName`.
 pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
-    if has_const(m, NO_CONFUSION_ENUM.get()) && has_const(m, &super::ctor_idx_name(enum_name)) {
+    // spec 036 FR5: the `has_const(ctorIdx)` guard was added in v4.35.
+    let has_ctor_idx = slean_version::if_else_ge_4_35!({
+        has_const(m, &super::ctor_idx_name(enum_name))
+    } else {
+        true
+    });
+    if has_const(m, NO_CONFUSION_ENUM.get()) && has_ctor_idx {
         mk_no_confusion_enum_type(m, enum_name)?;
         mk_no_confusion_enum_no_confusion(m, enum_name)
     } else {

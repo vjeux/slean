@@ -1203,16 +1203,30 @@ pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
 }
 
 /// `Lean.TSyntax.getDocString`: the text of a doc comment.
+/// On <= v4.35, `stx.raw[1]` is `Syntax.atom _ val` (with trailing `-/`, stripped by 2 bytes);
+/// from v4.36, it is `.node _ Lean.Parser.Command.commentBody #[.atom _ text, _]`.
 pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
     let body = syntax_get_arg(stx.raw(), &Nat::small(1));
-    if let SyntaxView::Node { kind, args, .. } = body.view()
-        && *kind == *COMMENT_BODY_KIND.get()
-        && args.len() == 2
-        && let SyntaxView::Atom { val, .. } = args.as_slice()[0].view()
-    {
-        return val.clone();
-    }
-    S_EMPTY.get().clone()
+    slean_version::if_else_ge_4_36!({{
+        if let SyntaxView::Node { kind, args, .. } = body.view()
+            && *kind == *COMMENT_BODY_KIND.get()
+            && args.len() == 2
+            && let SyntaxView::Atom { val, .. } = args.as_slice()[0].view()
+        {
+            return val.clone();
+        }
+        S_EMPTY.get().clone()
+    }} else {{
+        if let SyntaxView::Atom { val, .. } = body.view() {
+            let s = val.as_str();
+            let mut cut = s.len().saturating_sub(2);
+            while cut > 0 && !s.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            return LString::new(&s[..cut]);
+        }
+        S_EMPTY.get().clone()
+    }})
 }
 
 // ----- Identifiers and applications -----
@@ -2068,4 +2082,51 @@ pub fn sep_array_get_elems(_sep: &LString, sa: &SepArray) -> LArray<Syntax> {
 /// `Substring.Raw.toName s`: a name literal's name, `anonymous` when it is not one.
 pub fn substring_raw_to_name(s: SubstringRaw) -> Name {
     substring_to_name(Sub::of(&s))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lean_types::init::prelude::SourceInfo;
+
+    /// spec 036 FR5: `Lean.TSyntax.getDocString` reads `.node _ commentBody #[.atom _ text, _]`
+    /// from v4.36 and `Syntax.atom _ (text ++ "-/")` on <= v4.35, returning `""` on the other
+    /// version's node shape.
+    #[test]
+    fn tsyntax_get_doc_string_matches_target_version() {
+        let none_info = SourceInfo::none();
+        let doc_kind = lean_name(&["Lean", "Parser", "Command", "docComment"]);
+        let lead = Syntax::atom(none_info.clone(), LString::new("/--"));
+
+        // v4.36+ shape: #[atom "/--", node commentBody #[atom "hello ", atom "-/"]]
+        let body_436 = Syntax::node(
+            none_info.clone(),
+            COMMENT_BODY_KIND.get().clone(),
+            LArray::from_vec(vec![
+                Syntax::atom(none_info.clone(), LString::new("hello ")),
+                Syntax::atom(none_info.clone(), LString::new("-/")),
+            ]),
+        );
+        let stx_436 = TSyntax::mk(Syntax::node(
+            none_info.clone(),
+            doc_kind.clone(),
+            LArray::from_vec(vec![lead.clone(), body_436]),
+        ));
+
+        // <= v4.35 shape: #[atom "/--", atom "hello -/"]
+        let body_435 = Syntax::atom(none_info.clone(), LString::new("hello -/"));
+        let stx_435 = TSyntax::mk(Syntax::node(
+            none_info,
+            doc_kind,
+            LArray::from_vec(vec![lead, body_435]),
+        ));
+
+        slean_version::if_else_ge_4_36!({{
+            assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "hello ");
+            assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "");
+        }} else {{
+            assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "hello ");
+            assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "");
+        }});
+    }
 }

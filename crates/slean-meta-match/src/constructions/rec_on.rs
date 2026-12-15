@@ -41,7 +41,13 @@ pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
     let ConstantInfoOwned::Rec(rec_info) = c.view_owned() else {
         return throw_error(m, m!(rec_name, " not a recinfo"));
     };
-    let decl = match mk_rec_on_via_cases_on_q(m, n)? {
+    // spec 036 FR5: `mkRecOnViaCasesOn?` was added in v4.35; <= v4.34 builds from `rec` directly.
+    let via_cases = slean_version::if_else_ge_4_35!({
+        mk_rec_on_via_cases_on_q(m, n)?
+    } else {
+        None
+    });
+    let decl = match via_cases {
         Some(d) => d,
         None => {
             let cval = rec_info.to_constant_val().clone();

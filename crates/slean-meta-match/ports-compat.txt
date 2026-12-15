@@ -1,4 +1,5 @@
 # Multi-version port overrides for `slean-meta-match` (spec 036 FR4).
+<=4.33 Lean.mkCtorIdx = pending
 <=4.34 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.loop = match_::match_::private_entries::with_alts_loop_e_v434
 
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
