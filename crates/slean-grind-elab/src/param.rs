@@ -82,9 +82,8 @@ pub fn params_erase_cases_types(c: &mut CoreM<'_>, params: Params, decl_name: Na
         .iter()
         .any(|ext| slean_grind::cases::cases_types_contains(ext.cases_types(), &decl_name));
     if !marked {
-        return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(
-            c, decl_name,
-        );
+        return slean_grind::extension::throw_not_marked_with_grind_attribute(c, decl_name)
+        .map(lean_obj::Value::from_obj);
     }
     Ok(modify_ext0(params, move |ext| {
         let ct = slean_grind::cases::cases_types_erase(ext.cases_types().clone(), &decl_name);
@@ -123,10 +122,10 @@ pub fn params_is_injective_theorem(params: &Params, decl_name: Name) -> bool {
 /// `Params.eraseEMatchCore params declName`.
 pub fn params_erase_e_match_core(params: Params, decl_name: Name) -> Params {
     modify_ext0(params, move |ext| {
-        let s = lean_calls::lean::meta::tactic::grind::theorems::erase(
-            ext.ematch().clone(),
+        let s = lean_obj::retype(slean_grind::theorems::erase(
+            lean_obj::retype(ext.ematch().clone()),
             Origin::decl(decl_name),
-        );
+        ));
         ext.with_ematch(s)
     })
 }
@@ -179,10 +178,10 @@ pub fn params_erase_e_match(m: &mut MetaM<'_>, params: Params, decl_name: Name) 
 /// `Params.eraseInj params declName`.
 pub fn params_erase_inj(params: Params, decl_name: Name) -> Params {
     modify_ext0(params, move |ext| {
-        let s = lean_calls::lean::meta::tactic::grind::theorems::erase(
-            ext.inj().clone(),
+        let s = lean_obj::retype(slean_grind::theorems::erase(
+            lean_obj::retype(ext.inj().clone()),
             Origin::decl(decl_name),
-        );
+        ));
         ext.with_inj(s)
     })
 }
@@ -219,7 +218,10 @@ pub fn extension_state_array_find(
     let mut r = lean_types::List::nil();
     for ext in s.iter() {
         let thms =
-            lean_calls::lean::meta::tactic::grind::theorems::theorems_find(ext.ematch(), origin);
+            lean_obj::retype::<_, lean_types::List<EMatchTheorem>>(slean_grind::theorems::find(
+                lean_obj::retype_ref(ext.ematch()),
+                origin,
+            ));
         if !matches!(thms.view(), ListView::Nil) {
             r = list_append(r, &thms);
         }
@@ -730,10 +732,10 @@ pub fn process_param(
                 &ext,
             )?;
             let thms: Vec<EMatchTheorem> =
-                lean_calls::lean::meta::tactic::grind::theorems::theorems_find(
-                    &all,
+                lean_obj::retype::<_, lean_types::List<EMatchTheorem>>(slean_grind::theorems::find(
+                    lean_obj::retype_ref(&all),
                     &Origin::decl(decl_name.clone()),
-                )
+                ))
                 .iter()
                 .filter(|thm| matches!(thm.kind().view(), EMatchTheoremKindView::User))
                 .cloned()
@@ -1387,9 +1389,7 @@ pub fn process_term_param(
             },
         );
         let res =
-            lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info::<
-                Obj,
-            >(m, x.into_obj())?;
+            slean_elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(m, x.into_obj())?;
         let thm: Option<Thm> = lean_types::Option::<LArray<Obj>>::from_obj(res)
             .get()
             .map(|a| {

@@ -43,7 +43,7 @@ fn meta_with_options<R>(
             if m.inner().ctx().is_recording_deps() {
                 slean_meta::synth_instance::with_options_unrestricted_meta(
                     m,
-                    lean_calls::lean::core_m::report_violation,
+                    slean_env::globals::core_report_violation,
                     k,
                 )
             } else {
