@@ -278,6 +278,14 @@ pub const OFF_FEATURES: &[Entry] = &[
         "slean's Rust Lake: every `lake` command goes to Lean's Lake.",
     ),
     e(
+        "aot-inline",
+        "slean's AOT backend inlining small callees of the module it compiles (spec 015 FR23).",
+    ),
+    e(
+        "aot-scalar-replace",
+        "Scalar replacement of the constructors inlining leaves unescaped (spec 015 FR23).",
+    ),
+    e(
         "native-slean",
         "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
     ),

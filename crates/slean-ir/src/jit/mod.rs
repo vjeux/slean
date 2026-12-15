@@ -32,6 +32,7 @@ use crate::name::{Name, mangled_boxed_name};
 use crate::types::*;
 
 pub mod aot;
+mod inline;
 mod ops;
 pub mod seal;
 pub mod shim;

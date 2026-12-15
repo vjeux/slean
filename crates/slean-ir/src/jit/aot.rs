@@ -766,8 +766,24 @@ fn compile_module_with(
             funcs.push(d);
         }
     }
+    // spec 015 FR23: small callees of this module inlined (not the ported ones, whose calls reach
+    // Rust's definitions, spec 002 FR30).
+    let inline = !slean_config::env::off("aot-inline");
+    let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
+    let ported = jit.unit().renamed_decls.clone();
     for d in &funcs {
-        jit.define(d)?;
+        let callee = |f: &Name| -> Option<Arc<Decl>> {
+            if !module_fns.contains(f) || ported.contains(&intern(f)) {
+                return None;
+            }
+            env.decl(f)
+        };
+        let inlined = if inline {
+            super::inline::inline_calls(d, &callee)
+        } else {
+            None
+        };
+        jit.define(inlined.as_ref().unwrap_or(d))?;
         stats.functions += 1;
     }
     for (d, init, sig) in &consts {
