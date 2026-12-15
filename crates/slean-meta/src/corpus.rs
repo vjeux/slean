@@ -111,6 +111,10 @@ const MAX_RECORDS: usize = 200_000;
 #[derive(Default)]
 struct Corpus {
     terms: Option<std::io::BufWriter<std::fs::File>>,
+    /// `reducibility-<n>.jsonl`: per constant a `const` node names, what Meta's transparency reads.
+    reducibility: Option<std::io::BufWriter<std::fs::File>>,
+    /// The constants (their name ids and names) of the `const` nodes made since the last commit.
+    pending_consts: Vec<(u64, lean_types::init::prelude::Name)>,
     /// Structural tables: the same term always gets the same id, whatever its object.
     name_ids: HashMap<NKey, u64>,
     level_ids: HashMap<LKey, u64>,
@@ -169,6 +173,9 @@ fn new_corpus() -> Corpus {
         c.terms = std::fs::File::create(d.join(format!("terms-{n}.ndjson")))
             .ok()
             .map(std::io::BufWriter::new);
+        c.reducibility = std::fs::File::create(d.join(format!("reducibility-{n}.jsonl")))
+            .ok()
+            .map(std::io::BufWriter::new);
     }
     c
 }
@@ -188,13 +195,57 @@ impl Corpus {
         self.pending.push(b'\n');
     }
 
-    /// Writes the lines of the terms interned since the last commit (a new record needs them).
-    fn commit(&mut self) {
+    /// Writes the lines of the terms interned since the last commit (a new record needs them), and
+    /// the reducibility rows of the constants their `const` nodes name, read from `env`.
+    fn commit(&mut self, env: &slean_core::rt::views::Environment) {
+        for (nid, name) in std::mem::take(&mut self.pending_consts) {
+            let row = self.reducibility_row(env, nid, &name);
+            if let Some(r) = self.reducibility.as_mut() {
+                let _ = r.write_all(row.as_bytes());
+            }
+        }
         if let Some(t) = self.terms.as_mut() {
             let _ = t.write_all(&self.pending);
         }
         self.pending.clear();
         self.undo.clear();
+    }
+
+    /// A constant's row: its name id, `getReducibilityStatus`, `isInstance`, and
+    /// `getProjectionFnInfo?` (the constructor's name id, `nparams`, `i`, `fromClass`). The
+    /// constructor's name is interned (into the pending lines).
+    fn reducibility_row(
+        &mut self,
+        env: &slean_core::rt::views::Environment,
+        nid: u64,
+        name: &lean_types::init::prelude::Name,
+    ) -> String {
+        use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+        use lean_types::lean::reducibility_attrs::ReducibilityStatus as R;
+        let status = match slean_env::reducibility_attrs::get_reducibility_status_core(env, name) {
+            R::Reducible => "reducible",
+            R::Semireducible => "semireducible",
+            R::Irreducible => "irreducible",
+            R::ImplicitReducible => "implicitReducible",
+            R::InstanceReducible => "instanceReducible",
+        };
+        let instance = crate::instances::is_instance_core(env, name);
+        let proj = slean_core::proj_fns::get_projection_fn_info_q(env.clone(), name.clone());
+        let projection = match proj.get() {
+            None => "null".to_string(),
+            Some(info) => {
+                let ctor = self.name(info.ctor_name());
+                format!(
+                    "{{\"ctor\":{ctor},\"nparams\":{},\"i\":{},\"fromClass\":{}}}",
+                    info.num_params(),
+                    info.i(),
+                    info.from_class()
+                )
+            }
+        };
+        format!(
+            "{{\"name\":{nid},\"reducibility\":\"{status}\",\"instance\":{instance},\"projection\":{projection}}}\n"
+        )
     }
 
     /// Forgets the terms interned since the last commit (a repeat, or a call not recorded): the
@@ -223,6 +274,7 @@ impl Corpus {
             }
         }
         self.pending.clear();
+        self.pending_consts.clear();
     }
 
     /// Holds `o` for the pointer caches, clearing them all when they are full.
@@ -320,6 +372,7 @@ impl Corpus {
         if let Some(&id) = cached {
             return id;
         }
+        let mut const_name = None;
         let key = match e.view() {
             ExprView::Bvar { de_bruijn_index } => EKey::BVar(de_bruijn_index.to_u64().unwrap_or(0)),
             ExprView::Fvar { fvar_id } => {
@@ -342,6 +395,7 @@ impl Corpus {
             ExprView::Sort { u } => EKey::Sort(self.level(u)),
             ExprView::Const { decl_name, us } => {
                 let n = self.name(decl_name);
+                const_name = Some((n, decl_name.clone()));
                 EKey::Const(n, us.iter().map(|u| self.level(u)).collect())
             }
             ExprView::App { r#fn, arg } => EKey::App(self.expr(r#fn), self.expr(arg)),
@@ -409,6 +463,9 @@ impl Corpus {
                 self.emit_expr(id, &key);
                 self.undo.push(Undo::Expr(key.clone()));
                 self.expr_ids.insert(key, id);
+                if let Some(c) = const_name.take() {
+                    self.pending_consts.push(c);
+                }
                 id
             }
         };
@@ -534,6 +591,8 @@ pub struct Handle {
     start: Instant,
     /// The call's free-variable numbering, to record its result with (its first run only).
     canon: Option<(HashMap<u64, u64>, Vec<Obj>)>,
+    /// The environment, which the reducibility rows of the result's constants read.
+    env: slean_core::rt::views::Environment,
 }
 
 /// Starts recording a call of class `kind` (0 whnf, 1 whnfCore, 3 isDefEq) on `e` (and `s`), unless
@@ -546,6 +605,7 @@ pub fn begin(m: &MetaM<'_>, kind: usize, e: &Expr, s: Option<&Expr>) -> Option<H
     if has_mvar(e) || s.is_some_and(has_mvar) {
         return None;
     }
+    let env = m.env();
     let cfg = m.context().keyed_config();
     let c = cfg.config();
     let config_key = cfg.key();
@@ -580,7 +640,7 @@ pub fn begin(m: &MetaM<'_>, kind: usize, e: &Expr, s: Option<&Expr>) -> Option<H
                 return None;
             }
             None => {
-                corpus.commit();
+                corpus.commit(&env);
                 let i = corpus.records.len();
                 let config = format!(
                     "{{\"transparency\":{},\"zeta\":{},\"zetaDelta\":{},\"proj\":{},\"iota\":{},\"beta\":{},\"etaStruct\":{},\"key\":{}}}",
@@ -611,6 +671,7 @@ pub fn begin(m: &MetaM<'_>, kind: usize, e: &Expr, s: Option<&Expr>) -> Option<H
             index,
             start: Instant::now(),
             canon,
+            env: env.clone(),
         })
     })
 }
@@ -631,7 +692,7 @@ pub fn end(h: Handle, result: Result<CorpusResult<'_>, ()>) {
                         corpus.rollback();
                         None
                     } else {
-                        corpus.commit();
+                        corpus.commit(&h.env);
                         Some(id.to_string())
                     }
                 }
