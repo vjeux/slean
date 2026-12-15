@@ -673,17 +673,20 @@ unsafe fn finish(
         base: base_addr + data_off,
         deps,
     };
-    // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): where it sits, and how it was vouched for.
-    let in_place = r.begin as usize == r.base
-        && r.deps.iter().all(|d| d.begin == d.base_addr)
-        && lib_relocs.iter().all(|l| l.1 == 0);
-    note_read(in_place, matches!(starts, StartsOf::Walked(_)));
+    // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): whether it and its dependencies sit at
+    // their base addresses (else the reader fixes its every pointer; a heap image's closures moved
+    // with their library are fixed through its offset table alone), and how it was vouched for.
+    let at_base = r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr);
+    note_read(at_base, matches!(starts, StartsOf::Walked(_)));
     // A region file walked here, mapped from its file at its base address with each dependency at
     // its own (the reader's fast path: nothing in it is written), gives back the pages the walk
     // touched: the walk reads every one, Lean only those it needs, which fault in again from the
     // page cache (a cold import counted every region of its closure in its resident memory).
-    let release_pages =
-        is_mmap && id.is_some() && matches!(starts, StartsOf::Walked(_)) && in_place;
+    let release_pages = is_mmap
+        && id.is_some()
+        && matches!(starts, StartsOf::Walked(_))
+        && at_base
+        && lib_relocs.iter().all(|l| l.1 == 0);
     // SAFETY: the reader stays inside the data section; `madvise` drops only pages of the file's
     // private mapping that nothing wrote (`release_pages`), which read the file again when touched.
     match unsafe {
@@ -725,10 +728,10 @@ unsafe fn finish(
 static READS: [std::sync::atomic::AtomicU64; 3] =
     [const { std::sync::atomic::AtomicU64::new(0) }; 3];
 
-fn note_read(in_place: bool, walked: bool) {
+fn note_read(at_base: bool, walked: bool) {
     use std::sync::atomic::Ordering::Relaxed;
     READS[0].fetch_add(1, Relaxed);
-    if !in_place {
+    if !at_base {
         READS[1].fetch_add(1, Relaxed);
     }
     if walked {

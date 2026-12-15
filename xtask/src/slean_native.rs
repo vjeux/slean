@@ -546,9 +546,9 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
         let _ = std::fs::remove_file(&stats);
         let out = lean_run(lean, dir, &[file], &env)?;
         let line = std::fs::read_to_string(&stats).map_err(|e| format!("{stats_s}: {e}"))?;
-        // spec 038 FR4: the regions it read, at their base addresses on Linux but for a few (R.lean's
-        // warm import relocates one of its 3,342), and vouched for by the record its first run
-        // filled (none walked).
+        // spec 038 FR4: the regions it read, at their base addresses on Linux (but for one placed
+        // elsewhere because its range was taken, a rare chance: at most one in a hundred), and
+        // vouched for by the record its first run filled (none walked).
         let reads: Vec<u64> = line
             .lines()
             .find_map(|l| l.strip_prefix("region-reads "))
