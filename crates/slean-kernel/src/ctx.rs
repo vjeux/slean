@@ -83,6 +83,16 @@ pub trait ReduceCtx: Sized {
     fn reduce_app(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
         Ok(None)
     }
+
+    /// What delta unfolds the constant `c` (a `Const` term, with its universe levels) to, once
+    /// [`ReduceCtx::unfold_ok`] allowed it, in place of its definition's value: Meta's smart
+    /// unfolding (the `_sunfold` body), or another body the context chooses; the arguments of
+    /// an application of `c` are applied to it. `None`: the definition's value (the kernel's,
+    /// always).
+    #[inline(always)]
+    fn unfold(_chk: &mut Checker<'_, Self>, _c: ExprId) -> Option<ExprId> {
+        None
+    }
 }
 
 /// The kernel's context: no metavariables, no foreign free variables, every definition and

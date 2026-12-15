@@ -2022,6 +2022,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         self.ensure_head(e).ok()?;
         let d = self.is_delta(e)?;
+        // A body the context unfolds the constant to instead (spec 014 FR18).
+        if let Some(b) = C::unfold(self, e) {
+            return Some(b);
+        }
         let value = match &*d {
             // A theorem value left out of the store that cannot be loaded is not unfolded, and a
             // rejection that follows is no verdict ([`Checker::settle`]).

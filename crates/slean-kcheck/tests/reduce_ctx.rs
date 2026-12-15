@@ -9,7 +9,9 @@ use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_kernel::tc::LocalDecl;
 use slean_kernel::{Checker, Failure};
 use slean_term::decl::ConstantInfo;
-use slean_term::{BinderInfo, ExprId, FVarId, LevelId, LevelsId, Local, NameId, TermsMut};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelsId, Local, NameId, Terms, TermsMut,
+};
 
 /// `T : Type`, `t : T` and `f : T → T := fun x => x`.
 const EXPORT: &str = concat!(
@@ -51,6 +53,8 @@ struct Meta {
     opaque: HashSet<NameId>,
     zeta: bool,
     zeta_delta: bool,
+    /// Bodies delta unfolds constants to instead of their values (smart unfolding's).
+    bodies: HashMap<NameId, ExprId>,
 }
 
 impl ReduceCtx for Meta {
@@ -80,6 +84,13 @@ impl ReduceCtx for Meta {
     fn zeta_delta(&self) -> bool {
         self.zeta_delta
     }
+
+    fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
+        match chk.st.expr_view(c) {
+            ExprView::Const(n, _) => chk.ctx.bodies.get(&n).copied(),
+            _ => None,
+        }
+    }
 }
 
 fn meta() -> Meta {
@@ -89,6 +100,7 @@ fn meta() -> Meta {
         opaque: HashSet::new(),
         zeta: true,
         zeta_delta: true,
+        bodies: HashMap::new(),
     }
 }
 
@@ -267,5 +279,35 @@ fn a_reset_declaration_gives_back_its_room() {
         let (_, t, f, _) = terms(&mut m.st);
         let ft = m.st.mk_app(f, t);
         assert_eq!(m.whnf(ft).unwrap(), t);
+    });
+}
+
+/// spec 014 FR18: a context's unfolding of a constant (smart unfolding's body) replaces the
+/// definition's value, the application's arguments applied to it.
+#[test]
+fn a_context_unfolds_constants_to_its_own_bodies() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, fname) = terms(&mut m.st);
+        let yn = m.st.mk_name_from_dotted("y");
+        let id = FOREIGN_FVAR | 3;
+        m.ctx.fvars.insert(
+            id,
+            LocalDecl {
+                name: yn,
+                ty,
+                value: None,
+                bi: BinderInfo::Default,
+            },
+        );
+        let y = m.st.mk_fvar(FVarId(id));
+        let fy = m.st.mk_app(f, y);
+        assert_eq!(m.whnf(fy).unwrap(), y);
+        let xn = m.st.mk_name_from_dotted("x");
+        let const_t = m.st.mk_lam(xn, ty, t, BinderInfo::Default);
+        m.ctx.bodies.insert(fname, const_t);
+        m.clear_caches();
+        assert_eq!(m.whnf(fy).unwrap(), t);
     });
 }
