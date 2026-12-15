@@ -1856,6 +1856,7 @@ Std.Format.MonadPrettyFormat
 Std.HashMap
 Std.HashSet
 Std.Internal.Parsec.Error
+Std.Internal.Parsec.Input
 Std.Internal.Parsec.ParseResult
 Std.Iter
 Std.IterM
@@ -1896,7 +1897,12 @@ Std.Tactic.BVDecide.BoolExpr
 Std.Tactic.BVDecide.Gate
 Std.Tactic.BVDecide.LRAT.Action
 Std.Tactic.BVDecide.Return
+Std.Time.Awareness
 Std.Time.DateTime
+Std.Time.FormatConfig
+Std.Time.FormatPart
+Std.Time.GenericFormat
+Std.Time.Modifier
 Std.Time.PlainDate
 Std.Time.TimeZone.ZoneRules
 Std.Time.Timestamp

@@ -648,3 +648,104 @@ pub fn walk_dir(p: FilePath, enter: Obj) -> IoResult<LArray<FilePath>> {
     walk_dir_go(p, Closure::cast_ref(&enter), &mut acc)?;
     Ok(LArray::from_vec(acc))
 }
+
+/// `unsafeIO fn` (`unsafeEIO fn`): the action run now, its result as an `Except`.
+pub fn unsafe_io(f: Obj) -> Except<Error, Obj> {
+    match decode_est_out(Closure::cast_ref(&f).apply1(Obj::boxed(0))) {
+        Ok(a) => Except::ok(a),
+        Err(e) => Except::error(Error::from_obj(e)),
+    }
+}
+
+lean_obj::import! {
+    /// `instMonadEIO`'s methods' boxed entries (the ports below), as closures.
+    pap fn eio_map_pap() -> Closure = "l_instMonadEIO___aux__1___boxed" / 6;
+    pap fn eio_map_const_pap() -> Closure = "l_instMonadEIO___aux__3___boxed" / 6;
+    pap fn eio_pure_pap() -> Closure = "l_instMonadEIO___aux__5___boxed" / 4;
+    pap fn eio_seq_pap() -> Closure = "l_instMonadEIO___aux__7___boxed" / 6;
+    pap fn eio_seq_left_pap() -> Closure = "l_instMonadEIO___aux__9___boxed" / 6;
+    pap fn eio_seq_right_pap() -> Closure = "l_instMonadEIO___aux__11___boxed" / 6;
+    pap fn eio_bind_pap() -> Closure = "l_instMonadEIO___aux__13___boxed" / 6;
+}
+
+/// The dictionary `instMonadEIO` returns, built once as compiled code builds its closed term:
+/// closures over its methods' entries, each given its erased first argument (no Rust closures:
+/// an import image may hold the dictionary).
+static INST_MONAD_EIO: lean_obj::LeanLazy<lean_types::init::prelude::Monad<Obj>> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::prelude::{
+            Applicative, ApplicativeApi as _, Bind, BindApi as _, Functor, FunctorApi as _, Monad,
+            MonadApi as _, Pure, PureApi as _, Seq, SeqApi as _, SeqLeft, SeqLeftApi as _,
+            SeqRight, SeqRightApi as _,
+        };
+        let m = |c: Closure| c.apply1(Obj::boxed(0));
+        Monad::mk(
+            Applicative::mk(
+                Functor::mk(m(eio_map_pap()), m(eio_map_const_pap())),
+                Pure::mk(m(eio_pure_pap())),
+                Seq::mk(m(eio_seq_pap())),
+                SeqLeft::mk(m(eio_seq_left_pap())),
+                SeqRight::mk(m(eio_seq_right_pap())),
+            ),
+            Bind::mk(m(eio_bind_pap())),
+        )
+    });
+
+/// `instMonadEIO` (`Monad (EIO ε)`).
+pub fn inst_monad_eio() -> lean_types::init::prelude::Monad<Obj> {
+    INST_MONAD_EIO.get().clone()
+}
+
+/// Runs an EIO action.
+fn run_eio(x: &Obj) -> Result<Obj, Obj> {
+    decode_est_out(Closure::cast_ref(x).apply1(Obj::boxed(0)))
+}
+
+/// Runs an EIO action of the unit argument (`Seq`'s second argument).
+fn run_eio_thunk(x: &Obj) -> Result<Obj, Obj> {
+    decode_est_out(Closure::cast_ref(x).apply2(Obj::boxed(0), Obj::boxed(0)))
+}
+
+/// `instMonadEIO`'s `map` (`instMonadEIO._aux_1`).
+pub fn inst_monad_eio_map(f: Obj, x: Obj) -> Result<Obj, Obj> {
+    let a = run_eio(&x)?;
+    Ok(Closure::cast_ref(&f).apply1(a))
+}
+
+/// `instMonadEIO`'s `mapConst` (`instMonadEIO._aux_3`).
+pub fn inst_monad_eio_map_const(b: Obj, x: Obj) -> Result<Obj, Obj> {
+    run_eio(&x)?;
+    Ok(b)
+}
+
+/// `instMonadEIO`'s `seq` (`instMonadEIO._aux_7`).
+pub fn inst_monad_eio_seq(mf: Obj, mx: Obj) -> Result<Obj, Obj> {
+    let f = run_eio(&mf)?;
+    let a = run_eio_thunk(&mx)?;
+    Ok(Closure::cast_ref(&f).apply1(a))
+}
+
+/// `instMonadEIO`'s `seqLeft` (`instMonadEIO._aux_9`).
+pub fn inst_monad_eio_seq_left(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
+    let a = run_eio(&ma)?;
+    run_eio_thunk(&mb)?;
+    Ok(a)
+}
+
+/// `instMonadEIO`'s `seqRight` (`instMonadEIO._aux_11`).
+pub fn inst_monad_eio_seq_right(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
+    run_eio(&ma)?;
+    run_eio_thunk(&mb)
+}
+
+/// `instMonadEIO`'s `pure` (`instMonadEIO._aux_5`): `fun a => EStateM.pure a`.
+pub fn inst_monad_eio_pure(a: Obj) -> Result<Obj, Obj> {
+    Ok(a)
+}
+
+/// `instMonadEIO`'s `bind` (`instMonadEIO._aux_13`): runs `x`, then `f` on its value; an error
+/// stops there.
+pub fn inst_monad_eio_bind(x: Obj, f: Obj) -> Result<Obj, Obj> {
+    let a = run_eio(&x)?;
+    decode_est_out(Closure::cast_ref(&f).apply2(a, Obj::boxed(0)))
+}

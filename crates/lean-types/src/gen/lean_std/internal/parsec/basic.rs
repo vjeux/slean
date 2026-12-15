@@ -13,6 +13,20 @@ lean_inductive! {
     }
 }
 
+lean_structure! {
+    "Std.Internal.Parsec.Input" Input InputView InputApi [T0]
+    tag 0 shape(6, 0)
+    mk "Std.Internal.Parsec.Input.mk" [0 [pos, next, curr, has_next, next_prime, curr_prime] 0 []]
+    {
+        "pos" pos: obj(lean_obj::Obj, 0) with with_pos;
+        "next" next: obj(lean_obj::Obj, 1) with with_next;
+        "curr" curr: obj(lean_obj::Obj, 2);
+        "hasNext" has_next: obj(lean_obj::Obj, 3);
+        "next'" next_prime: obj(lean_obj::Obj, 4);
+        "curr'" curr_prime: obj(lean_obj::Obj, 5);
+    }
+}
+
 lean_inductive! {
     "Std.Internal.Parsec.ParseResult" ParseResult ParseResultView ParseResultApi [T0, T1]
     boxed {
@@ -34,6 +48,7 @@ pub mod kinds {
     #[lean(ctor = "other", variant = Other, mk = <crate::lean_std::internal::parsec::basic::Error as crate::lean_std::internal::parsec::basic::ErrorApi>::other(s), fields(s: lean_obj::LString = "s"))]
     #[lean(reprctor = "Std.Internal.Parsec.Error.other", variant = Other, args(s))]
     pub struct Error;
+    pub struct Input<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Repr)]
     #[lean(name = "Std.Internal.Parsec.ParseResult", rust = crate::lean_std::internal::parsec::basic::ParseResult<T0, T1>, inductive)]
     #[lean(ctor = "success", variant = Success, mk = <crate::lean_std::internal::parsec::basic::ParseResult<T0, T1> as crate::lean_std::internal::parsec::basic::ParseResultApi<T0, T1>>::success(pos, res), fields(pos: T1 = "pos", res: T0 = "res"))]

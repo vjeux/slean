@@ -940,6 +940,7 @@ Lean.Meta.Tactic.Grind.SimpUtil
 Lean.Meta.Sym.Simp.Attr
 Lean.Meta.Sym.Simp.Goal
 Std.Time.Format
+Std.Time.Zoned.RecurringRule
 Lean.Meta.Tactic.BVDecide.Attr
 Lean.Meta.Tactic.BVDecide.TacticContext
 Lean.Meta.Tactic.BVDecide.Normalize

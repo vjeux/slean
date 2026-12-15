@@ -5,7 +5,8 @@
 //! `MM-dd-uuuu` and `uuuu-MM-dd` date parsers, with Lean's own error messages (`offset N: …`).
 //! The date arithmetic is Std/Time/Date/PlainDate.lean's.
 
-use lean_obj::{Int, LString, LThunk, Value as _};
+use lean_obj::{Int, LString, LThunk, Obj, Value as _};
+use lean_types::OptionApi as _;
 use lean_types::init::prelude::{Except, ExceptApi as _};
 use lean_types::lean_std::time::date::plain_date::{PlainDate, PlainDateApi as _};
 use lean_types::lean_std::time::date_time::plain_date_time::{
@@ -945,6 +946,22 @@ pub fn plain_date_parse(input: LString) -> Except<LString, PlainDate> {
             Int::from_i64(d).into_obj(),
         )),
         Err(e) => Except::error(LString::new(&format!("offset {}: {}", e.at, e.msg))),
+    }
+}
+
+/// `Std.Time.PlainDate.fromSQLDateString`'s builder (`fun y m d => PlainDate.ofYearMonthDay? y m
+/// d`): the date when `d` fits `m` of `y`.
+pub fn from_sql_date_string_lam(year: Obj, month: Obj, day: Obj) -> Obj {
+    let (y, m, d) = (
+        Int::cast_ref(&year).to_i64().unwrap_or(0),
+        Int::cast_ref(&month).to_i64().unwrap_or(0),
+        Int::cast_ref(&day).to_i64().unwrap_or(0),
+    );
+    if d <= days_in_month(is_leap(y), m) {
+        let date = PlainDate::mk(Int::from_obj(year), month, day);
+        lean_types::Option::some(date).into_obj()
+    } else {
+        lean_types::Option::<PlainDate>::none().into_obj()
     }
 }
 

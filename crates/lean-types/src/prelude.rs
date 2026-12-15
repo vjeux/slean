@@ -2088,6 +2088,7 @@ pub use crate::generated::lean_std::http::protocol::h1::redirect::RedirectOutcom
 pub use crate::generated::lean_std::http::protocol::h1::redirect::RedirectPlanApi as _;
 pub use crate::generated::lean_std::http::protocol::h1::writer::StateApi as _;
 pub use crate::generated::lean_std::internal::parsec::basic::ErrorApi as _;
+pub use crate::generated::lean_std::internal::parsec::basic::InputApi as _;
 pub use crate::generated::lean_std::internal::parsec::basic::ParseResultApi as _;
 pub use crate::generated::lean_std::internal::uv::system::CPUInfoApi as _;
 pub use crate::generated::lean_std::internal::uv::system::CPUTimesApi as _;
@@ -2141,6 +2142,7 @@ pub use crate::generated::lean_std::time::date_time::plain_date_time::PlainDateT
 pub use crate::generated::lean_std::time::date_time::timestamp::TimestampApi as _;
 pub use crate::generated::lean_std::time::date_time::wall_time::WallTimeApi as _;
 pub use crate::generated::lean_std::time::duration::DurationApi as _;
+pub use crate::generated::lean_std::time::format::basic::AwarenessApi as _;
 pub use crate::generated::lean_std::time::format::basic::FormatConfigApi as _;
 pub use crate::generated::lean_std::time::format::basic::FormatPartApi as _;
 pub use crate::generated::lean_std::time::format::basic::GenericFormatApi as _;

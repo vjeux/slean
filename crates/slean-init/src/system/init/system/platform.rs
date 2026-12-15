@@ -21,3 +21,10 @@ pub fn is_linux() -> u8 {
 pub fn is_emscripten() -> u8 {
     lean_calls::init::system::platform::get_is_emscripten(lean_obj::Obj::boxed(0)) as u8
 }
+
+/// `System.Platform.target` (a constant): `getTarget ()`, the target triple the runtime was built
+/// for. `getTarget`'s C function is a `static inline` of lean.h (`LEAN_PLATFORM_TARGET`), so the
+/// constant reads the runtime's copy of that string.
+pub fn target() -> lean_obj::LString {
+    lean_obj::LString::new(slean_rt::lean::LEAN_PLATFORM_TARGET)
+}

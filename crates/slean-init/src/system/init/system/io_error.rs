@@ -133,9 +133,17 @@ pub fn mk_time_expired(os_code: u32, details: LString) -> Error {
     Error::time_expired(os_code, details)
 }
 
-/// `downCaseFirst s` (private): `s.decapitalize`, the first character lowered (`Char.toLower`
-/// lowers ASCII letters only).
-fn down_case_first(s: &str) -> String {
+/// `IO.Error.downCaseFirst s` (private): `s.decapitalize`, the first character lowered
+/// (`Char.toLower` lowers ASCII letters only); the string itself when nothing changes.
+pub fn down_case_first(s: LString) -> LString {
+    match s.as_str().chars().next() {
+        Some(c) if c.is_ascii_uppercase() => LString::new(&down_case_first_str(s.as_str())),
+        _ => s,
+    }
+}
+
+/// [`down_case_first`] on a Rust string.
+fn down_case_first_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars();
     if let Some(c) = chars.next() {
@@ -152,12 +160,12 @@ pub fn fopen_error_to_string(
     code: u32,
     details: Option<LString>,
 ) -> LString {
-    let gist = down_case_first(gist.as_str());
+    let gist = down_case_first_str(gist.as_str());
     let file = file.as_str();
     LString::new(&match details.get() {
         Some(d) => format!(
             "{gist} (error code: {code}, {})\n  file: {file}",
-            down_case_first(d.as_str())
+            down_case_first_str(d.as_str())
         ),
         None => format!("{gist} (error code: {code})\n  file: {file}"),
     })
@@ -165,11 +173,11 @@ pub fn fopen_error_to_string(
 
 /// `IO.Error.otherErrorToString gist code details?`.
 pub fn other_error_to_string(gist: LString, code: u32, details: Option<LString>) -> LString {
-    let gist = down_case_first(gist.as_str());
+    let gist = down_case_first_str(gist.as_str());
     LString::new(&match details.get() {
         Some(d) => format!(
             "{gist} (error code: {code}, {})",
-            down_case_first(d.as_str())
+            down_case_first_str(d.as_str())
         ),
         None => format!("{gist} (error code: {code})"),
     })
@@ -284,10 +292,10 @@ mod tests {
     #[test]
     fn down_case_first_lowers_an_ascii_capital_only() {
         assert_eq!(
-            super::down_case_first("Permission denied"),
+            super::down_case_first_str("Permission denied"),
             "permission denied"
         );
-        assert_eq!(super::down_case_first("Éclair"), "Éclair");
-        assert_eq!(super::down_case_first(""), "");
+        assert_eq!(super::down_case_first_str("Éclair"), "Éclair");
+        assert_eq!(super::down_case_first_str(""), "");
     }
 }
