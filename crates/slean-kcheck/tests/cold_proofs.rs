@@ -289,3 +289,98 @@ fn two_exports_decode_on_one_thread() {
         }
     }
 }
+
+/// An export whose reader chunks alternate between lines with no expression the store holds
+/// (theorems whose value is one proof written before) and lines of one definition's value (a
+/// chain of `idT` applications, which the store holds), `rounds` times.
+fn alternating(rounds: usize) -> String {
+    let mut s = String::new();
+    s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n");
+    s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"t\"}}\n");
+    s.push_str("{\"in\":3,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
+    s.push_str("{\"in\":4,\"str\":{\"pre\":0,\"str\":\"idT\"}}\n");
+    s.push_str("{\"ie\":0,\"sort\":0}\n");
+    s.push_str("{\"const\":{\"name\":1,\"us\":[]},\"ie\":1}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n");
+    s.push_str("{\"bvar\":0,\"ie\":2}\n");
+    s.push_str(
+        "{\"ie\":3,\"lam\":{\"binderInfo\":\"default\",\"body\":2,\"name\":3,\"type\":1}}\n",
+    );
+    s.push_str(
+        "{\"forallE\":{\"binderInfo\":\"default\",\"body\":1,\"name\":3,\"type\":1},\"ie\":4}\n",
+    );
+    s.push_str(
+        "{\"def\":{\"all\":[4],\"hints\":{\"regular\":1},\"levelParams\":[],\"name\":4,\"safety\":\"safe\",\"type\":4,\"value\":3}}\n",
+    );
+    s.push_str("{\"const\":{\"name\":2,\"us\":[]},\"ie\":5}\n");
+    s.push_str("{\"const\":{\"name\":4,\"us\":[]},\"ie\":6}\n");
+    // The theorems' proof, `(fun x : T => x) t`: only theorems name it.
+    s.push_str("{\"app\":{\"arg\":5,\"fn\":3},\"ie\":7}\n");
+    let (mut next_expr, mut next_name, mut chain) = (8u64, 5u64, 5u64);
+    for r in 0..rounds {
+        for i in 0..15_000 {
+            writeln!(
+                s,
+                "{{\"in\":{next_name},\"str\":{{\"pre\":0,\"str\":\"th_{r}_{i}\"}}}}"
+            )
+            .unwrap();
+            writeln!(
+                s,
+                "{{\"thm\":{{\"all\":[{next_name}],\"levelParams\":[],\"name\":{next_name},\"type\":1,\"value\":7}}}}"
+            )
+            .unwrap();
+            next_name += 1;
+        }
+        for _ in 0..30_000 {
+            writeln!(
+                s,
+                "{{\"app\":{{\"arg\":{chain},\"fn\":6}},\"ie\":{next_expr}}}"
+            )
+            .unwrap();
+            chain = next_expr;
+            next_expr += 1;
+        }
+        writeln!(
+            s,
+            "{{\"in\":{next_name},\"str\":{{\"pre\":0,\"str\":\"d_{r}\"}}}}"
+        )
+        .unwrap();
+        writeln!(
+            s,
+            "{{\"def\":{{\"all\":[{next_name}],\"hints\":{{\"regular\":1}},\"levelParams\":[],\"name\":{next_name},\"safety\":\"safe\",\"type\":1,\"value\":{chain}}}}}"
+        )
+        .unwrap();
+        next_name += 1;
+    }
+    s
+}
+
+/// spec 014 FR26: a chunk of the reader holding no expression the store keeps (its expressions
+/// left out, or none) comes between chunks that do; read on many threads, again and again, the
+/// store holds every expression it must (a chunk with nothing to build once took the place of the
+/// next one's, and the read never ended: gruszka-verify on the RH export, Dec 15).
+#[test]
+fn chunks_holding_nothing_do_not_stop_the_read() {
+    let text = alternating(6);
+    let dir = std::env::temp_dir().join(format!("slean-cold-chunks-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let path = dir.join("export.ndjson");
+    std::fs::write(&path, &text).expect("write the export");
+    let want = 8 + 6 * 30_000 - 1;
+    for round in 0..12 {
+        for cold in [true, false] {
+            let opts = ReadOptions {
+                cold_proofs: cold,
+                ..ReadOptions::default()
+            };
+            let ex = read_file_with(&path, 8, opts).expect("read the export");
+            assert_eq!(ex.decls.len(), 6 * 15_001 + 3, "round {round}");
+            match &ex.cold {
+                Some(c) => assert_eq!(c.held().0 as u64, want, "round {round}"),
+                None => assert!(!cold, "round {round}: nothing left out"),
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
