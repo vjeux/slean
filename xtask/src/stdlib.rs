@@ -622,7 +622,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
     // libleanshared for every Lean version, its static runtime in place of the stock static
     // libraries for the default one.
-    if let Some(shared) = &shared_out {
+    // (local experiment: a static-relocation build links its binary without -pie, which the
+    // wrapper needs to link the library from the same objects; such a toolchain keeps stock's.)
+    let static_reloc = codegen.iter().any(|f| f == "-Crelocation-model=static");
+    if let Some(shared) = shared_out
+        .as_ref()
+        .filter(|s| !(static_reloc && !s.is_file()))
+    {
         if !shared.is_file() {
             return Err(format!(
                 "spec 035 FR10: the binary's link wrote no {}",
