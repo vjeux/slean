@@ -50,7 +50,7 @@ pub fn num_args(stx: &Syntax) -> usize {
 
 /// `Syntax.isOfKind stx k`.
 pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// `Syntax.matchesNull stx n`: a null node of `n` arguments.
@@ -78,12 +78,12 @@ pub fn null_kind() -> Name {
 
 /// `Syntax.matchesIdent stx id`.
 pub fn matches_ident(stx: &Syntax, id: &Name) -> bool {
-    lean_calls::init::prelude::matches_ident(stx, id)
+    slean_init::core_data::init::prelude::syntax_matches_ident(stx, id)
 }
 
 /// `Syntax.getId stx`.
 pub fn get_id(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_id(stx)
+    slean_init::core_data::init::prelude::syntax_get_id(stx)
 }
 
 /// `Syntax.getOptional? stx`: the argument of a one-argument null node.
@@ -123,7 +123,7 @@ impl Quot {
     /// A quotation run with reference `ref`, main module and current macro scope.
     pub fn new(r#ref: &Syntax, main_module: Name, scp: Nat) -> Self {
         Quot {
-            info: lean_calls::init::prelude::from_ref(r#ref, false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(r#ref, false),
             main_module,
             scp,
         }
@@ -149,8 +149,8 @@ impl Quot {
     pub fn ident_pre(&self, raw: &str, val: Name, preresolved: Vec<Preresolved>) -> Syntax {
         Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(raw)),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 val,
                 self.scp.clone(),
@@ -161,22 +161,25 @@ impl Quot {
 
     /// A quoted identifier naming no global (a local, hygienic name), e.g. `lhs`.
     pub fn ident(&self, raw: &str) -> Syntax {
-        let val = lean_calls::init::meta::defs::string_to_name(LString::new(raw));
+        let val = slean_init::core_data::init::meta::defs::string_to_name(LString::new(raw));
         self.ident_pre(raw, val, Vec::new())
     }
 
     /// A quoted identifier naming the global declaration `n` (`.decl n []` preresolved), written
     /// `raw` in the quotation.
     pub fn global(&self, raw: &str, n: Name) -> Syntax {
-        let val = lean_calls::init::meta::defs::string_to_name(LString::new(raw));
+        let val = slean_init::core_data::init::meta::defs::string_to_name(LString::new(raw));
         self.ident_pre(raw, val, vec![Preresolved::decl(n, List::nil())])
     }
 }
 
 /// `quote n` for a numeral: `Syntax.mkNumLit (toString n)` (no source information).
 pub fn quote_nat(n: &Nat) -> Syntax {
-    lean_calls::init::meta::defs::mk_num_lit(LString::new(&n.to_string()), SourceInfo::none())
-        .into_syntax_raw()
+    slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
+        LString::new(&n.to_string()),
+        SourceInfo::none(),
+    )
+    .into_syntax_raw()
 }
 
 trait IntoSyntaxRaw {
@@ -191,20 +194,24 @@ impl IntoSyntaxRaw for lean_types::init::prelude::TSyntax {
 /// `quote n` for a name: the escaped name literal `` `a.b `` when the name allows it, else its
 /// `Name.mkStr …` term (`quoteNameMk`); no source information.
 pub fn quote_name(n: &Name) -> Syntax {
-    match lean_calls::init::meta::defs::get_escaped_name_parts_q(List::nil(), n.clone()).get() {
+    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(List::nil(), n.clone())
+        .get()
+    {
         Some(parts) => {
             let ss: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = lean_calls::init::meta::defs::mk_name_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
                 LString::new(&format!("`{}", ss.join("."))),
                 SourceInfo::none(),
             );
-            let node = lean_calls::init::prelude::mk_node(
+            let node = slean_init::core_data::init::prelude::mk_node(
                 name(&["Lean", "Parser", "Term", "quotedName"]),
                 LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
             );
             Syntax::from_obj(node.into_obj())
         }
-        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n.clone()).into_obj()),
+        None => Syntax::from_obj(
+            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
+        ),
     }
 }
 
@@ -214,8 +221,8 @@ impl Quot {
     pub fn hygiene_ident(&self, open_namespaces: &[&[&str]]) -> Syntax {
         Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new("")),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 Name::anonymous(),
                 self.scp.clone(),

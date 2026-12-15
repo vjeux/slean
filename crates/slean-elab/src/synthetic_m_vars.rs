@@ -153,7 +153,7 @@ pub fn get_some_synthetic_mvars_ref(m: &mut TermM<'_>) -> TermResult<Syntax> {
     for mvar_id in pending.iter() {
         let decl = crate::term::term_elab_m::get_synthetic_mvar_decl_q(m, mvar_id)?;
         if let Some(d) = decl.get() {
-            if lean_calls::init::prelude::syntax_get_pos_q(d.stx(), false)
+            if slean_init::core_data::init::prelude::syntax_get_pos_q(d.stx(), false)
                 .get()
                 .is_some()
             {
@@ -347,14 +347,14 @@ pub(crate) mod typed {
             let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
             let reuse = crate::quot::name(&["trace", "Elab", "reuse"]);
             if slean_data::data::options::get_bool(&opts, &reuse, false) {
-                let f = lean_calls::init::data::format::syntax::format_stx(
+                let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     old.stx().clone(),
                     lean_types::Option::none(),
                     false,
                 );
-                let s = lean_calls::init::data::format::basic::pretty(
+                let s = slean_init::core_data::init::data::format::basic::pretty(
                     f,
-                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                     lean_obj::Nat::from_u64(0),
                     lean_obj::Nat::from_u64(0),
                 );
@@ -1939,7 +1939,7 @@ fn run_tactic_exporting(
                             });
                             lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
                                 t,
-                                lean_calls::init::prelude::get_arg(
+                                slean_init::core_data::init::prelude::syntax_get_arg(
                                     &code2,
                                     &lean_obj::Nat::small(0),
                                 ),

@@ -154,9 +154,9 @@ pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
         m.inner_mut(),
         lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
     )?;
-    let sig = lean_calls::init::data::format::basic::pretty(
+    let sig = slean_init::core_data::init::data::format::basic::pretty(
         fmt,
-        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
         lean_obj::Nat::small(0),
         lean_obj::Nat::small(0),
     );
@@ -567,11 +567,13 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
                 Name::anonymous(),
                 LString::new(&format!(
                     "_recall_{}",
-                    lean_calls::init::data::to_string::name::to_string(fresh, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(fresh, true)
+                        .as_str()
                 )),
             );
             let new_id = Syntax::from_obj(
-                lean_calls::init::meta::defs::mk_ident_from(&id, recall_name, false).into_obj(),
+                slean_init::core_data::init::meta::defs::mk_ident_from(&id, recall_name, false)
+                    .into_obj(),
             );
             let (nid, s, v) = (new_id.clone(), sig.clone(), val.clone());
             with_scope_opts(

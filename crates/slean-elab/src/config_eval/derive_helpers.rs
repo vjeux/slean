@@ -95,7 +95,7 @@ pub fn use_ctor(ival: &InductiveVal, ctor: &Name) -> bool {
     let NameView::Str { pre, .. } = ctor.view() else {
         return false;
     };
-    !lean_calls::init::prelude::has_macro_scopes(ctor)
+    !slean_init::core_data::init::prelude::name_has_macro_scopes(ctor)
         && !slean_core::private_name::is_private_name(ctor)
         && pre == ival.to_constant_val().name()
 }

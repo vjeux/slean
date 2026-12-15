@@ -267,27 +267,31 @@ pub fn init_fn_add(
     let syntax_error = |m: &mut CoreM<'_>| -> CoreResult<Obj> {
         slean_core::rt::monad_env::throw_error(m, text("Invalid `[inherit_doc]` attribute syntax"))
     };
-    let arg =
-        |s: &Syntax, i: u64| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::from_u64(i));
-    if !lean_calls::init::prelude::is_of_kind(
+    let arg = |s: &Syntax, i: u64| {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::from_u64(i))
+    };
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &name(&["Lean", "Parser", "Attr", "simple"]),
     ) {
         return syntax_error(m);
     }
     let head = arg(&stx, 0);
-    if !lean_calls::init::prelude::matches_ident(&head, &attr_name) {
+    if !slean_init::core_data::init::prelude::syntax_matches_ident(&head, &attr_name) {
         return syntax_error(m);
     }
     let rest = arg(&stx, 1);
-    let id = if lean_calls::init::meta::defs::is_none(&rest) {
+    let id = if slean_init::core_data::init::meta::defs::syntax_is_none(&rest) {
         None
     } else {
-        if !lean_calls::init::prelude::matches_null(rest.clone(), &lean_obj::Nat::from_u64(1)) {
+        if !slean_init::core_data::init::prelude::syntax_matches_null(
+            rest.clone(),
+            &lean_obj::Nat::from_u64(1),
+        ) {
             return syntax_error(m);
         }
         let id = arg(&rest, 0);
-        if !lean_calls::init::prelude::is_of_kind(id.clone(), &name(&["ident"])) {
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(id.clone(), &name(&["ident"])) {
             return syntax_error(m);
         }
         Some(id)

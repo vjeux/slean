@@ -100,8 +100,10 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         return unsupported();
     }
     let rhs = arg(&tail, 3);
-    let r =
-        lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![tk.clone(), rhs.clone()]));
+    let r = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+        tk.clone(),
+        rhs.clone(),
+    ]));
     cmd_with_ref(m, &r, |m| {
         let prio_obj = lean_types::Option::from_option(
             prio_q
@@ -164,7 +166,7 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
             ],
         );
         let kind = elab_syntax(m, syntax_cmd)?;
-        let pat = lean_calls::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
+        let pat = slean_init::core_data::init::prelude::mk_node(kind, LArray::from_vec(pat_args))
             .raw()
             .clone();
         // elide `scoped` for `macro_rules`
@@ -182,7 +184,9 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         let quot = |q: &Quot, t: Syntax| q.node(term("quot"), vec![q.atom("`("), t, q.atom(")")]);
         let new_rhs = if args(&rhs).len() == 1 {
             let body = arg(&rhs, 0);
-            let catn = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&cat));
+            let catn = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &crate::quot::get_id(&cat),
+            );
             let raw_id = q.ident_pre(
                 "TSyntax.raw",
                 name(&["TSyntax", "raw"]),

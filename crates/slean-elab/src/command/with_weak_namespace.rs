@@ -90,7 +90,7 @@ pub fn elab_with_weak_namespace(
         return Err(unsupported());
     }
     let cmd = crate::quot::arg(stx, 2);
-    let id = lean_calls::init::prelude::get_id(&ns);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(&ns);
     with_weak_namespace(m, id, |m| crate::command::elab_command(m, cmd))
 }
 

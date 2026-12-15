@@ -154,7 +154,7 @@ pub fn expand_ensure_eval_term_expr_instance(
     let v = q.null(vis.into_iter().collect());
     let kw = |s: &str| {
         Syntax::atom(
-            lean_calls::init::prelude::from_ref(&tk, false),
+            slean_init::core_data::init::prelude::source_info_from_ref(&tk, false),
             lean_obj::LString::new(s),
         )
     };
@@ -240,7 +240,9 @@ pub fn mk_eval_config_item_view(entries: Option<&Syntax>) -> R<EvalConfigItemVie
             let e0 = arg(entry, 0);
             if is_of_kind(&e0, &ce("configEntryOmit")) {
                 for f in sep_elems(&arg(&e0, 1)) {
-                    let n = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&f));
+                    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                        &crate::quot::get_id(&f),
+                    );
                     omit_fields.push(lean_types::Prod::new(
                         lean_types::init::prelude::TSyntax::from_obj(f.into_obj()),
                         n,
@@ -259,8 +261,9 @@ pub fn mk_eval_config_item_view(entries: Option<&Syntax>) -> R<EvalConfigItemVie
                         return unsupported();
                     }
                     let star = arg(&k0, 1);
-                    let n =
-                        lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&id));
+                    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                        &crate::quot::get_id(&id),
+                    );
                     if matches_null(&star, 0) {
                         (n, EvalConfigItemHandlerKind::Exact)
                     } else if matches_null(&star, 2) {
@@ -408,7 +411,7 @@ pub fn get_bracketed_binder_args(
                 is_of_kind(&id, &ident).then(|| vec![id])
             } else if matches_null(&o, 0) {
                 Some(vec![
-                    lean_calls::init::meta::defs::mk_hole(stx, false)
+                    slean_init::core_data::init::meta::defs::mk_hole(stx, false)
                         .raw()
                         .clone(),
                 ])
@@ -492,7 +495,7 @@ fn decl_only(n: Name) -> Vec<Preresolved> {
 }
 
 fn mk_ident(n: &[&str]) -> Syntax {
-    lean_calls::init::meta::defs::lean_mk_ident(name(n))
+    slean_init::core_data::init::meta::defs::mk_ident(name(n))
         .raw()
         .clone()
 }
@@ -571,9 +574,9 @@ pub fn mk_elab_config_cmd(
     binders: &[Syntax],
     entries: Option<Syntax>,
 ) -> MResult<Syntax> {
-    let fn_name = lean_calls::init::meta::defs::mk_ident_from(
+    let fn_name = slean_init::core_data::init::meta::defs::mk_ident_from(
         elab_name,
-        lean_calls::init::prelude::name_append(
+        slean_init::core_data::init::prelude::name_append(
             crate::quot::get_id(elab_name),
             name(&["evalConfigItem"]),
         ),
@@ -614,7 +617,7 @@ pub fn mk_elab_config_cmd(
         ],
     );
     let go = mk_monad_adapt(m, call)?;
-    let r = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
+    let r = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
         tk.clone(),
         elab_name.clone(),
         ty.clone(),
@@ -650,8 +653,9 @@ pub fn mk_elab_config_cmd(
                 q.null(vec![]),
             ],
         );
-        let none_null = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![]));
-        let decl_id = lean_calls::init::prelude::mk_node(
+        let none_null =
+            slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![]));
+        let decl_id = slean_init::core_data::init::prelude::mk_node(
             ck("declId"),
             lean_obj::LArray::from_vec(vec![elab_name.clone(), none_null]),
         )
@@ -868,10 +872,10 @@ fn declare(
     let Some((doc, vis, tk, elab_name, ty, binders, entries)) = match_declare(stx, k) else {
         return m.throw_unsupported();
     };
-    let monad = lean_calls::init::meta::defs::mk_c_ident(name(monad))
+    let monad = slean_init::core_data::init::meta::defs::mk_c_ident(name(monad))
         .raw()
         .clone();
-    let default = lean_calls::init::meta::defs::mk_c_ident(name(&[
+    let default = slean_init::core_data::init::meta::defs::mk_c_ident(name(&[
         "Bool",
         if default_true { "true" } else { "false" },
     ]))

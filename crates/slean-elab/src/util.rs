@@ -46,7 +46,7 @@ pub(crate) fn meta_with_ref<R>(
 ) -> R {
     use lean_types::lean::core_m::ContextApi;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
@@ -61,10 +61,10 @@ type MacroResult<T> = lean_types::init::prelude::Result<
 /// `Syntax.prettyPrint stx`: the reprinted source (trailing whitespace dropped), else the
 /// syntax tree.
 pub fn syntax_pretty_print(stx: Syntax) -> Format {
-    let unset = lean_calls::init::meta::defs::unset_trailing(stx.clone());
+    let unset = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.clone());
     match slean_data::vocab::syntax::reprint(unset).get().cloned() {
-        Some(s) => lean_calls::init::data::format::instances::to_format(s),
-        None => lean_calls::init::data::format::syntax::format_stx(
+        Some(s) => slean_init::core_data::init::data::format::instances::string_to_format(s),
+        None => slean_init::core_data::init::data::format::syntax::syntax_format_stx(
             stx,
             lean_types::Option::none(),
             false,
@@ -77,7 +77,9 @@ pub fn syntax_pretty_print(stx: Syntax) -> Format {
 pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Format {
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::init::prelude::NameApi as _;
-    let append = |a: &Name, b: &Name| lean_calls::init::prelude::name_append(a.clone(), b.clone());
+    let append = |a: &Name, b: &Name| {
+        slean_init::core_data::init::prelude::name_append(a.clone(), b.clone())
+    };
     let scopes: Vec<lean_obj::Nat> = view.scopes().iter().cloned().collect();
     let n = if scopes.is_empty() {
         view.name().clone()
@@ -90,7 +92,7 @@ pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Fo
         };
         scopes.into_iter().fold(base, |acc, s| Name::num(acc, s))
     };
-    Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+    Format::text(slean_init::core_data::init::data::to_string::name::name_to_string(n, true))
 }
 
 /// `mkUnusedBaseName.loop baseName currNamespace idx` (private in Lean): the first
@@ -107,8 +109,12 @@ pub fn mk_unused_base_name_loop(
     let mut m = lean_types::monad::MacroM::new(ctx, st);
     let mut idx = idx;
     loop {
-        let name = lean_calls::init::meta::defs::append_index_after(base_name.clone(), idx.clone());
-        let full = lean_calls::init::prelude::name_append(curr_namespace.clone(), name.clone());
+        let name = slean_init::core_data::init::meta::defs::name_append_index_after(
+            base_name.clone(),
+            idx.clone(),
+        );
+        let full =
+            slean_init::core_data::init::prelude::name_append(curr_namespace.clone(), name.clone());
         match lean_calls::init::prelude::has_decl_m(&mut m, full) {
             Ok(b) if b.get() => idx = idx.add(&lean_obj::Nat::from_u64(1)),
             Ok(_) => return MacroResult::ok(name, m.take_state()),
@@ -133,7 +139,7 @@ pub fn mk_unused_base_name(
     };
     match lean_calls::init::prelude::has_decl_m(
         &mut m,
-        lean_calls::init::prelude::name_append(ns.clone(), base_name.clone()),
+        slean_init::core_data::init::prelude::name_append(ns.clone(), base_name.clone()),
     ) {
         Ok(b) if b.get() => mk_unused_base_name_loop(
             base_name,
@@ -162,9 +168,11 @@ pub fn expand_opt_named_prio(
         &p,
         &crate::quot::name(&["Lean", "Parser", "Command", "namedPrio"]),
     ) {
-        return lean_calls::init::prelude::throw_unsupported::<lean_obj::Nat>(ctx, st);
+        return ::lean_obj::retype(
+            slean_init::core_data::init::prelude::macro_throw_unsupported(ctx, st),
+        );
     }
-    lean_calls::init::meta::defs::eval_prio(crate::quot::arg(&p, 3), ctx, st)
+    slean_init::core_data::init::meta::defs::eval_prio(crate::quot::arg(&p, 3), ctx, st)
 }
 
 /// `checkSyntaxNodeKindAtCurrentNamespaces k`: `k` resolved as a syntax node kind in the current
@@ -193,7 +201,8 @@ pub fn syntax_node_kind_of_attr_param(
         Err(e) if recoverable(&e) => {}
         r => return r,
     }
-    let full = lean_calls::init::prelude::name_append(default_parser_namespace, k.clone());
+    let full =
+        slean_init::core_data::init::prelude::name_append(default_parser_namespace, k.clone());
     match core_check_syntax_node_kind(m, full) {
         Err(e) if recoverable(&e) => {}
         r => return r,
@@ -234,7 +243,7 @@ pub fn expand_macro_impl_q(
     };
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi as _, OLeanEntryApi as _};
     type Ex = lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>;
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let entries = slean_env::keyed_decls_attribute::get_entries(
         crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
         env,
@@ -488,7 +497,7 @@ pub fn throw_error_with_nested_errors_red_arg(
         .clone()
         .into_obj();
     let f = logging_paps::nested(inst_monad.clone(), inst_log);
-    let msgs = lean_calls::init::data::array::basic::map_m_unsafe::<lean_obj::Obj, lean_obj::Obj>(
+    let msgs = slean_init::core_data::init::data::array::basic::array_map_m_unsafe(
         lean_obj::Value::from_obj(inst_monad.clone()),
         f.into_obj(),
         lean_obj::Value::from_obj(exs),
@@ -758,8 +767,10 @@ pub fn nested_exception_at_pos(
     use lean_types::init::prelude::{PosRaw, PosRawApi as _};
     use lean_types::lean::exception::Exception;
     let e = Exception::cast_ref(&ex);
-    let ex_pos =
-        lean_calls::init::prelude::syntax_get_pos_q(&slean_env::exception::get_ref(e), false);
+    let ex_pos = slean_init::core_data::init::prelude::syntax_get_pos_q(
+        &slean_env::exception::get_ref(e),
+        false,
+    );
     match ex_pos.get().cloned() {
         Some(p) if p.byte_idx() != PosRaw::cast_ref(pos).byte_idx() => {
             let k = nested_exception_paps::with_position(p.into_obj(), ex, to_pure);
@@ -1033,7 +1044,8 @@ pub fn check_syntax_node_kind_at_namespaces_red_arg(
                 k.clone(),
                 pre.clone().into_obj(),
             );
-            let full = lean_calls::init::prelude::name_append(ns.clone(), Name::from_obj(k));
+            let full =
+                slean_init::core_data::init::prelude::name_append(ns.clone(), Name::from_obj(k));
             let x =
                 check_syntax_node_kind_red_arg(inst_monad, inst_env, inst_error, full.into_obj());
             lean_obj::closure::Closure::cast_ref(&try_catch).apply(vec![
@@ -1589,7 +1601,7 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
         ResultView::Error { a0: ex, .. } => match ex.view() {
             ExceptionView::Error { a0: r#ref, a1: msg } => {
                 if msg.as_str()
-                    == lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                    == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
                         .get()
                         .as_str()
                 {
@@ -1760,9 +1772,9 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
     match r.view() {
         ResultView::Error { a0: ex, .. } => Err(match ex.view() {
             ExceptionView::Error { a0: r#ref, a1: msg } => {
-                if msg.as_str() == lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_str() {
+                if msg.as_str() == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_str() {
                     // throwMaxRecDepthAt ref
-                    lean_types::lean::exception::Exception::error(r#ref.clone(), text(lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get()))
+                    lean_types::lean::exception::Exception::error(r#ref.clone(), text(slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get()))
                 } else {
                     h.macro_error_at(r#ref.clone(), text(msg))
                 }
@@ -1842,7 +1854,7 @@ fn core_check_syntax_node_kind_at_namespaces(
     use lean_types::init::prelude::NameView;
     match ns.view() {
         NameView::Str { pre, .. } => {
-            let full = lean_calls::init::prelude::name_append(ns.clone(), k.clone());
+            let full = slean_init::core_data::init::prelude::name_append(ns.clone(), k.clone());
             match core_check_syntax_node_kind(m, full) {
                 Err(e)
                     if !slean_env::exception::is_interrupt(&e)

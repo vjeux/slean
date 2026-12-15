@@ -404,14 +404,15 @@ static CALC_STEPS: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 )]
 pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     let n = |i: u64| Nat::from_u64(i);
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), LEAN_CALC.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), LEAN_CALC.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let steps_stx = lean_calls::init::prelude::get_arg(&stx, &n(1));
-    if !lean_calls::init::prelude::is_of_kind(steps_stx.clone(), CALC_STEPS.get()) {
+    let steps_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(steps_stx.clone(), CALC_STEPS.get())
+    {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let tk = lean_calls::init::prelude::get_arg(&stx, &n(0));
+    let tk = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(0));
     crate::term::term_elab_m::with_ref(m, &tk, move |m| {
         let steps = crate::calc::mk_calc_step_views(
             m,
@@ -463,8 +464,8 @@ pub fn mk_calc_first_step_view(
     if matches_null(rest.clone(), &Nat::from_u64(0)) {
         // `withRef step0`: `$term = _` and ``(rfl)``.
         let old = m.inner().inner().ctx().r#ref().clone();
-        let r#ref = lean_calls::init::prelude::replace_ref(&stx, &old);
-        let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+        let r#ref = slean_init::core_data::init::prelude::replace_ref(&stx, &old);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
         let hole = node1(
             info.clone(),
             crate::options::name_of(&["Lean", "Parser", "Term", "hole"]),
@@ -583,11 +584,11 @@ fn annotate_first_hole_go(
     // `(($t : $(← exprToSyntax type)))`
     let ty_stx = crate::term::term_elab_m::expr_to_syntax(m, ty.clone())?;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let cold = m.inner().inner().ctx().to_cold().clone();
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     // The hygiene ident of `hygienicLParen`, with the quotation site's open namespaces.
-    let hyg_name = lean_calls::init::prelude::lean_add_macro_scope(
+    let hyg_name = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
         cold.curr_macro_scope().clone(),
@@ -598,7 +599,7 @@ fn annotate_first_hole_go(
     ]);
     let hyg = Syntax::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring(LString::new("")),
+        slean_init::core_data::init::prelude::string_to_raw_substring(LString::new("")),
         hyg_name,
         pre,
     );

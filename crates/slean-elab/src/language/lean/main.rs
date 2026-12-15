@@ -47,7 +47,7 @@ fn private_desc(parts: &[&str]) -> LString {
         "_private", "Lean", "Language", "Lean", "0", "Lean", "Language", "Lean",
     ];
     all.extend_from_slice(parts);
-    lean_calls::init::data::to_string::name::to_string(mk_name(&all), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(mk_name(&all), true)
 }
 
 macro_rules! desc {
@@ -64,7 +64,7 @@ desc!(DO_ELAB_DESC = "process", "doElab");
 
 /// `Snapshot.desc` where `truncateToHeader` builds a snapshot.
 static TRUNCATE_TO_HEADER_DESC: LeanLazy<LString> = LeanLazy::new(|| {
-    lean_calls::init::data::to_string::name::to_string(
+    slean_init::core_data::init::data::to_string::name::name_to_string(
         mk_name(&["Lean", "Language", "Lean", "truncateToHeader"]),
         true,
     )
@@ -137,10 +137,12 @@ pub fn lean_processing_m_run(
 ) -> Obj {
     let input = ctx.to_input_context().input_string();
     let first_diff_pos_q = match old_input_ctx_q.get() {
-        Some(old) => LOption::some(lean_calls::init::data::string::basic::first_diff_pos(
-            old.input_string(),
-            input,
-        )),
+        Some(old) => LOption::some(
+            slean_init::core_data::init::data::string::basic::string_first_diff_pos(
+                old.input_string(),
+                input,
+            ),
+        ),
         None => LOption::none(),
     };
     let lctx = LeanProcessingContext::mk(ctx.clone(), first_diff_pos_q);
@@ -225,7 +227,7 @@ pub fn set_option(
         )),
         _ => Err(user_error(format!(
             "invalid -D parameter, configuration option '{}' cannot be set in the command line, use set_option command",
-            lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
         ))),
     }
 }
@@ -247,13 +249,20 @@ pub fn reparse_options(opts: Options) -> Result<Options, IoError> {
     for (name, val) in entries {
         // Options can be prefixed with `weak` in order to turn off the error when the option is
         // not defined.
-        let is_weak = lean_calls::init::meta::defs::get_root(&name) == weak;
-        let name = lean_calls::init::meta::defs::replace_prefix(name, &weak, &Name::anonymous());
+        let is_weak = slean_init::core_data::init::meta::defs::name_get_root(&name) == weak;
+        let name = slean_init::core_data::init::meta::defs::name_replace_prefix(
+            name,
+            &weak,
+            &Name::anonymous(),
+        );
         let Some(decl) = decls.get(lean_containers::name::quick_cmp, &name).cloned() else {
             if !is_weak {
-                let n = lean_calls::init::data::to_string::name::to_string(name.clone(), true);
-                let wn = lean_calls::init::data::to_string::name::to_string(
-                    lean_calls::init::prelude::name_append(weak.clone(), name),
+                let n = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    name.clone(),
+                    true,
+                );
+                let wn = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::name_append(weak.clone(), name),
                     true,
                 );
                 return Err(user_error(format!(
@@ -283,7 +292,7 @@ pub fn get_nice_command_start_pos_q(stx: Syntax) -> LOption<PosRaw> {
     if crate::quot::is_of_kind(&crate::quot::arg(&stx, 0), &k) {
         stx = crate::quot::arg(&stx, 1);
     }
-    lean_calls::init::prelude::syntax_get_pos_q(&stx, false)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(&stx, false)
 }
 
 /// `waitForFinalCmdState? snap`: the final command state, waiting for every command, when the
@@ -459,9 +468,13 @@ mod record_imports {
 fn scope_head(
     cmd_state: &lean_types::lean::elab::command::State,
 ) -> lean_types::lean::elab::command::scope::Scope {
-    lean_calls::init::data::list::basic_aux::head_bang(
-        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-        cmd_state.scopes(),
+    ::lean_obj::retype(
+        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+            ),
+            ::lean_obj::retype_ref(cmd_state.scopes()),
+        ),
     )
 }
 
@@ -492,7 +505,9 @@ fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LSt
     use lean_types::init::system::io::Buffer;
     let empty = || {
         Buffer::mk(
-            lean_calls::init::prelude::BYTE_ARRAY_EMPTY.get().clone(),
+            slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY
+                .get()
+                .clone(),
             Nat::small(0),
         )
     };
@@ -512,7 +527,8 @@ fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LSt
     let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
         .expect("an IO.Ref")
         .get();
-    let out = lean_calls::init::data::string::basic::from_utf8_bang(buf.data().clone());
+    let out =
+        slean_init::core_data::init::data::string::basic::string_from_utf8_bang(buf.data().clone());
     (out, r)
 }
 
@@ -560,7 +576,7 @@ pub fn process_do_elab(
         begin_pos.clone(),
         List::nil(),
         LOption::none(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         Syntax::missing(),
@@ -1359,7 +1375,7 @@ fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::cor
         Nat::small(0),
         slean_env::core_m::get_max_heartbeats(opts),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         LOption::none(),
@@ -1396,7 +1412,7 @@ fn core_state_of(
     });
     lean_types::compat::core_state_mk(
         env,
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::small(1)),
         lean_types::init::meta_types::NameGenerator::mk(mk_name(&["_uniq"]), Nat::small(1)),
@@ -1539,7 +1555,7 @@ fn to_p_array<T: Value>(
     xs: Vec<T>,
 ) -> lean_types::lean::data::persistent_array::PersistentArray<T> {
     xs.into_iter().fold(
-        lean_calls::lean::data::persistent_array::empty(),
+        ::lean_obj::retype(slean_data::data::persistent_array::empty()),
         lean_calls::lean::data::persistent_array::push,
     )
 }
@@ -1984,12 +2000,13 @@ pub fn process_parse_header(
                 LOption::none(),
             ));
         }
-        let trimmed_stx = lean_calls::init::meta::defs::unset_trailing(stx.raw().clone());
+        let trimmed_stx =
+            slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.raw().clone());
         // semi-fast path: go to next snapshot if syntax tree is unchanged
         if let Some(old) = &old_q {
             if slean_data::vocab::syntax::eq_with_info(
                 trimmed_stx.clone(),
-                lean_calls::init::meta::defs::unset_trailing(old.stx().clone()),
+                slean_init::core_data::init::meta::defs::syntax_unset_trailing(old.stx().clone()),
             ) {
                 // Here we must make sure to pass the *new* syntax and parser state
                 return Ok(parse_header_unchanged(
@@ -2001,9 +2018,9 @@ pub fn process_parse_header(
             }
             // on first change, make sure to cancel old invocation
             if let Some(old_success) = old.result_q().get() {
-                lean_calls::lean::language::basic::cancel_rec(
+                crate::language::basic::entry_cancel_rec_full(
                     Value::from_obj(crate::language::lean::types::inst_to_snapshot_tree_header_processed_snapshot()),
-                    old_success.processed_snap().clone(),
+                    ::lean_obj::retype(old_success.processed_snap().clone()),
                 );
             }
         }
@@ -2027,7 +2044,9 @@ pub fn process_parse_header(
             // `{ · with ictx, stx := .missing, result? := none, metaSnap := default }`
             HeaderParsedSnapshot::mk(
                 header_error_snapshot(e.into_obj(), ctx),
-                default_task(lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get()),
+                default_task(
+                    crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get(),
+                ),
                 ictx,
                 Syntax::missing(),
                 LOption::none(),
@@ -2050,10 +2069,12 @@ pub fn process(
     };
     let input = ctx.to_input_context().input_string();
     let first_diff_pos_q = match old_ictx.get() {
-        Some(old) => LOption::some(lean_calls::init::data::string::basic::first_diff_pos(
-            old.input_string(),
-            input,
-        )),
+        Some(old) => LOption::some(
+            slean_init::core_data::init::data::string::basic::string_first_diff_pos(
+                old.input_string(),
+                input,
+            ),
+        ),
         None => LOption::none(),
     };
     let lctx = LeanProcessingContext::mk(ctx.clone(), first_diff_pos_q);
@@ -2079,10 +2100,12 @@ pub fn process_commands(
     };
     let pctx = ProcessingContext::mk(input_ctx.clone());
     let first_diff_pos_q = match old_ictx.get() {
-        Some(old) => LOption::some(lean_calls::init::data::string::basic::first_diff_pos(
-            old.input_string(),
-            input_ctx.input_string(),
-        )),
+        Some(old) => LOption::some(
+            slean_init::core_data::init::data::string::basic::string_first_diff_pos(
+                old.input_string(),
+                input_ctx.input_string(),
+            ),
+        ),
         None => LOption::none(),
     };
     let lctx = LeanProcessingContext::mk(pctx, first_diff_pos_q);

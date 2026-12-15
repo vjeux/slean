@@ -192,5 +192,10 @@ pub fn positions_map_m_with(
             Closure::cast_ref(&caps[0]).apply2(y, LArray::from_vec(picked).into_obj())
         },
     );
-    lean_calls::init::data::array::basic::zip_with_m(inst_monad, k.into_obj(), ys, positions)
+    slean_init::core_data::init::data::array::basic::array_zip_with_m(
+        inst_monad,
+        k.into_obj(),
+        ys,
+        ::lean_obj::retype(positions),
+    )
 }

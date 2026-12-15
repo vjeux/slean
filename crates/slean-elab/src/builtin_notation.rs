@@ -17,11 +17,11 @@ use lean_types::prelude::*;
 type TermResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 
 fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -197,7 +197,10 @@ pub fn is_cdot_for_info(s: Syntax, hygiene_info_q: &LOption<Name>) -> bool {
     match hygiene_info_q.get() {
         Some(info) => {
             let h = lean_types::init::prelude::TSyntax::mk(h);
-            name_beq(&lean_calls::init::meta::defs::get_hygiene_info(&h), info)
+            name_beq(
+                &slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(&h),
+                info,
+            )
         }
         None => true,
     }
@@ -240,7 +243,7 @@ pub fn elab_state_ref_t(
     let sigma = elab_type(m, arg(stx, 1))?;
     let mut m_stx = arg(stx, 2);
     if name_beq(
-        &lean_calls::init::prelude::get_kind(m_stx.clone()),
+        &slean_init::core_data::init::prelude::syntax_get_kind(m_stx.clone()),
         TERM_MACRO_DOLLAR_ARG.get(),
     ) {
         m_stx = arg(&m_stx, 1);
@@ -643,14 +646,20 @@ pub fn elab_anonymous_ctor(
     }
     use lean_types::lean::core_m::ContextApi as _;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let null_kind = name_of(&["null"]);
     let mk_app = |args: Vec<Syntax>| -> Syntax {
         let f = Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_c_ident_from(&stx, ctor.clone(), true).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_c_ident_from(&stx, ctor.clone(), true)
+                .into_obj(),
         );
         let arg_node = Syntax::node(info.clone(), null_kind.clone(), LArray::from_vec(args));
-        lean_calls::init::prelude::node2(info.clone(), term_kind("app"), f, arg_node)
+        slean_init::core_data::init::prelude::syntax_node2(
+            info.clone(),
+            term_kind("app"),
+            f,
+            arg_node,
+        )
     };
     let new_stx = if args.len() == num_explicit_fields {
         mk_app(args)
@@ -670,11 +679,11 @@ pub fn elab_anonymous_ctor(
         );
     } else {
         let extra: Vec<Syntax> = args[num_explicit_fields - 1..].to_vec();
-        let seps = lean_calls::init::meta::defs::mk_sep_array(
+        let seps = slean_init::core_data::init::meta::defs::mk_sep_array(
             &LArray::from_vec(extra),
             Syntax::atom(info.clone(), LString::new(",")),
         );
-        let new_last = lean_calls::init::prelude::node3(
+        let new_last = slean_init::core_data::init::prelude::syntax_node3(
             info.clone(),
             term_kind("anonymousCtor"),
             Syntax::atom(info.clone(), LString::new("⟨")),
@@ -720,7 +729,11 @@ pub fn with_local_ident_for(
         move |m, args| {
             let x = Expr::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
-                let ident = lean_calls::init::meta::defs::mk_ident_from(&stx2, id2.clone(), false);
+                let ident = slean_init::core_data::init::meta::defs::mk_ident_from(
+                    &stx2,
+                    id2.clone(),
+                    false,
+                );
                 let r = lean_obj::closure::Closure::cast_ref(&k)
                     .call(m, vec![ident.into_obj()])
                     .map_err(Exception::from_obj)?;
@@ -771,7 +784,7 @@ pub fn elab_panic(
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let ctx = m.inner().inner().ctx();
         let r#ref = ctx.r#ref().clone();
-        let p = lean_calls::init::prelude::syntax_get_pos_q(&r#ref, false)
+        let p = slean_init::core_data::init::prelude::syntax_get_pos_q(&r#ref, false)
             .get()
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::mk(Nat::from_u64(0)));
@@ -780,21 +793,21 @@ pub fn elab_panic(
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let decl_name = crate::term::term_elab_m::get_decl_name_q(m)?;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let none = SourceInfo::none();
     let tsx = |t: lean_types::init::prelude::TSyntax| Syntax::from_obj(t.into_obj());
-    let main = tsx(lean_calls::init::meta::defs::mk_str_lit(
-        lean_calls::init::data::to_string::name::to_string(
+    let main = tsx(slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
+        slean_init::core_data::init::data::to_string::name::name_to_string(
             slean_env::environment::main_module(&env),
             true,
         ),
         none.clone(),
     ));
-    let line = tsx(lean_calls::init::meta::defs::mk_num_lit(
+    let line = tsx(slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
         LString::new(&pos.line().to_string()),
         none.clone(),
     ));
-    let col = tsx(lean_calls::init::meta::defs::mk_num_lit(
+    let col = tsx(slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
         LString::new(&pos.column().to_string()),
         none.clone(),
     ));
@@ -818,8 +831,8 @@ pub fn elab_panic(
                 &["panicWithPosWithDecl"],
                 true,
             );
-            let d = tsx(lean_calls::init::meta::defs::mk_str_lit(
-                lean_calls::init::data::to_string::name::to_string(d, true),
+            let d = tsx(slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
+                slean_init::core_data::init::data::to_string::name::name_to_string(d, true),
                 none.clone(),
             ));
             node2(
@@ -893,11 +906,12 @@ pub fn elab_show(
         lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Yes,
     )?);
     let this_id = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_ident_from(&stx, name_of(&["this"]), false).into_obj(),
+        slean_init::core_data::init::meta::defs::mk_ident_from(&stx, name_of(&["this"]), false)
+            .into_obj(),
     );
     let type_new = crate::term::term_elab_m::expr_to_syntax(m, ty)?;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let null = name_of(&["null"]);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     let empty = Syntax::node(info.clone(), null.clone(), LArray::new());
@@ -957,7 +971,8 @@ pub fn elab_debug_assert(
                     return Ok(body);
                 }
                 let r#ref = m.inner().inner().ctx().r#ref().clone();
-                let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+                let info =
+                    slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
                 let cond = get_arg(&stx, &Nat::from_u64(1));
                 Ok(node4(
                     info.clone(),
@@ -1171,7 +1186,7 @@ fn elab_subst_by_subst(m: &TermM<'_>, heq_stx: Syntax, h_stx: Syntax) -> Syntax 
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::ContextApi as _;
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let tactic = |s: &str| name_of(&["Lean", "Parser", "Tactic", s]);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     let null = name_of(&["null"]);
@@ -1523,7 +1538,7 @@ pub fn elab_t_parser_macro_aux(
     let kind =
         Syntax::from_obj(lean_obj::closure::Closure::cast_ref(&quote).apply1(decl_name.into_obj()));
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
     let f = crate::term::term_elab_m::quoted_ident(
         m,
         info.clone(),
@@ -1575,7 +1590,7 @@ pub fn elab_trailing_parser_macro(
                 }
                 let opt = |i: u64| -> TermResult<Option<Syntax>> {
                     let a = get_arg(&stx, &Nat::from_u64(i));
-                    if lean_calls::init::meta::defs::is_none(&a) {
+                    if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
                         Ok(None)
                     } else if matches_null(a.clone(), &Nat::from_u64(2)) {
                         Ok(Some(get_arg(&a, &Nat::from_u64(1))))
@@ -1589,7 +1604,7 @@ pub fn elab_trailing_parser_macro(
                 let num = |s: &str| {
                     use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
                     Syntax::from_obj(
-                        lean_calls::init::meta::defs::mk_num_lit(
+                        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
                             LString::new(s),
                             SourceInfo::none(),
                         )
@@ -1628,9 +1643,11 @@ fn hygienic_lparen_info(stx: &Syntax) -> Option<Name> {
     if !is_of_kind(&h, &name(&["hygieneInfo"])) {
         return None;
     }
-    Some(lean_calls::init::meta::defs::get_hygiene_info(
-        &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
-    ))
+    Some(
+        slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(
+            &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
+        ),
+    )
 }
 
 /// `expandParen`: `($e)` is `e` with its `·` expanded (`expandCDot?`).
@@ -1768,7 +1785,7 @@ pub fn expand_show(
         let q = m.quot();
         // `by%$b`: the `by` atom carries `b`'s position.
         let by = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&b, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&b, true),
             LString::new("by"),
         );
         let by_tac = q.node(term_kind("byTactic"), vec![by, tac]);
@@ -1806,7 +1823,8 @@ pub fn expand_cdot_q(
                 let x = expand_cdot_mk_var_from(m, &x1, "x");
                 binders[0] = x.clone();
                 new_stx = syntax_replace(&new_stx, &|s| {
-                    lean_calls::init::meta::defs::struct_eq(s, &x1).then(|| x.clone())
+                    slean_init::core_data::init::meta::defs::syntax_struct_eq(s, &x1)
+                        .then(|| x.clone())
                 });
             }
             let q = m.quot();
@@ -1825,12 +1843,14 @@ pub fn expand_cdot_q(
 
 /// `expandCDot?.mkVarFrom ref s`: the hygienic identifier `s` at `ref` (canonical).
 fn expand_cdot_mk_var_from(m: &crate::macro_m::MacroM, r#ref: &Syntax, s: &str) -> Syntax {
-    let n = lean_calls::init::prelude::lean_add_macro_scope(
+    let n = slean_init::core_data::init::prelude::add_macro_scope(
         m.main_module(),
         crate::quot::name(&[s]),
         m.curr_macro_scope(),
     );
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(r#ref, n, true).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_ident_from(r#ref, n, true).into_obj(),
+    )
 }
 
 /// `expandCDot?.go stx`: `stx` with each `·` replaced by a new identifier pushed onto `binders`
@@ -1879,7 +1899,7 @@ fn expand_cdot_go(
         out
     };
     Ok(Syntax::node(
-        lean_calls::init::prelude::from_ref(stx, true),
+        slean_init::core_data::init::prelude::source_info_from_ref(stx, true),
         kind.clone(),
         LArray::from_vec(new_args),
     ))
@@ -2110,7 +2130,7 @@ pub fn expand_tuple(
         );
         let elems = LArray::from_vec(elems);
         let pairs = m.call(|c, s| mk_pairs(&elems, c, s))?;
-        let hyg = lean_calls::init::meta::defs::get_hygiene_info(
+        let hyg = slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(
             &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
         );
         let p2 = pairs.clone();
@@ -2249,8 +2269,11 @@ pub fn expand_assert(
             Some(code) => {
                 use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _};
                 let lit = Syntax::from_obj(
-                    lean_calls::init::meta::defs::mk_str_lit(code.clone(), SourceInfo::none())
-                        .into_obj(),
+                    slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
+                        code.clone(),
+                        SourceInfo::none(),
+                    )
+                    .into_obj(),
                 );
                 q.node(
                     name(&["term_++_"]),
@@ -2317,7 +2340,7 @@ pub fn expand_suffices(
             } else if is_of_kind(&bi, &term_kind("hole")) {
                 // `_%$x`: the `_` keeps `x`'s position.
                 let us = Syntax::atom(
-                    lean_calls::init::prelude::from_ref(&arg(&bi, 0), true),
+                    slean_init::core_data::init::prelude::source_info_from_ref(&arg(&bi, 0), true),
                     LString::new("_"),
                 );
                 q.node(term_kind("hole"), vec![us])
@@ -2332,13 +2355,13 @@ pub fn expand_suffices(
         let last = if is_of_kind(&rhs, &term_kind("fromTerm")) {
             arg(&rhs, 1)
         } else if is_of_kind(&rhs, &term_kind("byTactic'")) {
-            lean_calls::init::prelude::set_kind(rhs, term_kind("byTactic"))
+            slean_init::core_data::init::prelude::syntax_set_kind(rhs, term_kind("byTactic"))
         } else {
             return m.throw_unsupported();
         };
         let body = arg(&stx, 3);
         let have_tk = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&tk, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&tk, true),
             LString::new("have"),
         );
         let let_config = q.node(term_kind("letConfig"), vec![q.null(vec![])]);
@@ -2408,7 +2431,7 @@ pub fn expand_cdot_q_mk_var_from(
 /// the namespace (as a quotation records a constant that is also a namespace, e.g. `Prod.mk`).
 fn quoted_global_ns(q: &crate::quot::Quot, raw: &str, n: Name) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi};
-    let val = lean_calls::init::meta::defs::string_to_name(LString::new(raw));
+    let val = slean_init::core_data::init::meta::defs::string_to_name(LString::new(raw));
     q.ident_pre(
         raw,
         val,
@@ -2470,8 +2493,9 @@ pub fn elab_run_elab_unsafe_6(
 /// The single-term `doSeq` of `doSeqIndent [[doSeqItem [doExpr [e], []]]]`: `e`.
 fn single_do_expr(s: &Syntax) -> Option<Syntax> {
     let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
-    let mn =
-        |s: &Syntax, n: u64| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n));
+    let mn = |s: &Syntax, n: u64| {
+        slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::from_u64(n))
+    };
     if !is_of_kind(s, &term("doSeqIndent")) {
         return None;
     }
@@ -2519,7 +2543,10 @@ pub fn elab_run_elab(
             is_of_kind(&f, &term("fun")) && {
                 let b = arg(&f, 1);
                 is_of_kind(&b, &term("basicFun"))
-                    && lean_calls::init::prelude::matches_null(arg(&b, 1), &Nat::small(0))
+                    && slean_init::core_data::init::prelude::syntax_matches_null(
+                        arg(&b, 1),
+                        &Nat::small(0),
+                    )
             }
         });
         if is_fun {
@@ -2535,8 +2562,8 @@ pub fn elab_run_elab(
     }
     // `(do $cmds)`.
     let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
-    let do_stx = lean_calls::init::prelude::node2(
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r#ref, false);
+    let do_stx = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         term("do"),
         Syntax::atom(info, LString::new("do")),
@@ -2632,11 +2659,11 @@ pub fn elab_cdot_function_alias_q(
     }
     let b = arg(&stx, 1);
     if !is_of_kind(&b, &term("basicFun"))
-        || !lean_calls::init::prelude::matches_null(arg(&b, 1), &Nat::small(0))
+        || !slean_init::core_data::init::prelude::syntax_matches_null(arg(&b, 1), &Nat::small(0))
     {
         return Ok(LOption::none());
     }
-    let binders: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&b, 0))
+    let binders: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&b, 0))
         .iter()
         .cloned()
         .collect();
@@ -2646,14 +2673,15 @@ pub fn elab_cdot_function_alias_q(
             && xs
                 .iter()
                 .zip(ys)
-                .all(|(x, y)| lean_calls::init::meta::defs::struct_eq(x, y))
+                .all(|(x, y)| slean_init::core_data::init::meta::defs::syntax_struct_eq(x, y))
     };
     let f = if is_of_kind(&body, &term("app")) {
         // `$f $args*`: the binders a permutation of the arguments.
-        let args: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&body, 1))
-            .iter()
-            .cloned()
-            .collect();
+        let args: Vec<Syntax> =
+            slean_init::core_data::init::prelude::syntax_get_args(&arg(&body, 1))
+                .iter()
+                .cloned()
+                .collect();
         if !is_perm(&binders, &args) {
             return Ok(LOption::none());
         }
@@ -2702,7 +2730,7 @@ fn is_perm(xs: &[Syntax], ys: &[Syntax]) -> bool {
     for x in xs {
         match rest
             .iter()
-            .position(|y| lean_calls::init::meta::defs::struct_eq(y, x))
+            .position(|y| slean_init::core_data::init::meta::defs::syntax_struct_eq(y, x))
         {
             Some(i) => {
                 rest.remove(i);
@@ -2745,7 +2773,7 @@ pub fn elab_parser_macro_aux(
             text("invalid `leading_parser` macro, it must be used in definitions"),
         );
     };
-    let view = lean_calls::init::prelude::extract_macro_scopes(decl_name.clone());
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(decl_name.clone());
     let s = match lean_types::init::prelude::MacroScopesViewApi::name(&view).view() {
         NameView::Str { str, .. } => str.clone(),
         _ => {
@@ -2771,11 +2799,11 @@ pub fn elab_parser_macro_aux(
         } else {
             name_of(&["Bool", "false"])
         };
-        Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident(n).into_obj())
+        Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_c_ident(n).into_obj())
     };
     // ``(withAntiquot (mkAntiquot $(quote s) $kind $(quote withAnonymousAntiquot)) (leadingNode $kind $prec $e))
     let str_lit = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_str_lit(
+        slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
             s,
             <lean_types::init::prelude::SourceInfo as lean_types::init::prelude::SourceInfoApi>::none(),
         )
@@ -2842,9 +2870,12 @@ pub fn elab_leading_parser_macro_lam_0(m: &mut TermM<'_>, stx: Syntax) -> TermRe
     }
     let prec_q = {
         let a = arg(&stx, 1);
-        if lean_calls::init::meta::defs::is_none(&a) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
             None
-        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::small(2)) {
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
+            a.clone(),
+            &Nat::small(2),
+        ) {
             Some(arg(&a, 1))
         } else {
             return unsupported();
@@ -2852,9 +2883,12 @@ pub fn elab_leading_parser_macro_lam_0(m: &mut TermM<'_>, stx: Syntax) -> TermRe
     };
     let anon_q = {
         let a = arg(&stx, 2);
-        if lean_calls::init::meta::defs::is_none(&a) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
             None
-        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::small(1)) {
+        } else if slean_init::core_data::init::prelude::syntax_matches_null(
+            a.clone(),
+            &Nat::small(1),
+        ) {
             let w = arg(&a, 0);
             if !is_of_kind(&w, &term("withAnonymousAntiquot")) {
                 return unsupported();
@@ -2867,8 +2901,11 @@ pub fn elab_leading_parser_macro_lam_0(m: &mut TermM<'_>, stx: Syntax) -> TermRe
     let e = arg(&stx, 3);
     let prec = prec_q.unwrap_or_else(|| {
         Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_num_lit(LString::new("1024"), SourceInfo::none())
-                .into_obj(),
+            slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
+                LString::new("1024"),
+                SourceInfo::none(),
+            )
+            .into_obj(),
         )
     });
     let with_anon = anon_q.is_none_or(|a| is_of_kind(&a, &term("trueVal")));

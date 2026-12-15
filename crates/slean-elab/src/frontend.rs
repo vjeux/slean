@@ -925,7 +925,10 @@ pub fn run_frontend(
                     .map(|s| s.traces().clone())
                     .collect();
             slean_data::util::profiler::profile_export(
-                lean_calls::init::data::to_string::name::to_string(main_module_name.clone(), true),
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    main_module_name.clone(),
+                    true,
+                ),
                 start_time,
                 &LArray::from_vec(trace_states),
                 &opts,
@@ -996,7 +999,7 @@ fn run_command_elab<R>(
         s.cmd_pos().clone(),
         lean_types::List::nil(),
         LOption::none(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         Syntax::missing(),

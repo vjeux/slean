@@ -143,7 +143,7 @@ pub fn throw_error<T>(m: &mut CommandM<'_>, msg: MessageData) -> CommandResult<T
 /// `throwErrorAt ref msg` at `CommandElabM` (`withRef ref <| throwError msg`).
 pub fn throw_error_at<T>(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> CommandResult<T> {
     let current = get_ref(m)?;
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
     let (r, msg) = add_error_message_context(m, r, msg)?;
     Err(Exception::error(r, msg))
 }
@@ -453,7 +453,7 @@ pub fn term_throw_error_at<T>(
     msg: MessageData,
 ) -> Result<T, Exception> {
     let current = m.trace_core().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
     let (r, msg) = term_add_error_message_context(m, r, msg)?;
     Err(Exception::error(r, msg))
 }
@@ -469,7 +469,7 @@ pub fn meta_throw_error_at<T>(
     msg: MessageData,
 ) -> Result<T, Exception> {
     let current = m.trace_core().ctx().r#ref().clone();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
@@ -726,12 +726,12 @@ pub fn add_declaration_ranges_for_builtin<M: EnvFileMapM>(
     decl_stx: Syntax,
 ) {
     if lean_calls::init::prelude::name_beq(
-        &lean_calls::init::prelude::get_kind(decl_stx.clone()),
+        &slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()),
         EXAMPLE_KIND.get(),
     ) {
         return;
     }
-    let stx = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
+    let stx = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
         mods_stx,
         decl_stx.clone(),
     ]));
@@ -771,13 +771,13 @@ pub fn term_ensure_non_ambiguous(
         }
         1 => Ok(cs[0].clone()),
         _ => {
-            let id_str = lean_calls::init::data::format::basic::pretty(
-                lean_calls::init::data::format::syntax::format_stx(
+            let id_str = slean_init::core_data::init::data::format::basic::pretty(
+                slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     id.clone(),
                     lean_types::Option::none(),
                     false,
                 ),
-                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                 Nat::small(0),
                 Nat::small(0),
             );
@@ -882,7 +882,8 @@ pub fn is_mutual_inductive(m: &mut CommandM<'_>, stx: &Syntax) -> bool {
     crate::quot::args(&crate::quot::arg(stx, 1))
         .iter()
         .all(|elem| {
-            let kind = lean_calls::init::prelude::get_kind(crate::quot::arg(elem, 1));
+            let kind =
+                slean_init::core_data::init::prelude::syntax_get_kind(crate::quot::arg(elem, 1));
             !slean_env::keyed_decls_attribute::get_entries(
                 ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(attr)),
                 env.clone(),
@@ -939,7 +940,7 @@ pub fn check_syntax_node_kind_at_namespaces(
             let pre = pre.clone();
             match check_syntax_node_kind(
                 m,
-                &lean_calls::init::prelude::name_append(ns.clone(), k.clone()),
+                &slean_init::core_data::init::prelude::name_append(ns.clone(), k.clone()),
             ) {
                 Ok(r) => Ok(r),
                 Err(ex)
@@ -981,7 +982,8 @@ pub fn resolve_namespace_core(
     if !allow_empty && nss.is_nil() {
         let s = format!(
             "unknown namespace `{}`",
-            lean_calls::init::data::to_string::name::to_string(id.clone(), true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true)
+                .as_str()
         );
         return throw_error(
             m,
@@ -1203,7 +1205,7 @@ pub(crate) fn elab_visibility_with<H>(
     };
     let original = || {
         matches!(
-            lean_calls::init::prelude::get_head_info(&v).view(),
+            slean_init::core_data::init::prelude::syntax_get_head_info(&v).view(),
             SourceInfoView::Original { .. }
         )
     };
@@ -1211,7 +1213,8 @@ pub(crate) fn elab_visibility_with<H>(
         |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let is_module = || slean_env::environment::header(&env).is_module();
     let opt = crate::lean_globals::lean::elab::decl_modifiers::REDUNDANT_VISIBILITY.get();
-    if lean_calls::init::prelude::is_of_kind(v.clone(), VISIBILITY_PRIVATE.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(v.clone(), VISIBILITY_PRIVATE.get())
+    {
         if original() && is_module() && !env.is_exporting() {
             log_lint_if(
                 m,
@@ -1224,7 +1227,7 @@ pub(crate) fn elab_visibility_with<H>(
         }
         return Ok(1);
     }
-    if lean_calls::init::prelude::is_of_kind(v.clone(), VISIBILITY_PUBLIC.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(v.clone(), VISIBILITY_PUBLIC.get()) {
         if original() && ((env.is_exporting() && !is_example) || !is_module()) {
             let suffix = if is_module() {
                 " inside a `public section`"

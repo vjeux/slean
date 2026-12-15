@@ -106,7 +106,8 @@ pub fn clear_in_match_alt(stx: TSyntax, vars: &LArray<TSyntax>) -> TSyntax {
         return stx;
     }
     // `Unhygienic.run`: the reference is `Syntax.missing`.
-    let info = lean_calls::init::prelude::from_ref(&Syntax::missing(), false);
+    let info =
+        slean_init::core_data::init::prelude::source_info_from_ref(&Syntax::missing(), false);
     let kind = crate::quot::name(&["Lean", "Parser", "Term", "clear"]);
     let mut rhs = args
         .get(3)
@@ -160,15 +161,16 @@ pub fn clear_in_match(
     if !crate::quot::is_of_kind(&alts_stx, &q(&["Lean", "Parser", "Term", "matchAlts"])) {
         return ok(stx, st);
     }
-    let alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&alts_stx, 0))
-        .iter()
-        .map(|a| {
-            clear_in_match_alt(TSyntax::mk(a.clone()), vars)
-                .raw()
-                .clone()
-        })
-        .collect();
-    let discrs = lean_calls::init::prelude::get_args(&arg(&stx, 3));
+    let alts: Vec<Syntax> =
+        slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts_stx, 0))
+            .iter()
+            .map(|a| {
+                clear_in_match_alt(TSyntax::mk(a.clone()), vars)
+                    .raw()
+                    .clone()
+            })
+            .collect();
+    let discrs = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 3));
     ok(
         build_match(ctx, kind, None, gen_q, motive, &discrs, alts),
         st,
@@ -181,7 +183,10 @@ fn opt_arg(stx: &Syntax, i: u64) -> Option<Option<Syntax>> {
     let a = arg(stx, i);
     if is_none(&a) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        a.clone(),
+        &Nat::from_u64(1),
+    ) {
         Some(Some(arg(&a, 0)))
     } else {
         None
@@ -201,7 +206,7 @@ fn build_match(
 ) -> Syntax {
     use lean_types::init::prelude::ContextApi as _;
     let q = |xs: &[&str]| crate::quot::name(xs);
-    let info = lean_calls::init::prelude::from_ref(ctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false);
     let null = q(&["null"]);
     let node = |kind: &lean_types::init::prelude::Name, args: Vec<Syntax>| {
         Syntax::node(info.clone(), kind.clone(), LArray::from_vec(args))
@@ -266,7 +271,7 @@ pub fn expand_match_alts_q(
         return none(st);
     }
     let alts: LArray<TSyntax> = LArray::from_vec(
-        lean_calls::init::prelude::get_args(&arg(&alts_stx, 0))
+        slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts_stx, 0))
             .iter()
             .map(|a| TSyntax::mk(a.clone()))
             .collect(),
@@ -277,7 +282,7 @@ pub fn expand_match_alts_q(
         _ => unreachable!("expand does not fail"),
     };
     let Some(alts) = alts else { return none(st) };
-    let discrs = lean_calls::init::prelude::get_args(&arg(&stx, first + 2));
+    let discrs = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, first + 2));
     let alts: Vec<Syntax> = alts.iter().map(|a| a.raw().clone()).collect();
     let r = build_match(
         ctx,

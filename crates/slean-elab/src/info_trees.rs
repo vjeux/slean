@@ -26,11 +26,11 @@ static INFO_TREES_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "info
 )]
 pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     // `(command| #info_trees%$tk in $cmd)`
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), INFO_TREES_CMD.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), INFO_TREES_CMD.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
     }
-    let tk = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(0));
-    let cmd = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(2));
+    let tk = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
+    let cmd = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2));
     // spec 023 FR8: `#info_trees` always records full info trees; if batch elision auto-disabled
     // `infoState.enabled` for this command, restore it here (explicit `withEnableInfoTree false`
     // still logs the disabled error).

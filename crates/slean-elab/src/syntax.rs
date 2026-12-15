@@ -19,14 +19,14 @@ pub fn expand_opt_precedence(m: &mut MacroM, stx: &Syntax) -> MResult<Option<Nat
         return Ok(None);
     }
     let p = arg(&arg(stx, 0), 1);
-    m.call(|c, s| lean_calls::init::meta::defs::eval_prec(p, c, s))
+    m.call(|c, s| slean_init::core_data::init::meta::defs::eval_prec(p, c, s))
         .map(Some)
 }
 
 /// `strLitToPattern stx`: a string literal's atom (at the literal), for a pattern.
 pub fn str_lit_to_pattern(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
-    match lean_calls::init::meta::defs::is_str_lit_q(stx).get() {
-        Some(s) => Ok(lean_calls::init::prelude::mk_atom_from(
+    match slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx).get() {
+        Some(s) => Ok(slean_init::core_data::init::prelude::mk_atom_from(
             stx,
             s.clone(),
             false,
@@ -50,7 +50,7 @@ pub fn is_local_attr_kind(attr_kind: &Syntax) -> bool {
 
 /// `isAtomLikeSyntax stx` (private): starts and ends with an atom.
 pub fn is_atom_like_syntax(stx: &Syntax) -> bool {
-    let kind = lean_calls::init::prelude::get_kind(stx.clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if kind == crate::quot::null_kind() {
         let n = num_args(stx);
         return is_atom_like_syntax(&arg(stx, 0))
@@ -68,7 +68,7 @@ pub fn is_atom_like_syntax(stx: &Syntax) -> bool {
 /// `mkNameFromParserSyntax.visit stx acc`: the string literals capitalized (whitespace as `_`),
 /// each category as `_`.
 fn name_visit(stx: &Syntax, mut acc: String) -> String {
-    if let Some(val) = lean_calls::init::meta::defs::is_str_lit_q(stx).get() {
+    if let Some(val) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx).get() {
         let mapped: String = val
             .as_str()
             .trim_matches(is_whitespace)
@@ -253,7 +253,7 @@ pub fn throw_error_at_cmd<T>(
     msg: lean_types::lean::message::MessageData,
 ) -> Result<T, Exception> {
     let old = crate::command::get_ref(m)?;
-    let r = lean_calls::init::prelude::replace_ref(r#ref, &old);
+    let r = slean_init::core_data::init::prelude::replace_ref(r#ref, &old);
     let msg = command_add_message_context(m, msg)?;
     Err(Exception::error(r, msg))
 }
@@ -272,7 +272,9 @@ pub fn infer_macro_rules_alt_kind(alt: &Syntax) -> Result<Name, Exception> {
         return Err(crate::exception::unsupported_syntax_exception());
     }
     let quoted = slean_data::vocab::syntax::get_quot_content(pat.clone());
-    Ok(lean_calls::init::prelude::get_kind(quoted))
+    Ok(slean_init::core_data::init::prelude::syntax_get_kind(
+        quoted,
+    ))
 }
 
 /// `expandNoKindMacroRulesAux alts cmdName mkCmd`: the alternatives of the first one's kind in
@@ -371,7 +373,7 @@ fn check_syntax_node_kind_at_namespaces(
     match ns.view() {
         NameView::Str { pre, .. } => check_syntax_node_kind(
             env,
-            &lean_calls::init::prelude::name_append(ns.clone(), k.clone()),
+            &slean_init::core_data::init::prelude::name_append(ns.clone(), k.clone()),
         )
         .or_else(|| check_syntax_node_kind_at_namespaces(env, k, pre)),
         NameView::Anonymous => check_syntax_node_kind(env, k),
@@ -539,7 +541,7 @@ fn app(q: &Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {
 
 /// `quote (s : String)`.
 fn quote_str(s: &LString) -> Syntax {
-    lean_calls::init::meta::defs::mk_str_lit(
+    slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
         s.clone(),
         lean_types::init::prelude::SourceInfo::none(),
     )
@@ -549,9 +551,12 @@ fn quote_str(s: &LString) -> Syntax {
 
 /// `quote (b : Bool)` (`mkCIdent`).
 fn quote_bool(b: bool) -> Syntax {
-    lean_calls::init::meta::defs::mk_c_ident(name(&["Bool", if b { "true" } else { "false" }]))
-        .raw()
-        .clone()
+    slean_init::core_data::init::meta::defs::mk_c_ident(name(&[
+        "Bool",
+        if b { "true" } else { "false" },
+    ]))
+    .raw()
+    .clone()
 }
 
 /// The quotation identifier `false`.
@@ -608,7 +613,7 @@ pub fn ensure_unary_output(x: (Syntax, Nat)) -> Syntax {
     let q = Quot {
         info: lean_types::init::prelude::SourceInfo::none(),
         main_module: name(&["UnhygienicMain"]),
-        scp: lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        scp: slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
     };
@@ -647,7 +652,7 @@ fn add_term_info_const(m: &mut TermM<'_>, r: &Syntax, n: &Name) -> Result<(), Ex
 
 /// `addCategoryInfo ref catName`: term information for `Lean.Parser.Category.<catName>`.
 pub fn add_category_info(m: &mut TermM<'_>, r: &Syntax, cat_name: &Name) -> Result<(), Exception> {
-    let decl = lean_calls::init::prelude::name_append_core(
+    let decl = slean_init::core_data::init::prelude::name_append_core(
         &name(&["Lean", "Parser", "Category"]),
         cat_name.clone(),
     );
@@ -700,12 +705,14 @@ pub fn check_left_rec(
     stx: &Syntax,
 ) -> Result<bool, Exception> {
     if !(ctx.first
-        && lean_calls::init::prelude::get_kind(stx.clone())
+        && slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
             == name(&["Lean", "Parser", "Syntax", "cat"]))
     {
         return Ok(false);
     }
-    let cat = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&arg(stx, 0)));
+    let cat = slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(
+        &arg(stx, 0),
+    ));
     if cat != ctx.cat_name {
         return Ok(false);
     }
@@ -750,7 +757,7 @@ pub fn pd_process(
 ) -> Result<(Syntax, Nat), Exception> {
     let stx = stx.clone();
     crate::term::term_elab_m::with_ref(m, &stx.clone(), |m| {
-        let kind = lean_calls::init::prelude::get_kind(stx.clone());
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
         let sk = |k: &str| name(&["Lean", "Parser", "Syntax", k]);
         if kind == crate::quot::null_kind() {
             pd_process_seq(m, ctx, st, &stx)
@@ -834,7 +841,9 @@ fn pd_process_parser_category(
     ctx: &PdCtx,
     stx: &Syntax,
 ) -> Result<(Syntax, Nat), Exception> {
-    let cat = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&arg(stx, 0)));
+    let cat = slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(
+        &arg(stx, 0),
+    ));
     if ctx.first && cat == ctx.cat_name {
         return throw_at_term(m, stx, md("invalid atomic left recursive syntax"));
     }
@@ -863,7 +872,8 @@ fn pd_process_alias(
     a: &[Syntax],
 ) -> Result<(Syntax, Nat), Exception> {
     use lean_types::lean::parser::extension::ParserAliasInfoApi as _;
-    let alias = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(id));
+    let alias =
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(id));
     let info = slean_parser::safe::extension::alias_entries::get_parser_alias_info(&alias)
         .map_err(io_err(m))?;
     add_alias_info(m, id, &info)?;
@@ -895,7 +905,7 @@ fn pd_process_alias(
                 out.push(x2);
                 continue;
             };
-            let s = lean_calls::init::meta::defs::get_string(
+            let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(
                 &lean_types::init::prelude::TSyntax::from_obj(sym.into_obj()),
             );
             let q = term_quot(m);
@@ -979,7 +989,8 @@ fn pd_process_nullary_or_cat(
         ParserAliasInfoApi as _, ParserResolution, ParserResolutionView as V,
     };
     let ident = arg(stx, 0);
-    let id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&ident));
+    let id =
+        slean_init::core_data::init::prelude::name_erase_macro_scopes(&crate::quot::get_id(&ident));
     let res: Option<ParserResolution> = elab_parser_name_q(m, &ident)?;
     match res.as_ref().map(|r| r.view()) {
         Some(V::Parser {
@@ -988,7 +999,7 @@ fn pd_process_nullary_or_cat(
         }) => {
             ensure_no_prec(m, stx)?;
             Ok((
-                lean_calls::init::meta::defs::mk_ident_from(stx, decl.clone(), false)
+                slean_init::core_data::init::meta::defs::mk_ident_from(stx, decl.clone(), false)
                     .raw()
                     .clone(),
                 Nat::small(1),
@@ -1088,7 +1099,7 @@ pub fn is_valid_atom(s: &str) -> bool {
 }
 
 fn valid_atom(m: &mut TermM<'_>, stx: &Syntax) -> Result<LString, Exception> {
-    let Some(atom) = lean_calls::init::meta::defs::is_str_lit_q(stx)
+    let Some(atom) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx)
         .get()
         .cloned()
     else {
@@ -1835,8 +1846,9 @@ fn meta_def(
 
 /// `ident` coerced to `declId` (an antiquotation of an identifier term): no source information.
 fn coerced_decl_id(id: Syntax) -> Syntax {
-    let none_null = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![]));
-    lean_calls::init::prelude::mk_node(
+    let none_null =
+        slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![]));
+    slean_init::core_data::init::prelude::mk_node(
         cmd_k("declId"),
         lean_obj::LArray::from_vec(vec![id, none_null]),
     )
@@ -1855,7 +1867,7 @@ pub fn declare_syntax_cat_quot_parser(
         return Ok(());
     };
     let quot_symbol = LString::new(&format!("`({}| ", suffix.as_str()));
-    let nm = lean_calls::init::prelude::name_append(cat_name.clone(), name(&["quot"]));
+    let nm = slean_init::core_data::init::prelude::name_append(cat_name.clone(), name(&["quot"]));
     let q = crate::macro_arg_util::command_quot(m);
     let max_prec = slean_parser::lean_globals::lean::parser::types::MAX_PREC
         .get()
@@ -1948,7 +1960,7 @@ pub fn declare_syntax_cat_quot_parser(
         ],
     );
     let decl_id = coerced_decl_id(
-        lean_calls::init::meta::defs::lean_mk_ident(nm)
+        slean_init::core_data::init::meta::defs::mk_ident(nm)
             .raw()
             .clone(),
     );
@@ -1972,14 +1984,15 @@ pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(),
     let cat_name = crate::quot::get_id(&arg(stx, 2));
     let behavior: u8 = if is_none(&arg(stx, 3)) {
         0
-    } else if lean_calls::init::prelude::get_kind(arg(&arg(stx, 3), 3)) == cmd_k("catBehaviorBoth")
+    } else if slean_init::core_data::init::prelude::syntax_get_kind(arg(&arg(stx, 3), 3))
+        == cmd_k("catBehaviorBoth")
     {
         2
     } else {
         1
     };
     let attr_name = es_imports::name_append_after(cat_name.clone(), LString::new("_parser"));
-    let cat_decl_name = lean_calls::init::prelude::name_append(
+    let cat_decl_name = slean_init::core_data::init::prelude::name_append(
         name(&["Lean", "Parser", "Category"]),
         cat_name.clone(),
     );
@@ -2004,9 +2017,9 @@ pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(),
     };
     m.state().update(|s| s.with_env(env));
     let q = crate::macro_arg_util::command_quot(m);
-    let id = lean_calls::init::meta::defs::mk_ident_from(
+    let id = slean_init::core_data::init::meta::defs::mk_ident_from(
         &arg(stx, 2),
-        lean_calls::init::prelude::name_append(name(&["_root_"]), cat_decl_name),
+        slean_init::core_data::init::prelude::name_append(name(&["_root_"]), cat_decl_name),
         true,
     )
     .raw()
@@ -2109,7 +2122,9 @@ pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exce
     crate::macro_rules::cmd_with_exporting(m, exporting, |m| {
         let val_stx = Syntax::node(
             lean_types::init::prelude::SourceInfo::none(),
-            lean_calls::init::prelude::NULL_KIND.get().clone(),
+            slean_init::lean_globals::init::prelude::NULL_KIND
+                .get()
+                .clone(),
             lean_obj::LArray::from_vec(ps.clone()),
         );
         let r =
@@ -2118,7 +2133,7 @@ pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exce
         let val = pr.fst().clone();
         let id = crate::quot::get_id(&decl_name);
         let ns = curr_namespace(m)?;
-        let kind = lean_calls::init::prelude::name_append(ns, id.clone());
+        let kind = slean_init::core_data::init::prelude::name_append(ns, id.clone());
         let q = crate::macro_arg_util::command_quot(m);
         let modifiers = q.node(
             cmd_k("declModifiers"),
