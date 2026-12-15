@@ -1,7 +1,7 @@
 //! `Init.Control.*` modules of the core_data lane (perf-meta's, agreed with frontend).
 
 pub mod basic;
-mod dict;
+pub(crate) mod dict;
 pub mod except;
 pub mod id;
 pub mod option;

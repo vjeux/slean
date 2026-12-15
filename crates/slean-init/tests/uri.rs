@@ -7,12 +7,6 @@ use slean_init::system::init::system::uri::{
     decode_uri, decode_uri_borrowed, file_uri_to_path_q_borrowed, unescape_uri_borrowed,
 };
 
-// Init is not linked: `String.fromUTF8!`'s panic path names this symbol (not reached here).
-#[unsafe(no_mangle)]
-pub extern "C" fn l_panic() -> *mut slean_rt::lean::lean_object {
-    unreachable!("no invalid UTF-8 here")
-}
-
 /// spec 036 FR2: the borrowed forms Lean 4.35 and earlier call give what the owned ports give.
 #[test]
 fn borrowed_uri_ports_match_the_owned_ones() {

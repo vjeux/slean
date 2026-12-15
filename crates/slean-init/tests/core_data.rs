@@ -662,6 +662,179 @@ fn format_pretty_matches_lean() {
     assert_eq!(h2, 1180673720208962504);
 }
 
+// ----- Std.Format.prettyM -----
+
+/// A `StateM` over `(out, col)` as closures (`m α := σ → α × σ`), with the `MonadPrettyFormat`
+/// instance the expected values were computed with: tags show as `<t|` and `>` in the output and
+/// take no columns.
+mod pm {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LString, Nat, Obj, Value};
+
+    fn pair(a: Obj, b: Obj) -> Obj {
+        Obj::new_ctor(0, [a, b], 0).finish()
+    }
+
+    fn field(o: &Obj, i: usize) -> Obj {
+        o.ctor().expect("a constructor").field(i).clone()
+    }
+
+    pub fn state(out: &str, col: usize) -> Obj {
+        pair(LString::new(out).into_obj(), Nat::small(col).into_obj())
+    }
+
+    pub fn out(st: &Obj) -> String {
+        LString::cast_ref(&field(st, 0)).as_str().to_string()
+    }
+
+    fn col(st: &Obj) -> usize {
+        Nat::cast_ref(&field(st, 1))
+            .to_small()
+            .expect("a small column")
+    }
+
+    /// An action that maps the state with `f` and returns `()`.
+    fn modify(f: impl Fn(&Obj) -> Obj + Send + Sync + 'static) -> Obj {
+        Closure::from_fn(1, move |a| pair(Obj::boxed(0), f(&a[0]))).into_obj()
+    }
+
+    fn append(st: &Obj, s: &str, col: usize) -> Obj {
+        state(&(out(st) + s), col)
+    }
+
+    /// The `Monad` and `MonadPrettyFormat` dictionaries.
+    pub fn dicts() -> (Obj, Obj) {
+        let pure = Closure::from_fn(2, |a| {
+            Closure::from_fn_with(vec![a[1].clone()], 1, |c, s| {
+                pair(c[0].clone(), s[0].clone())
+            })
+            .into_obj()
+        });
+        let bind = Closure::from_fn(4, |a| {
+            Closure::from_fn_with(vec![a[2].clone(), a[3].clone()], 1, |c, s| {
+                let r = Closure::cast_ref(&c[0]).apply1(s[0].clone());
+                let k = Closure::cast_ref(&c[1]).apply1(field(&r, 0));
+                Closure::cast_ref(&k).apply1(field(&r, 1))
+            })
+            .into_obj()
+        });
+        let applicative = Obj::new_ctor(
+            0,
+            [
+                Obj::boxed(0),
+                pure.into_obj(),
+                Obj::boxed(0),
+                Obj::boxed(0),
+                Obj::boxed(0),
+            ],
+            0,
+        )
+        .finish();
+        let monad = Obj::new_ctor(0, [applicative, bind.into_obj()], 0).finish();
+        let push_output = Closure::from_fn(1, |a| {
+            let s = LString::cast_ref(&a[0]).as_str().to_string();
+            modify(move |st| append(st, &s, col(st) + s.chars().count()))
+        });
+        let push_newline = Closure::from_fn(1, |a| {
+            let n = Nat::cast_ref(&a[0])
+                .to_small()
+                .expect("a small indentation");
+            modify(move |st| append(st, &format!("\n{}", " ".repeat(n)), n))
+        });
+        let curr_column = Closure::from_fn(1, |a| pair(field(&a[0], 1), a[0].clone()));
+        let start_tag = Closure::from_fn(1, |a| {
+            let t = Nat::cast_ref(&a[0]).to_string();
+            modify(move |st| append(st, &format!("<{t}|"), col(st)))
+        });
+        let end_tags = Closure::from_fn(1, |a| {
+            let n = Nat::cast_ref(&a[0]).to_small().expect("a small count");
+            modify(move |st| append(st, &">".repeat(n), col(st)))
+        });
+        let mpf = Obj::new_ctor(
+            0,
+            [
+                push_output.into_obj(),
+                push_newline.into_obj(),
+                curr_column.into_obj(),
+                start_tag.into_obj(),
+                end_tags.into_obj(),
+            ],
+            0,
+        )
+        .finish();
+        (monad, mpf)
+    }
+}
+
+fn pretty_m_str(f: &Format, w: usize, indent: usize, column: usize) -> String {
+    let (monad, mpf) = pm::dicts();
+    let act = fmt::pretty_m(
+        f.clone(),
+        Nat::small(w),
+        Nat::small(indent),
+        lean_types::init::prelude::Monad::from_obj(monad),
+        lean_types::init::data::format::basic::MonadPrettyFormat::from_obj(mpf),
+    );
+    let r = Closure::cast_ref(&act).apply1(pm::state("", column));
+    pm::out(&r.ctor().expect("a pair").field(1).clone())
+}
+
+/// spec 002 FR29: `Format.prettyM` renders as Lean v4.36.0 does in a monad of the caller's: over
+/// a `StateM` whose `MonadPrettyFormat` writes tags out (`<t|`, `>`), the digests of 2,100
+/// renderings of random formats of depth 7 (widths 0 to 120, varied indentation and starting
+/// columns) and of 1,000 of depth 9 equal the ones Lean computes for the same renderings with the
+/// same instance (`mixHash` over `String.hash`), and a few renderings are spelled out: tags open
+/// and close around their items, and text, lines, aligns, nests, groups and fill groups break as
+/// `Format.pretty` breaks them.
+#[test]
+fn format_pretty_m_matches_lean() {
+    let run = || {
+        let mut h: u64 = 7;
+        let mut seen = Vec::new();
+        for seed in 0..300usize {
+            let (f, _) = gen_format(7, seed as u64);
+            for w in [0, 3, 8, 15, 30, 60, 120] {
+                let out = pretty_m_str(&f, w, seed % 3, seed % 5);
+                h = slean_hash::mix_hash(h, slean_hash::string_hash(out.as_bytes()));
+                if seed % 97 == 5 && (w == 8 || w == 30) {
+                    seen.push(out);
+                }
+            }
+        }
+        let mut h2: u64 = 11;
+        for seed in 0..200usize {
+            let (f, _) = gen_format(9, (seed * 7919 + 13) as u64);
+            for w in [0, 10, 25, 50, 100] {
+                let out = pretty_m_str(&f, w, seed % 4, seed % 7);
+                h2 = slean_hash::mix_hash(h2, slean_hash::string_hash(out.as_bytes()));
+            }
+        }
+        (seen, h, h2)
+    };
+    // Each effect's continuation runs inside the previous bind here: a deep stack.
+    let (seen, h, h2) = std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(run)
+        .expect("a thread")
+        .join()
+        .expect("the renderings");
+    assert_eq!(
+        seen,
+        [
+            "<7|>(( ))x\n  y",
+            "<7|>(( ))x\n  y",
+            "",
+            "",
+            "\n   \né∀ab<7|\n   >\n((x\n     y))",
+            " \né∀ab<7|\n   >\n((x\n     y))",
+            " (x\ny)  ab<7|\n   >",
+            " (x\ny)  ab<7|\n   >",
+        ]
+    );
+    assert_eq!(h, 12380285855967949586);
+    assert_eq!(h2, 5273813145473380526);
+}
+
 // ----- Std.HashMap and Std.HashSet -----
 
 use slean_init::core_data::lean_std::data::hash_map::basic as hm;

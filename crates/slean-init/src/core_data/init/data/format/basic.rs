@@ -472,3 +472,514 @@ pub fn format_inst_coe_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_to_format_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
     Format::text(LString::from_obj(s)).into_obj()
 }
+
+// ----- Std.Format.prettyM: the renderer over any `MonadPrettyFormat` monad -----
+//
+// `prettyM f w indent` runs Lean's `be` (Init/Data/Format/Basic.lean) in the caller's monad,
+// through its `Monad` and `MonadPrettyFormat` dictionaries: each effect is bound to the next with
+// the monad's `bind`, and the continuations are paps of the ported compiled lambdas below
+// (`be._redArg._lam_N`, `pushGroup._redArg._lam_0`), never Rust closures. Work groups and items
+// are Lean objects here (`WorkGroup`: its `FlattenAllowability` and items, its `FlattenBehavior`
+// a scalar byte; `WorkItem`: format, indentation, active tags), as the compiled code builds them.
+
+use crate::core_data::init::control::dict;
+use lean_obj::Obj;
+use lean_types::init::data::format::basic::{
+    MonadPrettyFormat, SpaceResult as SpaceResultObj, WorkGroup, WorkItem,
+};
+use lean_types::init::prelude::Monad;
+
+lean_obj::import! {
+    pap fn p_be(w: Obj, inst: Obj, mpf: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg" / 4;
+    pap fn p_be_lam_0(fla: Obj, flb: Obj, gs: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0___boxed" / 4;
+    pap fn p_be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__1" / 6;
+    pap fn p_be_lam_2(indent: Obj, push_newline: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed" / 5;
+    pap fn p_be_lam_3(f: Obj, a: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__3" / 5;
+    pap fn p_be_lam_4(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__4" / 5;
+    pap fn p_be_lam_5(flb: Obj, is: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5___boxed" / 8;
+    pap fn p_be_lam_6(break_here: Obj, w: Obj, inst: Obj, mpf: Obj, end_tags: Obj, tags: Obj, bind: Obj, push_output: Obj, space: Obj, default: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed" / 11;
+    pap fn p_be_lam_7(indent: Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7___boxed" / 6;
+    pap fn p_be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__8" / 5;
+    pap fn p_be_lam_9(s: Obj, p: Obj, stop: Obj, indent: Obj, tags: Obj, is: Obj, fla: Obj, flb: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj, gs_with: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9___boxed" / 15;
+    pap fn p_be_lam_12(tags: Obj, f: Obj, indent: Obj, is: Obj, gs_with: Obj, w: Obj, inst: Obj, mpf: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12___boxed" / 9;
+    pap fn p_push_group_lam_0(flb: Obj, items: Obj, w: Obj, gs: Obj, pure: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0___boxed" / 6;
+}
+
+/// The fields of a `MonadPrettyFormat` dictionary.
+const PUSH_OUTPUT: usize = 0;
+const PUSH_NEWLINE: usize = 1;
+const CURR_COLUMN: usize = 2;
+const START_TAG: usize = 3;
+const END_TAGS: usize = 4;
+
+/// `FlattenBehavior.allOrNone` as its byte.
+const ALL_OR_NONE: u8 = 0;
+
+/// `WorkItem.mk f indent activeTags`.
+fn work_item(f: Obj, indent: Obj, tags: Obj) -> Obj {
+    Obj::new_ctor(0, [f, indent, tags], 0).finish()
+}
+
+/// `WorkGroup.mk fla items flb`.
+fn work_group(fla: Obj, items: Obj, flb: u8) -> Obj {
+    Obj::new_ctor(0, [fla, items], 1).u8(0, flb).finish()
+}
+
+/// `FlattenAllowability.allow fits`.
+fn allow(fits: bool) -> Obj {
+    Obj::new_ctor(0, [], 1).u8(0, fits as u8).finish()
+}
+
+/// `FlattenAllowability.disallow`.
+fn disallow() -> Obj {
+    Obj::boxed(1)
+}
+
+/// `FlattenAllowability.shouldFlatten fla`: `allow true` only.
+fn should_flatten(fla: &Obj) -> bool {
+    fla.ctor().is_some_and(|c| c.u8(0) != 0)
+}
+
+/// `x :: xs`.
+fn cons(x: Obj, xs: Obj) -> Obj {
+    Obj::new_ctor(1, [x, xs], 0).finish()
+}
+
+/// The head and tail of a list cell, `None` for `[]`.
+fn uncons(l: &Obj) -> Option<(Obj, Obj)> {
+    l.ctor().map(|c| (c.field(0).clone(), c.field(1).clone()))
+}
+
+fn nat(o: &Obj) -> &Nat {
+    Nat::cast_ref(o)
+}
+
+fn int_of(o: &Obj) -> &Int {
+    Int::cast_ref(o)
+}
+
+/// `SpaceResult.mk space foundLine foundFlattenedHardLine`.
+fn space_result(r: SpaceResult) -> Obj {
+    Obj::new_ctor(0, [Nat::from_u64(r.space).into_obj()], 2)
+        .u8(0, r.found_line as u8)
+        .u8(1, r.found_flattened_hard_line as u8)
+        .finish()
+}
+
+/// `spaceUptoLine' gs col w` over Lean's work groups, head first.
+fn space_upto_line_list(gs: &Obj, col: u64, w: u64) -> SpaceResult {
+    let (mut acc, mut w) = (0u64, w);
+    let mut gs = gs.clone();
+    while let Some((g, rest)) = uncons(&gs) {
+        let c = g.ctor().expect("a work group");
+        let flatten = should_flatten(c.field(0));
+        let mut items = c.field(1).clone();
+        while let Some((i, is)) = uncons(&items) {
+            let ic = i.ctor().expect("a work item");
+            let m = (w as i128 + col as i128) - int(int_of(ic.field(1)));
+            let r = space_upto_line(Format::cast_ref(ic.field(0)), flatten, m, w);
+            if r.space > w || r.found_line {
+                return SpaceResult {
+                    space: acc.saturating_add(r.space),
+                    ..r
+                };
+            }
+            acc += r.space;
+            w -= r.space;
+            items = is;
+        }
+        gs = rest;
+    }
+    SpaceResult {
+        space: acc,
+        ..Default::default()
+    }
+}
+
+/// `spaceUptoLine' gs col w` (private).
+pub fn space_upto_line_prime(gs: List<WorkGroup>, col: Nat, w: Nat) -> SpaceResultObj {
+    let col = col.to_u64().unwrap_or(u64::MAX);
+    let w = w.to_u64().unwrap_or(u64::MAX);
+    SpaceResultObj::from_obj(space_result(space_upto_line_list(gs.as_obj(), col, w)))
+}
+
+/// `Std.Format.prettyM f w indent` (`_redArg`): `be w` over one group, not flattened, holding `f`
+/// at indentation `indent`.
+pub fn pretty_m(
+    f: Format,
+    w: Nat,
+    indent: Nat,
+    inst: Monad<Obj>,
+    mpf: MonadPrettyFormat<Obj>,
+) -> Obj {
+    let indent = Int::of_nat(&indent).into_obj();
+    let item = work_item(f.into_obj(), indent, Obj::boxed(0));
+    let g = work_group(disallow(), cons(item, Obj::boxed(0)), ALL_OR_NONE);
+    be_obj(
+        w.into_obj(),
+        inst.into_obj(),
+        mpf.into_obj(),
+        cons(g, Obj::boxed(0)),
+    )
+}
+
+/// `be w gs` (private): renders the head item of the head group, its effects bound to the rest.
+pub fn be_m(w: Nat, inst: Monad<Obj>, mpf: MonadPrettyFormat<Obj>, gs: List<WorkGroup>) -> Obj {
+    be_obj(w.into_obj(), inst.into_obj(), mpf.into_obj(), gs.into_obj())
+}
+
+/// `pushGroup flb items gs w` (private).
+pub fn push_group_m(
+    flb: FlattenBehavior,
+    items: List<WorkItem>,
+    gs: List<WorkGroup>,
+    w: Nat,
+    inst: Monad<Obj>,
+    mpf: MonadPrettyFormat<Obj>,
+) -> Obj {
+    push_group_obj(
+        flb as u8,
+        items.into_obj(),
+        gs.into_obj(),
+        w.into_obj(),
+        inst.into_obj(),
+        mpf.into_obj(),
+    )
+}
+
+/// `pushGroup flb items gs w`: binds `currColumn` to `_lam_0`, which returns the new group on top
+/// of `gs`.
+fn push_group_obj(flb: u8, items: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj) -> Obj {
+    let k = p_push_group_lam_0(Obj::boxed(flb as usize), items, w, gs, dict::pure_fn(&inst));
+    dict::app_bind(
+        &dict::bind_fn(&inst),
+        dict::proj(&mpf, CURR_COLUMN),
+        k.into_obj(),
+    )
+}
+
+/// `pushGroup`'s `_lam_0 flb items w gs pure k`: `pure ({ fla := .allow fits, flb, items } :: gs)`,
+/// `fits` when the group, flattened if `allOrNone`, and the rest up to the next line fit in
+/// `w - k`, with no hard line break inside.
+pub fn push_group_m_lam_0(flb: u8, items: Obj, w: &Obj, gs: Obj, pure: Obj, k: Obj) -> Obj {
+    let col = nat(&k).to_u64().unwrap_or(u64::MAX);
+    let wk = nat(w).sub(nat(&k)).to_u64().unwrap_or(u64::MAX);
+    let trial = work_group(allow(flb == ALL_OR_NONE), items.clone(), flb);
+    let r = space_upto_line_list(&cons(trial, Obj::boxed(0)), col, wk);
+    let r2 = merge(wk, r, |w2| space_upto_line_list(&gs, col, w2));
+    let fits = !r.found_flattened_hard_line && r2.space <= wk;
+    dict::app_pure(&pure, cons(work_group(allow(fits), items, flb), gs))
+}
+
+/// `be w gs` over objects.
+fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
+    let mut gs = gs;
+    loop {
+        let Some((g, rest)) = uncons(&gs) else {
+            return dict::pure(&inst, dict::unit());
+        };
+        let gc = g.ctor().expect("a work group");
+        let Some((i, is)) = uncons(gc.field(1)) else {
+            gs = rest;
+            continue;
+        };
+        let fla = gc.field(0).clone();
+        let flb = gc.u8(0);
+        let ic = i.ctor().expect("a work item");
+        let (f, indent, tags) = (
+            ic.field(0).clone(),
+            ic.field(1).clone(),
+            ic.field(2).clone(),
+        );
+        let bind = dict::bind_fn(&inst);
+        // `gs' is'`: `{ g with items := is' } :: gs`.
+        let with = |is: Obj| be_lam_0(fla.clone(), flb, rest.clone(), is);
+        let gs_with = || p_be_lam_0(fla.clone(), Obj::boxed(flb as usize), rest.clone()).into_obj();
+        let then_be =
+            || p_be_lam_1(gs_with(), is.clone(), w.clone(), inst.clone(), mpf.clone()).into_obj();
+        let end_tags = || dict::proj(&mpf, END_TAGS);
+        let to_nat = |o: &Obj| int_of(o).to_nat().into_obj();
+        match Format::cast_ref(&f).view() {
+            FormatView::Nil => {
+                let x = dict::app1(&end_tags(), tags);
+                return dict::app_bind(&bind, x, then_be());
+            }
+            FormatView::Tag { a0, a1 } => {
+                let k = p_be_lam_12(
+                    tags,
+                    a1.clone().into_obj(),
+                    indent,
+                    is,
+                    gs_with(),
+                    w,
+                    inst,
+                    mpf.clone(),
+                );
+                let x = dict::app1(&dict::proj(&mpf, START_TAG), a0.clone().into_obj());
+                return dict::app_bind(&bind, x, k.into_obj());
+            }
+            FormatView::Append { a0, a1 } => {
+                let second = work_item(a1.clone().into_obj(), indent.clone(), tags);
+                let first = work_item(a0.clone().into_obj(), indent, Obj::boxed(0));
+                gs = with(cons(first, cons(second, is)));
+            }
+            FormatView::Nest { indent: n, f: f2 } => {
+                let indent = int_of(&indent).add(n).into_obj();
+                gs = with(cons(work_item(f2.clone().into_obj(), indent, tags), is));
+            }
+            FormatView::Text { a0 } => {
+                let s = a0.as_str();
+                return match s.find('\n') {
+                    None => {
+                        let k = p_be_lam_3(end_tags(), tags, bind.clone(), then_be());
+                        let x = dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), a0.clone().into_obj());
+                        dict::app_bind(&bind, x, k.into_obj())
+                    }
+                    Some(p) => {
+                        let k = p_be_lam_9(
+                            a0.clone().into_obj(),
+                            Nat::from_u64(p as u64).into_obj(),
+                            Nat::from_u64(s.len() as u64).into_obj(),
+                            indent.clone(),
+                            tags,
+                            is,
+                            fla.clone(),
+                            Obj::boxed(flb as usize),
+                            rest.clone(),
+                            w,
+                            inst,
+                            mpf.clone(),
+                            bind.clone(),
+                            gs_with(),
+                        );
+                        let k = p_be_lam_2(
+                            indent,
+                            dict::proj(&mpf, PUSH_NEWLINE),
+                            bind.clone(),
+                            k.into_obj(),
+                        );
+                        let x = dict::app1(
+                            &dict::proj(&mpf, PUSH_OUTPUT),
+                            LString::new(&s[..p]).into_obj(),
+                        );
+                        dict::app_bind(&bind, x, k.into_obj())
+                    }
+                };
+            }
+            FormatView::Line => {
+                if flb == ALL_OR_NONE {
+                    let k = p_be_lam_3(end_tags(), tags, bind.clone(), then_be());
+                    let x = if should_flatten(&fla) {
+                        dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), LString::new(" ").into_obj())
+                    } else {
+                        dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), to_nat(&indent))
+                    };
+                    return dict::app_bind(&bind, x, k.into_obj());
+                }
+                // `fill`: `breakHere`, unless the next item fits after a space too.
+                let k = p_be_lam_5(
+                    Obj::boxed(flb as usize),
+                    is.clone(),
+                    rest.clone(),
+                    w.clone(),
+                    inst.clone(),
+                    mpf.clone(),
+                    bind.clone(),
+                );
+                let k = p_be_lam_3(end_tags(), tags.clone(), bind.clone(), k.into_obj());
+                let x = dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), to_nat(&indent));
+                let break_here = dict::app_bind(&bind, x, k.into_obj());
+                if !should_flatten(&fla) {
+                    return break_here;
+                }
+                let default = dict::pure(&inst, dict::unit());
+                let k = p_be_lam_6(
+                    break_here,
+                    w.clone(),
+                    inst.clone(),
+                    mpf.clone(),
+                    end_tags(),
+                    tags,
+                    bind.clone(),
+                    dict::proj(&mpf, PUSH_OUTPUT),
+                    LString::new(" ").into_obj(),
+                    default,
+                );
+                let w1 = nat(&w).sub(&Nat::small(1)).into_obj();
+                let x = push_group_obj(flb, is, rest, w1, inst, mpf);
+                return dict::app_bind(&bind, x, k.into_obj());
+            }
+            FormatView::Align { force } => {
+                let then = then_be();
+                if should_flatten(&fla) && !force {
+                    let x = dict::app1(&end_tags(), tags);
+                    return dict::app_bind(&bind, x, then);
+                }
+                let k = p_be_lam_8(mpf.clone(), tags, bind.clone(), then);
+                let k = k.into_obj();
+                let k = p_be_lam_7(indent, mpf.clone(), bind.clone(), k.clone(), k);
+                return dict::app_bind(&bind, dict::proj(&mpf, CURR_COLUMN), k.into_obj());
+            }
+            FormatView::Group { a0, behavior } => {
+                let item = work_item(a0.clone().into_obj(), indent, tags);
+                if should_flatten(&fla) {
+                    gs = with(cons(item, is));
+                    continue;
+                }
+                let gs2 = with(is);
+                let x = push_group_obj(
+                    behavior as u8,
+                    cons(item, Obj::boxed(0)),
+                    gs2,
+                    w.clone(),
+                    inst.clone(),
+                    mpf.clone(),
+                );
+                return dict::app_bind(&bind, x, p_be(w, inst, mpf).into_obj());
+            }
+            _ => unreachable!("a Format constructor"),
+        }
+    }
+}
+
+/// `be`'s `_lam_0 fla flb gs is'`: `{ fla, flb, items := is' } :: gs`.
+pub fn be_lam_0(fla: Obj, flb: u8, gs: Obj, is: Obj) -> Obj {
+    cons(work_group(fla, is, flb), gs)
+}
+
+/// `be`'s `_lam_1 gs' is w _`: `be w (gs' is)`.
+pub fn be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj, _unit: Obj) -> Obj {
+    be_obj(w, inst, mpf, dict::app1(&gs_with, is))
+}
+
+/// `be`'s `_lam_2 indent pushNewline bind k _`: `pushNewline indent.toNat >>= k`.
+pub fn be_lam_2(indent: &Obj, push_newline: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
+    let x = dict::app1(&push_newline, int_of(indent).to_nat().into_obj());
+    dict::app_bind(&bind, x, k)
+}
+
+/// `be`'s `_lam_3 f a bind k _`: `f a >>= k`.
+pub fn be_lam_3(f: Obj, a: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
+    dict::app_bind(&bind, dict::app1(&f, a), k)
+}
+
+/// `be`'s `_lam_4 w gs _`: `be w gs`.
+pub fn be_lam_4(w: Obj, inst: Obj, mpf: Obj, gs: Obj, _unit: Obj) -> Obj {
+    be_obj(w, inst, mpf, gs)
+}
+
+/// `be`'s `_lam_5 flb is gs w bind _`: `pushGroup flb is gs w >>= be w`.
+pub fn be_lam_5(
+    flb: u8,
+    is: Obj,
+    gs: Obj,
+    w: Obj,
+    inst: Obj,
+    mpf: Obj,
+    bind: Obj,
+    _unit: Obj,
+) -> Obj {
+    let x = push_group_obj(flb, is, gs, w.clone(), inst.clone(), mpf.clone());
+    dict::app_bind(&bind, x, p_be(w, inst, mpf).into_obj())
+}
+
+/// `be`'s `_lam_6 breakHere w … gs'`: after a `fill` line's trial group, a space and the rest
+/// when the group still fits, else `breakHere`.
+#[allow(clippy::too_many_arguments)]
+pub fn be_lam_6(
+    break_here: &Obj,
+    w: Obj,
+    inst: Obj,
+    mpf: Obj,
+    end_tags: Obj,
+    tags: Obj,
+    bind: Obj,
+    push_output: Obj,
+    space: Obj,
+    default: &Obj,
+    gs: Obj,
+) -> Obj {
+    let Some((g, _)) = uncons(&gs) else {
+        return lean_obj::lean_h::panic_fn_borrowed(default, LString::new("unreachable"));
+    };
+    if !should_flatten(g.ctor().expect("a work group").field(0)) {
+        return break_here.clone();
+    }
+    let k = p_be_lam_4(w, inst, mpf, gs);
+    let k = p_be_lam_3(end_tags, tags, bind.clone(), k.into_obj());
+    dict::app_bind(&bind, dict::app1(&push_output, space), k.into_obj())
+}
+
+/// `be`'s `_lam_7 indent bind k₁ k₂ col`: at column `col`, spaces up to `indent` then `k₂`, or a
+/// new line then `k₁`.
+pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -> Obj {
+    let col = Int::of_nat(nat(&col));
+    let indent = int_of(indent);
+    if col < *indent {
+        let n = indent.sub(&col).to_nat().to_u64().unwrap_or(u64::MAX);
+        let spaces = LString::new(&" ".repeat(n as usize)).into_obj();
+        let x = dict::app1(&dict::proj(&mpf, PUSH_OUTPUT), spaces);
+        dict::app_bind(&bind, x, k2)
+    } else {
+        let x = dict::app1(&dict::proj(&mpf, PUSH_NEWLINE), indent.to_nat().into_obj());
+        dict::app_bind(&bind, x, k1)
+    }
+}
+
+/// `be`'s `_lam_8 tags bind k _`: `endTags tags >>= k`.
+pub fn be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
+    let x = dict::app1(&dict::proj(&mpf, END_TAGS), tags);
+    dict::app_bind(&bind, x, k)
+}
+
+/// `be`'s `_lam_9 s p stop … _`: after a text's hard line break, its rest as the next item, the
+/// group re-measured unless it is `disallow`.
+#[allow(clippy::too_many_arguments)]
+pub fn be_lam_9(
+    s: &Obj,
+    p: &Obj,
+    stop: &Obj,
+    indent: Obj,
+    tags: Obj,
+    is: Obj,
+    fla: &Obj,
+    flb: u8,
+    gs: Obj,
+    w: Obj,
+    inst: Obj,
+    mpf: Obj,
+    bind: Obj,
+    gs_with: Obj,
+    _unit: Obj,
+) -> Obj {
+    let s = LString::cast_ref(s).as_str();
+    let p = nat(p).to_u64().unwrap_or(u64::MAX) as usize;
+    let stop = nat(stop).to_u64().unwrap_or(u64::MAX) as usize;
+    let next = p + s[p..].chars().next().map_or(1, char::len_utf8);
+    let rest = text(s.get(next..stop).unwrap_or(""));
+    let is = cons(work_item(rest.into_obj(), indent, tags), is);
+    if fla.is_scalar() {
+        // `disallow`: no flattening after a hard line break outside a group.
+        return be_obj(w, inst, mpf, dict::app1(&gs_with, is));
+    }
+    let x = push_group_obj(flb, is, gs, w.clone(), inst.clone(), mpf.clone());
+    dict::app_bind(&bind, x, p_be(w, inst, mpf).into_obj())
+}
+
+/// `be`'s `_lam_12 tags f indent is gs' w _`: after `startTag`, `f` with one more active tag.
+#[allow(clippy::too_many_arguments)]
+pub fn be_lam_12(
+    tags: &Obj,
+    f: Obj,
+    indent: Obj,
+    is: Obj,
+    gs_with: Obj,
+    w: Obj,
+    inst: Obj,
+    mpf: Obj,
+    _unit: Obj,
+) -> Obj {
+    let tags = nat(tags).add(&Nat::small(1)).into_obj();
+    let is = cons(work_item(f, indent, tags), is);
+    be_obj(w, inst, mpf, dict::app1(&gs_with, is))
+}
