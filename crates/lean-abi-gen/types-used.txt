@@ -684,8 +684,10 @@ Lean.Grind.GrobnerConfig
 Lean.Grind.Linarith.Expr
 Lean.Grind.Linarith.Poly
 Lean.Grind.LinarithConfig
+Lean.Grind.NatModule
 Lean.Grind.NoopConfig
 Lean.Grind.OrderConfig
+Lean.Grind.Semiring
 Lean.HasConstCache
 Lean.HeadIndex
 Lean.Html

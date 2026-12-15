@@ -49,3 +49,10 @@ pub fn mul(l1: LinearCombo, l2: LinearCombo) -> LinearCombo {
     let k = LinearCombo::mk(c1.mul(&c2), List::nil());
     sub(add(smul(l1, &c2), smul(l2, &c1)), k)
 }
+
+/// `instToStringInt._lam_0` (the module's private `ToString Int`): `toString m` for `Int.ofNat m`,
+/// `"-" ++ toString (m + 1)` for `Int.negSucc m`.
+pub fn inst_to_string_int_lam_0(x: &lean_obj::Obj) -> lean_obj::LString {
+    use lean_obj::Value;
+    lean_obj::LString::new(&Int::from_obj(x.clone()).to_string())
+}

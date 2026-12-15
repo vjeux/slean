@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 45e15b7414d6ec6a
+//! ports.txt fingerprint: 43c9b74369945776
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -2026,6 +2026,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_grind_attr = "Init.Grind.Attr";
+    initializers runtime_initialize_Init_Grind_Attr, meta_initialize_Init_Grind_Attr, initialize_Init_Grind_Attr;
+    imports [
+        Init_Tactics: runtime_initialize_Init_Tactics, initialize_Init_Tactics;
+    ];
+    phases runtime [runtime_initialize_Init_Tactics] meta [];
+    forward [
+        l_Lean_Grind_genHEqPattern(O, O, O, O, O) -> O; // Lean.Grind.genHEqPattern def (Erased, Erased, Erased, @& TObject, @& TObject) : TObject
+        l_Lean_Grind_genHEqPattern___boxed(O, O, O, O, O) -> O; // Lean.Grind.genHEqPattern (boxed)
+        l_Lean_Grind_genHEqPattern___redArg(O) -> O; // Lean.Grind.genHEqPattern._redArg def (@& TObject) : TObject
+        l_Lean_Grind_genHEqPattern___redArg___boxed(O) -> O; // Lean.Grind.genHEqPattern._redArg (boxed)
+    ];
+    aliases [l_Lean_Parser_Attr_grind, l_Lean_Parser_Attr_grindBwd, l_Lean_Parser_Attr_grindCases, l_Lean_Parser_Attr_grindCasesEager, l_Lean_Parser_Attr_grindDef, l_Lean_Parser_Attr_grindEq, l_Lean_Parser_Attr_grindEqBoth, l_Lean_Parser_Attr_grindEqBwd, l_Lean_Parser_Attr_grindEqRhs, l_Lean_Parser_Attr_grindExt, l_Lean_Parser_Attr_grindFunCC, l_Lean_Parser_Attr_grindFwd, l_Lean_Parser_Attr_grindGen, l_Lean_Parser_Attr_grindHom, l_Lean_Parser_Attr_grindHomFallback, l_Lean_Parser_Attr_grindHomPred, l_Lean_Parser_Attr_grindInj, l_Lean_Parser_Attr_grindIntro, l_Lean_Parser_Attr_grindLR, l_Lean_Parser_Attr_grindMod, l_Lean_Parser_Attr_grindRL, l_Lean_Parser_Attr_grindSym, l_Lean_Parser_Attr_grindUnfold, l_Lean_Parser_Attr_grindUsr, l_Lean_Parser_Attr_grind__mod_quot, l_Lean_Parser_Attr_grind_x21, l_Lean_Parser_Attr_grind_x21_x3f, l_Lean_Parser_Attr_grind_x3f, l_Lean_Parser_Attr_lia, l_Lean_Parser_Attr_lia_x21, l_Lean_Parser_Attr_lia_x21_x3f, l_Lean_Parser_Attr_lia_x3f, l_Lean_Parser_resetGrindAttrs];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Parser_Attr_grindNorm "Lean.Parser.Attr.grindNorm", constant l_Lean_Parser_Category_grind__mod "Lean.Parser.Category.grind_mod"];
+    port "Lean.Grind.genPattern" = crate::tactics::init::grind::attr::gen_pattern {
+        fn l_Lean_Grind_genPattern(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Grind_genPattern___boxed;
+        red_arg l_Lean_Grind_genPattern___redArg(x2 borrowed) boxed l_Lean_Grind_genPattern___redArg___boxed;
+    }
+    global l_Lean_Parser_Attr_grindNorm = crate::gen_constants::c_l_lean_parser_attr_grindnorm;
+    global l_Lean_Parser_Category_grind__mod = crate::gen_constants::c_l_lean_parser_category_grind_mod;
+}
+
+lean_obj::export! {
     module init_grind_module_natmodulenorm = "Init.Grind.Module.NatModuleNorm";
     initializers runtime_initialize_Init_Grind_Module_NatModuleNorm, meta_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
     imports [
@@ -2207,6 +2233,52 @@ lean_obj::export! {
         fn l_Lean_Grind_Linarith_Poly_leadCoeff(x0: &lean_types::init::grind::ordered::linarith::Poly) -> lean_obj::Int;
         boxed l_Lean_Grind_Linarith_Poly_leadCoeff___boxed;
     }
+}
+
+lean_obj::export! {
+    module init_grind_ring_basic = "Init.Grind.Ring.Basic";
+    initializers runtime_initialize_Init_Grind_Ring_Basic, meta_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+    imports [
+        Init_Grind_Module_Basic: runtime_initialize_Init_Grind_Module_Basic, initialize_Init_Grind_Module_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Module_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases] meta [];
+    forward [
+        l_Lean_Grind_CommRing_toCommSemiring(O, O) -> O; // Lean.Grind.CommRing.toCommSemiring def (Erased, @& Object) : Object
+        l_Lean_Grind_CommRing_toCommSemiring___boxed(O, O) -> O; // Lean.Grind.CommRing.toCommSemiring (boxed)
+        l_Lean_Grind_CommRing_toCommSemiring___redArg(O) -> O; // Lean.Grind.CommRing.toCommSemiring._redArg def (@& Object) : Object
+        l_Lean_Grind_CommRing_toCommSemiring___redArg___boxed(O) -> O; // Lean.Grind.CommRing.toCommSemiring._redArg (boxed)
+        l_Lean_Grind_Ring_toAddCommGroup(O, O) -> O; // Lean.Grind.Ring.toAddCommGroup def (Erased, Object) : Object
+        l_Lean_Grind_Ring_toAddCommGroup___redArg(O) -> O; // Lean.Grind.Ring.toAddCommGroup._redArg def (Object) : Object
+        l_Lean_Grind_Ring_toIntModule(O, O) -> O; // Lean.Grind.Ring.toIntModule def (Erased, Object) : Object
+        l_Lean_Grind_Ring_toIntModule___redArg(O) -> O; // Lean.Grind.Ring.toIntModule._redArg def (Object) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Grind_Semiring_ofNat__succ___autoParam "Lean.Grind.Semiring.ofNat_succ._autoParam", constant l_Lean_Grind_Semiring_ofNat__eq__natCast___autoParam "Lean.Grind.Semiring.ofNat_eq_natCast._autoParam", constant l_Lean_Grind_Semiring_nsmul__eq__natCast__mul___autoParam "Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam", constant l_Lean_Grind_Ring_zsmul__natCast__eq__nsmul___autoParam "Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam", constant l_Lean_Grind_Ring_intCast__ofNat___autoParam "Lean.Grind.Ring.intCast_ofNat._autoParam", constant l_Lean_Grind_Ring_intCast__neg___autoParam "Lean.Grind.Ring.intCast_neg._autoParam", constant l_Lean_Grind_CommSemiring_one__mul___autoParam "Lean.Grind.CommSemiring.one_mul._autoParam", constant l_Lean_Grind_CommSemiring_mul__zero___autoParam "Lean.Grind.CommSemiring.mul_zero._autoParam", constant l_Lean_Grind_CommSemiring_right__distrib___autoParam "Lean.Grind.CommSemiring.right_distrib._autoParam"];
+    port "Lean.Grind.Semiring.toNatModule" = crate::tactics::init::grind::ring::basic::semiring_to_nat_module {
+        fn l_Lean_Grind_Semiring_toNatModule(x0: _ O, x1: lean_types::init::grind::ring::basic::Semiring<lean_obj::Obj>) -> lean_types::init::grind::module::basic::NatModule<lean_obj::Obj>;
+    }
+    port "Lean.Grind.Semiring.toNatModule._redArg" = crate::tactics::init::grind::ring::basic::semiring_to_nat_module_red_arg {
+        fn l_Lean_Grind_Semiring_toNatModule___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Grind_CommSemiring_mul__zero___autoParam = crate::gen_constants::c_l_lean_grind_commsemiring_mul_zero_autoparam;
+    global l_Lean_Grind_CommSemiring_one__mul___autoParam = crate::gen_constants::c_l_lean_grind_commsemiring_one_mul_autoparam;
+    global l_Lean_Grind_CommSemiring_right__distrib___autoParam = crate::gen_constants::c_l_lean_grind_commsemiring_right_distrib_autoparam;
+    global l_Lean_Grind_Ring_intCast__neg___autoParam = crate::gen_constants::c_l_lean_grind_ring_intcast_neg_autoparam;
+    global l_Lean_Grind_Ring_intCast__ofNat___autoParam = crate::gen_constants::c_l_lean_grind_ring_intcast_ofnat_autoparam;
+    global l_Lean_Grind_Ring_zsmul__natCast__eq__nsmul___autoParam = crate::gen_constants::c_l_lean_grind_ring_zsmul_natcast_eq_nsmul_autoparam;
+    global l_Lean_Grind_Semiring_nsmul__eq__natCast__mul___autoParam = crate::gen_constants::c_l_lean_grind_semiring_nsmul_eq_natcast_mul_autoparam;
+    global l_Lean_Grind_Semiring_ofNat__eq__natCast___autoParam = crate::gen_constants::c_l_lean_grind_semiring_ofnat_eq_natcast_autoparam;
+    global l_Lean_Grind_Semiring_ofNat__succ___autoParam = crate::gen_constants::c_l_lean_grind_semiring_ofnat_succ_autoparam;
 }
 
 lean_obj::export! {
@@ -2991,6 +3063,10 @@ lean_obj::export! {
     }
     port "Lean.Omega.LinearCombo.mul" = crate::tactics::init::omega::linear_combo::mul {
         fn l_Lean_Omega_LinearCombo_mul(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
+    }
+    port "_private.Init.Omega.LinearCombo.0.Lean.Omega.instToStringInt._lam_0" = crate::tactics::init::omega::linear_combo::inst_to_string_int_lam_0 {
+        fn l___private_Init_Omega_LinearCombo_0__Lean_Omega_instToStringInt___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Omega_LinearCombo_0__Lean_Omega_instToStringInt___lam__0___boxed;
     }
 }
 
@@ -5168,6 +5244,43 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_grind_attr_pending;
+    global l_Lean_Parser_Attr_grind = crate::gen_constants::c_l_lean_parser_attr_grind;
+    global l_Lean_Parser_Attr_grindBwd = crate::gen_constants::c_l_lean_parser_attr_grindbwd;
+    global l_Lean_Parser_Attr_grindCases = crate::gen_constants::c_l_lean_parser_attr_grindcases;
+    global l_Lean_Parser_Attr_grindCasesEager = crate::gen_constants::c_l_lean_parser_attr_grindcaseseager;
+    global l_Lean_Parser_Attr_grindDef = crate::gen_constants::c_l_lean_parser_attr_grinddef;
+    global l_Lean_Parser_Attr_grindEq = crate::gen_constants::c_l_lean_parser_attr_grindeq;
+    global l_Lean_Parser_Attr_grindEqBoth = crate::gen_constants::c_l_lean_parser_attr_grindeqboth;
+    global l_Lean_Parser_Attr_grindEqBwd = crate::gen_constants::c_l_lean_parser_attr_grindeqbwd;
+    global l_Lean_Parser_Attr_grindEqRhs = crate::gen_constants::c_l_lean_parser_attr_grindeqrhs;
+    global l_Lean_Parser_Attr_grindExt = crate::gen_constants::c_l_lean_parser_attr_grindext;
+    global l_Lean_Parser_Attr_grindFunCC = crate::gen_constants::c_l_lean_parser_attr_grindfuncc;
+    global l_Lean_Parser_Attr_grindFwd = crate::gen_constants::c_l_lean_parser_attr_grindfwd;
+    global l_Lean_Parser_Attr_grindGen = crate::gen_constants::c_l_lean_parser_attr_grindgen;
+    global l_Lean_Parser_Attr_grindHom = crate::gen_constants::c_l_lean_parser_attr_grindhom;
+    global l_Lean_Parser_Attr_grindHomFallback = crate::gen_constants::c_l_lean_parser_attr_grindhomfallback;
+    global l_Lean_Parser_Attr_grindHomPred = crate::gen_constants::c_l_lean_parser_attr_grindhompred;
+    global l_Lean_Parser_Attr_grindInj = crate::gen_constants::c_l_lean_parser_attr_grindinj;
+    global l_Lean_Parser_Attr_grindIntro = crate::gen_constants::c_l_lean_parser_attr_grindintro;
+    global l_Lean_Parser_Attr_grindLR = crate::gen_constants::c_l_lean_parser_attr_grindlr;
+    global l_Lean_Parser_Attr_grindMod = crate::gen_constants::c_l_lean_parser_attr_grindmod;
+    global l_Lean_Parser_Attr_grindRL = crate::gen_constants::c_l_lean_parser_attr_grindrl;
+    global l_Lean_Parser_Attr_grindSym = crate::gen_constants::c_l_lean_parser_attr_grindsym;
+    global l_Lean_Parser_Attr_grindUnfold = crate::gen_constants::c_l_lean_parser_attr_grindunfold;
+    global l_Lean_Parser_Attr_grindUsr = crate::gen_constants::c_l_lean_parser_attr_grindusr;
+    global l_Lean_Parser_Attr_grind__mod_quot = crate::gen_constants::c_l_lean_parser_attr_grind_mod_quot;
+    global l_Lean_Parser_Attr_grind_x21 = crate::gen_constants::c_l_lean_parser_attr_grind_x21;
+    global l_Lean_Parser_Attr_grind_x21_x3f = crate::gen_constants::c_l_lean_parser_attr_grind_x21_x3f;
+    global l_Lean_Parser_Attr_grind_x3f = crate::gen_constants::c_l_lean_parser_attr_grind_x3f;
+    global l_Lean_Parser_Attr_lia = crate::gen_constants::c_l_lean_parser_attr_lia;
+    global l_Lean_Parser_Attr_lia_x21 = crate::gen_constants::c_l_lean_parser_attr_lia_x21;
+    global l_Lean_Parser_Attr_lia_x21_x3f = crate::gen_constants::c_l_lean_parser_attr_lia_x21_x3f;
+    global l_Lean_Parser_Attr_lia_x3f = crate::gen_constants::c_l_lean_parser_attr_lia_x3f;
+    global l_Lean_Parser_resetGrindAttrs = crate::gen_constants::c_l_lean_parser_resetgrindattrs;
+}
+
+lean_obj::export! {
     pending init_grind_ordered_linarith_pending;
     port "Lean.Grind.Linarith.instBEqExpr.beq" = crate::derived::lean_grind_linarith_inst_beq_expr_beq {
         fn l_Lean_Grind_Linarith_instBEqExpr_beq(x0: &lean_types::init::grind::ordered::linarith::Expr, x1: &lean_types::init::grind::ordered::linarith::Expr) -> bool;
@@ -5458,5 +5571,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
+    entry_points [init_control_basic, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_fin_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_nat_bitwise_basic, init_data_nat_internal_linear, init_data_rat_basic, init_data_sint_basic, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_grind_ac, init_grind_attr, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_sharecommon, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser];
 }

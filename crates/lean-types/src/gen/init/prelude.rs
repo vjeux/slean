@@ -262,6 +262,35 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> HAppendApi<T0, T1> for HAppend<T0
     }
 }
 
+/// `HPow`, represented by its field `hPow`.
+impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::HPow<T0, T1> {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type HPow<T0, T1> = lean_obj::Lean<kinds::HPow<T0, T1>>;
+
+/// Constructor and field of [`HPow`].
+pub trait HPowApi<T0, T1>: Sized {
+    /// `HPow.mk`
+    fn mk(h_pow: lean_obj::Obj) -> Self;
+    fn h_pow(&self) -> &lean_obj::Obj;
+}
+
+impl<T0: lean_obj::Value, T1: lean_obj::Value> HPowApi<T0, T1> for HPow<T0, T1> {
+    fn mk(h_pow: lean_obj::Obj) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(h_pow))
+    }
+    fn h_pow(&self) -> &lean_obj::Obj {
+        self.view()
+    }
+}
+
 /// `Hashable`, represented by its field `hash`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Hashable<T0> {
     type View<'a> = &'a lean_obj::Obj;
@@ -974,6 +1003,35 @@ impl<T1: lean_obj::Value> MonadWithReaderOfApi<T1> for MonadWithReaderOf<T1> {
     }
 }
 
+/// `Mul`, represented by its field `mul`.
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Mul<T0> {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type Mul<T0> = lean_obj::Lean<kinds::Mul<T0>>;
+
+/// Constructor and field of [`Mul`].
+pub trait MulApi<T0>: Sized {
+    /// `Mul.mk`
+    fn mk(mul: lean_obj::Obj) -> Self;
+    fn mul(&self) -> &lean_obj::Obj;
+}
+
+impl<T0: lean_obj::Value> MulApi<T0> for Mul<T0> {
+    fn mk(mul: lean_obj::Obj) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(mul))
+    }
+    fn mul(&self) -> &lean_obj::Obj {
+        self.view()
+    }
+}
+
 /// `OfNat`, represented by its field `ofNat`.
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::OfNat<T0> {
     type View<'a> = &'a T0;
@@ -1097,6 +1155,35 @@ impl<T0: lean_obj::Value> PureApi<T0> for Pure<T0> {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(pure))
     }
     fn pure(&self) -> &lean_obj::Obj {
+        self.view()
+    }
+}
+
+/// `SMul`, represented by its field `smul`.
+impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::SMul<T0, T1> {
+    type View<'a> = &'a lean_obj::Obj;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
+        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type SMul<T0, T1> = lean_obj::Lean<kinds::SMul<T0, T1>>;
+
+/// Constructor and field of [`SMul`].
+pub trait SMulApi<T0, T1>: Sized {
+    /// `SMul.mk`
+    fn mk(smul: lean_obj::Obj) -> Self;
+    fn smul(&self) -> &lean_obj::Obj;
+}
+
+impl<T0: lean_obj::Value, T1: lean_obj::Value> SMulApi<T0, T1> for SMul<T0, T1> {
+    fn mk(smul: lean_obj::Obj) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(smul))
+    }
+    fn smul(&self) -> &lean_obj::Obj {
         self.view()
     }
 }
@@ -1286,6 +1373,35 @@ impl<T0: lean_obj::Value> ULiftApi<T0> for ULift<T0> {
     }
 }
 
+/// `Zero`, represented by its field `zero`.
+impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Zero<T0> {
+    type View<'a> = &'a T0;
+    fn view(o: &lean_obj::Obj) -> &T0 {
+        <T0 as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type Zero<T0> = lean_obj::Lean<kinds::Zero<T0>>;
+
+/// Constructor and field of [`Zero`].
+pub trait ZeroApi<T0>: Sized {
+    /// `Zero.mk`
+    fn mk(zero: T0) -> Self;
+    fn zero(&self) -> &T0;
+}
+
+impl<T0: lean_obj::Value> ZeroApi<T0> for Zero<T0> {
+    fn mk(zero: T0) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(zero))
+    }
+    fn zero(&self) -> &T0 {
+        self.view()
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Add<T0>(core::marker::PhantomData<fn() -> (T0,)>);
@@ -1299,6 +1415,7 @@ pub mod kinds {
     pub struct Fin;
     pub struct Functor<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct HAppend<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    pub struct HPow<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Hashable<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Inhabited<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct LE<T0>(core::marker::PhantomData<fn() -> (T0,)>);
@@ -1363,11 +1480,13 @@ pub mod kinds {
     pub struct MonadStateOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadWithReader<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadWithReaderOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
+    pub struct Mul<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct OfNat<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct OrElse<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct PLift<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct PUnit;
     pub struct Pure<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct SMul<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Seq<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SeqLeft<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SeqRight<T0>(core::marker::PhantomData<fn() -> (T0,)>);
@@ -1378,4 +1497,5 @@ pub mod kinds {
     pub struct SubstringRaw;
     pub struct Subtype<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct ULift<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    pub struct Zero<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }
