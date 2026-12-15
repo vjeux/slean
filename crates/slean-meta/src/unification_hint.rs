@@ -182,7 +182,30 @@ fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> Met
     )
 }
 
+thread_local! {
+    /// Per thread, for a term without metavariables or free variables: the options under which
+    /// the hints' `getMatch` found no candidate for it, with the heartbeats the match counted, by
+    /// the identities of the environment and the term (see [`try_unification_hints`]).
+    static NO_HINT_MATCH: std::cell::RefCell<
+        lean_containers::id_memo::IdMemo<
+            std::rc::Rc<std::cell::RefCell<Option<(lean_obj::Obj, u64)>>>,
+        >,
+    > = const { std::cell::RefCell::new(lean_containers::id_memo::IdMemo::new()) };
+}
+
 /// `tryUnificationHints t s`.
+///
+/// `isDefEq` tries the hints on every failure, and simp's rewriting fails millions of times: on
+/// core/simp's LocalHyps section, 980K calls (a tenth of its time) reduce the same terms to their
+/// discrimination tree keys and find no candidate (core has one hint, `Not p =?= p → False`).
+/// For a term without metavariables or free variables, `getMatch` under the hints' fixed
+/// configuration depends only on the term, the environment (the tree, the definitions and their
+/// reducibility) and the options. An empty result is recorded by the identities of the
+/// environment and the term (lean_containers' IdMemo, which holds both, spec 010 FR24 and spec 003
+/// FR17) with the options it was found under. The same term again under the same environment and
+/// options has no candidate, so it fails without the match. A custom `canUnfold?` predicate
+/// disables the record. Heartbeats count allocations (spec 001 FR5): a hit charges the heartbeats
+/// the recorded match counted, as running it again would.
 pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     trace_hint(m, || m!(t.clone(), " =?= ", s.clone()))?;
     if !m.config_ref().unification_hints() {
@@ -194,6 +217,32 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     let hints = get_recorded_hints(m.inner_mut())?;
     use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
     let tree = hints.discr_tree().clone();
+    let no_match = {
+        use lean_types::lean::meta::basic::ContextApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        let recordable = !t.has_mvar()
+            && !t.has_fvar()
+            && slean_version::if_else_ge_4_34!({
+                m.context().custom_can_unfold_predicate_q().get().is_none()
+            } else {
+                m.context().can_unfold_q().get().is_none()
+            });
+        recordable.then(|| {
+            let env = m.inner().env();
+            lean_containers::id_memo::id_memoized(&NO_HINT_MATCH, env.obj(), t.obj(), || {
+                std::rc::Rc::new(std::cell::RefCell::new(None))
+            })
+        })
+    };
+    let options = m.options().obj().clone();
+    if let Some(rec) = &no_match
+        && let Some((o, cost)) = rec.borrow().as_ref()
+        && o.ptr_eq(&options)
+    {
+        slean_leanobj::abi::add_heartbeats(*cost);
+        return Ok(false);
+    }
+    let h0 = slean_leanobj::abi::heartbeats();
     let candidates: LArray<Name> = {
         use lean_types::lean::meta::basic::ContextApi as _;
         crate::derived_ctx::with_derived_ctx(
@@ -208,6 +257,12 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
             |m| crate::discr_tree::main::get_match(m, &tree, t.clone()),
         )?
     };
+    if candidates.is_empty()
+        && let Some(rec) = no_match
+    {
+        let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
+        *rec.borrow_mut() = Some((options, cost));
+    }
     for c in candidates.iter() {
         if try_candidate(m, t, s, c)? {
             return Ok(true);
