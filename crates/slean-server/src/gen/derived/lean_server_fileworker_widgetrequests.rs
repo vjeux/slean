@@ -7,48 +7,36 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson`.
 pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-> {
-    except(<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as FromJson>::from_json::<Rt>(&x))
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
+    except(
+        <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as FromJson>::from_json::<Rt>(
+        &x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson`.
     pap fn lean_widget_inst_from_json_get_interactive_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson" / 1;
 }
 /// `Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams`: the closure over its one method.
-pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_widget_inst_from_json_get_interactive_diagnostics_params_closure(),
-    ))
+pub fn lean_widget_inst_from_json_get_interactive_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(
+        lean_obj::Value::into_obj(lean_widget_inst_from_json_get_interactive_diagnostics_params_closure()))
 }
 /// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams.default`.
-pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params_default()
--> lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams {
+pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params_default() -> lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams {
     <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value()
 }
 /// `Lean.Widget.instInhabitedGetInteractiveDiagnosticsParams`: its default (a one-field class is its field).
-pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value())
+pub fn lean_widget_inst_inhabited_get_interactive_diagnostics_params() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(
+        <lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as Inhabited>::default_value())
 }
 /// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson`.
 pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params_to_json(
-    x: lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -56,51 +44,36 @@ lean_obj::import! {
     pap fn lean_widget_inst_to_json_get_interactive_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson" / 1;
 }
 /// `Lean.Widget.instToJsonGetInteractiveDiagnosticsParams`: the closure over its one method.
-pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_widget_inst_to_json_get_interactive_diagnostics_params_closure(),
-    ))
+pub fn lean_widget_inst_to_json_get_interactive_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams>>::mk(
+        lean_obj::Value::into_obj(lean_widget_inst_to_json_get_interactive_diagnostics_params_closure()))
 }
 /// `Lean.Widget.instInhabitedHighlightedMsgEmbed.default`.
-pub fn lean_widget_inst_inhabited_highlighted_msg_embed_default()
--> lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed {
+pub fn lean_widget_inst_inhabited_highlighted_msg_embed_default() -> lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed {
     <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as Inhabited>::default_value()
 }
 /// `Lean.Widget.instInhabitedHighlightedMsgEmbed`: its default (a one-field class is its field).
-pub fn lean_widget_inst_inhabited_highlighted_msg_embed() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>>::mk(<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as Inhabited>::default_value())
+pub fn lean_widget_inst_inhabited_highlighted_msg_embed() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>>::mk(
+        <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as Inhabited>::default_value())
 }
 /// `Lean.Widget.instInhabitedInfoPopup.default`.
-pub fn lean_widget_inst_inhabited_info_popup_default()
--> lean_types::lean::server::file_worker::widget_requests::InfoPopup {
-    <lean_types::lean::server::file_worker::widget_requests::InfoPopup as Inhabited>::default_value(
-    )
+pub fn lean_widget_inst_inhabited_info_popup_default() -> lean_types::lean::server::file_worker::widget_requests::InfoPopup {
+    <lean_types::lean::server::file_worker::widget_requests::InfoPopup as Inhabited>::default_value()
 }
 /// `Lean.Widget.instInhabitedInfoPopup`: its default (a one-field class is its field).
-pub fn lean_widget_inst_inhabited_info_popup() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::widget_requests::InfoPopup,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::InfoPopup> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::InfoPopup>>::mk(<lean_types::lean::server::file_worker::widget_requests::InfoPopup as Inhabited>::default_value())
+pub fn lean_widget_inst_inhabited_info_popup() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::InfoPopup> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::InfoPopup> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::InfoPopup>>::mk(
+        <lean_types::lean::server::file_worker::widget_requests::InfoPopup as Inhabited>::default_value())
 }
 /// `Lean.Widget.instInhabitedMsgToInteractive.default`.
-pub fn lean_widget_inst_inhabited_msg_to_interactive_default()
--> lean_types::lean::server::file_worker::widget_requests::MsgToInteractive {
+pub fn lean_widget_inst_inhabited_msg_to_interactive_default() -> lean_types::lean::server::file_worker::widget_requests::MsgToInteractive {
     <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as Inhabited>::default_value()
 }
 /// `Lean.Widget.instInhabitedMsgToInteractive`: its default (a one-field class is its field).
-pub fn lean_widget_inst_inhabited_msg_to_interactive() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::widget_requests::MsgToInteractive,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive>>::mk(<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as Inhabited>::default_value())
+pub fn lean_widget_inst_inhabited_msg_to_interactive() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive>>::mk(
+        <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Widget.HighlightedMsgEmbed.goal.elim`: an eliminator (its IR's `case`).
@@ -158,111 +131,87 @@ lean_types::lean_elim! {
 }
 /// `Lean.Widget.instRpcEncodableGetGoToLocationParams.enc._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetGoToLocationParams`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_get_go_to_location_params_enc_lean_server_file_worker_widget_requests_1564534894_hyg_ctx_hyg_1(
-    a: &lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams,
-    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
+        a: &lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams,
+        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
     let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(a, &mut st);
-    lean_obj::Obj::new_ctor(
-        0,
-        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
-        0,
-    )
-    .finish()
+    let j = <lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(
+        a, &mut st);
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableGetGoToLocationParams.dec._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetGoToLocationParams`'s `dec`.
 pub fn lean_widget_inst_rpc_encodable_get_go_to_location_params_dec_lean_server_file_worker_widget_requests_1564534894_hyg_ctx_hyg_1(
-    j: lean_types::lean::data::json::basic::Json,
-    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
-    let r = <lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+        j: lean_types::lean::data::json::basic::Json,
+        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(
+        &j, st);
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableHighlightMatchesParams.enc._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightMatchesParams`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_highlight_matches_params_enc_lean_server_file_worker_widget_requests_4177755762_hyg_ctx_hyg_1(
-    a: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams,
-    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
+        a: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams,
+        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
     let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
-    lean_obj::Obj::new_ctor(
-        0,
-        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
-        0,
-    )
-    .finish()
+    let j = <lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(
+        &a, &mut st);
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableHighlightMatchesParams.dec._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightMatchesParams`'s `dec`.
 pub fn lean_widget_inst_rpc_encodable_highlight_matches_params_dec_lean_server_file_worker_widget_requests_4177755762_hyg_ctx_hyg_1(
-    j: lean_types::lean::data::json::basic::Json,
-    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
-    let r = <lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+        j: lean_types::lean::data::json::basic::Json,
+        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(
+        &j, st);
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed.enc._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightedMsgEmbed`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_highlighted_msg_embed_enc_lean_server_file_worker_widget_requests_2377472685_hyg_ctx_hyg_1(
-    a: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
-    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
+        a: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
+        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
     let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
-    lean_obj::Obj::new_ctor(
-        0,
-        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
-        0,
-    )
-    .finish()
+    let j = <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(
+        &a, &mut st);
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed.dec._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightedMsgEmbed`'s `dec`.
 pub fn lean_widget_inst_rpc_encodable_highlighted_msg_embed_dec_lean_server_file_worker_widget_requests_2377472685_hyg_ctx_hyg_1(
-    j: lean_types::lean::data::json::basic::Json,
-    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
-    let r = <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+        j: lean_types::lean::data::json::basic::Json,
+        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(
+        &j, st);
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableInfoPopup.enc._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InfoPopup`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_info_popup_enc_lean_server_file_worker_widget_requests_2734021171_hyg_ctx_hyg_1(
-    a: lean_types::lean::server::file_worker::widget_requests::InfoPopup,
-    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
+        a: lean_types::lean::server::file_worker::widget_requests::InfoPopup,
+        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
     let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::server::file_worker::widget_requests::InfoPopup as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
-    lean_obj::Obj::new_ctor(
-        0,
-        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
-        0,
-    )
-    .finish()
+    let j = <lean_types::lean::server::file_worker::widget_requests::InfoPopup as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(
+        &a, &mut st);
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableInfoPopup.dec._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InfoPopup`'s `dec`.
 pub fn lean_widget_inst_rpc_encodable_info_popup_dec_lean_server_file_worker_widget_requests_2734021171_hyg_ctx_hyg_1(
-    j: lean_types::lean::data::json::basic::Json,
-    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
-    let r = <lean_types::lean::server::file_worker::widget_requests::InfoPopup as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+        j: lean_types::lean::data::json::basic::Json,
+        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::InfoPopup as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(
+        &j, st);
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableMsgToInteractive.enc._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgToInteractive`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_msg_to_interactive_enc_lean_server_file_worker_widget_requests_1923616455_hyg_ctx_hyg_1(
-    a: lean_types::lean::server::file_worker::widget_requests::MsgToInteractive,
-    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
+        a: lean_types::lean::server::file_worker::widget_requests::MsgToInteractive,
+        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
     let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
-    lean_obj::Obj::new_ctor(
-        0,
-        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
-        0,
-    )
-    .finish()
+    let j = <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(
+        &a, &mut st);
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableMsgToInteractive.dec._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgToInteractive`'s `dec`.
 pub fn lean_widget_inst_rpc_encodable_msg_to_interactive_dec_lean_server_file_worker_widget_requests_1923616455_hyg_ctx_hyg_1(
-    j: lean_types::lean::data::json::basic::Json,
-    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
-    let r = <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+        j: lean_types::lean::data::json::basic::Json,
+        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(
+        &j, st);
     lean_obj::Value::into_obj(except(r))
+}
 }

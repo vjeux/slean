@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Command.instInhabitedScope.default`.
-pub fn lean_elab_command_inst_inhabited_scope_default()
--> lean_types::lean::elab::command::scope::Scope {
+pub fn lean_elab_command_inst_inhabited_scope_default() -> lean_types::lean::elab::command::scope::Scope {
     <lean_types::lean::elab::command::scope::Scope as Inhabited>::default_value()
 }
 /// `Lean.Elab.Command.instInhabitedScope`: its default (a one-field class is its field).
-pub fn lean_elab_command_inst_inhabited_scope()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::scope::Scope> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::scope::Scope> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::command::scope::Scope>>::mk(<lean_types::lean::elab::command::scope::Scope as Inhabited>::default_value())
+pub fn lean_elab_command_inst_inhabited_scope() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::scope::Scope> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::scope::Scope> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::command::scope::Scope>>::mk(
+        <lean_types::lean::elab::command::scope::Scope as Inhabited>::default_value())
+}
 }

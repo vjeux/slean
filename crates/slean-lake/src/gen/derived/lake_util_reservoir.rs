@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lake.ReservoirResp.error.elim`: an eliminator (its IR's `case`).
     pub fn lake_reservoir_resp_error_elim<A3, A5>(x_3: A3, x_5: A5);
@@ -24,4 +25,5 @@ lean_types::lean_elim! {
     pub fn lake_reservoir_resp_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
     0 => (0), 1 => (0, 1), _ => unreachable
+}
 }

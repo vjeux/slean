@@ -7,28 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Server.instInhabitedRequestError.default`.
-pub fn lean_server_inst_inhabited_request_error_default()
--> lean_types::lean::server::requests::RequestError {
+pub fn lean_server_inst_inhabited_request_error_default() -> lean_types::lean::server::requests::RequestError {
     <lean_types::lean::server::requests::RequestError as Inhabited>::default_value()
 }
 /// `Lean.Server.instInhabitedRequestError`: its default (a one-field class is its field).
-pub fn lean_server_inst_inhabited_request_error()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::requests::RequestError>>::mk(<lean_types::lean::server::requests::RequestError as Inhabited>::default_value())
+pub fn lean_server_inst_inhabited_request_error() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::requests::RequestError>>::mk(
+        <lean_types::lean::server::requests::RequestError as Inhabited>::default_value())
 }
 /// `Lean.Server.instInhabitedServerRequestResponse`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_inst_inhabited_server_request_response() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Server.instInhabitedServerRequestResponse.default`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_inst_inhabited_server_request_response_default() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 lean_types::lean_elim! {
@@ -66,4 +62,5 @@ lean_types::lean_elim! {
     pub fn lean_server_server_request_response_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
     0 => (0), 1 => ([s u8 0] [o 0]), _ => unreachable
+}
 }

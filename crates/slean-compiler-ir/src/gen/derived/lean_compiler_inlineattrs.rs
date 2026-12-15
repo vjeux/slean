@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.instBEqInlineAttributeKind.beq`.
-pub fn lean_compiler_inst_beq_inline_attribute_kind_beq(
-    a: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
-    b: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
-) -> bool {
+pub fn lean_compiler_inst_beq_inline_attribute_kind_beq(a: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
+        b: lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,21 +18,13 @@ lean_obj::import! {
     pap fn lean_compiler_inst_beq_inline_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed" / 2;
 }
 /// `Lean.Compiler.instBEqInlineAttributeKind`: the closure over its one method.
-pub fn lean_compiler_inst_beq_inline_attribute_kind() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_compiler_inst_beq_inline_attribute_kind_closure(),
-    ))
+pub fn lean_compiler_inst_beq_inline_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>>::mk(
+        lean_obj::Value::into_obj(lean_compiler_inst_beq_inline_attribute_kind_closure()))
 }
 /// `Lean.Compiler.instHashableInlineAttributeKind.hash`.
 pub fn lean_compiler_inst_hashable_inline_attribute_kind_hash(
-    x: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
-) -> u64 {
+        x: lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> u64 {
     Hashable::hash(&x)
 }
 lean_obj::import! {
@@ -41,76 +32,50 @@ lean_obj::import! {
     pap fn lean_compiler_inst_hashable_inline_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed" / 1;
 }
 /// `Lean.Compiler.instHashableInlineAttributeKind`: the closure over its one method.
-pub fn lean_compiler_inst_hashable_inline_attribute_kind() -> lean_types::init::prelude::Hashable<
-    lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
-> {
-    <lean_types::init::prelude::Hashable<
-        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
-    > as lean_types::init::prelude::HashableApi<
-        lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_compiler_inst_hashable_inline_attribute_kind_closure(),
-    ))
+pub fn lean_compiler_inst_hashable_inline_attribute_kind() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>>::mk(
+        lean_obj::Value::into_obj(lean_compiler_inst_hashable_inline_attribute_kind_closure()))
 }
 /// `Lean.Compiler.instInhabitedInlineAttributeKind.default`: a scalar constant.
 pub fn lean_compiler_inst_inhabited_inline_attribute_kind_default() -> u8 {
-    <lean_types::lean::compiler::inline_attrs::InlineAttributeKind as Inhabited>::default_value()
-        as u8
+    <lean_types::lean::compiler::inline_attrs::InlineAttributeKind as Inhabited>::default_value() as u8
 }
 /// `Lean.Compiler.instInhabitedInlineAttributeKind`: its default (a one-field class is its field), a scalar constant.
 pub fn lean_compiler_inst_inhabited_inline_attribute_kind() -> u8 {
     lean_compiler_inst_inhabited_inline_attribute_kind_default()
 }
 /// `Lean.Compiler.InlineAttributeKind.inline.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_inline_attribute_kind_inline_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_inline_attribute_kind_inline_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_inline_attribute_kind_inline_if_reduce_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_inline_attribute_kind_inline_if_reduce_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.InlineAttributeKind.macroInline.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_inline_attribute_kind_macro_inline_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_inline_attribute_kind_macro_inline_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.InlineAttributeKind.alwaysInline.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_inline_attribute_kind_always_inline_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_inline_attribute_kind_always_inline_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.InlineAttributeKind.noinline.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_inline_attribute_kind_noinline_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_inline_attribute_kind_noinline_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.InlineAttributeKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_inline_attribute_kind_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_compiler_inline_attribute_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
+}
 }

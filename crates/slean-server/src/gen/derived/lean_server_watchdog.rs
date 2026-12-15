@@ -7,40 +7,25 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson`.
 pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::server::watchdog::CallHierarchyItemData,
-> {
-    except(
-        <lean_types::lean::server::watchdog::CallHierarchyItemData as FromJson>::from_json::<Rt>(
-            &x,
-        ),
-    )
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::server::watchdog::CallHierarchyItemData> {
+    except(<lean_types::lean::server::watchdog::CallHierarchyItemData as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson`.
     pap fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson" / 1;
 }
 /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData`: the closure over its one method.
-pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::server::watchdog::CallHierarchyItemData,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::server::watchdog::CallHierarchyItemData,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::server::watchdog::CallHierarchyItemData,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure(),
-    ))
+pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::watchdog::CallHierarchyItemData> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::watchdog::CallHierarchyItemData> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::watchdog::CallHierarchyItemData>>::mk(
+        lean_obj::Value::into_obj(lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure()))
 }
 /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData.toJson`.
 pub fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data_to_json(
-    x: lean_types::lean::server::watchdog::CallHierarchyItemData,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::server::watchdog::CallHierarchyItemData) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -48,47 +33,36 @@ lean_obj::import! {
     pap fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson" / 1;
 }
 /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData`: the closure over its one method.
-pub fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::server::watchdog::CallHierarchyItemData,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::server::watchdog::CallHierarchyItemData,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::server::watchdog::CallHierarchyItemData,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure(),
-    ))
+pub fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::watchdog::CallHierarchyItemData> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::watchdog::CallHierarchyItemData> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::watchdog::CallHierarchyItemData>>::mk(
+        lean_obj::Value::into_obj(lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure()))
 }
 /// `Lean.Server.Watchdog.instInhabitedLogMsg.default`.
-pub fn lean_server_watchdog_inst_inhabited_log_msg_default()
--> lean_types::lean::server::watchdog::LogMsg {
+pub fn lean_server_watchdog_inst_inhabited_log_msg_default() -> lean_types::lean::server::watchdog::LogMsg {
     <lean_types::lean::server::watchdog::LogMsg as Inhabited>::default_value()
 }
 /// `Lean.Server.Watchdog.instInhabitedLogMsg`: its default (a one-field class is its field).
-pub fn lean_server_watchdog_inst_inhabited_log_msg()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::LogMsg>>::mk(<lean_types::lean::server::watchdog::LogMsg as Inhabited>::default_value())
+pub fn lean_server_watchdog_inst_inhabited_log_msg() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::LogMsg>>::mk(
+        <lean_types::lean::server::watchdog::LogMsg as Inhabited>::default_value())
 }
 /// `Lean.Server.Watchdog.instInhabitedRequestData.default`.
-pub fn lean_server_watchdog_inst_inhabited_request_data_default()
--> lean_types::lean::server::watchdog::RequestData {
+pub fn lean_server_watchdog_inst_inhabited_request_data_default() -> lean_types::lean::server::watchdog::RequestData {
     <lean_types::lean::server::watchdog::RequestData as Inhabited>::default_value()
 }
 /// `Lean.Server.Watchdog.instInhabitedRequestData`: its default (a one-field class is its field).
-pub fn lean_server_watchdog_inst_inhabited_request_data()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::RequestData>>::mk(<lean_types::lean::server::watchdog::RequestData as Inhabited>::default_value())
+pub fn lean_server_watchdog_inst_inhabited_request_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::RequestData>>::mk(
+        <lean_types::lean::server::watchdog::RequestData as Inhabited>::default_value())
 }
 /// `Lean.Server.Watchdog.instInhabitedRequestQueueMap.default`.
-pub fn lean_server_watchdog_inst_inhabited_request_queue_map_default()
--> lean_types::lean::server::watchdog::RequestQueueMap {
+pub fn lean_server_watchdog_inst_inhabited_request_queue_map_default() -> lean_types::lean::server::watchdog::RequestQueueMap {
     <lean_types::lean::server::watchdog::RequestQueueMap as Inhabited>::default_value()
 }
 /// `Lean.Server.Watchdog.instInhabitedRequestQueueMap`: its default (a one-field class is its field).
-pub fn lean_server_watchdog_inst_inhabited_request_queue_map()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::RequestQueueMap>>::mk(<lean_types::lean::server::watchdog::RequestQueueMap as Inhabited>::default_value())
+pub fn lean_server_watchdog_inst_inhabited_request_queue_map() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::RequestQueueMap>>::mk(
+        <lean_types::lean::server::watchdog::RequestQueueMap as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Server.Watchdog.ServerEvent.clientError.elim`: an eliminator (its IR's `case`).
@@ -97,32 +71,21 @@ lean_types::lean_elim! {
     0 => (0, 1), 1 => (0), 2 => (0), _ => unreachable
 }
 /// `Lean.Server.Watchdog.LogMsg.serialized.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_log_msg_serialized_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_log_msg_serialized_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: u8 = {
-            let c = i1_1.ctor().expect("a constructor");
-            c.u8(8 * (1 - c.num_objs()) + 0)
-        };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+        let i1_3: u8 = { let c = i1_1.ctor().expect("a constructor"); c.u8(8 * (1 - c.num_objs()) + 0) };
         let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-        let i1_6: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_5.clone(), i1_4.clone()]);
-        i1_6
-    };
+        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_5.clone(), i1_4.clone()]); i1_6 };
     x_5
 }
 /// `Lean.Server.Watchdog.WorkerState.cannotWrite.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_worker_state_cannot_write_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_worker_state_cannot_write_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -133,11 +96,8 @@ lean_types::lean_elim! {
     0 => (0, 1), 1 => (0), 2 => (0), _ => unreachable
 }
 /// `Lean.Server.Watchdog.WorkerState.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_worker_state_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_worker_state_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -148,68 +108,39 @@ lean_types::lean_elim! {
     2 => ([s u32 0]), 3 => (0), _ => k
 }
 /// `Lean.Server.Watchdog.LogMsg.deserialized.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_log_msg_deserialized_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_log_msg_deserialized_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: u8 = {
-            let c = i1_1.ctor().expect("a constructor");
-            c.u8(8 * (1 - c.num_objs()) + 0)
-        };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+        let i1_3: u8 = { let c = i1_1.ctor().expect("a constructor"); c.u8(8 * (1 - c.num_objs()) + 0) };
         let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-        let i1_6: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_5.clone(), i1_4.clone()]);
-        i1_6
-    };
+        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_5.clone(), i1_4.clone()]); i1_6 };
     x_5
 }
 /// `Lean.Server.Watchdog.WorkerState.running.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_worker_state_running_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_worker_state_running_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Server.Watchdog.WorkerState.crashed.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_worker_state_crashed_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_worker_state_crashed_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Server.Watchdog.LogMsg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_log_msg_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_log_msg_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
+        x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        let i1_3: u8 = {
-            let c = i1_1.ctor().expect("a constructor");
-            c.u8(8 * (1 - c.num_objs()) + 0)
-        };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
+        let i1_3: u8 = { let c = i1_1.ctor().expect("a constructor"); c.u8(8 * (1 - c.num_objs()) + 0) };
         let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-        let i1_6: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_5.clone(), i1_4.clone()]);
-        i1_6
-    };
+        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_5.clone(), i1_4.clone()]); i1_6 };
     x_6
 }
 lean_types::lean_elim! {
@@ -219,10 +150,7 @@ lean_types::lean_elim! {
     0 => (0, 1), 1 => (0), 2 => (0), _ => unreachable
 }
 /// `Lean.Server.Watchdog.WorkerState.terminating.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_watchdog_worker_state_terminating_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_server_watchdog_worker_state_terminating_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -255,4 +183,5 @@ lean_types::lean_elim! {
     pub fn lean_server_watchdog_worker_event_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => ([s u32 0]), 3 => (0), _ => k
+}
 }

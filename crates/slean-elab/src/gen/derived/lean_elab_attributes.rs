@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.instInhabitedAttribute.default`.
-pub fn lean_elab_inst_inhabited_attribute_default() -> lean_types::lean::elab::attributes::Attribute
-{
+pub fn lean_elab_inst_inhabited_attribute_default() -> lean_types::lean::elab::attributes::Attribute {
     <lean_types::lean::elab::attributes::Attribute as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedAttribute`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_attribute()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::attributes::Attribute> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::attributes::Attribute> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::attributes::Attribute>>::mk(<lean_types::lean::elab::attributes::Attribute as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_attribute() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::attributes::Attribute> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::attributes::Attribute> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::attributes::Attribute>>::mk(
+        <lean_types::lean::elab::attributes::Attribute as Inhabited>::default_value())
+}
 }

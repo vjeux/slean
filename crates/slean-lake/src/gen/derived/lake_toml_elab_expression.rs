@@ -7,15 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.Toml.instInhabitedElabState.default`.
-pub fn lake_toml_inst_inhabited_elab_state_default()
--> lean_types::lake::toml::elab::expression::ElabState {
+pub fn lake_toml_inst_inhabited_elab_state_default() -> lean_types::lake::toml::elab::expression::ElabState {
     <lean_types::lake::toml::elab::expression::ElabState as Inhabited>::default_value()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedElabState`: its default (a one-field class is its field).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_elab_state()
--> lean_types::init::prelude::Inhabited<lean_types::lake::toml::elab::expression::ElabState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::toml::elab::expression::ElabState> as lean_types::init::prelude::InhabitedApi<lean_types::lake::toml::elab::expression::ElabState>>::mk(<lean_types::lake::toml::elab::expression::ElabState as Inhabited>::default_value())
+pub fn _private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_elab_state() -> lean_types::init::prelude::Inhabited<lean_types::lake::toml::elab::expression::ElabState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::toml::elab::expression::ElabState> as lean_types::init::prelude::InhabitedApi<lean_types::lake::toml::elab::expression::ElabState>>::mk(
+        <lean_types::lake::toml::elab::expression::ElabState as Inhabited>::default_value())
 }
 /// `Lake.Toml.instInhabitedKeyTy.default`: a scalar constant.
 pub fn lake_toml_inst_inhabited_key_ty_default() -> u8 {
@@ -26,64 +26,39 @@ pub fn _private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty() ->
     lake_toml_inst_inhabited_key_ty_default()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.stdTable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_std_table_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_std_table_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.dottedPrefix.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_dotted_prefix_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_dotted_prefix_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
+        _x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.value.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_value_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_value_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.array.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_array_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_array_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.headerPrefix.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_header_prefix_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lake_toml_elab_expression_0_lake_toml_key_ty_header_prefix_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

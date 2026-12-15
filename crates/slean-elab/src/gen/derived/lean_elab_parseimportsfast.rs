@@ -7,20 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.ParseImports.instInhabitedState.default`.
-pub fn lean_parse_imports_inst_inhabited_state_default()
--> lean_types::lean::elab::parse_imports_fast::State {
+pub fn lean_parse_imports_inst_inhabited_state_default() -> lean_types::lean::elab::parse_imports_fast::State {
     <lean_types::lean::elab::parse_imports_fast::State as Inhabited>::default_value()
 }
 /// `Lean.ParseImports.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_parse_imports_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::parse_imports_fast::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::parse_imports_fast::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::parse_imports_fast::State>>::mk(<lean_types::lean::elab::parse_imports_fast::State as Inhabited>::default_value())
+pub fn lean_parse_imports_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::parse_imports_fast::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::parse_imports_fast::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::parse_imports_fast::State>>::mk(
+        <lean_types::lean::elab::parse_imports_fast::State as Inhabited>::default_value())
 }
 /// `Lean.instToJsonPrintImportResult.toJson`.
 pub fn lean_inst_to_json_print_import_result_to_json(
-    x: lean_types::lean::elab::parse_imports_fast::PrintImportResult,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::elab::parse_imports_fast::PrintImportResult) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -28,22 +27,13 @@ lean_obj::import! {
     pap fn lean_inst_to_json_print_import_result_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPrintImportResult_toJson" / 1;
 }
 /// `Lean.instToJsonPrintImportResult`: the closure over its one method.
-pub fn lean_inst_to_json_print_import_result()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::elab::parse_imports_fast::PrintImportResult,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::elab::parse_imports_fast::PrintImportResult,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::elab::parse_imports_fast::PrintImportResult,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_inst_to_json_print_import_result_closure(),
-    ))
+pub fn lean_inst_to_json_print_import_result() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::elab::parse_imports_fast::PrintImportResult> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::elab::parse_imports_fast::PrintImportResult> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::elab::parse_imports_fast::PrintImportResult>>::mk(
+        lean_obj::Value::into_obj(lean_inst_to_json_print_import_result_closure()))
 }
 /// `Lean.instToJsonPrintImportsResult.toJson`.
 pub fn lean_inst_to_json_print_imports_result_to_json(
-    x: lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::elab::parse_imports_fast::PrintImportsResult) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -51,15 +41,8 @@ lean_obj::import! {
     pap fn lean_inst_to_json_print_imports_result_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPrintImportsResult_toJson" / 1;
 }
 /// `Lean.instToJsonPrintImportsResult`: the closure over its one method.
-pub fn lean_inst_to_json_print_imports_result()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::elab::parse_imports_fast::PrintImportsResult,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_inst_to_json_print_imports_result_closure(),
-    ))
+pub fn lean_inst_to_json_print_imports_result() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::elab::parse_imports_fast::PrintImportsResult> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::elab::parse_imports_fast::PrintImportsResult> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::elab::parse_imports_fast::PrintImportsResult>>::mk(
+        lean_obj::Value::into_obj(lean_inst_to_json_print_imports_result_closure()))
+}
 }

@@ -7,15 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instInhabitedNoConfusionInfo.default`.
-pub fn lean_inst_inhabited_no_confusion_info_default()
--> lean_types::lean::aux_recursor::NoConfusionInfo {
+pub fn lean_inst_inhabited_no_confusion_info_default() -> lean_types::lean::aux_recursor::NoConfusionInfo {
     <lean_types::lean::aux_recursor::NoConfusionInfo as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedNoConfusionInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_no_confusion_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::aux_recursor::NoConfusionInfo>>::mk(<lean_types::lean::aux_recursor::NoConfusionInfo as Inhabited>::default_value())
+pub fn lean_inst_inhabited_no_confusion_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::aux_recursor::NoConfusionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::aux_recursor::NoConfusionInfo>>::mk(
+        <lean_types::lean::aux_recursor::NoConfusionInfo as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.NoConfusionInfo.perCtor.elim`: an eliminator (its IR's `case`).
@@ -34,4 +34,5 @@ lean_types::lean_elim! {
     pub fn lean_no_confusion_info_regular_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0, 1, 2), 1 => (0, 1), _ => unreachable
+}
 }

@@ -7,11 +7,11 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq`.
 pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_beq(
-    a: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    b: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-) -> bool {
+        a: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+        b: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,48 +19,30 @@ lean_obj::import! {
     pap fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed" / 2;
 }
 /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken`: the closure over its one method.
-pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token()
--> lean_types::init::prelude::BEq<
-    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure(),
-    ))
+pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token() -> lean_types::init::prelude::BEq<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
+    <lean_types::init::prelude::BEq<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::init::prelude::BEqApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
+        lean_obj::Value::into_obj(lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure()))
 }
 /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson`.
 pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-> {
-    except(<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken as FromJson>::from_json::<Rt>(&x))
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
+    except(
+        <lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken as FromJson>::from_json::<Rt>(
+        &x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson`.
     pap fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson" / 1;
 }
 /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken`: the closure over its one method.
-pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure(),
-    ))
+pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
+        lean_obj::Value::into_obj(lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure()))
 }
 /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash`.
 pub fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_hash(
-    x: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-) -> u64 {
+        x: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -68,22 +50,13 @@ lean_obj::import! {
     pap fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed" / 1;
 }
 /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken`: the closure over its one method.
-pub fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token()
--> lean_types::init::prelude::Hashable<
-    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-> {
-    <lean_types::init::prelude::Hashable<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    > as lean_types::init::prelude::HashableApi<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure(),
-    ))
+pub fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token() -> lean_types::init::prelude::Hashable<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::init::prelude::HashableApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
+        lean_obj::Value::into_obj(lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure()))
 }
 /// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken.toJson`.
 pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_to_json(
-    x: lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -91,44 +64,36 @@ lean_obj::import! {
     pap fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson" / 1;
 }
 /// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken`: the closure over its one method.
-pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure(),
-    ))
+pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::mk(
+        lean_obj::Value::into_obj(lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure()))
 }
 /// `Lean.Server.FileWorker.instInhabitedSemanticTokensState.default`.
-pub fn lean_server_file_worker_inst_inhabited_semantic_tokens_state_default()
--> lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState {
+pub fn lean_server_file_worker_inst_inhabited_semantic_tokens_state_default() -> lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState {
     <lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState as Inhabited>::default_value()
 }
 /// `Lean.Server.FileWorker.instInhabitedSemanticTokensState`: its default (a one-field class is its field).
-pub fn lean_server_file_worker_inst_inhabited_semantic_tokens_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState>>::mk(<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState as Inhabited>::default_value())
+pub fn lean_server_file_worker_inst_inhabited_semantic_tokens_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState>>::mk(
+        <lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default`.
-pub fn lean_server_file_worker_inst_inhabited_handle_overlap_state_default()
--> lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState {
+pub fn lean_server_file_worker_inst_inhabited_handle_overlap_state_default() -> lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState {
     <lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState as Inhabited>::default_value()
 }
 /// `_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.instInhabitedHandleOverlapState`: its default (a one-field class is its field).
-pub fn _private_lean_server_file_worker_semantic_highlighting_0_lean_server_file_worker_inst_inhabited_handle_overlap_state()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState>>::mk(<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState as Inhabited>::default_value())
+pub fn _private_lean_server_file_worker_semantic_highlighting_0_lean_server_file_worker_inst_inhabited_handle_overlap_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState>>::mk(
+        <lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Server.FileWorker.SemanticTokensState`.
-pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highlighting_607881837_hyg_ctx_hyg_7()
--> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("SemanticTokensState"))
+pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highlighting_607881837_hyg_ctx_hyg_7() -> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
+        "Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new(
+        "SemanticTokensState"))
+}
 }

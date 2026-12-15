@@ -7,21 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instInhabitedTransformStep.default`.
-pub fn lean_inst_inhabited_transform_step_default()
--> lean_types::lean::meta::transform::TransformStep {
+pub fn lean_inst_inhabited_transform_step_default() -> lean_types::lean::meta::transform::TransformStep {
     <lean_types::lean::meta::transform::TransformStep as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedTransformStep`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_transform_step()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::transform::TransformStep>>::mk(<lean_types::lean::meta::transform::TransformStep as Inhabited>::default_value())
+pub fn lean_inst_inhabited_transform_step() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::transform::TransformStep>>::mk(
+        <lean_types::lean::meta::transform::TransformStep as Inhabited>::default_value())
 }
 /// `Lean.instReprTransformStep.repr`.
-pub fn lean_inst_repr_transform_step_repr(
-    x: lean_types::lean::meta::transform::TransformStep,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_inst_repr_transform_step_repr(x: lean_types::lean::meta::transform::TransformStep,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -29,9 +27,9 @@ lean_obj::import! {
     pap fn lean_inst_repr_transform_step_closure() -> lean_obj::closure::Closure = "l_Lean_instReprTransformStep_repr___boxed" / 2;
 }
 /// `Lean.instReprTransformStep`: the closure over its one method.
-pub fn lean_inst_repr_transform_step()
--> lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::transform::TransformStep>>::mk(lean_obj::Value::into_obj(lean_inst_repr_transform_step_closure()))
+pub fn lean_inst_repr_transform_step() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::transform::TransformStep>>::mk(
+        lean_obj::Value::into_obj(lean_inst_repr_transform_step_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.TransformStep.done.elim`: an eliminator (its IR's `case`).
@@ -56,4 +54,5 @@ lean_types::lean_elim! {
     pub fn lean_transform_step_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => (0), _ => (0)
+}
 }

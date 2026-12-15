@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.WF.instInhabitedEqnInfo.default`.
-pub fn lean_elab_wf_inst_inhabited_eqn_info_default()
--> lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo {
+pub fn lean_elab_wf_inst_inhabited_eqn_info_default() -> lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo {
     <lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.WF.instInhabitedEqnInfo`: its default (a one-field class is its field).
-pub fn lean_elab_wf_inst_inhabited_eqn_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo>>::mk(<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as Inhabited>::default_value())
+pub fn lean_elab_wf_inst_inhabited_eqn_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo>>::mk(
+        <lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as Inhabited>::default_value())
+}
 }

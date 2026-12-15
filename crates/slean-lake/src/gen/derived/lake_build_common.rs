@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lake.SavedTrace.invalid.elim`: an eliminator (its IR's `case`).
     pub fn lake_saved_trace_invalid_elim<A2, A4>(x_2: A2, x_4: A4);
@@ -14,10 +15,7 @@ lean_types::lean_elim! {
     2 => (0), _ => k
 }
 /// `Lake.OutputStatus.mtimeUpToDate.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_output_status_mtime_up_to_date_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lake_output_status_mtime_up_to_date_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -28,18 +26,12 @@ lean_types::lean_elim! {
     2 => (0), _ => k
 }
 /// `Lake.OutputStatus.outOfDate.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_output_status_out_of_date_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lake_output_status_out_of_date_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lake.OutputStatus.hashUpToDate.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_output_status_hash_up_to_date_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lake_output_status_hash_up_to_date_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -50,11 +42,8 @@ lean_types::lean_elim! {
     2 => (0), _ => k
 }
 /// `Lake.OutputStatus.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_output_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_output_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -63,4 +52,5 @@ lean_types::lean_elim! {
     pub fn lake_saved_trace_missing_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
+}
 }

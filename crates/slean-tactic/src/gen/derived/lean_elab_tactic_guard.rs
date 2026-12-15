@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.GuardExpr.MatchKind.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_guard_expr_match_kind_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: &A3, x_5: A5);
@@ -30,4 +31,5 @@ lean_types::lean_elim! {
     pub fn lean_elab_tactic_guard_expr_match_kind_def_eq_elim<A2, A4>(x_2: &A2, x_4: A4);
     case x_2 borrowed, k x_4 owned;
     1 => ([s u8 0]), _ => k
+}
 }

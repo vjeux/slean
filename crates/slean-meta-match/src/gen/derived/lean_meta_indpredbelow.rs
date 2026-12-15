@@ -7,74 +7,44 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.below.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_below_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_below_elim<A2: lean_obj::Value,
+        A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        {
-            let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-            let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-            let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-            let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-            let i1_6: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                    .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-            i1_6
-        };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 };
     x_5
 }
 /// `_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_ctor_elim<A2: lean_obj::Value,
+        A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj =
-        {
-            let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-            let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-            let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-            let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-            let i1_6: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                    .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-            i1_6
-        };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 };
     x_6
 }
 /// `_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.motive.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_motive_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_motive_elim<A2: lean_obj::Value,
+        A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        {
-            let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-            let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-            let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-            let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-            let i1_6: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                    .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-            i1_6
-        };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 };
     x_5
+}
 }

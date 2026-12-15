@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instBEqCongrArgKind.beq`.
-pub fn lean_meta_inst_beq_congr_arg_kind_beq(
-    a: lean_types::lean::meta::congr_theorems::CongrArgKind,
-    b: lean_types::lean::meta::congr_theorems::CongrArgKind,
-) -> bool {
+pub fn lean_meta_inst_beq_congr_arg_kind_beq(a: lean_types::lean::meta::congr_theorems::CongrArgKind,
+        b: lean_types::lean::meta::congr_theorems::CongrArgKind) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,16 +18,9 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_congr_arg_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqCongrArgKind_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqCongrArgKind`: the closure over its one method.
-pub fn lean_meta_inst_beq_congr_arg_kind() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_meta_inst_beq_congr_arg_kind_closure(),
-    ))
+pub fn lean_meta_inst_beq_congr_arg_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>>>::mk(
+        lean_obj::Value::into_obj(lean_meta_inst_beq_congr_arg_kind_closure()))
 }
 /// `Lean.Meta.instInhabitedCongrArgKind.default`: a scalar constant.
 pub fn lean_meta_inst_inhabited_congr_arg_kind_default() -> u8 {
@@ -39,10 +31,8 @@ pub fn lean_meta_inst_inhabited_congr_arg_kind() -> u8 {
     lean_meta_inst_inhabited_congr_arg_kind_default()
 }
 /// `Lean.Meta.instReprCongrArgKind.repr`.
-pub fn lean_meta_inst_repr_congr_arg_kind_repr(
-    x: lean_types::lean::meta::congr_theorems::CongrArgKind,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_meta_inst_repr_congr_arg_kind_repr(x: lean_types::lean::meta::congr_theorems::CongrArgKind,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -50,22 +40,12 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_congr_arg_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCongrArgKind_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprCongrArgKind`: the closure over its one method.
-pub fn lean_meta_inst_repr_congr_arg_kind() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_meta_inst_repr_congr_arg_kind_closure(),
-    ))
+pub fn lean_meta_inst_repr_congr_arg_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>>>::mk(
+        lean_obj::Value::into_obj(lean_meta_inst_repr_congr_arg_kind_closure()))
 }
 /// `Lean.Meta.CongrArgKind.eq.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_eq_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_eq_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -82,27 +62,18 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0, 1), _ => unreachable
 }
 /// `Lean.Meta.CongrArgKind.fixed.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_fixed_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_fixed_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.CongrArgKind.subsingletonInst.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_subsingleton_inst_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_subsingleton_inst_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.CongrArgKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -113,26 +84,18 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0, 1), _ => unreachable
 }
 /// `Lean.Meta.CongrArgKind.heq.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_heq_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_heq_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.CongrArgKind.cast.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_cast_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_cast_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.CongrArgKind.fixedNoParam.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_congr_arg_kind_fixed_no_param_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_congr_arg_kind_fixed_no_param_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

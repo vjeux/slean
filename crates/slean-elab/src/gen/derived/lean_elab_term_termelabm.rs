@@ -7,109 +7,78 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Tactic.instInhabitedState.default`.
-pub fn lean_elab_tactic_inst_inhabited_state_default()
--> lean_types::lean::elab::term::term_elab_m::TacticState {
+pub fn lean_elab_tactic_inst_inhabited_state_default() -> lean_types::lean::elab::term::term_elab_m::TacticState {
     <lean_types::lean::elab::term::term_elab_m::TacticState as Inhabited>::default_value()
 }
 /// `Lean.Elab.Tactic.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_elab_tactic_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::TacticState>>::mk(<lean_types::lean::elab::term::term_elab_m::TacticState as Inhabited>::default_value())
+pub fn lean_elab_tactic_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::TacticState>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::TacticState as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedLetRecToLift.default`.
-pub fn lean_elab_term_inst_inhabited_let_rec_to_lift_default()
--> lean_types::lean::elab::term::term_elab_m::LetRecToLift {
+pub fn lean_elab_term_inst_inhabited_let_rec_to_lift_default() -> lean_types::lean::elab::term::term_elab_m::LetRecToLift {
     <lean_types::lean::elab::term::term_elab_m::LetRecToLift as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedLetRecToLift`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_let_rec_to_lift()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::LetRecToLift>>::mk(<lean_types::lean::elab::term::term_elab_m::LetRecToLift as Inhabited>::default_value())
+pub fn lean_elab_term_inst_inhabited_let_rec_to_lift() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::LetRecToLift>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::LetRecToLift as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo.default`.
-pub fn lean_elab_term_inst_inhabited_level_mvar_error_info_default()
--> lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo {
+pub fn lean_elab_term_inst_inhabited_level_mvar_error_info_default() -> lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo {
     <lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_level_mvar_error_info() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
-    >>::mk(
-        <lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_elab_term_inst_inhabited_level_mvar_error_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedMVarErrorInfo.default`.
-pub fn lean_elab_term_inst_inhabited_mvar_error_info_default()
--> lean_types::lean::elab::term::term_elab_m::MVarErrorInfo {
+pub fn lean_elab_term_inst_inhabited_mvar_error_info_default() -> lean_types::lean::elab::term::term_elab_m::MVarErrorInfo {
     <lean_types::lean::elab::term::term_elab_m::MVarErrorInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedMVarErrorInfo`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_mvar_error_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo>>::mk(<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo as Inhabited>::default_value())
+pub fn lean_elab_term_inst_inhabited_mvar_error_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::MVarErrorInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedMVarErrorKind.default`.
-pub fn lean_elab_term_inst_inhabited_mvar_error_kind_default()
--> lean_types::lean::elab::term::term_elab_m::MVarErrorKind {
+pub fn lean_elab_term_inst_inhabited_mvar_error_kind_default() -> lean_types::lean::elab::term::term_elab_m::MVarErrorKind {
     <lean_types::lean::elab::term::term_elab_m::MVarErrorKind as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedMVarErrorKind`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_mvar_error_kind()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorKind>>::mk(<lean_types::lean::elab::term::term_elab_m::MVarErrorKind as Inhabited>::default_value())
+pub fn lean_elab_term_inst_inhabited_mvar_error_kind() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorKind>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::MVarErrorKind as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedState.default`.
-pub fn lean_elab_term_inst_inhabited_state_default()
--> lean_types::lean::elab::term::term_elab_m::TermState {
+pub fn lean_elab_term_inst_inhabited_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState {
     <lean_types::lean::elab::term::term_elab_m::TermState as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::TermState>>::mk(<lean_types::lean::elab::term::term_elab_m::TermState as Inhabited>::default_value())
+pub fn lean_elab_term_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::TermState>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::TermState as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedSyntheticMVarDecl.default`.
-pub fn lean_elab_term_inst_inhabited_synthetic_mvar_decl_default()
--> lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl {
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_decl_default() -> lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl {
     <lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedSyntheticMVarDecl`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_synthetic_mvar_decl() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
-    >>::mk(
-        <lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.instInhabitedSyntheticMVarKind.default`.
-pub fn lean_elab_term_inst_inhabited_synthetic_mvar_kind_default()
--> lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind {
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_kind_default() -> lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind {
     <lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.instInhabitedSyntheticMVarKind`: its default (a one-field class is its field).
-pub fn lean_elab_term_inst_inhabited_synthetic_mvar_kind() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
-    >>::mk(
-        <lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_kind() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind>>::mk(
+        <lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Term.SyntheticMVarKind.typeClass.elim`: an eliminator (its IR's `case`).
@@ -230,4 +199,5 @@ lean_types::lean_elim! {
     pub fn lean_elab_term_synthetic_mvar_kind_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), 1 => (0, 1, 2, 3, 4), 2 => ([o 0] [o 1] [o 2] [s u8 0]), 3 => (0), _ => unreachable
+}
 }

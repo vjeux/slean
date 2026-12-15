@@ -7,23 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedRegistryPkg.default`.
 pub fn lake_inst_inhabited_registry_pkg_default() -> lean_types::lake::reservoir::RegistryPkg {
     <lean_types::lake::reservoir::RegistryPkg as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedRegistryPkg`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_registry_pkg()
--> lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistryPkg> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistryPkg> as lean_types::init::prelude::InhabitedApi<lean_types::lake::reservoir::RegistryPkg>>::mk(<lean_types::lake::reservoir::RegistryPkg as Inhabited>::default_value())
+pub fn lake_inst_inhabited_registry_pkg() -> lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistryPkg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistryPkg> as lean_types::init::prelude::InhabitedApi<lean_types::lake::reservoir::RegistryPkg>>::mk(
+        <lean_types::lake::reservoir::RegistryPkg as Inhabited>::default_value())
 }
 /// `Lake.instInhabitedRegistrySrc.default`.
 pub fn lake_inst_inhabited_registry_src_default() -> lean_types::lake::reservoir::RegistrySrc {
     <lean_types::lake::reservoir::RegistrySrc as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedRegistrySrc`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_registry_src()
--> lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistrySrc> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistrySrc> as lean_types::init::prelude::InhabitedApi<lean_types::lake::reservoir::RegistrySrc>>::mk(<lean_types::lake::reservoir::RegistrySrc as Inhabited>::default_value())
+pub fn lake_inst_inhabited_registry_src() -> lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistrySrc> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::reservoir::RegistrySrc> as lean_types::init::prelude::InhabitedApi<lean_types::lake::reservoir::RegistrySrc>>::mk(
+        <lean_types::lake::reservoir::RegistrySrc as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lake.RegistrySrc.git.elim`: an eliminator (its IR's `case`).
@@ -42,4 +43,5 @@ lean_types::lean_elim! {
     pub fn lake_registry_src_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0, 1, 2, 3, 4), 1 => (0), _ => unreachable
+}
 }

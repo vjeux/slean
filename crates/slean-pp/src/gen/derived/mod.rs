@@ -17,39 +17,32 @@ mod lean_prettyprinter_delaborator_subexpr;
 pub use lean_prettyprinter_delaborator_subexpr::*;
 mod lean_prettyprinter_delaborator_topdownanalyze;
 pub use lean_prettyprinter_delaborator_topdownanalyze::*;
+lean_types::lean_items! {
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        "(`Inhabited.default` for `IO.Error`)",
-    ));
+static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"));
     x_1
 });
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__1:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__0
-            .get()
-            .clone();
+static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__0.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(18, [x_1.clone()], 0).finish();
     x_2
 });
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
     x_2
 });
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__1:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__0
-            .get()
-            .clone();
-    let x_2: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
+static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
     x_2
 });
+}

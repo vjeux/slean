@@ -7,9 +7,11 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.NatOffset.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_nat_offset_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_nat_offset_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3,
+        x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), 1 => (0, 1, 2), _ => unreachable
 }
@@ -33,7 +35,8 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.EqResult.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_eq_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_eq_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3,
+        x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => ([s u8 0]), 1 => (0), 2 => (0, 1, 2), _ => unreachable
 }
@@ -48,4 +51,5 @@ lean_types::lean_elim! {
     pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_nat_offset_offset_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1, 2), _ => unreachable
+}
 }

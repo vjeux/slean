@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.NormCast.instInhabitedLabel.default`: a scalar constant.
 pub fn lean_meta_norm_cast_inst_inhabited_label_default() -> u8 {
     <lean_types::lean::meta::tactic::norm_cast::Label as Inhabited>::default_value() as u8
@@ -16,10 +17,8 @@ pub fn lean_meta_norm_cast_inst_inhabited_label() -> u8 {
     lean_meta_norm_cast_inst_inhabited_label_default()
 }
 /// `Lean.Meta.NormCast.instReprLabel.repr`.
-pub fn lean_meta_norm_cast_inst_repr_label_repr(
-    x: lean_types::lean::meta::tactic::norm_cast::Label,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_meta_norm_cast_inst_repr_label_repr(x: lean_types::lean::meta::tactic::norm_cast::Label,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -27,47 +26,28 @@ lean_obj::import! {
     pap fn lean_meta_norm_cast_inst_repr_label_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_NormCast_instReprLabel_repr___boxed" / 2;
 }
 /// `Lean.Meta.NormCast.instReprLabel`: the closure over its one method.
-pub fn lean_meta_norm_cast_inst_repr_label() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_meta_norm_cast_inst_repr_label_closure(),
-    ))
+pub fn lean_meta_norm_cast_inst_repr_label() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>>>::mk(
+        lean_obj::Value::into_obj(lean_meta_norm_cast_inst_repr_label_closure()))
 }
 /// `Lean.Meta.NormCast.Label.elim.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_elim_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_norm_cast_label_elim_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.NormCast.Label.squash.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_squash_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_norm_cast_label_squash_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.NormCast.Label.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_norm_cast_label_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Meta.NormCast.Label.move.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_move_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_norm_cast_label_move_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -75,70 +55,30 @@ pub fn lean_meta_norm_cast_label_move_elim<A2, A4: lean_obj::Value>(
 pub fn lean_meta_norm_cast_label_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: u8 = u8::from(
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
+    match x_3 as usize { 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1); let x_5: u8 = u8::from(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
-    match x_3 as usize {
-        0 => {
-            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-            let x_5: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_4)),
-            );
-            match x_5 as usize {
-                0 => {
-                    let x_6: u8 = 2u8;
-                    x_6
-                }
-                1 => {
-                    let x_7: u8 = 1u8;
-                    x_7
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_8: u8 = 0u8;
-            x_8
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
+        match x_5 as usize { 0 => { let x_6: u8 = 2u8; x_6 } 1 => { let x_7: u8 = 1u8; x_7 } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_8: u8 = 0u8; x_8 } _ => unreachable!(
+        "a constructor the case lists") }
 }
 /// `Lean.Meta.NormCast.instDecidableEqLabel`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_inst_decidable_eq_label<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
->(
-    x_1: A1,
-    x_2: A2,
-) -> bool {
+pub fn lean_meta_norm_cast_inst_decidable_eq_label<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
+        x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
     let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
-    let x_7: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_4,
-        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-        ),
-    );
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
+    let x_7: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)));
     (x_7) != 0
+}
 }

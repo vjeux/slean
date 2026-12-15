@@ -7,14 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.Arith.Linear.instInhabitedCase.default`.
-pub fn lean_meta_grind_arith_linear_inst_inhabited_case_default()
--> lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case {
+pub fn lean_meta_grind_arith_linear_inst_inhabited_case_default() -> lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case {
     <lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Arith.Linear.instInhabitedCase`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_linear_inst_inhabited_case() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case>>::mk(<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case as Inhabited>::default_value())
+pub fn lean_meta_grind_arith_linear_inst_inhabited_case() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case>>::mk(
+        <lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case as Inhabited>::default_value())
+}
 }

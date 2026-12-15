@@ -7,15 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.AC.instInhabitedPreContext.default`.
-pub fn lean_meta_ac_inst_inhabited_pre_context_default()
--> lean_types::lean::meta::tactic::ac::main::PreContext {
+pub fn lean_meta_ac_inst_inhabited_pre_context_default() -> lean_types::lean::meta::tactic::ac::main::PreContext {
     <lean_types::lean::meta::tactic::ac::main::PreContext as Inhabited>::default_value()
 }
 /// `Lean.Meta.AC.instInhabitedPreContext`: its default (a one-field class is its field).
-pub fn lean_meta_ac_inst_inhabited_pre_context()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ac::main::PreContext> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ac::main::PreContext> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::ac::main::PreContext>>::mk(<lean_types::lean::meta::tactic::ac::main::PreContext as Inhabited>::default_value())
+pub fn lean_meta_ac_inst_inhabited_pre_context() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ac::main::PreContext> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ac::main::PreContext> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::ac::main::PreContext>>::mk(
+        <lean_types::lean::meta::tactic::ac::main::PreContext as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.AC.PreExpr.var.elim`: an eliminator (its IR's `case`).
@@ -34,4 +34,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_ac_pre_expr_op_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0), _ => unreachable
+}
 }

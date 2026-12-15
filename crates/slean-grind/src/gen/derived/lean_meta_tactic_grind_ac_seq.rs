@@ -7,23 +7,20 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Grind.AC.instInhabitedStartsWithResult.default`.
-pub fn lean_grind_ac_inst_inhabited_starts_with_result_default()
--> lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult {
+pub fn lean_grind_ac_inst_inhabited_starts_with_result_default() -> lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult {
     <lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult as Inhabited>::default_value()
 }
 /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instInhabitedStartsWithResult`: its default (a one-field class is its field).
-pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_inhabited_starts_with_result()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult>>::mk(<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult as Inhabited>::default_value())
+pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_inhabited_starts_with_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult>>::mk(
+        <lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult as Inhabited>::default_value())
 }
 /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult.repr`.
 pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_repr(
-    x: lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+        x: lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -31,18 +28,10 @@ lean_obj::import! {
     pap fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instReprStartsWithResult_repr___boxed" / 2;
 }
 /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult`: the closure over its one method.
-pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result()
--> lean_types::init::data::repr::Repr<
-    lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
-    >>::mk(lean_obj::Value::into_obj(
-        _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_closure(
-        ),
-    ))
+pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult>>::mk(
+        lean_obj::Value::into_obj(
+        _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.Grind.AC.SubseqResult.prefix.elim`: an eliminator (its IR's `case`).
@@ -64,13 +53,15 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.exact.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_exact_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_exact_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_ctor_elim<A2, A3, A5>(_x_2: &A2,
+        x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => (0), _ => k
 }
@@ -82,7 +73,8 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.false.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_false_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_false_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
 }
@@ -106,7 +98,8 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.prefix.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_prefix_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_starts_with_result_prefix_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
 }
@@ -127,4 +120,5 @@ lean_types::lean_elim! {
     pub fn lean_grind_ac_subset_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => (0), _ => k
+}
 }

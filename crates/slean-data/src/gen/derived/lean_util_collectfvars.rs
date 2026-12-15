@@ -7,13 +7,14 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.CollectFVars.instInhabitedState.default`.
-pub fn lean_collect_fvars_inst_inhabited_state_default()
--> lean_types::lean::util::collect_f_vars::State {
+pub fn lean_collect_fvars_inst_inhabited_state_default() -> lean_types::lean::util::collect_f_vars::State {
     <lean_types::lean::util::collect_f_vars::State as Inhabited>::default_value()
 }
 /// `Lean.CollectFVars.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_collect_fvars_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::util::collect_f_vars::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::collect_f_vars::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::collect_f_vars::State>>::mk(<lean_types::lean::util::collect_f_vars::State as Inhabited>::default_value())
+pub fn lean_collect_fvars_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::collect_f_vars::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::util::collect_f_vars::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::collect_f_vars::State>>::mk(
+        <lean_types::lean::util::collect_f_vars::State as Inhabited>::default_value())
+}
 }

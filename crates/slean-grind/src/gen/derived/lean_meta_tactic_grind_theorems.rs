@@ -7,21 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.instInhabitedOrigin.default`.
-pub fn lean_meta_grind_inst_inhabited_origin_default()
--> lean_types::lean::meta::tactic::grind::theorems::Origin {
+pub fn lean_meta_grind_inst_inhabited_origin_default() -> lean_types::lean::meta::tactic::grind::theorems::Origin {
     <lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedOrigin`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_origin()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(<lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value())
+pub fn lean_meta_grind_inst_inhabited_origin() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(
+        <lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instReprOrigin.repr`.
-pub fn lean_meta_grind_inst_repr_origin_repr(
-    x: lean_types::lean::meta::tactic::grind::theorems::Origin,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_meta_grind_inst_repr_origin_repr(x: lean_types::lean::meta::tactic::grind::theorems::Origin,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -29,22 +27,18 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprOrigin_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprOrigin`: the closure over its one method.
-pub fn lean_meta_grind_inst_repr_origin()
--> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_origin_closure()))
+pub fn lean_meta_grind_inst_repr_origin() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(
+        lean_obj::Value::into_obj(lean_meta_grind_inst_repr_origin_closure()))
 }
 /// `Lean.Meta.Grind.instInhabitedTheorems`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_inst_inhabited_theorems() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Grind.instInhabitedTheorems.default`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_grind_inst_inhabited_theorems_default() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 lean_types::lean_elim! {
@@ -76,4 +70,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_grind_origin_fvar_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0, 1), _ => (0)
+}
 }

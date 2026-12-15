@@ -7,22 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue.default`.
-pub fn lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default()
--> lean_types::lean::compiler::lcnf::elim_dead_branches::Value {
+pub fn lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default() -> lean_types::lean::compiler::lcnf::elim_dead_branches::Value {
     <lean_types::lean::compiler::lcnf::elim_dead_branches::Value as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_unreachable_branches_inst_inhabited_value()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::elim_dead_branches::Value>
-{
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::compiler::lcnf::elim_dead_branches::Value,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::compiler::lcnf::elim_dead_branches::Value,
-    >>::mk(
-        <lean_types::lean::compiler::lcnf::elim_dead_branches::Value as Inhabited>::default_value(),
-    )
+pub fn lean_compiler_lcnf_unreachable_branches_inst_inhabited_value() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::elim_dead_branches::Value> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::elim_dead_branches::Value> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::elim_dead_branches::Value>>::mk(
+        <lean_types::lean::compiler::lcnf::elim_dead_branches::Value as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.choice.elim`: an eliminator (its IR's `case`).
@@ -53,4 +46,5 @@ lean_types::lean_elim! {
     pub fn lean_compiler_lcnf_unreachable_branches_value_ctor_elim_1<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => (0, 1), 3 => (0), _ => k
+}
 }

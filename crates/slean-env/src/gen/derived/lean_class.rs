@@ -7,12 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instInhabitedClassState.default`.
 pub fn lean_inst_inhabited_class_state_default() -> lean_types::lean::class::ClassState {
     <lean_types::lean::class::ClassState as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedClassState`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_class_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::class::ClassState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::class::ClassState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::class::ClassState>>::mk(<lean_types::lean::class::ClassState as Inhabited>::default_value())
+pub fn lean_inst_inhabited_class_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::class::ClassState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::class::ClassState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::class::ClassState>>::mk(
+        <lean_types::lean::class::ClassState as Inhabited>::default_value())
+}
 }

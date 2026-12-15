@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.SimpAll.instInhabitedEntry.default`.
-pub fn lean_meta_simp_all_inst_inhabited_entry_default()
--> lean_types::lean::meta::tactic::simp::simp_all::Entry {
+pub fn lean_meta_simp_all_inst_inhabited_entry_default() -> lean_types::lean::meta::tactic::simp::simp_all::Entry {
     <lean_types::lean::meta::tactic::simp::simp_all::Entry as Inhabited>::default_value()
 }
 /// `Lean.Meta.SimpAll.instInhabitedEntry`: its default (a one-field class is its field).
-pub fn lean_meta_simp_all_inst_inhabited_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_all::Entry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_all::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_all::Entry>>::mk(<lean_types::lean::meta::tactic::simp::simp_all::Entry as Inhabited>::default_value())
+pub fn lean_meta_simp_all_inst_inhabited_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_all::Entry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_all::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_all::Entry>>::mk(
+        <lean_types::lean::meta::tactic::simp::simp_all::Entry as Inhabited>::default_value())
+}
 }

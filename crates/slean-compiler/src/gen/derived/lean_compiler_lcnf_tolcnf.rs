@@ -7,11 +7,11 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey.beq`.
 pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_beq(
-    a: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
-    b: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
-) -> bool {
+        a: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
+        b: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,14 +19,14 @@ lean_obj::import! {
     pap fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instBEqCacheKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey`: the closure over its one method.
-pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_closure()))
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(
+        lean_obj::Value::into_obj(
+        _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_closure()))
 }
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey.hash`.
 pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash(
-    x: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
-) -> u64 {
+        x: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -34,19 +34,19 @@ lean_obj::import! {
     pap fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instHashableCacheKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey`: the closure over its one method.
-pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key()
--> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure()))
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(
+        lean_obj::Value::into_obj(
+        _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure()))
 }
 /// `Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default`.
-pub fn lean_compiler_lcnf_to_lcnf_inst_inhabited_element_default()
--> lean_types::lean::compiler::lcnf::to_lcnf::Element {
+pub fn lean_compiler_lcnf_to_lcnf_inst_inhabited_element_default() -> lean_types::lean::compiler::lcnf::to_lcnf::Element {
     <lean_types::lean::compiler::lcnf::to_lcnf::Element as Inhabited>::default_value()
 }
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instInhabitedElement`: its default (a one-field class is its field).
-pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_inhabited_element()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_lcnf::Element>>::mk(<lean_types::lean::compiler::lcnf::to_lcnf::Element as Inhabited>::default_value())
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_inhabited_element() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_lcnf::Element>>::mk(
+        <lean_types::lean::compiler::lcnf::to_lcnf::Element as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.fun.elim`: an eliminator (its IR's `case`).
@@ -56,7 +56,8 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.unreach.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_unreach_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_unreach_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     3 => (0, 1), _ => (0)
 }
@@ -80,7 +81,9 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_element_ctor_elim<A2, A3, A5>(_x_2: &A2,
+        x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     3 => (0, 1), _ => (0)
+}
 }

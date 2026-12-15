@@ -7,11 +7,11 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq`.
 pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq(
-    a: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
-    b: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
-) -> bool {
+        a: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
+        b: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,14 +19,13 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue`: the closure over its one method.
-pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_fixed_params_inst_beq_abs_value_closure()))
+pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(
+        lean_obj::Value::into_obj(lean_compiler_lcnf_fixed_params_inst_beq_abs_value_closure()))
 }
 /// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue.hash`.
 pub fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_hash(
-    x: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
-) -> u64 {
+        x: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -34,19 +33,18 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash___boxed" / 1;
 }
 /// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue`: the closure over its one method.
-pub fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value()
--> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_closure()))
+pub fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(
+        lean_obj::Value::into_obj(lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_closure()))
 }
 /// `Lean.Compiler.LCNF.FixedParams.instInhabitedAbsValue.default`.
-pub fn lean_compiler_lcnf_fixed_params_inst_inhabited_abs_value_default()
--> lean_types::lean::compiler::lcnf::fixed_params::AbsValue {
+pub fn lean_compiler_lcnf_fixed_params_inst_inhabited_abs_value_default() -> lean_types::lean::compiler::lcnf::fixed_params::AbsValue {
     <lean_types::lean::compiler::lcnf::fixed_params::AbsValue as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.FixedParams.instInhabitedAbsValue`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_fixed_params_inst_inhabited_abs_value()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(<lean_types::lean::compiler::lcnf::fixed_params::AbsValue as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_fixed_params_inst_inhabited_abs_value() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(
+        <lean_types::lean::compiler::lcnf::fixed_params::AbsValue as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim`: an eliminator (its IR's `case`).
@@ -71,4 +69,5 @@ lean_types::lean_elim! {
     pub fn lean_compiler_lcnf_fixed_params_abs_value_erased_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0), _ => k
+}
 }

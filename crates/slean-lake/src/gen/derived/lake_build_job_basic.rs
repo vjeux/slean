@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedJobAction.default`: a scalar constant.
 pub fn lake_inst_inhabited_job_action_default() -> u8 {
     <lean_types::lake::build::job::basic::JobAction as Inhabited>::default_value() as u8
@@ -17,59 +18,40 @@ pub fn lake_inst_inhabited_job_action() -> u8 {
 }
 /// `Lake.instOrdJobAction.ord`.
 pub fn lake_inst_ord_job_action_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(
-        &<lean_types::lake::build::job::basic::JobAction>::from_repr(a),
-        &<lean_types::lake::build::job::basic::JobAction>::from_repr(b),
-    ))
+    lean_types::derive::lean_ordering(LeanOrd::ord(&<lean_types::lake::build::job::basic::JobAction>::from_repr(a),
+        &<lean_types::lake::build::job::basic::JobAction>::from_repr(b)))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instOrdJobAction.ord`.
     pap fn lake_inst_ord_job_action_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdJobAction_ord___boxed" / 2;
 }
 /// `Lake.instOrdJobAction`: the closure over its one method.
-pub fn lake_inst_ord_job_action() -> lean_types::init::data::ord::basic::Ord<
-    lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>,
-> {
-    <lean_types::init::data::ord::basic::Ord<
-        lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>,
-    > as lean_types::init::data::ord::basic::OrdApi<
-        lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>,
-    >>::mk(lean_obj::Value::into_obj(lake_inst_ord_job_action_closure()))
+pub fn lake_inst_ord_job_action() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> {
+    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_ord_job_action_closure()))
 }
 /// `Lake.instReprJobAction.repr`.
-pub fn lake_inst_repr_job_action_repr(
-    x: u8,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(
-        &<lean_types::lake::build::job::basic::JobAction>::from_repr(x),
-        lean_types::derive::prec_of(prec),
-    )
+pub fn lake_inst_repr_job_action_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&<lean_types::lake::build::job::basic::JobAction>::from_repr(x), lean_types::derive::prec_of(
+        prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprJobAction.repr`.
     pap fn lake_inst_repr_job_action_closure() -> lean_obj::closure::Closure = "l_Lake_instReprJobAction_repr___boxed" / 2;
 }
 /// `Lake.instReprJobAction`: the closure over its one method.
-pub fn lake_inst_repr_job_action() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>,
-    >>::mk(lean_obj::Value::into_obj(
-        lake_inst_repr_job_action_closure(),
-    ))
+pub fn lake_inst_repr_job_action() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::build::job::basic::JobAction>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_job_action_closure()))
 }
 /// `Lake.instInhabitedJobState.default`.
 pub fn lake_inst_inhabited_job_state_default() -> lean_types::lake::build::job::basic::JobState {
     <lean_types::lake::build::job::basic::JobState as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedJobState`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_job_state()
--> lean_types::init::prelude::Inhabited<lean_types::lake::build::job::basic::JobState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::build::job::basic::JobState> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::job::basic::JobState>>::mk(<lean_types::lake::build::job::basic::JobState as Inhabited>::default_value())
+pub fn lake_inst_inhabited_job_state() -> lean_types::init::prelude::Inhabited<lean_types::lake::build::job::basic::JobState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::build::job::basic::JobState> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::job::basic::JobState>>::mk(
+        <lean_types::lake::build::job::basic::JobState as Inhabited>::default_value())
 }
 /// `Lake.JobAction.replay.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_job_action_replay_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
@@ -102,11 +84,9 @@ pub fn lake_job_action_unpack_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) 
     x_4.clone()
 }
 /// `Lake.JobAction.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_job_action_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_job_action_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
+}
 }

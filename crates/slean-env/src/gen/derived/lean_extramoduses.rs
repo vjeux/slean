@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instBEqExtraModUse.beq`.
-pub fn lean_inst_beq_extra_mod_use_beq(
-    a: &lean_types::lean::extra_mod_uses::ExtraModUse,
-    b: &lean_types::lean::extra_mod_uses::ExtraModUse,
-) -> bool {
+pub fn lean_inst_beq_extra_mod_use_beq(a: &lean_types::lean::extra_mod_uses::ExtraModUse,
+        b: &lean_types::lean::extra_mod_uses::ExtraModUse) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,14 +18,12 @@ lean_obj::import! {
     pap fn lean_inst_beq_extra_mod_use_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExtraModUse_beq___boxed" / 2;
 }
 /// `Lean.instBEqExtraModUse`: the closure over its one method.
-pub fn lean_inst_beq_extra_mod_use()
--> lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::ExtraModUse> {
-    <lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::ExtraModUse> as lean_types::init::prelude::BEqApi<lean_types::lean::extra_mod_uses::ExtraModUse>>::mk(lean_obj::Value::into_obj(lean_inst_beq_extra_mod_use_closure()))
+pub fn lean_inst_beq_extra_mod_use() -> lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::ExtraModUse> {
+    <lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::ExtraModUse> as lean_types::init::prelude::BEqApi<lean_types::lean::extra_mod_uses::ExtraModUse>>::mk(
+        lean_obj::Value::into_obj(lean_inst_beq_extra_mod_use_closure()))
 }
 /// `Lean.instHashableExtraModUse.hash`.
-pub fn lean_inst_hashable_extra_mod_use_hash(
-    x: &lean_types::lean::extra_mod_uses::ExtraModUse,
-) -> u64 {
+pub fn lean_inst_hashable_extra_mod_use_hash(x: &lean_types::lean::extra_mod_uses::ExtraModUse) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -34,15 +31,13 @@ lean_obj::import! {
     pap fn lean_inst_hashable_extra_mod_use_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExtraModUse_hash___boxed" / 1;
 }
 /// `Lean.instHashableExtraModUse`: the closure over its one method.
-pub fn lean_inst_hashable_extra_mod_use()
--> lean_types::init::prelude::Hashable<lean_types::lean::extra_mod_uses::ExtraModUse> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::extra_mod_uses::ExtraModUse> as lean_types::init::prelude::HashableApi<lean_types::lean::extra_mod_uses::ExtraModUse>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_extra_mod_use_closure()))
+pub fn lean_inst_hashable_extra_mod_use() -> lean_types::init::prelude::Hashable<lean_types::lean::extra_mod_uses::ExtraModUse> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::extra_mod_uses::ExtraModUse> as lean_types::init::prelude::HashableApi<lean_types::lean::extra_mod_uses::ExtraModUse>>::mk(
+        lean_obj::Value::into_obj(lean_inst_hashable_extra_mod_use_closure()))
 }
 /// `Lean.instReprExtraModUse.repr`.
-pub fn lean_inst_repr_extra_mod_use_repr(
-    x: lean_types::lean::extra_mod_uses::ExtraModUse,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_inst_repr_extra_mod_use_repr(x: lean_types::lean::extra_mod_uses::ExtraModUse,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -50,15 +45,13 @@ lean_obj::import! {
     pap fn lean_inst_repr_extra_mod_use_closure() -> lean_obj::closure::Closure = "l_Lean_instReprExtraModUse_repr___boxed" / 2;
 }
 /// `Lean.instReprExtraModUse`: the closure over its one method.
-pub fn lean_inst_repr_extra_mod_use()
--> lean_types::init::data::repr::Repr<lean_types::lean::extra_mod_uses::ExtraModUse> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::extra_mod_uses::ExtraModUse> as lean_types::init::data::repr::ReprApi<lean_types::lean::extra_mod_uses::ExtraModUse>>::mk(lean_obj::Value::into_obj(lean_inst_repr_extra_mod_use_closure()))
+pub fn lean_inst_repr_extra_mod_use() -> lean_types::init::data::repr::Repr<lean_types::lean::extra_mod_uses::ExtraModUse> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::extra_mod_uses::ExtraModUse> as lean_types::init::data::repr::ReprApi<lean_types::lean::extra_mod_uses::ExtraModUse>>::mk(
+        lean_obj::Value::into_obj(lean_inst_repr_extra_mod_use_closure()))
 }
 /// `Lean.instBEqIndirectModUse.beq`.
-pub fn lean_inst_beq_indirect_mod_use_beq(
-    a: &lean_types::lean::extra_mod_uses::IndirectModUse,
-    b: &lean_types::lean::extra_mod_uses::IndirectModUse,
-) -> bool {
+pub fn lean_inst_beq_indirect_mod_use_beq(a: &lean_types::lean::extra_mod_uses::IndirectModUse,
+        b: &lean_types::lean::extra_mod_uses::IndirectModUse) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -66,7 +59,8 @@ lean_obj::import! {
     pap fn lean_inst_beq_indirect_mod_use_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqIndirectModUse_beq___boxed" / 2;
 }
 /// `Lean.instBEqIndirectModUse`: the closure over its one method.
-pub fn lean_inst_beq_indirect_mod_use()
--> lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::IndirectModUse> {
-    <lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::IndirectModUse> as lean_types::init::prelude::BEqApi<lean_types::lean::extra_mod_uses::IndirectModUse>>::mk(lean_obj::Value::into_obj(lean_inst_beq_indirect_mod_use_closure()))
+pub fn lean_inst_beq_indirect_mod_use() -> lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::IndirectModUse> {
+    <lean_types::init::prelude::BEq<lean_types::lean::extra_mod_uses::IndirectModUse> as lean_types::init::prelude::BEqApi<lean_types::lean::extra_mod_uses::IndirectModUse>>::mk(
+        lean_obj::Value::into_obj(lean_inst_beq_indirect_mod_use_closure()))
+}
 }

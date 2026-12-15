@@ -7,15 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.instInhabitedOffset.default`.
-pub fn lean_meta_sym_inst_inhabited_offset_default() -> lean_types::lean::meta::sym::offset::Offset
-{
+pub fn lean_meta_sym_inst_inhabited_offset_default() -> lean_types::lean::meta::sym::offset::Offset {
     <lean_types::lean::meta::sym::offset::Offset as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.instInhabitedOffset`: its default (a one-field class is its field).
-pub fn lean_meta_sym_inst_inhabited_offset()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::offset::Offset> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::offset::Offset> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::offset::Offset>>::mk(<lean_types::lean::meta::sym::offset::Offset as Inhabited>::default_value())
+pub fn lean_meta_sym_inst_inhabited_offset() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::offset::Offset> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::offset::Offset> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::offset::Offset>>::mk(
+        <lean_types::lean::meta::sym::offset::Offset as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Sym.Offset.ctorElim`: an eliminator (its IR's `case`).
@@ -34,4 +34,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_sym_offset_add_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1), _ => unreachable
+}
 }

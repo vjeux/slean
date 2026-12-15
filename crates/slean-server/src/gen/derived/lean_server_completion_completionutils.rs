@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Server.Completion.HoverInfo.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_server_completion_hover_info_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
@@ -24,4 +25,5 @@ lean_types::lean_elim! {
     pub fn lean_server_completion_hover_info_inside_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0), _ => unreachable
+}
 }

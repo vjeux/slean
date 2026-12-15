@@ -7,20 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.IR.instInhabitedAlt.default_1`.
 pub fn lean_ir_inst_inhabited_alt_default_1() -> lean_types::lean::compiler::ir::basic::Alt {
     <lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedAlt`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_alt()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Alt>>::mk(<lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_alt() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Alt>>::mk(
+        <lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value())
 }
 /// `Lean.IR.instBEqArg.beq`.
-pub fn lean_ir_inst_beq_arg_beq(
-    a: &lean_types::lean::compiler::ir::basic::Arg,
-    b: &lean_types::lean::compiler::ir::basic::Arg,
-) -> bool {
+pub fn lean_ir_inst_beq_arg_beq(a: &lean_types::lean::compiler::ir::basic::Arg,
+        b: &lean_types::lean::compiler::ir::basic::Arg) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -28,24 +27,22 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_arg_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqArg_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqArg`: the closure over its one method.
-pub fn lean_ir_inst_beq_arg()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_arg_closure()))
+pub fn lean_ir_inst_beq_arg() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_beq_arg_closure()))
 }
 /// `Lean.IR.instInhabitedArg.default`.
 pub fn lean_ir_inst_inhabited_arg_default() -> lean_types::lean::compiler::ir::basic::Arg {
     <lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedArg`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_arg()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(<lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_arg() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(
+        <lean_types::lean::compiler::ir::basic::Arg as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprArg.repr`.
-pub fn lean_ir_inst_repr_arg_repr(
-    x: lean_types::lean::compiler::ir::basic::Arg,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_arg_repr(x: lean_types::lean::compiler::ir::basic::Arg,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -53,15 +50,13 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_arg_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprArg_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprArg`: the closure over its one method.
-pub fn lean_ir_inst_repr_arg()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_arg_closure()))
+pub fn lean_ir_inst_repr_arg() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Arg> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Arg>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_repr_arg_closure()))
 }
 /// `Lean.IR.instBEqCtorInfo.beq`.
-pub fn lean_ir_inst_beq_ctor_info_beq(
-    a: &lean_types::lean::compiler::ir::basic::CtorInfo,
-    b: &lean_types::lean::compiler::ir::basic::CtorInfo,
-) -> bool {
+pub fn lean_ir_inst_beq_ctor_info_beq(a: &lean_types::lean::compiler::ir::basic::CtorInfo,
+        b: &lean_types::lean::compiler::ir::basic::CtorInfo) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -69,25 +64,22 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqCtorInfo_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqCtorInfo`: the closure over its one method.
-pub fn lean_ir_inst_beq_ctor_info()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_ctor_info_closure()))
+pub fn lean_ir_inst_beq_ctor_info() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_beq_ctor_info_closure()))
 }
 /// `Lean.IR.instInhabitedCtorInfo.default`.
-pub fn lean_ir_inst_inhabited_ctor_info_default() -> lean_types::lean::compiler::ir::basic::CtorInfo
-{
+pub fn lean_ir_inst_inhabited_ctor_info_default() -> lean_types::lean::compiler::ir::basic::CtorInfo {
     <lean_types::lean::compiler::ir::basic::CtorInfo as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedCtorInfo`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_ctor_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(<lean_types::lean::compiler::ir::basic::CtorInfo as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_ctor_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(
+        <lean_types::lean::compiler::ir::basic::CtorInfo as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprCtorInfo.repr`.
-pub fn lean_ir_inst_repr_ctor_info_repr(
-    x: lean_types::lean::compiler::ir::basic::CtorInfo,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_ctor_info_repr(x: lean_types::lean::compiler::ir::basic::CtorInfo,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -95,42 +87,40 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprCtorInfo_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprCtorInfo`: the closure over its one method.
-pub fn lean_ir_inst_repr_ctor_info()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_ctor_info_closure()))
+pub fn lean_ir_inst_repr_ctor_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::CtorInfo>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_repr_ctor_info_closure()))
 }
 /// `Lean.IR.instInhabitedDecl.default`.
 pub fn lean_ir_inst_inhabited_decl_default() -> lean_types::lean::compiler::ir::basic::Decl {
     <lean_types::lean::compiler::ir::basic::Decl as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedDecl`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_decl()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Decl>>::mk(<lean_types::lean::compiler::ir::basic::Decl as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Decl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Decl>>::mk(
+        <lean_types::lean::compiler::ir::basic::Decl as Inhabited>::default_value())
 }
 /// `Lean.IR.instInhabitedExpr.default`.
 pub fn lean_ir_inst_inhabited_expr_default() -> lean_types::lean::compiler::ir::basic::Expr {
     <lean_types::lean::compiler::ir::basic::Expr as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedExpr`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_expr()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Expr>>::mk(<lean_types::lean::compiler::ir::basic::Expr as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Expr>>::mk(
+        <lean_types::lean::compiler::ir::basic::Expr as Inhabited>::default_value())
 }
 /// `Lean.IR.instInhabitedFnBody.default_1`.
 pub fn lean_ir_inst_inhabited_fn_body_default_1() -> lean_types::lean::compiler::ir::basic::FnBody {
     <lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedFnBody`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_fn_body()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::FnBody>>::mk(<lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_fn_body() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::FnBody>>::mk(
+        <lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value())
 }
 /// `Lean.IR.instBEqIRType.beq`.
-pub fn lean_ir_inst_beq_irtype_beq(
-    a: &lean_types::lean::compiler::ir::basic::IRType,
-    b: &lean_types::lean::compiler::ir::basic::IRType,
-) -> bool {
+pub fn lean_ir_inst_beq_irtype_beq(a: &lean_types::lean::compiler::ir::basic::IRType,
+        b: &lean_types::lean::compiler::ir::basic::IRType) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -138,24 +128,22 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_irtype_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqIRType_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqIRType`: the closure over its one method.
-pub fn lean_ir_inst_beq_irtype()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_irtype_closure()))
+pub fn lean_ir_inst_beq_irtype() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_beq_irtype_closure()))
 }
 /// `Lean.IR.instInhabitedIRType.default`.
 pub fn lean_ir_inst_inhabited_irtype_default() -> lean_types::lean::compiler::ir::basic::IRType {
     <lean_types::lean::compiler::ir::basic::IRType as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedIRType`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_irtype()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(<lean_types::lean::compiler::ir::basic::IRType as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_irtype() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(
+        <lean_types::lean::compiler::ir::basic::IRType as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprIRType.repr`.
-pub fn lean_ir_inst_repr_irtype_repr(
-    x: lean_types::lean::compiler::ir::basic::IRType,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_irtype_repr(x: lean_types::lean::compiler::ir::basic::IRType,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -163,15 +151,13 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_irtype_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprIRType_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprIRType`: the closure over its one method.
-pub fn lean_ir_inst_repr_irtype()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_irtype_closure()))
+pub fn lean_ir_inst_repr_irtype() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::IRType> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::IRType>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_repr_irtype_closure()))
 }
 /// `Lean.IR.instBEqJoinPointId.beq`.
-pub fn lean_ir_inst_beq_join_point_id_beq(
-    a: &lean_types::lean::compiler::ir::basic::JoinPointId,
-    b: &lean_types::lean::compiler::ir::basic::JoinPointId,
-) -> bool {
+pub fn lean_ir_inst_beq_join_point_id_beq(a: &lean_types::lean::compiler::ir::basic::JoinPointId,
+        b: &lean_types::lean::compiler::ir::basic::JoinPointId) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -179,14 +165,12 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_join_point_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqJoinPointId_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqJoinPointId`: the closure over its one method.
-pub fn lean_ir_inst_beq_join_point_id()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::JoinPointId> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_join_point_id_closure()))
+pub fn lean_ir_inst_beq_join_point_id() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_beq_join_point_id_closure()))
 }
 /// `Lean.IR.instHashableJoinPointId.hash`.
-pub fn lean_ir_inst_hashable_join_point_id_hash(
-    x: &lean_types::lean::compiler::ir::basic::JoinPointId,
-) -> u64 {
+pub fn lean_ir_inst_hashable_join_point_id_hash(x: &lean_types::lean::compiler::ir::basic::JoinPointId) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -194,25 +178,22 @@ lean_obj::import! {
     pap fn lean_ir_inst_hashable_join_point_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instHashableJoinPointId_hash___boxed" / 1;
 }
 /// `Lean.IR.instHashableJoinPointId`: the closure over its one method.
-pub fn lean_ir_inst_hashable_join_point_id()
--> lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::JoinPointId> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_hashable_join_point_id_closure()))
+pub fn lean_ir_inst_hashable_join_point_id() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_hashable_join_point_id_closure()))
 }
 /// `Lean.IR.instInhabitedJoinPointId.default`.
-pub fn lean_ir_inst_inhabited_join_point_id_default()
--> lean_types::lean::compiler::ir::basic::JoinPointId {
+pub fn lean_ir_inst_inhabited_join_point_id_default() -> lean_types::lean::compiler::ir::basic::JoinPointId {
     <lean_types::lean::compiler::ir::basic::JoinPointId as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedJoinPointId`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_join_point_id()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::JoinPointId> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(<lean_types::lean::compiler::ir::basic::JoinPointId as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_join_point_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(
+        <lean_types::lean::compiler::ir::basic::JoinPointId as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprJoinPointId.repr`.
-pub fn lean_ir_inst_repr_join_point_id_repr(
-    x: lean_types::lean::compiler::ir::basic::JoinPointId,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_join_point_id_repr(x: lean_types::lean::compiler::ir::basic::JoinPointId,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -220,15 +201,13 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_join_point_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprJoinPointId_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprJoinPointId`: the closure over its one method.
-pub fn lean_ir_inst_repr_join_point_id()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_join_point_id_closure()))
+pub fn lean_ir_inst_repr_join_point_id() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::JoinPointId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::JoinPointId>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_repr_join_point_id_closure()))
 }
 /// `Lean.IR.instBEqLitVal.beq`.
-pub fn lean_ir_inst_beq_lit_val_beq(
-    a: &lean_types::lean::compiler::ir::basic::LitVal,
-    b: &lean_types::lean::compiler::ir::basic::LitVal,
-) -> bool {
+pub fn lean_ir_inst_beq_lit_val_beq(a: &lean_types::lean::compiler::ir::basic::LitVal,
+        b: &lean_types::lean::compiler::ir::basic::LitVal) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -236,33 +215,31 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_lit_val_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqLitVal_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqLitVal`: the closure over its one method.
-pub fn lean_ir_inst_beq_lit_val()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_lit_val_closure()))
+pub fn lean_ir_inst_beq_lit_val() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_beq_lit_val_closure()))
 }
 /// `Lean.IR.instInhabitedLitVal.default`.
 pub fn lean_ir_inst_inhabited_lit_val_default() -> lean_types::lean::compiler::ir::basic::LitVal {
     <lean_types::lean::compiler::ir::basic::LitVal as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedLitVal`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_lit_val()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(<lean_types::lean::compiler::ir::basic::LitVal as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_lit_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::LitVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::LitVal>>::mk(
+        <lean_types::lean::compiler::ir::basic::LitVal as Inhabited>::default_value())
 }
 /// `Lean.IR.instInhabitedParam.default`.
 pub fn lean_ir_inst_inhabited_param_default() -> lean_types::lean::compiler::ir::basic::Param {
     <lean_types::lean::compiler::ir::basic::Param as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedParam`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_param()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Param>>::mk(<lean_types::lean::compiler::ir::basic::Param as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_param() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Param>>::mk(
+        <lean_types::lean::compiler::ir::basic::Param as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprParam.repr`.
-pub fn lean_ir_inst_repr_param_repr(
-    x: lean_types::lean::compiler::ir::basic::Param,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_param_repr(x: lean_types::lean::compiler::ir::basic::Param,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -270,15 +247,13 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_param_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprParam_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprParam`: the closure over its one method.
-pub fn lean_ir_inst_repr_param()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Param>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_param_closure()))
+pub fn lean_ir_inst_repr_param() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::Param> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::Param>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_repr_param_closure()))
 }
 /// `Lean.IR.instBEqVarId.beq`.
-pub fn lean_ir_inst_beq_var_id_beq(
-    a: &lean_types::lean::compiler::ir::basic::VarId,
-    b: &lean_types::lean::compiler::ir::basic::VarId,
-) -> bool {
+pub fn lean_ir_inst_beq_var_id_beq(a: &lean_types::lean::compiler::ir::basic::VarId,
+        b: &lean_types::lean::compiler::ir::basic::VarId) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -286,9 +261,9 @@ lean_obj::import! {
     pap fn lean_ir_inst_beq_var_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instBEqVarId_beq___boxed" / 2;
 }
 /// `Lean.IR.instBEqVarId`: the closure over its one method.
-pub fn lean_ir_inst_beq_var_id()
--> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::VarId> {
-    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_beq_var_id_closure()))
+pub fn lean_ir_inst_beq_var_id() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_beq_var_id_closure()))
 }
 /// `Lean.IR.instHashableVarId.hash`.
 pub fn lean_ir_inst_hashable_var_id_hash(x: &lean_types::lean::compiler::ir::basic::VarId) -> u64 {
@@ -299,24 +274,22 @@ lean_obj::import! {
     pap fn lean_ir_inst_hashable_var_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instHashableVarId_hash___boxed" / 1;
 }
 /// `Lean.IR.instHashableVarId`: the closure over its one method.
-pub fn lean_ir_inst_hashable_var_id()
--> lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::VarId> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_hashable_var_id_closure()))
+pub fn lean_ir_inst_hashable_var_id() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_hashable_var_id_closure()))
 }
 /// `Lean.IR.instInhabitedVarId.default`.
 pub fn lean_ir_inst_inhabited_var_id_default() -> lean_types::lean::compiler::ir::basic::VarId {
     <lean_types::lean::compiler::ir::basic::VarId as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedVarId`: its default (a one-field class is its field).
-pub fn lean_ir_inst_inhabited_var_id()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::VarId> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(<lean_types::lean::compiler::ir::basic::VarId as Inhabited>::default_value())
+pub fn lean_ir_inst_inhabited_var_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(
+        <lean_types::lean::compiler::ir::basic::VarId as Inhabited>::default_value())
 }
 /// `Lean.IR.instReprVarId.repr`.
-pub fn lean_ir_inst_repr_var_id_repr(
-    x: lean_types::lean::compiler::ir::basic::VarId,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_ir_inst_repr_var_id_repr(x: lean_types::lean::compiler::ir::basic::VarId,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -324,9 +297,9 @@ lean_obj::import! {
     pap fn lean_ir_inst_repr_var_id_closure() -> lean_obj::closure::Closure = "l_Lean_IR_instReprVarId_repr___boxed" / 2;
 }
 /// `Lean.IR.instReprVarId`: the closure over its one method.
-pub fn lean_ir_inst_repr_var_id()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_var_id_closure()))
+pub fn lean_ir_inst_repr_var_id() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(
+        lean_obj::Value::into_obj(lean_ir_inst_repr_var_id_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.IR.LitVal.num.elim`: an eliminator (its IR's `case`).
@@ -338,13 +311,16 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.setTag.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_set_tag_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.IRType.uint32.elim`: an eliminator (its IR's `case`).
@@ -353,11 +329,8 @@ lean_types::lean_elim! {
     10 => (0, 1), 11 => (0, 1), _ => k
 }
 /// `Lean.IR.FnBody.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_ir_fn_body_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_ir_fn_body_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3,
+        x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_6: lean_obj::Obj = call_l_lean_ir_fnbody_ctorelim_redarg(x_3.clone(), x_5.clone());
@@ -379,7 +352,9 @@ lean_types::lean_elim! {
     /// `Lean.IR.FnBody.jmp.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_jmp_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.LocalContextEntry.localVar.elim`: an eliminator (its IR's `case`).
@@ -391,13 +366,16 @@ lean_types::lean_elim! {
     /// `Lean.IR.FnBody.unreachable.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_unreachable_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.lit.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_lit_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.LocalContextEntry.param.elim`: an eliminator (its IR's `case`).
@@ -427,7 +405,8 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.proj.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_proj_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Alt.default.elim`: an eliminator (its IR's `case`).
@@ -457,7 +436,9 @@ lean_types::lean_elim! {
     /// `Lean.IR.FnBody.set.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_set_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.IRType.void.elim`: an eliminator (its IR's `case`).
@@ -475,7 +456,8 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.isShared.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_is_shared_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.IRType.struct.elim`: an eliminator (its IR's `case`).
@@ -487,13 +469,15 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.pap.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_pap_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.unbox.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_unbox_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.IRType.uint8.elim`: an eliminator (its IR's `case`).
@@ -517,25 +501,29 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.reset.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_reset_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.reuse.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_reuse_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.fap.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_fap_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.box.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_box_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Alt.ctorElim`: an eliminator (its IR's `case`).
@@ -547,19 +535,23 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.ctor.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_ctor_elim_1<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.sproj.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_sproj_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.case.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_case_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.LitVal.ctorElim`: an eliminator (its IR's `case`).
@@ -571,7 +563,9 @@ lean_types::lean_elim! {
     /// `Lean.IR.FnBody.jdecl.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_jdecl_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Arg.ctorElim`: an eliminator (its IR's `case`).
@@ -583,7 +577,9 @@ lean_types::lean_elim! {
     /// `Lean.IR.FnBody.uset.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_uset_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Decl.ctorElim`: an eliminator (its IR's `case`).
@@ -619,13 +615,16 @@ lean_types::lean_elim! {
     /// `Lean.IR.Expr.uproj.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_uproj_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.del.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_del_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Decl.fdecl.elim`: an eliminator (its IR's `case`).
@@ -637,37 +636,48 @@ lean_types::lean_elim! {
     /// `Lean.IR.FnBody.vdecl.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_vdecl_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.ret.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_ret_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.inc.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_inc_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.dec.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_dec_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.Expr.ap.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_expr_ap_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0), 11 => (0), 12 => (0), _ => (0, 1)
+    0 => (0, 1), 2 => ([o 0] [o 1] [s u8 0] [o 2]), 5 => (0, 1, 2), 6 => (0, 1), 7 => (0, 1), 8 => (0, 1), 10 => (0),
+        11 => (0), 12 => (0), _ => (0, 1)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.FnBody.sset.elim`: an eliminator (its IR's `case`).
     pub fn lean_ir_fn_body_sset_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3), 10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
+    0 => (0, 1, 2, 3), 1 => (0, 1, 2, 3), 3 => (0, 1, 2), 5 => (0, 1, 2, 3, 4, 5), 6 => (
+        [o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 7 => ([o 0] [o 1] [s u8 0] [s u8 1] [o 2]), 8 => (0, 1), 9 => (0, 1, 2, 3),
+        10 => (0), 11 => (0, 1), 12 => k, _ => (0, 1, 2, 3)
 }
 lean_types::lean_elim! {
     /// `Lean.IR.IRType.float32.elim`: an eliminator (its IR's `case`).
@@ -682,148 +692,67 @@ lean_types::lean_elim! {
     10 => (0, 1), 11 => (0, 1), _ => k
 }
 /// `Lean.IR.FnBody.ctorElim._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_ir_fn_body_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(
-    x_1: A1,
-    x_2: A2,
-) -> lean_obj::Obj {
+pub fn lean_ir_fn_body_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        0 => {
-            let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-            let x_7: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_3.clone(), x_4.clone(), x_5.clone(), x_6.clone()]);
-            x_7
-        }
-        1 => {
-            let x_8: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_9: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_10: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_11: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-            let x_12: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_8.clone(), x_9.clone(), x_10.clone(), x_11.clone()]);
-            x_12
-        }
-        3 => {
-            let x_13: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_14: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_15: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_16: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_13.clone(), x_14.clone(), x_15.clone()]);
-            x_16
-        }
-        5 => {
-            let x_17: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_18: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_19: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_20: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-            let x_21: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
-            let x_22: lean_obj::Obj = x_1.ctor().expect("a constructor").field(5).clone();
-            let x_23: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-                &x_2.clone(),
-            )
-            .apply(vec![
-                x_17.clone(),
-                x_18.clone(),
-                x_19.clone(),
-                x_20.clone(),
-                x_21.clone(),
-                x_22.clone(),
-            ]);
-            x_23
-        }
-        6 => {
-            let x_24: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_25: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_26: u8 = x_1.ctor().expect("a constructor").u8(0);
-            let x_27: u8 = x_1.ctor().expect("a constructor").u8(1);
-            let x_28: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_29: lean_obj::Obj = lean_obj::Obj::boxed(x_26 as usize);
-            let x_30: lean_obj::Obj = lean_obj::Obj::boxed(x_27 as usize);
-            let x_31: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-                &x_2.clone(),
-            )
-            .apply(vec![
-                x_24.clone(),
-                x_25.clone(),
-                x_29.clone(),
-                x_30.clone(),
-                x_28.clone(),
-            ]);
-            x_31
-        }
-        7 => {
-            let x_32: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_33: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_34: u8 = x_1.ctor().expect("a constructor").u8(0);
-            let x_35: u8 = x_1.ctor().expect("a constructor").u8(1);
-            let x_36: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_37: lean_obj::Obj = lean_obj::Obj::boxed(x_34 as usize);
-            let x_38: lean_obj::Obj = lean_obj::Obj::boxed(x_35 as usize);
-            let x_39: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-                &x_2.clone(),
-            )
-            .apply(vec![
-                x_32.clone(),
-                x_33.clone(),
-                x_37.clone(),
-                x_38.clone(),
-                x_36.clone(),
-            ]);
-            x_39
-        }
-        8 => {
-            let x_40: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_41: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_42: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_40.clone(), x_41.clone()]);
-            x_42
-        }
-        9 => {
-            let x_43: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_44: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_45: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_46: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-            let x_47: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_43.clone(), x_44.clone(), x_45.clone(), x_46.clone()]);
-            x_47
-        }
-        10 => {
-            let x_48: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_49: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_48.clone()]);
-            x_49
-        }
-        11 => {
-            let x_50: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_51: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_52: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_50.clone(), x_51.clone()]);
-            x_52
-        }
-        12 => x_2,
-        _ => {
-            let x_53: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-            let x_54: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-            let x_55: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-            let x_56: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-            let x_57: lean_obj::Obj =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone())
-                    .apply(vec![x_53.clone(), x_54.clone(), x_55.clone(), x_56.clone()]);
-            x_57
-        }
-    }
+    match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
+        "an object"))) { 0 => { let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+        let x_7: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_3.clone(), x_4.clone(), x_5.clone(), x_6.clone()]);
+        x_7 } 1 => { let x_8: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_9: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_10: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_11: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+        let x_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_8.clone(), x_9.clone(), x_10.clone(), x_11.clone()]);
+        x_12 } 3 => { let x_13: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_14: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_15: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_16: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_13.clone(), x_14.clone(), x_15.clone()]); x_16 } 5 => { let x_17: lean_obj::Obj = x_1.ctor().expect(
+        "a constructor").field(0).clone(); let x_18: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_19: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_20: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+        let x_21: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
+        let x_22: lean_obj::Obj = x_1.ctor().expect("a constructor").field(5).clone();
+        let x_23: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_17.clone(), x_18.clone(), x_19.clone(), x_20.clone(), x_21.clone(), x_22.clone()]);
+        x_23 } 6 => { let x_24: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_25: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone(); let x_26: u8 = x_1.ctor().expect(
+        "a constructor").u8(0); let x_27: u8 = x_1.ctor().expect("a constructor").u8(1);
+        let x_28: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_29: lean_obj::Obj = lean_obj::Obj::boxed(x_26 as usize); let x_30: lean_obj::Obj = lean_obj::Obj::boxed(
+        x_27 as usize); let x_31: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
+        &x_2.clone()).apply(vec![x_24.clone(), x_25.clone(), x_29.clone(), x_30.clone(), x_28.clone()]);
+        x_31 } 7 => { let x_32: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_33: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone(); let x_34: u8 = x_1.ctor().expect(
+        "a constructor").u8(0); let x_35: u8 = x_1.ctor().expect("a constructor").u8(1);
+        let x_36: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_37: lean_obj::Obj = lean_obj::Obj::boxed(x_34 as usize); let x_38: lean_obj::Obj = lean_obj::Obj::boxed(
+        x_35 as usize); let x_39: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
+        &x_2.clone()).apply(vec![x_32.clone(), x_33.clone(), x_37.clone(), x_38.clone(), x_36.clone()]);
+        x_39 } 8 => { let x_40: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_41: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_42: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_40.clone(), x_41.clone()]); x_42 } 9 => { let x_43: lean_obj::Obj = x_1.ctor().expect(
+        "a constructor").field(0).clone(); let x_44: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_45: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_46: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+        let x_47: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_43.clone(), x_44.clone(), x_45.clone(), x_46.clone()]);
+        x_47 } 10 => { let x_48: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_49: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_48.clone()]); x_49 } 11 => { let x_50: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+        let x_51: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_52: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_50.clone(), x_51.clone()]); x_52 } 12 => {  x_2 } _ => { let x_53: lean_obj::Obj = x_1.ctor().expect(
+        "a constructor").field(0).clone(); let x_54: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+        let x_55: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+        let x_56: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+        let x_57: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
+        vec![x_53.clone(), x_54.clone(), x_55.clone(), x_56.clone()]); x_57 } }
+}
 }

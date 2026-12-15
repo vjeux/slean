@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.Simp.instInhabitedToBetaAppResult.default`.
-pub fn lean_meta_sym_simp_inst_inhabited_to_beta_app_result_default()
--> lean_types::lean::meta::sym::simp::have::ToBetaAppResult {
+pub fn lean_meta_sym_simp_inst_inhabited_to_beta_app_result_default() -> lean_types::lean::meta::sym::simp::have::ToBetaAppResult {
     <lean_types::lean::meta::sym::simp::have::ToBetaAppResult as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Simp.instInhabitedToBetaAppResult`: its default (a one-field class is its field).
-pub fn lean_meta_sym_simp_inst_inhabited_to_beta_app_result()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::have::ToBetaAppResult>>::mk(<lean_types::lean::meta::sym::simp::have::ToBetaAppResult as Inhabited>::default_value())
+pub fn lean_meta_sym_simp_inst_inhabited_to_beta_app_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::have::ToBetaAppResult>>::mk(
+        <lean_types::lean::meta::sym::simp::have::ToBetaAppResult as Inhabited>::default_value())
+}
 }

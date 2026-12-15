@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.AsyncList.nil.elim`: an eliminator (its IR's `case`).
     pub fn lean_async_list_nil_elim<A4, A6>(x_4: A4, x_6: A6);
@@ -30,4 +31,5 @@ lean_types::lean_elim! {
     pub fn lean_async_list_ctor_elim<A4, A5, A7>(_x_4: &A4, x_5: A5, x_7: A7);
     case x_5 owned, k x_7 owned;
     0 => (0, 1), 1 => (0), 2 => k, _ => unreachable
+}
 }

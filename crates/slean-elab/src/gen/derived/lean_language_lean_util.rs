@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Language.SnapshotTree.foldSnaps.Control.done.elim`: an eliminator (its IR's `case`).
     pub fn lean_language_snapshot_tree_fold_snaps_control_done_elim<A2, A4>(x_2: &A2, x_4: A4);
@@ -24,4 +25,5 @@ lean_types::lean_elim! {
     pub fn lean_language_snapshot_tree_fold_snaps_control_proceed_elim<A2, A4>(x_2: &A2, x_4: A4);
     case x_2 borrowed, k x_4 owned;
     0 => k, 1 => ([s u8 0]), _ => unreachable
+}
 }

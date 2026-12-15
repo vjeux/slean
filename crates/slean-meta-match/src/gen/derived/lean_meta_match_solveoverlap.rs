@@ -7,27 +7,33 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_ctor_elim<A2, A3, A5>(_x_2: &A2,
+        x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     2 => (0, 1), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.failed.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_failed_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_failed_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0, 1), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.solved.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_solved_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_solved_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0, 1), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.subgoal.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_subgoal_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_subgoal_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     2 => (0, 1), _ => k
+}
 }

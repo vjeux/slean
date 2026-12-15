@@ -7,17 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.Toml.instInhabitedRBDict`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_toml_inst_inhabited_rbdict<A3: lean_obj::Value>(_x_3: &A3) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_4: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lake.Toml.instInhabitedRBDict.default`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_toml_inst_inhabited_rbdict_default<A3: lean_obj::Value>(_x_3: &A3) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+    let x_4: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0.get().clone();
     x_4
+}
 }

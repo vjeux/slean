@@ -7,6 +7,7 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.Util.ParamMinimizer.instInhabitedStatus.default`: a scalar constant.
 pub fn lean_util_param_minimizer_inst_inhabited_status_default() -> u8 {
     <lean_types::lean::util::param_minimizer::Status as Inhabited>::default_value() as u8
@@ -16,10 +17,8 @@ pub fn lean_util_param_minimizer_inst_inhabited_status() -> u8 {
     lean_util_param_minimizer_inst_inhabited_status_default()
 }
 /// `Lean.Util.ParamMinimizer.instReprStatus.repr`.
-pub fn lean_util_param_minimizer_inst_repr_status_repr(
-    x: lean_types::lean::util::param_minimizer::Status,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_util_param_minimizer_inst_repr_status_repr(x: lean_types::lean::util::param_minimizer::Status,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -27,47 +26,29 @@ lean_obj::import! {
     pap fn lean_util_param_minimizer_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Util_ParamMinimizer_instReprStatus_repr___boxed" / 2;
 }
 /// `Lean.Util.ParamMinimizer.instReprStatus`: the closure over its one method.
-pub fn lean_util_param_minimizer_inst_repr_status() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_util_param_minimizer_inst_repr_status_closure(),
-    ))
+pub fn lean_util_param_minimizer_inst_repr_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::util::param_minimizer::Status>>>::mk(
+        lean_obj::Value::into_obj(lean_util_param_minimizer_inst_repr_status_closure()))
 }
 /// `Lean.Util.ParamMinimizer.Status.precise.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_util_param_minimizer_status_precise_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_util_param_minimizer_status_precise_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Util.ParamMinimizer.Status.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_util_param_minimizer_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_util_param_minimizer_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Util.ParamMinimizer.Status.approx.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_util_param_minimizer_status_approx_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_util_param_minimizer_status_approx_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Util.ParamMinimizer.Status.missing.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_util_param_minimizer_status_missing_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_util_param_minimizer_status_missing_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

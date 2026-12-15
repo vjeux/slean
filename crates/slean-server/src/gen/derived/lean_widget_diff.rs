@@ -7,49 +7,29 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.delete.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_delete_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_delete_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.change.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_change_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_change_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
+        _x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.insert.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_insert_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn _private_lean_widget_diff_0_lean_widget_expr_diff_tag_insert_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

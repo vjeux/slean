@@ -7,14 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.instInhabitedDeprecatedArgEntry.default`.
-pub fn lean_elab_inst_inhabited_deprecated_arg_entry_default()
--> lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry {
+pub fn lean_elab_inst_inhabited_deprecated_arg_entry_default() -> lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry {
     <lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedDeprecatedArgEntry`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_deprecated_arg_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry>
-{
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry>>::mk(<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_deprecated_arg_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry>>::mk(
+        <lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry as Inhabited>::default_value())
+}
 }

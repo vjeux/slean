@@ -7,14 +7,11 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedScript.default._lam_0`: a derived default's closure (its IR, straight-line).
-pub fn lake_inst_inhabited_script_default_lam_0(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LAKE_INSTINHABITEDSCRIPT_DEFAULT___LAM__0___CLOSED__1
-        .get()
-        .clone();
+pub fn lake_inst_inhabited_script_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LAKE_INSTINHABITEDSCRIPT_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
+}
 }

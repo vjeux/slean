@@ -7,25 +7,23 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedUnificationHintEntry.default`.
-pub fn lean_meta_inst_inhabited_unification_hint_entry_default()
--> lean_types::lean::meta::unification_hint::UnificationHintEntry {
+pub fn lean_meta_inst_inhabited_unification_hint_entry_default() -> lean_types::lean::meta::unification_hint::UnificationHintEntry {
     <lean_types::lean::meta::unification_hint::UnificationHintEntry as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedUnificationHintEntry`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_unification_hint_entry() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::unification_hint::UnificationHintEntry,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHintEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHintEntry>>::mk(<lean_types::lean::meta::unification_hint::UnificationHintEntry as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_unification_hint_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHintEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHintEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHintEntry>>::mk(
+        <lean_types::lean::meta::unification_hint::UnificationHintEntry as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedUnificationHints.default`.
-pub fn lean_meta_inst_inhabited_unification_hints_default()
--> lean_types::lean::meta::unification_hint::UnificationHints {
+pub fn lean_meta_inst_inhabited_unification_hints_default() -> lean_types::lean::meta::unification_hint::UnificationHints {
     <lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedUnificationHints`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_unification_hints()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints>
-{
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHints>>::mk(<lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_unification_hints() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHints>>::mk(
+        <lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value())
+}
 }

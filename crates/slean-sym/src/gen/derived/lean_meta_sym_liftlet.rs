@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.LiftLet.instInhabitedDecl.default`.
-pub fn lean_meta_sym_lift_let_inst_inhabited_decl_default()
--> lean_types::lean::meta::sym::lift_let::Decl {
+pub fn lean_meta_sym_lift_let_inst_inhabited_decl_default() -> lean_types::lean::meta::sym::lift_let::Decl {
     <lean_types::lean::meta::sym::lift_let::Decl as Inhabited>::default_value()
 }
 /// `_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instInhabitedDecl`: its default (a one-field class is its field).
-pub fn _private_lean_meta_sym_lift_let_0_lean_meta_sym_lift_let_inst_inhabited_decl()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::lift_let::Decl> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::lift_let::Decl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::lift_let::Decl>>::mk(<lean_types::lean::meta::sym::lift_let::Decl as Inhabited>::default_value())
+pub fn _private_lean_meta_sym_lift_let_0_lean_meta_sym_lift_let_inst_inhabited_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::lift_let::Decl> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::lift_let::Decl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::lift_let::Decl>>::mk(
+        <lean_types::lean::meta::sym::lift_let::Decl as Inhabited>::default_value())
+}
 }

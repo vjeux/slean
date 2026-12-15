@@ -7,85 +7,63 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedPackageEntry.default`.
-pub fn lake_inst_inhabited_package_entry_default() -> lean_types::lake::load::manifest::PackageEntry
-{
+pub fn lake_inst_inhabited_package_entry_default() -> lean_types::lake::load::manifest::PackageEntry {
     <lean_types::lake::load::manifest::PackageEntry as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedPackageEntry`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_package_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntry>>::mk(<lean_types::lake::load::manifest::PackageEntry as Inhabited>::default_value())
+pub fn lake_inst_inhabited_package_entry() -> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntry>>::mk(
+        <lean_types::lake::load::manifest::PackageEntry as Inhabited>::default_value())
 }
 /// `Lake.instInhabitedPackageEntrySrc.default`.
-pub fn lake_inst_inhabited_package_entry_src_default()
--> lean_types::lake::load::manifest::PackageEntrySrc {
+pub fn lake_inst_inhabited_package_entry_src_default() -> lean_types::lake::load::manifest::PackageEntrySrc {
     <lean_types::lake::load::manifest::PackageEntrySrc as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedPackageEntrySrc`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_package_entry_src()
--> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntrySrc> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntrySrc> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntrySrc>>::mk(<lean_types::lake::load::manifest::PackageEntrySrc as Inhabited>::default_value())
+pub fn lake_inst_inhabited_package_entry_src() -> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntrySrc> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntrySrc> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntrySrc>>::mk(
+        <lean_types::lake::load::manifest::PackageEntrySrc as Inhabited>::default_value())
 }
 /// `_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6.fromJson`.
 pub fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_obj::Obj> {
     lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(
-        <lean_types::lake::load::manifest::PackageEntryV6 as FromJson>::from_json::<Rt>(&x),
-    )))
+        <lean_types::lake::load::manifest::PackageEntryV6 as FromJson>::from_json::<Rt>(&x))))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6.fromJson`.
     pap fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_closure() -> lean_obj::closure::Closure = "l___private_Lake_Load_Manifest_0__Lake_instFromJsonPackageEntryV6_fromJson" / 1;
 }
 /// `_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6`: the closure over its one method.
-pub fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lake::load::manifest::PackageEntryV6,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lake::load::manifest::PackageEntryV6,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lake::load::manifest::PackageEntryV6,
-    >>::mk(lean_obj::Value::into_obj(
-        _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_closure(),
-    ))
+pub fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::load::manifest::PackageEntryV6> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::load::manifest::PackageEntryV6> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lake::load::manifest::PackageEntryV6>>::mk(
+        lean_obj::Value::into_obj(_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_closure()))
 }
 /// `Lake.instInhabitedPackageEntryV6.default`.
-pub fn lake_inst_inhabited_package_entry_v6_default()
--> lean_types::lake::load::manifest::PackageEntryV6 {
+pub fn lake_inst_inhabited_package_entry_v6_default() -> lean_types::lake::load::manifest::PackageEntryV6 {
     <lean_types::lake::load::manifest::PackageEntryV6 as Inhabited>::default_value()
 }
 /// `_private.Lake.Load.Manifest.0.Lake.instInhabitedPackageEntryV6`: its default (a one-field class is its field).
-pub fn _private_lake_load_manifest_0_lake_inst_inhabited_package_entry_v6()
--> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntryV6>>::mk(<lean_types::lake::load::manifest::PackageEntryV6 as Inhabited>::default_value())
+pub fn _private_lake_load_manifest_0_lake_inst_inhabited_package_entry_v6() -> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntryV6>>::mk(
+        <lean_types::lake::load::manifest::PackageEntryV6 as Inhabited>::default_value())
 }
 /// `_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6.toJson`.
 pub fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_to_json(
-    x: lean_obj::Obj,
-) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(
-        <lean_types::lake::load::manifest::PackageEntryV6 as lean_obj::Value>::cast_ref(&x),
-    )
+        x: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(<lean_types::lake::load::manifest::PackageEntryV6 as lean_obj::Value>::cast_ref(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6.toJson`.
     pap fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_closure() -> lean_obj::closure::Closure = "l___private_Lake_Load_Manifest_0__Lake_instToJsonPackageEntryV6_toJson" / 1;
 }
 /// `_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6`: the closure over its one method.
-pub fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lake::load::manifest::PackageEntryV6,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::lake::load::manifest::PackageEntryV6,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::lake::load::manifest::PackageEntryV6,
-    >>::mk(lean_obj::Value::into_obj(
-        _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_closure(),
-    ))
+pub fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::load::manifest::PackageEntryV6> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::load::manifest::PackageEntryV6> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::load::manifest::PackageEntryV6>>::mk(
+        lean_obj::Value::into_obj(_private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_closure()))
 }
 lean_types::lean_elim! {
     /// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.git.elim`: an eliminator (its IR's `case`).
@@ -122,4 +100,5 @@ lean_types::lean_elim! {
     pub fn lake_package_entry_src_path_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => ([o 0] [s u8 0]), 1 => (0, 1, 2, 3), _ => unreachable
+}
 }

@@ -7,11 +7,10 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.instBEqLBool.beq`.
-pub fn lean_inst_beq_lbool_beq(
-    a: lean_types::lean::data::l_bool::LBool,
-    b: lean_types::lean::data::l_bool::LBool,
-) -> bool {
+pub fn lean_inst_beq_lbool_beq(a: lean_types::lean::data::l_bool::LBool,
+        b: lean_types::lean::data::l_bool::LBool) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,9 +18,9 @@ lean_obj::import! {
     pap fn lean_inst_beq_lbool_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLBool_beq___boxed" / 2;
 }
 /// `Lean.instBEqLBool`: the closure over its one method.
-pub fn lean_inst_beq_lbool()
--> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_lbool_closure()))
+pub fn lean_inst_beq_lbool() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>>>::mk(
+        lean_obj::Value::into_obj(lean_inst_beq_lbool_closure()))
 }
 /// `Lean.instInhabitedLBool.default`: a scalar constant.
 pub fn lean_inst_inhabited_lbool_default() -> u8 {
@@ -47,11 +46,9 @@ pub fn lean_lbool_undef_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lea
     x_4.clone()
 }
 /// `Lean.LBool.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lbool_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_lbool_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
+}
 }

@@ -7,11 +7,10 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.Diff.instBEqAction.beq`.
-pub fn lean_diff_inst_beq_action_beq(
-    a: lean_types::lean::util::diff::Action,
-    b: lean_types::lean::util::diff::Action,
-) -> bool {
+pub fn lean_diff_inst_beq_action_beq(a: lean_types::lean::util::diff::Action,
+        b: lean_types::lean::util::diff::Action) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,9 +18,9 @@ lean_obj::import! {
     pap fn lean_diff_inst_beq_action_closure() -> lean_obj::closure::Closure = "l_Lean_Diff_instBEqAction_beq___boxed" / 2;
 }
 /// `Lean.Diff.instBEqAction`: the closure over its one method.
-pub fn lean_diff_inst_beq_action()
--> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(lean_obj::Value::into_obj(lean_diff_inst_beq_action_closure()))
+pub fn lean_diff_inst_beq_action() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(
+        lean_obj::Value::into_obj(lean_diff_inst_beq_action_closure()))
 }
 /// `Lean.Diff.instHashableAction.hash`.
 pub fn lean_diff_inst_hashable_action_hash(x: lean_types::lean::util::diff::Action) -> u64 {
@@ -32,9 +31,9 @@ lean_obj::import! {
     pap fn lean_diff_inst_hashable_action_closure() -> lean_obj::closure::Closure = "l_Lean_Diff_instHashableAction_hash___boxed" / 1;
 }
 /// `Lean.Diff.instHashableAction`: the closure over its one method.
-pub fn lean_diff_inst_hashable_action()
--> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(lean_obj::Value::into_obj(lean_diff_inst_hashable_action_closure()))
+pub fn lean_diff_inst_hashable_action() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(
+        lean_obj::Value::into_obj(lean_diff_inst_hashable_action_closure()))
 }
 /// `Lean.Diff.instInhabitedAction.default`: a scalar constant.
 pub fn lean_diff_inst_inhabited_action_default() -> u8 {
@@ -45,10 +44,8 @@ pub fn lean_diff_inst_inhabited_action() -> u8 {
     lean_diff_inst_inhabited_action_default()
 }
 /// `Lean.Diff.instReprAction.repr`.
-pub fn lean_diff_inst_repr_action_repr(
-    x: lean_types::lean::util::diff::Action,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_diff_inst_repr_action_repr(x: lean_types::lean::util::diff::Action,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -56,9 +53,9 @@ lean_obj::import! {
     pap fn lean_diff_inst_repr_action_closure() -> lean_obj::closure::Closure = "l_Lean_Diff_instReprAction_repr___boxed" / 2;
 }
 /// `Lean.Diff.instReprAction`: the closure over its one method.
-pub fn lean_diff_inst_repr_action()
--> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(lean_obj::Value::into_obj(lean_diff_inst_repr_action_closure()))
+pub fn lean_diff_inst_repr_action() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(
+        lean_obj::Value::into_obj(lean_diff_inst_repr_action_closure()))
 }
 /// `Lean.Diff.Action.delete.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_diff_action_delete_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
@@ -76,11 +73,9 @@ pub fn lean_diff_action_insert_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4)
     x_4.clone()
 }
 /// `Lean.Diff.Action.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_diff_action_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_diff_action_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
+}
 }

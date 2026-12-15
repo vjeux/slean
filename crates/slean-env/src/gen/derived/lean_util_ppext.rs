@@ -7,58 +7,35 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instInhabitedPPFns.default._lam_3`: a derived default's closure (its IR, straight-line).
-pub fn lean_inst_inhabited_ppfns_default_lam_3(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
-        .get()
-        .clone();
+pub fn lean_inst_inhabited_ppfns_default_lam_3(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
 /// `Lean.instInhabitedPPFns.default._lam_1`: a derived default's closure (its IR, straight-line).
-pub fn lean_inst_inhabited_ppfns_default_lam_1(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
-        .get()
-        .clone();
+pub fn lean_inst_inhabited_ppfns_default_lam_1(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
 /// `Lean.instInhabitedPPFns.default._lam_4`: a derived default's closure (its IR, straight-line).
-pub fn lean_inst_inhabited_ppfns_default_lam_4(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
-        .get()
-        .clone();
+pub fn lean_inst_inhabited_ppfns_default_lam_4(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
 /// `Lean.instInhabitedPPFns.default._lam_2`: a derived default's closure (its IR, straight-line).
-pub fn lean_inst_inhabited_ppfns_default_lam_2(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
-        .get()
-        .clone();
+pub fn lean_inst_inhabited_ppfns_default_lam_2(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
 /// `Lean.instInhabitedPPFns.default._lam_0`: a derived default's closure (its IR, straight-line).
-pub fn lean_inst_inhabited_ppfns_default_lam_0(
-    _x_1: &lean_obj::Obj,
-    _x_2: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
-        .get()
-        .clone();
+pub fn lean_inst_inhabited_ppfns_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
+}
 }

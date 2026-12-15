@@ -7,6 +7,7 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.instInhabitedAssocList`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_assoc_list() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -34,4 +35,5 @@ lean_types::lean_elim! {
     pub fn lean_assoc_list_nil_elim<A4, A6>(x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
     0 => k, 1 => (0, 1, 2), _ => unreachable
+}
 }
