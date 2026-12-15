@@ -1401,14 +1401,15 @@ struct Bar {
 /// 14). The first, with a cold cache, fills the whole Lean core: 26-37 s user and 2.0-2.1 GB on
 /// Linux (user time grows with a shared machine's load), 29.5 s and 1.5 GB on an Apple Silicon
 /// laptop. Its import image is saved by the second run (an image is written the second time its key
-/// misses): 0.2-0.3 s and 1 GB on Linux, 1.1-1.8 s and 1.6 GB on macOS. The third loads that
-/// image: 0.07 s and 433 MB on macOS. No release does worse.
+/// misses): 0.2-0.3 s and 1 GB on Linux, 1.1-1.9 s and 1.6 GB on an Apple Silicon laptop, 4.1 s and
+/// 1.7 GB on a macos-15 runner (the release workflow, Dec 15). The third loads that image: 0.07 s
+/// and 433 MB on macOS. No release does worse.
 const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
 };
 const SAVE_IMPORT_BAR: Bar = Bar {
-    user_s: 4.0,
+    user_s: 8.0,
     rss_mib: 3072,
 };
 const WARM_IMPORT_BAR: Bar = Bar {
