@@ -287,7 +287,7 @@ fn with_local_decl_t<T>(
     k: impl FnOnce(&mut TermM<'_>, Expr) -> Result<T>,
 ) -> Result<T> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
-    let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
+    let fvar_id = crate::binders::mk_fresh_fvar_id_typed(m)?;
     let ctx = m.inner().ctx().clone();
     let lctx = slean_data::vocab::local_context::mk_local_decl(
         ctx.lctx().clone(),
@@ -3354,7 +3354,7 @@ fn with_let_decl_t<T>(
     k: impl FnOnce(&mut TermM<'_>, Expr) -> Result<T>,
 ) -> Result<T> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
-    let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
+    let fvar_id = crate::binders::mk_fresh_fvar_id_typed(m)?;
     let ctx = m.inner().ctx().clone();
     let lctx = slean_data::vocab::local_context::mk_let_decl(
         ctx.lctx().clone(),

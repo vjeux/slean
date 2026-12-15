@@ -786,11 +786,9 @@ pub fn elab_synthetic_hole(
     ) {
         return Ok(mvar);
     }
-    match lean_calls::lean::elab::builtin_term::get_expr_mvar_assignment_q_at_elab_synthetic_hole(
-        m, &mvar_id,
-    )?
-    .get()
-    .cloned()
+    match crate::builtin_term::get_expr_mvar_assignment_typed(m, &mvar_id)?
+        .get()
+        .cloned()
     {
         Some(val) => {
             let val = ::lean_obj::retype(crate::term::term_elab_m::instantiate_mvars_spec(m, val)?);
@@ -817,9 +815,7 @@ pub fn elab_synthetic_hole(
             )
         }
         None => {
-            if lean_calls::lean::elab::builtin_term::is_delayed_assigned_at_elab_synthetic_hole(
-                m, &mvar_id,
-            )? {
+            if crate::builtin_term::is_delayed_assigned_typed(m, &mvar_id)? {
                 return throw_error(
                     m,
                     text(
@@ -1499,11 +1495,7 @@ pub fn elab_double_quoted_name(
             .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(
-        m,
-        k.into_obj(),
-        true,
-    )?;
+    let r = crate::app::without_exporting_typed(m, k.into_obj(), true)?;
     Ok(Expr::from_obj(r))
 }
 
@@ -1701,11 +1693,7 @@ pub fn elab_private_decl(
             .map_err(|e| e.into_obj())
         },
     );
-    let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(
-        m,
-        k.into_obj(),
-        true,
-    )?;
+    let r = crate::app::without_exporting_typed(m, k.into_obj(), true)?;
     Ok(Expr::from_obj(r))
 }
 
@@ -2030,6 +2018,26 @@ pub fn with_save_info_context_spec(
         |t| t.inner_mut(),
         |m| crate::term::term_elab_m::run_action(m, &x),
     )
+}
+
+/// [`is_delayed_assigned_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it directly).
+pub fn is_delayed_assigned_typed(
+    m: &mut lean_types::monad::TermM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+) -> core::result::Result<bool, lean_types::lean::exception::Exception> {
+    Ok(is_delayed_assigned_spec(m, lean_obj::Value::as_obj(mvar_id))?.unbox() == Some(1))
+}
+
+/// [`get_expr_mvar_assignment_spec`] with lean-calls' signature (spec 016 FR54).
+pub fn get_expr_mvar_assignment_typed(
+    m: &mut lean_types::monad::TermM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+) -> core::result::Result<
+    lean_types::Option<lean_types::lean::expr::Expr>,
+    lean_types::lean::exception::Exception,
+> {
+    get_expr_mvar_assignment_spec(m, lean_obj::Value::as_obj(mvar_id))
+        .map(lean_obj::Value::from_obj)
 }
 
 /// `mvarId.isDelayedAssigned` specialized in `elabSyntheticHole` (`TermElabM`; called through

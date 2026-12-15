@@ -92,8 +92,7 @@ pub fn is_field_not_solved_q(
     else {
         return Ok(LOption::none());
     };
-    let val =
-        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m.inner_mut(), val)?;
+    let val = crate::term::term_elab_m::instantiate_mvars_spec(m.inner_mut(), val)?;
     match val.view() {
         ExprView::Mvar { mvar_id } => Ok(LOption::some(mvar_id.clone())),
         _ => Ok(LOption::none()),

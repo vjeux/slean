@@ -1160,7 +1160,7 @@ pub fn collect_unassigned_mvars_go(
     result: LArray<Expr>,
     visited: LArray<Expr>,
 ) -> TermResult<LArray<Expr>> {
-    use lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned;
+    use crate::term::term_elab_m::mvar_id_is_assigned_typed as term_mvar_id_is_assigned;
     use lean_types::lean::metavar_context::MetavarDeclApi;
     let contains =
         |a: &LArray<Expr>, e: &Expr| a.iter().any(|x| slean_leanobj::expr_eq::expr_eqv(x, e));
@@ -2750,7 +2750,7 @@ pub fn synthesize_inst_mvar_core(
         LOptionView::Some { a0: val } => {
             let val = val.clone();
             let mvar = Expr::mvar(inst_mvar.clone());
-            if lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(m, &inst_mvar)? {
+            if crate::term::term_elab_m::mvar_id_is_assigned_typed(m, &inst_mvar)? {
                 let old_val = crate::term::term_elab_m::instantiate_mvars_spec(m, mvar)?;
                 if !slean_meta::meta_basic::exports::is_expr_def_eq(
                     m.inner_mut(),
@@ -3883,7 +3883,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
                     .map_err(|e| e.into_obj())
                 },
             );
-            lean_calls::lean::elab::binders::with_let_decl_at_elab_let_decl_aux(
+            crate::binders::with_let_decl_typed(
                 m,
                 decl_name.clone(),
                 r#type.clone(),
@@ -5688,6 +5688,14 @@ pub fn instantiate_mvars_spec<E: lean_obj::Value>(m: &mut TermM<'_>, e: E) -> Te
             .instantiate_mvars(Expr::from_obj(e.into_obj()))
             .into_obj(),
     ))
+}
+
+/// [`mvar_id_is_assigned_spec`] with lean-calls' signature (spec 016 FR54: Rust callers call it directly).
+pub fn mvar_id_is_assigned_typed(
+    m: &mut TermM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+) -> TermResult<bool> {
+    Ok(mvar_id_is_assigned_spec(m, lean_obj::Value::as_obj(mvar_id))?.unbox() == Some(1))
 }
 
 /// `mvarId.isAssigned` in `TermElabM` (specialized in `synthesizeInstMVarCore`; the symbol
