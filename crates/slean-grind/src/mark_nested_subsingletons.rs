@@ -12,7 +12,6 @@
 use crate::handles::Res;
 use crate::meta_calls::infer_type;
 use crate::meta_calls::is_prop;
-use lean_calls::lean::meta::infer_type::is_prop_quick;
 use lean_containers::HashMapExt;
 use lean_obj::LArray;
 use lean_types::List;
@@ -101,9 +100,10 @@ fn classify_result_type(m: &mut MetaM<'_>, rt: &Expr) -> Res<Quick> {
     if matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == DECIDABLE.get()) {
         return Ok(Quick::Decidable);
     }
-    match is_prop_quick(m, rt.clone())? {
-        1 => Ok(Quick::Proof),
-        2 => Ok(Quick::Undef),
+    use lean_types::lean::data::l_bool::LBool;
+    match slean_meta::infer_type::exports::is_prop_quick_l(m, rt.clone())? {
+        LBool::True => Ok(Quick::Proof),
+        LBool::Undef => Ok(Quick::Undef),
         _ => match rt.view() {
             ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(Quick::No),
             _ => {

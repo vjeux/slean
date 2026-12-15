@@ -597,9 +597,8 @@ pub fn linear_m_get_ring(
     match get_ring_q(m)? {
         Some(r) => Ok(r),
         None => {
-            lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring::<
-                lean_types::lean::meta::sym::arith::types::Ring,
-            >(m)
+            crate::arith::linear::linear_m::entry_throw_not_comm_ring(m)
+                .map(lean_types::lean::meta::sym::arith::types::Ring::from_obj)
         }
     }
 }

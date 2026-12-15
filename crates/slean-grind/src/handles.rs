@@ -282,7 +282,7 @@ pub fn profileit_goal<T: lean_obj::Value>(
     let eio = bind
         .call(g, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r = lean_calls::lean::util::profile::profileit_io_unsafe::<
+    let r = slean_data::util::profile::profileit_io_unsafe_as::<
         lean_types::lean::exception::Exception,
         T,
     >(
@@ -351,7 +351,7 @@ pub fn profileit_grind<T: lean_obj::Value>(
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
-    let r = lean_calls::lean::util::profile::profileit_io_unsafe::<
+    let r = slean_data::util::profile::profileit_io_unsafe_as::<
         lean_types::lean::exception::Exception,
         T,
     >(
@@ -384,11 +384,7 @@ pub fn scoped_env_extension_add<'a>(
         lean_obj::Obj,
     >::from_obj(ext.clone());
     m.modify_env_m(|env| {
-        lean_calls::lean::scoped_env_extension::add_core::<
-            lean_obj::Obj,
-            lean_obj::Obj,
-            lean_obj::Obj,
-        >(env, ext, b, kind as u8, ns)
+        slean_env::scoped_env_extension::add_core(env, ext, b, kind, ns)
     });
     Ok(())
 }

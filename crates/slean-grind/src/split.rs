@@ -11,7 +11,7 @@ use crate::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::handles::{Res, config, grind, meta, report_issue, trace_goal};
 use crate::meta_calls::infer_type;
 use crate::util::{is_dite, is_ite};
-use lean_calls::lean::meta::tactic::grind::types::{is_eq_false, is_eq_true};
+use crate::goal_types::{entry_is_eq_false as is_eq_false, entry_is_eq_true as is_eq_true};
 use lean_containers::HashMapExt;
 use lean_obj::{Nat, Value};
 use lean_types::lean::declaration::ConstantInfoView;

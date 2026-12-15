@@ -332,7 +332,7 @@ fn mk_int_cast(m: &mut MetaM<'_>, c: &Ctx, n: &Int) -> Res<Expr> {
 
 /// `toExpr (v : Rat)`.
 pub(crate) fn rat_to_expr(v: &Rat) -> Expr {
-    let mk_int = lean_calls::lean::to_expr::mk_int;
+    let mk_int = slean_data::vocab::to_expr::to_expr_entries::rat_mk_int;
     if *v.den() == Nat::small(1) {
         return mk_int(v.num());
     }

@@ -248,7 +248,7 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
     };
     let mvar_id = crate::util::mvar_id_unfold_reducible(grind_meta(m), mvar_id)?;
     let mvar_id = crate::util::mvar_id_beta_reduce(grind_meta(m), mvar_id)?;
-    lean_calls::lean::meta::tactic::util::append_tag_suffix(
+    slean_meta::tactic_util::exports::append_tag_suffix(
         grind_meta(m),
         mvar_id.clone(),
         GRIND_TAG.get(),

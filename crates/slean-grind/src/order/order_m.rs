@@ -518,7 +518,7 @@ pub fn entry_to_propagate_pp(
 /// arithmetic.
 pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::message::MessageData> {
     use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
-    let q = lean_calls::lean::meta::tactic::grind::arith::util::quote_if_arith_term;
+    let q = crate::arith::util::quote_if_arith_term;
     let u = get_expr(m, c.u())?;
     let v = get_expr(m, c.v())?;
     let op = if matches!(c.kind(), CnstrKind::Lt) {

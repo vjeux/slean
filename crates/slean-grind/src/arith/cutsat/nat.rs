@@ -8,8 +8,6 @@
 
 use super::util::{get, modify};
 use crate::handles::{Res, meta, sym};
-use lean_calls::lean::meta::int_inst_testers as int_inst;
-use lean_calls::lean::meta::nat_inst_testers as nat_inst;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -140,16 +138,16 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
     let bins: [(&Name, Tester, &Name); 4] = [
         (
             HADD.get(),
-            nat_inst::structural_is_inst_h_add_nat,
+            slean_meta::inst_testers::exports::nat_s_is_inst_h_add_nat,
             ADD_CONGR.get(),
         ),
         (
             HMUL.get(),
-            nat_inst::structural_is_inst_h_mul_nat,
+            slean_meta::inst_testers::exports::nat_s_is_inst_h_mul_nat,
             MUL_CONGR.get(),
         ),
-        (HDIV.get(), nat_inst::is_inst_h_div_nat, DIV_CONGR.get()),
-        (HMOD.get(), nat_inst::is_inst_h_mod_nat, MOD_CONGR.get()),
+        (HDIV.get(), slean_meta::inst_testers::exports::nat_s_is_inst_h_div_nat, DIV_CONGR.get()),
+        (HMOD.get(), slean_meta::inst_testers::exports::nat_s_is_inst_h_mod_nat, MOD_CONGR.get()),
     ];
     for (i, (op, tester, congr)) in bins.into_iter().enumerate() {
         if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) {
@@ -261,11 +259,11 @@ fn is_nonneg(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
     }
     type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;
     let ops: [(&Name, Tester, bool); 5] = [
-        (HADD.get(), int_inst::structural_is_inst_h_add_int, true),
-        (HMUL.get(), int_inst::structural_is_inst_h_mul_int, true),
-        (HDIV.get(), int_inst::is_inst_h_div_int, true),
-        (HMOD.get(), int_inst::is_inst_h_mod_int, false),
-        (HPOW.get(), int_inst::is_inst_h_pow_int, false),
+        (HADD.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_add_int, true),
+        (HMUL.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_mul_int, true),
+        (HDIV.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_div_int, true),
+        (HMOD.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_mod_int, false),
+        (HPOW.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_pow_int, false),
     ];
     for (op, tester, both) in ops {
         if let Some([_, _, _, i, a, b]) = app_of(&head, &args, op, 6) {

@@ -6,7 +6,6 @@
 
 use super::var::mk_var;
 use crate::handles::{Res, meta, sym};
-use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::Expr as LinExpr;
@@ -54,8 +53,8 @@ pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExp
     }
     type Tester = fn(&mut MetaM<'_>, Expr) -> Res<bool>;
     let bins: [(&_, Tester); 2] = [
-        (HADD.get(), int_inst::structural_is_inst_h_add_int),
-        (HSUB.get(), int_inst::structural_is_inst_h_sub_int),
+        (HADD.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_add_int),
+        (HSUB.get(), slean_meta::inst_testers::exports::int_s_is_inst_h_sub_int),
     ];
     for (i, (op, tester)) in bins.into_iter().enumerate() {
         if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) {

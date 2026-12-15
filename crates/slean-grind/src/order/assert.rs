@@ -14,7 +14,7 @@ use super::order_m::{
 use crate::handles::{Res, meta, sym, trace};
 use crate::meta_calls::infer_type;
 use crate::order::order_m::{cnstr_pp, to_propagate_pp};
-use lean_calls::lean::meta::tactic::grind::types::already_internalized;
+use crate::goal_types::already_internalized;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::prelude::Name;
