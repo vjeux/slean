@@ -1142,9 +1142,21 @@ fn startup_gap_report(
     Ok(())
 }
 
-/// The hit lines of a cold-tail trace: `symbol`, `symbol<TAB>first-run CLOCK_REALTIME ns`, or
-/// `symbol<TAB>ns<TAB>pid` (pid 0 when absent); `#` lines are process headers.
-fn parse_hits(text: &str) -> Vec<(String, u128, u32)> {
+/// One hit of a cold-tail trace.
+#[derive(Debug, PartialEq)]
+struct Hit {
+    sym: String,
+    /// The first run, CLOCK_REALTIME ns (0 when the trace has no time).
+    ns: u128,
+    /// The process (0 when the trace has no pid).
+    pid: u32,
+    /// The archive module initializer running then (its module), if any.
+    init: Option<String>,
+}
+
+/// The hit lines of a cold-tail trace: `symbol`, then optionally `<TAB>ns`, `<TAB>pid` and
+/// `<TAB>initializing module` (`-` for none); `#` lines are process headers.
+fn parse_hits(text: &str) -> Vec<Hit> {
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
@@ -1153,7 +1165,12 @@ fn parse_hits(text: &str) -> Vec<(String, u128, u32)> {
             let sym = f.next().unwrap_or_default().to_string();
             let ns = f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
             let pid = f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
-            (sym, ns, pid)
+            let init = f
+                .next()
+                .map(str::trim)
+                .filter(|m| !m.is_empty() && *m != "-")
+                .map(String::from);
+            Hit { sym, ns, pid, init }
         })
         .collect()
 }
@@ -1285,11 +1302,17 @@ fn hits_report(root: &Path, files: &[PathBuf], built: Option<&Path>) -> Result<(
     )?;
     let ported = ported_symbols(root);
     let mut first: BTreeMap<String, u128> = BTreeMap::new();
-    let (mut own, mut already) = (BTreeSet::new(), BTreeSet::new());
+    let (mut own, mut already, mut in_init) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for f in files {
         let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let modules = trace_modules(&text);
-        for (sym, ns, pid) in parse_hits(&text) {
+        for Hit { sym, ns, pid, init } in parse_hits(&text) {
+            // Run by an archive module initializer: a module a stage0-free build leaves unported
+            // has no initializer, its constants coming from its IR when first used.
+            if init.is_some() {
+                in_init.insert(sym);
+                continue;
+            }
             let base = sym.strip_prefix("slean_lean_").unwrap_or(&sym);
             let base = base.strip_suffix("___boxed").unwrap_or(base);
             if ported.contains(base) {
@@ -1306,10 +1329,12 @@ fn hits_report(root: &Path, files: &[PathBuf], built: Option<&Path>) -> Result<(
         }
     }
     own.retain(|s| !first.contains_key(s));
+    in_init.retain(|s| !first.contains_key(s) && !already.contains(s) && !own.contains(s));
     println!(
-        "link-check --hits: {} already ported, {} run only in their own module's process (its in-memory IR serves them)",
+        "link-check --hits: {} already ported, {} run only in their own module's process (its in-memory IR serves them), {} only by archive module initializers",
         already.len(),
-        own.len()
+        own.len(),
+        in_init.len()
     );
     let mut hits: BTreeSet<String> = first.keys().cloned().collect();
     // --built DIR (the library build's `lib/lean`): only the functions first run before their
@@ -1705,9 +1730,21 @@ mod tests {
     /// spec 002 FR30: a cold-tail trace line is a symbol and, after a tab, its first run.
     #[test]
     fn a_trace_line_is_a_symbol_and_its_first_run() {
+        let hit = |sym: &str, ns, pid, init: Option<&str>| super::Hit {
+            sym: sym.into(),
+            ns,
+            pid,
+            init: init.map(String::from),
+        };
         assert_eq!(
-            super::parse_hits("#7\tlean /s/src/lean/Init/Core.lean\nl_a\t17\t7\nl_b\n\n"),
-            vec![("l_a".to_string(), 17, 7), ("l_b".to_string(), 0, 0)]
+            super::parse_hits(
+                "#7\tlean /s/src/lean/Init/Core.lean\nl_a\t17\t7\t-\nl_c\t18\t7\tInit.Data.Float\nl_b\n\n"
+            ),
+            vec![
+                hit("l_a", 17, 7, None),
+                hit("l_c", 18, 7, Some("Init.Data.Float")),
+                hit("l_b", 0, 0, None)
+            ]
         );
         let m = super::trace_modules(
             "#7\tlean -R /s/src/lean /s/src/lean/Init/Core.lean -o x\n#8\tlean /s/src/lean/lake/Lake/Load.lean\n",
