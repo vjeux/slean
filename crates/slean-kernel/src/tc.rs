@@ -1808,6 +1808,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         Ok((e, false))
                     } else if let Some(r) = C::reduce_app(self, e)? {
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                    } else if !C::KERNEL_RECURSORS {
+                        Ok((e, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
                         if let Some(u) = self.unfolds.as_mut()
                             && let ExprView::Const(n, _) = self.st.expr(f0).view()
@@ -1876,10 +1878,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let t1 = self.whnf_core(t, false, false)?;
             if let Some(v) = self.reduce_nat(t1)? {
                 return Ok(v);
-            } else if let Some(next) = self.unfold_definition(t1) {
-                t = next;
-            } else {
-                return Ok(t1);
+            }
+            match C::delta(self, t1)? {
+                crate::ctx::Delta::Kernel => {
+                    if let Some(next) = self.unfold_definition(t1) {
+                        t = next;
+                    } else {
+                        return Ok(t1);
+                    }
+                }
+                crate::ctx::Delta::To(next) => t = next,
+                crate::ctx::Delta::Stop => return Ok(t1),
             }
         }
     }
@@ -2402,6 +2411,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             instantiate_lparams(&mut self.st, value, &ps, &ls)
         };
         Some(self.st.mk_apps(f, &args))
+    }
+
+    /// The constant `n`, loaded when the environment has it and the checker has not decoded it
+    /// yet.
+    pub fn find_or_load_const(&mut self, n: NameId) -> Option<CRef<'a>> {
+        self.ensure(n).ok()?;
+        self.find_const(n)
+    }
+
+    /// `e` with the universe parameters `ps` replaced by the levels `ls`.
+    pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
+        if ps.is_empty() {
+            return e;
+        }
+        instantiate_lparams(&mut self.st, e, ps, ls)
     }
 
     /// `body` (a binder's body) with its loose bound variable 0 replaced by `x`.

@@ -15,18 +15,28 @@
 use crate::basic::{MetaM, MetaOps};
 use lean_containers::PersistentHashMapExt as _;
 use lean_obj::{Obj, Value};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
+use slean_core::rt::CoreOps as _;
 use slean_core::rt::views::*;
 use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_kernel::tc::LocalDecl;
 use slean_leanobj::fx::FxHashMap;
 use slean_term::Terms as _;
 use slean_term::{
-    BinderInfo as TBinderInfo, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
+    BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
     LevelView as TLevelView, Local, NameId, NameView as TNameView, TermsMut,
 };
 use std::cell::{Cell, RefCell};
+
+slean_core::static_name! {
+    N_SUNFOLD_MATCH = "sunfoldMatch";
+    N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
+    N_SMART_UNFOLDING = "smartUnfolding";
+    N_ACC_REC = "Acc.rec";
+    N_WF_REC = "WellFounded.rec";
+}
 
 /// Whether the `whnf` shadow runs (`SLEAN_DEBUG=whnf-shadow`).
 pub fn enabled() -> bool {
@@ -160,6 +170,12 @@ struct MetaCtx {
     /// Meta's `beta` and `iota`.
     beta: bool,
     iota: bool,
+    /// Meta's `etaStruct`: 0 `none`, 1 `all`, 2 `notClasses`.
+    eta_struct: u8,
+    /// The `smartUnfolding` option, and the local context smart unfolding bodies are decoded
+    /// under (they are closed).
+    smart_unfolding: bool,
+    lctx: lean_types::lean::local_context::LocalContext,
     /// The checker's constant names as Lean's, and the answers, by name.
     names: RefCell<FxHashMap<NameId, Name>>,
     unfold: RefCell<FxHashMap<NameId, bool>>,
@@ -200,6 +216,22 @@ impl MetaCtx {
         r
     }
 
+    /// The checker's name for Lean's `n`.
+    fn name_id(&self, st: &mut Local<'_>, n: &Name) -> NameId {
+        match n.view() {
+            NameView::Anonymous => NameId::ANONYMOUS,
+            NameView::Str { pre, str: s } => {
+                let p = self.name_id(st, pre);
+                let sid = st.intern_str(s.as_str());
+                st.intern_name(TNameView::Str(p, sid))
+            }
+            NameView::Num { pre, i } => {
+                let p = self.name_id(st, pre);
+                st.intern_name(TNameView::Num(p, i.to_u64().unwrap_or(u64::MAX)))
+            }
+        }
+    }
+
     fn name_obj(&self, st: &Local<'_>, n: NameId) -> Name {
         if let Some(x) = self.names.borrow().get(&n) {
             return x.clone();
@@ -222,12 +254,17 @@ impl MetaCtx {
 
 impl ReduceCtx for MetaCtx {
     const FOREIGN_FVARS: bool = true;
+    const KERNEL_RECURSORS: bool = false;
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
         self.fvars.get((fv.0 & !FOREIGN_FVAR) as usize).copied()
     }
 
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
+        // `getUnfoldableConst?`: a theorem unfolds only at `all` (`getTheoremInfo`).
+        if matches!(c, slean_term::decl::ConstantInfo::Thm(_)) {
+            return self.transparency == crate::basic::TransparencyMode::All;
+        }
         let n = c.name();
         if let Some(&b) = self.unfold.borrow().get(&n) {
             return b;
@@ -264,7 +301,101 @@ impl ReduceCtx for MetaCtx {
         if crate::completion_name::is_aux_recursor(&chk.ctx.env, &name) {
             return Ok(chk.unfold_head_definition(e));
         }
-        Ok(None)
+        let Some(info) = chk.find_or_load_const(c) else {
+            return Ok(None);
+        };
+        match &*info {
+            slean_term::decl::ConstantInfo::Rec(rv) => {
+                let rv = rv.clone();
+                reduce_rec(chk, c, e, &rv, &args)
+            }
+            slean_term::decl::ConstantInfo::Quot(q) => {
+                let kind = q.kind;
+                reduce_quot_rec(chk, kind, &args)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Meta's `unfoldDefinition?` where it is not the kernel's delta: smart unfolding (the
+    /// `_sunfold` body, kept only when `smartUnfoldingReduce?` reduces its marked matches; a
+    /// constant alone with a `_sunfold` body does not unfold), and a matcher, which delta never
+    /// unfolds (`whnfCore` reduces it). Not mirrored: the structural recursion argument check
+    /// (`getStructuralRecArgPos?`) and `unfoldProjInstWhenInstances?`.
+    fn delta(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        e: ExprId,
+    ) -> slean_kernel::R<slean_kernel::ctx::Delta> {
+        use slean_kernel::ctx::Delta;
+        if !chk.ctx.smart_unfolding {
+            return Ok(Delta::Kernel);
+        }
+        let mut args = Vec::new();
+        let f = chk.st.app_spine(e, &mut args);
+        let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
+            return Ok(Delta::Kernel);
+        };
+        let Some(info) = chk.find_or_load_const(c) else {
+            return Ok(Delta::Kernel);
+        };
+        if !matches!(
+            &*info,
+            slean_term::decl::ConstantInfo::Defn(_) | slean_term::decl::ConstantInfo::Thm(_)
+        ) {
+            return Ok(Delta::Kernel);
+        }
+        if !chk.ctx.unfold_ok(&chk.st, &info) {
+            // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
+            // `implicit`) unfolds when its instance reduces to a constructor.
+            use crate::basic::TransparencyMode as T;
+            if !args.is_empty() && matches!(chk.ctx.transparency, T::Instances | T::Implicit) {
+                return Ok(match unfold_proj_inst(chk, e, c)? {
+                    Some(r) => Delta::To(r),
+                    None => Delta::Stop,
+                });
+            }
+            return Ok(Delta::Kernel);
+        }
+        if chk.st.levels(ls).len() != info.cval().level_params.len() {
+            return Ok(Delta::Kernel);
+        }
+        let name = chk.ctx.name_obj(&chk.st, c);
+        let sname = Name::str(name.clone(), lean_obj::LString::new("_sunfold"));
+        let aux = slean_env::environment::find(&chk.ctx.env, &sname, false)
+            .filter(|ci| matches!(ci.view(), ConstantInfoView::DefnInfo { .. }));
+        let Some(aux) = aux else {
+            if crate::imports::may_be_matcher_name(&name)
+                && crate::imports::get_matcher_info_q(&chk.ctx.env, &name).is_some()
+            {
+                return Ok(Delta::Stop);
+            }
+            return Ok(Delta::Kernel);
+        };
+        if args.is_empty() {
+            return Ok(Delta::Stop);
+        }
+        // `deltaBetaDefinition fAuxInfo fLvls e.getAppRevArgs (preserveMData := true)`.
+        let ConstantInfoView::DefnInfo { val } = aux.view() else {
+            return Ok(Delta::Kernel);
+        };
+        let cval = val.to_constant_val();
+        let params: Vec<Name> = cval.level_params().iter().cloned().collect();
+        let lvls: Vec<LevelId> = chk.st.levels(ls).to_vec();
+        if params.len() != lvls.len() {
+            return Ok(Delta::Stop);
+        }
+        let value = val.value().clone();
+        let lctx = chk.ctx.lctx.clone();
+        let mut dec = Dec::new(&lctx);
+        dec.lsubst = params.into_iter().zip(lvls).collect();
+        let Some(v) = dec.expr(&mut chk.st, value.as_obj()) else {
+            return Ok(Delta::Kernel);
+        };
+        let e1 = beta(chk, v, &args);
+        match smart_unfolding_reduce(chk, e1)? {
+            Some(r) => Ok(Delta::To(r)),
+            None => Ok(Delta::Stop),
+        }
     }
 
     /// Meta's `proj` setting: `whnfCore` of the structure, or `whnfAtMostI` (`whnf` at
@@ -307,6 +438,564 @@ impl ReduceCtx for MetaCtx {
     fn zeta_delta(&self) -> bool {
         self.zeta_delta
     }
+}
+
+/// `reduceRec` on the checker (Lean/Meta/WHNF.lean): the major premise reduced (`whnf`, at
+/// `all` for `Acc.rec` and `WellFounded.rec` at `default`), turned into a constructor
+/// application when it can be (`toCtorWhenK`, `toCtorIfLit`, `cleanupNatOffsetMajor`,
+/// `toCtorWhenStructure`), then the rule of its constructor.
+fn reduce_rec(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    rec_name: NameId,
+    e: ExprId,
+    rv: &slean_term::decl::RecursorVal,
+    args: &[ExprId],
+) -> slean_kernel::R<Option<ExprId>> {
+    use crate::basic::TransparencyMode as T;
+    let major_idx = (rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices) as usize;
+    if major_idx >= args.len() {
+        return Ok(None);
+    }
+    let TExprView::Const(_, rls) = chk.st.expr_view(chk.st.app_head(e)) else {
+        return Ok(None);
+    };
+    let rname = chk.ctx.name_obj(&chk.st, rec_name);
+    let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
+    let mut major = if wf && chk.ctx.transparency == T::Default {
+        let m = chk.ctx.at_matcher;
+        let x = args[major_idx];
+        MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
+    } else {
+        chk.whnf(args[major_idx])?
+    };
+    let induct = major_induct(chk, rv);
+    if rv.k
+        && let Some(induct) = induct
+    {
+        major = to_ctor_when_k(chk, rv, induct, major)?;
+    }
+    major = match chk.st.expr_view(major) {
+        TExprView::NatSmall(_) | TExprView::NatBig(_) => chk.nat_lit_to_constructor(major),
+        TExprView::Str(_) => chk.string_lit_to_constructor(major),
+        _ => major,
+    };
+    major = cleanup_nat_offset_major(chk, major)?;
+    if let Some(induct) = induct {
+        major = to_ctor_when_structure(chk, induct, major)?;
+    }
+    let mut margs = Vec::new();
+    let mh = chk.st.app_spine(major, &mut margs);
+    let TExprView::Const(ctor, _) = chk.st.expr_view(mh) else {
+        return Ok(None);
+    };
+    let Some(rule) = rv.rules.iter().find(|r| r.ctor == ctor) else {
+        return Ok(None);
+    };
+    let lvls: Vec<LevelId> = chk.st.levels(rls).to_vec();
+    if lvls.len() != rv.cval.level_params.len() || margs.len() < rule.nfields as usize {
+        return Ok(None);
+    }
+    let rhs = chk.instantiate_level_params(rule.rhs, &rv.cval.level_params, &lvls);
+    let pre = (rv.num_params + rv.num_motives + rv.num_minors) as usize;
+    let rhs = chk.st.mk_apps(rhs, &args[..pre]);
+    let nparams = margs.len() - rule.nfields as usize;
+    let rhs = chk.st.mk_apps(rhs, &margs[nparams..]);
+    Ok(Some(chk.st.mk_apps(rhs, &args[major_idx + 1..])))
+}
+
+/// `recVal.getMajorInduct`: the inductive type of the recursor's major premise.
+fn major_induct(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    rv: &slean_term::decl::RecursorVal,
+) -> Option<NameId> {
+    // `getMajorInduct`: the recursor's name without its last component (`T.rec` ↦ `T`).
+    match chk.st.name_view(rv.cval.name) {
+        TNameView::Str(p, _) | TNameView::Num(p, _) => Some(p),
+        TNameView::Anonymous => None,
+    }
+}
+
+/// `toCtorWhenK`: a major premise of a K-like type becomes its nullary constructor when the
+/// type is definitionally the constructor's (at least at `default` transparency).
+fn to_ctor_when_k(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    rv: &slean_term::decl::RecursorVal,
+    induct: NameId,
+    major: ExprId,
+) -> slean_kernel::R<ExprId> {
+    use crate::basic::TransparencyMode as T;
+    let ty = chk.infer(major)?;
+    let ty = chk.whnf(ty)?;
+    let mut targs = Vec::new();
+    let th = chk.st.app_spine(ty, &mut targs);
+    let TExprView::Const(d, us) = chk.st.expr_view(th) else {
+        return Ok(major);
+    };
+    if d != induct || targs.len() < rv.num_params as usize {
+        return Ok(major);
+    }
+    let Some(ctor) = first_ctor(chk, d) else {
+        return Ok(major);
+    };
+    let k = chk.st.mk_const(ctor, us);
+    let ctor_app = chk.st.mk_apps(k, &targs[..rv.num_params as usize]);
+    let new_ty = chk.infer(ctor_app)?;
+    let t = if matches!(chk.ctx.transparency, T::All) {
+        T::All
+    } else {
+        T::Default
+    };
+    let m = chk.ctx.at_matcher;
+    let ok = MetaCtx::with_transparency(chk, t, m, |chk| chk.is_def_eq(ty, new_ty))?;
+    Ok(if ok { ctor_app } else { major })
+}
+
+/// The first constructor of the inductive type `d`.
+fn first_ctor(chk: &mut slean_kernel::Checker<'_, MetaCtx>, d: NameId) -> Option<NameId> {
+    let info = chk.find_or_load_const(d)?;
+    match &*info {
+        slean_term::decl::ConstantInfo::Induct(v) => v.ctors.first().copied(),
+        _ => None,
+    }
+}
+
+/// `cleanupNatOffsetMajor`: an offset `a + k` (`isOffset?`) becomes `Nat.succ a` for `k = 1`,
+/// `Nat.succ (a + (k - 1))` above, `a` for `k = 0`.
+fn cleanup_nat_offset_major(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<ExprId> {
+    let Some((a, k)) = is_offset(chk, e)? else {
+        return Ok(e);
+    };
+    let succ = nat_const(chk, "Nat.succ");
+    Ok(match k {
+        0 => a,
+        1 => chk.st.mk_app(succ, a),
+        _ => {
+            let add = nat_const(chk, "Nat.add");
+            let lit = chk.st.mk_nat_small(k - 1);
+            let sum = chk.st.mk_apps(add, &[a, lit]);
+            chk.st.mk_app(succ, sum)
+        }
+    })
+}
+
+/// The constant named `dotted`, without universe levels.
+fn nat_const(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dotted: &str) -> ExprId {
+    let n = chk.st.mk_name_from_dotted(dotted);
+    chk.st.mk_const(n, slean_term::LevelsId::EMPTY)
+}
+
+/// The application `e`'s head constant as a dotted name, and its arguments.
+fn head_and_args(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> Option<(String, Vec<ExprId>)> {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
+        return None;
+    };
+    Some((chk.st.name_to_string(c), args))
+}
+
+/// Whether `i` is `instHAdd Nat instAddNat` (`instAdd` alone with `h` off), as Meta's
+/// `matchesInstance` finds it structurally or at `instances` transparency.
+fn matches_nat_instance(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    i: ExprId,
+    h: bool,
+) -> slean_kernel::R<bool> {
+    use crate::basic::TransparencyMode as T;
+    let add = nat_const(chk, "instAddNat");
+    let inst = if h {
+        let n = chk.st.mk_name_from_dotted("instHAdd");
+        let lz = chk.st.intern_levels(&[LevelId::ZERO]);
+        let hadd = chk.st.mk_const(n, lz);
+        let nat = nat_const(chk, "Nat");
+        chk.st.mk_apps(hadd, &[nat, add])
+    } else {
+        add
+    };
+    if i == inst {
+        return Ok(true);
+    }
+    let m = chk.ctx.at_matcher;
+    MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.is_def_eq(i, inst))
+}
+
+/// `isOffset? e`: `e` as `s + k` with `k` a numeral (`Nat.succ`, `Nat.add`, `Add.add` and
+/// `HAdd.hAdd` at `Nat`).
+fn is_offset(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<Option<(ExprId, u64)>> {
+    let Some((h, args)) = head_and_args(chk, e) else {
+        return Ok(None);
+    };
+    let (a, b) = match (h.as_str(), args.len()) {
+        ("Nat.succ", 1) => {
+            let (s, k) = get_offset(chk, args[0])?;
+            return Ok(Some((s, k + 1)));
+        }
+        ("Nat.add", 2) => (args[0], args[1]),
+        ("Add.add", 4) if matches_nat_instance(chk, args[1], false)? => (args[2], args[3]),
+        ("HAdd.hAdd", 6) if matches_nat_instance(chk, args[3], true)? => (args[4], args[5]),
+        _ => return Ok(None),
+    };
+    let Some(v) = eval_nat(chk, b)? else {
+        return Ok(None);
+    };
+    let (s, k) = get_offset(chk, a)?;
+    Ok(Some((s, k + v)))
+}
+
+/// `getOffset e`: `isOffset? e`, or `(e, 0)`.
+fn get_offset(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<(ExprId, u64)> {
+    Ok(is_offset(chk, e)?.unwrap_or((e, 0)))
+}
+
+/// `evalNat e` for numerals, `Nat.zero`, `OfNat.ofNat Nat n instOfNatNat`, `Nat.succ` and sums.
+fn eval_nat(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<Option<u64>> {
+    match chk.st.expr_view(e) {
+        TExprView::NatSmall(v) => return Ok(Some(v)),
+        TExprView::MData(_, x) => return eval_nat(chk, x),
+        _ => {}
+    }
+    let Some((h, args)) = head_and_args(chk, e) else {
+        return Ok(None);
+    };
+    let sum = |chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+               a: ExprId,
+               b: ExprId|
+     -> slean_kernel::R<Option<u64>> {
+        let (Some(x), Some(y)) = (eval_nat(chk, a)?, eval_nat(chk, b)?) else {
+            return Ok(None);
+        };
+        Ok(x.checked_add(y))
+    };
+    match (h.as_str(), args.len()) {
+        ("Nat.zero", 0) => Ok(Some(0)),
+        ("OfNat.ofNat", 3) => {
+            let Some((ih, iargs)) = head_and_args(chk, args[2]) else {
+                return Ok(None);
+            };
+            if ih != "instOfNatNat" || iargs.len() != 1 {
+                return Ok(None);
+            }
+            eval_nat(chk, args[1])
+        }
+        ("Nat.succ", 1) => Ok(eval_nat(chk, args[0])?.and_then(|v| v.checked_add(1))),
+        ("Nat.add", 2) => sum(chk, args[0], args[1]),
+        ("Add.add", 4) if matches_nat_instance(chk, args[1], false)? => sum(chk, args[2], args[3]),
+        ("HAdd.hAdd", 6) if matches_nat_instance(chk, args[3], true)? => sum(chk, args[4], args[5]),
+        _ => Ok(None),
+    }
+}
+
+/// `toCtorWhenStructure inductName major`: a major premise of a non-recursive structure
+/// that is no constructor application becomes `C.mk params (proj₁ major) ...`, the fields
+/// through the structure's projection functions where it has them (`mkProjFn`), with eta for
+/// structures on (`etaStruct`) and not for a proposition.
+fn to_ctor_when_structure(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    induct: NameId,
+    major: ExprId,
+) -> slean_kernel::R<ExprId> {
+    let iname = chk.ctx.name_obj(&chk.st, induct);
+    let eta = match chk.ctx.eta_struct {
+        0 => false,
+        2 => !crate::imports::is_class(&chk.ctx.env, &iname),
+        _ => true,
+    };
+    if !eta || !chk.is_non_rec_structure(induct) {
+        return Ok(major);
+    }
+    let mut margs = Vec::new();
+    let mh = chk.st.app_spine(major, &mut margs);
+    match chk.st.expr_view(mh) {
+        TExprView::Const(c, _)
+            if matches!(
+                chk.find_or_load_const(c).as_deref(),
+                Some(slean_term::decl::ConstantInfo::Ctor(_))
+            ) =>
+        {
+            return Ok(major);
+        }
+        TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => return Ok(major),
+        _ => {}
+    }
+    let ty = chk.infer(major)?;
+    let ty = chk.whnf(ty)?;
+    let mut targs = Vec::new();
+    let th = chk.st.app_spine(ty, &mut targs);
+    let TExprView::Const(d, us) = chk.st.expr_view(th) else {
+        return Ok(major);
+    };
+    if d != induct {
+        return Ok(major);
+    }
+    let sort = chk.infer(ty)?;
+    let sort = chk.whnf(sort)?;
+    if matches!(chk.st.expr_view(sort), TExprView::Sort(l) if l == LevelId::ZERO) {
+        return Ok(major);
+    }
+    let Some(ctor) = first_ctor(chk, d) else {
+        return Ok(major);
+    };
+    let Some(cinfo) = chk.find_or_load_const(ctor) else {
+        return Ok(major);
+    };
+    let slean_term::decl::ConstantInfo::Ctor(cv) = &*cinfo else {
+        return Ok(major);
+    };
+    let (np, nf) = (cv.num_params as usize, cv.num_fields as usize);
+    if targs.len() < np {
+        return Ok(major);
+    }
+    let params = targs[..np].to_vec();
+    let k = chk.st.mk_const(ctor, us);
+    let mut result = chk.st.mk_apps(k, &params);
+    let info = slean_env::structure::get_structure_info_q(chk.ctx.env.clone(), iname)
+        .get()
+        .cloned();
+    for i in 0..nf {
+        let proj_fn = info
+            .as_ref()
+            .and_then(|s| s.field_info().get(i).map(|f| f.proj_fn().clone()));
+        let field = match proj_fn {
+            Some(pf) => {
+                let pid = chk.ctx.name_id(&mut chk.st, &pf);
+                let pc = chk.st.mk_const(pid, us);
+                let pa = chk.st.mk_apps(pc, &params);
+                chk.st.mk_app(pa, major)
+            }
+            None => chk.st.mk_proj(induct, i as u32, major),
+        };
+        result = chk.st.mk_app(result, field);
+    }
+    Ok(result)
+}
+
+/// `reduceQuotRec`: `Quot.lift f h (Quot.mk r a)` and `Quot.ind h (Quot.mk r a)` reduce to
+/// `f a`, `h a`, the major premise reduced by `whnf`.
+fn reduce_quot_rec(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    kind: slean_term::decl::QuotKind,
+    args: &[ExprId],
+) -> slean_kernel::R<Option<ExprId>> {
+    use slean_term::decl::QuotKind as Q;
+    let (major_pos, arg_pos) = match kind {
+        Q::Lift => (5, 3),
+        Q::Ind => (4, 3),
+        _ => return Ok(None),
+    };
+    if major_pos >= args.len() {
+        return Ok(None);
+    }
+    let major = chk.whnf(args[major_pos])?;
+    let mut margs = Vec::new();
+    let mh = chk.st.app_spine(major, &mut margs);
+    let TExprView::Const(mk, _) = chk.st.expr_view(mh) else {
+        return Ok(None);
+    };
+    if margs.len() != 3
+        || !matches!(
+            chk.find_or_load_const(mk).as_deref(),
+            Some(slean_term::decl::ConstantInfo::Quot(q)) if q.kind == Q::Ctor
+        )
+    {
+        return Ok(None);
+    }
+    let r = chk.st.mk_app(args[arg_pos], margs[2]);
+    Ok(Some(chk.st.mk_apps(r, &args[major_pos + 1..])))
+}
+
+/// `unfoldProjInst? e` on the checker: `e` headed by the class projection `c`, unfolded at
+/// `default` transparency, its instance projection reduced at `instances` (`reduceProj?`) and
+/// the result applied to the remaining arguments (`headBeta`). `None`: no class projection, or
+/// an instance that does not reduce to a constructor.
+fn unfold_proj_inst(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+    c: NameId,
+) -> slean_kernel::R<Option<ExprId>> {
+    use crate::basic::TransparencyMode as T;
+    let name = chk.ctx.name_obj(&chk.st, c);
+    let from_class =
+        slean_core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), name.clone())
+            .get()
+            .is_some_and(|p| p.from_class());
+    if !from_class
+        || !crate::get_unfoldable_const::can_unfold_name_env(
+            &chk.ctx.env,
+            T::Default,
+            chk.ctx.at_matcher,
+            &name,
+        )
+    {
+        return Ok(None);
+    }
+    let Some(unfolded) = chk.unfold_head_definition(e) else {
+        return Ok(None);
+    };
+    let e1 = head_beta(chk, unfolded);
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e1, &mut args);
+    let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
+        return Ok(None);
+    };
+    let m = chk.ctx.at_matcher;
+    let x = MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x))?;
+    let Some(r) = project_core(chk, x, i) else {
+        return Ok(None);
+    };
+    let r = chk.st.mk_apps(r, &args);
+    Ok(Some(head_beta(chk, r)))
+}
+
+/// `projectCore? e i`: the `i`th field of the constructor application `e`.
+fn project_core(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId, i: u32) -> Option<ExprId> {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let TExprView::Const(k, _) = chk.st.expr_view(f) else {
+        return None;
+    };
+    let info = chk.find_or_load_const(k)?;
+    let slean_term::decl::ConstantInfo::Ctor(ctor) = &*info else {
+        return None;
+    };
+    args.get(ctor.num_params as usize + i as usize).copied()
+}
+
+/// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`).
+fn beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, f: ExprId, args: &[ExprId]) -> ExprId {
+    let mut v = f;
+    let mut i = 0;
+    while i < args.len() {
+        let TExprView::Lam(_, _, body, _) = chk.st.expr_view(v) else {
+            break;
+        };
+        v = chk.instantiate_body(body, args[i]);
+        i += 1;
+    }
+    chk.st.mk_apps(v, &args[i..])
+}
+
+/// `e.headBeta`.
+fn head_beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId) -> ExprId {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    if args.is_empty() || !matches!(chk.st.expr_view(f), TExprView::Lam(..)) {
+        return e;
+    }
+    beta(chk, f, &args)
+}
+
+/// `annotation? kind e`: `e`'s body when `e` is metadata holding exactly `kind := true`.
+fn annotation(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    kind: &Name,
+    e: ExprId,
+) -> Option<ExprId> {
+    let TExprView::MData(m, b) = chk.st.expr_view(e) else {
+        return None;
+    };
+    let k = chk.ctx.name_id(&mut chk.st, kind);
+    let kv = chk.st.mdata(m);
+    (kv.0.len() == 1 && kv.0[0] == (k, DataValue::Bool(true))).then_some(b)
+}
+
+/// `smartUnfoldingReduce? e` on the checker (Lean/Meta/WHNF.lean): the term rebuilt with each
+/// match marked `sunfoldMatch` reduced to its alternative's body (`sunfoldMatchAlt`); `None`
+/// when one does not reduce.
+fn smart_unfolding_reduce(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    match chk.st.expr_view(e) {
+        TExprView::Let(n, t, v, b, _) => {
+            let Some(v) = smart_unfolding_reduce(chk, v)? else {
+                return Ok(None);
+            };
+            let x = chk.mk_let_decl(n, t, v);
+            let body = chk.instantiate_body(b, x);
+            let Some(r) = smart_unfolding_reduce(chk, body)? else {
+                return Ok(None);
+            };
+            Ok(Some(chk.mk_binding(&[x], r, true, false)))
+        }
+        TExprView::Lam(..) => {
+            let mut xs = Vec::new();
+            let mut cur = e;
+            while let TExprView::Lam(n, t, b, bi) = chk.st.expr_view(cur) {
+                let x = chk.mk_local_decl(n, t, bi);
+                xs.push(x);
+                cur = chk.instantiate_body(b, x);
+            }
+            let Some(r) = smart_unfolding_reduce(chk, cur)? else {
+                return Ok(None);
+            };
+            Ok(Some(chk.mk_lambda(&xs, r)))
+        }
+        TExprView::App(f, a) => {
+            let Some(f) = smart_unfolding_reduce(chk, f)? else {
+                return Ok(None);
+            };
+            let Some(a) = smart_unfolding_reduce(chk, a)? else {
+                return Ok(None);
+            };
+            Ok(Some(chk.st.mk_app(f, a)))
+        }
+        TExprView::Proj(sn, i, x) => {
+            let Some(x) = smart_unfolding_reduce(chk, x)? else {
+                return Ok(None);
+            };
+            Ok(Some(chk.st.mk_proj(sn, i, x)))
+        }
+        TExprView::MData(m, b) => {
+            if let Some(mt) = annotation(chk, N_SUNFOLD_MATCH.get(), e) {
+                return smart_unfolding_reduce_match(chk, mt);
+            }
+            let Some(b) = smart_unfolding_reduce(chk, b)? else {
+                return Ok(None);
+            };
+            Ok(Some(chk.st.mk_mdata(m, b)))
+        }
+        _ => Ok(Some(e)),
+    }
+}
+
+/// `smartUnfoldingReduce?.goMatch e`: the match `e` reduced (`reduceMatcher?`), its
+/// alternative's marked body, or the reduction gone on with; `None` when it does not reduce.
+fn smart_unfolding_reduce_match(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let TExprView::Const(c, _) = chk.st.expr_view(f) else {
+        return Ok(None);
+    };
+    let name = chk.ctx.name_obj(&chk.st, c);
+    let Some(info) = crate::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
+        return Ok(None);
+    };
+    let Some(r) = reduce_matcher(chk, f, &args, &info)? else {
+        return Ok(None);
+    };
+    let r = head_beta(chk, r);
+    if let Some(alt) = annotation(chk, N_SUNFOLD_MATCH_ALT.get(), r) {
+        return Ok(Some(alt));
+    }
+    smart_unfolding_reduce(chk, r)
 }
 
 /// `reduceMatcher? e` on the checker, `e` the application of the matcher `f` to `args`: the
@@ -479,6 +1168,13 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
         },
         beta: cfg.beta(),
         iota: cfg.iota(),
+        eta_struct: cfg.eta_struct() as u8,
+        smart_unfolding: slean_data::data::options::get_bool(
+            &m.inner().options(),
+            N_SMART_UNFOLDING.get(),
+            true,
+        ),
+        lctx: m.lctx().clone(),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
     };
@@ -512,7 +1208,7 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
         };
         let native_ns = t1.elapsed().as_nanos() as u64;
         match res {
-            Ok(x) if x == rid => Outcome::Agree {
+            Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
                 decode_ns,
                 native_ns,
             },
@@ -572,6 +1268,53 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
             report(s);
         }
     });
+}
+
+/// Whether `a` and `b` are the same term but for their metadata maps (the loader keeps a
+/// constant's metadata as its own markers, the shadow's decoding keeps only annotations).
+fn eq_mod_mdata(st: &Local<'_>, a: ExprId, b: ExprId) -> bool {
+    let mut stack = vec![(a, b)];
+    let mut seen = 0usize;
+    while let Some((a, b)) = stack.pop() {
+        if a == b {
+            continue;
+        }
+        seen += 1;
+        if seen > 1_000_000 {
+            return false;
+        }
+        match (st.expr_view(a), st.expr_view(b)) {
+            (TExprView::MData(_, x), TExprView::MData(_, y)) => stack.push((x, y)),
+            (TExprView::App(f, x), TExprView::App(g, y)) => {
+                stack.push((f, g));
+                stack.push((x, y));
+            }
+            (TExprView::Lam(n, t, x, bi), TExprView::Lam(m, u, y, bj))
+            | (TExprView::Pi(n, t, x, bi), TExprView::Pi(m, u, y, bj)) => {
+                if n != m || bi != bj {
+                    return false;
+                }
+                stack.push((t, u));
+                stack.push((x, y));
+            }
+            (TExprView::Let(n, t, v, x, d), TExprView::Let(m, u, w, y, e)) => {
+                if n != m || d != e {
+                    return false;
+                }
+                stack.push((t, u));
+                stack.push((v, w));
+                stack.push((x, y));
+            }
+            (TExprView::Proj(s, i, x), TExprView::Proj(r, j, y)) => {
+                if s != r || i != j {
+                    return false;
+                }
+                stack.push((x, y));
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// At most 400 characters of `s`.
@@ -645,6 +1388,8 @@ struct Dec<'l> {
     /// Free variable name (by address) -> index; the variables in order.
     fvars: FxHashMap<usize, u32>,
     fvar_objs: Vec<Obj>,
+    /// Universe parameters replaced while decoding (a definition's value at its levels).
+    lsubst: Vec<(Name, LevelId)>,
 }
 
 impl<'l> Dec<'l> {
@@ -656,6 +1401,7 @@ impl<'l> Dec<'l> {
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
             fvar_objs: Vec::new(),
+            lsubst: Vec::new(),
         }
     }
 
@@ -695,7 +1441,14 @@ impl<'l> Dec<'l> {
                 let (a, b) = (self.level(st, a0), self.level(st, a1));
                 TLevelView::IMax(a, b)
             }
-            LevelView::Param { a0 } => TLevelView::Param(self.name(st, a0.as_obj())),
+            LevelView::Param { a0 } => {
+                if let Some((_, id)) = self.lsubst.iter().find(|(n, _)| n == a0) {
+                    let id = *id;
+                    self.levels.insert(l.as_obj().addr(), id);
+                    return id;
+                }
+                TLevelView::Param(self.name(st, a0.as_obj()))
+            }
             LevelView::Mvar { a0 } => TLevelView::MVar(self.name(st, a0.as_obj())),
         };
         let id = st.intern_level(v);
@@ -816,10 +1569,23 @@ impl<'l> Dec<'l> {
                         TExprView::Str(st.intern_str(val.as_str()))
                     }
                 },
-                // The checker reads through metadata: the map's contents do not matter here.
+                // The checker reads through metadata: only smart unfolding's annotations
+                // (`sunfoldMatch`, `sunfoldMatchAlt`) are kept, the other maps are empty.
                 ExprView::Mdata { .. } => {
                     let k = pop(&mut done, 1);
-                    let m = st.intern_mdata(KVMap(Vec::new()));
+                    let kv = [N_SUNFOLD_MATCH.get(), N_SUNFOLD_MATCH_ALT.get()]
+                        .into_iter()
+                        .find(|kind| {
+                            slean_data::vocab::expr3::annotation_q(kind, e)
+                                .get()
+                                .is_some()
+                        })
+                        .map(|kind| {
+                            let n = self.name(st, kind.as_obj());
+                            KVMap(vec![(n, DataValue::Bool(true))])
+                        })
+                        .unwrap_or_else(|| KVMap(Vec::new()));
+                    let m = st.intern_mdata(kv);
                     TExprView::MData(m, k[0])
                 }
                 ExprView::Proj { type_name, idx, .. } => {
