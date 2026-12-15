@@ -301,6 +301,11 @@ fn default_view() -> MacroScopesView {
     )
 }
 
+/// Lean's `panic msg` for its report alone (the caller supplies the default afterwards).
+pub(crate) fn panic_message(msg: &str) {
+    let _ = lean_obj::lean_h::panic_fn_borrowed(&lean_obj::Obj::boxed(0), LString::new(msg));
+}
+
 /// Lean's `panic msg` (`panicCore`): the runtime reports `msg` and returns `default`.
 fn panic_default<T: Value>(default: T, msg: &str) -> T {
     T::from_obj(lean_obj::lean_h::panic_fn_borrowed(
