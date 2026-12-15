@@ -1260,6 +1260,71 @@ fn same_as_stock(stock: Option<&Path>, rel: &Path, data: &[u8]) -> bool {
     stock.is_some_and(|s| std::fs::read(s.join(rel)).is_ok_and(|b| b == data))
 }
 
+/// The text at `at` in `data` up to a NUL or a newline, at most 160 bytes: a path a binary holds.
+fn held_string(data: &[u8], at: usize) -> &[u8] {
+    let end = data[at..]
+        .iter()
+        .position(|b| *b == 0 || *b == b'\n')
+        .map_or(data.len(), |e| at + e.min(160));
+    &data[at..end]
+}
+
+/// spec 035 FR4: the first path into one of `needles` (this machine's directories) that `data`
+/// holds, with the directory it names, other than the paths the stock toolchain's own binaries hold
+/// (`lean_paths`, [`stock_paths`]).
+fn machine_path<'a>(
+    data: &[u8],
+    needles: &'a [String],
+    lean_paths: &BTreeSet<Vec<u8>>,
+) -> Option<(&'a str, String)> {
+    for n in needles {
+        for at in memchr::memmem::find_iter(data, n.as_bytes()) {
+            let s = held_string(data, at);
+            if !lean_paths.contains(s) {
+                return Some((n.as_str(), String::from_utf8_lossy(s).into_owned()));
+            }
+        }
+    }
+    None
+}
+
+/// spec 035 FR4: the paths into `needles` that the stock toolchain's binaries hold (its `bin` and
+/// its `.a`, `.so` and `.dylib` libraries). They name the machine Lean's release was built on:
+/// GitHub's runners, whose home is ours in the release workflow (DEC-7), and slean's binaries hold
+/// them through the stock objects they link (`$HOME/work/lean4/lean4/src/library/llvm.cpp` on a
+/// Linux runner, Dec 15), so they are not this machine's.
+fn stock_paths(stock: Option<&Path>, needles: &[String]) -> BTreeSet<Vec<u8>> {
+    let mut out = BTreeSet::new();
+    let Some(stock) = stock else {
+        return out;
+    };
+    let mut all = Vec::new();
+    if walk_all(stock, Path::new(""), &mut all).is_err() {
+        return out;
+    }
+    for rel in all {
+        let library = matches!(
+            rel.extension().and_then(|e| e.to_str()),
+            Some("a" | "so" | "dylib")
+        );
+        let p = stock.join(&rel);
+        if !(rel.starts_with("bin") || library)
+            || !std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_file())
+        {
+            continue;
+        }
+        let Ok(data) = std::fs::read(&p) else {
+            continue;
+        };
+        for n in needles {
+            for at in memchr::memmem::find_iter(&data, n.as_bytes()) {
+                out.insert(held_string(&data, at).to_vec());
+            }
+        }
+    }
+    out
+}
+
 /// [`check_unpacked`] against `stock`, the stock toolchain the archive was made from, when found.
 fn check_unpacked_with(
     dir: &Path,
@@ -1296,6 +1361,7 @@ fn check_unpacked_with(
         .iter()
         .map(|d| format!("{}/", d.display()))
         .collect();
+    let lean_paths = stock_paths(stock, &needles);
     for rel in &all {
         let p = dir.join(rel);
         let md = std::fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
@@ -1314,18 +1380,11 @@ fn check_unpacked_with(
             if same_as_stock(stock, rel, &data) {
                 continue;
             }
-            for n in &needles {
-                if let Some(at) = memchr::memmem::find(&data, n.as_bytes()) {
-                    let end = data[at..]
-                        .iter()
-                        .position(|b| *b == 0 || *b == b'\n')
-                        .map_or(data.len(), |e| at + e.min(160));
-                    return Err(format!(
-                        "{}: names this machine's {n} ({:?}; spec 035 FR4)",
-                        rel.display(),
-                        String::from_utf8_lossy(&data[at..end])
-                    ));
-                }
+            if let Some((n, s)) = machine_path(&data, &needles, &lean_paths) {
+                return Err(format!(
+                    "{}: names this machine's {n} ({s:?}; spec 035 FR4)",
+                    rel.display()
+                ));
             }
         }
     }
@@ -2689,6 +2748,38 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    /// spec 035 FR4: a path into this machine's home that the stock toolchain's binaries also hold
+    /// names the machine Lean's release was built on (GitHub's runners share the release workflow's
+    /// home: its Linux run of Dec 15 refused bin/lean for Lean's own llvm.cpp); any other path into
+    /// it is this machine's. Only the stock toolchain's binaries and libraries are read for them.
+    #[test]
+    fn paths_the_stock_binaries_hold_name_leans_build_machine() {
+        let needles = vec!["/u/runner/".to_string()];
+        let lean = b"/u/runner/work/lean4/lean4/src/library/llvm.cpp".to_vec();
+        let stock = std::env::temp_dir().join(format!("slean-stock-paths-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&stock);
+        std::fs::create_dir_all(stock.join("bin")).unwrap();
+        std::fs::create_dir_all(stock.join("lib/lean")).unwrap();
+        let mut held = b"\x7fELF\0".to_vec();
+        held.extend_from_slice(&lean);
+        held.push(0);
+        std::fs::write(stock.join("lib/lean/libleancpp.a"), &held).unwrap();
+        std::fs::write(stock.join("lib/lean/Init.olean"), b"/u/runner/elsewhere\0").unwrap();
+        let paths = stock_paths(Some(&stock), &needles);
+        assert_eq!(paths.into_iter().collect::<Vec<_>>(), vec![lean.clone()]);
+        let paths = stock_paths(Some(&stock), &needles);
+        assert_eq!(machine_path(&held, &needles, &paths), None);
+        let mut ours = held.clone();
+        ours.extend_from_slice(b"/u/runner/work/slean/slean/crates/a.rs\0");
+        let (n, s) = machine_path(&ours, &needles, &paths).unwrap();
+        assert_eq!(
+            (n, s.as_str()),
+            ("/u/runner/", "/u/runner/work/slean/slean/crates/a.rs")
+        );
+        assert!(machine_path(&held, &needles, &BTreeSet::new()).is_some());
+        let _ = std::fs::remove_dir_all(&stock);
+    }
 
     /// spec 035 FR1, DEC-7: the release workflow's Linux PGO job fetches LLVM's own release of rustc's
     /// LLVM version, named from `rustc -vV` and the machine's architecture.
