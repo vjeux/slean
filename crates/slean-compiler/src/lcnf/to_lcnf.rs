@@ -2609,10 +2609,8 @@ pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         lift_meta(m, move |meta| {
             let _ = (&meta, &ty);
             slean_version::if_else_ge_4_36!({
-                lean_calls::lean::compiler::lcnf::with_ptr_eq::check_with_ptr_eq_type(
-                    meta,
-                    ty.clone(),
-                )
+                slean_meta_match::with_ptr_eq::exports::check_with_ptr_eq_type(meta, ty.clone())
+                .map(|()| lean_obj::Obj::boxed(0))
             } else {
                 Ok(lean_obj::Obj::boxed(0))
             })
