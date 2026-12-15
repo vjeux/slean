@@ -1284,6 +1284,57 @@ impl Jit {
         self.compile_inner(names, false)
     }
 
+    /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar
+    /// replaced and planned for stack constructors over the batch: the optimized declaration (if
+    /// any), the placeholders whose heartbeats are charged, and the stack constructors.
+    #[allow(clippy::type_complexity)]
+    fn optimize_batch(
+        &self,
+        todo: &[Arc<Decl>],
+    ) -> Vec<(
+        Option<Decl>,
+        std::collections::HashSet<VarId>,
+        std::collections::HashSet<VarId>,
+    )> {
+        let batch: std::collections::HashSet<&Name> = todo.iter().map(|d| d.name()).collect();
+        let inline = !slean_config::env::off("aot-inline");
+        let stack = !slean_config::env::off("aot-stack-alloc");
+        let lookup = |f: &Name| -> Option<Arc<Decl>> {
+            if batch.contains(f) {
+                self.decl(f)
+            } else {
+                None
+            }
+        };
+        let summary = if stack {
+            escape::analyze(todo, &|f: &Name| self.decl(f))
+        } else {
+            Default::default()
+        };
+        todo.iter()
+            .map(|d| {
+                let (inlined, charges) = if inline {
+                    match inline::inline_calls_charging(d, &lookup) {
+                        Some((d2, c)) => (Some(d2), c),
+                        None => (None, Default::default()),
+                    }
+                } else {
+                    (None, Default::default())
+                };
+                let cur: &Decl = inlined.as_ref().unwrap_or(d);
+                let planned = if stack {
+                    stack_alloc::plan(cur, &summary, &|f: &Name| self.decl(f))
+                } else {
+                    None
+                };
+                match planned {
+                    Some((pd, s)) => (Some(pd), charges, s),
+                    None => (inlined, charges, Default::default()),
+                }
+            })
+            .collect()
+    }
+
     fn compile_inner(
         &mut self,
         names: &[Name],
@@ -1308,8 +1359,17 @@ impl Jit {
             self.declare_defined(&d, Linkage::Export)?;
             todo.push(d);
         }
-        for d in &todo {
-            self.define(d)?;
+        // spec 015 FR23-FR25 for a just-in-time batch: the batch is the unit, as a module is for
+        // object code (its functions inlined into each other, their escape summary, the stack
+        // constructors and the heartbeats of the allocations removed).
+        let plans = self.optimize_batch(&todo);
+        for (d, (opt, charges, stack)) in todo.iter().zip(plans) {
+            self.alloc_charges = charges;
+            self.stack_ctors = stack;
+            let r = self.define(opt.as_ref().unwrap_or(d));
+            self.alloc_charges.clear();
+            self.stack_ctors.clear();
+            r?;
         }
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());

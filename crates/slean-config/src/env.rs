@@ -287,7 +287,7 @@ pub const OFF_FEATURES: &[Entry] = &[
     ),
     e(
         "aot-inline",
-        "slean's AOT backend inlining small callees of the module it compiles (spec 015 FR23).",
+        "Inlining small callees of the module (object code) or batch (just in time) slean compiles (spec 015 FR23).",
     ),
     e(
         "aot-scalar-replace",
