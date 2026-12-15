@@ -112,6 +112,7 @@ fn the_census_accounts_for_every_heap_and_segment() {
     for h in &s.heaps {
         sum.live += h.usage.live;
         sum.free_in_pages += h.usage.free_in_pages;
+        sum.untouched += h.usage.untouched;
         sum.free_pages += h.usage.free_pages;
         sum.purged += h.usage.purged;
         sum.segments += h.usage.segments;
@@ -124,9 +125,9 @@ fn the_census_accounts_for_every_heap_and_segment() {
     );
     let t = s.total;
     assert_eq!(
-        t.resident() + t.purged,
+        t.resident() + t.untouched + t.purged,
         t.segments * (4 << 20),
-        "each segment's bytes are live, free in pages, free pages, purged or its header"
+        "each segment's bytes are live, free in pages, untouched, free pages, purged or its header"
     );
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     assert!(s.malloc.is_some_and(|m| m.arena > 0), "glibc's mallinfo2");

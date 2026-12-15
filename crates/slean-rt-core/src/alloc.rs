@@ -1561,9 +1561,13 @@ pub struct HeapUse {
     /// Blocks handed out: live Lean objects and the Rust allocations this heap serves, plus the
     /// blocks other threads freed into its pages that its thread has not collected yet.
     pub live: usize,
-    /// The rest of the pages that hold blocks: free blocks, never used ones, and the bytes past a
-    /// page's last block.
+    /// Free blocks of the pages that hold blocks (freed, or carved and not handed out yet): touched
+    /// memory, resident.
     pub free_in_pages: usize,
+    /// The rest of those pages: never carved into blocks yet (a page is carved 4 KiB at a time),
+    /// and the bytes past a page's last block. Resident only if the page was used before and not
+    /// given back.
+    pub untouched: usize,
     /// Wholly free pages whose memory is resident (used, not given back yet).
     pub free_pages: usize,
     /// Wholly free pages whose memory is not resident (given back, or never touched).
@@ -1576,12 +1580,14 @@ impl HeapUse {
     fn add(&mut self, o: &HeapUse) {
         self.live += o.live;
         self.free_in_pages += o.free_in_pages;
+        self.untouched += o.untouched;
         self.free_pages += o.free_pages;
         self.purged += o.purged;
         self.segments += o.segments;
     }
 
-    /// The memory these segments may hold resident: everything but the purged pages.
+    /// The memory these segments may hold resident: everything but the purged pages and the
+    /// untouched parts of pages.
     pub fn resident(&self) -> usize {
         self.live + self.free_in_pages + self.free_pages + self.segments * SEG_HEADER
     }
@@ -1630,9 +1636,10 @@ impl core::fmt::Display for HeapStats {
         let line = |f: &mut core::fmt::Formatter<'_>, what: &str, u: &HeapUse| {
             writeln!(
                 f,
-                "{what}: live {:.1} MiB, free in pages {:.1} MiB, free pages {:.1} MiB, purged {:.1} MiB, {} segments",
+                "{what}: live {:.1} MiB, free in pages {:.1} MiB, untouched {:.1} MiB, free pages {:.1} MiB, purged {:.1} MiB, {} segments",
                 mib(u.live),
                 mib(u.free_in_pages),
+                mib(u.untouched),
                 mib(u.free_pages),
                 mib(u.purged),
                 u.segments
@@ -1706,9 +1713,14 @@ pub fn heap_stats() -> HeapStats {
                     if (&raw const (*pg).assigned).read_volatile() {
                         let used = (&raw const (*pg).used).read_volatile() as usize;
                         let bsize = (&raw const (*pg).block_size).read_volatile() as usize;
-                        let live = used.saturating_mul(bsize).min(span);
+                        let start = (&raw const (*pg).start).read_volatile() as usize;
+                        let bump = (&raw const (*pg).bump).read_volatile() as usize;
+                        // the blocks carved so far (a page is carved 4 KiB at a time)
+                        let carved = bump.saturating_sub(start).min(span);
+                        let live = used.saturating_mul(bsize).min(carved);
                         u.live += live;
-                        u.free_in_pages += span - live;
+                        u.free_in_pages += carved - live;
+                        u.untouched += span - carved;
                     } else if (&raw const (*pg).purged).read_volatile() {
                         u.purged += span;
                     } else {
