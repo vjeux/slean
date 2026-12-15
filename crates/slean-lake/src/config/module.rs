@@ -464,7 +464,7 @@ fn modules_in_dir(
         let name = entry.file_name().as_str();
         // `DirEntry.path`: `root / fileName`.
         let path = FilePath::mk(LString::new(&join(entry.root().to_string().as_str(), name)));
-        if lean_calls::init::system::io::is_dir(&path) {
+        if slean_init::system::init::system::io::is_dir(&path) {
             modules_in_dir(&path, &Name::str(pre.clone(), LString::new(name)), out)?;
         } else if file_extension(name) == Some("lean") {
             out.push(Name::str(pre.clone(), LString::new(file_stem(name))));

@@ -1088,7 +1088,7 @@ fn instantiate_lctx_mvars(
                             )
                             .as_str()
                         ));
-                        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.MetavarContext"),
                             &LString::new("Lean.instantiateLCtxMVars"),
                             lean_obj::Nat::from_u64(674),
@@ -2105,7 +2105,7 @@ pub fn mk_remaining_projections(
                     let parent_value = match fvar_to_const.get(parent.fvar()).cloned() {
                         Some(v) => v,
                         None => {
-                            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                                 &LString::new("Std.Data.DHashMap.Internal.AssocList.Basic"),
                                 &LString::new("Std.DHashMap.Internal.AssocList.get!"),
                                 lean_obj::Nat::from_u64(163),
@@ -2159,7 +2159,7 @@ fn instantiate_struct_default_value_fn_q(
         .iter()
         .count();
     if us.iter().count() != n_params {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Meta.Structure"),
             &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
             lean_obj::Nat::from_u64(202),
@@ -3521,7 +3521,7 @@ fn with_struct_k(
     {
         let info = field_at(&s, &idx);
         if lean_calls::init::prelude::name_beq(struct_field_name, info.name()) {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Structure"),
                 &LString::new(
                     "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStruct",
@@ -3765,7 +3765,7 @@ fn with_struct_fields_k(
     )?;
     let field_mvars: LArray<Expr> = tele.fst().clone();
     if field_mvars.len() != fields.len() {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Structure"),
             &LString::new(
                 "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructFields",

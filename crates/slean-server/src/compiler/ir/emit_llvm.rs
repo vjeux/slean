@@ -3310,7 +3310,7 @@ type IoError = lean_types::init::system::io_error::Error;
 pub fn get_lean_h_bc_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
     let lib = slean_data::util::path::get_lib_dir(slean_data::util::path::get_build_dir()?)?;
-    Ok(lean_calls::init::system::file_path::join(
+    Ok(slean_init::system::init::system::file_path::join(
         lib,
         FilePath::mk(LString::new("lean.h.bc")),
     ))

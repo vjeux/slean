@@ -29,7 +29,7 @@ fn has_llvm() -> bool {
 }
 
 fn exists(p: &FilePath) -> bool {
-    lean_calls::init::system::io::path_exists(p)
+    slean_init::system::init::system::io::path_exists(p)
 }
 
 /// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
@@ -157,7 +157,7 @@ pub fn get_m_time(m: Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, 
 /// `try … catch e => error s!"{msg}: {e}"`.
 fn wrap(r: Result<(), IoError>, msg: &str) -> Result<(), IoError> {
     r.map_err(|e| {
-        let e = lean_calls::init::system::io_error::to_string(e);
+        let e = slean_init::system::init::system::io_error::to_string(e);
         IoError::user_error(LString::new(&format!("{msg}: {}", e.as_str())))
     })
 }

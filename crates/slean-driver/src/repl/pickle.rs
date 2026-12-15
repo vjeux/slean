@@ -209,7 +209,7 @@ fn tuple(o: Obj, n: usize) -> Result<Vec<Obj>, IoError> {
 
 /// The error of a pickle file whose contents are not what this kind of pickle holds (`what`).
 fn not_a_pickle(what: &str) -> IoError {
-    lean_calls::init::system::io_error::user_error(LString::new(&format!(
+    slean_init::system::init::system::io_error::user_error(LString::new(&format!(
         "not a pickle of this kind: expected {what}"
     )))
 }

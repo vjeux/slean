@@ -3032,7 +3032,7 @@ pub fn get_fvar_local_decl_bang(
     {
         Some(d) => Ok(d.clone()),
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Term.TermElabM"),
                 &LString::new("Lean.Elab.Term.getFVarLocalDecl!"),
                 lean_obj::Nat::from_u64(621),
@@ -4076,7 +4076,7 @@ pub fn get_info_tree_with_context_q(
     let st = m.get_info_state();
     let trees = slean_data::data::persistent_array::to_array(st.trees());
     if trees.len() > 1 {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Term.TermElabM"),
             &LString::new("Lean.Elab.Term.getInfoTreeWithContext?"),
             lean_obj::Nat::from_u64(786),
@@ -6778,7 +6778,7 @@ pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
     let meta = slean_meta::lean_globals::lean::meta::basic::INST_MONAD_META_M
         .get()
         .clone();
-    let inner = lean_calls::init::control::state_ref::inst_monad(meta);
+    let inner = slean_init::system::init::control::state_ref::inst_monad(meta);
     let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
     let app: Applicative<Obj> = i.to_applicative().clone();
     let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(
@@ -6986,7 +6986,7 @@ pub fn with_restore_or_save_full<A: Clone>(
                 let saved: CoreSavedState = state.meta().core().clone();
                 let to_state = saved.to_state().clone();
                 m.inner_mut().inner_mut().state().update(|_| to_state);
-                let _ = lean_calls::init::system::io::add_heartbeats(saved.passed_heartbeats());
+                let _ = slean_init::system::init::system::io::add_heartbeats(saved.passed_heartbeats());
                 (val.clone(), saved)
             }
             None => {

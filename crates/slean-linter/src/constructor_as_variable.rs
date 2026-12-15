@@ -69,7 +69,7 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
         let msg = {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             slean_data::vocab::message::message_of_format(Format::text(
-                lean_calls::init::system::io_error::to_string(e),
+                slean_init::system::init::system::io_error::to_string(e),
             ))
         };
         Exception::error(m.ctx().r#ref().clone(), msg)

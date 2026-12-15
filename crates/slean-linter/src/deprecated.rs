@@ -313,7 +313,7 @@ fn lift_io<T>(c: &mut slean_core::rt::core_m::CoreM<'_>, r: Result<T, IoError>) 
     r.map_err(|e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         let msg = slean_data::vocab::message::message_of_format(Format::text(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(c.ref_(), msg)
     })

@@ -67,7 +67,7 @@ pub fn worker_context_modify_get_partial_handler(
         let h = match hs.get(cmp_str, &method) {
             Some(h) => h.clone(),
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Std.Data.DTreeMap.Internal.Queries"),
                     &LString::new("Std.DTreeMap.Internal.Impl.Const.get!"),
                     Nat::small(227),
@@ -136,7 +136,8 @@ pub fn worker_context_init_pending_server_request(
 ) -> ServerTask<ServerRequestResponse<Obj>> {
     let promise = lean_calls::init::system::promise::new::<ServerRequestResponse<Json>>();
     pending_server_requests_ref(ctx).modify(|m| m.insert(cmp_id, id, promise.clone()));
-    let task = lean_calls::init::system::promise::result_bang(&promise);
+    let task =
+        slean_init::system::init::system::promise::result_bang(::lean_obj::retype_ref(&promise));
     let from_json = Shared::new(from_json.into_obj());
     let f = crate::support::closure_fn(1, move |a| {
         let r = ServerRequestResponse::<Json>::from_obj(crate::support::arg1(a));
@@ -352,7 +353,7 @@ pub fn handle_rpc_release(
                 slean_data::data::json::compress(wf).as_str(),
                 slean_data::data::json::compress(r.clone()).as_str()
             );
-            lean_calls::init::system::io::stream_put_str_ln(
+            slean_init::system::init::system::io::stream_put_str_ln(
                 ctx.h_log().clone(),
                 LString::new(&msg),
             )?;
@@ -377,7 +378,7 @@ pub fn update_document(
     st: &StRef<Obj, WorkerState>,
 ) -> Result<Obj, IoError> {
     let r = state_ref(st);
-    let _ = lean_calls::init::system::cancel_token::set(r.get().reporter_cancel_tk());
+    let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
     // spec 030 FR24: recording starts with the first change, before the processor elaborates it.
     fast_report::begin();
     let input = crate::server::utils::document_meta_mk_input_context(meta.clone());
@@ -395,7 +396,7 @@ pub fn update_document(
         meta,
         init_snap,
     );
-    let reporter_cancel_tk = lean_calls::init::system::cancel_token::new();
+    let reporter_cancel_tk = slean_init::system::init::system::cancel_token::new();
     let reporter =
         report_snapshots_fast(ctx.clone(), doc.clone(), reporter_cancel_tk.clone(), fast);
     let version = doc.meta().version().clone();
@@ -626,13 +627,13 @@ pub fn main_loop(
             v
         }) {
             let task = lean_types::Task::<Obj>::from_obj(req.request_task().clone().into_obj());
-            if lean_calls::init::system::io::has_finished(&task) {
+            if slean_init::system::init::system::io::has_finished(&task) {
                 let res = lean_types::init::prelude::Except::<IoError, Obj>::from_obj(
                     crate::server::server_task::wait(ServerTask::from_obj(task.into_obj())),
                 );
                 if let ExceptView::Error { a0: e } = res.view() {
                     let id_s = request_id_to_string(&id);
-                    let e_s = lean_calls::init::system::io_error::to_string(e.clone());
+                    let e_s = slean_init::system::init::system::io_error::to_string(e.clone());
                     return Err(IoError::user_error(LString::new(&format!(
                         "Failed responding to request {}: {}",
                         id_s.as_str(),
@@ -1073,7 +1074,7 @@ fn report_handle_tasks(
 ) {
     let mut ts = ts;
     loop {
-        if lean_calls::init::system::cancel_token::is_set(cancel_tk) {
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
             return;
         }
         let mut next = Vec::new();
@@ -1098,7 +1099,7 @@ fn report_handle_tasks(
         // Check again before committing to waiting.
         if ts
             .iter()
-            .any(|t| lean_calls::init::system::io::has_finished(&task_obj(t)))
+            .any(|t| slean_init::system::init::system::io::has_finished(&task_obj(t)))
         {
             continue;
         }
@@ -1146,7 +1147,7 @@ fn report_handle_finished(
     t: &SnapshotTask<SnapshotTree>,
     st: &mut Rs,
 ) -> Tasks {
-    if !lean_calls::init::system::io::has_finished(&task_obj(t)) {
+    if !slean_init::system::init::system::io::has_finished(&task_obj(t)) {
         return vec![t.clone()];
     }
     let node = SnapshotTree::from_obj(crate::server::server_task::wait(ServerTask::from_obj(
@@ -1187,7 +1188,7 @@ fn report_handle_node(
                 .expect("an IO.Ref")
                 .get();
             v.get().and_then(|d| {
-                lean_calls::init::dynamic::get_q_impl::<Obj>(
+                slean_init::system::init::dynamic::get_q_impl(
                     d,
                     &lean_types::init::dynamic::TypeName::from_obj(type_name.clone().into_obj()),
                 )
@@ -1227,7 +1228,7 @@ fn report_handle_node(
                     .collect();
                 let diags = lean_obj::LArray::from_vec(diags);
                 if let Some(cache_ref) = diagnostics.interactive_diags_ref_q().get() {
-                    let d = lean_calls::init::dynamic::mk_impl(
+                    let d = slean_init::system::init::dynamic::mk_impl(
                         lean_types::init::dynamic::TypeName::from_obj(type_name.into_obj()),
                         diags.clone().into_obj(),
                     );
@@ -1365,7 +1366,7 @@ pub(crate) fn report_snapshots_fast(
             &Nat::small(200),
         );
         let delay = (delay.to_small().unwrap_or(0) as u64 & 0xffff_ffff) as u32;
-        let _ = lean_calls::init::system::io::sleep(delay);
+        let _ = slean_init::system::init::system::io::sleep(delay);
         // `toSnapshotTree doc.initSnap`: the instance gives a `ToSnapshotTreeM` action, run with the
         // identity transformation.
         let tree = slean_elab::language::basic::to_snapshot_tree(
@@ -1384,7 +1385,7 @@ pub(crate) fn report_snapshots_fast(
             fast,
         };
         report_handle_tasks(ctx, doc, cancel_tk, vec![root], &mut st);
-        if lean_calls::init::system::cancel_token::is_set(cancel_tk) {
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
             return Obj::boxed(0);
         }
         let (n, inst) = if st.has_fatal {
@@ -1657,7 +1658,7 @@ pub fn handle_stateful_pre_request_special_cases(
     match r {
         Ok(b) => Ok(b),
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             send_out(
                 ctx,
                 output_message_of_msg(Message::response_error(
@@ -1973,7 +1974,7 @@ pub fn handle_post_request_special_cases(
                 return Ok(r.clone());
             };
             crate::server::requests::request_m_check_cancelled(&rc)?;
-            let _ = lean_calls::init::system::io::sleep(1000);
+            let _ = slean_init::system::init::system::io::sleep(1000);
             crate::server::requests::request_m_check_cancelled(&rc)?;
             let extra = crate::server::code_actions::unknown_identifier::exports::handle_unknown_identifier_code_action(
                 id.clone(),
@@ -2078,7 +2079,7 @@ pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
         } else {
             nap_ms
         };
-        let _ = lean_calls::init::system::io::sleep(nap);
+        let _ = slean_init::system::init::system::io::sleep(nap);
         remaining -= nap;
         if lean_calls::init::system::io::check_canceled() {
             return true;
@@ -2246,7 +2247,7 @@ pub fn init_and_run_worker_write_error_diag(
         LOption::none(),
         LOption::none(),
         LOption::none(),
-        lean_calls::init::system::io_error::to_string(err),
+        slean_init::system::init::system::io_error::to_string(err),
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -2374,8 +2375,8 @@ pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32
             lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(0).map(|b| b.get())
         }
         Err(err) => {
-            let s = lean_calls::init::system::io_error::to_string(err);
-            lean_calls::init::system::io::stream_put_str_ln(e, s).and_then(|_| {
+            let s = slean_init::system::init::system::io_error::to_string(err);
+            slean_init::system::init::system::io::stream_put_str_ln(e, s).and_then(|_| {
                 lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(1)
                     .map(|b| b.get())
             })
@@ -2786,7 +2787,7 @@ pub mod setup {
         });
         if already {
             // Imports are never unloaded: ask the watchdog to restart the worker instead.
-            lean_calls::init::system::io::sleep(200);
+            slean_init::system::init::system::io::sleep(200);
             if !lean_calls::init::system::io::check_canceled() {
                 lean_calls::init::system::io::force_exit::<Obj>(2)?;
             }

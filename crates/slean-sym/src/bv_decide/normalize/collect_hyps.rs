@@ -367,7 +367,7 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
                 .cloned()
         else {
             // `unreachable!`: Lean reports it, then runs `SymM`'s default action.
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps"),
                 &lean_obj::LString::new(
                     "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.symByContradiction",

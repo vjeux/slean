@@ -158,7 +158,7 @@ fn process_header(
                 .unwrap_or_else(|| Obj::boxed(0));
             let pos = file_map_to_position(field(input_ctx, 2).clone(), &pos);
             // `data := toString e` (`Coe String MessageData`: `ofFormat (Format.text s)`).
-            let text = lean_calls::init::system::io_error::to_string(e);
+            let text = slean_init::system::init::system::io_error::to_string(e);
             let data = message_data_of_format(Obj::new_ctor(3, [text.into_obj()], 0).finish());
             // `{ fileName, data, pos }`: no end position, severity `error`, no caption.
             let msg = Obj::new_ctor(
@@ -454,7 +454,7 @@ fn import_config_file_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
             validate_trace(cfg, &p, &config_hash, h, log)
         }
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             Err(log.error(msg.as_str()))
         }
     }
@@ -477,7 +477,7 @@ fn elab_config(
         Err(e) => {
             // `errorWithLog do logError (toString e); h.unlock; IO.FS.removeFile traceFile`.
             let ini = log.pos();
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             log.push(crate::util::elog::ERROR, msg.as_str());
             log.io(unlock(h))?;
             log.io(remove_file(&p.trace_file))?;

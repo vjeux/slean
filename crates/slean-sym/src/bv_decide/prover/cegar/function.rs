@@ -424,7 +424,7 @@ fn eval_args(
 /// `unreachable!` in `checkUf.evalArgs` (at `line:col`): Lean's panic message, then the default
 /// exception.
 fn unreachable_cegar<T>(line: usize, col: usize) -> Res<T> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function"),
         &LString::new(
             "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.checkUf.evalArgs",
@@ -533,7 +533,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         match find_conflict_with(&fun_model, fun_pattern, &args, &value) {
             Some(conflict) => {
                 if slean_leanobj::expr_eq::expr_eqv(&fun_expr, &conflict) {
-                    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                         &LString::new("Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function"),
                         &LString::new("Lean.Meta.Tactic.BVDecide.Cegar.checkUf"),
                         Nat::small(157),
@@ -652,7 +652,7 @@ fn expr_cex_get_bang(m: Obj, key: Expr) -> PackedBitVec {
     if let Some(v) = map.get(&key) {
         return v.clone();
     }
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Std.Data.DHashMap.Internal.AssocList.Basic"),
         &LString::new("Std.DHashMap.Internal.AssocList.get!"),
         Nat::small(163),

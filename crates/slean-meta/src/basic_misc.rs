@@ -634,7 +634,7 @@ pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj 
     match pp_context_run_meta_m(&ppctx, f) {
         Ok(msg) => msg,
         Err(ex) => {
-            let s = lean_calls::init::system::io_error::to_string(ex);
+            let s = slean_init::system::init::system::io_error::to_string(ex);
             let msg = MessageData::compose(
                 MessageData::compose(
                     slean_data::vocab::message_format::string_to_message_data_port(

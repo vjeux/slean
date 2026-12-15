@@ -178,7 +178,7 @@ fn lift_io<T>(
         use lean_types::init::data::format::basic::{Format, FormatApi};
         let rf = crate::runtime::core_ctx(t).r#ref().clone();
         let msg = slean_data::vocab::message::message_of_format(Format::text(
-            lean_calls::init::system::io_error::to_string(err),
+            slean_init::system::init::system::io_error::to_string(err),
         ));
         lean_types::lean::exception::Exception::error(rf, msg)
     })
@@ -313,7 +313,7 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 Ok(())
             }
             _ => slean_grind::handles::panic_m::<()>(
-                lean_calls::init::util::mk_panic_message_with_decl(
+                slean_init::system::init::util::mk_panic_message_with_decl(
                     &lean_obj::LString::new("Lean.Elab.Tactic.Grind.BVDecide"),
                     &lean_obj::LString::new("_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush"),
                     lean_obj::Nat::small(113),

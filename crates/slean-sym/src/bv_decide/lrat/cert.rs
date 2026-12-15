@@ -29,7 +29,7 @@ crate::name! {
 /// `Exception.error ref (MessageData.ofFormat (Format.text (toString e)))`.
 fn lift_io<T>(m: &mut CoreM<'_>, r: Result<T, IoError>) -> Res<T> {
     r.map_err(|e| {
-        let s = lean_calls::init::system::io_error::to_string(e);
+        let s = slean_init::system::init::system::io_error::to_string(e);
         Exception::error(m.ref_(), of_text(s.as_str()))
     })
 }
@@ -51,7 +51,7 @@ fn trace_steps(m: &mut CoreM<'_>, n: usize, when: &str) -> Res<()> {
 /// `LratCert.load lratPath trimProofs`: the certificate's steps, parsed from the file and,
 /// with `trimProofs`, trimmed.
 pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LArray<IntAction>> {
-    let input = lean_calls::init::system::io::read_bin_file(lrat_path);
+    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
     let proof_input = lift_io(m, input)?;
     load_input(m, proof_input, trim_proofs)
 }
@@ -118,7 +118,7 @@ fn load_input(
 /// not take (a proof Lean's `trim` would panic or fail on, numbers beyond 32 bits, a parse error)
 /// goes through `load` and Lean's printer, which also give Lean's errors.
 pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
-    let input = lean_calls::init::system::io::read_bin_file(lrat_path);
+    let input = slean_init::system::init::system::io::read_bin_file(lrat_path);
     let proof_input = lift_io(m, input)?;
     let bytes =
         <lean_obj::LByteArray as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(&proof_input));

@@ -54,7 +54,7 @@ pub fn dict_field(o: &Obj, i: usize) -> Obj {
 /// (`Monad.toBind`, the one-field `Bind` class unboxed to its function). Public for the other
 /// tracks' own `map2MetaM`-style wrappers (meta-match's `forallAltTelescope'`).
 pub fn control_at(ctl: &MonadControlT<Obj, Obj>, monad: &Monad<Obj>, f: Closure) -> Obj {
-    lean_calls::init::control::basic::control_at(
+    slean_init::system::init::control::basic::control_at(
         ctl.clone(),
         Value::from_obj(dict_field(monad.obj(), 1)),
         f.into_obj(),
@@ -3034,7 +3034,9 @@ pub fn for_each_expr_prime(
     // `MonadCacheT.run`: the cache is created when the action runs.
     let mk = meta_action(vec![], |_, _| {
         use lean_containers::HashSetExt as _;
-        Ok(lean_calls::init::system::io::mk_ref(FeCache::empty()))
+        Ok(slean_init::system::init::system::io::mk_ref(
+            ::lean_obj::retype(FeCache::empty()),
+        ))
     });
     let k = Closure::from_fn_with(
         vec![

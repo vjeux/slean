@@ -43,7 +43,7 @@ type MResult<T> = Result<T, Exception>;
 fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> MResult<T> {
     r.map_err(|e| {
         let msg = slean_data::vocab::message::message_of_format(Format::text(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
     })

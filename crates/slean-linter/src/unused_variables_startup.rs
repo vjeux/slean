@@ -640,7 +640,7 @@ pub fn attr_add(
         Ok(h) => h,
         Err(e) => {
             // `liftM (IO) into CoreM`: the IO error as an `Exception.error` at the current ref.
-            let text = lean_calls::init::system::io_error::to_string(e);
+            let text = slean_init::system::init::system::io_error::to_string(e);
             let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(text),
             );

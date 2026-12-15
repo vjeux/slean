@@ -340,7 +340,7 @@ impl Index {
         let pair = match region_read(&fname, header.regions()) {
             Ok(p) => p,
             Err(e) => {
-                let why = lean_calls::init::system::io_error::to_string(e);
+                let why = slean_init::system::init::system::io_error::to_string(e);
                 log(&format!("refused ({})", why.as_str()), &self.path);
                 return None;
             }
@@ -895,7 +895,7 @@ impl Slices {
         let pair = match region_read(&fname, deps) {
             Ok(p) => p,
             Err(e) => {
-                let why = lean_calls::init::system::io_error::to_string(e);
+                let why = slean_init::system::init::system::io_error::to_string(e);
                 log(&format!("refused ({})", why.as_str()), &path);
                 return None;
             }

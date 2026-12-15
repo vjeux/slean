@@ -264,7 +264,7 @@ use lean_types::lean::server::references::Ilean;
 
 /// `Lean.Server.Ilean.load path` (IO): the parsed .ilean file.
 pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Result<Ilean, IoError> {
-    let content = lean_calls::init::system::io::read_file(path)?;
+    let content = slean_init::system::init::system::io::read_file(path)?;
     let parsed: Result<Ilean, LString> = match slean_data::data::json_parse::parse(content).view() {
         ExceptView::Ok { a0: j } => {
             let inst = crate::lean_globals::lean::server::references::INST_FROM_JSON_ILEAN
@@ -363,7 +363,7 @@ pub fn visit_post(
                 post(c, i);
             }
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.InfoTree.Util"),
                     &LString::new("Lean.Elab.InfoTree.visitM.go"),
                     Nat::small(65),
@@ -995,7 +995,7 @@ pub fn references_definitions_matching(
     });
     for (module, entry) in all {
         if let Some(tk) = cancel_tk_q.get()
-            && lean_calls::init::system::cancel_token::is_set(tk)
+            && slean_init::system::init::system::cancel_token::is_set(tk)
         {
             return LArray::from_vec(result);
         }
@@ -1042,7 +1042,7 @@ pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<
         let import = match module_import_collapse_identical_imports_q(imports).get() {
             Some(i) => i.clone(),
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Init.Data.Option.BasicAux"),
                     &LString::new("Option.get!"),
                     Nat::small(22),

@@ -76,7 +76,7 @@ pub fn add_builtin_unused_variables_ignore_fn(h: Obj) -> IoResult<()> {
             r.modify(|fns| fns.push(h));
             Ok(())
         }
-        None => Err(lean_calls::init::system::io_error::user_error(
+        None => Err(slean_init::system::init::system::io_error::user_error(
             LString::new("builtinUnusedVariablesIgnoreFnsRef is not an IO.Ref"),
         )),
     }
@@ -203,7 +203,7 @@ fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored
                 }
             }
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.InfoTree.Util"),
                     &LString::new(
                         "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
@@ -311,7 +311,7 @@ fn collect_macro_expansions_go(
                 Some(None)
             }
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.InfoTree.Util"),
                     &LString::new(
                         "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
@@ -692,7 +692,9 @@ pub mod entries {
     ) -> IoResult<()> {
         let r =
             lean_obj::monad::LeanRef::<References>::new(state.obj().clone()).ok_or_else(|| {
-                lean_calls::init::system::io_error::user_error(LString::new("not an ST.Ref"))
+                slean_init::system::init::system::io_error::user_error(LString::new(
+                    "not an ST.Ref",
+                ))
             })?;
         super::collect_references(info_trees, cmd_stx_range, linter_sets, &r);
         Ok(())
@@ -704,7 +706,7 @@ pub mod entries {
         assignments: &LArray<Assignment>,
     ) -> IoResult<()> {
         let r = lean_obj::monad::LeanRef::<HashSet<FVarId>>::new(fvar_uses).ok_or_else(|| {
-            lean_calls::init::system::io_error::user_error(LString::new("not an IO.Ref"))
+            slean_init::system::init::system::io_error::user_error(LString::new("not an IO.Ref"))
         })?;
         super::visit_assignments(&r, assignments);
         Ok(())

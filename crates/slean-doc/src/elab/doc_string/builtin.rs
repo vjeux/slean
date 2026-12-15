@@ -1801,7 +1801,7 @@ fn get_option_decl(m: &mut DocM<'_>, name: Name) -> R<lean_types::lean::data::op
         Ok(d) => Ok(d),
         Err(e) => {
             let r = ds::get_ref(m);
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             Err(Exception::error(r, msg::of_text_string(s)))
         }
     }
@@ -3764,7 +3764,7 @@ fn validate_option_value(
     };
     // `ctorType? found |>.get!`.
     let found_ty = option_ctor_type(&val).unwrap_or_else(|| {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Init.Data.Option.BasicAux"),
             &LString::new("Option.get!"),
             lean_obj::Nat::small(22),

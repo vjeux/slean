@@ -1458,7 +1458,9 @@ pub fn with_restore_or_save_full<R: Clone>(
                     }
                     let saved: CoreSavedState = state.term().meta().core().clone();
                     core(t).state().set(saved.to_state().clone());
-                    let _ = lean_calls::init::system::io::add_heartbeats(saved.passed_heartbeats());
+                    let _ = slean_init::system::init::system::io::add_heartbeats(
+                        saved.passed_heartbeats(),
+                    );
                     (val.clone(), saved)
                 }
                 None => {
@@ -2480,7 +2482,7 @@ pub fn inst_monad_tactic_m() -> lean_types::init::prelude::Monad<lean_obj::Obj> 
     let term = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
         .get()
         .clone();
-    let inner = lean_calls::init::control::state_ref::inst_monad(term);
+    let inner = slean_init::system::init::control::state_ref::inst_monad(term);
     let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
     let app: Applicative<lean_obj::Obj> = i.to_applicative().clone();
     let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(

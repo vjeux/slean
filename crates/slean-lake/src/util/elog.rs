@@ -76,7 +76,7 @@ impl Log {
     /// An `IO` action lifted into `LogIO` (`MonadError.runIO`): its error becomes a logged error.
     pub(crate) fn io<T>(&mut self, r: Result<T, IoError>) -> Result<T, Failed> {
         r.map_err(|e| {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             self.error(msg.as_str())
         })
     }

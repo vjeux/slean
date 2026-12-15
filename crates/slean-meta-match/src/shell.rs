@@ -31,7 +31,7 @@ fn some<T: Value>(v: T) -> LOption<T> {
     LOption::from_option(Some(v))
 }
 fn user_error(msg: &str) -> IoError {
-    lean_calls::init::system::io_error::user_error(LString::new(msg))
+    slean_init::system::init::system::io_error::user_error(LString::new(msg))
 }
 fn file_path(s: LString) -> FilePath {
     FilePath::mk(s)
@@ -184,8 +184,9 @@ pub fn display_help(use_stderr: bool) -> IoResult<()> {
     } else {
         lean_calls::init::system::io::get_stdout()
     };
-    let put =
-        |s: &str| lean_calls::init::system::io::stream_put_str_ln(out.clone(), LString::new(s));
+    let put = |s: &str| {
+        slean_init::system::init::system::io::stream_put_str_ln(out.clone(), LString::new(s))
+    };
     put(sh::VERSION_HEADER.get().as_str())?;
     put("Miscellaneous")?;
     put("  -h, --help             display this message")?;
@@ -269,7 +270,7 @@ fn lift_io<T>(x: IoResult<T>) -> Result<T, u32> {
         Ok(a) => Ok(a),
         Err(e) => {
             process_eprint("error: ");
-            process_eprint(lean_calls::init::system::io_error::to_string(e).as_str());
+            process_eprint(slean_init::system::init::system::io_error::to_string(e).as_str());
             process_eprint("\n");
             Err(1)
         }
@@ -702,7 +703,7 @@ pub fn write_file_atomically(
     f: impl FnOnce(&Obj) -> IoResult<Obj>,
 ) -> IoResult<Obj> {
     let pid = sh::os_get_pid()?;
-    let temp_name = lean_calls::init::system::file_path::add_extension(
+    let temp_name = slean_init::system::init::system::file_path::add_extension(
         name.clone(),
         &LString::new(&format!("tmp{pid}")),
     );
@@ -716,7 +717,7 @@ pub fn write_file_atomically(
     match run() {
         Ok(v) => Ok(v),
         Err(e) => {
-            if lean_calls::init::system::io::path_exists(&temp_name) {
+            if slean_init::system::init::system::io::path_exists(&temp_name) {
                 lean_calls::init::system::io::remove_file(&temp_name)?;
             }
             Err(e)
@@ -763,7 +764,9 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     }
     if opts.only_deps() && opts.deps_json() {
         let fns = if opts.use_stdin() {
-            lean_calls::init::system::io::stream_lines(lean_calls::init::system::io::get_stdin())?
+            slean_init::system::init::system::io::stream_lines(
+                lean_calls::init::system::io::get_stdin(),
+            )?
         } else {
             LArray::from_vec(args.iter().cloned().collect())
         };
@@ -791,11 +794,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         }
     };
     let bytes = if opts.use_stdin() {
-        lean_calls::init::system::io::stream_read_bin_to_end(
+        slean_init::system::init::system::io::stream_read_bin_to_end(
             lean_calls::init::system::io::get_stdin(),
         )?
     } else {
-        lean_calls::init::system::io::read_bin_file(&file_path(file_name.clone()))?
+        slean_init::system::init::system::io::read_bin_file(&file_path(file_name.clone()))?
     };
     let contents = lean_obj::LString::new(&String::from_utf8_lossy(
         lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice(),

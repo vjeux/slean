@@ -290,7 +290,7 @@ pub fn get_artifact(cache: Obj, descr: Obj) -> Result<Obj, LString> {
             Err(LString::new(&format!("artifact not found in cache: {ps}")))
         }
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             Err(LString::new(&format!(
                 "failed to retrieve artifact from cache: {}",
                 msg.as_str()
@@ -326,7 +326,7 @@ pub fn write_outputs_core(
     let j = cache_output_to_json(output);
     let contents = slean_data::data::json::pretty(j, &Nat::from_u64(80));
     if overwrite {
-        lean_calls::init::system::io::write_file(&file, &contents).map(|_| ())
+        slean_init::system::init::system::io::write_file(&file, &contents).map(|_| ())
     } else {
         crate::util::io::write_file_if_new(&file, &contents)
     }
@@ -337,7 +337,7 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
     let mut log = ELog::of(log);
     let file = outputs_file(cache, scope, input_hash);
     let ps = file.to_string().as_str().to_string();
-    let r: Result<Obj, LogFailed> = match lean_calls::init::system::io::read_file(&file) {
+    let r: Result<Obj, LogFailed> = match slean_init::system::init::system::io::read_file(&file) {
         Ok(contents) => {
             let parsed = match slean_data::data::json_parse::parse(contents).view() {
                 lean_types::init::prelude::ExceptView::Ok { a0 } => decode_output(a0.obj()),
@@ -352,7 +352,7 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
             Ok(LOption::<Obj>::none().into_obj())
         }
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             Err(log.error(&format!("{ps}: read failed: {}", msg.as_str())))
         }
     };
@@ -1067,7 +1067,7 @@ fn load_in(
         }
         Err(e) if optional && matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(None),
         Err(e) => {
-            let e = lean_calls::init::system::io_error::to_string(e);
+            let e = slean_init::system::init::system::io_error::to_string(e);
             Err(log.error(&format!(
                 "{}: failed to open file: {}",
                 file.to_string().as_str(),
@@ -1118,7 +1118,7 @@ fn write_entries(
             return Ok(());
         }
         let line = entry_line(k.get(), Json::cast_ref(c.field(0)));
-        log.io(lean_calls::init::system::io::handle_put_str_ln(h, line))
+        log.io(slean_init::system::init::system::io::handle_put_str_ln(h, line))
             .map(drop)
     })
 }
@@ -1132,7 +1132,7 @@ pub fn write_cache_entries(h: &Obj, cache: CacheMap, platform_independent: bool,
 
 /// The message of a failed open.
 fn open_failed(log: &mut ELog, file: &FilePath, e: IoError) -> LogFailed {
-    let e = lean_calls::init::system::io_error::to_string(e);
+    let e = slean_init::system::init::system::io_error::to_string(e);
     log.error(&format!(
         "{}: failed to open file: {}",
         file.to_string().as_str(),
@@ -1182,7 +1182,7 @@ pub fn cache_map_write_file(
         log.io(lean_calls::init::system::io::lock(&h, true))?;
         let version = crate::util::date::to_json(cache_map_schema_version());
         let line = slean_data::data::json::compress(version);
-        log.io(lean_calls::init::system::io::handle_put_str_ln(&h, line))?;
+        log.io(slean_init::system::init::system::io::handle_put_str_ln(&h, line))?;
         write_entries(&mut log, &h, &cache, platform_independent)?;
         Ok(Obj::boxed(0))
     })();
@@ -1278,7 +1278,7 @@ pub fn collect_output_descrs(map: CacheMap, log: Obj) -> Obj {
 
 /// `Lake.CacheRef.mk init`.
 pub fn cache_ref_mk(init: CacheMap) -> Obj {
-    lean_calls::init::system::io::mk_ref(init)
+    slean_init::system::init::system::io::mk_ref(::lean_obj::retype(init))
 }
 
 /// `writeMap` (each mapping's outputs written to the cache).
@@ -1437,7 +1437,7 @@ pub fn download_artifact(
     let hash = descr_hash(descr);
     let url = artifact_url(hash, service, scope.clone());
     let p = cached_artifact_path(&cache, descr);
-    if lean_calls::init::system::io::path_exists(&p) && !force {
+    if slean_init::system::init::system::io::path_exists(&p) && !force {
         return Ok(Obj::boxed(0));
     }
     lg.info(&format!(
@@ -1683,7 +1683,7 @@ fn handle_failure_in(
                 if size > Nat::from_u64(0) {
                     if let Ok(ty) = obj_get(out, "content_type", json_get_str) {
                         if ty.as_str() != artifact_content_type().as_str() {
-                            if let Ok(resp) = lean_calls::init::system::io::read_file(&tmp) {
+                            if let Ok(resp) = slean_init::system::init::system::io::read_file(&tmp) {
                                 msg = format!("{msg}\nunexpected response:\n{}", resp.as_str());
                             }
                         }
@@ -1774,7 +1774,7 @@ fn handle_transfer_in(
         ))
     };
     let tmp = tmp_path(p.clone());
-    match lean_calls::init::system::io::read_bin_file(&tmp) {
+    match slean_init::system::init::system::io::read_bin_file(&tmp) {
         Ok(contents) => {
             log_download();
             let actual = hash_of_byte_array(&contents);
@@ -1789,7 +1789,7 @@ fn handle_transfer_in(
                 );
                 s.did_error = true;
             } else if let Err(e) = lean_calls::init::system::io::rename(&tmp, p) {
-                let e = lean_calls::init::system::io_error::to_string(e);
+                let e = slean_init::system::init::system::io_error::to_string(e);
                 lg.log(
                     crate::util::elog::ERROR,
                     &format!(
@@ -1802,8 +1802,8 @@ fn handle_transfer_in(
             } else {
                 // No intra-cache hard links (they break permissions and pruning): copies.
                 for extra in extra_paths.iter() {
-                    if let Err(e) = lean_calls::init::system::io::write_bin_file(extra, &contents) {
-                        let e = lean_calls::init::system::io_error::to_string(e);
+                    if let Err(e) = slean_init::system::init::system::io::write_bin_file(extra, &contents) {
+                        let e = slean_init::system::init::system::io_error::to_string(e);
                         lg.log(
                             crate::util::elog::ERROR,
                             &format!(
@@ -1826,7 +1826,7 @@ fn handle_transfer_in(
         }
         Err(e) => {
             log_download();
-            let e = lean_calls::init::system::io_error::to_string(e);
+            let e = slean_init::system::init::system::io_error::to_string(e);
             lg.log(
                 crate::util::elog::ERROR,
                 &format!(
@@ -1949,7 +1949,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
                 .to_string()
         };
         let put = |s: String| -> Lio<()> {
-            lg.io(lean_calls::init::system::io::handle_put_str_ln(
+            lg.io(slean_init::system::init::system::io::handle_put_str_ln(
                 h,
                 LString::new(&s),
             ))
@@ -2022,7 +2022,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
             },
         )?;
         let rc = lg.io(lean_calls::init::system::io::child_wait(&cfg_stdio, &child))?;
-        let stdout = lg.io(lean_calls::init::system::io::handle_read_to_end(
+        let stdout = lg.io(slean_init::system::init::system::io::handle_read_to_end(
             child.stdout(),
         ))?;
         let mut did_error = s.did_error;
@@ -2064,9 +2064,9 @@ pub fn download_artifacts_create_extra_paths(
     p: &FilePath,
     extra_paths: &LArray<FilePath>,
 ) -> Result<Obj, IoError> {
-    let contents = lean_calls::init::system::io::read_bin_file(p)?;
+    let contents = slean_init::system::init::system::io::read_bin_file(p)?;
     for extra in extra_paths.iter() {
-        lean_calls::init::system::io::write_bin_file(extra, &contents)?;
+        slean_init::system::init::system::io::write_bin_file(extra, &contents)?;
     }
     Ok(Obj::boxed(0))
 }
@@ -2118,7 +2118,7 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
         args.push(url.to_string());
         let spawn = curl_piped(args);
         lg.verbose(crate::util::proc::mk_cmd_log(spawn.clone()).as_str());
-        let out = lg.io(lean_calls::init::system::io::output(
+        let out = lg.io(slean_init::system::init::system::io::output(
             spawn,
             &LOption::none(),
         ))?;
@@ -2229,7 +2229,7 @@ fn download_artifacts_in(
         d = if force {
             lg.io(crate::util::io::remove_file_if_exists(&p))?;
             transfer_dict_add(d, url, hash, p, true)
-        } else if lean_calls::init::system::io::path_exists(&p) {
+        } else if slean_init::system::init::system::io::path_exists(&p) {
             transfer_dict_add(d, url, hash, p, false)
         } else {
             transfer_dict_add(d, url, hash, p, true)
@@ -2240,13 +2240,13 @@ fn download_artifacts_in(
     for info in all.iter() {
         let (_, _, p, extras) = info_parts(info);
         let keep = if extras.is_empty() {
-            !lean_calls::init::system::io::path_exists(p)
+            !slean_init::system::init::system::io::path_exists(p)
         } else {
             match download_artifacts_create_extra_paths(p, extras) {
                 Ok(_) => false,
                 Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => true,
                 Err(e) => {
-                    let e = lean_calls::init::system::io_error::to_string(e);
+                    let e = slean_init::system::init::system::io_error::to_string(e);
                     return lg.error(&format!("failed to copy artifact: {}", e.as_str()));
                 }
             }
@@ -2264,7 +2264,7 @@ fn download_artifacts_in(
         let url = reservoir_artifacts_url(service.clone(), scope.clone());
         infos = fetch_urls_in(lg, url.as_str(), infos)?;
     }
-    lg.io(lean_calls::init::system::io::create_dir_all(artifact_dir(
+    lg.io(slean_init::system::init::system::io::create_dir_all(artifact_dir(
         cache.clone(),
     )))?;
     let cfg = transfer_config(0, scope.clone(), infos, LString::new(""));
@@ -2368,7 +2368,7 @@ pub fn download_revision_outputs_q(
             lift_log(lg, |log| load_in(log, p, pi, false))
                 .map(|m| LOption::some(m.expect("a cache map")))
         };
-        if lean_calls::init::system::io::path_exists(&p) && !force {
+        if slean_init::system::init::system::io::path_exists(&p) && !force {
             return load(&lg, &p);
         }
         let url = revision_url(
@@ -2407,7 +2407,7 @@ pub fn download_revision_outputs_q(
             return Ok(LOption::none());
         };
         lg.io(crate::util::io::create_parent_dirs(p.clone()))?;
-        lg.io(lean_calls::init::system::io::write_file(
+        lg.io(slean_init::system::init::system::io::write_file(
             &p,
             &LString::new(&contents),
         ))?;

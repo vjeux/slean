@@ -715,7 +715,7 @@ pub fn synthesize_pending_inst_mvar(
             return Ok(true);
         }
         // `unreachable!`, as Lean reports it.
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.SyntheticMVars"),
             &lean_obj::LString::new(
                 "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar",
@@ -1414,7 +1414,7 @@ pub fn report_stuck_synthetic_mvar(
             Ok(())
         }
         _ => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.SyntheticMVars"),
                 &LString::new("Lean.Elab.Term.reportStuckSyntheticMVar"),
                 lean_obj::Nat::from_u64(316),

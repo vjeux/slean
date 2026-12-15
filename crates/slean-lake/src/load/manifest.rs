@@ -130,7 +130,7 @@ pub fn manifest_to_json(m: Obj) -> Json {
 fn write_json(file: &FilePath, j: Obj) -> Result<(), IoError> {
     let s = slean_data::data::json::pretty(Json::from_obj(j), &Nat::from_u64(80));
     let s = LString::new(&format!("{}\n", s.as_str()));
-    lean_calls::init::system::io::write_file(file, &s).map(|_| ())
+    slean_init::system::init::system::io::write_file(file, &s).map(|_| ())
 }
 
 /// `Lake.Manifest.save self manifestFile`.
@@ -473,7 +473,7 @@ fn file_string(file: &FilePath) -> String {
 
 /// Read `file` and decode it; a decoding error is the IO user error `{file}: {e}`.
 fn load_with(file: &FilePath, decode: fn(&Obj) -> Decoded<Obj>) -> Result<Obj, IoError> {
-    let contents = lean_calls::init::system::io::read_file(file)?;
+    let contents = slean_init::system::init::system::io::read_file(file)?;
     parse_json(contents)
         .and_then(|j| decode(&j))
         .map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", file_string(file)))))
@@ -508,7 +508,7 @@ pub fn manifest_try_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError>
             Ok(LArray::<Obj>::new())
         }
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             Err(IoError::user_error(LString::new(&format!(
                 "{}: {}",
                 file_string(file),

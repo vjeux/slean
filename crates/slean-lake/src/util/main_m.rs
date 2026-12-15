@@ -296,7 +296,7 @@ pub fn inst_monad_lift_io_lam_0(x: Obj) -> Obj {
     match out_parts(&r) {
         (0, a) => ok(a),
         (_, e) => {
-            let msg = lean_calls::init::system::io_error::to_string(
+            let msg = slean_init::system::init::system::io_error::to_string(
                 lean_types::init::system::io_error::Error::from_obj(e),
             );
             log_error_stderr(msg.into_obj());

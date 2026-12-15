@@ -166,7 +166,7 @@ pub fn apply_edit_to_hint_q(
                 range.start().byte_idx(),
                 range.stop().byte_idx()
             );
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Server.FileWorker.InlayHints"),
                 &LString::new("Lean.Server.FileWorker.applyEditToHint?"),
                 Nat::small(87),
@@ -506,7 +506,7 @@ pub mod hints {
     /// `assert! finishedSnaps >= oldFinishedSnaps` failing: Lean's panic message.
     pub(crate) fn assertion_violation() {
         let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));
-        let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
+        let _: Obj = slean_init::system::init::util::panic_with_pos_with_decl(
             &inst,
             &LString::new("Lean.Server.FileWorker.InlayHints"),
             &LString::new("Lean.Server.FileWorker.handleInlayHints"),

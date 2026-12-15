@@ -1017,7 +1017,7 @@ pub fn elab_unsafe(
         true,
     )?;
     let panic_at = |_m: &mut TermM<'_>, line: u64, col: u64| -> TermResult<Expr> {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.BuiltinNotation"),
             &LString::new("Lean.Elab.Term.elabUnsafe"),
             Nat::from_u64(line),

@@ -220,7 +220,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
             let head = slean_data::vocab::message_format::string_to_message_data_port(
                 LString::new("failed to initialize TOML environment: "),
             );
-            let text = lean_calls::init::system::io_error::to_string(e);
+            let text = slean_init::system::init::system::io_error::to_string(e);
             let body = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::from_obj(
                     Obj::new_ctor(3, [text.into_obj()], 0).finish(),

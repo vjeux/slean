@@ -668,7 +668,7 @@ pub fn inst_to_string_log_entry_lam_0(e: &Obj) -> Obj {
 pub fn inst_coe_handle_out_stream_lam_0(h: Obj) -> Obj {
     Obj::new_ctor(
         2,
-        [lean_calls::init::system::io::of_handle(h).into_obj()],
+        [slean_init::system::init::system::io::of_handle(h).into_obj()],
         0,
     )
     .finish()
@@ -704,7 +704,7 @@ fn error_entry(msg: Obj) -> Obj {
 
 /// `IO.Error.toString` of an error object.
 fn io_error_string(e: &Obj) -> Obj {
-    lean_calls::init::system::io_error::to_string(
+    slean_init::system::init::system::io_error::to_string(
         lean_types::init::system::io_error::Error::from_obj(e.clone()),
     )
     .into_obj()
@@ -2485,7 +2485,7 @@ pub fn with_logged_io_lam_9(
 ) -> Obj {
     let get = wlio_lam_1_pap(buf.clone()).into_obj();
     let k4 = wlio_lam_4_pap(pure, zero, log, bind.clone(), lift.clone(), get).into_obj();
-    let stream = lean_calls::init::system::io::of_buffer(buf).into_obj();
+    let stream = slean_init::system::init::system::io::of_buffer(buf).into_obj();
     let k8 = wlio_lam_8_pap(
         functor,
         lift.clone(),

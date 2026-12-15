@@ -35,7 +35,7 @@ pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
     match r {
         Ok(uri) => uri,
         Err(e) => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Server.CodeActions.Basic"),
                 &LString::new("Lean.Server.CodeAction.getFileSource!"),
                 Nat::small(47),

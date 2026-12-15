@@ -47,7 +47,7 @@ pub fn visit_m<E>(
                 Ok(())
             }
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.InfoTree.Util"),
                     &LString::new(
                         "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",

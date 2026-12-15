@@ -155,7 +155,7 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
             );
             if inst.phase() as u8 != phase as u8 {
                 // `panic! "phase mismatch"` (PassManager.lean, `withEachOccurrence`).
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Compiler.LCNF.PassManager"),
                     &LString::new("Lean.Compiler.LCNF.PassInstaller.withEachOccurrence"),
                     Nat::small(PANIC_LINE),

@@ -469,10 +469,10 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             // `processFile`: the file is read before the environment is looked up.
             let at = client_path(&path);
             let file = lean_types::init::system::file_path::FilePath::mk(LString::new(&at));
-            let cmd = match lean_calls::init::system::io::read_file(&file) {
+            let cmd = match slean_init::system::init::system::io::read_file(&file) {
                 Ok(s) => s.as_str().to_string(),
                 Err(e) => {
-                    let msg = lean_calls::init::system::io_error::to_string(e);
+                    let msg = slean_init::system::init::system::io_error::to_string(e);
                     return Ok(error_value(&msg.as_str().replace(&at, &path)));
                 }
             };
@@ -587,8 +587,9 @@ pub fn main(args: &[String]) -> i32 {
 /// uncaught error is an `IO.userError`, which the runtime reports as `uncaught exception: …`
 /// with exit code 1, as for the reference REPL.
 fn repl_main(_args: Obj) -> Result<Obj, Obj> {
-    let sysroot = sysroot()
-        .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)).into_obj())?;
+    let sysroot = sysroot().map_err(|e| {
+        slean_init::system::init::system::io_error::user_error(LString::new(&e)).into_obj()
+    })?;
     slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let mut state = State::default();
@@ -608,7 +609,10 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
                 eprintln!("uncaught exception: {msg}");
                 std::process::exit(1)
             }
-            Err(lean_calls::init::system::io_error::user_error(LString::new(&msg)).into_obj())
+            Err(
+                slean_init::system::init::system::io_error::user_error(LString::new(&msg))
+                    .into_obj(),
+            )
         }
     }
 }
@@ -639,7 +643,7 @@ fn i_env(env: &Nat, state: &State) -> usize {
 /// An `IO` error escaping a command, as the session's uncaught error.
 pub(crate) fn io_uncaught(e: lean_types::init::system::io_error::Error) -> Uncaught {
     Uncaught(
-        lean_calls::init::system::io_error::to_string(e)
+        slean_init::system::init::system::io_error::to_string(e)
             .as_str()
             .to_string(),
     )
@@ -678,16 +682,18 @@ static SERVE_PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock
 
 /// `slean repl --serve SOCKET`'s `main`: the search path, then the sessions (spec 034 FR6).
 fn serve_main(_args: Obj) -> Result<Obj, Obj> {
-    let sysroot = sysroot()
-        .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)).into_obj())?;
+    let sysroot = sysroot().map_err(|e| {
+        slean_init::system::init::system::io_error::user_error(LString::new(&e)).into_obj()
+    })?;
     slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let path = SERVE_PATH.get().cloned().unwrap_or_default();
     match serve::serve(&path) {
         Ok(()) => Ok(Obj::boxed(0)),
-        Err(Uncaught(msg)) => {
-            Err(lean_calls::init::system::io_error::user_error(LString::new(&msg)).into_obj())
-        }
+        Err(Uncaught(msg)) => Err(slean_init::system::init::system::io_error::user_error(
+            LString::new(&msg),
+        )
+        .into_obj()),
     }
 }
 

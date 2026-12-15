@@ -179,7 +179,7 @@ pub fn rpc_store_ref(inst: TypeName<Obj>, obj: &WithRpcRef<Obj>, st: RpcObjectSt
 /// `panic! "Found object ID in `refsById` but not in `aliveRefs`."` at `RpcRef` (whose default
 /// is `⟨0⟩`): the panic message, then the default.
 fn panic_found_in_refs_by_id() -> Boxed<usize> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Server.Rpc.Basic"),
         &LString::new("Lean.Server.rpcStoreRef"),
         Nat::small(132),

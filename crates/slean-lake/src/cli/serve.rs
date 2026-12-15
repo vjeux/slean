@@ -197,7 +197,7 @@ pub fn slean_probes(ws: &Obj, request: &str) -> LString {
             })
             .and_then(|pkg| {
                 let built = crate::config::package::is_root(pkg)
-                    || lean_calls::init::system::io::path_exists(
+                    || slean_init::system::init::system::io::path_exists(
                         &crate::config::package::build_dir(pkg.clone()),
                     );
                 crate::config::config_target::lean_libs(pkg.clone())
@@ -318,12 +318,12 @@ pub fn slean_describe(
         return Ok(Obj::boxed(0));
     };
     let tmp = join(&dir, "workspace.json.tmp");
-    lean_calls::init::system::io::write_file(&tmp, &text)?;
+    slean_init::system::init::system::io::write_file(&tmp, &text)?;
     lean_calls::init::system::io::rename(&tmp, &join(&dir, "workspace.json"))?;
     let verdict = join(&dir, "verdict");
     for _ in 0..600000u32 {
-        if lean_calls::init::system::io::path_exists(&verdict) {
-            match lean_calls::init::system::io::read_file(&verdict)?.as_str() {
+        if slean_init::system::init::system::io::path_exists(&verdict) {
+            match slean_init::system::init::system::io::read_file(&verdict)?.as_str() {
                 "native" => {
                     lean_calls::init::system::io::exit::<Obj>(254)?;
                 }
@@ -331,10 +331,10 @@ pub fn slean_describe(
                 // the next verdict.
                 "probe" => {
                     lean_calls::init::system::io::remove_file(&verdict)?;
-                    let req = lean_calls::init::system::io::read_file(&join(&dir, "probe.txt"))?;
+                    let req = slean_init::system::init::system::io::read_file(&join(&dir, "probe.txt"))?;
                     let answer = slean_probes(&ws, req.as_str());
                     let tmp = join(&dir, "probes.json.tmp");
-                    lean_calls::init::system::io::write_file(&tmp, &answer)?;
+                    slean_init::system::init::system::io::write_file(&tmp, &answer)?;
                     lean_calls::init::system::io::rename(&tmp, &join(&dir, "probes.json"))?;
                     continue;
                 }
@@ -342,7 +342,7 @@ pub fn slean_describe(
             }
             return Ok(Obj::boxed(0));
         }
-        lean_calls::init::system::io::sleep(1);
+        slean_init::system::init::system::io::sleep(1);
     }
     Ok(Obj::boxed(0))
 }
@@ -355,7 +355,7 @@ fn put_str(stream: lean_types::init::system::io::Stream, s: LString) -> Result<O
 
 /// `panic! msg` of `setupFile`'s helpers, at their source position (`mkPanicMessageWithDecl`).
 fn setup_file_panic(decl: &str, line: u64, msg: &str) -> lean_obj::Obj {
-    lean_calls::init::util::mk_panic_message_with_decl(
+    slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lake.CLI.Serve"),
         &LString::new(decl),
         lean_obj::Nat::small(line as usize),
@@ -371,7 +371,7 @@ pub fn setup_file_print(msg: LString) -> u32 {
     match put_str(lean_calls::init::system::io::get_stdout(), LString::new(&s)) {
         Ok(_) => 0,
         Err(e) => {
-            let e = lean_calls::init::system::io_error::to_string(Value::from_obj(e));
+            let e = slean_init::system::init::system::io_error::to_string(Value::from_obj(e));
             let msg = setup_file_panic(
                 "_private.Lake.CLI.Serve.0.Lake.setupFile.print!",
                 126,
@@ -389,7 +389,7 @@ pub fn setup_file_print(msg: LString) -> u32 {
 /// `setupFile.eprint! msg`: `IO.eprint msg`, a failure caught by a panic.
 pub fn setup_file_eprint(msg: LString) {
     if let Err(e) = put_str(lean_calls::init::system::io::get_stderr(), msg.clone()) {
-        let e = lean_calls::init::system::io_error::to_string(Value::from_obj(e));
+        let e = slean_init::system::init::system::io_error::to_string(Value::from_obj(e));
         let text = format!(
             "Failed to print `setup-file` error: {}\nOriginal error:\n{}",
             e.as_str(),

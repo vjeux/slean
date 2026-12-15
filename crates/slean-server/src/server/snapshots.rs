@@ -41,7 +41,7 @@ pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
     let trees = info_state.trees();
     if PersistentArrayExt::size(trees) != 1 {
         // `assert! infoState.trees.size == 1`.
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Server.Snapshots"),
             &LString::new("Lean.Server.Snapshots.Snapshot.infoTree"),
             Nat::small(48),
@@ -61,7 +61,7 @@ pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
     match trees.get(0) {
         Some(t) => t.clone(),
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.GetElem"),
                 &LString::new("getElem!"),
                 Nat::small(0),

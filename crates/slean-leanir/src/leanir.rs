@@ -15,15 +15,23 @@ type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
 
 fn user_error(msg: &str) -> IoError {
-    lean_calls::init::system::io_error::user_error(LString::new(msg))
+    slean_init::system::init::system::io_error::user_error(LString::new(msg))
 }
 
 pub(crate) fn println(s: &str) -> IoResult<()> {
-    lean_calls::init::system::io::println(string_to_string(), LString::new(s)).map(|_| ())
+    slean_init::system::init::system::io::println(
+        ::lean_obj::retype(string_to_string()),
+        ::lean_obj::retype(LString::new(s)),
+    )
+    .map(|_| ())
 }
 
 pub(crate) fn eprintln(s: &str) -> IoResult<()> {
-    lean_calls::init::system::io::eprintln(string_to_string(), LString::new(s)).map(|_| ())
+    slean_init::system::init::system::io::eprintln(
+        ::lean_obj::retype(string_to_string()),
+        ::lean_obj::retype(LString::new(s)),
+    )
+    .map(|_| ())
 }
 
 /// `instToStringString` (`toString s = s`).

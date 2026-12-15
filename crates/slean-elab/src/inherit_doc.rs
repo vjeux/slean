@@ -91,7 +91,7 @@ fn lift_io<T>(m: &mut CoreM<'_>, r: Result<T, IoError>) -> CoreResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     r.map_err(|e| {
-        let s = lean_calls::init::system::io_error::to_string(e);
+        let s = slean_init::system::init::system::io_error::to_string(e);
         let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(s),
         );

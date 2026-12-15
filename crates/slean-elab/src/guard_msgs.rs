@@ -527,7 +527,8 @@ pub fn elab_guard_msgs(
     let type_name = lean_types::init::dynamic::TypeName::<lean_obj::Obj>::mk(
         kind(&["Lean", "Elab", "Tactic", "GuardMsgs", "GuardMsgFailure"]).into_obj(),
     );
-    let value = lean_calls::init::dynamic::mk_impl(type_name, LString::new(&res).into_obj());
+    let value =
+        slean_init::system::init::dynamic::mk_impl(type_name, LString::new(&res).into_obj());
     let info = Info::of_custom_info(CustomInfo::mk(r, value));
     crate::info_tree::main::push_info_leaf(m, info);
     Ok(())

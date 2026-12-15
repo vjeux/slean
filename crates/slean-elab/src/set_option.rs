@@ -113,14 +113,16 @@ fn validate_option_value_throw_mistyped_option_value<M: SetOptionM, T>(
         Some(def_val_type) => {
             // `ctorType? found |>.get!`
             let found_type = ctor_type_q(found).unwrap_or_else(|| {
-                lean_calls::init::util::panic_with_pos_with_decl(
-                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                ::lean_obj::retype(slean_init::system::init::util::panic_with_pos_with_decl(
+                    ::lean_obj::retype_ref(
+                        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                    ),
                     &lean_obj::LString::new("Init.Data.Option.BasicAux"),
                     &lean_obj::LString::new("Option.get!"),
                     lean_obj::Nat::small(22),
                     lean_obj::Nat::small(14),
                     &lean_obj::LString::new("value is none"),
-                )
+                ))
             });
             m.throw_error(m!(
                 "set_option value type mismatch: The value",
@@ -164,7 +166,7 @@ pub fn elab_set_option<M: SetOptionM>(
         Exception::error(
             r.clone(),
             slean_data::vocab::message_format::string_to_message_data_port(
-                lean_calls::init::system::io_error::to_string(ex),
+                slean_init::system::init::system::io_error::to_string(ex),
             ),
         )
     })?;

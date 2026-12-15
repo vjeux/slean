@@ -137,7 +137,7 @@ fn lift_io<T>(
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
         let r = slean_core::rt::core_m::CoreOps::ref_(core);
         let msg = slean_core::rt::imports::string_to_message_data(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         );
         lean_types::lean::exception::Exception::error(r, msg)
     })

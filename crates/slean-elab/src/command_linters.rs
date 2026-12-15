@@ -775,7 +775,9 @@ fn linted_tree(m: &mut CommandM<'_>, desc: &str) -> SnapshotTree {
     use lean_types::lean::elab::command::ContextApi as _;
     let mut snaps = m.with_state(|s| s.snapshot_tasks().clone());
     if let Some(elab_snap) = m.ctx().snap_q().get() {
-        let t = lean_calls::init::system::promise::result_bang(elab_snap.new());
+        let t = slean_init::system::init::system::promise::result_bang(::lean_obj::retype_ref(
+            elab_snap.new(),
+        ));
         let f = Closure::from_fn_with(vec![], 1, |_, args| {
             crate::language::basic::to_snapshot_tree(
                 Value::from_obj(
@@ -913,7 +915,7 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let info_promise: Promise<InfoTree> = lean_calls::init::system::promise::new();
     let tree = linted_tree(m, DESC);
     let tree_task = crate::language::basic::wait_all(tree.clone());
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     // `fun infoSt => do …; runLinters stx lintersInfoPromise lintersCodeQualityEntriesPromise`.
     let act = Closure::from_monadic_fn_with::<CommandFamily>(
         vec![
@@ -992,7 +994,7 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
         })?;
         return Ok(());
     }
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let act = Closure::from_monadic_fn_with::<CommandFamily>(
         vec![cmds.into_obj(), cq_promise.into_obj()],
         1,

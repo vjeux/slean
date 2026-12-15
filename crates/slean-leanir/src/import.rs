@@ -21,7 +21,7 @@ type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
 
 fn user_error(msg: &str) -> IoError {
-    lean_calls::init::system::io_error::user_error(LString::new(msg))
+    slean_init::system::init::system::io_error::user_error(LString::new(msg))
 }
 
 lean_obj::import! {
@@ -203,7 +203,7 @@ pub(crate) fn run(
         return Ok(1);
     }
     // Save, basing `.ir` on top of `.ir.sig`.
-    let ir_sig_file = lean_calls::init::system::file_path::add_extension(
+    let ir_sig_file = slean_init::system::init::system::file_path::add_extension(
         FilePath::mk(LString::new(ir_file)),
         &LString::new("sig"),
     );

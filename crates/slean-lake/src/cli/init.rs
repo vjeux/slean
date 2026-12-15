@@ -588,7 +588,7 @@ mod initialize {
     const APPEND: u8 = 4;
 
     fn write_file(p: &str, s: &LString) -> Result<(), IoError> {
-        lean_calls::init::system::io::write_file(&path(p), s).map(|_| ())
+        slean_init::system::init::system::io::write_file(&path(p), s).map(|_| ())
     }
 
     fn exists(p: &str) -> bool {

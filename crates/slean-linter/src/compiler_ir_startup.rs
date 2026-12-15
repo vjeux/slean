@@ -374,7 +374,7 @@ pub fn missing_docs_handler_attr_add(
             // `liftM` of `ImportM` into `CoreM`: the error's text as an exception at the reference.
             use lean_types::init::data::format::basic::FormatApi as _;
             use lean_types::lean::exception::ExceptionApi as _;
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(s),
             );

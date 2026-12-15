@@ -1106,7 +1106,7 @@ fn get_string_bang(n: &Name) -> String {
     match n.view() {
         NameView::Str { str, .. } => str.as_str().to_owned(),
         _ => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Meta.Defs"),
                 &LString::new("Lean.Name.getString!"),
                 Nat::small(0),

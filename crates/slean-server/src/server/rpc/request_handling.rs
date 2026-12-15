@@ -147,7 +147,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
                 let options = match snap.cmd_state().scopes().iter().next() {
                     Some(scope) => scope.opts().clone(),
                     None => {
-                        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Init.Data.List.BasicAux"),
                             &LString::new("List.head!"),
                             Nat::small(80),

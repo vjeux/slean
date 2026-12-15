@@ -136,7 +136,7 @@ fn io_error_exception(
     use lean_types::lean::exception::ExceptionApi as _;
     let r#ref = m.inner().ctx().r#ref().clone();
     let msg = slean_data::vocab::message_format::string_to_message_data_port(
-        lean_calls::init::system::io_error::to_string(err),
+        slean_init::system::init::system::io_error::to_string(err),
     );
     lean_types::lean::exception::Exception::error(r#ref, msg)
 }
@@ -257,7 +257,7 @@ pub fn realize_value(
         |m, caps, _| {
             let b = Closure::cast_ref(&caps[0]).call(m, Vec::new())?;
             let inst = lean_types::init::dynamic::TypeName::<Obj>::cast_ref(&caps[1]).clone();
-            Ok(lean_calls::init::dynamic::mk_impl(inst, b))
+            Ok(slean_init::system::init::dynamic::mk_impl(inst, b))
         },
     );
     let report = realize_value_realize_and_report(realize_dyn.into_obj(), core_ctx);
@@ -579,7 +579,7 @@ fn run_realization(
                 .map_err(Value::into_obj)
         },
     );
-    let r = lean_calls::init::system::io::mk_ref(core_state_of(env));
+    let r = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(core_state_of(env)));
     let out = core_act.apply(vec![ctx.clone().into_obj(), r.clone(), Obj::boxed(0)]);
     let res = lean_obj::closure::decode_est_out(out);
     let st: lean_types::lean::core_m::State =
@@ -681,11 +681,13 @@ pub mod exports {
                 )
             }
         };
-        lean_calls::init::dynamic::mk_impl(
-            crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT
-                .get()
-                .clone(),
-            result,
+        slean_init::system::init::dynamic::mk_impl(
+            ::lean_obj::retype(
+                crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT
+                    .get()
+                    .clone(),
+            ),
+            ::lean_obj::retype(result),
         )
     }
 
@@ -804,11 +806,13 @@ pub mod exports {
         let (res, st) = super::run_realization(act.into_obj(), &ctx, env.clone());
         let desc = || lean_obj::LString::new("Lean.Meta.realizeConst.realizeAndReport");
         let mk_dyn = |r: RealizeConstantResult| {
-            lean_calls::init::dynamic::mk_impl(
-                crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
-                    .get()
-                    .clone(),
-                r,
+            slean_init::system::init::dynamic::mk_impl(
+                ::lean_obj::retype(
+                    crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
+                        .get()
+                        .clone(),
+                ),
+                ::lean_obj::retype(r),
             )
         };
         match res {

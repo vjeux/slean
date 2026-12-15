@@ -814,7 +814,7 @@ pub fn mk_rule_msg(
     );
     let fields = LArray::from_vec(xs_v[n_rec..].to_vec());
     if Nat::from_u64(fields.len() as u64) != *rule.nfields() {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Print"),
             &LString::new("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.mkRuleMsg"),
             Nat::small(143),
@@ -1150,7 +1150,7 @@ fn instantiate_struct_default_value(
     {
         lean_calls::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
-            lean_calls::init::util::mk_panic_message_with_decl(
+            slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Meta.Structure"),
                 &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
                 Nat::small(202),
@@ -1419,7 +1419,7 @@ fn print_structure_body(
                                 Syntax::missing(),
                                 s("missing structure field info"),
                             )),
-                            lean_calls::init::util::mk_panic_message_with_decl(
+                            slean_init::system::init::util::mk_panic_message_with_decl(
                                 &LString::new("Lean.Elab.Print"),
                                 &LString::new(
                                     "_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure",

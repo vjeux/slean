@@ -184,7 +184,7 @@ pub fn eval_finish_trace(
                 Ok(a) => a,
                 Err(err) => {
                     // `liftIOCore`: `Exception.error ref (toString err)`, no message context.
-                    let msg = lean_calls::init::system::io_error::to_string(err);
+                    let msg = slean_init::system::init::system::io_error::to_string(err);
                     let r = crate::runtime::core_ctx(t).r#ref().clone();
                     return Err(<lean_types::lean::exception::Exception as lean_types::lean::exception::ExceptionApi>::error(
                         r,

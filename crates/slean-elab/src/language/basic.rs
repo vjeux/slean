@@ -699,7 +699,7 @@ pub fn inst_to_snapshot_tree_option_lam_0(inst: Obj, a: Obj, r: &Obj) -> Obj {
 /// snapshot is there (asynchronously).
 pub fn cancel_rec(inst: Obj, t: SnapshotTask<Obj>) {
     if let Some(tk) = t.cancel_tk_q().get() {
-        let _ = lean_calls::init::system::cancel_token::set(tk);
+        let _ = slean_init::system::init::system::cancel_token::set(tk);
     }
     let rec = leftover_paps::cancel_rec_lam_0(inst_to_snapshot_tree_snapshot_tree());
     let k = leftover_paps::cancel_rec_lam_1(
@@ -710,7 +710,7 @@ pub fn cancel_rec(inst: Obj, t: SnapshotTask<Obj>) {
             .into_obj(),
         rec.into_obj(),
     );
-    let _ = lean_calls::init::system::io::base_io_chain_task(
+    let _ = slean_init::system::init::system::io::base_io_chain_task(
         t.task().clone(),
         k.into_obj(),
         Nat::small(0),
@@ -724,7 +724,7 @@ pub fn to_typed_q(
     snap: &lean_types::lean::language::basic::DynamicSnapshot,
 ) -> LOption<Obj> {
     use lean_types::lean::language::basic::DynamicSnapshotApi;
-    lean_calls::init::dynamic::get_q_impl(
+    slean_init::system::init::dynamic::get_q_impl(
         snap.val().as_obj(),
         lean_types::init::dynamic::TypeName::<Obj>::cast_ref(inst),
     )

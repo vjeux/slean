@@ -105,7 +105,7 @@ pub fn lift_io_core<T>(
     r.map_err(|e| {
         let msg = slean_data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(
-                lean_calls::init::system::io_error::to_string(e),
+                slean_init::system::init::system::io_error::to_string(e),
             ),
         );
         Exception::error(c.ctx().r#ref().clone(), msg)

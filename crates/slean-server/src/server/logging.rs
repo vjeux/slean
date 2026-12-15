@@ -181,7 +181,7 @@ pub fn of_lsp_log_config(
     );
     let log_file_name = LString::new(&format!("LSP_{}.log", time.as_str()));
     let join = |dir: FilePath| {
-        lean_calls::init::system::file_path::join(dir, FilePath::mk(log_file_name.clone()))
+        slean_init::system::init::system::file_path::join(dir, FilePath::mk(log_file_name.clone()))
     };
     let default_log_file = join(FilePath::mk(LString::new(".")));
     Ok(match lsp_cfg_q.get() {
@@ -220,7 +220,7 @@ pub fn write_log_entry(
     let entry = LogEntry::mk(time, direction, kind, msg);
     let entry = lean_calls::lean::server::logging::to_json(entry);
     let entry = lean_calls::lean::data::json::printer::compress(entry);
-    lean_calls::init::system::io::handle_put_str_ln(log, entry)?;
+    slean_init::system::init::system::io::handle_put_str_ln(log, entry)?;
     lean_calls::init::system::io::flush(log)?;
     Ok(())
 }

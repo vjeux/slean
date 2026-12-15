@@ -355,7 +355,7 @@ pub fn attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj
 fn lift_io_error(m: &mut CoreM<'_>, e: IoError) -> Exception {
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
-    let s = lean_calls::init::system::io_error::to_string(e);
+    let s = slean_init::system::init::system::io_error::to_string(e);
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let msg = slean_data::vocab::message::message_of_format(Format::text(s));
     Exception::error(m.ctx().r#ref().clone(), msg)

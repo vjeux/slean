@@ -700,7 +700,7 @@ fn resolve_simp_id_theorem_q(
                     use lean_types::lean::exception::{Exception, ExceptionApi as _};
                     use slean_core::rt::core_m::CoreOps as _;
                     let r#ref = m.inner().inner().ref_();
-                    let s = lean_calls::init::system::io_error::to_string(err);
+                    let s = slean_init::system::init::system::io_error::to_string(err);
                     return Err(Exception::error(
                         r#ref,
                         slean_core::rt::message::of_str(s.as_str()),

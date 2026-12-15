@@ -99,7 +99,7 @@ pub fn mk_package(load_cfg: &Obj, file_cfg: Obj, ws_idx: Nat) -> Obj {
 }
 
 fn exists(p: &str) -> bool {
-    lean_calls::init::system::io::path_exists(&path(p))
+    slean_init::system::init::system::io::path_exists(&path(p))
 }
 
 /// `Lake.configFileExists cfgFile`: the file, or without an extension the `.lean` or `.toml` one.

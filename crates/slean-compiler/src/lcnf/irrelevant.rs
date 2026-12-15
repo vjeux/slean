@@ -145,7 +145,7 @@ pub fn get_relevant_ctor_fields_q(
     let info = get_const_info(m, ctor_name.clone())?;
     let ConstantInfoView::CtorInfo { val } = info.view() else {
         // `unreachable!` at Irrelevant.lean 23:47: the panic, then `default` (`none`).
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Compiler.LCNF.Irrelevant"),
             &LString::new(
                 "_private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.getRelevantCtorFields?",

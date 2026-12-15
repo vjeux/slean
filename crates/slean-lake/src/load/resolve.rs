@@ -388,7 +388,7 @@ impl Logger<'_> {
         match r {
             Ok(v) => Ok(v),
             Err(e) => {
-                let msg = lean_calls::init::system::io_error::to_string(e);
+                let msg = slean_init::system::init::system::io_error::to_string(e);
                 self.error(msg.as_str())
             }
         }
@@ -631,7 +631,7 @@ fn is_no_file_or_directory(e: &IoError) -> bool {
 }
 
 fn io_error_string(e: IoError) -> String {
-    lean_calls::init::system::io_error::to_string(e)
+    slean_init::system::init::system::io_error::to_string(e)
         .as_str()
         .to_string()
 }
@@ -916,7 +916,7 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
         }
         let tc_str = tc_string(tc);
         lg.info(&format!("updating toolchain to '{tc_str}'"));
-        lg.io(lean_calls::init::system::io::write_file(
+        lg.io(slean_init::system::init::system::io::write_file(
             &root_toolchain_file,
             &LString::new(&tc_str),
         ))?;

@@ -88,7 +88,7 @@ pub fn register_deriving_handler(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::prelude::*;
     if !slean_data::util::importing_flag::initializing() {
-        return Err(lean_calls::init::system::io_error::user_error(
+        return Err(slean_init::system::init::system::io_error::user_error(
             lean_obj::LString::new(
                 "failed to register deriving handler, it can only be registered during initialization",
             ),

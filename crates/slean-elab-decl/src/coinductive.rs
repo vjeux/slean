@@ -48,7 +48,7 @@ pub fn remove_functor_postfix_in_ctor(n: Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => Name::str(remove_functor_postfix(pre.clone()), str.clone()),
         _ => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Coinductive"),
                 &LString::new("Lean.Elab.Command.removeFunctorPostfixInCtor"),
                 nat(126),

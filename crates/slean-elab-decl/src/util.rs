@@ -234,7 +234,7 @@ pub(crate) fn trace_m<'a, M: TraceM<'a>>(
 /// The message of `unreachable!` (`panic! "unreachable code has been reached"`) at a position of a
 /// declaration, as `mkPanicMessageWithDecl` formats it.
 pub(crate) fn unreachable_msg(module: &str, decl: &str, line: u64, col: u64) -> LString {
-    lean_calls::init::util::mk_panic_message_with_decl(
+    slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new(module),
         &LString::new(decl),
         Nat::from_u64(line),

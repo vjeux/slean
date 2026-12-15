@@ -134,7 +134,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                             let msg = {
                                 use lean_types::init::data::format::basic::{Format, FormatApi};
                                 slean_data::vocab::message::message_of_format(Format::text(
-                                    lean_calls::init::system::io_error::to_string(e),
+                                    slean_init::system::init::system::io_error::to_string(e),
                                 ))
                             };
                             return Err(Exception::error(m.ctx().r#ref().clone(), msg));

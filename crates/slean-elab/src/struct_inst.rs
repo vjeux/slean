@@ -1623,7 +1623,7 @@ fn reduce_field_projs_in(
 /// `panic! msg` (or `unreachable!`) in the private declaration `decl` of this module, at Lean's line
 /// and column, of a `Unit`-valued action: the message is printed and the action does nothing.
 fn panic_unit(decl: &str, line: u64, col: u64, msg: &str) {
-    let m = lean_calls::init::util::mk_panic_message_with_decl(
+    let m = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Elab.StructInst"),
         &lean_obj::LString::new(&format!(
             "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.{decl}"
@@ -1720,7 +1720,7 @@ pub fn pending_field_val_bang(f: &lean_types::lean::elab::struct_inst::PendingFi
     match f.val_q().get() {
         Some(p) => p.snd().clone(),
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &lean_obj::LString::new("Lean.Elab.StructInst"),
                 &lean_obj::LString::new(
                     "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.val!",
@@ -1891,7 +1891,7 @@ fn name_map_get_bang(map: &Obj, k: &Name) -> Expr {
     match lean_calls::lean::data::name_map::basic::find_q::<Expr>(map, k).get() {
         Some(v) => v.clone(),
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &lean_obj::LString::new("Std.Data.DTreeMap.Internal.Queries"),
                 &lean_obj::LString::new("Std.DTreeMap.Internal.Impl.Const.get!"),
                 lean_obj::Nat::small(227),

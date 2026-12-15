@@ -1613,7 +1613,7 @@ pub fn discharge_eqn_thm_hypothesis_go_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> 
 pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Expr>> {
     use lean_types::init::prelude::InhabitedApi as _;
     if !is_eqn_thm_hypothesis(&e) {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Meta.Tactic.Simp.Rewrite"),
             &lean_obj::LString::new("Lean.Meta.Simp.dischargeEqnThmHypothesis?"),
             Nat::small(596),

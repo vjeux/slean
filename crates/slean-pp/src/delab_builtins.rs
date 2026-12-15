@@ -50,7 +50,7 @@ fn delab_panic_t<T: lean_obj::Value>(
     line: u64,
     col: u64,
 ) -> Result<T, Exception> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.PrettyPrinter.Delaborator.Builtins"),
         &LString::new(decl),
         Nat::from_u64(line),
@@ -3974,7 +3974,7 @@ fn instantiate_struct_default_value_fn_q(
         .iter()
         .count();
     if us.iter().count() != n_params {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Meta.Structure"),
             &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
             lean_obj::Nat::from_u64(202),

@@ -76,7 +76,7 @@ pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::leve
 
 /// `mkPanicMessageWithDecl "Lean.Elab.Calc" decl line col "unreachable code has been reached"`.
 fn unreachable_msg(decl: &str, line: u64, col: u64) -> LString {
-    lean_calls::init::util::mk_panic_message_with_decl(
+    slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Elab.Calc"),
         &LString::new(decl),
         Nat::from_u64(line),
@@ -292,7 +292,7 @@ pub fn elab_calc_steps(
                         .clone();
                     lean_types::Prod::new(e.clone(), e)
                 }),
-                lean_calls::init::util::mk_panic_message_with_decl(
+                slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Init.Data.Option.BasicAux"),
                     &LString::new("Option.get!"),
                     Nat::from_u64(22),

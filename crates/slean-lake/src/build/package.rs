@@ -274,7 +274,7 @@ pub fn package_maybe_fetch_build_cache(
     let env = lake_env(ctx);
     let try_cache = env.ctor().expect("an Env").u8(0) == 0;
     let should = try_cache
-        && !lean_calls::init::system::io::path_exists(&crate::config::package::build_dir(
+        && !slean_init::system::init::system::io::path_exists(&crate::config::package::build_dir(
             this.clone(),
         ))
         && (crate::config::package::prefer_release_build(&this) || {
@@ -649,7 +649,7 @@ fn fetch_build_archive_in(
         &old,
     )?;
     let build_dir = crate::config::package::build_dir(p.clone());
-    if !(up_to_date && lean_calls::init::system::io::path_exists(&build_dir)) {
+    if !(up_to_date && slean_init::system::init::system::io::path_exists(&build_dir)) {
         jm.update_action(3);
         let r =
             crate::build::actions::untar(archive.clone(), build_dir.clone(), true, jm.log.take());

@@ -188,7 +188,7 @@ pub fn collect_command_lints(
 pub fn resolve_cancel_tokens_for_save(s: &SnapshotTree) {
     for child in s.children().iter() {
         if let Some(tk) = child.cancel_tk_q().get() {
-            lean_calls::init::system::cancel_token::set(tk);
+            slean_init::system::init::system::cancel_token::set(tk);
         }
         resolve_cancel_tokens_for_save(&task_get(child));
     }
@@ -367,9 +367,11 @@ pub fn read_module_artifact_regions(
 pub fn load_incr_snapshot(
     fname: FilePath,
 ) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
-    let deps_file =
-        lean_calls::init::system::file_path::add_extension(fname.clone(), &LString::new("deps"));
-    let text = lean_calls::init::system::io::read_file(&deps_file)?;
+    let deps_file = slean_init::system::init::system::file_path::add_extension(
+        fname.clone(),
+        &LString::new("deps"),
+    );
+    let text = slean_init::system::init::system::io::read_file(&deps_file)?;
     let parsed = match slean_data::data::json_parse::parse(text).view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
             lean_calls::lean::data::json::from_to_json::basic::array_from_json_q(
@@ -790,8 +792,8 @@ pub fn run_frontend(
                 ),
                 ::lean_obj::retype(module_arts),
             );
-            lean_calls::init::system::io::write_file(
-                &lean_calls::init::system::file_path::add_extension(
+            slean_init::system::init::system::io::write_file(
+                &slean_init::system::init::system::file_path::add_extension(
                     incr_file.clone(),
                     &LString::new("deps"),
                 ),
@@ -894,7 +896,7 @@ pub fn run_frontend(
         let inst = lean_calls::lean::server::references::INST_TO_JSON_ILEAN.get();
         use lean_types::lean::data::json::from_to_json::basic::ToJsonApi as _;
         let json = lean_obj::closure::Closure::cast_ref(inst.to_json()).apply1(ilean.into_obj());
-        lean_calls::init::system::io::write_file(
+        slean_init::system::init::system::io::write_file(
             ilean_file_name,
             &slean_data::data::json::compress(Value::from_obj(json)),
         )?;
@@ -923,7 +925,7 @@ pub fn run_frontend(
         };
     if let Some(out) = out {
         let profile = export(&snaps)?;
-        lean_calls::init::system::io::write_file(
+        slean_init::system::init::system::io::write_file(
             &FilePath::mk(out),
             &slean_data::data::json::compress(::lean_obj::retype(
                 slean_data::derived::lean_firefox_inst_to_json_profile_to_json(profile),

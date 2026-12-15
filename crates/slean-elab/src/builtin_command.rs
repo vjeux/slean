@@ -1736,7 +1736,7 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
                         let r = m.ctx().r#ref().clone();
                         let msg = slean_data::vocab::message::message_of_format(
                             lean_types::init::data::format::basic::Format::text(
-                                lean_calls::init::system::io_error::to_string(e),
+                                slean_init::system::init::system::io_error::to_string(e),
                             ),
                         );
                         Err(lean_types::lean::exception::Exception::error(r, msg))
@@ -1957,7 +1957,7 @@ pub(crate) fn io_error_exception(
     let r = m.ctx().r#ref().clone();
     let msg = slean_data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         ),
     );
     lean_types::lean::exception::Exception::error(r, msg)
@@ -3315,7 +3315,7 @@ fn describe_options(
         Ok(d) => d,
         Err(e) => {
             let r = crate::command::get_ref(m)?;
-            let msg = fmt_msg_owned(lean_calls::init::system::io_error::to_string(e));
+            let msg = fmt_msg_owned(slean_init::system::init::system::io_error::to_string(e));
             return Err(Exception::error(r, msg));
         }
     };

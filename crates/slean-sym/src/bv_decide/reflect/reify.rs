@@ -2292,7 +2292,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
         .cloned()
         .collect();
     if args.len() != mask.len() {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.Reflect.Reify"),
             &lean_obj::LString::new(
                 "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom.getFunctionPattern",

@@ -93,7 +93,7 @@ pub fn add_frame_proc_attr(
     let fp = match get_frame_proc_from_decl_impl(decl_name, &ictx) {
         Ok(fp) => fp,
         Err(e) => {
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(s),
             );

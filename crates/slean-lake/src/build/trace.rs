@@ -198,14 +198,14 @@ pub fn dec_eq_hash(a: u64, b: u64) -> bool {
 
 /// `Lake.computeBinFileHash`: `Hash.ofByteArray` of the file's bytes (`mix nil (hash bytes)`).
 pub fn compute_bin_file_hash(file: &FilePath) -> Result<u64, IoError> {
-    let bytes = lean_calls::init::system::io::read_bin_file(file)?;
+    let bytes = slean_init::system::init::system::io::read_bin_file(file)?;
     let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
     Ok(mix(NIL, slean_rt_std::array::byte_array_hash(bytes)))
 }
 
 /// `Lake.computeTextFileHash`: `Hash.ofText` of the file's text.
 pub fn compute_text_file_hash(file: &FilePath) -> Result<u64, IoError> {
-    let text = lean_calls::init::system::io::read_file(file)?;
+    let text = slean_init::system::init::system::io::read_file(file)?;
     Ok(of_text(&text))
 }
 
@@ -221,7 +221,7 @@ pub fn compute_file_hash(file: &FilePath, text: bool) -> Result<u64, IoError> {
 /// `Lake.Hash.load?`: the file's hash (`ofString?` of its text), or nothing when it cannot be
 /// read.
 pub fn load_q(file: &FilePath) -> Option<Boxed<u64>> {
-    match lean_calls::init::system::io::read_file(file) {
+    match slean_init::system::init::system::io::read_file(file) {
         Ok(text) => of_string_q(&text),
         Err(_) => Option::none(),
     }

@@ -116,7 +116,7 @@ fn run_meta<T: lean_obj::Value + 'static>(
         Err(e) => {
             use lean_types::lean::core_m::ContextApi as _;
             let r = t.inner().inner().ctx().r#ref().clone();
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             Err(Exception::error(
                 r,
                 slean_core::rt::message::of_text_string(s),

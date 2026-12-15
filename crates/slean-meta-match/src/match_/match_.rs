@@ -2949,7 +2949,7 @@ pub mod private_entries {
             return lean_types::Prod::new(b, list(v));
         }
         static MSG: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {
-            lean_calls::init::util::mk_panic_message_with_decl(
+            slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Meta.Match.Match"),
                 &LString::new(
                     "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront.loop",

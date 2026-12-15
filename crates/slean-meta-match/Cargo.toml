@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
 slean-version = { path = "../slean-version" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }

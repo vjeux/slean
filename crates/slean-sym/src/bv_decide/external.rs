@@ -630,7 +630,7 @@ fn lift_io<T>(
 ) -> Res<T> {
     use slean_core::rt::core_m::CoreOps;
     r.map_err(|e| {
-        let s = lean_calls::init::system::io_error::to_string(e);
+        let s = slean_init::system::init::system::io_error::to_string(e);
         Exception::error(m.ref_(), slean_core::rt::message::of_text(s.as_str()))
     })
 }
@@ -660,7 +660,7 @@ fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
     // `(child.stdout.readToEnd).toBaseIO`: the read's outcome as an `Except`, returned as is (a
     // `BaseIO` action returns its value, no `EST.Out`; what `IO.asTask` hands `BaseIO.asTask`).
     let r: Except<lean_types::init::system::io_error::Error, lean_obj::LString> =
-        match lean_calls::init::system::io::handle_read_to_end(h) {
+        match slean_init::system::init::system::io::handle_read_to_end(h) {
             Ok(s) => Except::ok(s),
             Err(e) => Except::error(e),
         };
@@ -748,7 +748,7 @@ pub fn run_interruptible(
             m.ctx().to_cold().cancel_tk_q().get().cloned()
         };
         if let Some(tk) = tk
-            && lean_calls::init::system::cancel_token::is_set_export(tk)
+            && slean_init::system::init::system::cancel_token::is_set_export(tk)
         {
             lift_io(m, kill_and_wait(&cfg, &child))?;
             use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
@@ -765,7 +765,7 @@ pub fn run_interruptible(
                 return Ok(TimedOut::success(output));
             }
             None => {
-                let _ = lean_calls::init::system::io::sleep(sleep_ms as u32);
+                let _ = slean_init::system::init::system::io::sleep(sleep_ms as u32);
                 let next = if sleep_ms >= max_sleep_ms {
                     sleep_ms
                 } else {

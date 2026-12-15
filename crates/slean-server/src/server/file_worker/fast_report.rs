@@ -436,7 +436,7 @@ pub(crate) fn memorized(
             .expect("an IO.Ref")
             .get();
         v.get().and_then(|d| {
-            lean_calls::init::dynamic::get_q_impl::<Obj>(
+            slean_init::system::init::dynamic::get_q_impl(
                 d,
                 &lean_types::init::dynamic::TypeName::from_obj(type_name.clone().into_obj()),
             )
@@ -619,7 +619,7 @@ impl Reporting {
         if pending_starts.iter().any(|s| s.is_none_or(|s| s < cut)) {
             return;
         }
-        if lean_calls::init::system::cancel_token::is_set(cancel_tk) {
+        if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
             return;
         }
         let mut diags: Vec<InteractiveDiagnostic> = doc_diagnostics(doc)

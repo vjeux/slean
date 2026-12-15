@@ -74,7 +74,7 @@ fn set_sub_expr(e: Expr, pos: Option<Nat>) -> Obj {
 /// `panic! "unreachable code has been reached"` at `decl` (`line:col` in this module), its value
 /// `instInhabitedOfMonad`'s `pure default`.
 fn unreachable(inhabited: &Obj, decl: &str, line: u64, col: u64) -> Obj {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.PrettyPrinter.Delaborator.SubExpr"),
         &LString::new(decl),
         Nat::from_u64(line),

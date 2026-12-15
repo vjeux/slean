@@ -188,7 +188,7 @@ fn get_bang<T: Clone>(xs: &[T], i: usize, d: impl FnOnce() -> T) -> T {
 
 /// `panic! msg` at `line:col` of `partialFixpoint`, in `TermElabM` (whose default throws).
 fn panic_term<T>(line: u64, col: u64, msg: &str) -> R<T> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Elab.PreDefinition.PartialFixpoint.Main"),
         &lean_obj::LString::new("Lean.Elab.partialFixpoint"),
         Nat::from_u64(line),
@@ -409,7 +409,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
                 .cloned()
             else {
                 let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &lean_obj::LString::new("Lean.Elab.PreDefinition.PartialFixpoint.Main"),
                     &lean_obj::LString::new("Lean.Elab.partialFixpoint"),
                     Nat::from_u64(150),

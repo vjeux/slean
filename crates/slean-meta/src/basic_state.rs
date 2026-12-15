@@ -412,7 +412,7 @@ pub fn with_restore_or_save_full(
             let core = state.core().clone();
             let to_state = core.to_state().clone();
             m.inner_mut().state().update(|_| to_state);
-            let _ = lean_calls::init::system::io::add_heartbeats(core.passed_heartbeats());
+            let _ = slean_init::system::init::system::io::add_heartbeats(core.passed_heartbeats());
             (val, core)
         }
         None => {

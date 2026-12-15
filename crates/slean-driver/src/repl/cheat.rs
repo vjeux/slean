@@ -71,7 +71,7 @@ pub fn report(
     );
     let kernel = match slean_env::replay::kernel_replay(&new_constants, kbefore) {
         Ok(_) => Json::null(),
-        Err(e) => jstr(lean_calls::init::system::io_error::to_string(e).as_str()),
+        Err(e) => jstr(slean_init::system::init::system::io_error::to_string(e).as_str()),
     };
     let strings = |v: Vec<String>| Json::arr(LArray::from_vec(v.iter().map(|s| jstr(s)).collect()));
     mk_obj(vec![

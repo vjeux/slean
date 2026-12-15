@@ -238,7 +238,7 @@ fn exit<T>(rc: u32) -> R<T> {
 /// An `IO` action lifted into `MainM` (`MonadError.runIO`): its error is `error (toString e)`.
 fn io<T>(r: Result<T, IoError>) -> R<T> {
     r.or_else(|e| {
-        let msg = lean_calls::init::system::io_error::to_string(e);
+        let msg = slean_init::system::init::system::io_error::to_string(e);
         error(msg.as_str())
     })
 }
@@ -257,7 +257,7 @@ fn cli_ex(r: Obj) -> R<Obj> {
 /// `IO.println s`.
 fn println(s: &str) -> R<()> {
     let out = lean_calls::init::system::io::get_stdout();
-    io(lean_calls::init::system::io::stream_put_str_ln(
+    io(slean_init::system::init::system::io::stream_put_str_ln(
         out,
         LString::new(s),
     ))
@@ -1851,12 +1851,12 @@ fn lake_translate_config_cmd(c: &mut Cli) -> R<()> {
                 ))
             }
         };
-        if lean_calls::init::system::io::path_exists(&out) {
+        if slean_init::system::init::system::io::path_exists(&out) {
             // `outputConfigExists outFile` (constructor 25).
             return Err(Halt::Cli(Obj::new_ctor(25, [out.into_obj()], 0).finish()));
         }
         let contents = c.log_io(|log| package_mk_config_string(pkg.clone(), lang, log))?;
-        io(lean_calls::init::system::io::write_file(
+        io(slean_init::system::init::system::io::write_file(
             &out,
             LString::cast_ref(&contents),
         ))?;
@@ -3184,7 +3184,7 @@ fn put_core(
             art_dir.clone(),
             crate::config::artifact::rel_path(d),
         );
-        if !lean_calls::init::system::io::path_exists(&art) {
+        if !slean_init::system::init::system::io::path_exists(&art) {
             logger_log(
                 lg,
                 ERROR,
@@ -3299,7 +3299,7 @@ fn is_no_file_or_directory(e: &IoError) -> bool {
 
 /// `toString e` of an I/O error.
 fn io_error_string(e: IoError) -> String {
-    lean_calls::init::system::io_error::to_string(e)
+    slean_init::system::init::system::io_error::to_string(e)
         .as_str()
         .to_string()
 }
@@ -3324,7 +3324,7 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
         let map =
             c.log_io(|log| cache_map_load(mappings_file.clone().into_obj(), Obj::boxed(0), log))?;
         let descrs = c.log_io(|log| cache_map_collect_output_descrs(map, log))?;
-        io(lean_calls::init::system::io::create_dir_all(
+        io(slean_init::system::init::system::io::create_dir_all(
             staging_dir.clone(),
         ))?;
         let outputs = crate::util::file_path::join_relative_port(
@@ -3340,7 +3340,7 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if !(overwrite || !lean_calls::init::system::io::path_exists(&staging_path)) {
+            if !(overwrite || !slean_init::system::init::system::io::path_exists(&staging_path)) {
                 continue;
             }
             match crate::util::io::copy_file(&cache_path, &staging_path) {
@@ -3403,7 +3403,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
         let map = c.log_io(|log| cache_map_load(outputs.into_obj(), Obj::boxed(0), log))?;
         let descrs = c.log_io(|log| cache_map_collect_output_descrs(map.clone(), log))?;
         let art_dir = crate::config::cache::artifact_dir(field(&ws, 2).clone());
-        io(lean_calls::init::system::io::create_dir_all(
+        io(slean_init::system::init::system::io::create_dir_all(
             art_dir.clone(),
         ))?;
         let overwrite = opt(field(&opts, lo::OVERWRITE)).map_or(false, |b| b.unbox() == Some(1));
@@ -3413,7 +3413,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if lean_calls::init::system::io::path_exists(&cache_path) {
+            if slean_init::system::init::system::io::path_exists(&cache_path) {
                 if overwrite {
                     // Cache artifacts are read-only: the old artifact is deleted first.
                     io(lean_calls::init::system::io::remove_file(&cache_path))?;
@@ -3933,7 +3933,7 @@ fn lake_query_kind_cmd(c: &mut Cli) -> R<()> {
         let r = partial_build_key_parse(spec);
         let rc = r.ctor().expect("an Except");
         if rc.tag() == 0 {
-            let e = lean_calls::init::system::io_error::user_error(
+            let e = slean_init::system::init::system::io_error::user_error(
                 LString::cast_ref(rc.field(0)).clone(),
             );
             return io(Err(e));

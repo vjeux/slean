@@ -27,7 +27,7 @@ lean_obj::import! {
 
 /// `throw <| IO.userError msg`.
 fn user_error<T>(msg: &str) -> Result<T, IoError> {
-    Err(lean_calls::init::system::io_error::user_error(
+    Err(slean_init::system::init::system::io_error::user_error(
         LString::new(msg),
     ))
 }
@@ -455,7 +455,7 @@ fn run_in(
 ) -> Result<LString, IoError> {
     // `tmpDir / p` (`System.FilePath.join`)
     let join = |p: &str| {
-        lean_calls::init::system::file_path::join(tmp_dir.clone(), FilePath::mk(LString::new(p)))
+        slean_init::system::init::system::file_path::join(tmp_dir.clone(), FilePath::mk(LString::new(p)))
     };
     let raw_profile = join("profile.json.gz").to_string().clone();
     let out = output_path.get().cloned().unwrap_or_else(|| {

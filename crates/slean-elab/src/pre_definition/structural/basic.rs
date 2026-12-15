@@ -72,7 +72,7 @@ fn panic_at<T: lean_obj::Value>(
     line: u64,
     msg: &str,
 ) -> T {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Elab.PreDefinition.Structural.Basic"),
         &lean_obj::LString::new(decl_name),
         Nat::from_u64(line),

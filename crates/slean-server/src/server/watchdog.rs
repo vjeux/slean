@@ -190,9 +190,8 @@ pub fn request_data_get_request_queue(d: &RequestData, uri: &LString) -> Request
 
 /// `Lean.Server.Watchdog.RequestDataMutex.new` (BaseIO).
 pub fn request_data_mutex_new() -> Mutex<RequestData> {
-    lean_calls::lean_std::sync::mutex::mutex_new(RequestData::mk(
-        TreeMap::empty(),
-        TreeMap::empty(),
+    ::lean_obj::retype(slean_init::system::lean_std::sync::mutex::mutex_new(
+        ::lean_obj::retype(RequestData::mk(TreeMap::empty(), TreeMap::empty())),
     ))
 }
 
@@ -307,7 +306,7 @@ pub fn import_data_update(
         let set = match imported_by.get(cmp_str, &removed_import) {
             Some(s) => s.clone(),
             None => {
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Std.Data.DTreeMap.Internal.Queries"),
                     &LString::new("Std.DTreeMap.Internal.Impl.Const.get!"),
                     Nat::small(227),
@@ -1318,7 +1317,7 @@ pub fn forward_messages_handle_message(
                 if code == ErrorCode::RequestCancelled
                     && let Some(entry) = pending.get(cmp_id, id)
                 {
-                    let _ = lean_calls::init::system::cancel_token::set(entry.view().1);
+                    let _ = slean_init::system::init::system::cancel_token::set(entry.view().1);
                 }
                 if was_pending {
                     write_serialized_message(msg, ctx)?;
@@ -1470,7 +1469,7 @@ pub fn handle_query_module(
 ) -> Result<Prod<ServerTask<Obj>, CancelToken>, IoError> {
     use lean_types::lean::data::lsp::internal::LeanIdentifier;
     use lean_types::lean::server::references::MatchedDefinition;
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let refs = get_references(ctx)?;
     let (fw, id, params, refs, tk) = (
         lean_obj::Shared::new(fw),
@@ -1517,7 +1516,7 @@ pub fn handle_query_module(
                     .collect();
                 query_results.push(lean_obj::LArray::from_vec(result));
             }
-            if lean_calls::init::system::cancel_token::is_set(tk.get()) {
+            if slean_init::system::init::system::cancel_token::is_set(tk.get()) {
                 emit_server_request_response_error(
                     fw.get().clone(),
                     lean_types::lean::data::json_rpc::ResponseError::mk(
@@ -2596,7 +2595,7 @@ pub fn main_loop(
                 let uri = doc.uri().clone();
                 match ev.view() {
                     WorkerEventView::IoError { e } => {
-                        let s = lean_calls::init::system::io_error::to_string(e.clone());
+                        let s = slean_init::system::init::system::io_error::to_string(e.clone());
                         return server_error(format!(
                             "IO error while processing events for {}: {}",
                             uri.as_str(),
@@ -2994,7 +2993,7 @@ pub fn handle_reference_request(
         let r = match r {
             Ok(()) => Ok(Obj::boxed(0)),
             Err(e) => {
-                let e_s = lean_calls::init::system::io_error::to_string(e);
+                let e_s = slean_init::system::init::system::io_error::to_string(e);
                 write_message(
                     response_error(
                         id.clone(),
@@ -3482,7 +3481,7 @@ lean_obj::import! {
 
 /// `Option.get!` of `none`: its panic, then the default.
 fn option_get_panic<T: Value>(inhabited: &lean_types::init::prelude::Inhabited<T>) -> T {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Init.Data.Option.BasicAux"),
         &LString::new("Option.get!"),
         Nat::small(22),

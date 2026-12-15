@@ -480,7 +480,7 @@ pub fn methods_ref_to_methods(
 /// (`State.mk` is implemented by `mkStateImpl`), built once.
 pub fn empty_sc() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_calls::init::share_common::mk_state_impl(
+        slean_init::system::init::share_common::mk_state_impl(
             slean_data::lean_globals::lean::util::share_common::OBJECT_FACTORY
                 .get()
                 .clone(),

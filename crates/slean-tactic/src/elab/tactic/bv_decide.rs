@@ -166,7 +166,7 @@ pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
 pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let file_name = m.inner().inner().ctx().to_cold().file_name().clone();
-    match lean_calls::init::system::file_path::parent(FilePath::mk(file_name.clone()))
+    match slean_init::system::init::system::file_path::parent(FilePath::mk(file_name.clone()))
         .get()
         .cloned()
     {
@@ -194,7 +194,7 @@ pub fn bv_check_mk_context(
     cfg: BVDecideConfig,
     types: lean_types::Option<LArray<Name>>,
 ) -> TacticResult<TacticContext> {
-    let lrat_path = lean_calls::init::system::file_path::join(get_src_dir(m)?, lrat_path);
+    let lrat_path = slean_init::system::init::system::file_path::join(get_src_dir(m)?, lrat_path);
     slean_sym::bv_decide::tactic_context::entry_tactic_context_new(m, lrat_path, cfg, types)
 }
 
@@ -334,7 +334,7 @@ fn lift_io<T>(
         use lean_types::lean::core_m::ContextApi;
         let rf = core(t).ctx().r#ref().clone();
         let msg = slean_core::rt::message::of_text_string(
-            lean_calls::init::system::io_error::to_string(err),
+            slean_init::system::init::system::io_error::to_string(err),
         );
         lean_types::lean::exception::ExceptionApi::error(rf, msg)
     })
@@ -882,7 +882,7 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let cold = m.inner().inner().ctx().to_cold().clone();
     let Some(base) =
-        lean_calls::init::system::file_path::file_name(FilePath::mk(cold.file_name().clone()))
+        slean_init::system::init::system::file_path::file_name(FilePath::mk(cold.file_name().clone()))
             .get()
             .cloned()
     else {
@@ -954,7 +954,7 @@ fn lift_io_grind<T>(
     r.map_err(|err| {
         let rf = g.inner().inner().inner().inner().ctx().r#ref().clone();
         let msg = slean_core::rt::message::of_text_string(
-            lean_calls::init::system::io_error::to_string(err),
+            slean_init::system::init::system::io_error::to_string(err),
         );
         lean_types::lean::exception::ExceptionApi::error(rf, msg)
     })
@@ -1009,7 +1009,7 @@ pub fn eval_bv_trace(
         let trimmed = match lrat_trim(proof).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
             lean_types::init::prelude::ExceptView::Error { a0 } => {
-                Err(lean_calls::init::system::io_error::user_error(a0.clone()))
+                Err(slean_init::system::init::system::io_error::user_error(a0.clone()))
             }
         };
         let trimmed = lift_io_grind(g, trimmed)?;
@@ -1020,7 +1020,7 @@ pub fn eval_bv_trace(
         );
         lift_io_grind(g, r)?;
     }
-    let Some(lrat_file) = lean_calls::init::system::file_path::file_name(ctx.lrat_path().clone())
+    let Some(lrat_file) = slean_init::system::init::system::file_path::file_name(ctx.lrat_path().clone())
         .get()
         .cloned()
     else {

@@ -3185,7 +3185,7 @@ pub fn gen_wrapper(
                 Err(e) => {
                     use lean_types::lean::exception::ExceptionApi;
                     let r = t.inner().inner().ctx().r#ref().clone();
-                    let s = lean_calls::init::system::io_error::to_string(e);
+                    let s = slean_init::system::init::system::io_error::to_string(e);
                     return Err(Exception::error(r, msg::of_text_string(s)));
                 }
             };

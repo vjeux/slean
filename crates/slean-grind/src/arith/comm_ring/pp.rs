@@ -141,7 +141,7 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
         )
         .map_err(|err| {
             let msg = slean_data::vocab::message_format::string_to_message_data_port(
-                lean_calls::init::system::io_error::to_string(err),
+                slean_init::system::init::system::io_error::to_string(err),
             );
             Exception::error(m.inner().ref_(), msg)
         }),

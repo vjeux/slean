@@ -2414,7 +2414,7 @@ fn cache_output_artifacts_in(
     let c = opt(jm, !(is_module && postpones), md::c_file(m.clone()), "c")?;
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar_file = md::module_ltar_file(m.clone());
-    let has_ltar = lean_calls::init::system::io::path_exists(&ltar_file);
+    let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
     let ltar = opt(jm, has_ltar, ltar_file, "ltar")?;
     Ok(Obj::new_ctor(
         0,
@@ -2688,7 +2688,7 @@ fn compute_artifacts_in(
     let c = opt(jm, !(is_module && skip_ir), md::c_file(m.clone()), "c")?;
     let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar_file = md::module_ltar_file(m.clone());
-    let has_ltar = lean_calls::init::system::io::path_exists(&ltar_file);
+    let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
     let ltar = opt(jm, has_ltar, ltar_file, "ltar")?;
     Ok(Obj::new_ctor(
         0,
@@ -2739,7 +2739,7 @@ fn adjust_m_time_in(
         Ok(mtime) => Ok(crate::build::module_misc::set_m_time(arts, mtime)),
         Err(e) if matches!(e.view(), ErrorView::NoFileOrDirectory { .. }) => Ok(arts),
         Err(e) => {
-            let e = lean_calls::init::system::io_error::to_string(e);
+            let e = slean_init::system::init::system::io_error::to_string(e);
             Err(jm.log.error(&format!(
                 "failed to retrieve module artifact modification time: {}",
                 e.as_str()
@@ -3115,7 +3115,7 @@ fn fetch_from_cache(
         };
         if some_art(field(&arts, 8)).is_none() {
             let ltar_file = md::module_ltar_file(m.clone());
-            if lean_calls::init::system::io::path_exists(&ltar_file) {
+            if slean_init::system::init::system::io::path_exists(&ltar_file) {
                 let ltar = crate::build::common::compute_artifact_in(
                     jm,
                     &ltar_file,
@@ -3698,7 +3698,7 @@ pub fn module_rec_build_ir_arts(
                     let j = module_setup_to_json_m(setup);
                     let text = slean_data::data::json::pretty(j, &Nat::from_u64(80));
                     jm.log
-                        .io(lean_calls::init::system::io::write_file(&setup_file, &text)
+                        .io(slean_init::system::init::system::io::write_file(&setup_file, &text)
                             .map(|_| ()))?;
                     jm.log
                         .io(crate::build::module_misc::clear_ir_output_artifacts(
@@ -4347,7 +4347,7 @@ pub fn module_rec_fetch_input(
         );
         let r = (|| {
             let path = lean_types::init::system::file_path::FilePath::cast_ref(ps.get()).clone();
-            let contents = jm.log.io(lean_calls::init::system::io::read_file(&path))?;
+            let contents = jm.log.io(slean_init::system::init::system::io::read_file(&path))?;
             let mtime = jm.log.io(crate::build::trace::get_file_m_time(&path))?;
             let caption = path.to_string().clone();
             let trace = crate::build::trace::trace(
@@ -4957,7 +4957,7 @@ pub fn setup_server_module(
             Some(h) => h.clone().into_obj(),
             None => {
                 let r = l
-                    .io(lean_calls::init::system::io::read_file(&path))
+                    .io(slean_init::system::init::system::io::read_file(&path))
                     .and_then(|contents| {
                         l.io(slean_elab::parse_imports_fast::parse_imports_prime(
                             contents,
@@ -5117,7 +5117,7 @@ pub fn prepare_lean_command(
                 }
                 None => {
                     let r = l
-                        .io(lean_calls::init::system::io::read_file(&path))
+                        .io(slean_init::system::init::system::io::read_file(&path))
                         .and_then(|contents| {
                             l.io(slean_elab::parse_imports_fast::parse_imports_prime(
                                 contents,
@@ -5256,7 +5256,7 @@ fn native_artifacts_in(
     let c = file_opt(jm, !(is_module && skip_ir), md::c_file(m.clone()), "c")?;
     let bc = file_opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
     let ltar_file = md::module_ltar_file(m.clone());
-    let has_ltar = lean_calls::init::system::io::path_exists(&ltar_file);
+    let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
     let ltar = file_opt(jm, has_ltar, ltar_file, "ltar")?;
     Ok(Obj::new_ctor(
         0,

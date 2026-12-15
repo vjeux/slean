@@ -411,7 +411,7 @@ pub fn maybe_prepend_expr_sizes_native(
                   err: lean_types::init::system::io_error::Error| {
         use lean_types::lean::core_m::ContextApi as _;
         let msg = slean_data::vocab::message_format::string_to_message_data_port(
-            lean_calls::init::system::io_error::to_string(err),
+            slean_init::system::init::system::io_error::to_string(err),
         );
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
     };
@@ -632,7 +632,7 @@ pub mod lazy_lams {
     /// `toMessageData (ex : IO.Error)`: `MessageData.ofFormat (format ex)`, its `toString` as text.
     fn io_error_msg(e: lean_types::init::system::io_error::Error) -> MessageData {
         slean_data::vocab::message::message_of_format(Format::text(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         ))
     }
 

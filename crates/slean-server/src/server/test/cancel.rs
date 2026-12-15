@@ -142,7 +142,8 @@ fn eprintln_t(t: &mut TacticM<'_>, s: String) -> TResult<()> {
     lift_io(t, move || {
         let inst =
             Value::from_obj(Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj());
-        lean_calls::init::system::io::eprintln::<LString>(inst, LString::new(&s)).map(drop)
+        slean_init::system::init::system::io::eprintln(inst, ::lean_obj::retype(LString::new(&s)))
+            .map(drop)
     })
 }
 
@@ -251,7 +252,7 @@ pub fn elab_block_until_cancelled(t: &mut TacticM<'_>, stx: Syntax) -> TResult<O
             let r: TResult<Obj> = (|| loop {
                 slean_env::core_m_ops::check_interrupted(core(t))?;
                 lift_io(t, || {
-                    lean_calls::init::system::io::sleep(10);
+                    slean_init::system::init::system::io::sleep(10);
                     Ok(())
                 })?;
             })();
@@ -264,7 +265,7 @@ pub fn elab_block_until_cancelled(t: &mut TacticM<'_>, stx: Syntax) -> TResult<O
 /// `unreachable!` at `Lean/Server/Test/Cancel.lean:302:50`.
 fn unreachable_panic() -> TResult<Obj> {
     let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));
-    lean_calls::init::util::panic_with_pos_with_decl(
+    slean_init::system::init::util::panic_with_pos_with_decl(
         &inst,
         &LString::new("Lean.Server.Test.Cancel"),
         &LString::new(
@@ -366,7 +367,7 @@ fn log_info_core(core: &mut CoreM<'_>, msg: &str) -> TResult<()> {
 /// message, then the monad's `default` action, which throws the default exception.
 fn unreachable_at<T>(elab: &str, line: usize, col: usize) -> TResult<T> {
     let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));
-    let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
+    let _: Obj = slean_init::system::init::util::panic_with_pos_with_decl(
         &inst,
         &LString::new(MODULE),
         &LString::new(&decl(elab)),
@@ -400,7 +401,7 @@ fn wait_until_set(tk: impl Fn() -> CancelToken) {
         if tk::is_set(&tk()) {
             break;
         }
-        lean_calls::init::system::io::sleep(30);
+        slean_init::system::init::system::io::sleep(30);
     }
 }
 
@@ -516,9 +517,12 @@ fn eprintln_term(m: &mut TermM<'_>, s: &'static str) -> TResult<()> {
         let inst =
             Value::from_obj(Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj());
         est_out(
-            lean_calls::init::system::io::eprintln::<LString>(inst, LString::new(s))
-                .map(|_| Obj::boxed(0))
-                .map_err(Value::into_obj),
+            slean_init::system::init::system::io::eprintln(
+                inst,
+                ::lean_obj::retype(LString::new(s)),
+            )
+            .map(|_| Obj::boxed(0))
+            .map_err(Value::into_obj),
         )
     });
     slean_env::core_m_ops::lift_io_core(m.inner_mut().inner_mut(), clo.into_obj()).map(drop)
@@ -705,9 +709,9 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
                                 Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj(),
                             );
                             est_out(
-                                lean_calls::init::system::io::eprintln::<LString>(
+                                slean_init::system::init::system::io::eprintln(
                                     inst,
-                                    LString::new("cancelled!"),
+                                    ::lean_obj::retype(LString::new("cancelled!")),
                                 )
                                 .map(|_| Obj::boxed(0))
                                 .map_err(Value::into_obj),

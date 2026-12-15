@@ -263,7 +263,7 @@ pub fn mk_missing_fields_hint(
             )
             .finish()
         } else {
-            panic_slice(lean_calls::init::util::mk_panic_message_with_decl(
+            panic_slice(slean_init::system::init::util::mk_panic_message_with_decl(
                 &lean_obj::LString::new("Init.Data.Option.BasicAux"),
                 &lean_obj::LString::new("Option.get!"),
                 lean_obj::Nat::from_u64(22),

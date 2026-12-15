@@ -5139,7 +5139,7 @@ lkinds! {
 
 /// The `panic!` an `assert!` in `Lean/Elab/Do/Legacy.lean` raises: Lean's message, then `#[]`.
 fn legacy_assert_panic(decl: &str, line: u64, msg: &str) -> LArray<Syntax> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Elab.Do.Legacy"),
         &lean_obj::LString::new(decl),
         lean_obj::Nat::small(line as usize),

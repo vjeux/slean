@@ -1374,7 +1374,7 @@ pub fn elab_value_of(
             }
         }
         _ => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.BuiltinTerm"),
                 &LString::new("Lean.Elab.Term.elabValueOf"),
                 Nat::from_u64(333),
@@ -1940,7 +1940,7 @@ fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
     let file_name = core_ctx.to_cold().file_name().clone();
     let src_path: lean_types::init::system::file_path::FilePath =
         Value::from_obj(file_name.clone().into_obj());
-    let Some(src_dir) = lean_calls::init::system::file_path::parent(src_path)
+    let Some(src_dir) = slean_init::system::init::system::file_path::parent(src_path)
         .get()
         .cloned()
     else {
@@ -1954,12 +1954,12 @@ fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
         );
         return throw_error(m, msg);
     };
-    let full = lean_calls::init::system::file_path::join(src_dir, path);
-    match lean_calls::init::system::io::read_file(&full) {
+    let full = slean_init::system::init::system::file_path::join(src_dir, path);
+    match slean_init::system::init::system::io::read_file(&full) {
         Ok(s) => Ok(slean_data::vocab::expr::mk_str_lit(s)),
         Err(e) => {
             let fmt = lean_types::init::data::format::basic::Format::text(
-                lean_calls::init::system::io_error::to_string(e),
+                slean_init::system::init::system::io_error::to_string(e),
             );
             Err(Exception::error(
                 core_ctx.r#ref().clone(),

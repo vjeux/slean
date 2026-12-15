@@ -1110,7 +1110,7 @@ pub fn input_dir(
         // `walkDir`'s default `enter`: every directory.
         let enter = Closure::from_fn(2, |_| lean_obj::closure::est_out(Ok(Obj::boxed(1))));
         let r = (|| {
-            let all = m.log.io(lean_calls::init::system::io::walk_dir(
+            let all = m.log.io(slean_init::system::init::system::io::walk_dir(
                 p.get().clone(),
                 enter.into_obj(),
             ))?;
@@ -1118,7 +1118,7 @@ pub fn input_dir(
             let mut ps: Vec<FilePath> = all
                 .iter()
                 .filter(|q| {
-                    !lean_calls::init::system::io::is_dir(q)
+                    !slean_init::system::init::system::io::is_dir(q)
                         && f.apply1((*q).clone().into_obj()).unbox() == Some(1)
                 })
                 .cloned()

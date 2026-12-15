@@ -29,7 +29,7 @@ pub fn busy_acquire_lock_file(lock_file: FilePath) -> Result<Obj, IoError> {
 /// The lock file created (failing if it exists) with this process's ID.
 fn create(lock_file: &FilePath) -> Result<Obj, IoError> {
     if let Some(dir) = crate::config::module::parent(lock_file.to_string().as_str()) {
-        lean_calls::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))?;
+        slean_init::system::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))?;
     }
     // Failing if the file exists is not POSIX, but every supported platform has it.
     let h = lean_calls::init::system::io::mk(lock_file, MODE_WRITE_NEW)?;
@@ -53,13 +53,13 @@ pub fn busy_acquire_lock_file_busy_loop(
                         "warning: waiting for prior `lake build` invocation to finish... (remove '{}' if stuck)",
                         lock_file.to_string().as_str()
                     );
-                    lean_calls::init::system::io::stream_put_str_ln(
+                    slean_init::system::init::system::io::stream_put_str_ln(
                         stderr.clone(),
                         LString::new(&msg),
                     )?;
                     flush(&stderr)?;
                 }
-                drop(lean_calls::init::system::io::sleep(300));
+                slean_init::system::init::system::io::sleep(300);
                 first = false;
             }
             r => return r,

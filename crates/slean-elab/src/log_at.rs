@@ -177,7 +177,7 @@ pub fn log_exception_cmd(
                     crate::command::get_ref(m)
                         .unwrap_or_else(|_| lean_types::init::prelude::Syntax::missing()),
                     slean_data::vocab::message_format::string_to_message_data_port(
-                        lean_calls::init::system::io_error::to_string(e),
+                        slean_init::system::init::system::io_error::to_string(e),
                     ),
                 )
             })?;

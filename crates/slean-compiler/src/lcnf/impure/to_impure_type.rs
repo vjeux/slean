@@ -594,7 +594,7 @@ const FILL_CACHE: &str =
 /// `unreachable!` at `line:col` of `decl` in `CoreM` or `MetaM`: Lean's panic report, then the
 /// monad's `Inhabited` default (`throw default`).
 fn unreachable_at<T>(decl: &str, line: usize, col: usize) -> Res<T> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new(MODULE),
         &lean_obj::LString::new(decl),
         Nat::small(line),

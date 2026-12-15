@@ -489,8 +489,8 @@ pub fn patch_uri(s: LString) -> Result<LString, IoError> {
         .fold(0usize, |deepest, m| if m > deepest { m } else { deepest });
     let rest = &path_s[deepest..];
     let p = lean_types::init::system::file_path::FilePath::mk(LString::new(rest));
-    let p = lean_calls::init::system::file_path::normalize(p);
-    Ok(lean_calls::init::system::uri::path_to_uri(p))
+    let p = slean_init::system::init::system::file_path::normalize(p);
+    Ok(slean_init::system::init::system::uri::path_to_uri(p))
 }
 
 /// `Client.patchUris j`: `patchUri` on every string in `j`.
@@ -1249,7 +1249,7 @@ fn process_code_action_(s: &mut St, child: &Child) -> R<()> {
 fn eprintln_str(s: &str) -> R<()> {
     // `instToStringString` is the identity.
     let inst = Value::from_obj(Closure::from_fn(1, |a| a.into_iter().next().unwrap()).into_obj());
-    lean_calls::init::system::io::eprintln::<LString>(inst, LString::new(s))?;
+    slean_init::system::init::system::io::eprintln(inst, ::lean_obj::retype(LString::new(s)))?;
     Ok(())
 }
 
@@ -2016,7 +2016,8 @@ fn run_main(child: &Child, path: &LString, uri: &LString) -> R<()> {
         Notification::mk(LString::new("initialized"), Obj::boxed(0)),
         child,
     )?;
-    let text = lean_calls::init::system::io::read_file(&Value::from_obj(path.clone().into_obj()))?;
+    let text =
+        slean_init::system::init::system::io::read_file(&Value::from_obj(path.clone().into_obj()))?;
     let mut s = St::mk(
         uri.clone(),
         true,

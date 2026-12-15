@@ -405,7 +405,11 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
     let n = p.candidates.len();
     let threads = protocol::branch_threads(p, available_threads());
     let tokens = (0..n)
-        .map(|_| Some(Shared::new(lean_calls::init::system::cancel_token::new())))
+        .map(|_| {
+            Some(Shared::new(
+                slean_init::system::init::system::cancel_token::new(),
+            ))
+        })
         .collect();
     let work = Arc::new(Work {
         parent: parent.clone(),
@@ -430,7 +434,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             w.drain();
             lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
         });
-        let t = lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(prio));
+        let t = slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(prio));
         lean_types::Task::from_obj(t.into_obj())
     };
     // The worker tasks' handles (dropping one would not stop it).
@@ -493,7 +497,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             let late = limit.is_some_and(|l| starts[i].is_some_and(|s| s.elapsed() >= l));
             if late || stop_all {
                 if let Some(tk) = &work.tokens[i] {
-                    lean_calls::init::system::cancel_token::set(tk.get());
+                    slean_init::system::init::system::cancel_token::set(tk.get());
                 }
                 fired[i] = Some(if late { "timeout" } else { "cancelled" });
                 fired_at[i] = Some(Instant::now());

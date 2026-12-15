@@ -223,7 +223,7 @@ pub fn binder_ident_ident(stx: &Syntax) -> Option<Syntax> {
 /// `panic! msg` with the position Lean's `panic!` reports (`mkPanicMessageWithDecl`): the
 /// message, then the default value the caller returns.
 pub fn panic_at(module: &str, decl: &str, line: usize, col: usize, msg: &str) {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new(module),
         &LString::new(decl),
         Nat::small(line),

@@ -660,7 +660,7 @@ pub mod exports {
         f: lean_obj::Obj,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
         if !slean_data::util::importing_flag::initializing() {
-            return Err(lean_calls::init::system::io_error::user_error(
+            return Err(slean_init::system::init::system::io_error::user_error(
                 lean_obj::LString::new(
                     "failed to register equation getter, this kind of extension can only be registered during initialization",
                 ),

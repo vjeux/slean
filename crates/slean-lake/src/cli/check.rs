@@ -39,11 +39,11 @@ fn str_of(o: &Obj) -> &str {
 
 fn println(s: &str) -> Result<(), IoError> {
     let out = lean_calls::init::system::io::get_stdout();
-    lean_calls::init::system::io::stream_put_str_ln(out, LString::new(s)).map(|_| ())
+    slean_init::system::init::system::io::stream_put_str_ln(out, LString::new(s)).map(|_| ())
 }
 
 fn eprint(s: LString) -> Result<(), IoError> {
-    lean_calls::init::system::io::eprint(INST_TO_STRING_STRING.get().clone(), s).map(|_| ())
+    slean_init::system::init::system::io::eprint(::lean_obj::retype(INST_TO_STRING_STRING.get().clone()), ::lean_obj::retype(s)).map(|_| ())
 }
 
 fn user_error(msg: &str) -> IoError {
@@ -88,7 +88,7 @@ pub fn get_lake_home(ctx: &Obj) -> Result<FilePath, IoError> {
 /// `Lake.Check.whichExe exe`: `which exe`'s trimmed answer, nothing when it fails or is empty.
 pub fn which_exe(exe: LString) -> Result<LOption<FilePath>, IoError> {
     let args = spawn_args("which", &[exe.as_str().to_string()], None, vec![]);
-    let Ok(out) = lean_calls::init::system::io::output(args, &LOption::none()) else {
+    let Ok(out) = slean_init::system::init::system::io::output(args, &LOption::none()) else {
         return Ok(LOption::none());
     };
     if out.exit_code() != 0 {
@@ -281,7 +281,7 @@ pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj) -> Result<SpawnArgs, IoError> {
 /// `Lake.Check.runSandBoxedWithStdout spawnArgs`: the run's output (its stderr passed through),
 /// a non-zero exit an error.
 pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError> {
-    let out = lean_calls::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
+    let out = slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
     eprint(out.stderr().clone())?;
     if out.exit_code() != 0 {
         return Err(user_error(&format!(
@@ -354,7 +354,7 @@ fn join(p: &FilePath, sub: &str) -> FilePath {
 /// `.lake` under the project directory, created when missing.
 fn ensure_dot_lake(ctx: &Obj) -> Result<FilePath, IoError> {
     let dot_lake = join(&project_dir(ctx), ".lake");
-    if !lean_calls::init::system::io::path_exists(&dot_lake) {
+    if !slean_init::system::init::system::io::path_exists(&dot_lake) {
         lean_calls::init::system::io::create_dir(&dot_lake)?;
     }
     Ok(dot_lake)
@@ -538,12 +538,12 @@ fn string_to_name(s: &LString) -> Name {
 }
 
 fn eprintln(s: &str) -> Result<(), IoError> {
-    lean_calls::init::system::io::eprintln(INST_TO_STRING_STRING.get().clone(), LString::new(s))
+    slean_init::system::init::system::io::eprintln(::lean_obj::retype(INST_TO_STRING_STRING.get().clone()), ::lean_obj::retype(LString::new(s)))
         .map(|_| ())
 }
 
 fn io_error_str(e: IoError) -> String {
-    lean_calls::init::system::io_error::to_string(e)
+    slean_init::system::init::system::io_error::to_string(e)
         .as_str()
         .to_string()
 }
@@ -719,11 +719,11 @@ fn piped_output(handle: &Obj, args: SpawnArgs) -> Result<(LString, u32), IoError
         )
     });
     // `IO.asTask (prio := .dedicated)`
-    let task = lean_calls::init::system::io::io_as_task::<Obj>(
+    let task = slean_init::system::init::system::io::io_as_task(
         body.into_obj(),
         lean_obj::Nat::from_u64(9),
     );
-    let stderr = lean_calls::init::system::io::handle_read_to_end(child.stderr())?;
+    let stderr = slean_init::system::init::system::io::handle_read_to_end(child.stderr())?;
     let rc = lean_calls::init::system::io::child_wait(&stdio, &child)?;
     // `discard <| IO.ofExcept stdout.get`
     let task = lean_obj::LTask::<Obj>::from_obj(task.into_obj());
@@ -1165,7 +1165,7 @@ fn cannot_run_str(msg: &str) -> Result<u32, IoError> {
 /// `Lake.Check.checkManifest cmd projectDir`: why sandboxed resolution cannot run without the
 /// project's `lake-manifest.json` (the sandbox cannot write it).
 pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Obj>, IoError> {
-    if lean_calls::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json")) {
+    if slean_init::system::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json")) {
         return Ok(LOption::none());
     }
     let rc = cannot_run_str(&format!(
@@ -1214,11 +1214,11 @@ fn module_store(
         };
         let path = FilePath::cast_ref(path).clone();
         let shown = path.to_string().as_str().to_string();
-        if !lean_calls::init::system::io::path_exists(&path) {
+        if !slean_init::system::init::system::io::path_exists(&path) {
             let rc = cannot_run_str(&format!("`lake {cmd} {flag}`: '{shown}' does not exist"))?;
             return Ok(Err(rc));
         }
-        if lean_calls::init::system::io::is_dir(&path) {
+        if slean_init::system::init::system::io::is_dir(&path) {
             let rc = cannot_run_str(&format!("`lake {cmd} {flag}`: '{shown}' is a directory"))?;
             return Ok(Err(rc));
         }
@@ -1532,7 +1532,7 @@ pub fn run_comparator(
         Some(f) => f.clone(),
         None => FilePath::mk(LString::new("comparator.json")),
     };
-    let contents = match lean_calls::init::system::io::read_file(&config_file) {
+    let contents = match slean_init::system::init::system::io::read_file(&config_file) {
         Ok(c) => c,
         Err(e) => {
             return cannot_run_str(&format!(

@@ -167,7 +167,7 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &LeanProcessingContext) ->
 
 /// `{ diagnostics := (← diagnosticsOfHeaderError e.toString) }` for `withHeaderExceptions`.
 fn header_error_snapshot(e: Obj, ctx: &LeanProcessingContext) -> Snapshot {
-    let msg = lean_calls::init::system::io_error::to_string(IoError::from_obj(e));
+    let msg = slean_init::system::init::system::io_error::to_string(IoError::from_obj(e));
     let diagnostics = diagnostics_of_header_error(msg, ctx.to_processing_context());
     snapshot(
         &WITH_HEADER_EXCEPTIONS_DESC,
@@ -648,7 +648,9 @@ fn new_promise<T: Value>() -> lean_types::init::system::promise::Promise<T> {
 fn promise_result<T: Value>(
     prom: &lean_types::init::system::promise::Promise<T>,
 ) -> lean_types::Task<T> {
-    lean_calls::init::system::promise::result_bang(prom)
+    ::lean_obj::retype(slean_init::system::init::system::promise::result_bang(
+        ::lean_obj::retype_ref(prom),
+    ))
 }
 
 /// `prom.resolve a`.
@@ -709,7 +711,7 @@ fn parse_cmd_unchanged(
         return;
     };
     let new_prom = new_promise::<CommandParsedSnapshot>();
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let k = Closure::from_fn_with(
         vec![
             old_next.task().clone().into_obj(),
@@ -756,8 +758,8 @@ fn parse_cmd_unchanged(
             )
         },
     );
-    lean_calls::init::system::io::base_io_chain_task::<CommandResultSnapshot>(
-        old.elab_snap().result_snap().task().clone(),
+    slean_init::system::init::system::io::base_io_chain_task(
+        ::lean_obj::retype(old.elab_snap().result_snap().task().clone()),
         k.into_obj(),
         Nat::small(0),
         true,
@@ -858,7 +860,7 @@ pub fn process_parse_cmd(
     }
     // check for cancellation, most likely during elaboration of previous command, before
     // starting processing of next command
-    if lean_calls::init::system::cancel_token::is_set(&parse_cancel_tk) {
+    if slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk) {
         if let Some(old) = &old_q {
             // all of `old` is discarded, so cancel all of it
             let tree = SnapshotTree::from_obj(
@@ -1061,7 +1063,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     let diagnostics = crate::language::basic::of_message_log(a.msg_log.clone());
     // use per-command cancellation token for elaboration so that cancellation of further
     // commands does not affect current command
-    let elab_cmd_cancel_tk = lean_calls::init::system::cancel_token::new();
+    let elab_cmd_cancel_tk = slean_init::system::init::system::cancel_token::new();
     let elab_snap = CommandElaboratingSnapshot::mk(
         empty_snapshot(&PARSE_CMD_DESC),
         snapshot_task(
@@ -1669,7 +1671,7 @@ fn process_header_body(
         .with_info_state(info_state)
         .with_trace_state(trace_state);
     let prom = new_promise::<CommandParsedSnapshot>();
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     process_parse_cmd(
         LOption::none(),
         parser_state,
@@ -1792,7 +1794,7 @@ fn parse_header_unchanged(
                     let old_processed = HeaderProcessedSnapshot::cast_ref(&caps[3]);
                     let old_proc_success = HeaderProcessedState::cast_ref(&caps[4]);
                     let prom = new_promise::<CommandParsedSnapshot>();
-                    let cancel_tk = lean_calls::init::system::cancel_token::new();
+                    let cancel_tk = slean_init::system::init::system::cancel_token::new();
                     process_parse_cmd(
                         LOption::some(old_cmd),
                         Value::from_obj(caps[1].clone()),
@@ -1994,7 +1996,7 @@ pub fn process_commands(
     old_q: LOption<Prod<InputContext, CommandParsedSnapshot>>,
 ) -> lean_types::Task<CommandParsedSnapshot> {
     let prom = new_promise::<CommandParsedSnapshot>();
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let (old_ictx, old_cmd) = match old_q.get() {
         Some(p) => (
             LOption::some(p.fst().clone()),

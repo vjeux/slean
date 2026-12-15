@@ -10,6 +10,8 @@ repository.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
 slean-config = { path = "../slean-config" }
 slean-image = { path = "../slean-image" }
 # CaDiCaL's command-line application, the multi-call `cadical` (spec 028 DEC-3).

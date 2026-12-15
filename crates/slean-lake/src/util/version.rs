@@ -481,7 +481,7 @@ pub fn of_dir_q(dir: FilePath) -> Result<LOption<Obj>, IoError> {
         "{}/lean-toolchain",
         dir.to_string().as_str()
     )));
-    match lean_calls::init::system::io::read_file(&file) {
+    match slean_init::system::init::system::io::read_file(&file) {
         Ok(text) => {
             let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
             let t = text.as_str().trim_matches(ws);
@@ -961,7 +961,7 @@ pub fn pr_origin() -> LString {
 /// `Lake.ToolchainVer.ofFile? file`: `ofString` of the file's trimmed text, or nothing when it
 /// does not exist; other errors are raised.
 pub fn of_file_q(file: &FilePath) -> Result<LOption<Obj>, IoError> {
-    match lean_calls::init::system::io::read_file(file) {
+    match slean_init::system::init::system::io::read_file(file) {
         Ok(text) => {
             let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
             let t = text.as_str().trim_matches(ws);

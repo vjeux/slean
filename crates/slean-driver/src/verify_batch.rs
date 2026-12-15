@@ -113,7 +113,7 @@ fn replay_file(
     )
     .map(|_| ())
     .map_err(|e| {
-        lean_calls::init::system::io_error::to_string(e)
+        slean_init::system::init::system::io_error::to_string(e)
             .as_str()
             .to_string()
     })
@@ -672,7 +672,7 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
         lean_calls::lean::parser::module::parse_header(input_ctx.clone())
     })
     .map_err(|e| {
-        lean_calls::init::system::io_error::to_string(e)
+        slean_init::system::init::system::io_error::to_string(e)
             .as_str()
             .to_string()
     })?;
@@ -747,7 +747,7 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
                         w.drain();
                         lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
                     });
-                    let t = lean_calls::init::system::io::io_as_task::<Obj>(
+                    let t = slean_init::system::init::system::io::io_as_task(
                         act.into_obj(),
                         Nat::small(PRIO_MAX),
                     );
@@ -795,7 +795,7 @@ fn import_header(
         LOption::none(),
     )
     .map_err(|e| {
-        lean_calls::init::system::io_error::to_string(e)
+        slean_init::system::init::system::io_error::to_string(e)
             .as_str()
             .to_string()
     })?;
@@ -856,7 +856,7 @@ impl Work {
         let (env_after, msgs) = match r {
             Ok(p) => (p.fst().clone(), p.snd().clone()),
             Err(e) => {
-                let e = lean_calls::init::system::io_error::to_string(e);
+                let e = slean_init::system::init::system::io_error::to_string(e);
                 return failure(&s.id, e.as_str(), ms(started));
             }
         };

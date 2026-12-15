@@ -106,7 +106,7 @@ pub fn add_builtin_linter_set(
     type Entries = LArray<lean_types::Prod<Name, NameSet>>;
     let r = lean_obj::monad::LeanRef::<Entries>::new(BUILTIN_LINTER_SETS_REF.get().clone())
         .ok_or_else(|| {
-            lean_calls::init::system::io_error::user_error(LString::new("not an IO.Ref"))
+            slean_init::system::init::system::io_error::user_error(LString::new("not an IO.Ref"))
         })?;
     r.modify(|a| a.push(lean_types::Prod::new(set_name, linter_names)));
     Ok(())
@@ -157,7 +157,9 @@ pub fn add_env_linter_option(
     let r = lean_obj::monad::LeanRef::<LArray<lean_obj::Obj>>::new(
         ENV_LINTER_OPTIONS_REF.get().clone(),
     )
-    .ok_or_else(|| lean_calls::init::system::io_error::user_error(LString::new("not an IO.Ref")))?;
+    .ok_or_else(|| {
+        slean_init::system::init::system::io_error::user_error(LString::new("not an IO.Ref"))
+    })?;
     r.modify(|a| a.push(opt));
     Ok(())
 }

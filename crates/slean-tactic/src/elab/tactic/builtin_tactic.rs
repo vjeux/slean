@@ -1286,7 +1286,7 @@ pub fn eval_sleep(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 .modulo(&lean_obj::Nat::from_u64(1u64 << 32))
                 .to_u64()
                 .unwrap_or(0) as u32;
-            let _ = lean_calls::init::system::io::sleep(m);
+            let _ = slean_init::system::init::system::io::sleep(m);
             Ok(())
         }
     }

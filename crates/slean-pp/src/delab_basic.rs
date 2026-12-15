@@ -1496,7 +1496,7 @@ pub fn delab_core<T>(
                             Ok((r?, st.infos().clone()))
                         },
                         |m, _| {
-                            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                                 &LString::new("Lean.PrettyPrinter.Delaborator.Basic"),
                                 &LString::new("Lean.PrettyPrinter.delabCore"),
                                 Nat::small(534),

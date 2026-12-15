@@ -456,7 +456,7 @@ fn io_err(
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::ContextApi as _;
     let msg = slean_data::vocab::message::message_of_format(Format::text(
-        lean_calls::init::system::io_error::to_string(e),
+        slean_init::system::init::system::io_error::to_string(e),
     ));
     lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
 }
@@ -706,7 +706,7 @@ pub fn elab_idbg_core(
             ("type", expr_to_json(abstracted_type.clone())),
             ("value", expr_to_json(abstracted_value.clone())),
         ]);
-        let cancel_tk = lean_calls::init::system::cancel_token::new();
+        let cancel_tk = slean_init::system::init::system::cancel_token::new();
         // the action runs on another thread: what it captures is shared (PORTING.md)
         let (site_sh, json_sh, ref_sh) = (
             lean_obj::Shared::new(site_id.clone()),
@@ -723,7 +723,7 @@ pub fn elab_idbg_core(
                 let res = idbg_server(site_sh.get(), json_sh.get().clone()).map_err(|e| {
                     lean_types::lean::exception::Exception::error(
                         core_ref,
-                        slean_data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_calls::init::system::io_error::to_string(e))),
+                        slean_data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(slean_init::system::init::system::io_error::to_string(e))),
                     )
                 })?;
                 if let Some(result) = res.get() {
@@ -1444,7 +1444,7 @@ pub fn idbg_client_loop_impl(
     let addr = SocketAddress::v4(SocketAddressV4::mk(ipv4_of_parts(127, 0, 0, 1), port));
     loop {
         if let Err(e) = idbg_client_exchange(&base_env, &addr, &apply) {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             if !msg.as_str().contains("connection refused") {
                 let line = LString::new(&format!("idbg client: {}", msg.as_str()));
                 let _ = lean_calls::init::system::io::eprintln_aux(line);

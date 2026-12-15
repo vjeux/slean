@@ -37,14 +37,14 @@ pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
         None => {
             let inst: lean_types::init::prelude::Inhabited<MVarId> =
                 lean_obj::Value::from_obj(lean_obj::Obj::boxed(0));
-            lean_calls::init::util::panic_with_pos_with_decl(
-                &inst,
+            ::lean_obj::retype(slean_init::system::init::util::panic_with_pos_with_decl(
+                ::lean_obj::retype_ref(&inst),
                 &lean_obj::LString::new("Init.Data.Option.BasicAux"),
                 &lean_obj::LString::new("Option.get!"),
                 lean_obj::Nat::small(22),
                 lean_obj::Nat::small(14),
                 &lean_obj::LString::new("value is none"),
-            )
+            ))
         }
     }
 }

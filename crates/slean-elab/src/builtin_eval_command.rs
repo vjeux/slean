@@ -783,7 +783,7 @@ pub fn add_and_compile_expr_for_eval(
     )?;
     let env = m.inner().inner().with_state(|st| st.env().clone());
     if !slean_env::environment::contains(env, priv_name.clone(), true) {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.BuiltinEvalCommand"),
             &LString::new(
                 "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.addAndCompileExprForEval",
@@ -917,7 +917,7 @@ fn run_evaluated(m: &mut CommandM<'_>, mc: EvalMonad, mf: &lean_obj::Obj) -> R<l
                             use lean_types::lean::core_m::ContextApi as _;
                             let r = tm.inner().inner().ctx().r#ref().clone();
                             let e = <lean_types::init::system::io_error::Error as lean_obj::Value>::from_obj(e);
-                            let s = lean_calls::init::system::io_error::to_string(e);
+                            let s = slean_init::system::init::system::io_error::to_string(e);
                             let msg = slean_data::vocab::message::message_of_format(
                                 lean_types::init::data::format::basic::Format::text(s),
                             );

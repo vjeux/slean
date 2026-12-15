@@ -122,7 +122,7 @@ fn core_env(m: &CoreM<'_>) -> LeanEnvironment {
 
 /// `liftIOCore`'s conversion of an `IO.Error` at the current ref.
 fn io_exception(m: &CoreM<'_>, err: lean_types::init::system::io_error::Error) -> Exception {
-    let s = lean_calls::init::system::io_error::to_string(err);
+    let s = slean_init::system::init::system::io_error::to_string(err);
     Exception::error(
         slean_core::rt::core_m::CoreOps::ref_(m),
         slean_data::vocab::message_format::string_to_message_data_port(s),

@@ -371,7 +371,7 @@ pub mod generic {
                     // `panic! "expected constructor"`, then `pure default`.
                     let inst: lean_types::init::prelude::Inhabited<Obj> =
                         Value::from_obj(Obj::boxed(0));
-                    let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
+                    let _: Obj = slean_init::system::init::util::panic_with_pos_with_decl(
                         &inst,
                         &lean_obj::LString::new("Lean.Meta.Match.MatcherApp.Basic"),
                         &lean_obj::LString::new("Lean.Meta.matchMatcherApp?"),

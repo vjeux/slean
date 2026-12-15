@@ -534,7 +534,7 @@ pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
     let core = slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
         .get()
         .clone();
-    let inner = lean_calls::init::control::state_ref::inst_monad(core);
+    let inner = slean_init::system::init::control::state_ref::inst_monad(core);
     let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
     let app: Applicative<Obj> = i.to_applicative().clone();
     let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(

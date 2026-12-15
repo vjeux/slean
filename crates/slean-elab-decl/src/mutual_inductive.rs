@@ -4485,7 +4485,7 @@ fn lift_io_error(m: &mut TermM<'_>, err: lean_types::init::system::io_error::Err
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let rf = m.inner().inner().ctx().r#ref().clone();
     let msg = slean_data::vocab::message::message_of_format(Format::text(
-        lean_calls::init::system::io_error::to_string(err),
+        slean_init::system::init::system::io_error::to_string(err),
     ));
     Exception::error(rf, msg)
 }

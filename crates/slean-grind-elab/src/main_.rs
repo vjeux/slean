@@ -1267,7 +1267,7 @@ fn grind_trace_script(
     ) {
         Ok(a) => a,
         Err(err) => {
-            let msg = lean_calls::init::system::io_error::to_string(err);
+            let msg = slean_init::system::init::system::io_error::to_string(err);
             let r = crate::runtime::core_ctx(gt).r#ref().clone();
             return Err(<lean_types::lean::exception::Exception as lean_types::lean::exception::ExceptionApi>::error(
                 r,

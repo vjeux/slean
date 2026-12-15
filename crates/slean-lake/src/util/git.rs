@@ -118,13 +118,13 @@ fn with_args<T>(args: &LArray<LString>, f: impl FnOnce(&[&str]) -> T) -> T {
 
 /// `Lake.GitRepo.dirExists`.
 pub fn dir_exists(repo: &Obj) -> bool {
-    lean_calls::init::system::io::is_dir(dir(repo))
+    slean_init::system::init::system::io::is_dir(dir(repo))
 }
 
 /// `Lake.GitRepo.gitExists`: whether `dir/.git` exists.
 pub fn git_exists(repo: Obj) -> bool {
     let p = crate::config::module::join(&s(dir(&repo)), ".git");
-    lean_calls::init::system::io::path_exists(&FilePath::mk(LString::new(&p)))
+    slean_init::system::init::system::io::path_exists(&FilePath::mk(LString::new(&p)))
 }
 
 /// `Lake.GitRepo.captureGit args repo`.

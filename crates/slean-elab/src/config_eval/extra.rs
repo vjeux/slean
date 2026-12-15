@@ -79,7 +79,7 @@ pub fn eval_set_options(
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use lean_types::lean::core_m::ContextApi as _;
         let msg = slean_data::vocab::message::message_of_format(Format::text(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
     })?;

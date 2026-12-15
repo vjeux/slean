@@ -78,7 +78,7 @@ fn wait_task<T: Value>(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), CaptureError> {
     loop {
-        if lean_calls::init::system::io::has_finished(t) {
+        if slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(t)) {
             return Ok(());
         }
         if cancelled() {
@@ -359,7 +359,7 @@ pub fn capture(
     slean_elab::info_tree::main::context_info_run_meta_m(ci, lctx, act.into_obj()).map_err(
         |e| {
             CaptureError::Internal(
-                lean_calls::init::system::io_error::to_string(e)
+                slean_init::system::init::system::io_error::to_string(e)
                     .as_str()
                     .into(),
             )
@@ -795,7 +795,7 @@ fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(),
     slean_env::replay::kernel_replay(&new_constants, kbefore)
         .map(|_| ())
         .map_err(|e| {
-            lean_calls::init::system::io_error::to_string(e)
+            slean_init::system::init::system::io_error::to_string(e)
                 .as_str()
                 .to_string()
         })
@@ -990,14 +990,14 @@ pub fn run_candidate(
         parent.term_state.get().clone(),
     );
     let interrupted =
-        cancel.is_some_and(|tk| lean_calls::init::system::cancel_token::is_set(tk.get()));
+        cancel.is_some_and(|tk| slean_init::system::init::system::cancel_token::is_set(tk.get()));
     let r = match r {
         Ok(r) => r,
         Err(e) => {
             out.error = Some(if interrupted {
                 INTERRUPTED.to_string()
             } else {
-                lean_calls::init::system::io_error::to_string(e)
+                slean_init::system::init::system::io_error::to_string(e)
                     .as_str()
                     .to_string()
             });

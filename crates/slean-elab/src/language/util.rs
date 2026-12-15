@@ -105,7 +105,7 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
                     Err(e) => {
                         // `MonadLift IO CoreM`: the error's string at the current reference.
                         let r = m.ctx().r#ref().clone();
-                        let s = lean_calls::init::system::io_error::to_string(e);
+                        let s = slean_init::system::init::system::io_error::to_string(e);
                         return Err(Exception::error(r, of_text_string(s)));
                     }
                 };

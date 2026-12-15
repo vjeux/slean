@@ -164,7 +164,7 @@ pub fn add_builtin_handler(
             r.modify(|m| m.insert(lean_containers::name::quick_cmp, key, h));
             Ok(())
         }
-        None => Err(lean_calls::init::system::io_error::user_error(
+        None => Err(slean_init::system::init::system::io_error::user_error(
             LString::new("builtinHandlersRef is not an IO.Ref"),
         )),
     }

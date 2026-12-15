@@ -532,7 +532,7 @@ fn embed_at(embeds: &LArray<EmbedFmt>, n: &Nat) -> EmbedFmt {
     match n.to_u64().and_then(|i| embeds.get(i as usize)) {
         Some(e) => e.clone(),
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.GetElem"),
                 &LString::new("getElem!"),
                 Nat::small(0),
@@ -616,7 +616,7 @@ pub fn msg_to_interactive_diagnostic(
     let message = match msg_to_interactive(m.data().clone(), has_widgets, Nat::small(0)) {
         Ok(msg) => msg,
         Err(ex) => {
-            let s = lean_calls::init::system::io_error::to_string(ex);
+            let s = slean_init::system::init::system::io_error::to_string(ex);
             TaggedText::text(LString::new(&format!(
                 "[error when printing message: {}]",
                 s.as_str()

@@ -95,7 +95,7 @@ fn quote_array(elems: LArray<TSyntax>) -> TSyntax {
 }
 
 fn panic_message(decl: &str, line: u64, col: u64, msg: &str) -> LString {
-    lean_calls::init::util::mk_panic_message_with_decl(
+    slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Elab.Quotation"),
         &LString::new(decl),
         Nat::from_u64(line),
@@ -299,7 +299,7 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
                         use lean_types::lean::core_m::ContextApi as _;
                         let r = m.inner().inner().ctx().r#ref().clone();
                         let msg = slean_data::vocab::message::message_of_format(Format::text(
-                            lean_calls::init::system::io_error::to_string(e),
+                            slean_init::system::init::system::io_error::to_string(e),
                         ));
                         return Err(Exception::error(r, msg));
                     }

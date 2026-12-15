@@ -631,7 +631,7 @@ pub fn fvar_alias_info_format(
 /// `CustomInfo.format info`: `[CustomInfo(typeName)]`.
 pub fn custom_info_format(info: lean_types::lean::elab::info_tree::types::CustomInfo) -> Format {
     use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
-    let ty = lean_calls::init::dynamic::dynamic_type_name_impl(info.value());
+    let ty = slean_init::system::init::dynamic::dynamic_type_name_impl(info.value());
     fapp(fapp(ftext("[CustomInfo("), fname(ty)), ftext(")]"))
 }
 
@@ -1130,7 +1130,7 @@ pub fn delab_term_info_doc_string_q(
     match lean_obj::closure::decode_est_out(r) {
         Ok(s) => Ok(LOption::some(LString::from_obj(s))),
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(
+            let msg = slean_init::system::init::system::io_error::to_string(
                 lean_types::init::system::io_error::Error::from_obj(e),
             );
             Ok(LOption::some(LString::new(&format!(
@@ -3296,7 +3296,7 @@ pub fn assign_info_hole_id_assign(
 
 static ASSIGN_INFO_HOLE_ID_PANIC: lean_obj::LeanLazy<lean_obj::LString> = lean_obj::LeanLazy::new(
     || {
-        lean_calls::init::util::mk_panic_message_with_decl(
+        slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.InfoTree.Main"),
             &lean_obj::LString::new("Lean.Elab.assignInfoHoleId"),
             Nat::from_u64(384),

@@ -135,7 +135,7 @@ pub(crate) fn emit_c(env: Environment, mod_name: Name, ir_file: &str) -> IoResul
         let msg = slean_data::vocab::message_format::message_to_string(
             slean_env::exception::to_message_data(e.clone()),
         );
-        lean_calls::init::system::io_error::user_error(msg)
+        slean_init::system::init::system::io_error::user_error(msg)
     })
 }
 

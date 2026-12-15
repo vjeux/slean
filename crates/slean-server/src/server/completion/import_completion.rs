@@ -412,17 +412,17 @@ fn modules_in_dir(
     for entry in lean_calls::init::system::io::read_dir(dir)?.iter() {
         let name = entry.file_name().clone();
         // `DirEntry.path`: `root / fileName`.
-        let path = lean_calls::init::system::file_path::join(
+        let path = slean_init::system::init::system::file_path::join(
             entry.root().clone(),
             lean_types::init::system::file_path::FilePath::mk(name.clone()),
         );
         if io_calls::is_dir(&path) {
             modules_in_dir(&path, &Name::str(pre.clone(), name), out)?;
-        } else if lean_calls::init::system::file_path::extension(path.clone())
+        } else if slean_init::system::init::system::file_path::extension(path.clone())
             .get()
             .is_some_and(|e| e.as_str() == "lean")
         {
-            let stem = lean_calls::init::system::file_path::with_extension(
+            let stem = slean_init::system::init::system::file_path::with_extension(
                 lean_types::init::system::file_path::FilePath::mk(name),
                 &lean_obj::LString::new(""),
             );

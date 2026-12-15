@@ -177,7 +177,7 @@ pub fn init_fn_lam_5(builtin: Obj, nil: Obj, entries: &Obj, ctx: &Obj) -> Obj {
             let c = r.ctor().expect("Except: a constructor object");
             if c.tag() == 0 {
                 let msg = lean_obj::LString::from_obj(c.field(0).clone());
-                let err = lean_calls::init::system::io_error::user_error(msg);
+                let err = slean_init::system::init::system::io_error::user_error(msg);
                 return lean_obj::closure::est_out(Err(err.into_obj()));
             }
             folders = folders.insert(e.decl_name().clone(), c.field(0).clone());

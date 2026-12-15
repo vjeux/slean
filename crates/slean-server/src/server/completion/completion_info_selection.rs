@@ -107,7 +107,7 @@ fn get_bang(o: lean_types::Option<PosRaw>) -> PosRaw {
     match o.get() {
         Some(p) => p.clone(),
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),
                 Nat::small(22),

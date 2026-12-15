@@ -349,7 +349,7 @@ pub mod private_entries {
         if !m.with_state(|s| s.xs().iter().any(|x| x == rhs)) {
             let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
                 lean_obj::Value::from_obj(lean_obj::Obj::boxed(0));
-            let _: lean_obj::Obj = lean_calls::init::util::panic_with_pos_with_decl(
+            let _: lean_obj::Obj = slean_init::system::init::util::panic_with_pos_with_decl(
                 &inst,
                 &lean_obj::LString::new("Lean.Meta.Match.SimpH"),
                 &lean_obj::LString::new(

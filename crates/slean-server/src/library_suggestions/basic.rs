@@ -300,7 +300,7 @@ pub fn relevant_constants_of_each_unsafe(
     for e in es.iter() {
         if out.len().is_multiple_of(64)
             && let Some(tk) = cancel_tk_q.get()
-            && lean_calls::init::system::cancel_token::is_set(tk)
+            && slean_init::system::init::system::cancel_token::is_set(tk)
         {
             // `throwInterruptException`.
             use lean_types::lean::exception::ExceptionApi as _;

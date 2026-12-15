@@ -95,7 +95,7 @@ fn spawn(
             .send(Event::Done);
         lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
     });
-    let t = lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+    let t = slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
     drop(t);
 }
 

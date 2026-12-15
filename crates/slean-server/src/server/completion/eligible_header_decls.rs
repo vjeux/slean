@@ -302,7 +302,9 @@ pub fn init_fn_eligible_header_decls_mutex() -> Result<
     lean_types::lean_std::sync::mutex::Mutex<lean_types::Option<HashMap<Name, EligibleDecl>>>,
     lean_types::init::system::io_error::Error,
 > {
-    Ok(lean_calls::lean_std::sync::mutex::mutex_new(
-        lean_types::Option::<HashMap<Name, EligibleDecl>>::none(),
+    Ok(::lean_obj::retype(
+        slean_init::system::lean_std::sync::mutex::mutex_new(::lean_obj::retype(
+            lean_types::Option::<HashMap<Name, EligibleDecl>>::none(),
+        )),
     ))
 }

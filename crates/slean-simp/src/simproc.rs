@@ -557,7 +557,7 @@ fn user_name_string(decl_name: &Name) -> String {
 
 /// `throw (IO.userError msg)`.
 fn user_error<T>(msg: String) -> IoRes<T> {
-    Err(lean_calls::init::system::io_error::user_error(
+    Err(slean_init::system::init::system::io_error::user_error(
         lean_obj::LString::new(&msg),
     ))
 }
@@ -1019,7 +1019,7 @@ pub fn simprocs_add(
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let r = c.ctx().r#ref().clone();
                 let msg = slean_data::vocab::message::message_of_format(Format::text(
-                    lean_calls::init::system::io_error::to_string(err),
+                    slean_init::system::init::system::io_error::to_string(err),
                 ));
                 return Err(lean_types::lean::exception::Exception::error(r, msg));
             }
@@ -1218,7 +1218,7 @@ pub fn add_simproc_attr_core(
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let r = c.ctx().r#ref().clone();
             let msg = slean_data::vocab::message::message_of_format(Format::text(
-                lean_calls::init::system::io_error::to_string(err),
+                slean_init::system::init::system::io_error::to_string(err),
             ));
             return Err(lean_types::lean::exception::Exception::error(r, msg));
         }

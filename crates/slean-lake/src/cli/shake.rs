@@ -785,7 +785,7 @@ fn eprintln(s: &str) -> Result<(), IoError> {
 
 /// `throw <| IO.userError msg`.
 fn user_error<T>(msg: &str) -> Result<T, IoError> {
-    Err(lean_calls::init::system::io_error::user_error(
+    Err(slean_init::system::init::system::io_error::user_error(
         LString::new(msg),
     ))
 }
@@ -946,14 +946,14 @@ fn syntax_string(stx: &Obj) -> String {
 
 /// `panic! msg` at a source position: Lean's panic message (the result is the default).
 fn panic_at(module: &str, decl: &str, line: u64, col: u64, msg: &str) {
-    let _: LString = lean_calls::init::util::panic_with_pos_with_decl(
-        &lean_types::init::prelude::Inhabited::mk(LString::new("")),
+    let _: LString = ::lean_obj::retype(slean_init::system::init::util::panic_with_pos_with_decl(
+        &lean_types::init::prelude::Inhabited::mk(::lean_obj::retype(LString::new(""))),
         &LString::new(module),
         &LString::new(decl),
         Nat::from_u64(line),
         Nat::from_u64(col),
         &LString::new(msg),
-    );
+    ));
 }
 
 /// `Lake.Shake.decodeImport stx` (private): the import an import command denotes.
@@ -1765,7 +1765,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
                     false,
                 )?;
             }
-            Err(e) => println(lean_calls::init::system::io_error::to_string(e.clone()).as_str())?,
+            Err(e) => println(slean_init::system::init::system::io_error::to_string(e.clone()).as_str())?,
         }
     }
     if !args.fix {

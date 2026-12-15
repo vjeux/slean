@@ -475,12 +475,12 @@ pub fn lrat_bitblaster(
                 let Blasted::Lean(entry) = &blasted else {
                     unreachable!("graphviz takes Lean's AIG")
                 };
-                let path = lean_calls::init::system::file_path::join(
+                let path = slean_init::system::init::system::file_path::join(
                     lean_types::init::system::file_path::FilePath::mk(LString::new(".")),
                     lean_types::init::system::file_path::FilePath::mk(LString::new("aig.gv")),
                 );
                 let gv = to_graphviz(entry.clone().into_obj());
-                let r = lean_calls::init::system::io::write_file(&path, &gv);
+                let r = slean_init::system::init::system::io::write_file(&path, &gv);
                 lift_io_lemma(m, r)?;
             }
             let cnf = with_trace_node(
@@ -617,7 +617,7 @@ fn lift_io_lemma<T>(
 ) -> Res<T> {
     use slean_core::rt::core_m::CoreOps;
     r.map_err(|e| {
-        let s = lean_calls::init::system::io_error::to_string(e);
+        let s = slean_init::system::init::system::io_error::to_string(e);
         Exception::error(m.meta_m_mut().inner_mut().ref_(), of_text(s.as_str()))
     })
 }

@@ -1135,7 +1135,7 @@ impl Engine for LeanEngine {
             Ok(b) => b,
             Err(e) => {
                 // As `lean_main` reports an uncaught `IO` error.
-                let msg = lean_calls::init::system::io_error::to_string(e);
+                let msg = slean_init::system::init::system::io_error::to_string(e);
                 eprintln!("uncaught exception: {}", msg.as_str());
                 if let Some(p) = prev {
                     self.to_free.push(p);

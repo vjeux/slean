@@ -53,7 +53,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
         Err(e) => {
             // `IO` errors lift into `CoreM` as `throwError (toString e)` at the current ref.
             let msg = slean_core::rt::message::of_text_string(
-                lean_calls::init::system::io_error::to_string(e),
+                slean_init::system::init::system::io_error::to_string(e),
             );
             return Err(lean_types::lean::exception::ExceptionApi::error(
                 c.ctx().r#ref().clone(),
@@ -61,14 +61,14 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
             ));
         }
     };
-    let parent = match lean_calls::init::system::file_path::parent(app)
+    let parent = match slean_init::system::init::system::file_path::parent(app)
         .get()
         .cloned()
     {
         Some(p) => p,
         None => lean_calls::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(FilePath::mk(LString::new(""))),
-            lean_calls::init::util::mk_panic_message_with_decl(
+            slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),
                 Nat::small(14),
@@ -77,11 +77,11 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
             ),
         ),
     };
-    let cadical = lean_calls::init::system::file_path::with_extension(
-        lean_calls::init::system::file_path::join(parent, FilePath::mk(LString::new("cadical"))),
+    let cadical = slean_init::system::init::system::file_path::with_extension(
+        slean_init::system::init::system::file_path::join(parent, FilePath::mk(LString::new("cadical"))),
         lean_calls::init::system::file_path::EXE_EXTENSION.get(),
     );
-    if lean_calls::init::system::io::path_exists(&cadical) {
+    if slean_init::system::init::system::io::path_exists(&cadical) {
         Ok(cadical)
     } else {
         Ok(FilePath::mk(LString::new("cadical")))

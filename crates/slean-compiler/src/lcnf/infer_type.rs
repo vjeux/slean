@@ -38,7 +38,7 @@ lean_obj::global! {
 /// `panic! msg` at `decl` (line, column) of InferType.lean: the panic message, then the default
 /// expression.
 fn panic_msg(decl: &str, line: u64, col: u64, text: &str) -> Expr {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Compiler.LCNF.InferType"),
         &LString::new(decl),
         Nat::from_u64(line),

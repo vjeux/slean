@@ -520,7 +520,7 @@ fn lift_io<T>(
         let core = grind_core(m);
         let r = slean_core::rt::core_m::CoreOps::ref_(core);
         let msg = slean_core::rt::imports::string_to_message_data(
-            lean_calls::init::system::io_error::to_string(e),
+            slean_init::system::init::system::io_error::to_string(e),
         );
         Exception::error(r, msg)
     })

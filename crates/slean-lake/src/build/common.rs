@@ -391,7 +391,7 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
     let mut log = Log::of(log);
-    let r = match lean_calls::init::system::io::read_file(&p) {
+    let r = match slean_init::system::init::system::io::read_file(&p) {
         Ok(contents) => match parse_metadata(contents) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
@@ -401,7 +401,7 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
         },
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(Obj::boxed(0)),
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             Err(log.error(&format!(
                 "{}: read failed: {}",
                 path_string(&p),
@@ -416,7 +416,7 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
     create_parent_dirs(p.clone())?;
     let text = pretty(&metadata_to_json(data));
-    lean_calls::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
+    slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
 }
 
 /// `Lake.writeFetchTrace path inputHash outputs`.
@@ -456,7 +456,7 @@ fn hash_file(file: &FilePath) -> FilePath {
 pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     let hf = hash_file(&file);
     create_parent_dirs(hf.clone())?;
-    lean_calls::init::system::io::write_file(&hf, &trace::to_string_port(hash)).map(|_| ())
+    slean_init::system::init::system::io::write_file(&hf, &trace::to_string_port(hash)).map(|_| ())
 }
 
 /// `Lake.cacheFileHash file text`.
@@ -488,7 +488,7 @@ fn fetch_hash_in(m: &mut JobM<'_>, file: &FilePath, text: bool) -> Result<u64, F
     }
     let hash = m.log.io(trace::compute_file_hash(file, text))?;
     m.log.io(create_parent_dirs(hf.clone()))?;
-    m.log.io(lean_calls::init::system::io::write_file(
+    m.log.io(slean_init::system::init::system::io::write_file(
         &hf,
         &trace::to_string_port(hash),
     ))?;
@@ -560,12 +560,12 @@ pub(crate) fn save_artifact_in(
     use_local: bool,
 ) -> Result<Obj, IoError> {
     let (hash, contents) = if text {
-        let contents = lean_calls::init::system::io::read_file(file)?;
+        let contents = slean_init::system::init::system::io::read_file(file)?;
         let normalized = trace::crlf_to_lf(contents.as_str()).into_owned();
         let normalized = LString::new(&normalized);
         (trace::of_string(&normalized), Ok(normalized))
     } else {
-        let contents = lean_calls::init::system::io::read_bin_file(file)?;
+        let contents = slean_init::system::init::system::io::read_bin_file(file)?;
         let bytes = lean_obj::LByteArray::cast_ref(contents.as_obj());
         let hash = trace::mix(trace::NIL, slean_rt_std::array::byte_array_hash(bytes));
         (hash, Err(contents))
@@ -578,7 +578,7 @@ pub(crate) fn save_artifact_in(
         &path_string(&rel),
     ));
     set_read_only(file, !text && exe)?;
-    if !lean_calls::init::system::io::path_exists(&cache_file) {
+    if !slean_init::system::init::system::io::path_exists(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
         match &contents {
             Ok(normalized) => write_file_if_new(&cache_file, normalized)?,
@@ -615,7 +615,7 @@ pub fn save_artifact(
     use_local: bool,
 ) -> Result<Obj, IoError> {
     save_artifact_in(cache, &file, ext, text, exe, use_local).map_err(|e| {
-        let msg = lean_calls::init::system::io_error::to_string(e);
+        let msg = slean_init::system::init::system::io_error::to_string(e);
         IoError::user_error(LString::new(&format!(
             "failed to cache artifact: {}",
             msg.as_str()
@@ -652,7 +652,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
         let art_path = FilePath::cast_ref(field(&art, 1)).clone();
-        if !lean_calls::init::system::io::path_exists(&file) {
+        if !slean_init::system::init::system::io::path_exists(&file) {
             log.push(
                 TRACE,
                 &format!("found artifact in cache: {}", path_string(&art_path)),
@@ -660,7 +660,7 @@ pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
             log.io(create_parent_dirs(file.clone()))?;
             match lean_calls::init::system::io::hard_link(&art_path, &file) {
                 Err(e) => {
-                    let msg = lean_calls::init::system::io_error::to_string(e);
+                    let msg = slean_init::system::init::system::io_error::to_string(e);
                     log.push(
                         TRACE,
                         &format!(
@@ -917,7 +917,7 @@ pub(crate) fn build_action_in(
     ));
     if m.no_build() {
         m.set_wants_rebuild();
-        let exists = lean_calls::init::system::io::path_exists(trace_file);
+        let exists = slean_init::system::init::system::io::path_exists(trace_file);
         if exists {
             let null = Json::from_obj(Obj::boxed(0));
             let data = of_build_core(dep_trace, null, LArray::<Obj>::new().into_obj());
@@ -1100,7 +1100,7 @@ pub(crate) fn build_file_prime_in(
     let trace_file = path(&format!("{}.trace", path_string(&file)));
     let ce = lean_obj::closure::Closure::from_fn(2, |args| {
         let p = FilePath::cast_ref(&args[0]);
-        Obj::boxed(usize::from(lean_calls::init::system::io::path_exists(p)))
+        Obj::boxed(usize::from(slean_init::system::init::system::io::path_exists(p)))
     })
     .into_obj();
     let gm = lean_obj::closure::Closure::from_fn(2, |args| {
@@ -1231,7 +1231,7 @@ pub(crate) fn resolve_artifact_in(
                     return Err(Failed(pos));
                 }
                 if let Err(e) = set_read_only(&p, exe) {
-                    let e = lean_calls::init::system::io_error::to_string(e);
+                    let e = slean_init::system::init::system::io_error::to_string(e);
                     m.log.push(
                         2, // warning
                         &format!(
@@ -1243,7 +1243,7 @@ pub(crate) fn resolve_artifact_in(
                 match trace::get_file_m_time(&p) {
                     Ok(mtime) => Ok(art(mtime.into_obj())),
                     Err(e) => {
-                        let e = lean_calls::init::system::io_error::to_string(e);
+                        let e = slean_init::system::init::system::io_error::to_string(e);
                         Err(m.log.error(&format!(
                             "download succeeded, but artifact failed to resolve: {}",
                             e.as_str()
@@ -1255,7 +1255,7 @@ pub(crate) fn resolve_artifact_in(
             r.map_err(|_| Failed(ini))
         }
         Err(e) => {
-            let e = lean_calls::init::system::io_error::to_string(e);
+            let e = slean_init::system::init::system::io_error::to_string(e);
             Err(m.log.error(&format!(
                 "failed to retrieve artifact from cache: {}",
                 e.as_str()
@@ -1377,7 +1377,7 @@ pub(crate) fn get_artifacts_using_trace_in(
                     LOption::none(),
                     false,
                 ) {
-                    let e = lean_calls::init::system::io_error::to_string(e);
+                    let e = slean_init::system::init::system::io_error::to_string(e);
                     m.log.push(
                         2,
                         &format!("could not write outputs to cache: {}", e.as_str()),
@@ -1565,7 +1565,7 @@ pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -
 fn file_instances() -> (Obj, Obj) {
     let ce = Closure::from_fn(2, |args| {
         let p = FilePath::cast_ref(&args[0]);
-        Obj::boxed(usize::from(lean_calls::init::system::io::path_exists(p)))
+        Obj::boxed(usize::from(slean_init::system::init::system::io::path_exists(p)))
     })
     .into_obj();
     let gm = Closure::from_fn(2, |args| {
@@ -1674,7 +1674,7 @@ fn build_artifact_in(
             }
             Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(art),
             Err(e) => {
-                let e = lean_calls::init::system::io_error::to_string(e);
+                let e = slean_init::system::init::system::io_error::to_string(e);
                 Err(m.log.error(&format!(
                     "failed to retrieve artifact modification time: {}",
                     e.as_str()

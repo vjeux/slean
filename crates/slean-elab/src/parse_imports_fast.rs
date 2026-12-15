@@ -648,7 +648,7 @@ pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
             Ok(res) => PrintImportResult::mk(LOption::some(res), LArray::new()),
             Err(e) => PrintImportResult::mk(
                 LOption::none(),
-                LArray::new().push(lean_calls::init::system::io_error::to_string(e)),
+                LArray::new().push(slean_init::system::init::system::io_error::to_string(e)),
             ),
         });
     }

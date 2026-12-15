@@ -559,7 +559,7 @@ fn visit_struct_body(
                     .cloned()
             else {
                 // `panic!`: Lean reports it and the loop goes on.
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.ConfigEval.DeriveEvalConfigItem"),
                     &LString::new(
                         "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.visitStruct",

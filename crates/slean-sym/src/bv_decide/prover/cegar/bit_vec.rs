@@ -78,7 +78,7 @@ fn lift_io<T>(
 ) -> Res<T> {
     use slean_core::rt::trace::MetaStack;
     r.map_err(|e| {
-        let s = lean_calls::init::system::io_error::to_string(e);
+        let s = slean_init::system::init::system::io_error::to_string(e);
         use lean_types::lean::core_m::ContextApi as _;
         Exception::error(
             d.meta_m_mut().inner_mut().ctx().r#ref().clone(),
@@ -160,7 +160,7 @@ pub fn run_sat_solver(
             .get()
             .cloned();
         if let Some(tk) = cancel
-            && lean_calls::init::system::cancel_token::is_set_export(tk)
+            && slean_init::system::init::system::cancel_token::is_set_export(tk)
         {
             crate::cadical::basic::solver_terminate(solver);
             return Err(Exception::internal(
@@ -172,7 +172,7 @@ pub fn run_sat_solver(
                 ),
             ));
         }
-        let _ = lean_calls::init::system::io::sleep(sleep_ms as u32);
+        let _ = slean_init::system::init::system::io::sleep(sleep_ms as u32);
         super::basic::consume_solver_time(d, &Nat::from_u64(sleep_ms));
         if sleep_ms < max_sleep_ms {
             sleep_ms *= 2;
@@ -275,11 +275,11 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
             ::lean_obj::retype(entry.clone()),
         );
         use lean_types::init::system::file_path::{FilePath, FilePathApi};
-        let path = lean_calls::init::system::file_path::join(
+        let path = slean_init::system::init::system::file_path::join(
             FilePath::mk(LString::new(".")),
             FilePath::mk(LString::new("aig.gv")),
         );
-        let r = lean_calls::init::system::io::write_file(&path, &gv);
+        let r = slean_init::system::init::system::io::write_file(&path, &gv);
         lift_io(d, r)?;
     }
     let prev_cnf_size = cnf_cache.cnf().clauses().len();

@@ -74,7 +74,7 @@ pub fn request_error_of_exception(e: Exception) -> Result<RequestError, IoError>
 
 /// `Lean.Server.RequestError.ofIoError e`: an internal error with `toString e`.
 pub fn request_error_of_io_error(e: IoError) -> RequestError {
-    request_error_internal_error(lean_calls::init::system::io_error::to_string(e))
+    request_error_internal_error(slean_init::system::init::system::io_error::to_string(e))
 }
 
 /// `Lean.Server.RequestError.toLspResponseError id e`.
@@ -862,7 +862,7 @@ pub fn get_state_bang(
     inst: &lean_types::init::dynamic::TypeName<Obj>,
     _rc: &RequestContext,
 ) -> Result<Obj, RequestError> {
-    match lean_calls::init::dynamic::get_q_impl(state, inst).get() {
+    match slean_init::system::init::dynamic::get_q_impl(state, inst).get() {
         Some(s) => Ok(s.clone()),
         None => Err(request_error_internal_error(LString::new(&format!(
             "Got invalid state type in stateful LSP request handler for {}",
@@ -877,7 +877,7 @@ pub fn get_io_state_bang(
     state: &Obj,
     inst: &lean_types::init::dynamic::TypeName<Obj>,
 ) -> Result<Obj, IoError> {
-    match lean_calls::init::dynamic::get_q_impl(state, inst).get() {
+    match slean_init::system::init::dynamic::get_q_impl(state, inst).get() {
         Some(s) => Ok(s.clone()),
         None => Err(io_user_error(format!(
             "Got invalid state type in stateful LSP request handler for {}",
@@ -920,10 +920,12 @@ pub fn override_stateful_lsp_request_handler(
     let fs = file_source_closure(from_json.clone(), Shared::new(file_source.into_obj()));
     let last_task_mutex: lean_types::lean_std::sync::mutex::Mutex<Obj> =
         lean_types::lean_std::sync::mutex::Mutex::from_obj(
-            lean_calls::lean_std::sync::mutex::mutex_new(server_task::pure(Obj::boxed(0)))
-                .into_obj(),
+            slean_init::system::lean_std::sync::mutex::mutex_new(::lean_obj::retype(
+                server_task::pure(Obj::boxed(0)),
+            ))
+            .into_obj(),
         );
-    let init_state = lean_calls::init::dynamic::mk_impl(type_name.clone(), init_state);
+    let init_state = slean_init::system::init::dynamic::mk_impl(type_name.clone(), init_state);
     let state_ref = LeanRef::<Obj>::alloc(init_state.clone());
     let (to_json, type_name, handler, on_did_change, method_s) = (
         Shared::new(to_json.into_obj()),
@@ -969,7 +971,7 @@ pub fn override_stateful_lsp_request_handler(
                     slean_data::data::json::compress(j),
                     resp.is_complete(),
                 );
-                let dyn_ = lean_calls::init::dynamic::mk_impl(tn.clone(), state2.clone());
+                let dyn_ = slean_init::system::init::dynamic::mk_impl(tn.clone(), state2.clone());
                 Ok(Prod::<Obj, Obj>::new(s.into_obj(), dyn_).into_obj())
             })();
             est_out(r.map_err(|e: RequestError| e.into_obj()))
@@ -1049,7 +1051,7 @@ pub fn override_stateful_lsp_request_handler(
                     &rc,
                 )?);
                 let (_, state2) = pr.view();
-                let dyn_ = lean_calls::init::dynamic::mk_impl(tn.clone(), state2.clone());
+                let dyn_ = slean_init::system::init::dynamic::mk_impl(tn.clone(), state2.clone());
                 Ok(Prod::<Obj, Obj>::new(Obj::boxed(0), dyn_).into_obj())
             })();
             est_out(r.map_err(|e: RequestError| e.into_obj()))
@@ -1327,7 +1329,7 @@ pub fn chain_stateful_lsp_request_handler(
             let tn_ = lean_types::init::dynamic::TypeName::<Obj>::from_obj(tn.get().clone());
             let r = (|| {
                 let pj = to_json_with(tjp.get(), p.clone());
-                let dyn_s = lean_calls::init::dynamic::mk_impl(tn_.clone(), s);
+                let dyn_s = slean_init::system::init::dynamic::mk_impl(tn_.clone(), s);
                 let pr = Prod::<Obj, Obj>::from_obj(run_request(
                     old_handle.get(),
                     vec![pj.into_obj(), dyn_s],
@@ -1374,7 +1376,7 @@ pub fn chain_stateful_lsp_request_handler(
             );
             let tn_ = lean_types::init::dynamic::TypeName::<Obj>::from_obj(tn.get().clone());
             let r = (|| {
-                let dyn_s = lean_calls::init::dynamic::mk_impl(tn_.clone(), s);
+                let dyn_s = slean_init::system::init::dynamic::mk_impl(tn_.clone(), s);
                 let pr = Prod::<Obj, Obj>::from_obj(run_request(
                     old_on_did_change.get(),
                     vec![p.clone(), dyn_s],

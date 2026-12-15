@@ -345,7 +345,7 @@ fn box_pu(pu: u8) -> Obj {
 
 /// `unreachable!` in a generic `mapFVarM`: the panic message, then `pure default`.
 fn unreachable_m(g: &Gen, decl: &str, line: u64, col: u64, dflt: Obj) -> Obj {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Compiler.LCNF.FVarUtil"),
         &lean_obj::LString::new(decl),
         lean_obj::Nat::from_u64(line),

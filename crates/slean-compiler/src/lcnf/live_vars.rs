@@ -73,7 +73,7 @@ impl Live {
                 )?;
                 // `let some decl ← findFunDecl? fvarId | unreachable!`: the panic message, then `false`.
                 let Some(decl) = found.get().cloned() else {
-                    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                         &lean_obj::LString::new("Lean.Compiler.LCNF.LiveVars"),
                         &lean_obj::LString::new(
                             "_private.Lean.Compiler.LCNF.LiveVars.0.Lean.Compiler.LCNF.Code.isFVarLiveIn.go",

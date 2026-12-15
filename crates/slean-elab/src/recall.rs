@@ -402,7 +402,7 @@ fn check_recalled_value(
         Some(v) => v,
         None => lean_calls::init::prelude::panic_core::<Expr>(
             slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
-            lean_calls::init::util::mk_panic_message_with_decl(
+            slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),
                 lean_obj::Nat::small(22),

@@ -307,7 +307,7 @@ pub fn lake_build_home_q(lake: FilePath) -> LOption<FilePath> {
 fn lake_install_of_exe(lake: &FilePath) -> Option<Obj> {
     let home = path(&build_home(lake.to_string().as_str())?);
     let (install, lib) = lake_install_at(&home, Some(lake.clone()));
-    lean_calls::init::system::io::path_exists(&join_fp(&lib, "Lake.olean")).then_some(install)
+    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean")).then_some(install)
 }
 
 /// `Lake.getLakeInstall? lake`: the build home of the executable, if it holds `Lake.olean`.
@@ -345,7 +345,7 @@ pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
         return LOption::none();
     };
     let lean = path(&add_extension(&join(&dir, "lean"), exe_extension()));
-    if lean_calls::init::system::io::path_exists(&lean) {
+    if slean_init::system::init::system::io::path_exists(&lean) {
         LOption::from_option(parent(&dir).map(|h| path(&h)))
     } else {
         LOption::none()
@@ -496,7 +496,7 @@ fn spawn_args(cmd: &str, args: &[&str]) -> lean_types::init::system::io::SpawnAr
 }
 
 fn lean_sysroot(lean: &str) -> Option<FilePath> {
-    match lean_calls::init::system::io::output(
+    match slean_init::system::init::system::io::output(
         spawn_args(lean, &["--print-prefix"]),
         &LOption::none(),
     ) {
@@ -673,7 +673,7 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
 /// `LeanInstall.get.getGithash sysroot`: `lean --githash`, trimmed; `""` if it cannot run.
 pub fn get_githash(sysroot: FilePath) -> LString {
     let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"]);
-    match lean_calls::init::system::io::output(args, &LOption::none()) {
+    match slean_init::system::init::system::io::output(args, &LOption::none()) {
         Ok(out) => LString::new(trim(out.stdout().as_str())),
         Err(_) => LString::new(""),
     }
@@ -685,7 +685,7 @@ pub fn find_ar(sysroot: FilePath) -> FilePath {
         return path(&ar);
     }
     let bundled = lean_ar_exe(sysroot);
-    if lean_calls::init::system::io::path_exists(&bundled) {
+    if slean_init::system::init::system::io::path_exists(&bundled) {
         bundled
     } else {
         path(&get_env("AR").unwrap_or_else(|| "ar".to_string()))
@@ -725,7 +725,7 @@ pub fn set_cc(sysroot: FilePath, i: Obj) -> Obj {
         return with_custom_cc(i, LString::new(&cc));
     }
     let bundled = lean_cc_exe(sysroot.clone());
-    if lean_calls::init::system::io::path_exists(&bundled) {
+    if slean_init::system::init::system::io::path_exists(&bundled) {
         return with_internal_cc(&sysroot, i, bundled);
     }
     with_custom_cc(
@@ -744,12 +744,12 @@ lean_obj::import! {
 
 /// `p / s`.
 fn join_str(p: FilePath, s: &str) -> FilePath {
-    lean_calls::init::system::file_path::join(p, FilePath::mk(LString::new(s)))
+    slean_init::system::init::system::file_path::join(p, FilePath::mk(LString::new(s)))
 }
 
 /// `p / q`.
 fn join_path(p: FilePath, q: FilePath) -> FilePath {
-    lean_calls::init::system::file_path::join(p, q)
+    slean_init::system::init::system::file_path::join(p, q)
 }
 
 fn empty_path() -> FilePath {
@@ -857,7 +857,7 @@ pub fn inst_inhabited_lake_install() -> Obj {
     )
     .u8(0, 0)
     .finish();
-    let lake_exe = lean_calls::init::system::file_path::add_extension(
+    let lake_exe = slean_init::system::init::system::file_path::add_extension(
         FilePath::mk(LString::new("lake")),
         lean_calls::init::system::file_path::EXE_EXTENSION.get(),
     );

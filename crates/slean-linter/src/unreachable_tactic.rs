@@ -46,7 +46,7 @@ pub fn is_ignore_tactic_kind(ignore: &HashSet<Name>, k: &Name) -> bool {
 pub fn add_ignore_tactic_kind(kind: Name) -> IoResult<()> {
     let r = lean_obj::monad::LeanRef::<HashSet<Name>>::new(IGNORE_TACTIC_KINDS_REF.get().clone())
         .ok_or_else(|| {
-        lean_calls::init::system::io_error::user_error(LString::new("not an IO.Ref"))
+        slean_init::system::init::system::io_error::user_error(LString::new("not an IO.Ref"))
     })?;
     r.modify(|s| s.insert(kind));
     Ok(())
@@ -222,7 +222,7 @@ pub mod m_entries {
 
     fn state(r: &StateRef) -> IoResult<lean_obj::monad::LeanRef<TacMap>> {
         lean_obj::monad::LeanRef::<TacMap>::new(r.obj().clone()).ok_or_else(|| {
-            lean_calls::init::system::io_error::user_error(LString::new("not an ST.Ref"))
+            slean_init::system::init::system::io_error::user_error(LString::new("not an ST.Ref"))
         })
     }
 

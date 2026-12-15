@@ -67,7 +67,7 @@ pub fn inst_monad_error_except_string_lam_0(msg: Obj) -> Obj {
 
 /// `Lake.instMonadErrorIO._lam_0`: `throw <| IO.userError msg`.
 pub fn inst_monad_error_io_lam_0(msg: Obj) -> Obj {
-    let e = lean_calls::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
+    let e = slean_init::system::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
     Obj::new_ctor(1, [e.into_obj()], 0).finish()
 }
 
@@ -138,7 +138,7 @@ pub fn run_io_lam_0(error: Obj, pure: Obj, r: Obj) -> Obj {
     let c = r.ctor().expect("an Except");
     if c.tag() == 0 {
         let e = lean_types::init::system::io_error::Error::from_obj(c.field(0).clone());
-        let msg = lean_calls::init::system::io_error::to_string(e).into_obj();
+        let msg = slean_init::system::init::system::io_error::to_string(e).into_obj();
         eapp(&error, vec![Obj::boxed(0), msg])
     } else {
         eapp(&pure, vec![Obj::boxed(0), c.field(0).clone()])

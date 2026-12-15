@@ -737,7 +737,7 @@ fn lift_io<T>(t: &mut TermM<'_>, r: Result<T, lean_types::init::system::io_error
         Ok(v) => Ok(v),
         Err(e) => {
             let r = t.inner().inner().ctx().r#ref().clone();
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             Err(Exception::error(r, msg::of_text_string(s)))
         }
     }

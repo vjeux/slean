@@ -122,14 +122,14 @@ pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
 
 /// `Lake.copyFile src dst`.
 pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
-    let contents = lean_calls::init::system::io::read_bin_file(src)?;
-    lean_calls::init::system::io::write_bin_file(dst, &contents).map(|_| ())
+    let contents = slean_init::system::init::system::io::read_bin_file(src)?;
+    slean_init::system::init::system::io::write_bin_file(dst, &contents).map(|_| ())
 }
 
 /// `Lake.copyDirAll src dst`: copy the directory tree.
 pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::DirEntryApi;
-    lean_calls::init::system::io::create_dir_all(dst.clone())?;
+    slean_init::system::init::system::io::create_dir_all(dst.clone())?;
     let (s, d) = (
         src.to_string().as_str().to_string(),
         dst.to_string().as_str().to_string(),

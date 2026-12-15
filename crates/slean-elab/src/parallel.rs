@@ -131,7 +131,7 @@ fn first_success<H: MonadHandle>(
             return Ok(None);
         }
         let p =
-            lean_calls::init::system::io::wait_any_prime::<Obj>(lean_obj::Value::from_obj(tasks));
+            slean_init::system::init::system::io::wait_any_prime(lean_obj::Value::from_obj(tasks));
         let act = p.fst().clone();
         let rest = p.snd().clone().into_obj();
         match Closure::cast_ref(&act)
@@ -302,7 +302,7 @@ pub fn task_iterator_step(tasks: Obj) -> Obj {
         // `IterStep.done`
         return Obj::boxed(2);
     }
-    let p = lean_calls::init::system::io::wait_any_prime::<Obj>(lean_obj::Value::from_obj(tasks));
+    let p = slean_init::system::init::system::io::wait_any_prime(lean_obj::Value::from_obj(tasks));
     let (out, rest) = (p.fst().clone(), p.snd().clone().into_obj());
     // `IterStep.yield ⟨{ tasks := remaining }⟩ result`
     Obj::new_ctor(0, [rest, out], 0).finish()

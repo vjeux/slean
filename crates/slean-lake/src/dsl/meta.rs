@@ -232,7 +232,7 @@ pub fn elab_run_io(
             if xc.tag() == 1 {
                 Ok(Expr::cast_ref(xc.field(0)).clone())
             } else {
-                let e = lean_calls::init::system::io_error::to_string(
+                let e = slean_init::system::init::system::io_error::to_string(
                     lean_types::init::system::io_error::Error::cast_ref(xc.field(0)).clone(),
                 );
                 throw_error_at_term(m, &tk, text_msg(e)).map(Expr::from_obj)

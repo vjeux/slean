@@ -68,7 +68,7 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     )?;
     let eio = Closure::cast_ref(&wrapped).apply1(Obj::boxed(0));
     let task: Task<Obj> = Task::from_obj(
-        lean_calls::init::system::io::eio_as_task::<Exception, Obj>(eio, Nat::small(0)).into_obj(),
+        slean_init::system::init::system::io::eio_as_task(eio, Nat::small(0)).into_obj(),
     );
     // The parent's cancellation sets the child's token too.
     let set = set_hook(&cancel_token);

@@ -206,7 +206,7 @@ pub fn spec_attr_add(
                                 Ok(imp) => imp,
                                 Err(e) => {
                                     let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
-                                    let text = lean_calls::init::system::io_error::to_string(e);
+                                    let text = slean_init::system::init::system::io_error::to_string(e);
                                     return Err(Exception::error(
                                         r,
                                         slean_core::rt::message::of_text_string(text),

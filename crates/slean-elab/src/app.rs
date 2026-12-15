@@ -5518,7 +5518,7 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
             Some(c) => Exception::from_obj(c.field(0).clone()),
             None => lean_calls::init::prelude::panic_core::<Exception>(
                 slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION.get(),
-                lean_calls::init::util::mk_panic_message_with_decl(
+                slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
                     &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
                     Nat::from_u64(2230),
@@ -6139,7 +6139,7 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
             .map(|c| c.field(1).clone())
         else {
             crate::term::term_elab_m::term_panic::<()>(
-                lean_calls::init::util::mk_panic_message_with_decl(
+                slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
                     &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
                     Nat::from_u64(2223),

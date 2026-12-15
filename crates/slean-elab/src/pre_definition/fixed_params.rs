@@ -251,7 +251,7 @@ const MODULE: &str = "Lean.Elab.PreDefinition.FixedParams";
 /// `panic! msg` (an `assert!` failure too) at `line:col` of `decl`, with the default `d`.
 fn panic_at<T: lean_obj::Value>(decl: &str, line: u64, col: u64, msg: &str, d: T) -> T {
     use lean_obj::LString;
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new(MODULE),
         &LString::new(decl),
         Nat::from_u64(line),

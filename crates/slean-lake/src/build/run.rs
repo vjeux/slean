@@ -58,7 +58,7 @@ pub fn lake_flush(out: Stream) {
 /// `print!`'s write: a failure panics with Lean's message and continues.
 fn print_str(out: &Stream, s: &str) {
     if let Err(e) = put_str(out, s) {
-        let e = lean_calls::init::system::io_error::to_string(
+        let e = slean_init::system::init::system::io_error::to_string(
             lean_types::init::system::io_error::Error::from_obj(e),
         );
         let quoted = lean_calls::init::data::repr::string_quote(LString::new(s));
@@ -410,7 +410,7 @@ fn sleep_core(ctx: &Ctx, s: &mut State) {
         .saturating_sub(s.last_update.to_u64().unwrap_or(0));
     let sleep = ctx.update_frequency.saturating_sub(elapsed);
     if sleep > 0 {
-        let _ = lean_calls::init::system::io::sleep(sleep as u32);
+        let _ = slean_init::system::init::system::io::sleep(sleep as u32);
     }
     s.last_update = lean_calls::init::system::io::mono_ms_now();
 }
@@ -1009,7 +1009,7 @@ pub fn finalize_build(
 /// `IO.CancelToken.new` when the configuration fails fast (`BuildConfig.failFast`, byte 3).
 fn cancel_token_for(cfg: &Obj) -> LOption<CancelToken> {
     if cfg.ctor().expect("a BuildConfig").u8(3) != 0 {
-        LOption::some(lean_calls::init::system::cancel_token::new())
+        LOption::some(slean_init::system::init::system::cancel_token::new())
     } else {
         LOption::none()
     }

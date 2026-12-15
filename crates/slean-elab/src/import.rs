@@ -106,7 +106,7 @@ fn import_modules_with_image(
                 imp.module().view(),
                 lean_types::init::prelude::NameView::Anonymous
             ) {
-                return Err(lean_calls::init::system::io_error::user_error(
+                return Err(slean_init::system::init::system::io_error::user_error(
                     LString::new("import failed, trying to import module with anonymous name"),
                 ));
             }

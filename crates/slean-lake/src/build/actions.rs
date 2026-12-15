@@ -265,7 +265,7 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
 /// `Lake.untar file dir gzip`.
 pub fn untar(file: FilePath, dir: FilePath, gzip: bool, log: Obj) -> Obj {
     run(log, |log| {
-        log.io(lean_calls::init::system::io::create_dir_all(dir.clone()))?;
+        log.io(slean_init::system::init::system::io::create_dir_all(dir.clone()))?;
         let opts = if gzip { "-xvvz" } else { "-xvv" };
         let args = vec![
             opts.to_string(),
@@ -407,7 +407,7 @@ pub fn compile_lean_module(
         create_parent_dirs(log, &setup_file)?;
         let json = module_setup_to_json(setup.as_obj().clone());
         let text = slean_data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
-        log.io(lean_calls::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
+        log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
@@ -521,7 +521,7 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
         }
         let fl = FilePath::mk(LString::new(&filelist));
         log.io(
-            lean_calls::init::system::io::write_file(&fl, &LString::new(&contents)).map(|_| ()),
+            slean_init::system::init::system::io::write_file(&fl, &LString::new(&contents)).map(|_| ()),
         )?;
         let args = spawn(
             "libtool",

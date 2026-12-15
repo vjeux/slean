@@ -3828,7 +3828,7 @@ pub fn elab_mutual_def_elab_async(
         s.with_info_state(is.with_trees(trees).with_lazy_assignment(la))
     });
     // the body's thread, then the kernel's
-    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let desc = lean_obj::LString::new(&format!(
         "elaborating proof of {}",
         lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true).as_str()
@@ -3985,7 +3985,7 @@ fn elab_async_commit_signature(
         lean_types::init::prelude::ExceptView::Ok { a0: v } => v.clone(),
         lean_types::init::prelude::ExceptView::Error { a0: msg } => {
             // `IO.ofExcept`: `IO.userError msg`, lifted
-            let e = lean_calls::init::system::io_error::user_error(msg.clone());
+            let e = slean_init::system::init::system::io_error::user_error(msg.clone());
             return Err(crate::port_util::io_err_t(m, e));
         }
     };

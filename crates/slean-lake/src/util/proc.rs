@@ -86,7 +86,7 @@ pub(crate) fn raw_proc_in(
         match io_output(args.clone(), input) {
             Ok(out) => Ok(out),
             Err(e) => {
-                let e = lean_calls::init::system::io_error::to_string(e);
+                let e = slean_init::system::init::system::io_error::to_string(e);
                 let msg = format!(
                     "failed to execute '{}': {}",
                     args.cmd().as_str(),

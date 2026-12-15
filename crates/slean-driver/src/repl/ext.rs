@@ -314,7 +314,9 @@ pub fn tactic_batch_results(
         parent: SharedSnapshot::new(&state.proof_states[i]),
         tactics: tactics.to_vec(),
         tokens: (0..n)
-            .map(|_| limit_ms.map(|_| Shared::new(lean_calls::init::system::cancel_token::new())))
+            .map(|_| {
+                limit_ms.map(|_| Shared::new(slean_init::system::init::system::cancel_token::new()))
+            })
             .collect(),
         next: AtomicUsize::new(0),
         started: Mutex::new(vec![None; n]),
@@ -331,7 +333,7 @@ pub fn tactic_batch_results(
             lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
         });
         let t =
-            lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+            slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
         lean_types::Task::from_obj(t.into_obj())
     };
     for _ in 0..workers {
@@ -374,7 +376,7 @@ pub fn tactic_batch_results(
                     match fired_at[k] {
                         None if s.elapsed() >= limit => {
                             if let Some(tk) = &batch.tokens[k] {
-                                lean_calls::init::system::cancel_token::set(tk.get());
+                                slean_init::system::init::system::cancel_token::set(tk.get());
                             }
                             fired_at[k] = Some(Instant::now());
                             timed_out[k] = true;
@@ -506,7 +508,7 @@ fn cancel_processor(t: ProcessorTask) {
         }
         lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
     });
-    let t = lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+    let t = slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
     drop(t);
 }
 
@@ -560,7 +562,7 @@ pub fn command_batch_results(
             lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
         });
         let t =
-            lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+            slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
         lean_types::Task::from_obj(t.into_obj())
     };
     let mut tasks: Vec<lean_types::Task<Obj>> = (0..workers).map(|_| spawn(work.clone())).collect();

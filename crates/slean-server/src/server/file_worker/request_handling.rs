@@ -367,7 +367,7 @@ pub fn handle_wait_for_diagnostics_wait_loop(
         if p.version() <= doc.to_editable_document_core().meta().version() {
             return Ok(doc);
         }
-        let _ = lean_calls::init::system::io::sleep(50);
+        let _ = slean_init::system::init::system::io::sleep(50);
     }
 }
 

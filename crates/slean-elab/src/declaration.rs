@@ -191,7 +191,7 @@ pub fn find_common_prefix(ns: List<Name>) -> Name {
 /// The `assert!` failure of `setDeclIdName`/`setDeclName`: Lean's panic message (printed) and the
 /// default syntax as the result.
 fn assertion_panic(decl: &str, line: u64, col: u64, msg: &str) -> Syntax {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Elab.Declaration"),
         &lean_obj::LString::new(decl),
         Nat::from_u64(line),
@@ -960,7 +960,7 @@ pub fn expand_mutual_namespace(
     for elem in elems.iter() {
         let Some(name) = get_decl_name_q(elem.clone()).get().cloned() else {
             // `unreachable!`: the action's default, `pure Syntax.missing`.
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &lean_obj::LString::new("Lean.Elab.Declaration"),
                 &lean_obj::LString::new("Lean.Elab.Command.expandMutualNamespace"),
                 Nat::from_u64(249),

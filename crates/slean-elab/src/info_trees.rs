@@ -51,7 +51,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
             Ok(f) => f,
             Err(ex) => {
                 let r = m.ctx().r#ref().clone();
-                let s = lean_calls::init::system::io_error::to_string(ex);
+                let s = slean_init::system::init::system::io_error::to_string(ex);
                 return Err(Exception::error(
                     r,
                     slean_data::vocab::message_format::string_to_message_data_port(s),

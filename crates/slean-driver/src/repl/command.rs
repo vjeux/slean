@@ -95,7 +95,7 @@ pub fn process_input(
     // and the initializer flag are process-wide too.
     let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
     let sysroot = super::sysroot()
-        .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)))?;
+        .map_err(|e| slean_init::system::init::system::io_error::user_error(LString::new(&e)))?;
     slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
     slean_data::util::importing_flag::enable_initializers_execution();
     let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
@@ -270,7 +270,7 @@ pub fn compute_command(
     let processed = match process_input(cmd, snapshot.map(|s| &s.cmd_state), publish) {
         Ok(p) => p,
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             return CommandOutcome::Answer(error_value(msg.as_str()));
         }
     };
@@ -500,7 +500,7 @@ pub fn compute_sorries(
             }
             .map_err(|e| {
                 Uncaught(
-                    lean_calls::init::system::io_error::to_string(e)
+                    slean_init::system::init::system::io_error::to_string(e)
                         .as_str()
                         .to_string(),
                 )
@@ -529,7 +529,7 @@ pub struct PendingSorry {
 
 fn io_uncaught(e: IoError) -> Uncaught {
     Uncaught(
-        lean_calls::init::system::io_error::to_string(e)
+        slean_init::system::init::system::io_error::to_string(e)
             .as_str()
             .to_string(),
     )

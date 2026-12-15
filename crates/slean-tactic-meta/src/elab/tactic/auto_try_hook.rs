@@ -194,7 +194,7 @@ fn lift_io<T>(
         Ok(v) => Ok(v),
         Err(e) => {
             let r = slean_elab::command::get_ref(m)?;
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             use lean_types::init::data::format::basic::{Format, FormatApi as _};
             Err(Exception::error(
                 r,

@@ -286,7 +286,7 @@ fn get_bang(o: LOption<PosRaw>) -> PosRaw {
         Some(val) => val.clone(),
         None => lean_calls::init::prelude::panic_core(
             &Inhabited::mk(PosRaw::mk(Nat::small(0))),
-            lean_calls::init::util::mk_panic_message_with_decl(
+            slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),
                 Nat::small(22),

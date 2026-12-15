@@ -1033,7 +1033,7 @@ pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
     lean_obj::closure::decode_est_out(r).map_err(|e| {
         use lean_types::init::data::format::basic::FormatApi as _;
         use lean_types::lean::exception::ExceptionApi as _;
-        let text = lean_calls::init::system::io_error::to_string(
+        let text = slean_init::system::init::system::io_error::to_string(
             lean_types::init::system::io_error::Error::from_obj(e),
         );
         let msg = slean_data::vocab::message::message_of_format(
@@ -1763,7 +1763,7 @@ mod wrap_async_paps {
 pub fn wrap_async_act(st: Obj, act: Obj, ctx: Obj, a: Obj) -> Obj {
     // `(act a).run ctx |>.run' st`: a fresh state reference; `act`'s `EST.Out` already carries just
     // its value.
-    let r = lean_calls::init::system::io::mk_ref(st);
+    let r = slean_init::system::init::system::io::mk_ref(st);
     Closure::cast_ref(&act).apply4(a, ctx, r, Obj::boxed(0))
 }
 

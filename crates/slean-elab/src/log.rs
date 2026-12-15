@@ -756,7 +756,7 @@ pub fn term_ensure_non_ambiguous(
     let cs: Vec<Name> = cs.iter().cloned().collect();
     match cs.len() {
         0 => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.ResolveName"),
                 &LString::new("Lean.ensureNonAmbiguous"),
                 Nat::small(429),

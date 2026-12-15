@@ -753,7 +753,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
         Ok(exts) => exts,
         // `MonadLift IO MetaM`: the error's text at the current reference.
         Err(e) => {
-            let s = lean_calls::init::system::io_error::to_string(e);
+            let s = slean_init::system::init::system::io_error::to_string(e);
             let msg = slean_core::rt::message::of_format(slean_core::rt::message::format_text(s));
             return Err(Exception::error(m.inner().ref_(), msg));
         }

@@ -123,7 +123,7 @@ fn lean_config_string(
             Ok(LString::new(&out))
         }
         Err(ex) => {
-            let msg = lean_calls::init::system::io_error::to_string(ex);
+            let msg = slean_init::system::init::system::io_error::to_string(ex);
             Err(log.error(&format!(
                 "(internal) failed to pretty print Lean configuration: {}",
                 msg.as_str()

@@ -1421,7 +1421,7 @@ static INST_MONAD: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
             .get()
             .clone();
-    let st = lean_calls::init::control::state_ref::inst_monad(term_monad);
+    let st = slean_init::system::init::control::state_ref::inst_monad(term_monad);
     let functor = lean_calls::init::prelude::inst_functor_of_monad(st.clone());
     let app = lean_calls::init::prelude::inst_applicative_of_monad(st);
     let a = Applicative::<Obj>::mk(

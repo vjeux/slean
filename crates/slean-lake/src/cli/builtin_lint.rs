@@ -123,7 +123,7 @@ fn error_exception(msg: Obj) -> Obj {
 /// An I/O result in `CoreM` (`liftIOCore`): its error as `Exception.error ref (toString err)`.
 fn core_io<T>(r: Result<T, IoError>) -> Result<T, Obj> {
     r.map_err(|e| {
-        let s = lean_calls::init::system::io_error::to_string(e);
+        let s = slean_init::system::init::system::io_error::to_string(e);
         error_exception(
             slean_data::vocab::message_format::string_to_message_data_port(s).into_obj(),
         )
