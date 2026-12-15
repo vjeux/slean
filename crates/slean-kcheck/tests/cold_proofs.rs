@@ -22,38 +22,71 @@ const THEOREMS: usize = 40_000;
 
 /// The export, with theorem `th_{wrong}` (if any) proved by `fun x : T => x`, of type `T → T`.
 fn export(wrong: Option<usize>) -> String {
+    export_padded(wrong, 0)
+}
+
+/// [`export`] with `pad` unused expressions first, which move every expression id after them.
+fn export_padded(wrong: Option<usize>, pad: u64) -> String {
+    let o = pad;
     let mut s = String::new();
     s.push_str("{\"in\":1,\"str\":{\"pre\":0,\"str\":\"T\"}}\n");
     s.push_str("{\"in\":2,\"str\":{\"pre\":0,\"str\":\"t\"}}\n");
     s.push_str("{\"in\":3,\"str\":{\"pre\":0,\"str\":\"x\"}}\n");
     s.push_str("{\"in\":4,\"str\":{\"pre\":0,\"str\":\"idT\"}}\n");
-    s.push_str("{\"ie\":0,\"sort\":0}\n");
-    s.push_str("{\"const\":{\"name\":1,\"us\":[]},\"ie\":1}\n");
-    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
-    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n");
-    s.push_str("{\"bvar\":0,\"ie\":2}\n");
-    s.push_str(
-        "{\"ie\":3,\"lam\":{\"binderInfo\":\"default\",\"body\":2,\"name\":3,\"type\":1}}\n",
-    );
-    s.push_str(
-        "{\"forallE\":{\"binderInfo\":\"default\",\"body\":1,\"name\":3,\"type\":1},\"ie\":4}\n",
-    );
-    s.push_str(
-        "{\"def\":{\"all\":[4],\"hints\":{\"regular\":1},\"levelParams\":[],\"name\":4,\"safety\":\"safe\",\"type\":4,\"value\":3}}\n",
-    );
+    for j in 0..o {
+        writeln!(s, "{{\"ie\":{j},\"sort\":0}}").unwrap();
+    }
+    writeln!(s, "{{\"ie\":{},\"sort\":0}}", o).unwrap();
+    writeln!(s, "{{\"const\":{{\"name\":1,\"us\":[]}},\"ie\":{}}}", o + 1).unwrap();
+    writeln!(
+        s,
+        "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":{o}}}}}"
+    )
+    .unwrap();
+    writeln!(
+        s,
+        "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":{}}}}}",
+        o + 1
+    )
+    .unwrap();
+    writeln!(s, "{{\"bvar\":0,\"ie\":{}}}", o + 2).unwrap();
+    writeln!(
+        s,
+        "{{\"ie\":{},\"lam\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":3,\"type\":{}}}}}",
+        o + 3,
+        o + 2,
+        o + 1
+    )
+    .unwrap();
+    writeln!(
+        s,
+        "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":3,\"type\":{}}},\"ie\":{}}}",
+        o + 1,
+        o + 1,
+        o + 4
+    )
+    .unwrap();
+    writeln!(
+        s,
+        "{{\"def\":{{\"all\":[4],\"hints\":{{\"regular\":1}},\"levelParams\":[],\"name\":4,\"safety\":\"safe\",\"type\":{},\"value\":{}}}}}",
+        o + 4,
+        o + 3
+    )
+    .unwrap();
     // Only proofs name `t`.
-    s.push_str("{\"const\":{\"name\":2,\"us\":[]},\"ie\":5}\n");
-    let mut next_expr = 6u64;
+    writeln!(s, "{{\"const\":{{\"name\":2,\"us\":[]}},\"ie\":{}}}", o + 5).unwrap();
+    let mut next_expr = o + 6;
     let mut next_name = 5u64;
     // The proof of each depth, once written.
-    let mut proofs: Vec<u64> = vec![5];
+    let mut proofs: Vec<u64> = vec![o + 5];
     for i in 0..THEOREMS {
         let depth = i % 9 + 1;
         while proofs.len() <= depth {
             let prev = *proofs.last().expect("a proof");
             writeln!(
                 s,
-                "{{\"app\":{{\"arg\":{prev},\"fn\":3}},\"ie\":{next_expr}}}"
+                "{{\"app\":{{\"arg\":{prev},\"fn\":{}}},\"ie\":{next_expr}}}",
+                o + 3
             )
             .unwrap();
             proofs.push(next_expr);
@@ -64,10 +97,15 @@ fn export(wrong: Option<usize>) -> String {
             "{{\"in\":{next_name},\"str\":{{\"pre\":0,\"str\":\"th_{i}\"}}}}"
         )
         .unwrap();
-        let value = if wrong == Some(i) { 3 } else { proofs[depth] };
+        let value = if wrong == Some(i) {
+            o + 3
+        } else {
+            proofs[depth]
+        };
         writeln!(
             s,
-            "{{\"thm\":{{\"all\":[{next_name}],\"levelParams\":[],\"name\":{next_name},\"type\":1,\"value\":{value}}}}}"
+            "{{\"thm\":{{\"all\":[{next_name}],\"levelParams\":[],\"name\":{next_name},\"type\":{},\"value\":{value}}}}}",
+            o + 1
         )
         .unwrap();
         next_name += 1;
@@ -207,4 +245,47 @@ fn values_left_out_decode_to_the_terms_read() {
         checked += 1;
     }
     assert_eq!(checked, THEOREMS);
+}
+
+/// spec 014 FR26: values of two exports decoded one after the other on one thread are each its
+/// own file's: what a thread read from one file is never taken for the other's lines.
+#[test]
+fn two_exports_decode_on_one_thread() {
+    let texts = [export_padded(None, 0), export_padded(Some(7), 333)];
+    let full: Vec<Export> = texts
+        .iter()
+        .enumerate()
+        .map(|(i, t)| read(t, &format!("two-full{i}"), false))
+        .collect();
+    let cold: Vec<Export> = texts
+        .iter()
+        .enumerate()
+        .map(|(i, t)| read(t, &format!("two-cold{i}"), true))
+        .collect();
+    let mut locals: Vec<Local<'_>> = cold.iter().map(|e| Local::new(&e.store)).collect();
+    let theorems = |e: &Export| -> Vec<(slean_term::NameId, ExprId)> {
+        e.decls
+            .iter()
+            .filter_map(|d| match d {
+                ExportDecl::Constant(ConstantInfo::Thm(t)) => Some((t.cval.name, t.value)),
+                _ => None,
+            })
+            .collect()
+    };
+    let (ta, tb) = (theorems(&full[0]), theorems(&full[1]));
+    let (ca, cb) = (theorems(&cold[0]), theorems(&cold[1]));
+    for i in (0..THEOREMS).step_by(97) {
+        for (which, (c, f)) in [(&ca, &ta), (&cb, &tb)].into_iter().enumerate() {
+            let e = cold[which]
+                .cold
+                .as_ref()
+                .expect("values left out")
+                .decode_value(c[i].0, &mut locals[which], 1 + which as u64)
+                .expect("decoded");
+            let (mut a, mut b) = (String::new(), String::new());
+            shape(&locals[which], e, &mut a);
+            shape(&full[which].store, f[i].1, &mut b);
+            assert_eq!(a, b, "theorem {i} of export {which}");
+        }
+    }
 }

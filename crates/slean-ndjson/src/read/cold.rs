@@ -610,6 +610,9 @@ fn children(e: &ERec) -> [u64; 3] {
 /// the lines between the declaration before and it, in file order, each after its subterms), and
 /// the line of every [`OFFSET_STEP`]th expression.
 pub struct ColdProofs {
+    /// A number no other one has (the threads' decoding states are this one's while they
+    /// hold it).
+    id: usize,
     src: super::FileSource,
     size: u64,
     remap: Remap,
@@ -652,11 +655,16 @@ struct ThreadDecoder {
     /// Lines around an expression read on its own, and the file offset of the first.
     rb: ReadBuf,
     at: u64,
+    /// The step of the last expression read on its own, and the offsets of its expressions'
+    /// lines found so far (`u64::MAX`: not yet).
+    step: u64,
+    step_lines: [u64; OFFSET_STEP as usize],
 }
 
 thread_local! {
     static DECODER: std::cell::RefCell<ThreadDecoder> = std::cell::RefCell::new(ThreadDecoder {
         at: u64::MAX,
+        step: u64::MAX,
         ..ThreadDecoder::default()
     });
 }
@@ -673,7 +681,9 @@ impl ColdProofs {
         file: std::fs::File,
         size: u64,
     ) -> ColdProofs {
+        static NEXT: AtomicUsize = AtomicUsize::new(1);
         ColdProofs {
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
             src: super::FileSource(file),
             size,
             remap: hot.remap,
@@ -720,9 +730,14 @@ impl ColdProofs {
     /// 0: none, a state of the call's own): the overlay's terms stay valid until the session
     /// ends, so what the thread decoded into it for the session's earlier values is used again.
     fn with_state<R>(&self, session: u64, f: impl FnOnce(&mut ThreadDecoder) -> R) -> R {
-        let me = self as *const ColdProofs as usize;
+        let me = self.id;
         DECODER.with(|d| {
             let mut d = d.borrow_mut();
+            if d.of != me {
+                // Lines read from another file.
+                d.at = u64::MAX;
+                d.step = u64::MAX;
+            }
             if d.of != me || d.session != session || session == 0 {
                 d.of = me;
                 d.memo.clear();
@@ -861,13 +876,13 @@ impl ColdProofs {
             let Some(Rec::Expr { id, e }) = rec else {
                 continue;
             };
+            if self.remap.held(id) {
+                continue;
+            }
             if id > root || id < first {
                 break Err(format!(
                     "expression {root} not among its declaration's lines"
                 ));
-            }
-            if self.remap.held(id) {
-                continue;
             }
             // Subterms on earlier declarations' lines first.
             let mut bad = None;
@@ -961,11 +976,22 @@ impl ColdProofs {
     }
 
     /// The record of expression `id`, read from its line (found from the line of the
-    /// [`OFFSET_STEP`]th expression before it), its strings and level lists in `st.ar`.
+    /// [`OFFSET_STEP`]th expression before it, or of a later one this step's reads found), its
+    /// strings and level lists in `st.ar`.
     fn read_expr(&self, id: u64, st: &mut ThreadDecoder) -> Option<ERec> {
-        let k = (id / OFFSET_STEP) as usize;
-        let start = *self.offsets.get(k)?;
-        let mut next = k as u64 * OFFSET_STEP;
+        let k = id / OFFSET_STEP;
+        if st.step != k {
+            st.step = k;
+            st.step_lines = [u64::MAX; OFFSET_STEP as usize];
+            st.step_lines[0] = *self.offsets.get(k as usize)?;
+        }
+        // The nearest line found at or before `id`'s.
+        let mut j = (id % OFFSET_STEP) as usize;
+        while st.step_lines[j] == u64::MAX {
+            j -= 1;
+        }
+        let start = st.step_lines[j];
+        let mut next = k * OFFSET_STEP + j as u64;
         // The window: mostly the lines before the step's, read next (subterms come before).
         let mut pos = if st.at != u64::MAX && start >= st.at && start < st.at + st.rb.len as u64 {
             (start - st.at) as usize
@@ -997,12 +1023,14 @@ impl ColdProofs {
             }
             st.ar.text.clear();
             st.ar.nums.clear();
+            let line_at = st.at + pos as u64;
             let (rec, nl) = line_record(st.rb.bytes(), pos, &mut st.ar).ok()?;
             pos = nl + 1;
             if let Some(Rec::Expr { id: got, e }) = rec {
                 if got != next {
                     return None;
                 }
+                st.step_lines[(got % OFFSET_STEP) as usize] = line_at;
                 if got == id {
                     return Some(e);
                 }
