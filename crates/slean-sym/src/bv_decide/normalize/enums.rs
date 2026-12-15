@@ -767,10 +767,10 @@ fn matcher_shape(
     use lean_types::lean::level::{Level, LevelApi};
     let match_const_info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let level_param_names = slean_data::vocab::declaration::level_params(&match_const_info);
-    let u = Level::param(lean_calls::init::data::list::basic_aux::get_last_bang(
-        &inhabited_name(),
-        &level_param_names,
-    ));
+    let u = Level::param(::lean_obj::retype(slean_init::core_data::init::data::list::basic_aux::list_get_last_bang(
+        ::lean_obj::retype_ref(&inhabited_name()),
+        ::lean_obj::retype_ref(&level_param_names),
+    )));
     let ty = slean_data::vocab::declaration::ci_type(&match_const_info);
     let discr_type = match ty.view() {
         ExprView::ForallE { body, .. } => match body.view() {

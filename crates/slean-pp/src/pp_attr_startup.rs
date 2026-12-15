@@ -208,12 +208,12 @@ pub fn category_parenthesizer_eval_key_l(
     use lean_types::lean::parser::basic::ParserCategoryApi as _;
     let env = m.with_state(|s| s.env().clone());
     let stx = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
-    let id = lean_calls::init::prelude::get_id(&stx);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let cat = slean_parser::safe::entries2::get_parser_category(env, &id);
     let Some(cat) = cat.get() else {
         let msg = slean_core::m!(
             "Invalid `[category_parenthesizer]` argument: Unknown parser category `",
-            lean_calls::init::data::to_string::name::to_string(id, true)
+            slean_init::core_data::init::data::to_string::name::name_to_string(id, true)
                 .as_str()
                 .to_string(),
             "`"
@@ -280,7 +280,7 @@ fn eval_syntax_kind_key(
     use lean_types::lean::core_m::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
     let stx = slean_env::attributes::get_ident(m, stx)?;
-    let id = lean_calls::init::prelude::get_id(&stx);
+    let id = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let known = (builtin
         && slean_env::environment::find_q(env.clone(), id.clone(), false)
             .get()

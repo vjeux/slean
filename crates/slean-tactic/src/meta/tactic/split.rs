@@ -976,7 +976,7 @@ pub fn get_simp_match_context(
     use lean_types::init::meta_types::SimpConfigApi as _;
     let congr =
         slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
-    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+    let config = slean_init::lean_globals::init::meta_types::NEUTRAL_CONFIG
         .get()
         .clone()
         .with_dsimp(false)

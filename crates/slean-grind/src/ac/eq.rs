@@ -184,7 +184,7 @@ pub fn as_ac_expr(m: &mut ACM<'_>, e: &Expr) -> Res<AcExpr> {
         None => {
             // `Option.get!` on `none`: Lean's panic message, then the default variable `0`.
             let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-            let _ = lean_calls::init::prelude::panic::<Obj>(
+            let _ = slean_init::core_data::init::prelude::panic(
                 &none,
                 lean_obj::LString::new(
                     "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",

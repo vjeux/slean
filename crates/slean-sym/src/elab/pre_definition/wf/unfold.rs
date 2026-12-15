@@ -499,7 +499,7 @@ pub fn mk_match_arg_pusher(
 ) -> Res<Name> {
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
-    let name = lean_calls::init::prelude::name_append(
+    let name = slean_init::core_data::init::prelude::name_append(
         slean_core::modifiers::mk_private_name(&env, matcher_name.clone()),
         ARG_PUSHER.get().clone(),
     );

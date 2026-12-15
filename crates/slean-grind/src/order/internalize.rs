@@ -713,12 +713,12 @@ pub fn mk_cnstr_norm0(
         CnstrKind::Lt => {
             let lt = match s.lt_inst_q().get() {
                 Some(e) => e.clone(),
-                None => lean_calls::init::prelude::panic::<Expr>(
-                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                    ::lean_obj::retype_ref(slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
                     lean_obj::LString::new(
                         "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
                     ),
-                ),
+                )),
             };
             app_n(
                 konst(LT_NORM0.get(), vec![s.u().clone()]),

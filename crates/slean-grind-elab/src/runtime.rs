@@ -294,12 +294,12 @@ pub fn without_tactic_incrementality<R>(
     if let Some(old) = s.old_q().get() {
         let opts = core_ctx(t).to_cold().options().clone();
         if slean_core::rt::options::get_bool(&opts, TRACE_ELAB_REUSE.get(), false) {
-            let f = lean_calls::init::data::format::syntax::format_stx(
+            let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                 old.stx().clone(),
                 lean_types::Option::none(),
                 false,
             );
-            let s = lean_calls::init::data::format::basic::pretty(
+            let s = slean_init::core_data::init::data::format::basic::pretty(
                 f,
                 &lean_obj::Nat::small(120),
                 lean_obj::Nat::small(0),

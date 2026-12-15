@@ -110,11 +110,11 @@ pub fn field_from_msg(info: StructFieldInfo) -> MessageData {
 /// `mkToParentName parentStructName`: `toP` for the parent `P`.
 pub fn mk_to_parent_name(parent_struct_name: &Name) -> Name {
     let s = slean_data::data::name::get_string_bang(
-        &lean_calls::init::prelude::erase_macro_scopes(parent_struct_name),
+        &slean_init::core_data::init::prelude::name_erase_macro_scopes(parent_struct_name),
     );
     let mut t = String::from("to");
     t.push_str(s.as_str());
-    lean_calls::init::prelude::mk_simple(LString::new(&t))
+    slean_init::core_data::init::prelude::name_mk_simple(LString::new(&t))
 }
 
 /// `StructParentView.mkToParentNames parentView parentStructName`: the raw and resolved names of the
@@ -910,7 +910,7 @@ fn elab_field_type_body(
         }
     };
     slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
-    let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(view.name_id(), true);
+    let pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(view.name_id(), true);
     let params = slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &params, pos)?;
     let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
@@ -1082,7 +1082,7 @@ fn instantiate_lctx_mvars(
                     let Some(full_name) = aux.get(fvar_qc, fvar_id).cloned() else {
                         let text = LString::new(&format!(
                             "Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
-                            lean_calls::init::data::to_string::name::to_string(
+                            slean_init::core_data::init::data::to_string::name::name_to_string(
                                 user_name.clone(),
                                 true
                             )
@@ -1508,7 +1508,7 @@ pub fn mk_flat_ctor_expr(
         let body =
             slean_leanobj::abstract_::abstract_(&val, &LArray::from_vec(vec![fi.fvar().clone()]));
         val = slean_data::vocab::expr::mk_lambda(
-            lean_calls::init::prelude::erase_macro_scopes(
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(
                 &slean_data::vocab::local_context::user_name(&decl),
             ),
             slean_data::vocab::local_context::binder_info(&decl),
@@ -2362,7 +2362,7 @@ pub fn drop_leading_decl_modifiers_docstring(stx: Syntax) -> Syntax {
         let xs = LArray::<Syntax>::from_obj(args.into_iter().next().expect("the arguments"));
         let mut v: Vec<Syntax> = xs.iter().cloned().collect();
         if let Some(a0) = v.first().cloned() {
-            v[0] = lean_calls::init::syntax::set_arg(
+            v[0] = slean_init::core_data::init::syntax::syntax_set_arg(
                 a0,
                 &lean_obj::Nat::from_u64(0),
                 mk_null_node(LArray::new()),
@@ -2411,7 +2411,7 @@ pub fn mk_delete_private_field_hint(
     use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
     let raw = stx.raw().clone();
     if !matches!(
-        lean_calls::init::prelude::get_head_info(&raw).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(&raw).view(),
         SourceInfoView::Original { .. }
     ) {
         return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
@@ -2509,13 +2509,13 @@ pub fn expand_ctor(
                 .get()
                 .clone()
                 .with_visibility(visibility);
-        let decl_name = lean_calls::init::prelude::name_append(
+        let decl_name = slean_init::core_data::init::prelude::name_append(
             struct_decl_name.clone(),
             DEFAULT_CTOR_NAME.get().clone(),
         );
         let decl_name =
             slean_elab::decl_checks::apply_visibility(m.inner_mut(), &modifiers, decl_name)?;
-        let rf = lean_calls::init::meta::defs::mk_synthetic(arg(&struct_stx, 1));
+        let rf = slean_init::core_data::init::meta::defs::syntax_mk_synthetic(arg(&struct_stx, 1));
         slean_meta::declaration_range::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),
             decl_name.clone(),
@@ -2584,7 +2584,8 @@ pub fn expand_ctor(
             return throw_error(m, msg);
         }
         let name = get_id(&arg(&ctor, 1));
-        let decl_name = lean_calls::init::prelude::name_append(struct_decl_name.clone(), name);
+        let decl_name =
+            slean_init::core_data::init::prelude::name_append(struct_decl_name.clone(), name);
         let decl_name =
             slean_elab::decl_checks::apply_visibility(m.inner_mut(), &ctor_modifiers, decl_name)?;
         let binders = arg(&ctor, 2);
@@ -2617,7 +2618,7 @@ fn mark_ctor_private_hint(
     use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
     use lean_types::lean::syntax::{Range, RangeApi};
     if !matches!(
-        lean_calls::init::prelude::get_head_info(ctor).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(ctor).view(),
         SourceInfoView::Original { .. }
     ) {
         return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
@@ -2630,19 +2631,19 @@ fn mark_ctor_private_hint(
         {
             Some((vis, "private"))
         } else {
-            let pos = lean_calls::init::meta::defs::get_trailing_tail_pos_q(
+            let pos = slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q(
                 &arg(modifiers_stx, 0),
                 false,
             )
             .get()
             .cloned()
             .or_else(|| {
-                lean_calls::init::prelude::syntax_get_pos_q(modifiers_stx, false)
+                slean_init::core_data::init::prelude::syntax_get_pos_q(modifiers_stx, false)
                     .get()
                     .cloned()
             })
             .or_else(|| {
-                lean_calls::init::prelude::syntax_get_pos_q(&arg(ctor, 1), false)
+                slean_init::core_data::init::prelude::syntax_get_pos_q(&arg(ctor, 1), false)
                     .get()
                     .cloned()
             });
@@ -2682,10 +2683,13 @@ pub fn expand_parents(
     let parent_decls: Vec<Syntax> = if is_none(&opt_extends_stx) {
         Vec::new()
     } else {
-        lean_calls::init::meta::defs::get_sep_args(&arg(&arg(&opt_extends_stx, 0), 1))
-            .iter()
-            .cloned()
-            .collect()
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(
+            &arg(&opt_extends_stx, 0),
+            1,
+        ))
+        .iter()
+        .cloned()
+        .collect()
     };
     let mut out = Vec::new();
     for parent_decl in parent_decls {
@@ -2697,7 +2701,7 @@ pub fn expand_parents(
             if !is_none(&arg(&pd, 0)) {
                 let ident = arg(&arg(&pd, 0), 0);
                 let raw_name = get_id(&ident);
-                let name = lean_calls::init::prelude::erase_macro_scopes(&raw_name);
+                let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(&raw_name);
                 if !slean_data::data::name::is_atomic(&name) {
                     let msg = slean_core::m!(
                         "Invalid parent projection name `",
@@ -2810,12 +2814,12 @@ fn expand_field_binder(
             PARSER_COMMAND_STRUCT_EXPLICIT_BINDER.get(),
             LArray::from_vec(vec![
                 arg(&fb, 0),
-                lean_calls::init::prelude::mk_atom_from(&fb, LString::new("("), false),
+                slean_init::core_data::init::prelude::mk_atom_from(&fb, LString::new("("), false),
                 mk_null_node(LArray::from_vec(vec![arg(&fb, 1)])),
                 arg(&fb, 2),
                 arg(&fb, 3),
                 arg(&fb, 4),
-                lean_calls::init::prelude::mk_atom_from(&fb, LString::new(")"), false),
+                slean_init::core_data::init::prelude::mk_atom_from(&fb, LString::new(")"), false),
             ]),
         );
     }
@@ -2900,16 +2904,16 @@ fn expand_field_binder(
         );
         let view = term::with_ref(m, ident, move |m| -> R<StructFieldView> {
             let raw_name = get_id(&id);
-            let name = lean_calls::init::prelude::erase_macro_scopes(&raw_name);
+            let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(&raw_name);
             if !slean_data::data::name::is_atomic(&name) {
                 let msg = slean_core::m!(
                     "Invalid field name `",
-                    lean_calls::init::prelude::erase_macro_scopes(&name),
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(&name),
                     "`: Field names must be atomic"
                 );
                 return throw_error_at(m, &id, msg);
             }
-            let decl_name = lean_calls::init::prelude::name_append(sdn, name.clone());
+            let decl_name = slean_init::core_data::init::prelude::name_append(sdn, name.clone());
             let decl_name =
                 slean_elab::decl_checks::apply_visibility(m.inner_mut(), &fm, decl_name)?;
             Ok(StructFieldView::mk(
@@ -3296,7 +3300,7 @@ fn with_struct_field_k(
         };
         return k(m, existing.fvar().clone(), s);
     }
-    let mut decl_name = lean_calls::init::prelude::name_append(
+    let mut decl_name = slean_init::core_data::init::prelude::name_append(
         view.to_inductive_view().decl_name().clone(),
         field_name.clone(),
     );
@@ -3546,7 +3550,7 @@ fn with_struct_k(
         );
         return throw_error_at(m, proj_ref, msg);
     }
-    let proj_decl_name = lean_calls::init::prelude::name_append(
+    let proj_decl_name = slean_init::core_data::init::prelude::name_append(
         view.to_inductive_view().decl_name().clone(),
         struct_field_name.clone(),
     );
@@ -3865,9 +3869,9 @@ fn with_struct_fields_go_parents(
     if parent_info.subobject() {
         return with_struct_fields_go_parents(m, c, sv, i + 1, s);
     }
-    let field_name = lean_calls::init::prelude::mk_simple(slean_data::data::name::get_string_bang(
-        parent_info.proj_fn(),
-    ));
+    let field_name = slean_init::core_data::init::prelude::name_mk_simple(
+        slean_data::data::name::get_string_bang(parent_info.proj_fn()),
+    );
     let proj = slean_data::vocab::expr::mk_app(
         slean_data::vocab::expr::mk_app_n(
             slean_data::vocab::expr::mk_const(parent_info.proj_fn().clone(), c.us.clone()),
@@ -4459,9 +4463,9 @@ fn quote_type_ascription(m: &TermM<'_>, val_stx: Syntax, field_type: Syntax) -> 
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     let rf = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&rf, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
     let cold = CoreContextApi::to_cold(m.inner().inner().ctx());
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         Name::anonymous(),
         cold.curr_macro_scope().clone(),
@@ -4473,20 +4477,27 @@ fn quote_type_ascription(m: &TermM<'_>, val_stx: Syntax, field_type: Syntax) -> 
     ]);
     let ident = <Syntax as SyntaxApi>::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new("")),
         val,
         preresolved,
     );
-    let hygiene =
-        lean_calls::init::prelude::node1(info.clone(), HYGIENE_INFO_KIND.get().clone(), ident);
-    let lparen = lean_calls::init::prelude::node2(
+    let hygiene = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        HYGIENE_INFO_KIND.get().clone(),
+        ident,
+    );
+    let lparen = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         PARSER_TERM_HYGIENIC_LPAREN.get().clone(),
         Syntax::atom(info.clone(), LString::new("(")),
         hygiene,
     );
-    let ty = lean_calls::init::prelude::node1(info.clone(), name_of("null"), field_type);
-    lean_calls::init::prelude::node5(
+    let ty = slean_init::core_data::init::prelude::syntax_node1(
+        info.clone(),
+        name_of("null"),
+        field_type,
+    );
+    slean_init::core_data::init::prelude::syntax_node5(
         info.clone(),
         PARSER_TERM_TYPE_ASCRIPTION.get().clone(),
         lparen,
@@ -4501,10 +4512,10 @@ fn quote_type_ascription(m: &TermM<'_>, val_stx: Syntax, field_type: Syntax) -> 
 fn quote_fun(m: &TermM<'_>, binders: LArray<Syntax>, val_stx: Syntax) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
     let rf = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&rf, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
     let null =
         |args: LArray<Syntax>| <Syntax as SyntaxApi>::node(info.clone(), name_of("null"), args);
-    let basic = lean_calls::init::prelude::node4(
+    let basic = slean_init::core_data::init::prelude::syntax_node4(
         info.clone(),
         PARSER_TERM_BASIC_FUN.get().clone(),
         null(binders),
@@ -4512,7 +4523,7 @@ fn quote_fun(m: &TermM<'_>, binders: LArray<Syntax>, val_stx: Syntax) -> Syntax 
         Syntax::atom(info.clone(), LString::new("=>")),
         val_stx,
     );
-    lean_calls::init::prelude::node2(
+    slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         PARSER_TERM_FUN.get().clone(),
         Syntax::atom(info.clone(), LString::new("fun")),
@@ -4761,16 +4772,16 @@ pub fn resolve_field_defaults(
                     "' are ",
                     slean_data::vocab::message::message_of_format(
                         // `repr inheritedDefaults` (`Array.repr` on the pairs' `Repr`)
-                        lean_calls::init::data::array::basic::repr(
-                            lean_calls::init::data::repr::inst_repr_prod_of_repr_tuple(
+                        slean_init::core_data::init::data::array::basic::array_repr(
+                            ::lean_obj::retype(lean_calls::init::data::repr::inst_repr_prod_of_repr_tuple(
                                 lean_calls::init::meta::defs::NAME_INST_REPR.get().clone(),
                                 lean_calls::init::data::repr::inst_repr_tuple_of_repr(
                                     crate::lean_globals::lean::elab::structure::INST_REPR_STRUCT_FIELD_DEFAULT
                                         .get()
                                         .clone(),
                                 ),
-                            ),
-                            inh2,
+                            )),
+                            ::lean_obj::retype(inh2),
                         )
                     )
                 )

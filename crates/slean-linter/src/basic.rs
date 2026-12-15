@@ -22,7 +22,7 @@ fn arg(stx: &Syntax, i: usize) -> Syntax {
 }
 
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 /// `enableInfoTree flag`.

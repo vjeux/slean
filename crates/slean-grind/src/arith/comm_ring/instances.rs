@@ -306,7 +306,7 @@ fn vars_get_bang(
         .and_then(|i| vars.get(i))
     {
         Some(v) => v.clone().into_obj(),
-        None => lean_calls::init::prelude::panic::<Obj>(
+        None => slean_init::core_data::init::prelude::panic(
             lean_types::init::prelude::Inhabited::<Obj>::cast_ref(inst),
             lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
         ),

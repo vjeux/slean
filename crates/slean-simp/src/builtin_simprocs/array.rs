@@ -42,10 +42,10 @@ pub mod exports {
         let r = if n < xs.len() {
             xs[n].clone()
         } else {
-            lean_calls::init::prelude::panic(
-                lc::expr::INST_INHABITED_EXPR.get(),
+            ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                ::lean_obj::retype_ref(lc::expr::INST_INHABITED_EXPR.get()),
                 lean_obj::LString::new("Error: index out of bounds"),
-            )
+            ))
         };
         Ok(TransformStep::done(r))
     }

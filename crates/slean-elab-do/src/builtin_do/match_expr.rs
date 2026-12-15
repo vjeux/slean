@@ -42,7 +42,7 @@ static K_DO_EXPR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", 
 static K_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 fn t(s: Syntax) -> TSyntax {
@@ -156,7 +156,7 @@ pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) ->
         return throw_unsupported_syntax();
     }
     let opt = arg(&s, 1);
-    let meta_false = if lean_calls::init::meta::defs::is_none(&opt) {
+    let meta_false = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         false
     } else if matches_null(&opt, 5) {
         true
@@ -168,7 +168,7 @@ pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) ->
     if !meta_false {
         // i.e., implicitly (meta := true)
         let n = crate::do_::basic::mk_fresh_user_name(m, name_of(&["__x"]))?;
-        let x = lean_calls::init::meta::defs::mk_ident_from(&discr, n, false);
+        let x = slean_init::core_data::init::meta::defs::mk_ident_from(&discr, n, false);
         // `(doElem| instantiateMVarsIfMVarApp $discr)`
         let q = Q::of_core(dm::core_ctx(m));
         let f = q.ident(
@@ -220,7 +220,7 @@ pub fn elab_do_match_expr_no_meta(
         dec,
         info,
         std::rc::Rc::new(move |m, dec| {
-            let alts_arr: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&alts, 0))
+            let alts_arr: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts, 0))
                 .iter()
                 .cloned()
                 .collect();
@@ -286,13 +286,13 @@ fn elab_match(
         move |m| elab_do_seq(m, t(es.clone()), dec2.clone(), true),
         move |m, rhs| {
             let rhs = Syntax::from_obj(rhs.into_obj());
-            let alts0 = lean_calls::init::syntax::set_args(
+            let alts0 = slean_init::core_data::init::syntax::syntax_set_args(
                 arg(&alts, 0),
                 lean_obj::LArray::from_vec(alts_arr.clone()),
             );
-            let alts = lean_calls::init::syntax::set_arg(alts.clone(), &Nat::small(0), alts0);
-            let alts1 = lean_calls::init::syntax::set_arg(arg(&alts, 1), &Nat::small(3), rhs);
-            let alts = lean_calls::init::syntax::set_arg(alts, &Nat::small(1), alts1);
+            let alts = slean_init::core_data::init::syntax::syntax_set_arg(alts.clone(), &Nat::small(0), alts0);
+            let alts1 = slean_init::core_data::init::syntax::syntax_set_arg(arg(&alts, 1), &Nat::small(3), rhs);
+            let alts = slean_init::core_data::init::syntax::syntax_set_arg(alts, &Nat::small(1), alts1);
             let rt = dm::ctx(m).do_block_result_type().clone();
             let m_gamma = mk_monad_app(m, rt)?;
             // `(match_expr $discr with $alts)`

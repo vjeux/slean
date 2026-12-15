@@ -73,7 +73,7 @@ pub fn pretty_extra(
                 None => Nat::small(get_input_width(&m.options())),
             };
             let f = lc::pretty_printer::pp_category(m, kind, stx)?;
-            Ok(lean_calls::init::data::format::basic::pretty(
+            Ok(slean_init::core_data::init::data::format::basic::pretty(
                 f, &w, indent, column,
             ))
         }

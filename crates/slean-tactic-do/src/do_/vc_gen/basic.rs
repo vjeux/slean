@@ -142,7 +142,7 @@ pub fn is_duplicable(e: &Expr) -> bool {
 /// `isJP n`: whether `n` names a `do` join point.
 pub fn is_jp(n: &Name) -> bool {
     crate::util::name_eq(
-        &lean_calls::init::prelude::erase_macro_scopes(n),
+        &slean_init::core_data::init::prelude::name_erase_macro_scopes(n),
         DO_JP.get(),
     )
 }
@@ -304,12 +304,12 @@ pub(crate) fn mk_simp_call_stx_at(
 ) -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SepArrayApi, Syntax};
     use lean_types::lean::core_m::{ColdApi as CoreColdApi, ContextApi as CoreContextApi};
-    let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
     let ident = |s: &str, n: &Name| {
         Syntax::ident(
             info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(lean_obj::LString::new(s)),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 core_ctx.to_cold().quot_context().clone(),
                 n.clone(),
                 core_ctx.to_cold().curr_macro_scope().clone(),
@@ -343,7 +343,7 @@ pub(crate) fn mk_simp_call_stx_at(
         )],
     );
     let empty = node(KIND_NULL.get(), vec![]);
-    let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+    let sep = slean_init::core_data::init::meta::defs::sep_array_of_elems(
         lean_obj::LString::new(","),
         &lean_obj::LArray::from_vec(simp_stuff.to_vec()),
     );
@@ -402,8 +402,8 @@ pub fn mk_spec_context(
     let mut simp_stuff: Vec<Syntax> = Vec::new();
     let mut star_arg = false;
     let prio = Nat::small(1000);
-    for a in lean_calls::init::meta::defs::get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
-        let kind = lean_calls::init::prelude::get_kind(a.clone());
+    for a in slean_init::core_data::init::meta::defs::syntax_get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
         if crate::util::name_eq(&kind, KIND_SIMP_ERASE.get()) {
             let erased = t.try_catch_restore(
                 |t| {
@@ -427,8 +427,8 @@ pub fn mk_spec_context(
                                     crate::do_::attr::do_mk_spec_theorem_from_const(meta_t(t), &decl_name, &prio)?
                                 }
                                 None => {
-                                    let n = lean_calls::init::prelude::erase_macro_scopes(
-                                        &lean_calls::init::prelude::get_id(&id),
+                                    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                                        &slean_init::core_data::init::prelude::syntax_get_id(&id),
                                     );
                                     return slean_tactic::runtime::TacticCtxOps::with_ref_tactic(t, &id, |t| {
                                         slean_core::rt::monad_env::throw_unknown_constant(t, n)
@@ -448,8 +448,8 @@ pub fn mk_spec_context(
                 None => simp_stuff.push(a.clone()),
             }
         } else if crate::util::name_eq(&kind, KIND_SIMP_LEMMA.get()) {
-            if !(lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 0))
-                && lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 1)))
+            if !(slean_init::core_data::init::meta::defs::syntax_is_none(&crate::util::arg(a, 0))
+                && slean_init::core_data::init::meta::defs::syntax_is_none(&crate::util::arg(a, 1)))
             {
                 simp_stuff.push(a.clone());
                 continue;

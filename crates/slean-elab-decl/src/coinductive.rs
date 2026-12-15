@@ -25,17 +25,17 @@ static_names! {
 
 /// `addFunctorPostfix n`: `n ++ `_functor`.
 pub fn add_functor_postfix(n: Name) -> Name {
-    lean_calls::init::prelude::name_append(n, name_of("_functor"))
+    slean_init::core_data::init::prelude::name_append(n, name_of("_functor"))
 }
 
 /// `removeFunctorPostfix n`: `n.modifyBase Name.getPrefix` (the base name's last component
 /// dropped, macro scopes kept).
 pub fn remove_functor_postfix(n: Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi;
-    if lean_calls::init::prelude::has_macro_scopes(&n) {
-        let view = lean_calls::init::prelude::extract_macro_scopes(n);
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
+        let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
         let base = slean_data::data::name::get_prefix(view.name());
-        lean_calls::init::prelude::review(view.with_name(base))
+        slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(base))
     } else {
         slean_data::data::name::get_prefix(&n)
     }
@@ -297,7 +297,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
                 _ => return throw_error(m, text("did not generate unfolding theorem")),
             };
             let existential_equiv = slean_data::vocab::expr::mk_const(
-                lean_calls::init::prelude::name_append(
+                slean_init::core_data::init::prelude::name_append(
                     info.to_constant_val().name().clone(),
                     name_of("existential_equiv"),
                 ),
@@ -327,7 +327,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
         let ty = infer_type(m, res.clone())?;
         add_opaque_defn(
             m,
-            lean_calls::init::prelude::name_append(
+            slean_init::core_data::init::prelude::name_append(
                 remove_functor_postfix(info.to_constant_val().name().clone()),
                 name_of("functor_unfold"),
             ),
@@ -423,7 +423,10 @@ pub fn generate_coinductive_constructor(
             let hole = slean_data::vocab::expr::mvar_id_bang(&goal);
             let unfold_eq = app_n(
                 slean_data::vocab::expr::mk_const(
-                    lean_calls::init::prelude::name_append(pred_name, name_of("functor_unfold")),
+                    slean_init::core_data::init::prelude::name_append(
+                        pred_name,
+                        name_of("functor_unfold"),
+                    ),
                     level_params.clone(),
                 ),
                 &params,
@@ -599,7 +602,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         };
         let original_type = infer_type(m, original_cases_on.clone())?;
         let eq_proof = slean_data::vocab::expr::mk_const(
-            lean_calls::init::prelude::name_append(
+            slean_init::core_data::init::prelude::name_append(
                 remove_functor_postfix(info_name.clone()),
                 name_of("functor_unfold"),
             ),
@@ -847,7 +850,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
         let mut out = Vec::with_capacity(infos.len());
         for info in infos.iter() {
             let functor = slean_data::vocab::expr::mk_const(
-                lean_calls::init::prelude::name_append(
+                slean_init::core_data::init::prelude::name_append(
                     info.to_constant_val().name().clone(),
                     name_of("existential"),
                 ),

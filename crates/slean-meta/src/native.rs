@@ -74,8 +74,11 @@ pub(crate) fn empty_collect_state() -> lean_types::lean::util::collect_level_par
 
 /// `` `_native ++ tacticName ++ suffix ``.
 fn native_kind(tactic_name: &Name, suffix: &Name) -> Name {
-    let n = lean_calls::init::prelude::name_append(N_NATIVE.get().clone(), tactic_name.clone());
-    lean_calls::init::prelude::name_append(n, suffix.clone())
+    let n = slean_init::core_data::init::prelude::name_append(
+        N_NATIVE.get().clone(),
+        tactic_name.clone(),
+    );
+    slean_init::core_data::init::prelude::name_append(n, suffix.clone())
 }
 
 /// `nativeEqTrue tacticName e axiomDeclRange?`.

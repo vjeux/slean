@@ -39,7 +39,7 @@ fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
     let msg = format!(
         "PANIC at {decl} Lean.Meta.Tactic.Grind.Inv:{line}:{col}: assertion violation: {text}"
     );
-    let _ = lean_calls::init::prelude::panic::<Obj>(&unit, lean_obj::LString::new(&msg));
+    let _ = slean_init::core_data::init::prelude::panic(&unit, lean_obj::LString::new(&msg));
 }
 
 fn is_app(e: &Expr) -> bool {

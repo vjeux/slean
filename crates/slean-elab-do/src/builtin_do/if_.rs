@@ -27,7 +27,7 @@ fn t(s: Syntax) -> TSyntax {
 }
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `elabDoIf`: an `if c then t else e` element (`expandDoIf` has removed `else if` and
@@ -320,7 +320,7 @@ pub fn expand_do_if(
     // `(doElem|if%$tk $cond:doIfCond then $t $[else if%$tks $conds:doIfCond then $ts]* $[else $e?]?)`
     let mut conds = Vec::new();
     let mut ts = Vec::new();
-    for v in lean_calls::init::prelude::get_args(&arg(&stx, 4)).iter() {
+    for v in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 4)).iter() {
         if !(is_kind(v, &K_GROUP) && is_kind(&arg(v, 0), &K_GROUP)) {
             return unsupported(st);
         }
@@ -329,7 +329,7 @@ pub fn expand_do_if(
     }
     let t = arg(&stx, 3);
     let opt = arg(&stx, 5);
-    let e_q = if lean_calls::init::meta::defs::is_none(&opt) {
+    let e_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         None
     } else if matches_null(&opt, 2) {
         Some(arg(&opt, 1))

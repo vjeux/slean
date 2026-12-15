@@ -120,7 +120,9 @@ pub fn eval_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     )?;
     let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
     let loc = slean_tactic::elab::tactic::location::expand_opt_location(
-        &lean_calls::init::meta::defs::mk_optional_node(lean_types::Option::from_option(loc)),
+        &slean_init::core_data::init::meta::defs::mk_optional_node(
+            lean_types::Option::from_option(loc),
+        ),
     );
     let (goal1, mref1, tk1, forb1) = (
         goal.clone(),

@@ -14,7 +14,7 @@ type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 /// `stx.isOfKind k`.
 fn kind_is(stx: &Syntax, k: &[&str]) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), &name(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
 }
 
 /// The syntax stack's entries, innermost first (`Syntax.Stack := List (Syntax × Nat)`).
@@ -207,11 +207,11 @@ pub fn ignore_pattern_var(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 fn matches_null(stx: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(stx.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(n))
 }
 
 /// `Syntax.isNone`: `missing`, or a null node without arguments.
@@ -250,7 +250,7 @@ fn foreign_attrs(mods: &Syntax) -> bool {
     }
     // `$[$attrs:attr],*`: the separated list's elements, each an `attrInstance` with an empty
     // `attrKind`, their attributes collected.
-    let elems = lean_calls::init::prelude::get_args(&arg(&attributes, 1));
+    let elems = slean_init::core_data::init::prelude::syntax_get_args(&arg(&attributes, 1));
     let mut attrs = Vec::new();
     for inst in elems.iter().step_by(2) {
         if !kind_is(inst, &["Lean", "Parser", "Term", "attrInstance"]) {
@@ -276,7 +276,10 @@ fn foreign_attrs(mods: &Syntax) -> bool {
     attrs.iter().any(|a| {
         kind_is(a, &["Lean", "Parser", "Attr", "extern"])
             || (kind_is(a, &["Lean", "Parser", "Attr", "simple"])
-                && lean_calls::init::prelude::matches_ident(&arg(a, 0), &implemented_by)
+                && slean_init::core_data::init::prelude::syntax_matches_ident(
+                    &arg(a, 0),
+                    &implemented_by,
+                )
                 && matches_null(&arg(a, 1), 1))
     })
 }
@@ -446,9 +449,9 @@ pub fn ext_lam_1(s: Obj) -> Obj {
         .count();
     Format::append(
         Format::text(LString::new("number of local entries: ")),
-        Format::text(lean_calls::init::data::repr::repr_fast(Nat::from_u64(
-            n as u64,
-        ))),
+        Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(
+            Nat::from_u64(n as u64),
+        )),
     )
     .into_obj()
 }

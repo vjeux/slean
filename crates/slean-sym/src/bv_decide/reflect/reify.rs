@@ -2302,7 +2302,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
             &lean_obj::LString::new("assertion violation: args.size == mask.size\n      "),
         );
         let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-        let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, msg);
+        let _ = slean_init::core_data::init::prelude::panic(&none, msg);
     }
     let mut decls = Vec::new();
     for (arg, mk) in args.iter().zip(mask.iter()) {

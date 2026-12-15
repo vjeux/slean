@@ -134,22 +134,22 @@ fn attr_key(
     let stx = Syntax::from_obj(stx);
     let zero = lean_obj::Nat::cast_ref(zero);
     let one = lean_obj::Nat::from_u64(1);
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &simple) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &simple) {
         return throw_str(m, syntax_err);
     }
-    if !lean_calls::init::prelude::matches_ident(
-        &lean_calls::init::prelude::get_arg(&stx, zero),
+    if !slean_init::core_data::init::prelude::syntax_matches_ident(
+        &slean_init::core_data::init::prelude::syntax_get_arg(&stx, zero),
         attr,
     ) {
         return throw_str(m, syntax_err);
     }
-    let args = lean_calls::init::prelude::get_arg(&stx, &one);
-    if !lean_calls::init::prelude::matches_null(args.clone(), &one) {
+    let args = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &one);
+    if !slean_init::core_data::init::prelude::syntax_matches_null(args.clone(), &one) {
         return throw_str(m, syntax_err);
     }
     slean_meta::reserved_name_action::realize_global_const_no_overload(
         m,
-        lean_calls::init::prelude::get_arg(&args, zero),
+        slean_init::core_data::init::prelude::syntax_get_arg(&args, zero),
     )
 }
 

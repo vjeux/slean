@@ -26,7 +26,7 @@ fn term_kind(k: &str) -> Name {
 /// The source information quotations give their atoms and nodes: `SourceInfo.fromRef ref`.
 fn ref_info(m: &DelabM<'_>) -> SourceInfo {
     let r = m.inner().inner().ctx().r#ref().clone();
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn atom(info: &SourceInfo, s: &str) -> Syntax {
@@ -74,7 +74,7 @@ pub fn delab_bvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
                 Name::anonymous(),
                 LString::new(&format!("#{de_bruijn_index}")),
             );
-            Ok(lean_calls::init::meta::defs::lean_mk_ident(n))
+            Ok(slean_init::core_data::init::meta::defs::mk_ident(n))
         }
         _ => delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabBVar", 61, 32),
     }
@@ -109,7 +109,7 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         m,
         |m| {
             let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id)?;
-            let id = lean_calls::init::meta::defs::lean_mk_ident(
+            let id = slean_init::core_data::init::meta::defs::mk_ident(
                 slean_data::vocab::local_context::user_name(&decl),
             );
             Ok(TSyntax::mk(maybe_add_block_implicit(m, id.raw().clone())?))
@@ -118,7 +118,7 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
             let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
             let n = if crate::delab_options::get_pp_fvars_anonymous(&opts) {
                 use lean_types::lean::expr::FVarIdApi;
-                lean_calls::init::meta::defs::replace_prefix(
+                slean_init::core_data::init::meta::defs::name_replace_prefix(
                     id2.name().clone(),
                     &name(&["_uniq"]),
                     &name(&["_fvar"]),
@@ -126,7 +126,7 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
             } else {
                 name(&["_fvar", "_"])
             };
-            let id = lean_calls::init::meta::defs::lean_mk_ident(n);
+            let id = slean_init::core_data::init::meta::defs::mk_ident(n);
             Ok(TSyntax::mk(maybe_add_block_implicit(m, id.raw().clone())?))
         },
     )
@@ -240,9 +240,12 @@ fn failure(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
 
 /// `quote n` at `Nat`: a numeric literal.
 fn quote_nat(n: &Nat) -> Syntax {
-    lean_calls::init::meta::defs::mk_num_lit(LString::new(&n.to_string()), none_info())
-        .raw()
-        .clone()
+    slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
+        LString::new(&n.to_string()),
+        none_info(),
+    )
+    .raw()
+    .clone()
 }
 
 /// `delabLit`: `n`, `nat_lit n` (kind `rawNatLit`) under `pp.natLit` or `pp.explicit`, or `"s"`.
@@ -269,10 +272,9 @@ pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
                 Ok(TSyntax::mk(quote_nat(val)))
             }
         }
-        LiteralView::StrVal { val } => Ok(lean_calls::init::meta::defs::mk_str_lit(
-            val.clone(),
-            none_info(),
-        )),
+        LiteralView::StrVal { val } => Ok(
+            slean_init::core_data::init::meta::defs::syntax_mk_str_lit(val.clone(), none_info()),
+        ),
     }
 }
 
@@ -328,7 +330,7 @@ pub fn delab_proj(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         _ => return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabProj", 1216, 36),
     };
     let e = descend(m, s, 0, |m| crate::delab_basic::delab(m))?;
-    let field = lean_calls::init::meta::defs::mk_lit(
+    let field = slean_init::core_data::init::meta::defs::syntax_mk_lit(
         name(&["fieldIdx"]),
         LString::new(&idx.add(&Nat::small(1)).to_string()),
         none_info(),
@@ -1031,10 +1033,12 @@ pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
         } else {
             format!("{str}e{}{}", if s { "-" } else { "" }, exp)
         };
-        Ok(lean_calls::init::meta::defs::mk_scientific_lit(
-            LString::new(&lit),
-            none_info(),
-        ))
+        Ok(
+            slean_init::core_data::init::meta::defs::syntax_mk_scientific_lit(
+                LString::new(&lit),
+                none_info(),
+            ),
+        )
     })
 }
 
@@ -1565,9 +1569,11 @@ pub mod entries9 {
 fn quoted_name(n: &Name) -> Syntax {
     let s = format!(
         "`{}",
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+            .as_str()
     );
-    let lit = lean_calls::init::meta::defs::mk_name_lit(LString::new(&s), none_info());
+    let lit =
+        slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&s), none_info());
     Syntax::node(
         none_info(),
         term_kind("quotedName"),
@@ -1619,8 +1625,11 @@ pub fn delab_sorry(m: &mut DelabM<'_>) -> RS {
             let pos = loc.range().pos();
             let s = format!(
                 "{}:{}:{}",
-                lean_calls::init::data::to_string::name::to_string(loc.module().clone(), true)
-                    .as_str(),
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    loc.module().clone(),
+                    true
+                )
+                .as_str(),
                 pos.line(),
                 pos.column()
             );
@@ -1868,7 +1877,10 @@ fn dite_branch(m: &mut DelabM<'_>, h: Option<Name>) -> Result<(Syntax, Name), Ex
         }
         None => with_binding_body_unused_name(m, false, &empty_name_set(), |m, h| {
             let b = delab(m)?;
-            Ok((b.raw().clone(), lean_calls::init::meta::defs::get_id(&h)))
+            Ok((
+                b.raw().clone(),
+                slean_init::core_data::init::meta::defs::tsyntax_get_id(&h),
+            ))
         }),
     }
 }
@@ -1891,7 +1903,9 @@ pub fn delab_d_ite(m: &mut DelabM<'_>) -> RS {
         let (t, h) = with_app_fn(m, |m| with_app_arg(m, |m| dite_branch(m, None)))?;
         let (e, _) = with_app_arg(m, |m| dite_branch(m, Some(h.clone())))?;
         let info = ref_info(m);
-        let id = lean_calls::init::meta::defs::lean_mk_ident(h).raw().clone();
+        let id = slean_init::core_data::init::meta::defs::mk_ident(h)
+            .raw()
+            .clone();
         Ok(TSyntax::mk(node(
             &info,
             name(&["termDepIfThenElse"]),
@@ -2182,7 +2196,7 @@ fn delab_forall_binders_with(
     let e = get_expr(m);
     let mut dep = !slean_data::vocab::expr::is_arrow(&e)
         || (crate::delab_options::get_pp_pi_binder_names(&opts)
-            && (!lean_calls::init::prelude::has_macro_scopes(
+            && (!slean_init::core_data::init::prelude::name_has_macro_scopes(
                 &slean_data::vocab::expr::binding_name_bang(&e),
             ) || crate::delab_options::get_pp_pi_binder_names_hygienic(&opts)));
     if !dep
@@ -2255,7 +2269,7 @@ fn forall_group(
         }
         BinderInfo::InstImplicit => {
             let named = dependent
-                || !lean_calls::init::prelude::has_macro_scopes(
+                || !slean_init::core_data::init::prelude::name_has_macro_scopes(
                     &slean_data::vocab::expr::binding_name_bang(&e),
                 );
             let t = with_binding_domain(m, delab)?;
@@ -2323,7 +2337,7 @@ fn forall_group(
     if prop && opt(m, crate::delab_options::get_pp_foralls)? {
         let b = stx_body.raw();
         let forall = term_kind("forall");
-        if lean_calls::init::prelude::get_kind(b.clone()) == forall {
+        if slean_init::core_data::init::prelude::syntax_get_kind(b.clone()) == forall {
             let args: Vec<Syntax> = match b.view() {
                 lean_types::init::prelude::SyntaxView::Node { args, .. } => {
                     args.iter().cloned().collect()
@@ -2331,7 +2345,7 @@ fn forall_group(
                 _ => Vec::new(),
             };
             let ty_empty = args.get(2).is_some_and(|a| {
-                lean_calls::init::prelude::get_kind(a.clone()) == name(&["null"])
+                slean_init::core_data::init::prelude::syntax_get_kind(a.clone()) == name(&["null"])
                     && matches!(a.view(), lean_types::init::prelude::SyntaxView::Node { args, .. } if args.len() == 0)
             });
             if args.len() == 5 && ty_empty {
@@ -2416,7 +2430,7 @@ fn syntax_args(s: &Syntax) -> Vec<Syntax> {
 }
 
 fn is_kind(s: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::get_kind(s.clone()) == *k
+    slean_init::core_data::init::prelude::syntax_get_kind(s.clone()) == *k
 }
 
 /// `fun binders* => body` (`↦` under `pp.unicode.fun`).
@@ -2482,7 +2496,8 @@ fn lam_group(
                 let head = TSyntax::mk(cur_names.first().cloned().unwrap_or_else(Syntax::missing));
                 let rest =
                     LArray::from_vec(cur_names.iter().skip(1).cloned().collect::<Vec<Syntax>>());
-                let cur = lean_calls::init::meta::defs::mk_app(head, rest.into_obj());
+                let cur =
+                    slean_init::core_data::init::meta::defs::syntax_mk_app(head, rest.into_obj());
                 let t = with_binding_domain(m, delab)?;
                 crate::delab_basic::type_ascription_with(m, cur, t, BUILTINS_OPENS)
                     .raw()
@@ -2527,7 +2542,9 @@ fn lam_group(
             (BinderInfo::InstImplicit, _) => {
                 let named = dep
                     && cur_names.iter().any(|n| {
-                        let id = lean_calls::init::meta::defs::get_id(&TSyntax::mk(n.clone()));
+                        let id = slean_init::core_data::init::meta::defs::tsyntax_get_id(
+                            &TSyntax::mk(n.clone()),
+                        );
                         slean_data::vocab::syntax::has_ident(&id, &body)
                     });
                 let t = with_binding_domain(m, delab)?;
@@ -2580,7 +2597,7 @@ fn delab_lam_binders(
     if should_group_with_next(m)? {
         let avoid = all_names.clone();
         with_binding_body_unused_name(m, false, &avoid, move |m, n| {
-            let id = lean_calls::init::meta::defs::get_id(&n);
+            let id = slean_init::core_data::init::meta::defs::tsyntax_get_id(&n);
             let all = slean_data::data::name_map::basic::name_set_insert(all_names, id);
             let mut names = cur_names;
             names.push(n.raw().clone());
@@ -2589,7 +2606,7 @@ fn delab_lam_binders(
     } else {
         let avoid = all_names.clone();
         let (cur2, stx) = with_binding_body_unused_name(m, false, &avoid, move |m, n| {
-            let id = lean_calls::init::meta::defs::get_id(&n);
+            let id = slean_init::core_data::init::meta::defs::tsyntax_get_id(&n);
             let all = slean_data::data::name_map::basic::name_set_insert(all_names, id);
             let mut names = cur_names;
             names.push(n.raw().clone());
@@ -2641,31 +2658,43 @@ pub mod entries15 {
 pub fn reflect_data_value(t: &lean_types::lean::data::kv_map::DataValue) -> Syntax {
     use lean_types::lean::data::kv_map::DataValueView;
     let none = none_info();
-    let ident = |n: Name| lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone();
+    let ident = |n: Name| {
+        slean_init::core_data::init::meta::defs::mk_ident(n)
+            .raw()
+            .clone()
+    };
     match t.view() {
         DataValueView::OfBool { v } => ident(name(&[if v { "true" } else { "false" }])),
         DataValueView::OfNat { v } => quote_nat(v),
         DataValueView::OfInt { v } => {
             let s = v.to_string();
             match s.strip_prefix('-') {
-                None => lean_calls::init::meta::defs::mk_num_lit(LString::new(&s), none.clone())
-                    .raw()
-                    .clone(),
+                None => slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
+                    LString::new(&s),
+                    none.clone(),
+                )
+                .raw()
+                .clone(),
                 Some(abs) => node(
                     &none,
                     name(&["term-_"]),
                     vec![
                         atom(&none, "-"),
-                        lean_calls::init::meta::defs::mk_num_lit(LString::new(abs), none.clone())
-                            .raw()
-                            .clone(),
+                        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
+                            LString::new(abs),
+                            none.clone(),
+                        )
+                        .raw()
+                        .clone(),
                     ],
                 ),
             }
         }
-        DataValueView::OfString { v } => lean_calls::init::meta::defs::mk_str_lit(v.clone(), none)
-            .raw()
-            .clone(),
+        DataValueView::OfString { v } => {
+            slean_init::core_data::init::meta::defs::syntax_mk_str_lit(v.clone(), none)
+                .raw()
+                .clone()
+        }
         DataValueView::OfName { v } => ident(v.clone()),
         DataValueView::OfSyntax { .. } => node(&none, term_kind("hole"), vec![atom(&none, "_")]),
     }
@@ -2694,7 +2723,9 @@ pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
         let groups: Vec<Syntax> = entries
             .into_iter()
             .map(|(k, v)| {
-                let key = lean_calls::init::meta::defs::lean_mk_ident(k).raw().clone();
+                let key = slean_init::core_data::init::meta::defs::mk_ident(k)
+                    .raw()
+                    .clone();
                 node(
                     &info,
                     name(&["group"]),
@@ -2784,7 +2815,9 @@ fn do_let_arrow(info: &SourceInfo, pat: Syntax, ma: Syntax) -> Syntax {
 
 /// `letDecl` of `n : t := v`.
 fn do_let_decl(info: &SourceInfo, n: Name, t: Syntax, v: Syntax) -> Syntax {
-    let id = lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone();
+    let id = slean_init::core_data::init::meta::defs::mk_ident(n)
+        .raw()
+        .clone();
     node(
         info,
         term_kind("letDecl"),
@@ -3093,12 +3126,18 @@ fn unresolve_name_global_avoiding_locals_q(
                         unresolve_name_global_avoiding_locals_q_uncached(m, n.clone(), full_names)?;
                     let show = |a: &lean_types::Option<Name>| {
                         a.get().map(|a| {
-                            lean_calls::init::data::to_string::name::to_string(a.clone(), true)
-                                .as_str()
-                                .to_owned()
+                            slean_init::core_data::init::data::to_string::name::name_to_string(
+                                a.clone(),
+                                true,
+                            )
+                            .as_str()
+                            .to_owned()
                         })
                     };
-                    let name = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+                        n.clone(),
+                        true,
+                    );
                     assert!(
                         show(&answer) == show(&expected),
                         "SLEAN_DEBUG=pp-unresolve-check: {} (fullNames {full_names}): {:?} vs {:?}",
@@ -3137,10 +3176,10 @@ fn unresolve_name_global_avoiding_locals_q_uncached(
 /// `Name.modifyBase n privateToUserName`.
 fn modify_base_private_to_user(n: &Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi;
-    if lean_calls::init::prelude::has_macro_scopes(n) {
-        let view = lean_calls::init::prelude::extract_macro_scopes(n.clone());
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
+        let view = slean_init::core_data::init::prelude::extract_macro_scopes(n.clone());
         let base = slean_core::private_name::private_to_user_name(view.name().clone());
-        lean_calls::init::prelude::review(view.with_name(base))
+        slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(base))
     } else {
         slean_core::private_name::private_to_user_name(n.clone())
     }
@@ -3169,7 +3208,7 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
             Some(c) => c.clone(),
             None => {
                 if !slean_env::environment::contains(env.clone(), c0.clone(), true) {
-                    let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
+                    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(&c0);
                     if is_private
                         && slean_core::modifiers::mk_private_name(
                             &env,
@@ -3181,13 +3220,13 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                         c0.clone()
                     }
                 } else {
-                    let erased = lean_calls::init::prelude::erase_macro_scopes(&c0);
+                    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(&c0);
                     let c = match slean_core::private_name::private_prefix_q(&erased).get() {
                         Some(p) => match p.view() {
                             lean_types::init::prelude::NameView::Num { pre, i }
                                 if *i == Nat::small(0) =>
                             {
-                                lean_calls::init::prelude::lean_add_macro_scope(
+                                slean_init::core_data::init::prelude::add_macro_scope(
                                     pre.clone(),
                                     modify_base_private_to_user(&c0),
                                     reserved_macro_scope(),
@@ -3197,7 +3236,7 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                         },
                         None => c0.clone(),
                     };
-                    lean_calls::init::prelude::lean_add_macro_scope(
+                    slean_init::core_data::init::prelude::add_macro_scope(
                         name(&["_delabConst"]),
                         c,
                         reserved_macro_scope(),
@@ -3217,7 +3256,7 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                 );
             }
             let info = ref_info(m);
-            let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+            let sep = slean_init::core_data::init::meta::defs::sep_array_of_elems(
                 LString::new(","),
                 &LArray::from_vec(levels),
             );
@@ -3229,14 +3268,18 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
                 &info,
                 term_kind("explicitUniv"),
                 vec![
-                    lean_calls::init::meta::defs::lean_mk_ident(c).raw().clone(),
+                    slean_init::core_data::init::meta::defs::mk_ident(c)
+                        .raw()
+                        .clone(),
                     atom(&info, ".{"),
                     null_node(&info, elems),
                     atom(&info, "}"),
                 ],
             )
         } else {
-            lean_calls::init::meta::defs::lean_mk_ident(c).raw().clone()
+            slean_init::core_data::init::meta::defs::mk_ident(c)
+                .raw()
+                .clone()
         };
     let stx = maybe_add_block_implicit(m, stx)?;
     if opt(m, crate::delab_options::get_pp_tag_app_fns)? {
@@ -3263,7 +3306,7 @@ pub fn with_ref<T>(
     x: impl FnOnce(&mut DelabM<'_>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {
     let core_ctx = m.inner().inner().ctx();
-    let r2 = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let r2 = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core2 = slean_core::rt::core_m::copy_of(core_ctx).with_ref(r2);
     m.with_inner(
         |meta| meta.map_inner(|core| core.reborrow_with_ctx(&core2)),
@@ -3342,7 +3385,7 @@ fn syntaxes(args: &[AppArg]) -> Vec<Syntax> {
 
 /// `Syntax.mkApp fn args`.
 fn mk_app(f: TSyntax, args: Vec<Syntax>) -> TSyntax {
-    lean_calls::init::meta::defs::mk_app(f, LArray::from_vec(args).into_obj())
+    slean_init::core_data::init::meta::defs::syntax_mk_app(f, LArray::from_vec(args).into_obj())
 }
 
 fn hole(m: &DelabM<'_>) -> Syntax {
@@ -3413,7 +3456,9 @@ pub fn strip_parent_projections(m: &mut DelabM<'_>, s: Syntax) -> Result<Syntax,
     )?;
     match field {
         Some(field)
-            if lean_calls::init::meta::defs::get_id(&TSyntax::mk(args[2].clone())) == field =>
+            if slean_init::core_data::init::meta::defs::tsyntax_get_id(&TSyntax::mk(
+                args[2].clone(),
+            )) == field =>
         {
             let x = args[0].clone();
             crate::delab_basic::with_app_arg(m, move |m| strip_parent_projections(m, x))
@@ -3527,7 +3572,7 @@ pub fn delab_app_explicit_core(
     if let Some((idx, field)) = field {
         let obj = arg_stxs.get(idx).cloned().unwrap_or_else(Syntax::missing);
         let info = ref_info(m);
-        let id = lean_calls::init::meta::defs::lean_mk_ident(field)
+        let id = slean_init::core_data::init::meta::defs::mk_ident(field)
             .raw()
             .clone();
         let mut head = TSyntax::mk(proj_node(&info, obj, id));
@@ -3554,7 +3599,7 @@ fn mk_named_arg(m: &mut DelabM<'_>, n: &Name) -> Result<AppArg, Exception> {
         term_kind("namedArgument"),
         vec![
             atom(&info, "("),
-            lean_calls::init::meta::defs::lean_mk_ident(n.clone())
+            slean_init::core_data::init::meta::defs::mk_ident(n.clone())
                 .raw()
                 .clone(),
             atom(&info, ":="),
@@ -3764,9 +3809,13 @@ pub fn delab_app_implicit_core(
                 let mut args2 = args.clone();
                 args2[field_idx] = AppArg::Skip;
                 let info = ref_info(m);
-                let id = lean_calls::init::meta::defs::mk_ident_from(fn_stx.raw(), field, false)
-                    .raw()
-                    .clone();
+                let id = slean_init::core_data::init::meta::defs::mk_ident_from(
+                    fn_stx.raw(),
+                    field,
+                    false,
+                )
+                .raw()
+                .clone();
                 let mut head = TSyntax::mk(proj_node(&info, obj, id));
                 if is_first {
                     let obj_arity = args2
@@ -4229,7 +4278,7 @@ fn collect_struct_fields(
         let field_pos = crate::delab_basic::next_extra_pos(m);
         let field_id = crate::delab_basic::annotate_pos(
             &field_pos,
-            lean_calls::init::meta::defs::lean_mk_ident(field_name.clone()).raw(),
+            slean_init::core_data::init::meta::defs::mk_ident(field_name.clone()).raw(),
         );
         let cur = get_expr(m);
         crate::delab_basic::add_field_info(
@@ -4349,11 +4398,13 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
                     let info = ref_info(m);
                     // `$[$args],*` separates with `mkAtom ","` (no source information)
                     let sep = atom(&none_info(), ",");
-                    let elems: Vec<Syntax> =
-                        lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(args), sep)
-                            .iter()
-                            .cloned()
-                            .collect();
+                    let elems: Vec<Syntax> = slean_init::core_data::init::meta::defs::mk_sep_array(
+                        &LArray::from_vec(args),
+                        sep,
+                    )
+                    .iter()
+                    .cloned()
+                    .collect();
                     Ok(TSyntax::mk(node(
                         &info,
                         term_kind("anonymousCtor"),
@@ -4388,7 +4439,7 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
     })?;
     with_fn_ref_when_tag_app_fns(m, move |m| {
         let info = ref_info(m);
-        let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+        let sep = slean_init::core_data::init::meta::defs::sep_array_of_elems(
             LString::new(","),
             &LArray::from_vec(fields),
         );
@@ -4507,7 +4558,7 @@ fn fresh_macro_scoped(
     use lean_types::lean::core_m::ColdApi as _;
     let fresh = next.clone();
     *next = fresh.add(&Nat::small(1));
-    lean_calls::init::prelude::lean_add_macro_scope(
+    slean_init::core_data::init::prelude::add_macro_scope(
         core_ctx.to_cold().quot_context().clone(),
         n,
         fresh,
@@ -4558,7 +4609,7 @@ fn sig_should_group_with_next(binding_names: &NameSet, e: &Expr, e2: &Expr) -> b
         return false;
     };
     (!slean_data::vocab::expr::is_arrow(e2)
-        || !(lean_calls::init::prelude::has_macro_scopes(n2)
+        || !(slean_init::core_data::init::prelude::name_has_macro_scopes(n2)
             || binding_names.contains(
                 |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
                 n2,
@@ -4615,7 +4666,7 @@ fn process_spine(
             )
         };
         let opts = insert_at(opts, name(&["pp", "piPreserveNames"]));
-        if lean_calls::init::prelude::has_macro_scopes(&n) {
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
             Ok((opts, Expr::forall_e(n, t, b2, bi)))
         } else if !used {
             let opts = insert_at(opts, name(&["pp", "piBinderNames"]));
@@ -4650,7 +4701,7 @@ fn delab_params<T: lean_obj::Value>(
         ..
     } = e.view()
     {
-        if lean_calls::init::prelude::has_macro_scopes(binder_name) {
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(binder_name) {
             let bn = binder_name.clone();
             let group = with_binding_domain(m, |m| {
                 let ty = delab_ty(m)?;
@@ -4671,7 +4722,7 @@ fn delab_params<T: lean_obj::Value>(
         }
     }
     if let ExprView::ForallE { binder_name, .. } = e.view() {
-        let fresh = !lean_calls::init::prelude::has_macro_scopes(binder_name)
+        let fresh = !slean_init::core_data::init::prelude::name_has_macro_scopes(binder_name)
             && !binding_names.contains(
                 |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
                 binder_name,
@@ -5100,7 +5151,7 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
 ) -> Result<T, Exception> {
     use crate::delab_basic::{with_binding_body, with_binding_body_unused_name};
     let e = get_expr(m);
-    let var_name = lean_calls::init::prelude::erase_macro_scopes(
+    let var_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &slean_data::vocab::expr::binding_name_bang(&e),
     );
     if num_params.saturating_sub(h_names.len()) <= i {
@@ -5125,7 +5176,7 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
         });
     }
     with_binding_body_unused_name(m, false, &empty_name_set(), move |m, id| {
-        var_names.push(lean_calls::init::meta::defs::get_id(&id));
+        var_names.push(slean_init::core_data::init::meta::defs::tsyntax_get_id(&id));
         skipping_binders(m, num_params, h_names, i + 1, var_names, x)
     })
 }
@@ -5314,7 +5365,7 @@ fn delab_app_match_core(
     let _ = info_src;
     if st.rhss.is_empty() {
         let info = ref_info(m);
-        let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+        let sep = slean_init::core_data::init::meta::defs::sep_array_of_elems(
             LString::new(","),
             &LArray::from_vec(
                 st.discrs
@@ -5396,7 +5447,7 @@ fn delab_app_match_core(
                     null_node(
                         &info,
                         vec![
-                            lean_calls::init::meta::defs::lean_mk_ident(h.clone())
+                            slean_init::core_data::init::meta::defs::mk_ident(h.clone())
                                 .raw()
                                 .clone(),
                             atom(&info, ":"),
@@ -5416,7 +5467,7 @@ fn delab_app_match_core(
     };
     let show_motive = st.motive_named || should_show_motive(m.inner_mut(), &lam_motive, &opts)?;
     let info = ref_info(m);
-    let discr_elems: Vec<Syntax> = lean_calls::init::meta::defs::mk_sep_array(
+    let discr_elems: Vec<Syntax> = slean_init::core_data::init::meta::defs::mk_sep_array(
         &LArray::from_vec(discrs),
         atom(&none_info(), ","),
     )
@@ -5427,7 +5478,7 @@ fn delab_app_match_core(
         .into_iter()
         .zip(st.rhss.iter())
         .map(|(ps, rhs)| {
-            let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+            let sep = slean_init::core_data::init::meta::defs::sep_array_of_elems(
                 LString::new(","),
                 &LArray::from_vec(ps),
             );
@@ -5810,14 +5861,20 @@ pub mod entries_binders {
         if should_group_with_next(m)? {
             let avoid = all_names.clone();
             with_binding_body_unused_name(m, false, &avoid, move |m, stx_n| {
-                let all = all_names.insert(cmp, lean_calls::init::prelude::get_id(stx_n.raw()));
+                let all = all_names.insert(
+                    cmp,
+                    slean_init::core_data::init::prelude::syntax_get_id(stx_n.raw()),
+                );
                 let cur = cur_names.push(stx_n.raw().clone());
                 delab_binders_entry(m, all, cur, dep, pp_types, delab_body, delab_group)
             })
         } else {
             let avoid = all_names.clone();
             let (all2, cur2, stx) = with_binding_body_unused_name(m, false, &avoid, |m, stx_n| {
-                let all2 = all_names.insert(cmp, lean_calls::init::prelude::get_id(stx_n.raw()));
+                let all2 = all_names.insert(
+                    cmp,
+                    slean_init::core_data::init::prelude::syntax_get_id(stx_n.raw()),
+                );
                 let cur2 = cur_names.push(stx_n.raw().clone());
                 let body = call(&delab_body, m, vec![all2.clone().into_obj()])?;
                 Ok((all2, cur2, body))

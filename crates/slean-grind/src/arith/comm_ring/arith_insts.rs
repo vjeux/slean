@@ -50,10 +50,10 @@ pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<E
 pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
     match x.to_small().and_then(|i| vars.get(i)) {
         Some(v) => v.clone(),
-        None => lean_calls::init::prelude::panic(
-            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+        None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+            ::lean_obj::retype_ref(slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
             lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-        ),
+        )),
     }
 }
 

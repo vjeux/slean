@@ -410,7 +410,7 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
     };
     if !node.self_().ptr_eq(node.root()) {
         let unit = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-        let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(
+        let _ = slean_init::core_data::init::prelude::panic(
             &unit,
             lean_obj::LString::new(
                 "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment? Lean.Meta.Tactic.Grind.Arith.Cutsat.Model:21:2: assertion violation: isSameExpr node.self node.root\n  ",

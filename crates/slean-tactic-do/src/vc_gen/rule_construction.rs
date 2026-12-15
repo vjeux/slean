@@ -973,7 +973,7 @@ fn split_alt(
     let Some(proof) = res.proof_q().get().cloned() else {
         // `{idx}`: `ToFormat Nat`, the decimal text.
         let idx_text = slean_core::rt::message::of_text(
-            lean_calls::init::data::repr::repr_fast(idx.clone()).as_str(),
+            slean_init::core_data::init::data::repr::nat_repr_fast(idx.clone()).as_str(),
         );
         return throw_error(
             m,

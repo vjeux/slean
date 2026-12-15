@@ -75,8 +75,10 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
     if !slean_parser::safe::doc_extension::entries::is_verso_doc_comment(&doc) {
         return get_doc_string_text(c, doc);
     }
-    let parsed: lean_types::Option<TSyntax> =
-        lean_calls::lean::elab::command::lift_core_m(c, parse_verso_doc_string(doc).into_obj())?;
+    let parsed: lean_types::Option<TSyntax> = ::lean_obj::retype(slean_elab::command::lift_core_m(
+        c,
+        parse_verso_doc_string(doc).into_obj(),
+    )?);
     let Some(blocks) = parsed.get() else {
         return Ok(LString::new(""));
     };
@@ -87,7 +89,7 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
     });
     let act = exec_for_module(Obj::boxed(0), elab_blocks(blocks).into_obj(), Obj::boxed(0));
     let r: lean_types::Prod<lean_types::Prod<Obj, Obj>, Obj> =
-        lean_calls::lean::elab::command::lift_term_elab_m(c, act.into_obj())?;
+        ::lean_obj::retype(slean_elab::command::lift_term_elab_m(c, act.into_obj())?);
     let (text, subsections) = (r.fst().fst().clone(), r.fst().snd().clone());
     let v = VersoDocString::mk(Value::from_obj(text), Value::from_obj(subsections));
     let inst =
@@ -141,9 +143,15 @@ fn of_const(n: &Name) -> MessageData {
 /// `elabTacticExtension`: `/-- doc -/ tactic_extension tac` records the documentation comment
 /// as an extension of the tactic `tac`'s documentation.
 pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<()> {
-    if lean_calls::init::prelude::is_of_kind(stx.clone(), KIND_TACTIC_EXTENSION.get()) {
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        KIND_TACTIC_EXTENSION.get(),
+    ) {
         let doc = syntax::arg(stx, 0);
-        if lean_calls::init::prelude::matches_null(doc.clone(), &lean_obj::Nat::small(0)) {
+        if slean_init::core_data::init::prelude::syntax_matches_null(
+            doc.clone(),
+            &lean_obj::Nat::small(0),
+        ) {
             // `tactic_extension%$cmd $_`
             return throw_at(
                 c,
@@ -153,9 +161,15 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
         }
         let docs = syntax::arg(&doc, 0);
         let tac = syntax::arg(stx, 2);
-        if lean_calls::init::prelude::matches_null(doc, &lean_obj::Nat::small(1))
-            && lean_calls::init::prelude::is_of_kind(docs.clone(), KIND_DOC_COMMENT.get())
-            && lean_calls::init::prelude::is_of_kind(tac.clone(), KIND_IDENT.get())
+        if slean_init::core_data::init::prelude::syntax_matches_null(doc, &lean_obj::Nat::small(1))
+            && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                docs.clone(),
+                KIND_DOC_COMMENT.get(),
+            )
+            && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                tac.clone(),
+                KIND_IDENT.get(),
+            )
         {
             let tac_name: Name = crate::elab::deriving::util::cmd::lift_term(
                 c,
@@ -202,35 +216,44 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
 /// tag, with its documentation.
 pub fn elab_register_tactic_tag(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<()> {
     const MALFORMED: &str = "Malformed `register_tactic_tag` command";
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), KIND_REGISTER_TACTIC_TAG.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        KIND_REGISTER_TACTIC_TAG.get(),
+    ) {
         return throw(c, MALFORMED);
     }
     let opt = syntax::arg(stx, 0);
-    let doc = if lean_calls::init::meta::defs::is_none(&opt) {
+    let doc = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         None
     } else {
         let d = syntax::arg(&opt, 0);
-        if !lean_calls::init::prelude::matches_null(opt, &lean_obj::Nat::small(1))
-            || !lean_calls::init::prelude::is_of_kind(d.clone(), KIND_DOC_COMMENT.get())
+        if !slean_init::core_data::init::prelude::syntax_matches_null(opt, &lean_obj::Nat::small(1))
+            || !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                d.clone(),
+                KIND_DOC_COMMENT.get(),
+            )
         {
             return throw(c, MALFORMED);
         }
         Some(d)
     };
     let tag = syntax::arg(stx, 2);
-    if !lean_calls::init::prelude::is_of_kind(tag.clone(), KIND_IDENT.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(tag.clone(), KIND_IDENT.get()) {
         return throw(c, MALFORMED);
     }
     let user = syntax::arg(stx, 3);
-    if !lean_calls::init::prelude::is_of_kind(user.clone(), KIND_STR.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(user.clone(), KIND_STR.get()) {
         return throw(c, MALFORMED);
     }
     let docstring = match doc {
         None => None,
         Some(d) => Some(doc_comment_markdown(c, TSyntax::from_obj(d.into_obj()))?),
     };
-    let tag = lean_calls::init::meta::defs::get_id(&TSyntax::from_obj(tag.into_obj()));
-    let user = lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(user.into_obj()));
+    let tag =
+        slean_init::core_data::init::meta::defs::tsyntax_get_id(&TSyntax::from_obj(tag.into_obj()));
+    let user = slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(
+        user.into_obj(),
+    ));
     add_entry(
         c,
         lean_calls::lean::parser::tactic::doc::KNOWN_TACTIC_TAG_EXT.get(),
@@ -301,7 +324,7 @@ fn tactic_category(env: &LeanEnvironment) -> Option<ParserCategory> {
             .into_obj(),
     );
     let st = slean_core::rt::compat::scoped_ext_get_state(&dflt, ext, env.clone(), &mode, false);
-    let tactic = lean_calls::init::prelude::mk_str1(LString::new("tactic"));
+    let tactic = slean_init::core_data::init::prelude::name_mk_str1(LString::new("tactic"));
     st.categories().find(&tactic).cloned()
 }
 
@@ -352,7 +375,7 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::parser::basic::ParserCategoryApi;
     use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfoApi};
-    let dollar = lean_calls::init::prelude::mk_str1(LString::new("$"));
+    let dollar = slean_init::core_data::init::prelude::name_mk_str1(LString::new("$"));
     tree::foldl(table, firsts, |firsts, tok, ps| {
         let tok = Name::cast_ref(tok);
         // Skip antiquotes
@@ -370,7 +393,10 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
                 if !tactics.kinds().contains(k) {
                     return firsts;
                 }
-                let tok = lean_calls::init::data::to_string::name::to_string(tok.clone(), false);
+                let tok = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    tok.clone(),
+                    false,
+                );
                 // `firsts.alter k (·.getD tok)`: an existing mapping (a custom name) is kept.
                 let old = tree::get_entry(&name_cmp, &firsts, k.as_obj()).map(|(_, v)| v.clone());
                 let v = old.unwrap_or_else(|| tok.into_obj());
@@ -420,10 +446,9 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
         Some(s) => Format::text(s),
         None => match tree::get_entry(&name_cmp, firsts, n.as_obj()) {
             Some((_, s)) => Format::text(LString::cast_ref(s).clone()),
-            None => Format::text(lean_calls::init::data::to_string::name::to_string(
-                n.clone(),
-                true,
-            )),
+            None => Format::text(
+                slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+            ),
         },
     };
     let hover = slean_data::vocab::message_inline::hover::with_expr_hover(
@@ -508,9 +533,12 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
                     slean_data::lean_globals::lean::message::NIL.get().clone()
                 } else {
                     let key = |n: &Name| {
-                        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
-                            .as_str()
-                            .to_string()
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            n.clone(),
+                            true,
+                        )
+                        .as_str()
+                        .to_string()
                     };
                     tacs.sort_by_cached_key(key);
                     let mut shown = Vec::with_capacity(tacs.len());
@@ -527,7 +555,8 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
                 }
             }
         };
-        let name_s = lean_calls::init::data::to_string::name::to_string(name.clone(), true);
+        let name_s =
+            slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true);
         let user_part = if name_s.as_str() != user.as_str() {
             m!(" — \"", text(user.as_str()), "\"")
         } else {
@@ -604,7 +633,10 @@ pub fn all_tactic_docs(
         let user_name = match tree::get_entry(&name_cmp, &first_tokens, tac.as_obj()) {
             Some((_, n)) => LString::cast_ref(n).clone(),
             None if include_unnamed => {
-                lean_calls::init::data::to_string::name::to_string(tac.clone(), true)
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    tac.clone(),
+                    true,
+                )
             }
             None => continue,
         };

@@ -37,13 +37,13 @@ fn meta<'m, 'a>(t: &'m mut TacticM<'a>) -> &'m mut MetaM<'a> {
     lean_src = "Lean/Elab/Tactic/AsAuxLemma.lean:17"
 )]
 pub fn elab_as_aux_lemma(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_AS_AUX_LEMMA.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_AS_AUX_LEMMA.get()) {
         return throw_error(
             meta(t),
             calls::string_to_message_data("Invalid as_aux_lemma syntax"),
         );
     }
-    let s = lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(2));
+    let s = slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(2));
     with_main_context(t, |t| {
         let mvar_id = get_main_goal(t)?;
         let x = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {

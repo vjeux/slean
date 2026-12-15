@@ -1505,7 +1505,8 @@ pub fn check_resulting_universes(
                             m.inner_mut(),
                             slean_data::vocab::expr::fvar_id_bang(ctor_arg),
                         )?;
-                        if !lean_calls::init::prelude::has_macro_scopes(&user_name) {
+                        if !slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name)
+                        {
                             msg = cat(msg, slean_core::m!(" `", ctor_arg.clone(), "`"));
                         }
                         msg = cat(
@@ -1754,7 +1755,8 @@ pub fn build_finalize_context(
                 args.into_iter().next().expect("a local declaration"),
             );
             let n = slean_data::vocab::local_context::user_name(&decl);
-            let n = lean_calls::init::prelude::name_append(IND_FVAR_PREFIX.get().clone(), n);
+            let n =
+                slean_init::core_data::init::prelude::name_append(IND_FVAR_PREFIX.get().clone(), n);
             slean_data::vocab::local_context::set_user_name(decl, n).into_obj()
         });
         lctx = slean_data::vocab::local_context::odb_entries::modify_local_decl(
@@ -2754,9 +2756,12 @@ pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R
                         false,
                     )?;
                     for ctor in view.ctors().iter() {
-                        if lean_calls::init::prelude::syntax_get_pos_q(ctor.decl_id(), true)
-                            .get()
-                            .is_some()
+                        if slean_init::core_data::init::prelude::syntax_get_pos_q(
+                            ctor.decl_id(),
+                            true,
+                        )
+                        .get()
+                        .is_some()
                         {
                             let c = mk_const_with_level_params(
                                 m.inner_mut(),
@@ -2849,7 +2854,7 @@ pub fn apply_deriving_handlers(
                 let mut decl_names = Vec::new();
                 for view2 in views.iter() {
                     if view2.deriving_classes().iter().any(|cv2| {
-                        lean_calls::init::meta::defs::struct_eq(
+                        slean_init::core_data::init::meta::defs::syntax_struct_eq(
                             cv2.cls().raw(),
                             class_view.cls().raw(),
                         )
@@ -3101,7 +3106,7 @@ fn elab_header_params(
         slean_elab::term::term_elab_m::with_auto_bound_implicit(m, k.into_obj())?,
     );
     let ty = p.fst().clone();
-    let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true);
+    let pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true);
     let params = slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &params, pos)?;
     let (ps, t2) = (params.clone(), ty.clone());
     trace(m, ELAB_INDUCTIVE.get(), move || {
@@ -3142,14 +3147,18 @@ fn elab_header_type(m: &mut TermM<'_>, view: &InductiveView) -> R<(Expr, usize)>
         Some(t) => t.clone(),
         None => {
             let rf = m.inner().inner().ctx().r#ref().clone();
-            let info = lean_calls::init::prelude::from_ref(&rf, false);
-            let hole = lean_calls::init::prelude::node1(
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
+            let hole = slean_init::core_data::init::prelude::syntax_node1(
                 info.clone(),
                 PARSER_LEVEL_HOLE.get().clone(),
                 Syntax::atom(info.clone(), LString::new("_")),
             );
-            let null = lean_calls::init::prelude::node1(info.clone(), name_of("null"), hole);
-            lean_calls::init::prelude::node2(
+            let null = slean_init::core_data::init::prelude::syntax_node1(
+                info.clone(),
+                name_of("null"),
+                hole,
+            );
+            slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 PARSER_TERM_SORT.get().clone(),
                 Syntax::atom(info, LString::new("Sort")),
@@ -3160,10 +3169,15 @@ fn elab_header_type(m: &mut TermM<'_>, view: &InductiveView) -> R<(Expr, usize)>
     let ty = slean_elab::term::term_elab_m::elab_type(m, type_stx.clone())?;
     slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let ty = term::instantiate_mvars(m.inner_mut(), ty);
-    let pos = match lean_calls::init::prelude::syntax_get_tail_pos_q(view.binders(), true).get() {
-        Some(p) => lean_types::Option::some(p.clone()),
-        None => lean_calls::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true),
-    };
+    let pos =
+        match slean_init::core_data::init::prelude::syntax_get_tail_pos_q(view.binders(), true)
+            .get()
+        {
+            Some(p) => lean_types::Option::some(p.clone()),
+            None => {
+                slean_init::core_data::init::prelude::syntax_get_tail_pos_q(view.decl_id(), true)
+            }
+        };
     let indices = slean_elab::term::term_elab_m::add_auto_bound_implicits(m, &LArray::new(), pos)?;
     let ty = slean_meta::binding::exports::mk_forall_fvars(
         m.inner_mut(),
@@ -3610,10 +3624,10 @@ fn epiu_go(ctx: EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
                         .apply1(slean_data::vocab::local_context::fvar_id(&decl).into_obj())
                 },
             );
-            let filtered = lean_calls::init::data::array::basic::filter_m::<Obj, _>(
+            let filtered = slean_init::core_data::init::data::array::basic::array_filter_m(
                 epiu_monad(&ctx),
                 p.into_obj(),
-                decls,
+                ::lean_obj::retype(decls),
                 &Nat::from_u64(0),
                 &n,
             );
@@ -3999,7 +4013,10 @@ pub fn mk_flat_inductive(
         .iter()
         .map(|t| {
             (
-                lean_calls::init::prelude::name_append(t.name().clone(), CALL_SUFFIX.get().clone()),
+                slean_init::core_data::init::prelude::name_append(
+                    t.name().clone(),
+                    CALL_SUFFIX.get().clone(),
+                ),
                 t.r#type().clone(),
             )
         })
@@ -4497,8 +4514,8 @@ pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()
     for ind_type in ind_types.iter() {
         let mut i: u64 = 1;
         loop {
-            let aux_rec_name = lean_calls::init::meta::defs::append_index_after(
-                lean_calls::init::prelude::name_append(
+            let aux_rec_name = slean_init::core_data::init::meta::defs::name_append_index_after(
+                slean_init::core_data::init::prelude::name_append(
                     ind_type.name().clone(),
                     REC_NAME.get().clone(),
                 ),
@@ -4564,11 +4581,15 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
                     || (!param_const && slean_data::vocab::level::has_param_ex(l));
                 Obj::boxed(keep as usize)
             });
-            lean_calls::lean_std::data::hash_map::basic::filter(
-                slean_data::lean_globals::lean::level::INST_B_EQ.get(),
-                slean_data::lean_globals::lean::level::INST_HASHABLE.get(),
-                f.into_obj(),
-                acc,
+            ::lean_obj::retype(
+                slean_init::core_data::lean_std::data::hash_map::basic::hash_map_filter(
+                    ::lean_obj::retype_ref(slean_data::lean_globals::lean::level::INST_B_EQ.get()),
+                    ::lean_obj::retype_ref(
+                        slean_data::lean_globals::lean::level::INST_HASHABLE.get(),
+                    ),
+                    f.into_obj(),
+                    ::lean_obj::retype(acc),
+                ),
             )
         } else {
             acc
@@ -4853,7 +4874,8 @@ pub fn apply_computed_fields(
             let rf = m.ctx().r#ref().clone();
             let modifiers = match match_computed_field_modifiers(&modifiers) {
                 Some((doc, attrs, vis, protected_tk)) => {
-                    let info = lean_calls::init::prelude::from_ref(&rf, false);
+                    let info =
+                        slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
                     let null = |xs: Vec<Syntax>| {
                         <Syntax as SyntaxApi>::node(
                             info.clone(),
@@ -4862,19 +4884,21 @@ pub fn apply_computed_fields(
                         )
                     };
                     let protected = protected_tk.map(|tk| {
-                        lean_calls::init::prelude::node1(
+                        slean_init::core_data::init::prelude::syntax_node1(
                             info.clone(),
                             PARSER_CMD_PROTECTED.get().clone(),
                             Syntax::atom(
-                                lean_calls::init::prelude::from_ref(&tk, true),
+                                slean_init::core_data::init::prelude::source_info_from_ref(
+                                    &tk, true,
+                                ),
                                 LString::new("protected"),
                             ),
                         )
                     });
-                    let noncomputable = lean_calls::init::prelude::node1(
+                    let noncomputable = slean_init::core_data::init::prelude::syntax_node1(
                         info.clone(),
                         null_kind.clone(),
-                        lean_calls::init::prelude::node1(
+                        slean_init::core_data::init::prelude::syntax_node1(
                             info.clone(),
                             PARSER_CMD_NONCOMPUTABLE.get().clone(),
                             Syntax::atom(info.clone(), LString::new("noncomputable")),
@@ -4908,13 +4932,14 @@ pub fn apply_computed_fields(
                         false,
                     )?;
                     let rf = m.ctx().r#ref().clone();
-                    let info = lean_calls::init::prelude::from_ref(&rf, false);
+                    let info =
+                        slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
                     let empty =
                         <Syntax as SyntaxApi>::node(info.clone(), null_kind.clone(), LArray::new());
-                    let noncomputable = lean_calls::init::prelude::node1(
+                    let noncomputable = slean_init::core_data::init::prelude::syntax_node1(
                         info.clone(),
                         null_kind.clone(),
-                        lean_calls::init::prelude::node1(
+                        slean_init::core_data::init::prelude::syntax_node1(
                             info.clone(),
                             PARSER_CMD_NONCOMPUTABLE.get().clone(),
                             Syntax::atom(info.clone(), LString::new("noncomputable")),
@@ -4938,35 +4963,35 @@ pub fn apply_computed_fields(
             // `$(⟨modifiers⟩):declModifiers def%$ref $(mkIdent <| `_root_ ++ declName ++ fieldId):ident
             //   : $type $matchAlts:matchAlts`
             let rf = m.ctx().r#ref().clone();
-            let info = lean_calls::init::prelude::from_ref(&rf, false);
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
             let empty = <Syntax as SyntaxApi>::node(info.clone(), null_kind.clone(), LArray::new());
             let def_tk = Syntax::atom(
-                lean_calls::init::prelude::from_ref(cf.r#ref(), true),
+                slean_init::core_data::init::prelude::source_info_from_ref(cf.r#ref(), true),
                 LString::new("def"),
             );
-            let id = lean_calls::init::meta::defs::lean_mk_ident(
-                lean_calls::init::prelude::name_append(
-                    lean_calls::init::prelude::name_append(
+            let id = slean_init::core_data::init::meta::defs::mk_ident(
+                slean_init::core_data::init::prelude::name_append(
+                    slean_init::core_data::init::prelude::name_append(
                         ROOT_NAME.get().clone(),
                         decl_name.clone(),
                     ),
                     cf.field_id().clone(),
                 ),
             );
-            let decl_id = lean_calls::init::prelude::node2(
+            let decl_id = slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 PARSER_CMD_DECL_ID.get().clone(),
                 id.raw().clone(),
                 empty.clone(),
             );
-            let sig = lean_calls::init::prelude::node2(
+            let sig = slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 PARSER_CMD_OPT_DECL_SIG.get().clone(),
                 empty.clone(),
-                lean_calls::init::prelude::node1(
+                slean_init::core_data::init::prelude::syntax_node1(
                     info.clone(),
                     null_kind.clone(),
-                    lean_calls::init::prelude::node2(
+                    slean_init::core_data::init::prelude::syntax_node2(
                         info.clone(),
                         PARSER_TERM_TYPE_SPEC.get().clone(),
                         Syntax::atom(info.clone(), LString::new(":")),
@@ -4974,14 +4999,14 @@ pub fn apply_computed_fields(
                     ),
                 ),
             );
-            let val = lean_calls::init::prelude::node1(
+            let val = slean_init::core_data::init::prelude::syntax_node1(
                 info.clone(),
                 PARSER_CMD_DECL_VAL_EQNS.get().clone(),
-                lean_calls::init::prelude::node3(
+                slean_init::core_data::init::prelude::syntax_node3(
                     info.clone(),
                     PARSER_TERM_MATCH_ALTS_WHERE_DECLS.get().clone(),
                     cf.match_alts().raw().clone(),
-                    lean_calls::init::prelude::node2(
+                    slean_init::core_data::init::prelude::syntax_node2(
                         info.clone(),
                         PARSER_TERMINATION_SUFFIX.get().clone(),
                         empty.clone(),
@@ -4990,7 +5015,7 @@ pub fn apply_computed_fields(
                     empty.clone(),
                 ),
             );
-            let def = lean_calls::init::prelude::node5(
+            let def = slean_init::core_data::init::prelude::syntax_node5(
                 info.clone(),
                 PARSER_CMD_DEFINITION.get().clone(),
                 def_tk,
@@ -4999,7 +5024,7 @@ pub fn apply_computed_fields(
                 val,
                 empty,
             );
-            computed_field_defs.push(lean_calls::init::prelude::node2(
+            computed_field_defs.push(slean_init::core_data::init::prelude::syntax_node2(
                 info,
                 PARSER_CMD_DECLARATION.get().clone(),
                 modifiers,
@@ -5010,7 +5035,10 @@ pub fn apply_computed_fields(
             .computed_fields()
             .iter()
             .map(|cf| {
-                lean_calls::init::prelude::name_append(decl_name.clone(), cf.field_id().clone())
+                slean_init::core_data::init::prelude::name_append(
+                    decl_name.clone(),
+                    cf.field_id().clone(),
+                )
             })
             .collect();
         computed_fields.push(Prod::new(decl_name, LArray::from_vec(names)));
@@ -5028,8 +5056,8 @@ pub fn apply_computed_fields(
         scope.with_opts(opts).into_obj()
     });
     let rf = m.ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&rf, false);
-    let mutual = lean_calls::init::prelude::node3(
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
+    let mutual = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         PARSER_CMD_MUTUAL.get().clone(),
         Syntax::atom(info.clone(), LString::new("mutual")),
@@ -5186,7 +5214,8 @@ pub fn is_inductive_command(
     let get_env = inst_env.get_env().clone();
     d.bind_with(get_env, vec![d.inst(), stx.into_obj()], |c, env| {
         let d = slean_data::monad::Dict::of(&c[0]);
-        let kind = lean_calls::init::prelude::get_kind(Syntax::cast_ref(&c[1]).clone());
+        let kind =
+            slean_init::core_data::init::prelude::syntax_get_kind(Syntax::cast_ref(&c[1]).clone());
         let entries = slean_env::keyed_decls_attribute::get_entries(
             ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
                 crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get(),
@@ -5205,10 +5234,9 @@ pub fn is_mutual_inductive(
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,
     stx: &Syntax,
 ) -> Obj {
-    let elems = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
-        stx,
-        &Nat::small(1),
-    ));
+    let elems = slean_init::core_data::init::prelude::syntax_get_args(
+        &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1)),
+    );
     all_inductive(inst_monad, inst_env, elems, 0)
 }
 
@@ -5225,7 +5253,7 @@ fn all_inductive(
     let x = is_inductive_command(
         inst_monad.clone(),
         inst_env.clone(),
-        lean_calls::init::prelude::get_arg(&elem, &Nat::small(1)),
+        slean_init::core_data::init::prelude::syntax_get_arg(&elem, &Nat::small(1)),
     );
     let caps = vec![inst_monad.into_obj(), inst_env.into_obj(), elems.into_obj()];
     d.bind_with(x, caps, move |c, b| {
@@ -5255,7 +5283,7 @@ pub fn with_ctor_ref_generic(
     for view in views.iter() {
         for ctor in view.ctors().iter() {
             if ctor.decl_name() == &ctor_name {
-                return lean_calls::init::prelude::with_ref::<Obj>(
+                return slean_init::core_data::init::prelude::with_ref(
                     inst_monad,
                     inst_ref,
                     ctor.r#ref().clone(),
@@ -5275,13 +5303,18 @@ pub fn inductive_view_with_type_ref(
     view: InductiveView,
     k: Obj,
 ) -> Obj {
-    let inner = lean_calls::init::prelude::with_ref_q::<Obj>(
+    let inner = slean_init::core_data::init::prelude::with_ref_q(
         inst_monad.clone(),
         inst_ref.clone(),
         view.type_q().clone(),
         k,
     );
-    lean_calls::init::prelude::with_ref::<Obj>(inst_monad, inst_ref, view.r#ref().clone(), inner)
+    slean_init::core_data::init::prelude::with_ref(
+        inst_monad,
+        inst_ref,
+        view.r#ref().clone(),
+        inner,
+    )
 }
 
 /// `withViewTypeRef views k` (`[Monad m] [MonadRef m]`): `k` with the first view's type as the
@@ -5294,7 +5327,12 @@ pub fn with_view_type_ref_generic(
 ) -> Obj {
     for view in views.iter() {
         if let Some(ty) = view.type_q().get() {
-            return lean_calls::init::prelude::with_ref::<Obj>(inst_monad, inst_ref, ty.clone(), k);
+            return slean_init::core_data::init::prelude::with_ref(
+                inst_monad,
+                inst_ref,
+                ty.clone(),
+                k,
+            );
         }
     }
     let first = match views.get(0) {
@@ -5312,5 +5350,5 @@ pub fn with_view_type_ref_generic(
             .clone()
         }
     };
-    lean_calls::init::prelude::with_ref::<Obj>(inst_monad, inst_ref, first, k)
+    slean_init::core_data::init::prelude::with_ref(inst_monad, inst_ref, first, k)
 }

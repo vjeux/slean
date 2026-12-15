@@ -1029,7 +1029,7 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
     static NEXT_MACRO_SCOPE: lean_obj::LeanLazy<Nat> = lean_obj::LeanLazy::new(|| {
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::small(1))
     });
@@ -1386,7 +1386,7 @@ fn combine_get(tasks: &[lean_obj::LTask<InitResults<Obj>>]) -> InitResults<Obj> 
 /// `getChildNgen` in `CoreM`: a child of the name generator, which moves on.
 fn get_child_ngen(core: &mut slean_core::rt::core_m::CoreM<'_>) -> NameGenerator {
     let ngen = core.get_state().ngen().clone();
-    let p = lean_calls::init::meta::defs::mk_child(ngen);
+    let p = slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen);
     let next = p.snd().clone();
     core.state().update(|s| s.with_ngen(next));
     p.fst().clone()
@@ -1432,7 +1432,7 @@ fn create_imported_init_results(
         };
         cnt += mdata.constants().len();
         if cnt > cpt {
-            let p = lean_calls::init::meta::defs::mk_child(ngen);
+            let p = slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen);
             ngen = p.snd().clone();
             tasks.push(spawn_imported_environment_seq(
                 cctx,
@@ -1448,7 +1448,7 @@ fn create_imported_init_results(
         }
     }
     if start < n {
-        let p = lean_calls::init::meta::defs::mk_child(ngen);
+        let p = slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen);
         tasks.push(spawn_imported_environment_seq(
             cctx,
             p.fst().clone(),
@@ -1496,7 +1496,7 @@ pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
         Nat::small(0),
         Nat::small(0),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         lean_types::Option::none(),

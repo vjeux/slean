@@ -119,8 +119,10 @@ pub fn with_primed_names_imp<R>(
         let fv = Expr::fvar(decl.fvar_id().clone());
         if xs.get().iter().any(|x| *x == fv) {
             let user_name = slean_data::vocab::local_context::user_name(&decl);
-            let n =
-                lean_calls::init::meta::defs::append_after(user_name, lean_obj::LString::new("'"));
+            let n = slean_init::core_data::init::meta::defs::name_append_after(
+                user_name,
+                lean_obj::LString::new("'"),
+            );
             slean_data::vocab::local_context::set_user_name(decl, n).into_obj()
         } else {
             decl.into_obj()

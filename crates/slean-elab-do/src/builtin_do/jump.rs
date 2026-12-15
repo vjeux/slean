@@ -29,9 +29,9 @@ pub fn elab_do_return(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
         return throw_unsupported_syntax();
     }
     let opt = arg(&s, 1);
-    let e_q = if lean_calls::init::meta::defs::is_none(&opt) {
+    let e_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         None
-    } else if lean_calls::init::prelude::matches_null(opt.clone(), &Nat::small(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(opt.clone(), &Nat::small(1)) {
         Some(arg(&opt, 0))
     } else {
         return throw_unsupported_syntax();

@@ -96,11 +96,14 @@ lean_obj::import! {
 fn target_name(core: &mut CoreM<'_>, stx: &Syntax, kind: &str, decl: Name) -> R<Name> {
     use lean_calls::init::prelude::get_arg;
     let simple = name(&["Lean", "Parser", "Attr", "simple"]);
-    if lean_calls::init::prelude::is_of_kind(stx.clone(), &simple)
-        && lean_calls::init::prelude::matches_ident(&get_arg(stx, &Nat::small(0)), &name(&[kind]))
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &simple)
+        && slean_init::core_data::init::prelude::syntax_matches_ident(
+            &get_arg(stx, &Nat::small(0)),
+            &name(&[kind]),
+        )
     {
         let arg = get_arg(stx, &Nat::small(1));
-        if lean_calls::init::prelude::matches_null(arg.clone(), &Nat::small(1)) {
+        if slean_init::core_data::init::prelude::syntax_matches_null(arg.clone(), &Nat::small(1)) {
             let x = get_arg(&arg, &Nat::small(0));
             return slean_elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 core,

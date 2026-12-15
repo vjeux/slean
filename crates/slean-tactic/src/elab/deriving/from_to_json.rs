@@ -230,7 +230,7 @@ fn mk_str_lit(s: &str) -> Syntax {
         K_STR.get().clone(),
         LArray::from_vec(vec![Syntax::atom(
             info,
-            lean_calls::init::data::repr::string_quote(LString::new(s)),
+            slean_init::core_data::init::data::repr::string_quote(LString::new(s)),
         )]),
     )
 }
@@ -247,21 +247,28 @@ fn quote_nat(n: usize) -> Syntax {
 
 /// `quote n` for a `Name` (Init/Meta/Defs.lean's `Quote Name` instance).
 fn quote_name(n: &Name) -> Syntax {
-    match lean_calls::init::meta::defs::get_escaped_name_parts_q(lean_types::List::nil(), n.clone())
-        .get()
+    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
+        lean_types::List::nil(),
+        n.clone(),
+    )
+    .get()
     {
         Some(ss) => {
             let parts: Vec<String> = ss.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", parts.join("."));
-            let name_lit =
-                lean_calls::init::meta::defs::mk_name_lit(LString::new(&lit), none_info());
+            let name_lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
+                LString::new(&lit),
+                none_info(),
+            );
             Syntax::node(
                 none_info(),
                 K_QUOTED_NAME.get().clone(),
                 LArray::from_vec(vec![Syntax::from_obj(name_lit.into_obj())]),
             )
         }
-        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n.clone()).into_obj()),
+        None => Syntax::from_obj(
+            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
+        ),
     }
 }
 
@@ -298,7 +305,7 @@ fn is_app_of(e: &Expr, n: &Name) -> bool {
 
 /// `n.eraseMacroScopes.getString!`.
 fn erased_string(n: &Name) -> String {
-    let n = lean_calls::init::prelude::erase_macro_scopes(n);
+    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
     match n.view() {
         NameView::Str { str, .. } => str.as_str().to_string(),
         _ => {

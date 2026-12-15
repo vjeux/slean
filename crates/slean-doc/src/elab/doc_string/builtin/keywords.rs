@@ -504,7 +504,7 @@ pub fn parser_has_atom_prefix_r(
     let stack = s.stx_stack();
     let size = slean_parser::safe::entries::syntax_stack_size(stack);
     let args = slean_parser::safe::entries::syntax_stack_extract(stack, &Nat::small(1), &size);
-    let node = lean_calls::init::prelude::mk_null_node(args);
+    let node = slean_init::core_data::init::prelude::mk_null_node(args);
     Ok(is_atoms_r(&atoms_v, &node))
 }
 
@@ -833,9 +833,9 @@ pub fn kw_impl_r(
     let atoms_v = list_strings(&atoms);
     let env = t.inner().inner().env();
     let parsers = slean_parser::safe::extension::ext_state(&env);
-    let cat_q = lean_calls::init::prelude::get_id(cat.raw());
+    let cat_q = slean_init::core_data::init::prelude::syntax_get_id(cat.raw());
     let of_q = {
-        let x = lean_calls::init::prelude::get_id(of.raw());
+        let x = slean_init::core_data::init::prelude::syntax_get_id(of.raw());
         if matches!(x.view(), lean_types::init::prelude::NameView::Anonymous) {
             x
         } else {
@@ -1026,9 +1026,9 @@ pub fn kw_impl_make_hint_r(
                     .iter()
                     .map(|a| a.raw().clone()),
             );
-            ds::get_range(&lean_calls::init::prelude::mk_null_node(LArray::from_vec(
-                parts,
-            )))
+            ds::get_range(&slean_init::core_data::init::prelude::mk_null_node(
+                LArray::from_vec(parts),
+            ))
         }
         _ => None,
     };
@@ -1043,7 +1043,7 @@ pub fn kw_impl_make_hint_r(
     };
     use lean_types::init::prelude::{PosRaw, PosRawApi, SourceInfo, SourceInfoApi};
     let info = SourceInfo::synthetic(PosRaw::mk(b), PosRaw::mk(e), true);
-    let stx = lean_calls::init::meta::defs::mk_str_lit(str.clone(), info);
+    let stx = slean_init::core_data::init::meta::defs::syntax_mk_str_lit(str.clone(), info);
     let suggs = suggestions
         .into_iter()
         .map(|s| ds::hint_suggestion(LString::new(&format!("{}{}", str.as_str(), s.as_str()))))
@@ -1110,7 +1110,7 @@ pub fn check_kind_exists_r(core: &mut lean_types::monad::CoreM<'_>, d: Obj) -> R
         return crate::log::throw_error(core, msg);
     };
     let kind_name = PostponedKind::cast_ref(v).name().clone();
-    let id = lean_calls::init::meta::defs::lean_mk_ident(kind_name);
+    let id = slean_init::core_data::init::meta::defs::mk_ident(kind_name);
     let k =
         slean_meta::reserved_name_action::realize_global_const_no_overload(core, id.raw().clone())?;
     let env = core.env();
@@ -1230,7 +1230,7 @@ pub fn kw_bang_r(
         DocScopeView::Import { mods } => {
             let mods = mods.clone();
             let inst = crate::lean_globals::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_KIND.get();
-            let id = lean_calls::init::prelude::get_id(of_q.raw());
+            let id = slean_init::core_data::init::prelude::syntax_get_id(of_q.raw());
             let check = ds::dynamic_mk(inst.data(), PostponedKind::mk(id).into_obj());
             let r = ds::get_ref(m);
             let index = ds::add_deferred_check(m, check, mods, &r)?;

@@ -207,7 +207,7 @@ pub fn nth_constructor(
 }
 
 fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -821,7 +821,8 @@ pub fn mk_iff_of_inductive_prop_impl(
     );
     let decl = mk_thm_or_unsafe_def(m, thm);
     slean_env::add_decl::add_decl(m.core_mut(), decl, false)?;
-    let ex_name = lean_calls::init::prelude::name_append(ind_name, N_EXISTENTIAL.get().clone());
+    let ex_name =
+        slean_init::core_data::init::prelude::name_append(ind_name, N_EXISTENTIAL.get().clone());
     let ex_ty = m.infer_type(existential.clone())?;
     let env = m.env();
     let safety = if slean_env::environment::has_unsafe(env.clone(), &ex_ty)
@@ -855,7 +856,7 @@ pub fn mk_sum_of_products(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         return throw(m, m!("Needs to be a definition"));
     };
     let val = val.clone();
-    let rel = lean_calls::init::prelude::name_append(
+    let rel = slean_init::core_data::init::prelude::name_append(
         decl_name.clone(),
         N_EXISTENTIAL_EQUIV.get().clone(),
     );
@@ -953,7 +954,9 @@ fn run_tactic(
     use slean_core::rt::core_m::CoreOps as _;
     let tac = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
         let r#ref = t.inner_mut().inner_mut().inner().ref_();
-        let stx = mk_stx(lean_calls::init::prelude::from_ref(&r#ref, false));
+        let stx = mk_stx(slean_init::core_data::init::prelude::source_info_from_ref(
+            &r#ref, false,
+        ));
         lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map_err(Value::into_obj)
     });
     // The goal and the tactic are the closure's captures (spec 003 FR13).

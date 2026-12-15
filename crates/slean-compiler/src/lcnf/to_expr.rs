@@ -530,10 +530,10 @@ fn mk_lambda_go(
             None => {
                 let d = crate::derived::lean_compiler_lcnf_inst_inhabited_param_default(pu);
                 let none = lean_types::init::prelude::Inhabited::mk(d);
-                lean_calls::init::prelude::panic::<Param>(
-                    &none,
+                ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                    ::lean_obj::retype_ref(&none),
                     lean_obj::LString::new("Error: index out of bounds"),
-                )
+                ))
             }
         };
         let o = offset.sub(&one);

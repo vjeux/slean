@@ -97,7 +97,7 @@ pub fn elab_filter_go(t: &mut GrindTacticM<'_>, filter: &Syntax) -> Res<Filter> 
     ];
     for (gk, cmp) in gens {
         if &k == gk && n == 3 {
-            let num = lean_calls::init::meta::defs::to_nat(&arg(filter, 2));
+            let num = slean_init::core_data::init::meta::defs::syntax_to_nat(&arg(filter, 2));
             return Ok(gen_filter(num, cmp));
         }
     }

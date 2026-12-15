@@ -112,7 +112,7 @@ fn gen_unreachable(line: u32) -> LOption<Prod<GenPatternInfo, Expr>> {
     let msg = format!(
         "PANIC at Lean.Meta.Grind.isGenPattern? Lean.Meta.Tactic.Grind.EMatchTheorem:{line}:26: unreachable code has been reached"
     );
-    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(&msg));
+    let _ = slean_init::core_data::init::prelude::panic(&none, lean_obj::LString::new(&msg));
     LOption::none()
 }
 

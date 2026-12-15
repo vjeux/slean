@@ -162,7 +162,7 @@ use lean_types::monad::CoreM;
 
 fn ref_info(m: &mut CoreM<'_>) -> SourceInfo {
     let r = slean_core::rt::core_m::CoreOps::ref_(m);
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn node(info: &SourceInfo, kind: &lean_types::init::prelude::Name, args: Vec<Syntax>) -> Syntax {
@@ -204,7 +204,7 @@ pub fn split_anchor_ref_info_to_syntax(m: &mut CoreM<'_>, r: &SplitAnchorRefInfo
     let info = ref_info(m);
     if *r.ordinal() != Nat::small(0) {
         let n = r.ordinal().add(&Nat::small(1));
-        let num = lean_calls::init::meta::defs::mk_num_lit(
+        let num = slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
             lean_obj::LString::new(&n.to_string()),
             SourceInfo::none(),
         );

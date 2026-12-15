@@ -59,7 +59,7 @@ fn throw_unsupported_syntax<T>() -> Res<T> {
 
 /// `mkNullNode args`.
 fn mk_null_node(xs: Vec<Syntax>) -> Syntax {
-    lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(xs))
+    slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(xs))
 }
 
 /// `showStateAt ref filter?` with the filter as untyped syntax.
@@ -751,7 +751,7 @@ pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         0 => throw_error(t, m!("Failed: `fail` tactic was invoked\n", goals_msg)),
         1 => {
             let msg = arg(&opt, 0);
-            let s = lean_calls::init::meta::defs::get_string(
+            let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(
                 &lean_types::init::prelude::TSyntax::from_obj(msg.into_obj()),
             );
             // `{msg.getString}`: a `String` interpolated through `stringToMessageData`.
@@ -890,7 +890,7 @@ pub fn find_grind_tag_q(
     for p in preds {
         for g in goals.iter() {
             let user_name = meta(t).get_mvar_decl(g.mvar_id())?.user_name().clone();
-            let n = lean_calls::init::prelude::erase_macro_scopes(&user_name);
+            let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(&user_name);
             if p(tag, &n) {
                 return Ok(Some(g.clone()));
             }
@@ -906,7 +906,7 @@ pub fn get_case_goal(t: &mut GrindTacticM<'_>, tag: &Syntax) -> Res<(Goal, List<
     let x = arg(tag, 0);
     let g = if slean_tactic::syntax::is_ident(&x) {
         let tag_id =
-            lean_calls::init::prelude::erase_macro_scopes(&slean_tactic::syntax::get_id(&x));
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(&slean_tactic::syntax::get_id(&x));
         match find_grind_tag_q(t, &gs, &tag_id)? {
             Some(g) => g,
             None => return get_case_goal_not_found(t, &gs, &tag_id),
@@ -1184,7 +1184,7 @@ pub fn eval_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         && is_of_kind(&arg(&r, 2), K_NUM.get())
     {
         let i = arg(&r, 2);
-        let n = lean_calls::init::meta::defs::to_nat(&i);
+        let n = slean_init::core_data::init::meta::defs::syntax_to_nat(&i);
         if n == Nat::small(0) {
             return crate::runtime::throw_error_at(
                 t,
@@ -1293,7 +1293,7 @@ pub fn mk_cases_suggestions(
             )
         } else {
             // `(grind| cases $anchorStx:anchor/$(quote (ordinal + 1)):num)`
-            let num = lean_calls::init::meta::defs::mk_num_lit(
+            let num = slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
                 lean_obj::LString::new(&(ordinal + 1).to_string()),
                 lean_types::init::prelude::SourceInfo::none(),
             );
@@ -1780,7 +1780,7 @@ pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
         &arg(stx, 3),
     )?;
     let id = arg(stx, 1);
-    let name = lean_calls::init::prelude::erase_macro_scopes(&slean_tactic::syntax::get_id(&id));
+    let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(&slean_tactic::syntax::get_id(&id));
     with_ref(t, &id, |t| {
         slean_elab::set_option::check_deprecated_option(
             &mut crate::runtime::InfoHandle(t),

@@ -518,7 +518,7 @@ pub fn lift_builder<T>(
 /// field, unboxed).
 pub fn dummy() -> Expr {
     slean_data::vocab::expr::mk_const(
-        lean_calls::init::prelude::mk_str1(lean_obj::LString::new("__dummy__")),
+        slean_init::core_data::init::prelude::name_mk_str1(lean_obj::LString::new("__dummy__")),
         lean_types::List::nil(),
     )
 }

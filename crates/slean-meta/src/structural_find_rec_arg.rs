@@ -91,7 +91,7 @@ fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> Res<T> {
 /// `panic! msg`'s message (the caller then takes the type's `default`).
 fn lean_panic(msg: &str) {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
+    let _ = slean_init::core_data::init::prelude::panic(&none, lean_obj::LString::new(msg));
 }
 fn c(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)

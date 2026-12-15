@@ -244,9 +244,9 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     );
     let pats: Vec<TSyntax> = pats.iter().cloned().collect();
     let depth = match &n_q {
-        Some(n) => calls::nat_to_usize(&lean_calls::init::meta::defs::get_nat(&TSyntax::from_obj(
-            n.clone().into_obj(),
-        ))),
+        Some(n) => calls::nat_to_usize(&slean_init::core_data::init::meta::defs::tsyntax_get_nat(
+            &TSyntax::from_obj(n.clone().into_obj()),
+        )),
         None => 100,
     };
     let g = crate::elab::tactic::basic::get_main_goal(t)?;

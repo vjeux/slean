@@ -1262,7 +1262,10 @@ pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: &Name) -> MetaResul
             return Ok(r);
         }
     }
-    let name_str = lean_calls::init::data::to_string::name::to_string(field_name.clone(), true);
+    let name_str = slean_init::core_data::init::data::to_string::name::name_to_string(
+        field_name.clone(),
+        true,
+    );
     fail(
         m,
         m!(

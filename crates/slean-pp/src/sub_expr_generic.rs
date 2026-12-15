@@ -89,7 +89,7 @@ fn unreachable(inhabited: &Obj, decl: &str, line: u64, col: u64) -> Obj {
 
 /// `instInhabitedOfMonad`: `⟨pure default⟩`.
 fn inhabited_of_monad(monad: &Obj, inhabited: &Obj) -> Obj {
-    lean_calls::init::prelude::inst_inhabited_of_monad::<Obj, Obj>(
+    slean_init::core_data::init::prelude::inst_inhabited_of_monad(
         Monad::from_obj(monad.clone()),
         lean_types::init::prelude::Inhabited::from_obj(inhabited.clone()),
     )
@@ -526,10 +526,12 @@ fn with_nary_arg_o(monad: Obj, reader: Obj, wr: Obj, arg_idx: Nat, x: Obj) -> Ob
             // `args[argIdx]!`: the default expression (with Lean's panic) out of range
             let arg = match arg_idx.to_small().and_then(|i| args.get(i)) {
                 Some(a) => a.clone(),
-                None => lean_calls::init::prelude::panic::<Expr>(
-                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                    ::lean_obj::retype_ref(
+                        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                    ),
                     LString::new("Error: index out of bounds"),
-                ),
+                )),
             };
             let f = set_sub_expr(arg, Some(new_pos));
             with_reader(&c[0], f, c[3].clone())

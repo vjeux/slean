@@ -148,7 +148,7 @@ static_names! {
 }
 
 fn suffix(n: &Name, s: &Name) -> Name {
-    lean_calls::init::prelude::name_append(n.clone(), s.clone())
+    slean_init::core_data::init::prelude::name_append(n.clone(), s.clone())
 }
 
 /// `mkImplType`: the implementation inductive `name._impl`, whose constructors store the computed

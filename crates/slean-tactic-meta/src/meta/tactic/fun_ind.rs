@@ -2676,7 +2676,7 @@ fn positions_group_and_sort(m: &mut MetaM<'_>, xs: &[RecArgInfo], ys: &[usize]) 
     let mut flat: Vec<usize> = positions.iter().flatten().copied().collect();
     flat.sort();
     if flat != (0..xs.len()).collect::<Vec<_>>() {
-        let _ = lean_calls::init::prelude::panic::<Obj>(
+        let _ = slean_init::core_data::init::prelude::panic(
             &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
             lean_obj::LString::new(
                 "PANIC at Lean.Elab.Structural.Positions.groupAndSort Lean.Elab.PreDefinition.Structural.Basic:63:2: assertion violated: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",

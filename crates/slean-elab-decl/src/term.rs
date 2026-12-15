@@ -249,7 +249,8 @@ pub(crate) fn expand_macros(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        lean_calls::init::meta::defs::expand_macros(stx.clone(), p.clone(), ctx, st).into_obj()
+        slean_init::core_data::init::meta::defs::expand_macros(stx.clone(), p.clone(), ctx, st)
+            .into_obj()
     });
     let r = slean_elab::util::lift_macro_m(m, &action.into_obj())?;
     Ok(Syntax::from_obj(r))

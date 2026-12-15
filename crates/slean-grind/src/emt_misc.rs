@@ -279,7 +279,7 @@ pub fn ematch_theorem_kind_to_syntax(
     use lean_types::init::prelude::{Syntax, SyntaxApi};
     use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKindView as K;
     let r = slean_core::rt::core_m::CoreOps::ref_(m);
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let node =
         |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));
     let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));

@@ -850,7 +850,8 @@ impl ToMono {
         .get()
         .is_some()
         {
-            let type_name = lean_calls::init::prelude::name_append(t.clone(), impl_name());
+            let type_name =
+                slean_init::core_data::init::prelude::name_append(t.clone(), impl_name());
             let mut alts = Vec::new();
             for alt in c.alts().iter() {
                 alts.push(match alt.view() {
@@ -860,8 +861,10 @@ impl ToMono {
                         params: ps,
                         code: k,
                     } => {
-                        let impl_ctor =
-                            lean_calls::init::prelude::name_append(ctor_name.clone(), impl_name());
+                        let impl_ctor = slean_init::core_data::init::prelude::name_append(
+                            ctor_name.clone(),
+                            impl_name(),
+                        );
                         let impl_info =
                             slean_env::environment::find_q(env.clone(), impl_ctor.clone(), false);
                         let Some(ConstantInfoView::CtorInfo { val: ctor }) =

@@ -212,7 +212,7 @@ pub fn init_fn_lam_3(
                                 })?;
                                 if let Some(replacement) = replacement.as_ref() {
                                     let sugg = crate::deprecated::hint_suggestion(
-                                        lean_calls::init::data::to_string::name::to_string(
+                                        slean_init::core_data::init::data::to_string::name::name_to_string(
                                             replacement.clone(),
                                             true,
                                         ),
@@ -260,7 +260,7 @@ pub fn init_fn_lam_3(
                 } else if type_changed_q.is_none() {
                     let tail = |s: &Option<Syntax>| {
                         s.as_ref().and_then(|s| {
-                            lean_calls::init::prelude::syntax_get_tail_pos_q(s, true)
+                            slean_init::core_data::init::prelude::syntax_get_tail_pos_q(s, true)
                                 .get()
                                 .cloned()
                         })
@@ -313,8 +313,11 @@ pub fn init_fn_lam_3(
         }
     }
     let get_string = |s: &Option<Syntax>| {
-        s.as_ref()
-            .map(|s| lean_calls::init::meta::defs::get_string(TSyntax::cast_ref(s.as_obj())))
+        s.as_ref().map(|s| {
+            slean_init::core_data::init::meta::defs::tsyntax_get_string(TSyntax::cast_ref(
+                s.as_obj(),
+            ))
+        })
     };
     let text_s = get_string(&text_q);
     let since_s = get_string(&since_q);

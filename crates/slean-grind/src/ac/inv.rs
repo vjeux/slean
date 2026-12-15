@@ -30,7 +30,7 @@ fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
     let msg = format!(
         "PANIC at {decl} Lean.Meta.Tactic.Grind.AC.Inv:{line}:{col}: assertion violation: {text}"
     );
-    let _ = lean_calls::init::prelude::panic::<Obj>(&unit, lean_obj::LString::new(&msg));
+    let _ = slean_init::core_data::init::prelude::panic(&unit, lean_obj::LString::new(&msg));
 }
 
 /// `checkVars`: the variable map and the variable array agree.
@@ -57,7 +57,7 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
             Some(e2) => check(expr.ptr_eq(e2), D, 19, 6, "isSameExpr expr expr'\n    "),
             None => {
                 let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-                let _ = lean_calls::init::prelude::panic::<Obj>(
+                let _ = slean_init::core_data::init::prelude::panic(
                     &unit,
                     lean_obj::LString::new(
                         "PANIC at Lean.Meta.Grind.AC.checkVars Lean.Meta.Tactic.Grind.AC.Inv:21:6: unreachable code has been reached",

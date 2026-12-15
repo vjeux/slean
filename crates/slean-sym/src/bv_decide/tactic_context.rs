@@ -79,7 +79,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
     };
     let cadical = slean_init::system::init::system::file_path::with_extension(
         slean_init::system::init::system::file_path::join(parent, FilePath::mk(LString::new("cadical"))),
-        lean_calls::init::system::file_path::EXE_EXTENSION.get(),
+        slean_init::lean_globals::init::system::file_path::EXE_EXTENSION.get(),
     );
     if slean_init::system::init::system::io::path_exists(&cadical) {
         Ok(cadical)

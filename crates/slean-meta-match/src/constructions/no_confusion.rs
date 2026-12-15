@@ -56,7 +56,7 @@ pub fn with_primed_names<T>(
     let mut lctx = ctx.lctx().clone();
     for decl in lctx_decls(ctx.lctx()) {
         if xs.contains(&mk_fvar(decl.fvar_id())) {
-            let n = lean_calls::init::meta::defs::append_after(
+            let n = slean_init::core_data::init::meta::defs::name_append_after(
                 local_decl_user_name(&decl),
                 LString::new("'"),
             );
@@ -123,10 +123,11 @@ pub fn mk_no_confusion_ctor_arg(m: &mut MetaM<'_>, ctor_name: &Name, p: &Expr) -
                                 if slean_meta::infer_type::exports::is_proof(m, f1.clone())? {
                                     continue;
                                 }
-                                let name = lean_calls::init::meta::defs::append_after(
-                                    fvar_user_name(m, f1)?,
-                                    LString::new("_eq"),
-                                );
+                                let name =
+                                    slean_init::core_data::init::meta::defs::name_append_after(
+                                        fvar_user_name(m, f1)?,
+                                        LString::new("_eq"),
+                                    );
                                 let eq = mk_eq_heq(m, f1.clone(), f2.clone())?;
                                 t = Expr::forall_e(name, eq, t, BinderInfo::Default);
                             }

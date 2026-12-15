@@ -69,9 +69,9 @@ pub fn to_do_elem(
     st: lean_types::init::prelude::State,
 ) -> MacroResult {
     use lean_types::init::prelude::{ContextApi as _, ResultApi};
-    let stx = lean_calls::init::prelude::set_kind(stx, new_kind);
+    let stx = slean_init::core_data::init::prelude::syntax_set_kind(stx, new_kind);
     // `withRef stx `(do $(⟨stx⟩):doElem)`
-    let r = lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&stx, ctx.r#ref());
     let c2 = ctx.clone().with_ref(r);
     let q = crate::quote::Q::of_macro(&c2);
     let seq = q.node(

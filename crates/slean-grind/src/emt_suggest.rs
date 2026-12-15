@@ -49,7 +49,7 @@ fn patterns_eq(a: &List<Expr>, b: &List<Expr>) -> bool {
 
 fn ref_info(m: &mut MetaM<'_>) -> SourceInfo {
     let r = m.inner().ref_();
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn node(info: &SourceInfo, kind: &Name, args: Vec<Syntax>) -> Syntax {
@@ -87,7 +87,7 @@ fn save(
         );
         let md = lean_types::lean::message::MessageData::with_naming_context(n_ctx, md);
         let f = slean_data::vocab::message_format::message_format(md, LOption::none());
-        let s = lean_calls::init::data::format::basic::pretty(
+        let s = slean_init::core_data::init::data::format::basic::pretty(
             f,
             &Nat::small(120),
             Nat::small(0),

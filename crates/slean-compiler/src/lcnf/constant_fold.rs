@@ -1372,7 +1372,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
         "Nat.succ" => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
         "Nat.reprFast" => Unary(N, |a| {
             Lit::Str(
-                lean_calls::init::data::repr::repr_fast(nat(a))
+                slean_init::core_data::init::data::repr::nat_repr_fast(nat(a))
                     .as_str()
                     .to_string(),
             )
@@ -1715,7 +1715,7 @@ fn builtin_folder_le_4_35(name_str: &str) -> Option<F> {
         "Nat.succ" => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
         "Nat.reprFast" => Unary(N, |a| {
             Lit::Str(
-                lean_calls::init::data::repr::repr_fast(nat(a))
+                slean_init::core_data::init::data::repr::nat_repr_fast(nat(a))
                     .as_str()
                     .to_string(),
             )
@@ -2376,7 +2376,7 @@ fn one_fvar(args: &LArray<Arg>) -> Option<FVarId> {
 fn folder_assert(c: bool, what: &str) {
     if !c {
         let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = lean_calls::init::prelude::panic::<Obj>(
+        let _ = slean_init::core_data::init::prelude::panic(
             &none,
             LString::new(&format!("assertion violation: {what}\n  ")),
         );

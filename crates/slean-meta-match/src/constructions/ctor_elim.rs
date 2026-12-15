@@ -501,7 +501,7 @@ pub mod private_entries {
     pub fn as_private_as_e(n1: Name, n2: impl std::borrow::Borrow<Name>) -> Name {
         let user = slean_core::private_name::private_to_user_name(n1);
         match slean_core::private_name::private_prefix_q(n2.borrow()).get() {
-            Some(p) => lean_calls::init::prelude::name_append_core(p, user),
+            Some(p) => slean_init::core_data::init::prelude::name_append_core(p, user),
             None => user,
         }
     }

@@ -57,7 +57,7 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
         Some(e) => e.clone(),
         None => {
             let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-            let _ = lean_calls::init::prelude::panic::<Obj>(
+            let _ = slean_init::core_data::init::prelude::panic(
                 &none,
                 lean_obj::LString::new(
                     "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",

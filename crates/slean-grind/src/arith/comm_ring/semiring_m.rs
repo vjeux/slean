@@ -184,12 +184,12 @@ fn denote_as_ring_expr_go(
                 .and_then(|i| lean_containers::PersistentArrayExt::get(vars, i).cloned())
             {
                 Some(v) => v,
-                None => lean_calls::init::prelude::panic::<Expr>(
-                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                    ::lean_obj::retype_ref(slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
                     lean_obj::LString::new(
                         "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
                     ),
-                ),
+                )),
             };
             let e = slean_sym::sym_m::share_common(
                 crate::handles::sym(m.inner_mut()),

@@ -223,7 +223,7 @@ pub fn pp_const_name_with_infos(
             Ok(TSyntax::from_obj(r))
         });
     }
-    let stx = lean_calls::init::meta::defs::lean_mk_ident(const_name)
+    let stx = slean_init::core_data::init::meta::defs::mk_ident(const_name)
         .raw()
         .clone();
     let st = NameSanitizerState::mk(checked_options_meta(m), raw::empty(), raw::empty());
@@ -419,7 +419,11 @@ pub fn maybe_prepend_expr_sizes_native(
     let n2 = expr_num_objs(&share_common_quick(e.clone())).map_err(|err| io_err(m, err))?;
     let size = slean_data::vocab::expr3::size_without_sharing(&e);
     let t = |s: &str| Format::text(lean_obj::LString::new(s));
-    let n = |k: &lean_obj::Nat| Format::text(lean_calls::init::data::repr::repr_fast(k.clone()));
+    let n = |k: &lean_obj::Nat| {
+        Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(
+            k.clone(),
+        ))
+    };
     let out = Format::append(t("[size "), n(&size));
     let out = Format::append(out, t("/"));
     let out = Format::append(out, n(&n1));

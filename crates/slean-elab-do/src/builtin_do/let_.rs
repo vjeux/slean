@@ -51,13 +51,13 @@ fn raw<T: Value>(s: &T) -> Syntax {
 }
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `$[x]?` / `$[: $x]?`-style optional: `Ok(None)` for an empty node, `Ok(Some(stx[i]))` for a
 /// node of `n` arguments, `Err(())` otherwise.
 fn optional(s: &Syntax, n: usize, i: u64) -> Result<Option<Syntax>, ()> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Ok(None)
     } else if matches_null(s, n) {
         Ok(Some(arg(s, i)))
@@ -303,7 +303,7 @@ pub fn elab_do_let_or_reassign(
                 // `Lean.withRef rhs `(?m)`
                 let mvar = {
                     let core = dm::core_ctx(m);
-                    let r = lean_calls::init::prelude::replace_ref(
+                    let r = slean_init::core_data::init::prelude::replace_ref(
                         &rhs,
                         lean_types::lean::core_m::ContextApi::r#ref(core),
                     );
@@ -429,11 +429,11 @@ pub fn elab_do_let_or_reassign(
     }
     let view = slean_elab::binders::mk_let_id_decl_view(&arg(&d, 0));
     let id = view.id().clone();
-    let id = if lean_calls::init::prelude::is_ident(&id) {
+    let id = if slean_init::core_data::init::prelude::syntax_is_ident(&id) {
         id
     } else {
         let n = dm::fresh_macro_scoped_name(m, name_of(&["x"]));
-        raw(&lean_calls::init::meta::defs::mk_ident_from(&id, n, true))
+        raw(&slean_init::core_data::init::meta::defs::mk_ident_from(&id, n, true))
     };
     let nondep = config.nondep() || matches!(let_or_reassign.view(), LetOrReassignView::Have);
     // Only non-`mut` lets will be elaborated as `let`s; `let mut` and reassigns behave as `have`s.
@@ -610,7 +610,7 @@ pub fn get_let_config_and_check_mut(
     init_config: LetConfig,
 ) -> R<LetConfig> {
     let s = raw(&let_config_stx);
-    if mut_tk_q.get().is_some() && lean_calls::init::prelude::get_args(&arg(&s, 0)).len() > 0 {
+    if mut_tk_q.get().is_some() && slean_init::core_data::init::prelude::syntax_get_args(&arg(&s, 0)).len() > 0 {
         return throw_error_at(
             m,
             &s,
@@ -739,7 +739,7 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
     if is_kind(&arg(&decl, 0), &K_HOLE) && matches_null(&arg(&decl, 4), 0) {
         let pattern = arg(&arg(&decl, 0), 0);
         let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
-        let x = lean_calls::init::meta::defs::mk_ident_from(&pattern, n, false);
+        let x = slean_init::core_data::init::meta::defs::mk_ident_from(&pattern, n, false);
         let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
         let kind = dec.kind();
         let d2 = dec.clone();
@@ -753,16 +753,16 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
     // `(doPatDecl| $pattern:term $[: $patType?]? ← $rhs $[| $otherwise? $(rest?)?]?)`
     let pattern = arg(&decl, 0);
     let tail = arg(&decl, 4);
-    let (otherwise_q, rest_q) = if lean_calls::init::meta::defs::is_none(&tail) {
+    let (otherwise_q, rest_q) = if slean_init::core_data::init::meta::defs::syntax_is_none(&tail) {
         (None, None)
     } else if matches_null(&tail, 3) {
-        let rest = lean_calls::init::prelude::get_optional_q(&arg(&tail, 2));
+        let rest = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&tail, 2));
         (Some(arg(&tail, 1)), rest.get().cloned())
     } else {
         return throw_unsupported_syntax();
     };
     let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
-    let x = lean_calls::init::meta::defs::mk_ident_from(&pattern, n, false);
+    let x = slean_init::core_data::init::meta::defs::mk_ident_from(&pattern, n, false);
     let x2 = raw(&x);
     let k = dm::do_fn(0, move |m, _| {
         let q = Q::of_core(dm::core_ctx(m));
@@ -862,7 +862,7 @@ static K_WAIT_IF_TYPE_MVAR: LeanLazy<Name> =
 /// `$[: $t?]?` over an `optType` node: `Ok(None)`, `Ok(Some t)`, or `Err(())` when it does not
 /// match.
 fn opt_type(s: &Syntax) -> Result<Option<Syntax>, ()> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Ok(None)
     } else if matches_null(s, 1) && is_kind(&arg(s, 0), &K_TYPE_SPEC) {
         Ok(Some(arg(&arg(s, 0), 1)))
@@ -964,7 +964,7 @@ pub fn push_type_into_reassignment(
             true,
             LOption::none(),
         )?;
-        let id = lean_calls::init::prelude::get_id(&x);
+        let id = slean_init::core_data::init::prelude::syntax_get_id(&x);
         let ld = slean_meta::basic_misc::exports::get_local_decl_from_user_name(m.inner_mut(), id)?;
         let ty = slean_data::vocab::local_context::ty(&ld);
         let x_type =
@@ -1231,7 +1231,7 @@ pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R
         return throw_unsupported_syntax();
     };
     let (cfg, pattern, rhs, otherwise) = (arg(&s, 2), arg(&s, 3), arg(&s, 5), arg(&s, 7));
-    let body_q = lean_calls::init::prelude::get_optional_q(&arg(&s, 8))
+    let body_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&s, 8))
         .get()
         .cloned();
     let mut_tk_q = LOption::from_option(mut_tk_q);
@@ -1330,7 +1330,7 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
         let ty = match t_q {
             Some(ty) => ty,
             None => {
-                let id = lean_calls::init::prelude::get_id(&x);
+                let id = slean_init::core_data::init::prelude::syntax_get_id(&x);
                 let ld = slean_meta::basic_misc::exports::get_local_decl_from_user_name(
                     dm::meta(m),
                     id,
@@ -1342,7 +1342,7 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
             }
         };
         let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
-        let y = lean_calls::init::meta::defs::mk_ident_from(&x, n, false);
+        let y = slean_init::core_data::init::meta::defs::mk_ident_from(&x, n, false);
         // `(doElem| $x:ident := $y)`
         let q = Q::of_core(dm::core_ctx(m));
         let elem = q.node(
@@ -1372,12 +1372,12 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
         return throw_unsupported_syntax();
     };
     let (pat, rhs, tail) = (arg(&d, 0), arg(&d, 3), arg(&d, 4));
-    let (otherwise_none, rest_none) = if lean_calls::init::meta::defs::is_none(&tail) {
+    let (otherwise_none, rest_none) = if slean_init::core_data::init::meta::defs::syntax_is_none(&tail) {
         (true, true)
     } else if matches_null(&tail, 3) {
         (
             false,
-            lean_calls::init::prelude::get_optional_q(&arg(&tail, 2))
+            slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&tail, 2))
                 .get()
                 .is_none(),
         )
@@ -1391,7 +1391,7 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
         );
     }
     let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
-    let y = lean_calls::init::meta::defs::mk_ident_from(&pat, n, false);
+    let y = slean_init::core_data::init::meta::defs::mk_ident_from(&pat, n, false);
     // `(doElem| $pat:term := $y)`
     let q = Q::of_core(dm::core_ctx(m));
     let elem = q.node(
@@ -1508,13 +1508,13 @@ pub fn expand_do_erased_arrow(
     // `mkIdentFrom x (← MonadQuotation.addMacroScope `__x)`
     let y_name = {
         use lean_types::init::prelude::ContextApi as _;
-        lean_calls::init::prelude::lean_add_macro_scope(
+        slean_init::core_data::init::prelude::add_macro_scope(
             ctx.quot_context().clone(),
             name_of(&["__x"]),
             ctx.curr_macro_scope().clone(),
         )
     };
-    let y = raw(&lean_calls::init::meta::defs::mk_ident_from(
+    let y = raw(&slean_init::core_data::init::meta::defs::mk_ident_from(
         &x, y_name, false,
     ));
     let config = || q.node(K_LET_CONFIG.get(), vec![q.null(vec![])]);

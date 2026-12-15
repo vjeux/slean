@@ -99,7 +99,7 @@ fn mvar_name(m: &mut MetaM<'_>, mvar: &MVarId, pp_mvars: bool, pp_anon: bool) ->
             }
         }
         None => Ok(MVarName::Named(
-            lean_calls::init::meta::defs::replace_prefix(
+            slean_init::core_data::init::meta::defs::name_replace_prefix(
                 mvar.name().clone(),
                 &name(&["_uniq"]),
                 &name(&["_mvar"]),
@@ -125,22 +125,26 @@ pub fn delab_mvar_aux(m: &mut DelabM<'_>, mvar: &MVarId) -> R<TSyntax> {
     let pp_anon = crate::delab_options::get_pp_mvars_anonymous(&opts);
     let choice = mvar_name(m.inner_mut(), mvar, pp_mvars, pp_anon)?;
     let r = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let stx = match choice {
         MVarName::Placeholder => {
             synthetic_hole(&info, Syntax::atom(info.clone(), LString::new("_")))
         }
         MVarName::Named(n) => synthetic_hole(
             &info,
-            lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone(),
+            slean_init::core_data::init::meta::defs::mk_ident(n)
+                .raw()
+                .clone(),
         ),
         MVarName::Dead(n) => {
-            let ctx =
-                lean_calls::init::prelude::name_append(name(&["_delabMVar"]), mvar.name().clone());
-            let n2 = lean_calls::init::prelude::lean_add_macro_scope(ctx, n, Nat::small(0));
+            let ctx = slean_init::core_data::init::prelude::name_append(
+                name(&["_delabMVar"]),
+                mvar.name().clone(),
+            );
+            let n2 = slean_init::core_data::init::prelude::add_macro_scope(ctx, n, Nat::small(0));
             synthetic_hole(
                 &info,
-                lean_calls::init::meta::defs::lean_mk_ident(n2)
+                slean_init::core_data::init::meta::defs::mk_ident(n2)
                     .raw()
                     .clone(),
             )
@@ -156,7 +160,7 @@ pub fn delab_mvar_as_str(m: &mut MetaM<'_>, mvar: &MVarId) -> R<String> {
     let pp_mvars = crate::delab_options::get_pp_mvars(&opts);
     let pp_anon = crate::delab_options::get_pp_mvars_anonymous(&opts);
     let to_s = |n: Name| {
-        lean_calls::init::data::to_string::name::to_string(n, true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
             .as_str()
             .to_owned()
     };
@@ -257,20 +261,25 @@ fn names_to_string(ns: &[Name]) -> String {
     let parts: Vec<String> = ns
         .iter()
         .map(|n| {
-            wrap(&if lean_calls::init::prelude::has_macro_scopes(n) {
-                format!(
-                    "{} (unreachable)",
-                    lean_calls::init::data::to_string::name::to_string(
-                        lean_calls::init::prelude::erase_macro_scopes(n),
-                        true
+            wrap(
+                &if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
+                    format!(
+                        "{} (unreachable)",
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            slean_init::core_data::init::prelude::name_erase_macro_scopes(n),
+                            true
+                        )
+                        .as_str()
+                    )
+                } else {
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        n.clone(),
+                        true,
                     )
                     .as_str()
-                )
-            } else {
-                lean_calls::init::data::to_string::name::to_string(n.clone(), true)
-                    .as_str()
                     .to_owned()
-            })
+                },
+            )
         })
         .collect();
     parts.join(", ")

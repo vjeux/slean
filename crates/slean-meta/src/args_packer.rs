@@ -1078,7 +1078,8 @@ fn with_curried_decl_go<T>(
     } else {
         let s = format!(
             "{}{}",
-            lean_calls::init::data::to_string::name::to_string(name.clone(), true).as_str(),
+            slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true)
+                .as_str(),
             acc.len() + 1
         );
         Name::str(Name::anonymous(), lean_obj::LString::new(&s))

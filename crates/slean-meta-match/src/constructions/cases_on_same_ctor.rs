@@ -378,7 +378,7 @@ fn with_shared_ctor_indices<T>(
                 (Some((false, mask2)), Some((_, todo2))) => {
                     let t0 = infer_type(m, &mk_app_n(ctor.clone(), &zs2))?;
                     let t = slean_meta::meta_basic::exports::whnf_forall(m, t0)?;
-                    let n = lean_calls::init::meta::defs::append_after(
+                    let n = slean_init::core_data::init::meta::defs::name_append_after(
                         slean_data::vocab::expr::binding_name_bang(&t),
                         LString::new("'"),
                     );

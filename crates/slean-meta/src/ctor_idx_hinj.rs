@@ -70,7 +70,7 @@ fn with_primed_names<T>(
             .iter()
             .any(|x| matches!(x.view(), ExprView::Fvar { fvar_id } if *fvar_id == id))
         {
-            let n = lean_calls::init::meta::defs::append_after(
+            let n = slean_init::core_data::init::meta::defs::name_append_after(
                 slean_data::vocab::local_context::user_name(&decl),
                 LString::new("'"),
             );
@@ -159,7 +159,7 @@ pub fn mk_hinjective_theorem_q(
                                                 let un =
                                                     crate::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(a1))?;
                                                 let name =
-                                                    lean_calls::init::meta::defs::append_after(
+                                                    slean_init::core_data::init::meta::defs::name_append_after(
                                                         un,
                                                         LString::new("_eq"),
                                                     );

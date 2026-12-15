@@ -179,7 +179,9 @@ pub fn try_suggestion_attr_add(
         if !is_of_kind(n.clone(), &slean_core::rt::names::name(&["num"])) {
             return invalid(m);
         }
-        lean_calls::init::meta::defs::get_nat(lean_obj::Value::cast_ref(n.as_obj()))
+        slean_init::core_data::init::meta::defs::tsyntax_get_nat(lean_obj::Value::cast_ref(
+            n.as_obj(),
+        ))
     } else if matches_null(a1, zero) {
         lean_obj::Nat::from_u64(1000)
     } else {

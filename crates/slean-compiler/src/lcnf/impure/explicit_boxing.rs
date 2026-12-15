@@ -226,7 +226,7 @@ impl Box {
                     Code::r#let(x2.clone(), Code::r#return(x2.fvar_id().clone())),
                 );
                 let suffix = format!("_boxed_const_{}", self.next_aux_idx);
-                let name = lean_calls::init::prelude::name_append(
+                let name = slean_init::core_data::init::prelude::name_append(
                     self.curr_decl.clone(),
                     Name::str(Name::anonymous(), LString::new(&suffix)),
                 );

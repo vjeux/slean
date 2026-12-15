@@ -224,7 +224,7 @@ pub fn parse_invariant_map(
             let n_q = if crate::util::is_of_kind(&tag, FE_BINDER_IDENT.get())
                 && crate::util::is_of_kind(&crate::util::arg(&tag, 0), FE_IDENT.get())
             {
-                let id = lean_calls::init::prelude::get_id(&crate::util::arg(&tag, 0));
+                let id = slean_init::core_data::init::prelude::syntax_get_id(&crate::util::arg(&tag, 0));
                 atomic_name_str(&id).and_then(|s| inv_label_index(&s))
             } else {
                 // positional fallback
@@ -369,7 +369,7 @@ pub fn elab_simplifying_assumptions(
     let a2 = crate::util::arg(simp_clause, 2);
     let extra_ids_q = if num_args(&a2) != 0 {
         let ids: Vec<TSyntax> =
-            lean_calls::init::meta::defs::get_sep_args(&crate::util::arg(&a2, 1))
+            slean_init::core_data::init::meta::defs::syntax_get_sep_args(&crate::util::arg(&a2, 1))
                 .iter()
                 .map(|s| TSyntax::mk(s.clone()))
                 .collect();
@@ -500,7 +500,7 @@ pub fn elab_sym_simp_parts(
     if let Some(ids) = extra_ids_q.get() {
         let lctx = m.lctx().clone();
         for id in ids.iter() {
-            let uname = lean_calls::init::meta::defs::get_id(id);
+            let uname = slean_init::core_data::init::meta::defs::tsyntax_get_id(id);
             if let Some(decl) =
                 slean_data::vocab::local_context::find_from_user_name_q(&lctx, &uname).get()
             {
@@ -568,7 +568,7 @@ fn with_ref_term<R>(
 ) -> R {
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let core_ctx = m.inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx)), k)
 }
@@ -712,8 +712,8 @@ pub fn mk_context(
     let is_runtime_like = |e: &lean_types::lean::exception::Exception| {
         slean_env::exception::is_interrupt(e) || slean_env::core_m::is_runtime(e.clone())
     };
-    for a in lean_calls::init::meta::defs::get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
-        let kind = lean_calls::init::prelude::get_kind(a.clone());
+    for a in slean_init::core_data::init::meta::defs::syntax_get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
         if crate::util::name_eq(&kind, KIND_SIMP_ERASE_V.get()) {
             let before = spec_thms.clone();
             let r: lean_types::Prod<VCGenSpecAttrSpecTheorems, lean_types::Boxed<bool>> =
@@ -746,8 +746,8 @@ pub fn mk_context(
                                 }
                                 Err(e) if is_runtime_like(&e) => return Err(e),
                                 Err(_) => {
-                                    let n = lean_calls::init::prelude::erase_macro_scopes(
-                                        &lean_calls::init::prelude::get_id(&id),
+                                    let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                                        &slean_init::core_data::init::prelude::syntax_get_id(&id),
                                     );
                                     return with_ref_term(m, &id, |m| {
                                         slean_core::rt::monad_env::throw_unknown_constant_with(
@@ -774,8 +774,8 @@ pub fn mk_context(
                 simp_stuff.push(a.clone());
             }
         } else if crate::util::name_eq(&kind, KIND_SIMP_LEMMA_V.get()) {
-            if !(lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 0))
-                && lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 1)))
+            if !(slean_init::core_data::init::meta::defs::syntax_is_none(&crate::util::arg(a, 0))
+                && slean_init::core_data::init::meta::defs::syntax_is_none(&crate::util::arg(a, 1)))
             {
                 simp_stuff.push(a.clone());
                 continue;
@@ -1084,7 +1084,7 @@ fn elab_frame_db_body(
         let args = crate::util::get_args(&crate::util::arg(alt, 2));
         let frame = crate::util::arg(alt, 4);
         let r = m.inner().inner().ctx().r#ref().clone();
-        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
         let arg_terms: Vec<Syntax> = args
             .iter()
             .map(|a| {
@@ -1231,20 +1231,20 @@ pub fn parse_args(
             };
             let frame_procs = get_frame_procs(m);
             let a3 = crate::util::arg(stx, 3);
-            let until_pat_q = if lean_calls::init::meta::defs::is_none(&a3) {
+            let until_pat_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&a3) {
                 None
             } else {
                 Some(elab_until_pattern(m, &prog_ty, &crate::util::arg(&a3, 1))?)
             };
             let a4 = crate::util::arg(stx, 4);
-            let frame_db = if lean_calls::init::meta::defs::is_none(&a4) {
+            let frame_db = if slean_init::core_data::init::meta::defs::syntax_is_none(&a4) {
                 use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
                 FrameDB::mk(
                     ::lean_obj::retype(slean_meta::discr_tree::basic::exports::empty()),
                     lean_obj::LArray::new(),
                 )
             } else {
-                let alts: Vec<_> = lean_calls::init::prelude::get_args(&crate::util::arg(&a4, 1))
+                let alts: Vec<_> = slean_init::core_data::init::prelude::syntax_get_args(&crate::util::arg(&a4, 1))
                     .iter()
                     .cloned()
                     .collect();
@@ -1361,7 +1361,7 @@ pub fn elab_vcgen_discharge(
         return Ok(None);
     };
     if crate::util::name_eq(
-        &lean_calls::init::prelude::get_kind(w.clone()),
+        &slean_init::core_data::init::prelude::syntax_get_kind(w.clone()),
         KIND_VCGEN_DISCHARGE_GRIND.get(),
     ) {
         return Ok(Some(crate::util::arg(w, 0)));
@@ -1512,26 +1512,26 @@ pub fn elab_vcgen(
     };
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     use slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax;
-    let is_vcgen = lean_calls::init::prelude::is_of_kind(stx.clone(), KIND_TACTIC_VCGEN.get());
+    let is_vcgen = slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), KIND_TACTIC_VCGEN.get());
     slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
         if !is_vcgen {
             return throw_unsupported_syntax();
         }
         let arg =
-            |s: &Syntax, i: usize| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(i));
-        let is_none = |s: &Syntax| lean_calls::init::meta::defs::is_none(s);
+            |s: &Syntax, i: usize| slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::small(i));
+        let is_none = |s: &Syntax| slean_init::core_data::init::meta::defs::syntax_is_none(s);
         let matches_null = |s: &Syntax, n: usize| {
-            lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+            slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &lean_obj::Nat::small(n))
         };
         let cfg = arg(stx, 1);
-        if !lean_calls::init::prelude::is_of_kind(cfg.clone(), KIND_OPT_CONFIG_V.get()) {
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(cfg.clone(), KIND_OPT_CONFIG_V.get()) {
             return throw_unsupported_syntax();
         }
         let a2 = arg(stx, 2);
         let lems = if is_none(&a2) {
             None
         } else if matches_null(&a2, 3) {
-            Some(lean_calls::init::prelude::get_args(&arg(&a2, 1)))
+            Some(slean_init::core_data::init::prelude::syntax_get_args(&arg(&a2, 1)))
         } else {
             return throw_unsupported_syntax();
         };
@@ -1547,7 +1547,7 @@ pub fn elab_vcgen(
         let frames = if is_none(&a4) {
             None
         } else if matches_null(&a4, 2) {
-            Some(lean_calls::init::prelude::get_args(&arg(&a4, 1)))
+            Some(slean_init::core_data::init::prelude::syntax_get_args(&arg(&a4, 1)))
         } else {
             return throw_unsupported_syntax();
         };
@@ -1561,7 +1561,7 @@ pub fn elab_vcgen(
             let thms = if is_none(&a62) {
                 None
             } else if matches_null(&a62, 3) {
-                Some(lean_calls::init::prelude::get_args(&arg(&a62, 1)))
+                Some(slean_init::core_data::init::prelude::syntax_get_args(&arg(&a62, 1)))
             } else {
                 return throw_unsupported_syntax();
             };
@@ -1577,12 +1577,12 @@ pub fn elab_vcgen(
         } else {
             return throw_unsupported_syntax();
         };
-        let invs = lean_calls::init::prelude::get_optional_q(&invs_node)
+        let invs = slean_init::core_data::init::prelude::syntax_get_optional_q(&invs_node)
             .get()
             .cloned();
         let simp = simp.map(|(sa, thms)| {
             (
-                lean_calls::init::prelude::get_optional_q(&sa)
+                slean_init::core_data::init::prelude::syntax_get_optional_q(&sa)
                     .get()
                     .cloned(),
                 thms,
@@ -1590,7 +1590,7 @@ pub fn elab_vcgen(
         });
         let g = elab_vcgen_discharge(t, w.as_ref())?;
         let core_ctx = t.inner().inner().inner().ctx().clone();
-        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
         let atom = |v: &str| Syntax::atom(info.clone(), lean_obj::LString::new(v));
         let null = |args: Vec<Syntax>| {
             Syntax::node(
@@ -1604,42 +1604,42 @@ pub fn elab_vcgen(
             None => {
                 let ident = Syntax::ident(
                     info.clone(),
-                    lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(
+                    slean_init::core_data::init::prelude::string_to_raw_substring_prime(lean_obj::LString::new(
                         "internalize",
                     )),
-                    lean_calls::init::prelude::lean_add_macro_scope(
+                    slean_init::core_data::init::prelude::add_macro_scope(
                         core_ctx.to_cold().quot_context().clone(),
                         NAME_INTERNALIZE.get().clone(),
                         core_ctx.to_cold().curr_macro_scope().clone(),
                     ),
                     lean_types::List::nil(),
                 );
-                let neg = lean_calls::init::prelude::node2(
+                let neg = slean_init::core_data::init::prelude::syntax_node2(
                     info.clone(),
                     KIND_NEG_CONFIG_ITEM_V.get().clone(),
                     atom("-"),
                     ident,
                 );
-                let item = lean_calls::init::prelude::node1(
+                let item = slean_init::core_data::init::prelude::syntax_node1(
                     info.clone(),
                     KIND_CONFIG_ITEM_V.get().clone(),
                     neg,
                 );
                 let items =
-                    lean_calls::init::prelude::node1(info.clone(), KIND_NULL_V.get().clone(), item);
-                let off = lean_calls::init::prelude::node1(
+                    slean_init::core_data::init::prelude::syntax_node1(info.clone(), KIND_NULL_V.get().clone(), item);
+                let off = slean_init::core_data::init::prelude::syntax_node1(
                     info.clone(),
                     KIND_OPT_CONFIG_V.get().clone(),
                     items,
                 );
-                lean_calls::init::meta::defs::append_config(off, cfg)
+                slean_init::core_data::init::meta::defs::tactic_append_config(off, cfg)
                     .raw()
                     .clone()
             }
         };
         let tk = arg(stx, 0);
         let vcgen_atom = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&tk, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&tk, true),
             lean_obj::LString::new("vcgen"),
         );
         let lems_node = null(match lems {
@@ -1680,7 +1680,7 @@ pub fn elab_vcgen(
             ]),
         );
         let step = match g {
-            Some(g) => lean_calls::init::prelude::node3(
+            Some(g) => slean_init::core_data::init::prelude::syntax_node3(
                 info.clone(),
                 KIND_GRIND_SEQ.get().clone(),
                 core,
@@ -1954,7 +1954,7 @@ fn insert_pattern_nat(
             lean_obj::Nat::cast_ref(&args[1]),
         );
         lean_obj::Obj::boxed(usize::from(
-            lean_calls::init::prelude::inst_decidable_eq_nat(a, b),
+            slean_init::core_data::init::prelude::inst_decidable_eq_nat(a, b),
         ))
     });
     let beq = lean_types::init::prelude::BEq::<lean_obj::Obj>::from_obj(beq.into_obj());

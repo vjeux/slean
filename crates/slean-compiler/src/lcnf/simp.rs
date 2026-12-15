@@ -624,7 +624,7 @@ impl Simp {
     /// `withIncRecDepth.throwMaxRecDepth`.
     fn throw_max_rec_depth<T>(&self, m: &mut CompilerM<'_>) -> Res<T> {
         let Some((decl_name, stack)) = self.inline_stack.split_last() else {
-            let msg = lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+            let msg = slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
                 .get()
                 .clone();
             return throw_error(m, msg.as_str());

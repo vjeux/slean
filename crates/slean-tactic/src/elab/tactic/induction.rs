@@ -530,7 +530,7 @@ pub fn get_alts_of_induction_alts(induction_alts: &Syntax) -> Vec<Syntax> {
 /// `getOptPreTacOfOptInductionAlts optInductionAlts`.
 pub fn get_opt_pre_tac_of_opt_induction_alts(opt: &Syntax) -> Syntax {
     if syntax::is_none(opt) {
-        lean_calls::init::prelude::mk_null_node(LArray::new())
+        slean_init::core_data::init::prelude::mk_null_node(LArray::new())
     } else {
         syntax::arg(&syntax::arg(opt, 0), 1)
     }
@@ -543,7 +543,7 @@ pub fn should_expand_alt(alt: &Syntax) -> bool {
 }
 
 fn set_arg(stx: Syntax, i: usize, arg: Syntax) -> Syntax {
-    lean_calls::init::syntax::set_arg(stx, &Nat::small(i), arg)
+    slean_init::core_data::init::syntax::syntax_set_arg(stx, &Nat::small(i), arg)
 }
 
 /// `expandAlt? alt`: one alternative per left-hand side, a missing right-hand side filled with
@@ -560,19 +560,21 @@ pub fn expand_alt_q(alt: &Syntax) -> Option<Vec<Syntax>> {
                 let a = set_arg(
                     alt.clone(),
                     0,
-                    lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![lhs.clone()])),
+                    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+                        lhs.clone(),
+                    ])),
                 );
                 if 1 < syntax::num_args(&a) && syntax::num_args(&syntax::arg(&a, 1)) == 0 {
-                    let arrow = lean_calls::init::prelude::mk_atom_from(
+                    let arrow = slean_init::core_data::init::prelude::mk_atom_from(
                         &lhs,
                         lean_obj::LString::new("=>"),
                         false,
                     );
-                    let hole = lean_calls::init::meta::defs::mk_hole(&lhs, false);
+                    let hole = slean_init::core_data::init::meta::defs::mk_hole(&lhs, false);
                     set_arg(
                         a,
                         1,
-                        lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+                        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
                             arrow,
                             calls::tsyntax_raw(hole),
                         ])),
@@ -601,7 +603,7 @@ pub fn expand_induction_alts_q(induction_alts: &Syntax) -> Option<Syntax> {
     Some(set_arg(
         induction_alts.clone(),
         2,
-        lean_calls::init::prelude::mk_null_node(LArray::from_vec(new)),
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(new)),
     ))
 }
 
@@ -637,7 +639,7 @@ pub fn expand_induction_q(induction: &Syntax) -> Option<Syntax> {
     Some(set_arg(
         induction.clone(),
         pos,
-        lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![alts2])),
+        slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![alts2])),
     ))
 }
 
@@ -954,7 +956,7 @@ pub fn mk_target_view(
                     meta(t),
                     NAME_H.get().clone(),
                 )?;
-                let id = lean_calls::init::meta::defs::mk_ident_from(&inner, h, true);
+                let id = slean_init::core_data::init::meta::defs::mk_ident_from(&inner, h, true);
                 Ok(ElimTargetView::mk(lean_types::Option::some(id), term))
             } else {
                 Ok(missing())
@@ -2232,7 +2234,7 @@ fn go_with_info_snapshot() -> lean_types::lean::language::basic::Snapshot {
         |n, s| Name::str(n, lean_obj::LString::new(s)),
     );
     Snapshot::mk(
-        lean_calls::init::data::to_string::name::to_string(n, true),
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true),
         slean_elab::lean_globals::lean::language::basic::EMPTY
             .get()
             .clone(),

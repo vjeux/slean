@@ -230,7 +230,7 @@ pub fn expr_eqv(a: &Expr, b: &Expr) -> bool {
 
 /// `n.appendIndexAfter idx`.
 pub fn append_index_after(n: &Name, idx: usize) -> Name {
-    lean_calls::init::meta::defs::append_index_after(n.clone(), Nat::small(idx))
+    slean_init::core_data::init::meta::defs::name_append_index_after(n.clone(), Nat::small(idx))
 }
 
 /// `Name.str p s`.
@@ -240,12 +240,12 @@ pub fn name_str(p: &Name, s: &str) -> Name {
 
 /// `a ++ b` for names (`Name.append`).
 pub fn name_append(a: &Name, b: &Name) -> Name {
-    lean_calls::init::prelude::name_append(a.clone(), b.clone())
+    slean_init::core_data::init::prelude::name_append(a.clone(), b.clone())
 }
 
 /// `n.eraseMacroScopes`.
 pub fn erase_macro_scopes(n: &Name) -> Name {
-    lean_calls::init::prelude::erase_macro_scopes(n)
+    slean_init::core_data::init::prelude::name_erase_macro_scopes(n)
 }
 
 /// `isPrivateName n`.
@@ -301,7 +301,7 @@ pub fn with_ref<T>(
 ) -> T {
     use lean_types::lean::core_m::ContextApi;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
@@ -788,7 +788,7 @@ pub fn lean_panic<T: Value>(
 
 /// `toString n` for a `Name` (`Name.toString n (escape := true)`).
 pub fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

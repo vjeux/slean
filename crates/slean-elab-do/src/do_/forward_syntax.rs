@@ -39,7 +39,7 @@ fn match_app(e: TSyntax) -> Option<Prod<TSyntax, ForwardArg>> {
         return None;
     }
     let head = arg(&e, 0);
-    let args: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&e, 1))
+    let args: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&e, 1))
         .iter()
         .cloned()
         .collect();
@@ -51,10 +51,10 @@ fn match_app(e: TSyntax) -> Option<Prod<TSyntax, ForwardArg>> {
         let basic = arg(&last, 1);
         if is_kind(&last, &K_FUN)
             && is_kind(&basic, &K_BASIC_FUN)
-            && lean_calls::init::prelude::matches_null(arg(&basic, 1), &Nat::small(0))
+            && slean_init::core_data::init::prelude::syntax_matches_null(arg(&basic, 1), &Nat::small(0))
         {
             let bs = LArray::<TSyntax>::from_obj(
-                lean_calls::init::prelude::get_args(&arg(&basic, 0)).into_obj(),
+                slean_init::core_data::init::prelude::syntax_get_args(&arg(&basic, 0)).into_obj(),
             );
             let rest = drop_parens(&arg(&basic, 3));
             if is_kind(&rest, &K_DO_FORWARD) {
@@ -70,14 +70,14 @@ fn match_app(e: TSyntax) -> Option<Prod<TSyntax, ForwardArg>> {
     let head_p = if pre_args.is_empty() {
         head
     } else {
-        let null = lean_calls::init::prelude::mk_null_node(
+        let null = slean_init::core_data::init::prelude::mk_null_node(
             pre_args
                 .iter()
                 .cloned()
                 .fold(LArray::new(), |a, x| a.push(x)),
         );
         Syntax::from_obj(
-            lean_calls::init::prelude::mk_node(
+            slean_init::core_data::init::prelude::mk_node(
                 K_APP.get().clone(),
                 LArray::new().push(head).push(null),
             )

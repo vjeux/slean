@@ -125,7 +125,7 @@ pub fn with_inc_rec_depth<R>(
 /// monad's `default`, which for the `EIO`-based monads throws `default : Exception`.
 pub fn panic_m<T>(msg: &str) -> Res<T> {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
+    let _ = slean_init::core_data::init::prelude::panic(&none, lean_obj::LString::new(msg));
     Err(
         slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
             .get()

@@ -71,7 +71,7 @@ fn cat(a: MessageData, b: MessageData) -> MessageData {
 fn throw_error_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {
     use slean_core::rt::CoreOps;
     use slean_core::rt::trace::TraceM;
-    let r = lean_calls::init::prelude::replace_ref(r, &m.trace_core().ref_());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &m.trace_core().ref_());
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
@@ -219,9 +219,9 @@ fn elab_core(
             ),
         );
         let first = vars.get(0).cloned().expect("nonempty");
-        if lean_calls::init::prelude::is_of_kind(first.clone(), &ident_kind())
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(first.clone(), &ident_kind())
             && slean_data::data::name::is_suffix_of(
-                &lean_calls::init::prelude::get_id(&first),
+                &slean_init::core_data::init::prelude::syntax_get_id(&first),
                 &fun_name,
             )
         {
@@ -534,23 +534,25 @@ fn go_zero(m: &mut DelabM<'_>, measure: &TerminationMeasure, vars: LArray<Syntax
     let body = slean_pp::delab_basic::entries4::delab(m)?;
     let body = Syntax::from_obj(body.into_obj());
     let r = m.trace_core().ref_();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let hole_kind = name_of(&["Lean", "Parser", "Term", "hole"]);
     let hole = node(&info, &hole_kind, vec![atom(&info, "_")]);
     let mut vars: Vec<Syntax> = vars
         .iter()
         .map(|i| {
-            if slean_data::vocab::syntax::has_ident(&lean_calls::init::prelude::get_id(i), &body) {
+            if slean_data::vocab::syntax::has_ident(
+                &slean_init::core_data::init::prelude::syntax_get_id(i),
+                &body,
+            ) {
                 i.clone()
             } else {
                 hole.clone()
             }
         })
         .collect();
-    while vars
-        .last()
-        .is_some_and(|v| lean_calls::init::prelude::is_of_kind(v.clone(), &hole_kind))
-    {
+    while vars.last().is_some_and(|v| {
+        slean_init::core_data::init::prelude::syntax_is_of_kind(v.clone(), &hole_kind)
+    }) {
         vars.pop();
     }
     let kind = name_of(&["Lean", "Parser", "Termination", "terminationBy"]);

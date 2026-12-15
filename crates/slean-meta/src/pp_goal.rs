@@ -190,7 +190,7 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
                 }
                 _ => continue,
             };
-            let var_name = lean_calls::init::prelude::simp_macro_scopes(user_name);
+            let var_name = slean_init::core_data::init::prelude::name_simp_macro_scopes(user_name);
             match value {
                 None => {
                     let ty = m.instantiate_mvars(ty);
@@ -236,7 +236,8 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
         match decl.user_name().view() {
             NameView::Anonymous => Ok(fmt),
             _ => {
-                let n = lean_calls::init::prelude::erase_macro_scopes(decl.user_name());
+                let n =
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(decl.user_name());
                 Ok(app(app(app(text("case "), fmt_name(&n)), text("\n")), fmt))
             }
         }

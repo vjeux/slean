@@ -207,7 +207,7 @@ fn s(t: &str) -> MessageData {
 fn nat_msg(n: Nat) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     slean_data::vocab::message::message_of_format(Format::text(
-        lean_calls::init::data::repr::repr_fast(n),
+        slean_init::core_data::init::data::repr::nat_repr_fast(n),
     ))
 }
 

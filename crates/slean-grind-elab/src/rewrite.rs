@@ -281,7 +281,7 @@ pub fn eval_sym_rw(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         lean_obj::LArray::from_vec(vec![tk, lbrak]),
     );
     crate::basic::with_tactic_info_context(t, &head, |_| Ok(()))?;
-    for rule in lean_calls::init::meta::defs::get_sep_args(&rules).iter() {
+    for rule in slean_init::core_data::init::meta::defs::syntax_get_sep_args(&rules).iter() {
         let rule = rule.clone();
         let rule2 = rule.clone();
         crate::basic::with_tactic_info_context(t, &rule, move |t| {

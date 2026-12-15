@@ -1468,7 +1468,7 @@ pub fn eval_bitvec_cast(d: &mut DSimpM<'_>, m: &Expr, a: &Expr) -> Res<DResult> 
     if !safe_width(&m) {
         return Ok(rfl());
     }
-    let r = lean_calls::init::prelude::bit_vec_of_nat(&m, va.to_fin().val());
+    let r = slean_init::core_data::init::prelude::bit_vec_of_nat(&m, va.to_fin().val());
     step(d, &Val::BitVec(m, bvn(r)))
 }
 
@@ -1593,7 +1593,7 @@ pub fn eval_bitvec_of_fin(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult
     if !safe_width(&n) {
         return Ok(rfl());
     }
-    let r = lean_calls::init::prelude::bit_vec_of_nat(&n, a.val().val());
+    let r = slean_init::core_data::init::prelude::bit_vec_of_nat(&n, a.val().val());
     step(d, &Val::BitVec(n, bvn(r)))
 }
 
@@ -1616,7 +1616,7 @@ pub fn eval_bitvec_of_nat(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult
     if !safe_width(&n) {
         return Ok(rfl());
     }
-    let r = lean_calls::init::prelude::bit_vec_of_nat(&n, &a);
+    let r = slean_init::core_data::init::prelude::bit_vec_of_nat(&n, &a);
     step(d, &Val::BitVec(n, bvn(r)))
 }
 

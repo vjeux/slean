@@ -937,8 +937,9 @@ pub fn intro_eval_arg(t: &mut TacticM<'_>, a: &Syntax) -> TacticResult<()> {
     // A pattern: `intro h; match @h with | t => ?_; try clear h`.
     let fresh =
         slean_env::core_m_ops::mk_fresh_user_name(meta(t).inner_mut(), NAME_H.get().clone())?;
-    let h =
-        Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(a, fresh, false).into_obj());
+    let h = Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_ident_from(a, fresh, false).into_obj(),
+    );
     let q = crate::quote::Q::new(meta(t).inner().ctx());
     let seq = q.node(
         &KIND_SEQ1,
@@ -1208,7 +1209,7 @@ pub fn eval_trace_state(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> 
     selection = "309:35-309:51"
 )]
 pub fn eval_trace_message(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    match lean_calls::init::meta::defs::is_str_lit_q(&syntax::arg(stx, 1)).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&syntax::arg(stx, 1)).get() {
         None => throw_ill_formed_syntax(t),
         Some(msg) => {
             let r = syntax::arg(stx, 0);
@@ -1230,7 +1231,7 @@ pub fn eval_trace_message(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 )]
 pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
-    match lean_calls::init::meta::defs::is_str_lit_q(&syntax::arg(stx, 1)).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&syntax::arg(stx, 1)).get() {
         None => throw_ill_formed_syntax(t),
         Some(msg) => {
             let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
@@ -1278,7 +1279,7 @@ fn intro_match_expand(
     selection = "558:28-558:37"
 )]
 pub fn eval_sleep(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    match lean_calls::init::meta::defs::is_nat_lit_q(&syntax::arg(stx, 1)).get() {
+    match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&syntax::arg(stx, 1)).get() {
         None => throw_ill_formed_syntax(t),
         Some(ms) => {
             // `UInt32.ofNat`: the value modulo 2³².
@@ -1424,7 +1425,7 @@ fn split_first(stx: &Syntax, unset: bool) -> (Syntax, Syntax) {
     let args: Vec<Syntax> = syntax::args(stx).iter().cloned().collect();
     let first = args.first().cloned().unwrap_or_else(Syntax::missing);
     let first = if unset {
-        lean_calls::init::meta::defs::unset_trailing(first)
+        slean_init::core_data::init::meta::defs::syntax_unset_trailing(first)
     } else {
         first
     };
@@ -1459,7 +1460,7 @@ pub fn sep_go_even(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         return Ok(());
     }
     let untrimmed = syntax::arg(stx, 0);
-    let tac = lean_calls::init::meta::defs::unset_trailing(untrimmed.clone());
+    let tac = slean_init::core_data::init::meta::defs::syntax_unset_trailing(untrimmed.clone());
     let mut old_inner: Option<
         SyntaxGuarded<lean_types::lean::language::basic::SnapshotTask<ParsedSnap>>,
     > = None;
@@ -1535,12 +1536,12 @@ fn sep_go_even_body(
     let finished = lean_calls::init::system::promise::new::<TacticFinishedSnapshot>();
     let inner = lean_calls::init::system::promise::new::<ParsedSnap>();
     let cancel_tk = meta(t).inner().ctx().to_cold().cancel_tk_q().clone();
-    let trailing = lean_calls::init::meta::defs::get_trailing_q(untrimmed)
+    let trailing = slean_init::core_data::init::meta::defs::syntax_get_trailing_q(untrimmed)
         .get()
         .cloned()
         .unwrap_or_else(default_substring);
-    let desc = lean_calls::init::data::to_string::name::to_string(
-        lean_calls::init::prelude::get_kind(tac.clone()),
+    let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+        slean_init::core_data::init::prelude::syntax_get_kind(tac.clone()),
         true,
     );
     let tac_q = lean_types::Option::some(tac.clone());
@@ -1715,8 +1716,10 @@ fn snapshot_with(
 ) -> lean_types::lean::language::basic::Snapshot {
     use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
-    let desc =
-        lean_calls::init::data::to_string::name::to_string(N_GO_EVEN_DECL.get().clone(), true);
+    let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+        N_GO_EVEN_DECL.get().clone(),
+        true,
+    );
     Snapshot::mk(
         desc,
         diagnostics,
@@ -1796,7 +1799,9 @@ pub fn find_tag_q(
     let gs: Vec<MVarId> = mvar_ids.iter().cloned().collect();
     for pass in 0..3 {
         for g in &gs {
-            let un = lean_calls::init::prelude::erase_macro_scopes(&case_get_user_name(t, g)?);
+            let un = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &case_get_user_name(t, g)?,
+            );
             let hit = match pass {
                 0 => calls::name_beq(tag, &un),
                 1 => slean_data::data::name::is_suffix_of(tag, &un),
@@ -1883,7 +1888,7 @@ pub fn case_not_found<T>(
     use lean_types::lean::message::MessageData;
     let first_line = m!("Case tag ", show_tag_name(tag), " not found.");
     let is_original = matches!(
-        lean_calls::init::prelude::get_head_info(tag_stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(tag_stx).view(),
         SourceInfoView::Original { .. }
     );
     let mut names = Vec::new();
@@ -1944,7 +1949,7 @@ pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId
     let tag_id = if syntax::is_node_of(tag, KIND_BINDER_IDENT.get(), 1) {
         match syntax::arg(tag, 0).view() {
             SyntaxView::Ident { val, .. } => {
-                Some(lean_calls::init::prelude::erase_macro_scopes(val))
+                Some(slean_init::core_data::init::prelude::name_erase_macro_scopes(val))
             }
             _ => None,
         }
@@ -2036,7 +2041,7 @@ impl slean_elab::open::OpenDeclM for TacticH<'_, '_> {
     ) -> lean_types::lean::exception::Exception {
         use slean_core::rt::trace::TraceM as _;
         let cur = slean_core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
-        let r = lean_calls::init::prelude::replace_ref(r, &cur);
+        let r = slean_init::core_data::init::prelude::replace_ref(r, &cur);
         match self.0.add_message_context(msg) {
             Ok(msg) => lean_types::lean::exception::Exception::error(r, msg),
             Err(e) => e,
@@ -2107,12 +2112,16 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let id = syntax::arg(stx, 1);
     let (options, decl) =
         slean_elab::set_option::elab_set_option(&mut TacticH(t), &id, &syntax::arg(stx, 3))?;
-    let opt_name =
-        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(&id));
+    let opt_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(&id),
+    );
     crate::elab::tactic::basic::with_ref(t, &id, |t| {
         slean_elab::set_option::check_deprecated_option(&mut TacticH(t), &opt_name, &decl)
     })?;
-    let diagnostics = calls::name_beq(&lean_calls::init::prelude::get_id(&id), N_DIAGNOSTICS.get());
+    let diagnostics = calls::name_beq(
+        &slean_init::core_data::init::prelude::syntax_get_id(&id),
+        N_DIAGNOSTICS.get(),
+    );
     crate::elab::tactic::basic::with_options(
         t,
         |_| options,
@@ -2237,7 +2246,7 @@ pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         eval_tactic(t, have)?;
         let mut to_clear = Vec::new();
         for fv in vars.iter() {
-            let id = lean_calls::init::prelude::get_id(fv);
+            let id = slean_init::core_data::init::prelude::syntax_get_id(fv);
             if let Some(d) =
                 slean_data::vocab::local_context::find_from_user_name_q(&orig_lctx, &id).get()
             {

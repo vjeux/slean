@@ -1107,7 +1107,7 @@ pub fn propagate_eq(
     // `assert! ca.rhs == cb.rhs`.
     if !lean_calls::init::grind::ac::inst_b_eq_seq_beq(ca.rhs(), cb.rhs()) {
         let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = lean_calls::init::prelude::panic::<Obj>(
+        let _ = slean_init::core_data::init::prelude::panic(
             &unit,
             lean_obj::LString::new(
                 "PANIC at Lean.Meta.Grind.AC.propagateEq Lean.Meta.Tactic.Grind.AC.Proof:277:2: assertion violation: ca.rhs == cb.rhs\n  ",

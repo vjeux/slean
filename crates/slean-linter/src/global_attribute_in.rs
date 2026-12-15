@@ -20,7 +20,7 @@ fn log_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result
 }
 
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
@@ -43,7 +43,11 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
 fn matches_null(stx: &Syntax, n: usize) -> bool {
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => {
-            *kind == lean_calls::init::prelude::NULL_KIND.get().clone() && args.iter().count() == n
+            *kind
+                == slean_init::lean_globals::init::prelude::NULL_KIND
+                    .get()
+                    .clone()
+                && args.iter().count() == n
         }
         _ => false,
     }

@@ -78,8 +78,10 @@ fn elab_calc_body(
         let extend = m.is_def_eq(lhs.clone(), elhs.clone())? && m.is_def_eq(a, b)?;
         if extend {
             let last_step = Expr::app(Expr::app(er, rhs), erhs);
-            let step_tag =
-                lean_calls::init::prelude::name_append(tag.clone(), CALC_STEP.get().clone());
+            let step_tag = slean_init::core_data::init::prelude::name_append(
+                tag.clone(),
+                CALC_STEP.get().clone(),
+            );
             let last_step_goal = slean_tactic::calls::mk_fresh_expr_synthetic_opaque_mvar(
                 m,
                 last_step.clone(),

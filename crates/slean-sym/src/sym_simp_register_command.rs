@@ -24,7 +24,7 @@ struct Quot {
 impl Quot {
     fn of(ctx: &Context) -> Self {
         Quot {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             main_module: ctx.quot_context().clone(),
             scp: ctx.curr_macro_scope().clone(),
         }
@@ -41,8 +41,8 @@ impl Quot {
     fn ident(&self, raw: &str, pre: Vec<Preresolved>) -> Syntax {
         Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(raw)),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 name_fresh(&[raw]),
                 self.scp.clone(),
@@ -74,12 +74,15 @@ fn get_optional(stx: &Syntax) -> Option<Syntax> {
 /// `quote n` for a name (`Lean.instQuoteNameMkStr1`): the escaped name literal `` `a.b `` when
 /// the name allows it, else its `Name.mkStr …` term (`quoteNameMk`); no source information.
 fn quote_name(n: &Name) -> Syntax {
-    match lean_calls::init::meta::defs::get_escaped_name_parts_q(lean_types::List::nil(), n.clone())
-        .get()
+    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
+        lean_types::List::nil(),
+        n.clone(),
+    )
+    .get()
     {
         Some(parts) => {
             let ss: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = lean_calls::init::meta::defs::mk_name_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
                 LString::new(&format!("`{}", ss.join("."))),
                 SourceInfo::none(),
             );
@@ -89,7 +92,9 @@ fn quote_name(n: &Name) -> Syntax {
                 LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
             )
         }
-        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n.clone()).into_obj()),
+        None => Syntax::from_obj(
+            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
+        ),
     }
 }
 
@@ -115,28 +120,36 @@ pub fn register_sym_simp_attr_macro(
         "Command",
         "registerSymSimpAttr",
     ]);
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind) {
         return MacroResult::error(Exception::unsupported_syntax(), st);
     }
     let doc = get_optional(&arg(&stx, 0));
     let id = arg(&stx, 2);
-    let id_name = lean_calls::init::prelude::get_id(&id);
-    let str_ = lean_calls::init::data::to_string::name::to_string(id_name.clone(), true);
+    let id_name = slean_init::core_data::init::prelude::syntax_get_id(&id);
+    let str_ =
+        slean_init::core_data::init::data::to_string::name::name_to_string(id_name.clone(), true);
     let id_parser = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_ident_from(
+        slean_init::core_data::init::meta::defs::mk_ident_from(
             &id,
-            lean_calls::init::prelude::name_append(names(&["Parser", "Attr"]), id_name.clone()),
+            slean_init::core_data::init::prelude::name_append(
+                names(&["Parser", "Attr"]),
+                id_name.clone(),
+            ),
             false,
         )
         .into_obj(),
     );
     let descr_str = match &doc {
         None => LString::new(&format!("Sym.simp set for {}", str_.as_str())),
-        Some(d) => lean_calls::init::meta::defs::get_doc_string(TSyntax::cast_ref(d.as_obj())),
+        Some(d) => slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(
+            TSyntax::cast_ref(d.as_obj()),
+        ),
     };
     let descr = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_str_lit(
-            lean_calls::init::data::string::extra::remove_leading_spaces(descr_str),
+        slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
+            slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(
+                descr_str,
+            ),
             SourceInfo::none(),
         )
         .into_obj(),
@@ -203,7 +216,8 @@ pub fn register_sym_simp_attr_macro(
         ],
     );
     let lit = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_str_lit(str_, SourceInfo::none()).into_obj(),
+        slean_init::core_data::init::meta::defs::syntax_mk_str_lit(str_, SourceInfo::none())
+            .into_obj(),
     );
     let syntax_cmd = q.node(
         cmd("syntax"),

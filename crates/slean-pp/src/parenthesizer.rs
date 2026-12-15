@@ -50,7 +50,7 @@ macro_rules! static_name {
 }
 
 fn kind(stx: &Syntax) -> Name {
-    lean_calls::init::prelude::get_kind(stx.clone())
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
 }
 
 fn args_len(stx: &Syntax) -> usize {
@@ -299,7 +299,7 @@ pub fn parser_of_stack_parenthesizer(m: &mut ParenthesizerM<'_>, offset: &Nat) -
             .to_small()
             .unwrap_or(0)
             .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
-        lean_calls::init::prelude::get_arg(&parent, &Nat::small(i))
+        slean_init::core_data::init::prelude::syntax_get_arg(&parent, &Nat::small(i))
     };
     orig::parenthesizer_for_kind_unsafe(m, kind(&stx))
 }
@@ -465,15 +465,19 @@ fn fmt_opt_nat(o: &lean_types::Option<Nat>) -> Format {
 
 /// `format (n : Name)`.
 fn fmt_name(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 
 /// `format (a, b)`.
 fn fmt_pair(a: Format, b: Format) -> Format {
-    lean_calls::init::data::format::basic::paren(fmt_cat(vec![a, fmt(","), Format::line(), b]))
+    slean_init::core_data::init::data::format::basic::paren(fmt_cat(vec![
+        a,
+        fmt(","),
+        Format::line(),
+        b,
+    ]))
 }
 
 fn msg(f: Format) -> MessageData {
@@ -488,7 +492,7 @@ fn msg_cat(parts: Vec<MessageData>) -> MessageData {
 
 /// `format stx` (`ToFormat Syntax`).
 fn fmt_stx(stx: &Syntax) -> Format {
-    lean_calls::init::data::format::syntax::format_stx(
+    slean_init::core_data::init::data::format::syntax::syntax_format_stx(
         stx.clone(),
         lean_types::Option::none(),
         false,
@@ -625,7 +629,7 @@ pub fn maybe_parenthesize(
             trailing,
             end_pos,
             ..
-        } = lean_calls::init::prelude::get_head_info(&stx).view()
+        } = slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view()
         {
             let info = SourceInfo::original(
                 empty_substring(),
@@ -633,14 +637,14 @@ pub fn maybe_parenthesize(
                 trailing.clone(),
                 end_pos.clone(),
             );
-            stx = lean_calls::init::meta::defs::set_head_info(stx.clone(), info);
+            stx = slean_init::core_data::init::meta::defs::syntax_set_head_info(stx.clone(), info);
         }
         if let SourceInfoView::Original {
             leading,
             pos,
             end_pos,
             ..
-        } = lean_calls::init::meta::defs::get_tail_info(&stx).view()
+        } = slean_init::core_data::init::meta::defs::syntax_get_tail_info(&stx).view()
         {
             let info = SourceInfo::original(
                 leading.clone(),
@@ -648,7 +652,7 @@ pub fn maybe_parenthesize(
                 empty_substring(),
                 end_pos.clone(),
             );
-            stx = lean_calls::init::meta::defs::set_tail_info(stx.clone(), info);
+            stx = slean_init::core_data::init::meta::defs::syntax_set_tail_info(stx.clone(), info);
         }
         let mut stx2 = mk_paren(stx.clone());
         if let SourceInfoView::Original {
@@ -656,7 +660,7 @@ pub fn maybe_parenthesize(
             pos,
             end_pos,
             ..
-        } = lean_calls::init::prelude::get_head_info(&stx).view()
+        } = slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view()
         {
             let info = SourceInfo::original(
                 leading.clone(),
@@ -664,14 +668,15 @@ pub fn maybe_parenthesize(
                 empty_substring(),
                 end_pos.clone(),
             );
-            stx2 = lean_calls::init::meta::defs::set_head_info(stx2.clone(), info);
+            stx2 =
+                slean_init::core_data::init::meta::defs::syntax_set_head_info(stx2.clone(), info);
         }
         if let SourceInfoView::Original {
             pos,
             trailing,
             end_pos,
             ..
-        } = lean_calls::init::meta::defs::get_tail_info(&stx).view()
+        } = slean_init::core_data::init::meta::defs::syntax_get_tail_info(&stx).view()
         {
             let info = SourceInfo::original(
                 empty_substring(),
@@ -679,7 +684,8 @@ pub fn maybe_parenthesize(
                 trailing.clone(),
                 end_pos.clone(),
             );
-            stx2 = lean_calls::init::meta::defs::set_tail_info(stx2.clone(), info);
+            stx2 =
+                slean_init::core_data::init::meta::defs::syntax_set_tail_info(stx2.clone(), info);
         }
         trace_parenthesize(m, || {
             msg_cat(vec![msg(fmt("parenthesized: ")), msg(fmt_stx(&stx2))])
@@ -742,7 +748,10 @@ pub fn parenthesize_category_core(
         } else if slean_data::vocab::syntax::is_antiquot(&stx)
             || slean_data::vocab::syntax::is_antiquot_splice(&stx)
         {
-            let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
+            let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+                cat.clone(),
+                true,
+            );
             let anti = mk_antiquot_parenthesizer_pap(
                 s.into_obj(),
                 cat.clone().into_obj(),
@@ -808,10 +817,11 @@ fn wrap_parens(stx: Syntax) -> Syntax {
             .iter()
             .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
     };
-    let stx_info = lean_calls::init::prelude::from_ref(&stx, false);
-    let stx = lean_calls::init::meta::defs::set_info(SourceInfo::none(), stx);
+    let stx_info = slean_init::core_data::init::prelude::source_info_from_ref(&stx, false);
+    let stx = slean_init::core_data::init::meta::defs::syntax_set_info(SourceInfo::none(), stx);
     // `SourceInfo.fromRef Syntax.missing`: `Unhygienic.run`'s reference
-    let info = lean_calls::init::prelude::from_ref(&Syntax::missing(), false);
+    let info =
+        slean_init::core_data::init::prelude::source_info_from_ref(&Syntax::missing(), false);
     let pre = [
         &["Lean", "PrettyPrinter", "Parenthesizer", "term"][..],
         &["Lean", "Syntax", "MonadTraverser"],
@@ -824,11 +834,11 @@ fn wrap_parens(stx: Syntax) -> Syntax {
     .collect();
     let ident = Syntax::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
-        lean_calls::init::prelude::lean_add_macro_scope(
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new("")),
+        slean_init::core_data::init::prelude::add_macro_scope(
             n(&["UnhygienicMain"]),
             Name::anonymous(),
-            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
                 .clone(),
         ),
@@ -848,7 +858,7 @@ fn wrap_parens(stx: Syntax) -> Syntax {
         n(&["Lean", "Parser", "Term", "paren"]),
         vec![lparen, stx, Syntax::atom(info.clone(), LString::new(")"))],
     );
-    lean_calls::init::meta::defs::set_info(stx_info, paren)
+    slean_init::core_data::init::meta::defs::syntax_set_info(stx_info, paren)
 }
 
 fn paren_node(k: Name, stx: Syntax) -> Syntax {
@@ -1021,7 +1031,7 @@ fn unexpected_symbol(
 /// `symbolNoAntiquot.parenthesizer sym`.
 pub fn symbol_no_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LString) -> PResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::init::meta::defs::is_token(sym.clone(), stx.clone()) {
+    if slean_init::core_data::init::meta::defs::syntax_is_token(sym.clone(), stx.clone()) {
         visit_token(m)
     } else {
         unexpected_symbol(m, &stx, &[&sym])
@@ -1035,8 +1045,8 @@ pub fn unicode_symbol_no_antiquot_parenthesizer(
     ascii_sym: LString,
 ) -> PResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::init::meta::defs::is_token(sym.clone(), stx.clone())
-        || lean_calls::init::meta::defs::is_token(ascii_sym.clone(), stx.clone())
+    if slean_init::core_data::init::meta::defs::syntax_is_token(sym.clone(), stx.clone())
+        || slean_init::core_data::init::meta::defs::syntax_is_token(ascii_sym.clone(), stx.clone())
     {
         visit_token(m)
     } else {
@@ -1102,11 +1112,13 @@ pub fn parenthesize(
     let cls = name_of(&["PrettyPrinter", "parenthesize", "input"]);
     let s2 = stx.clone();
     slean_core::rt::trace::trace(m, &cls, move || {
-        slean_core::rt::message::of_format(lean_calls::init::data::format::syntax::format_stx(
-            s2,
-            lean_types::Option::none(),
-            false,
-        ))
+        slean_core::rt::message::of_format(
+            slean_init::core_data::init::data::format::syntax::syntax_format_stx(
+                s2,
+                lean_types::Option::none(),
+                false,
+            ),
+        )
     })?;
     let opts = slean_env::core_m_ops::checked_options(m.ctx());
     let ctx = Context::mk(

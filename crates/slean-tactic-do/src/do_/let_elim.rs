@@ -445,7 +445,7 @@ static BVAR_USES_SINGLE_AUTO_V: lean_obj::LeanLazy<lean_types::init::prelude::Sy
                 LArray::from_vec(args),
             )
         };
-        let atom = lean_calls::init::prelude::mk_atom(lean_obj::LString::new("get_elem_tactic"));
+        let atom = slean_init::core_data::init::prelude::mk_atom(lean_obj::LString::new("get_elem_tactic"));
         node(
             "Lean.Parser.Tactic.tacticSeq",
             vec![node(

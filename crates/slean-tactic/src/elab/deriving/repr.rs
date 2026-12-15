@@ -138,7 +138,7 @@ fn qstr(q: &Q, src: &str) -> Syntax {
 
 /// `Syntax.mkStrLit s`: a string literal without source info.
 fn mk_str_lit(s: &str) -> Syntax {
-    let quoted = lean_calls::init::data::repr::string_quote(LString::new(s));
+    let quoted = slean_init::core_data::init::data::repr::string_quote(LString::new(s));
     let info = SourceInfo::none();
     Syntax::node(
         info.clone(),
@@ -282,8 +282,10 @@ pub fn mk_body_for_struct(
             );
         }
         for (i, field_name) in field_names.iter().enumerate() {
-            let name_str =
-                lean_calls::init::data::to_string::name::to_string(field_name.clone(), true);
+            let name_str = slean_init::core_data::init::data::to_string::name::name_to_string(
+                field_name.clone(),
+                true,
+            );
             let field_name_lit = mk_str_lit(name_str.as_str());
             let x = xs[num_params + i].clone();
             if i != 0 {
@@ -371,7 +373,7 @@ fn mk_alts(
     for ctor_name in ind_val.ctors().iter() {
         let ci = ctor_info(m, ctor_name)?;
         let ty = ci.to_constant_val().r#type().clone();
-        let ctor_str = lean_calls::init::data::to_string::name::to_string(
+        let ctor_str = slean_init::core_data::init::data::to_string::name::name_to_string(
             ci.to_constant_val().name().clone(),
             true,
         );

@@ -65,7 +65,10 @@ pub fn set_all_diag_ranges(
         lean_calls::init::system::st::prim_mk_ref(lean_types::Option::none());
     let diagnostics = Diagnostics::mk(msg_log, lean_types::Option::some(slot.into_obj()));
     let element = Snapshot::mk(
-        lean_calls::init::data::to_string::name::to_string(set_all_diag_ranges_decl_name(), true),
+        slean_init::core_data::init::data::to_string::name::name_to_string(
+            set_all_diag_ranges_decl_name(),
+            true,
+        ),
         diagnostics,
         lean_types::Option::none(),
         {
@@ -190,7 +193,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         init_heartbeats,
         slean_env::core_m::get_max_heartbeats(&opts),
         lean_types::init::prelude::Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         lean_types::Option::none(),
@@ -369,8 +372,8 @@ pub fn realize_const(
                 m.inner_mut(),
                 act.into_obj(),
                 lean_types::Option::none(),
-                lean_calls::init::data::to_string::name::to_string(
-                    lean_calls::init::prelude::mk_str3(
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::name_mk_str3(
                         lean_obj::LString::new("Lean"),
                         lean_obj::LString::new("Meta"),
                         lean_obj::LString::new("realizeConst"),
@@ -434,7 +437,7 @@ fn core_state_of(
     });
     lean_types::compat::core_state_mk(
         env,
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::small(1)),
         NameGenerator::mk(
@@ -518,8 +521,9 @@ fn with_isolated_streams<T>(
         .ctor()
         .map(|c| c.field(0).clone())
         .unwrap_or_else(|| unreachable!());
-    let out =
-        lean_calls::init::data::string::basic::from_utf8_bang(lean_obj::Value::from_obj(data));
+    let out = slean_init::core_data::init::data::string::basic::string_from_utf8_bang(
+        lean_obj::Value::from_obj(data),
+    );
     Ok((out, r))
 }
 

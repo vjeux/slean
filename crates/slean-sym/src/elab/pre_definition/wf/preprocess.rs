@@ -168,7 +168,7 @@ pub fn get_simp_context(
         .clone();
     let simp_theorems =
         slean_simp::simp_theorems::exports::simp_extension_get_theorems(m.inner_mut(), &ext)?;
-    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+    let config = slean_init::lean_globals::init::meta_types::NEUTRAL_CONFIG
         .get()
         .clone()
         .with_dsimp(true)
