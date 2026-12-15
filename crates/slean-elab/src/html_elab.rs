@@ -26,18 +26,21 @@ fn text(s: &str) -> MessageData {
     slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::name_beq(&lean_calls::init::prelude::get_kind(stx.clone()), k)
+    lean_calls::init::prelude::name_beq(
+        &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
+        k,
+    )
 }
 pub(crate) fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 pub(crate) fn num_args(stx: &Syntax) -> usize {
-    lean_calls::init::prelude::get_num_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_num_args(stx)
         .to_u64()
         .unwrap_or(0) as usize
 }
 pub(crate) fn args(stx: &Syntax) -> Vec<Syntax> {
-    lean_calls::init::prelude::get_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_args(stx)
         .iter()
         .cloned()
         .collect()
@@ -48,7 +51,7 @@ fn ts(stx: &Syntax) -> TSyntax {
 /// `Elab.throwUnsupportedSyntax`.
 fn unsupported() -> Exception {
     Exception::internal(
-        lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+        crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
             .get()
             .clone(),
         lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
@@ -234,9 +237,9 @@ fn content_view(c: &Syntax) -> CoreResult<Vec<ContentItemView>> {
 
 /// `throwErrorAt ref msg` in `CoreM`.
 fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, m.ctx().r#ref());
     let act = Closure::cast_ref(
-        lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+        slean_env::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
             .get()
             .as_obj(),
     )
@@ -271,7 +274,7 @@ fn hint(
         lean_types::Option::none(),
         DiffGranularity::from_repr(0),
     );
-    lean_calls::lean::meta::hint::hint(
+    slean_meta::hint::exports::message_data_hint(
         m,
         hint,
         &LArray::from_vec(vec![s]),
@@ -330,13 +333,17 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
     if !slean_data::data::html::is_void_element(tag_name.clone()) {
         return Ok(Obj::boxed(0));
     }
-    let lt = lean_calls::init::prelude::syntax_get_pos_q(&v.start_tag.lt, false);
-    let gt = lean_calls::init::prelude::syntax_get_pos_q(&v.start_tag.gt, false);
+    let lt = slean_init::core_data::init::prelude::syntax_get_pos_q(&v.start_tag.lt, false);
+    let gt = slean_init::core_data::init::prelude::syntax_get_pos_q(&v.start_tag.gt, false);
     let h = match (lt.get(), gt.get()) {
         (Some(lt), Some(gt)) => {
             use lean_types::lean::data::position::FileMapApi as _;
             let source = m.ctx().to_cold().file_map().source().clone();
-            let self_closing = lean_calls::init::data::string::basic::raw_extract(&source, lt, gt);
+            let self_closing = slean_rt_std::string::utf8_extract(
+                &source,
+                ::lean_obj::retype_ref(lt),
+                ::lean_obj::retype_ref(gt),
+            );
             let self_closing = LString::new(&format!("{}/>", self_closing.as_str()));
             let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
@@ -365,7 +372,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
 /// `withRef ref x` in `TermElabM`.
 fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
     let core_ctx = m.inner().inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(
         |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
@@ -379,7 +386,7 @@ fn core<'a, 'b>(m: &'a mut TermM<'b>) -> &'a mut CoreM<'b> {
 
 /// `elabTermEnsuringType stx expectedType` with the default flags.
 fn elab_ensuring(m: &mut TermM<'_>, stx: Syntax, ty: Expr) -> CoreResult<Expr> {
-    lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+    crate::term::term_elab_m::elab_term_ensuring_type(
         m,
         stx,
         lean_types::Option::some(ty),
@@ -418,7 +425,7 @@ impl Quot {
         let ctx = m.inner().inner().ctx();
         let cold = ctx.to_cold();
         Quot {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             ctx: cold.quot_context().clone(),
             scope: cold.curr_macro_scope().clone(),
         }
@@ -429,8 +436,8 @@ impl Quot {
     fn ident(&self, raw: &str, val: Name, pre: Vec<Preresolved>) -> Syntax {
         Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(raw)),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.ctx.clone(),
                 val,
                 self.scope.clone(),
@@ -536,7 +543,7 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
 pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr> {
     use lean_types::init::core::SumView;
     let pair = pair_type();
-    let mut attrs = lean_calls::lean::meta::app_builder::mk_array_lit(
+    let mut attrs = slean_meta::app_builder::exports::mk_array_lit(
         m.inner_mut(),
         pair.clone(),
         lean_types::List::nil(),
@@ -645,7 +652,7 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
         }
         let html =
             slean_data::vocab::expr::mk_const(name(&["Lean", "Html"]), lean_types::List::nil());
-        let children = lean_calls::lean::meta::app_builder::mk_array_lit(
+        let children = slean_meta::app_builder::exports::mk_array_lit(
             m.inner_mut(),
             html,
             lean_types::List::from_vec(es),
@@ -663,11 +670,11 @@ pub fn elab_html(
     stx: Syntax,
     _expected_type: &lean_types::Option<Expr>,
 ) -> CoreResult<Expr> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &html_kind("html%")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &html_kind("html%")) {
         return Err(unsupported());
     }
     let h = arg(&stx, 2);
-    if !lean_calls::init::prelude::is_of_kind(h.clone(), &html_kind("content")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(h.clone(), &html_kind("content")) {
         return Err(unsupported());
     }
     elab_content(m, &ts(&h))

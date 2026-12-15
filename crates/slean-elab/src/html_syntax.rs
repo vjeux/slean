@@ -29,9 +29,6 @@ use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use slean_data::names::{name, name_fresh};
 
-use lean_calls::lean::parser::basic as pb;
-use lean_calls::lean::parser::types as pt;
-
 type CoreResult<T> = Result<T, Exception>;
 
 lean_obj::global! {
@@ -136,7 +133,7 @@ pub fn satisfy_char_fn(
 ) -> ParserState {
     let i = idx(s.pos());
     if at_end(c, i) {
-        return pt::mk_eoi_error(s, expected);
+        return slean_parser::safe::entries::parser_state_mk_eoi_error(s, expected);
     }
     let input = input_string(c).as_str();
     let ch = raw_get(input, i);
@@ -144,7 +141,7 @@ pub fn satisfy_char_fn(
         let next = raw_next(input, i);
         s.with_pos(pos(next))
     } else {
-        pt::mk_unexpected_error(
+        slean_parser::safe::entries::parser_state_mk_unexpected_error(
             s,
             LString::new(&format!("unexpected character '{ch}'")),
             expected,
@@ -162,7 +159,7 @@ pub fn parse_first_many(kind: Name, expected: LString, first_p: Obj, many_p: Obj
         many_p,
         kind.clone().into_obj(),
     );
-    let info = pb::node_info(kind, DEFAULT_INFO.get().clone());
+    let info = slean_parser::safe::entries::node_info(kind, DEFAULT_INFO.get().clone());
     Parser::mk(info, f.into_obj())
 }
 
@@ -177,7 +174,11 @@ pub fn subsyntax_node_atom(s: &Syntax, b: &PosRaw, e: &PosRaw) -> Syntax {
         let p = idx(p);
         return Syntax::atom(
             SourceInfo::synthetic(pos(p + idx(b)), pos(p + idx(e)), true),
-            lean_calls::init::data::string::basic::raw_extract(val, b, e),
+            slean_rt_std::string::utf8_extract(
+                val,
+                ::lean_obj::retype_ref(b),
+                ::lean_obj::retype_ref(e),
+            ),
         );
     }
     s.clone()
@@ -187,9 +188,9 @@ pub fn subsyntax_node_atom(s: &Syntax, b: &PosRaw, e: &PosRaw) -> Syntax {
 
 /// `throwErrorAt ref msg` in `CoreM`.
 fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(&r, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&r, m.ctx().r#ref());
     let act = Closure::cast_ref(
-        lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+        slean_env::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
             .get()
             .as_obj(),
     )
@@ -227,7 +228,11 @@ pub fn decode_character_reference_at(
     let ref_at_ =
         |a: usize, b: usize| Syntax::from_obj(ref_at.apply2(pos(a).into_obj(), pos(b).into_obj()));
     let extract = |a: usize, b: usize| {
-        lean_calls::init::data::string::basic::raw_extract(s, &pos(a), &pos(b))
+        slean_rt_std::string::utf8_extract(
+            s,
+            ::lean_obj::retype_ref(&pos(a)),
+            ::lean_obj::retype_ref(&pos(b)),
+        )
     };
     let i = idx(&i);
     let j = raw_next(st, i);
@@ -256,7 +261,7 @@ pub fn decode_character_reference_at(
             lean_types::Option::none(),
             DiffGranularity::from_repr(0),
         );
-        let hint = lean_calls::lean::meta::hint::hint(
+        let hint = slean_meta::hint::exports::message_data_hint(
             m,
             text("Escape the ampersand"),
             &LArray::from_vec(vec![suggestion]),
@@ -312,7 +317,7 @@ pub fn decode_character_reference_at(
 /// `Lean.Html.Syntax.decodeCharacterReferences ref`: the string literal's value with its
 /// character references decoded.
 pub fn decode_character_references(m: &mut CoreM<'_>, r: TSyntax) -> CoreResult<LString> {
-    let s = lean_calls::init::meta::defs::get_string(&r);
+    let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(&r);
     decode_character_references_go(m, r, &s, pos(0), LString::new(""))
 }
 
@@ -369,16 +374,21 @@ fn raw_symbol_body(
     let input = input_string(c);
     let j = i + sym.as_str().len();
     if j <= idx(c.to_parser_context_core().to_input_context().end_pos())
-        && lean_calls::init::data::string::basic::raw_extract(input, &pos(i), &pos(j)).as_str()
+        && slean_rt_std::string::utf8_extract(
+            input,
+            ::lean_obj::retype_ref(&pos(i)),
+            ::lean_obj::retype_ref(&pos(j)),
+        )
+        .as_str()
             == sym.as_str()
     {
-        return pt::set_pos(s, pos(j));
+        return slean_parser::safe::entries::parser_state_set_pos(s, pos(j));
     }
     if at_end(c, i) {
-        pt::mk_eoi_error(s, expected)
+        slean_parser::safe::entries::parser_state_mk_eoi_error(s, expected)
     } else {
         let ch = raw_get(input.as_str(), i);
-        pt::mk_unexpected_error(
+        slean_parser::safe::entries::parser_state_mk_unexpected_error(
             s,
             LString::new(&format!("unexpected character '{ch}'")),
             expected,
@@ -398,7 +408,7 @@ fn raw_symbol_default(sym: &str, trailing_ws: bool) -> Parser {
 
 /// `termParser 0`, a closed term of `interpWith` (spec 002 FR16).
 static TERM_PARSER_0: lean_obj::LeanLazy<Parser> =
-    lean_obj::LeanLazy::new(|| pb::term_parser(Nat::small(0)));
+    lean_obj::LeanLazy::new(|| slean_parser::safe::entries::term_parser(Nat::small(0)));
 
 /// `Lean.Html.Syntax.interpWith kind openSym trailingWs`: a Lean term between `openSym` and `}`.
 pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
@@ -408,9 +418,12 @@ pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
         str_list(&[&format!("'{}'", open_sym.as_str())]),
     );
     let close = raw_symbol_default("}", trailing_ws);
-    pb::node(
+    slean_parser::safe::entries::node(
         kind,
-        pb::andthen(open, pb::andthen(TERM_PARSER_0.get().clone(), close)),
+        slean_parser::safe::entries::andthen(
+            open,
+            slean_parser::safe::entries::andthen(TERM_PARSER_0.get().clone(), close),
+        ),
     )
 }
 
@@ -468,7 +481,7 @@ fn text_atom(m: &mut CoreM<'_>, t: &TSyntax) -> CoreResult<LString> {
     // `Elab.throwUnsupportedSyntax`.
     let _ = m;
     Err(Exception::internal(
-        lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+        crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
             .get()
             .clone(),
         lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
@@ -535,14 +548,17 @@ pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
     loop {
         let i = idx(s.pos());
         if at_end(c, i) {
-            return pt::mk_eoi_error(s, str_list(&["'-->' (end of HTML comment)"]));
+            return slean_parser::safe::entries::parser_state_mk_eoi_error(
+                s,
+                str_list(&["'-->' (end of HTML comment)"]),
+            );
         }
         let at = |k: usize| raw_get(input, i + k);
         if raw_get(input, i) == '-' && at(1) == '-' {
             if at(2) == '>' {
-                return pt::set_pos(s, pos(i + 3));
+                return slean_parser::safe::entries::parser_state_set_pos(s, pos(i + 3));
             } else if at(2) == '!' && at(3) == '>' {
-                return pt::mk_unexpected_error(
+                return slean_parser::safe::entries::parser_state_mk_unexpected_error(
                     s,
                     LString::new("HTML comment may not contain '--!>'"),
                     lean_types::List::nil(),
@@ -550,7 +566,7 @@ pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
                 );
             }
         } else if raw_get(input, i) == '<' && at(1) == '!' && at(2) == '-' && at(3) == '-' {
-            return pt::mk_unexpected_error(
+            return slean_parser::safe::entries::parser_state_mk_unexpected_error(
                 s,
                 LString::new("HTML comment may not contain '<!--'"),
                 lean_types::List::nil(),
@@ -558,7 +574,7 @@ pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
             );
         }
         let next = raw_next(input, i);
-        s = pt::set_pos(s, pos(next));
+        s = slean_parser::safe::entries::parser_state_set_pos(s, pos(next));
     }
 }
 
@@ -568,9 +584,12 @@ pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let i = idx(s.pos());
     let at = |k: usize| raw_get(input, i + k);
     if at(0) != '<' || at(1) != '!' || at(2) != '-' || at(3) != '-' {
-        return pt::mk_error(s, LString::new("<!--"));
+        return slean_parser::safe::entries::parser_state_mk_error(s, LString::new("<!--"));
     }
-    comment_contents_fn(c, pt::set_pos(s, pos(i + 4)))
+    comment_contents_fn(
+        c,
+        slean_parser::safe::entries::parser_state_set_pos(s, pos(i + 4)),
+    )
 }
 
 // ## Tag and attribute names
@@ -606,8 +625,10 @@ pub fn element_with(content: Parser) -> Parser {
         lean_obj::LeanLazy::new(|| raw_symbol_default("<", false));
     /// `many (skip >> attr)`.
     static ATTRS: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
-        lean_calls::lean::parser::extra::many(pb::andthen(
-            pb::SKIP.get().clone(),
+        lean_calls::lean::parser::extra::many(slean_parser::safe::entries::andthen(
+            slean_parser::lean_globals::lean::parser::basic::SKIP
+                .get()
+                .clone(),
             ATTR.get().clone(),
         ))
     });
@@ -619,24 +640,27 @@ pub fn element_with(content: Parser) -> Parser {
         lean_obj::LeanLazy::new(|| raw_symbol(LString::new(">"), false, element_with_expected()));
     /// `rawSymbol "</" >> tagName >> rawSymbol ">"`.
     static END_TAG: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
-        pb::andthen(
+        slean_parser::safe::entries::andthen(
             raw_symbol_default("</", false),
-            pb::andthen(TAG_NAME.get().clone(), raw_symbol_default(">", false)),
+            slean_parser::safe::entries::andthen(
+                TAG_NAME.get().clone(),
+                raw_symbol_default(">", false),
+            ),
         )
     });
-    pb::node(
+    slean_parser::safe::entries::node(
         html_kind("element"),
-        pb::andthen(
+        slean_parser::safe::entries::andthen(
             OPEN.get().clone(),
-            pb::andthen(
+            slean_parser::safe::entries::andthen(
                 TAG_NAME.get().clone(),
-                pb::andthen(
+                slean_parser::safe::entries::andthen(
                     ATTRS.get().clone(),
-                    pb::orelse(
+                    slean_parser::safe::entries::orelse(
                         SELF_CLOSE.get().clone(),
-                        pb::andthen(
+                        slean_parser::safe::entries::andthen(
                             GT.get().clone(),
-                            pb::andthen(content, END_TAG.get().clone()),
+                            slean_parser::safe::entries::andthen(content, END_TAG.get().clone()),
                         ),
                     ),
                 ),
@@ -650,11 +674,21 @@ pub fn element_with(content: Parser) -> Parser {
 pub fn content_with(item_fn: Obj) -> Parser {
     /// `mkAntiquot "content" contentKind (anonymous := true)`.
     static ANTIQUOT: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
-        pb::mk_antiquot(LString::new("content"), html_kind("content"), true, false)
+        slean_parser::safe::entries::mk_antiquot(
+            LString::new("content"),
+            html_kind("content"),
+            true,
+            false,
+        )
     });
     /// `elementWith skip`, `interpMany`, `interp`.
-    static ELEMENT: lean_obj::LeanLazy<Parser> =
-        lean_obj::LeanLazy::new(|| element_with(pb::SKIP.get().clone()));
+    static ELEMENT: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
+        element_with(
+            slean_parser::lean_globals::lean::parser::basic::SKIP
+                .get()
+                .clone(),
+        )
+    });
     static INTERP_MANY: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| interp_many(false));
     static INTERP: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| interp(false));
     let kind = html_kind("content");
@@ -667,20 +701,25 @@ pub fn content_with(item_fn: Obj) -> Parser {
         antiquot.r#fn().clone(),
         content_fn.into_obj(),
     );
-    let info = pb::orelse_info(
+    let info = slean_parser::safe::entries::orelse_info(
         antiquot.info().clone(),
-        pb::node_info(
+        slean_parser::safe::entries::node_info(
             kind,
-            pb::no_first_token_info(pb::andthen_info(
-                ELEMENT.get().info().clone(),
-                pb::andthen_info(
-                    INTERP_MANY.get().info().clone(),
-                    pb::andthen_info(
-                        INTERP.get().info().clone(),
-                        pb::andthen_info(COMMENT.get().info().clone(), TEXT.get().info().clone()),
+            slean_parser::safe::entries::no_first_token_info(
+                slean_parser::safe::entries::andthen_info(
+                    ELEMENT.get().info().clone(),
+                    slean_parser::safe::entries::andthen_info(
+                        INTERP_MANY.get().info().clone(),
+                        slean_parser::safe::entries::andthen_info(
+                            INTERP.get().info().clone(),
+                            slean_parser::safe::entries::andthen_info(
+                                COMMENT.get().info().clone(),
+                                TEXT.get().info().clone(),
+                            ),
+                        ),
                     ),
                 ),
-            )),
+            ),
         ),
     );
     Parser::mk(info, f.into_obj())
@@ -693,14 +732,20 @@ pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
     match raw_get(&input, i) {
         '<' => match raw_get(&input, i + 1) {
             '!' => run(&COMMENT.get().clone(), c, s),
-            '/' => pt::mk_error(s, LString::new("HTML content")),
+            '/' => {
+                slean_parser::safe::entries::parser_state_mk_error(s, LString::new("HTML content"))
+            }
             _ => run(
                 &element_with(content_with(content_item_fn_pap().into_obj())),
                 c,
                 s,
             ),
         },
-        '{' => run(&pb::orelse(interp_many(false), interp(false)), c, s),
+        '{' => run(
+            &slean_parser::safe::entries::orelse(interp_many(false), interp(false)),
+            c,
+            s,
+        ),
         _ => run(&TEXT.get().clone(), c, s),
     }
 }
@@ -746,11 +791,10 @@ pub mod pp_combinators {
     fn content_formatter_body() -> Closure {
         Closure::from_monadic_fn_with::<lean_types::monad::FormatterFamily>(vec![], 0, |m, _, _| {
             (|| -> R {
-                lean_calls::lean::pretty_printer::formatter::check_kind(
-                    m,
-                    CONTENT_KIND.get().clone(),
-                )?;
-                let n = lean_calls::init::prelude::get_args(&get_cur_formatter(m)?).len();
+                slean_pp::formatter::entries3::check_kind(m, CONTENT_KIND.get().clone())?;
+                let n =
+                    slean_init::core_data::init::prelude::syntax_get_args(&get_cur_formatter(m)?)
+                        .len();
                 let items = Closure::from_monadic_fn_with::<lean_types::monad::FormatterFamily>(
                     vec![],
                     0,
@@ -761,7 +805,7 @@ pub mod pp_combinators {
                         Ok(Obj::boxed(0))
                     },
                 );
-                lean_calls::lean::pretty_printer::formatter::visit_args(m, items.into_obj())
+                slean_pp::entries::visit_args(m, items.into_obj())
             })()
             .map_err(Value::into_obj)
         })
@@ -773,11 +817,11 @@ pub mod pp_combinators {
             0,
             |m, _, _| {
                 (|| -> R {
-                    lean_calls::lean::pretty_printer::parenthesizer::check_kind(
-                        m,
-                        CONTENT_KIND.get().clone(),
-                    )?;
-                    let n = lean_calls::init::prelude::get_args(&get_cur_parenthesizer(m)?).len();
+                    slean_pp::parenthesizer::entries3::check_kind(m, CONTENT_KIND.get().clone())?;
+                    let n = slean_init::core_data::init::prelude::syntax_get_args(
+                        &get_cur_parenthesizer(m)?,
+                    )
+                    .len();
                     let items = Closure::from_monadic_fn_with::<
                         lean_types::monad::ParenthesizerFamily,
                     >(vec![], 0, move |m, _, _| {
@@ -786,7 +830,7 @@ pub mod pp_combinators {
                         }
                         Ok(Obj::boxed(0))
                     });
-                    lean_calls::lean::pretty_printer::parenthesizer::visit_args(m, items.into_obj())
+                    slean_pp::paren_entries::visit_args(m, items.into_obj())
                 })()
                 .map_err(Value::into_obj)
             },
@@ -816,7 +860,7 @@ pub mod pp_combinators {
     }
 
     fn kind(s: &str) -> Name {
-        lean_calls::init::prelude::mk_str4(
+        slean_init::core_data::init::prelude::name_mk_str4(
             LString::new("Lean"),
             LString::new("Html"),
             LString::new("Syntax"),
@@ -915,7 +959,7 @@ pub mod pp_combinators {
     }
     /// `contentItem.formatter`: by the item's kind.
     pub fn content_item_formatter(m: &mut FormatterM<'_>) -> R {
-        let k = lean_calls::init::prelude::get_kind(get_cur_formatter(m)?);
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(get_cur_formatter(m)?);
         if k == *TEXT_KIND.get() {
             text_formatter(m)
         } else if k == *COMMENT_KIND.get() {
@@ -937,7 +981,7 @@ pub mod pp_combinators {
     }
     /// `contentItem.parenthesizer`.
     pub fn content_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
-        let k = lean_calls::init::prelude::get_kind(get_cur_parenthesizer(m)?);
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(get_cur_parenthesizer(m)?);
         if k == *TEXT_KIND.get() || k == *COMMENT_KIND.get() {
             visit_token(m)
         } else if k == *INTERP_KIND.get() {
@@ -982,8 +1026,10 @@ pub mod lambdas {
         let expected = lean_types::List::cons(LString::from_obj(expected), lean_types::List::nil());
         let sat = satisfy_char_fn_pap(first_p, expected.into_obj());
         let take = take_while_fn_pap(many_p);
-        let s = pb::andthen_fn(sat.into_obj(), take.into_obj(), c.clone(), s);
-        pb::mk_node_token(Name::from_obj(kind), start_pos, true, c, s).into_obj()
+        let s =
+            slean_parser::safe::entries::andthen_fn(sat.into_obj(), take.into_obj(), c.clone(), s);
+        slean_parser::safe::entries::mk_node_token(Name::from_obj(kind), start_pos, true, c, s)
+            .into_obj()
     }
 
     /// `{}`'s `collectTokens` (`parseFirstMany._lam_1`): the identity.
@@ -1013,9 +1059,16 @@ pub mod lambdas {
             .quot_depth()
             .clone();
         if Nat::small(0) < quot_depth {
-            pb::with_antiquot_fn(antiquot_fn, content_fn, 1, c, s).into_obj()
+            slean_parser::safe::entries::with_antiquot_fn(
+                antiquot_fn,
+                content_fn,
+                lean_types::lean::parser::basic::OrElseOnAntiquotBehavior::from_repr(1),
+                c,
+                s,
+            )
+            .into_obj()
         } else {
-            pb::node_fn(Name::from_obj(kind), many, c, s).into_obj()
+            slean_parser::safe::entries::node_fn(Name::from_obj(kind), many, c, s).into_obj()
         }
     }
 }
@@ -1043,7 +1096,7 @@ fn with_ref<T>(
     x: impl FnOnce(&mut CoreM<'_>) -> CoreResult<T>,
 ) -> CoreResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
-    let r = lean_calls::init::prelude::replace_ref(&r, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&r, m.ctx().r#ref());
     let ctx = m.ctx().clone().with_ref(r);
     m.with_ctx(&ctx, x)
 }
@@ -1058,7 +1111,7 @@ pub fn get_syntax(v: TextCommentsView) -> Syntax {
             _ => unreachable!("Sum: two constructors"),
         })
         .collect();
-    lean_calls::init::prelude::mk_null_node(LArray::from_vec(args))
+    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(args))
 }
 
 // ## The views, monad-generic (PORTING.md: plain Rust over the caller's `Monad` and `MonadError`
@@ -1093,9 +1146,7 @@ impl ViewM {
     /// `Elab.throwUnsupportedSyntax`.
     fn unsupported(&self) -> Obj {
         use lean_types::lean::exception::MonadErrorApi as _;
-        lean_calls::lean::elab::exception::throw_unsupported_syntax(
-            self.inst_error.to_monad_except_of().clone(),
-        )
+        crate::exception::throw_unsupported_syntax(self.inst_error.to_monad_except_of().clone())
     }
 }
 
@@ -1346,7 +1397,7 @@ fn view_item(m: &ViewM, stx: Syntax) -> Obj {
     } else {
         m.unsupported()
     };
-    lean_calls::init::prelude::with_ref(
+    slean_init::core_data::init::prelude::with_ref(
         m.inst_monad.clone(),
         m.inst_error.to_monad_ref().clone(),
         stx,
@@ -1472,7 +1523,7 @@ pub fn text_fn(kind: Obj, c: Obj, s: Obj) -> Obj {
         c.clone(),
         s,
     );
-    lean_calls::lean::parser::basic::mk_node_token(
+    slean_parser::safe::entries::mk_node_token(
         Value::from_obj(kind),
         start,
         false,
@@ -1496,22 +1547,22 @@ pub mod formatters {
 
     /// `tagName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.tagName`.
     pub fn tag_name_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
-        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("tagName"))
+        slean_pp::entries::visit_atom(m, html_kind("tagName"))
     }
 
     /// `attrName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.attrName`.
     pub fn attr_name_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
-        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("attrName"))
+        slean_pp::entries::visit_atom(m, html_kind("attrName"))
     }
 
     /// `text.formatter` (Html/Syntax.lean:232): `Formatter.visitAtom textKind`.
     pub fn text_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
-        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("text"))
+        slean_pp::entries::visit_atom(m, html_kind("text"))
     }
 
     /// `comment.formatter` (Html/Syntax.lean:332): `Formatter.visitAtom commentKind`.
     pub fn comment_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
-        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("comment"))
+        slean_pp::entries::visit_atom(m, html_kind("comment"))
     }
 }
 
@@ -1584,11 +1635,11 @@ pub mod combinator_formatters {
     }
 
     fn node_f(m: &mut FormatterM<'_>, k: &str, p: Obj) -> R {
-        lean_calls::lean::pretty_printer::formatter::node_formatter(m, html_kind(k), p)
+        slean_pp::entries::node_formatter(m, html_kind(k), p)
     }
 
     fn node_p(m: &mut ParenthesizerM<'_>, k: &str, p: Obj) -> R {
-        lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, html_kind(k), p)
+        slean_pp::paren_entries::node_parenthesizer(m, html_kind(k), p)
     }
 
     /// `interpWith.formatter kind openSym trailingWs`: `node kind (rawSymbol openSym true
@@ -1606,7 +1657,7 @@ pub mod combinator_formatters {
             o(p_open),
             o(andthen_f(o(term_parser_f(Obj::boxed(0))), o(p_close))),
         );
-        lean_calls::lean::pretty_printer::formatter::node_formatter(m, kind, o(body))
+        slean_pp::entries::node_formatter(m, kind, o(body))
     }
 
     /// `interp.formatter trailingWs`: `interpWith.formatter interpKind "{" trailingWs`.
@@ -1639,7 +1690,7 @@ pub mod combinator_formatters {
                 o(symbol_p(s("}"))),
             )),
         );
-        lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, kind, o(body))
+        slean_pp::paren_entries::node_parenthesizer(m, kind, o(body))
     }
 
     /// `interp.parenthesizer trailingWs` (unused).
