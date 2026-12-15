@@ -31,6 +31,9 @@ pub mod hash;
 pub mod init;
 pub mod io;
 pub mod lean;
+// spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.
+#[cfg(feature = "abi")]
+pub mod lean_h_exports;
 #[cfg(feature = "lean-lib")]
 pub mod llvm;
 #[cfg(feature = "memcheck")]
