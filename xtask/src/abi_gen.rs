@@ -2083,10 +2083,11 @@ fn write_exports(
             let skip_37: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
-                    matches!(
-                        krate.as_str(),
-                        "slean-lake" | "slean-grind-elab" | "slean-tactic-do"
-                    ) || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
+                    (krate == "slean-lake" && m.as_str() != "Lake.Build.Actions")
+                        || matches!(krate.as_str(), "slean-grind-elab" | "slean-tactic-do")
+                        || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
+                        || m.as_str()
+                            == "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure"
                 })
                 .cloned()
                 .collect();

@@ -10,7 +10,7 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorV
 
 /// `Lake.createParentDirs path`: `IO.FS.createDirAll` of the parent, if there is one.
 pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
-    match crate::config::module::parent(path.to_string().as_str()) {
+    match crate::util::path_ops::parent(path.to_string().as_str()) {
         Some(dir) => lean_calls::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))
             .map(|_| ()),
         None => Ok(()),
@@ -30,7 +30,7 @@ pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
 pub fn resolve_path(path: FilePath) -> FilePath {
     match lean_calls::init::system::io::real_path(path) {
         Ok(p) if lean_calls::init::system::io::path_exists(&p) => {
-            crate::config::module::normalize(p)
+            crate::util::path_ops::normalize(p)
         }
         _ => FilePath::mk(LString::new("")),
     }
@@ -85,7 +85,7 @@ fn not_found(e: &IoError) -> bool {
 fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
     use lean_types::init::system::io::DirEntryApi;
     let root = e.root().to_string().as_str().to_string();
-    FilePath::mk(LString::new(&crate::config::module::join(
+    FilePath::mk(LString::new(&crate::util::path_ops::join(
         &root,
         e.file_name().as_str(),
     )))
@@ -136,8 +136,8 @@ pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
     );
     for ent in lean_calls::init::system::io::read_dir(&src)?.iter() {
         let name = ent.file_name().as_str();
-        let sp = FilePath::mk(LString::new(&crate::config::module::join(&s, name)));
-        let dp = FilePath::mk(LString::new(&crate::config::module::join(&d, name)));
+        let sp = FilePath::mk(LString::new(&crate::util::path_ops::join(&s, name)));
+        let dp = FilePath::mk(LString::new(&crate::util::path_ops::join(&d, name)));
         if lean_calls::init::system::io::is_dir(&sp) {
             copy_dir_all(sp, dp)?;
         } else {

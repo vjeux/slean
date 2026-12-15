@@ -7,8 +7,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::config::module::add_extension;
 use crate::util::elog::{Failed, Log};
+use crate::util::path_ops::add_extension;
 use crate::util::proc::proc_in;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
@@ -231,11 +231,20 @@ pub fn compile_exe(
 /// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
-        if lean_calls::init::system::io::path_exists(&file) {
-            log.io(lean_calls::init::system::io::remove_file(&file))?;
+        slean_version::if_else_ge_4_37!({
+            {
+                create_parent_dirs(log, &file)?;
+                log.io(crate::util::io::remove_file_if_exists(&file))?;
+            }
         } else {
-            create_parent_dirs(log, &file)?;
-        }
+            {
+                if lean_calls::init::system::io::path_exists(&file) {
+                    log.io(lean_calls::init::system::io::remove_file(&file))?;
+                } else {
+                    create_parent_dirs(log, &file)?;
+                }
+            }
+        });
         let mut args: Vec<String> = ["-s", "-S", "-f", "-o"].map(String::from).to_vec();
         args.extend([s(&file), "-L".to_string(), url.as_str().to_string()]);
         for h in headers.iter() {
@@ -334,6 +343,7 @@ fn bool_option(opts: &Obj, opt: &Obj) -> bool {
     }
 }
 
+slean_version::if_lt_4_37! {
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
 /// write the module's setup file, run `lean` on the file with the artifacts' output options and
 /// `--json`, and log its messages (with the file shown by its relative path) and any other
@@ -494,6 +504,7 @@ fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialM
         ExceptView::Ok { a0 } => Some(a0.clone()),
         ExceptView::Error { .. } => None,
     }
+}
 }
 
 /// The macOS bootstrap branch of `LeanLib.recBuildStatic`'s archive: the object files listed one

@@ -22,15 +22,18 @@ pub mod derived;
 /// every version.
 pub mod lake_main;
 
-// spec 036 FR4: on <= v4.34 and >= v4.37 Lake runs as the version's own compiled code; the
-// hand-written modules and TOML codecs are built only on v4.35 and v4.36.
+// spec 036 FR4: on <= v4.34 Lake runs wholly as the version's own compiled code; on >= v4.37
+// `build::actions` (`Lake.Build.Actions`, including `Lake.compileExe`'s link planner) runs ported
+// while the rest of Lake stays compiled; full Lake ports run on v4.35 and v4.36.
 slean_version::if_ge_4_35! {
     slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lake.rs";);
     slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-lake.rs";);
     slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-lake.rs";);
 
+    pub mod build;
+    pub mod util;
+
     slean_version::if_lt_4_37! {
-        pub mod build;
         pub mod check;
         pub mod cli;
         pub mod compat_entries;
@@ -39,7 +42,6 @@ slean_version::if_ge_4_35! {
         pub mod load;
         pub mod reservoir;
         pub mod toml;
-        pub mod util;
         pub mod version;
 
         slean_version::abi_non_default_leaf_mod!(pub mod gen_encoders = "lake/encoders.rs";);

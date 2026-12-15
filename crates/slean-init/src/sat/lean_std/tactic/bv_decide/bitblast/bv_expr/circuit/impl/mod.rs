@@ -1,3 +1,5 @@
 //! `Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.*`.
 
-pub mod substructure;
+slean_version::if_lt_4_37! {
+    pub mod substructure;
+}
