@@ -820,7 +820,7 @@ fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
                         return Ok(all_done.iter().all(|b| *b));
                     }
                 }
-                lean_calls::lean::meta::tactic::util::admit(m, mvar_id.clone(), true)?;
+                slean_meta::tactic_util::exports::admit(m, mvar_id.clone(), true)?;
                 Ok(false)
             },
             true,

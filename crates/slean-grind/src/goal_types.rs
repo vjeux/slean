@@ -800,7 +800,7 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
     }
     if crate::handles::is_tracing_enabled(g, CLS_GRIND.get()) {
         let goal = get_goal(g);
-        let tag = lean_calls::lean::meta::tactic::util::get_tag(meta(g), goal.mvar_id().clone())?;
+        let tag = slean_meta::tactic_util::exports::get_tag(meta(g), goal.mvar_id().clone())?;
         trace(g, CLS_GRIND.get(), |_| {
             Ok(m!("closed `", slean_core::rt::message::of_name(&tag), "`"))
         })?;

@@ -1083,7 +1083,7 @@ pub fn process_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
     }
     if is_mvar(&e2) {
         let user_name = m.ctx().user_name().clone();
-        lean_calls::lean::meta::tactic::util::set_tag(
+        slean_meta::tactic_util::exports::set_tag(
             m.inner_mut().inner_mut(),
             slean_data::vocab::expr::mvar_id_bang(&e2),
             user_name,

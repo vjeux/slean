@@ -778,7 +778,7 @@ pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> 
         }
         let cfg = crate::grind_m::get_config(m)?;
         if cfg.trace() && cfg.use_sorry() {
-            lean_calls::lean::meta::tactic::util::admit(
+            slean_meta::tactic_util::exports::admit(
                 grind_meta(m),
                 goal.mvar_id().clone(),
                 true,

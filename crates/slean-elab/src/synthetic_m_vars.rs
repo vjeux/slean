@@ -1250,7 +1250,7 @@ pub fn synthesize_synthetic_mvar(
                             return Ok(false);
                         }
                         if delay {
-                            let ty = lean_calls::lean::meta::tactic::util::get_type(
+                            let ty = slean_meta::tactic_util::exports::get_type(
                                 m.inner_mut(),
                                 mvar_id.clone(),
                             )?;
@@ -1855,7 +1855,7 @@ fn run_tactic_core(
         && {
             let mv = mvar_id.clone();
             crate::term::term_elab_m::with_mvar_context(m, &mvar_id, move |m| {
-                let ty = lean_calls::lean::meta::tactic::util::get_type(m.inner_mut(), mv.clone())?;
+                let ty = slean_meta::tactic_util::exports::get_type(m.inner_mut(), mv.clone())?;
                 slean_meta::infer_type::exports::is_prop(m.inner_mut(), ty)
             })?
         };
@@ -1995,7 +1995,7 @@ fn run_tactic_exporting(
                         let abs = term_closure(move |m| {
                             // Like `abstractProof`, but with the expected rather than the given
                             // type, which might not make sense outside the module (#11672).
-                            let ty = lean_calls::lean::meta::tactic::util::get_type(
+                            let ty = slean_meta::tactic_util::exports::get_type(
                                 m.inner_mut(),
                                 mv.clone(),
                             )?;
@@ -2027,7 +2027,7 @@ fn run_tactic_exporting(
                     slean_data::vocab::expr::mk_mvar(mvar_id2.clone()),
                 )?;
                 for mv in mvars.iter() {
-                    lean_calls::lean::meta::tactic::util::admit(m.inner_mut(), mv.clone(), true)?;
+                    slean_meta::tactic_util::exports::admit(m.inner_mut(), mv.clone(), true)?;
                 }
                 slean_core::rt::log::log_exception(m, &ex)?;
                 Ok(())

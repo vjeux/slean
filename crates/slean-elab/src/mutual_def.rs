@@ -3588,7 +3588,7 @@ pub fn fill_holes_from_where_finally(
             let is_prop = {
                 use slean_meta::basic::MetaOps;
                 m.inner_mut().with_mvar_context(g, |mm| {
-                    let ty = lean_calls::lean::meta::tactic::util::get_type(mm, g.clone())?;
+                    let ty = slean_meta::tactic_util::exports::get_type(mm, g.clone())?;
                     slean_meta::infer_type::exports::is_prop(mm, ty)
                 })?
             };

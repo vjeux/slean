@@ -306,7 +306,7 @@ fn mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: &Expr) -> Res<Name> {
 /// `intro1` (private): introduces the target's binder under a clean name.
 fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
     let mvar_id = g.with_state(|s| s.mvar_id().clone());
-    let target = lean_calls::lean::meta::tactic::util::get_type(meta(g), mvar_id.clone())?;
+    let target = slean_meta::tactic_util::exports::get_type(meta(g), mvar_id.clone())?;
     let (name, ty) = match target.view() {
         ExprView::ForallE {
             binder_name,
@@ -424,7 +424,7 @@ fn intro_next_step(
     use lean_types::lean::meta::tactic::grind::intro::IntroResult as IR;
     use slean_meta::basic::MetaOps;
     let gid = get_goal(g).mvar_id().clone();
-    let target = lean_calls::lean::meta::tactic::util::get_type(meta(g), gid)?;
+    let target = slean_meta::tactic_util::exports::get_type(meta(g), gid)?;
     match target.view() {
         ExprView::ForallE {
             binder_name,
@@ -444,7 +444,7 @@ fn intro_next_step(
                 return Ok(Next::Done(IR::new_local(fvar_id, get_goal(g))));
             }
             let mvar_id = get_goal(g).mvar_id().clone();
-            let tag = lean_calls::lean::meta::tactic::util::get_tag(meta(g), mvar_id.clone())?;
+            let tag = slean_meta::tactic_util::exports::get_tag(meta(g), mvar_id.clone())?;
             let fvar_id = meta(g).mk_fresh_fvar_id();
             slean_version::if_ge_4_37! {
                 crate::anchor::register_fvar_anchor(g, &fvar_id)?;
@@ -536,9 +536,9 @@ fn intro_next_step(
                 let mvar_id = get_goal(g).mvar_id().clone();
                 let mid = mvar_id.clone();
                 let new = meta(g).with_mvar_context(&mvar_id, move |mm| {
-                    let tag = lean_calls::lean::meta::tactic::util::get_tag(mm, mid.clone())?;
+                    let tag = slean_meta::tactic_util::exports::get_tag(mm, mid.clone())?;
                     let mvar_new =
-                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                        slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
                             mm, target_new, tag,
                         )?;
                     slean_meta::imports::mvar_id_assign(mm, mid, mvar_new.clone())?;
@@ -678,7 +678,7 @@ fn with_goal_context<R>(
 fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
     with_goal_context(m, &goal.clone(), |m| {
         let mm = grind_meta(m);
-        let ty = lean_calls::lean::meta::tactic::util::get_type(mm, goal.mvar_id().clone())?;
+        let ty = slean_meta::tactic_util::exports::get_type(mm, goal.mvar_id().clone())?;
         if crate::meta_calls::is_prop(mm, ty)? {
             Ok(goal)
         } else {
@@ -692,7 +692,7 @@ fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
 fn simp_target(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
     with_goal_context(m, &goal.clone(), |m| {
         let target =
-            lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), goal.mvar_id().clone())?;
+            slean_meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
         let r = crate::simp::simp_core(m, target.clone())?;
         if slean_leanobj::expr_eq::expr_eqv(r.expr(), &target) {
             return Ok(goal);
@@ -837,7 +837,7 @@ pub fn action_intro(
         return Ok(ActionResult::closed(lean_types::List::nil()));
     }
     let target =
-        lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), goal.mvar_id().clone())?;
+        slean_meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
     if slean_data::vocab::expr2::is_false(target) {
         return call_k(m, kna, goal);
     }
@@ -846,7 +846,7 @@ pub fn action_intro(
         V::Done { goal } => {
             let goal = exfalso_if_not_prop(m, goal.clone())?;
             let goal = simp_target(m, goal)?;
-            let target = lean_calls::lean::meta::tactic::util::get_type(
+            let target = slean_meta::tactic_util::exports::get_type(
                 grind_meta(m),
                 goal.mvar_id().clone(),
             )?;

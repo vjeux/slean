@@ -2,7 +2,7 @@
 //! values of a variable of a type with decidable equality.
 
 use crate::util::*;
-use lean_calls::lean::meta::tactic::{clear, intro, subst, util as tactic_util};
+use lean_calls::lean::meta::tactic::{clear, intro, subst};
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
@@ -31,7 +31,11 @@ pub fn case_value(
 ) -> R<(MVarId, MVarId)> {
     m.with_mvar_context(mvar_id, |m| {
         let tag = get_tag(m, mvar_id)?;
-        tactic_util::check_not_assigned(m, mvar_id.clone(), CASE_VALUE.get().clone())?;
+        slean_meta::tactic_util::exports::check_not_assigned(
+            m,
+            mvar_id.clone(),
+            CASE_VALUE.get().clone(),
+        )?;
         let target = get_mvar_type(m, mvar_id)?;
         let v = slean_meta::lit_values::exports::norm_lit_value(m, value.clone())?;
         let x_eq_value = mk_eq(m, mk_fvar(fvar_id), v)?;
@@ -114,7 +118,7 @@ fn case_values_loop(
             v,
             &append_index_after(h_name_prefix, i),
         )?;
-        tactic_util::append_tag_suffix(
+        slean_meta::tactic_util::exports::append_tag_suffix(
             m,
             then_mvar_id.clone(),
             &append_index_after(CASE.get(), i),
@@ -135,7 +139,7 @@ fn case_values_loop(
             intro::intro1_(m, else_mvar_id)?
         };
         if vs.peek().is_none() {
-            tactic_util::append_tag_suffix(
+            slean_meta::tactic_util::exports::append_tag_suffix(
                 m,
                 else_mvar_id.clone(),
                 &append_index_after(CASE.get(), i + 1),

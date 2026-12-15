@@ -719,12 +719,11 @@ fn partial_fixpoint_body(
                     hmonos.push(Prod::new(goal, s));
                 }
             } else {
-                let hmono =
-                    lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
-                        m.inner_mut(),
-                        goal.clone(),
-                        Name::anonymous(),
-                    )?;
+                let hmono = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                    m.inner_mut(),
+                    goal.clone(),
+                    Name::anonymous(),
+                )?;
                 let dn = pre_def.decl_name().clone();
                 let msg = msg_cat(vec![
                     text("Could not prove '"),

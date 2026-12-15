@@ -902,7 +902,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
                         m,
                         m!("Cannot close goal after splitting: ", of_goal(&goal)),
                     )?;
-                    lean_calls::lean::meta::tactic::util::admit(m, goal.clone(), true).map(drop)
+                    slean_meta::tactic_util::exports::admit(m, goal.clone(), true).map(drop)
                 },
             )?;
             slean_meta::app_builder::exports::mk_eq_mpr(m, proof, alt.clone())

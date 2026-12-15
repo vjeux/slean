@@ -352,7 +352,7 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
     let g = goal.clone();
     with_mvar_context(s, &g, move |s| {
         let goal_type =
-            lean_calls::lean::meta::tactic::util::get_type(s.inner_mut(), goal.clone())?;
+            slean_meta::tactic_util::exports::get_type(s.inner_mut(), goal.clone())?;
         if !slean_meta::infer_type::exports::is_prop(s.inner_mut(), goal_type.clone())? {
             let goal = lean_calls::lean::meta::tactic::apply::exfalso(s.inner_mut(), goal)?;
             let goal = crate::util::preprocess_mvar(s, goal)?;
@@ -416,7 +416,7 @@ fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
             m.state().update(|st| st.with_target(t));
             let s = m.inner_mut().inner_mut().inner_mut();
             with_mvar_context(s, &g, |s| {
-                let fvars = lean_calls::lean::meta::tactic::util::get_prop_hyps(s.inner_mut())?;
+                let fvars = slean_meta::tactic_util::exports::get_prop_hyps(s.inner_mut())?;
                 let mut hyps = Vec::with_capacity(fvars.len());
                 for fvar_id in fvars.iter() {
                     hyps.push(record_local_hyp(s, fvar_id)?);

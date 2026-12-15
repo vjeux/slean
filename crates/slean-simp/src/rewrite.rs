@@ -1631,8 +1631,11 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
                 .clone(),
         );
     }
-    let mvar =
-        lc::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(m, e, Name::anonymous())?;
+    let mvar = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+        m,
+        e,
+        Name::anonymous(),
+    )?;
     let ctx = slean_core::rt::core_m::copy_of(m.context());
     let keyed =
         slean_meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());

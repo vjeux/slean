@@ -3,6 +3,11 @@
 # --write --record` (only calls that compiled), read by the crate's generators.
 Array.eraseIdxIfInBounds = slean_init::core_data::init::data::array::basic::array_erase_idx_if_in_bounds
 BitVec.ofNat = slean_init::core_data::init::prelude::bit_vec_of_nat
+EStateM.instMonad = slean_init::core_data::init::prelude::e_state_m_inst_monad
+Lean.MVarId.getType = slean_meta::tactic_util::exports::get_type
+Lean.MVarId.getType' = slean_meta::tactic_util::exports::get_type_prime
+Lean.Meta.getPropHyps = slean_meta::tactic_util::exports::get_prop_hyps
+Lean.Meta.mkFreshExprSyntheticOpaqueMVar = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar
 Lean.Name.append = slean_init::core_data::init::prelude::name_append
 Lean.Name.appendAfter = slean_init::core_data::init::meta::defs::name_append_after
 Lean.Name.appendIndexAfter = slean_init::core_data::init::meta::defs::name_append_index_after
@@ -29,6 +34,7 @@ Lean.quoteNameMk = slean_init::core_data::init::meta::defs::quote_name_mk
 Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
 List.getLast! = slean_init::core_data::init::data::list::basic_aux::list_get_last_bang
 Nat.reprFast = slean_init::core_data::init::data::repr::nat_repr_fast
+ReaderT.instMonad = slean_init::core_data::init::prelude::reader_t_inst_monad
 Std.Format.bracketFill = slean_init::core_data::init::data::format::basic::bracket_fill
 Std.Format.pretty = slean_init::core_data::init::data::format::basic::pretty
 Std.HashMap.keys = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_keys

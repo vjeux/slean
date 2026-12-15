@@ -734,7 +734,7 @@ lean_obj::import! {
 /// `Inhabited`), then `linesToString` (Lean source: src/Lean/Util/Diff.lean).
 fn diff_lines(original: lean_obj::LArray<LString>, edited: lean_obj::LArray<LString>) -> LString {
     use lean_obj::Value as _;
-    let beq = lean_calls::init::prelude::inst_b_eq_of_decidable_eq::<LString>(
+    let beq = slean_init::core_data::init::prelude::inst_beq_of_decidable_eq(
         dec_eq_string_pap().into_obj(),
     );
     let d = slean_data::util::diff::diff(

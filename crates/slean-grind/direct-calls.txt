@@ -2,6 +2,13 @@
 # not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-grind
 # --write --record` (only calls that compiled), read by the crate's generators.
 BitVec.ofNat = slean_init::core_data::init::prelude::bit_vec_of_nat
+Lean.MVarId.admit = slean_meta::tactic_util::exports::admit
+Lean.MVarId.checkNotAssigned = slean_meta::tactic_util::exports::check_not_assigned
+Lean.MVarId.getTag = slean_meta::tactic_util::exports::get_tag
+Lean.MVarId.getType = slean_meta::tactic_util::exports::get_type
+Lean.MVarId.setTag = slean_meta::tactic_util::exports::set_tag
+Lean.Meta.mkFreshExprSyntheticOpaqueMVar = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar
+Lean.Meta.throwTacticEx = slean_meta::tactic_util::exports::throw_tactic_ex
 Lean.Name.append = slean_init::core_data::init::prelude::name_append
 Lean.Name.appendAfter = slean_init::core_data::init::meta::defs::name_append_after
 Lean.Name.appendIndexAfter = slean_init::core_data::init::meta::defs::name_append_index_after
