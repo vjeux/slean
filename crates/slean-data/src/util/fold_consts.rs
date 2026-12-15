@@ -116,7 +116,10 @@ fn compute(e: &Expr) -> Summary {
                     r#struct,
                     ..
                 } => {
-                    self.constant(type_name, false);
+                    // v4.34 visits a projection's structure name too; v4.33 does not
+                    if slean_version::LEAN_MINOR >= 34 {
+                        self.constant(type_name, false);
+                    }
                     self.visit(r#struct);
                 }
                 _ => {}
@@ -252,7 +255,13 @@ pub fn fold_impl(
                     r#struct,
                     ..
                 } => {
-                    let acc = self.constant(type_name, acc);
+                    // v4.34 visits a projection's structure name too (`visitConst typeName`); v4.33
+                    // does not
+                    let acc = if slean_version::LEAN_MINOR >= 34 {
+                        self.constant(type_name, acc)
+                    } else {
+                        acc
+                    };
                     self.visit(r#struct, acc)
                 }
                 ExprView::Const { decl_name, .. } => self.constant(decl_name, acc),

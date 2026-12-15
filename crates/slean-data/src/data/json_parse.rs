@@ -236,9 +236,16 @@ impl P<'_> {
             }
             self.lookahead(|c| c.is_ascii_digit(), "0-9")?;
             let (n, _) = self.digits();
-            if n > Nat::small(100_000) {
-                return fail("exponent too large");
-            }
+            // v4.36 bounds the exponent at 100000; v4.35 at `USize.size` (2^64), with its message.
+            slean_version::if_else_ge_4_36!({
+                if n > Nat::small(100_000) {
+                    return fail("exponent too large");
+                }
+            } else {
+                if n > Nat::from_u64(u64::MAX).add(&Nat::small(1)) {
+                    return fail("exp too large");
+                }
+            });
             Ok(shiftl(value, &n))
         }
     }
@@ -291,7 +298,8 @@ impl P<'_> {
         self.pos += 1;
         let k = LString::new(&self.str()?);
         self.ws();
-        if kvs.contains(cmp, &k) {
+        // v4.36 refuses a key given twice; up to v4.35 the later value replaces the earlier.
+        if slean_version::LEAN_MINOR >= 36 && kvs.contains(cmp, &k) {
             let q = lean_calls::init::data::repr::string_quote(k);
             return fail(&format!("duplicate object key {}", q.as_str()));
         }
