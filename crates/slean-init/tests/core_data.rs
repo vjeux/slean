@@ -2267,3 +2267,67 @@ fn substring_impls_match_lean() {
         &Nat::small(3)
     ));
 }
+
+/// spec 002 FR29: the exported `String.Internal` implementations of Init.Data.String's TakeDrop,
+/// Search, Defs, Iterate and PosRaw agree with stock Lean v4.36.0 (`dropImpl "hé" 9` is empty,
+/// `frontImpl ""` is `'A'`, `posOfImpl "héllo" 'z'` is the end, ...).
+#[test]
+fn string_internal_impls_match_lean() {
+    use lean_types::init::prelude::{PosRaw, PosRawApi};
+    use slean_init::core_data::init::data::string::{
+        defs, iterate, pos_raw, search, take_drop as td,
+    };
+    let st = |x: LString| x.as_str().to_string();
+    let pos = |i: usize| PosRaw::mk(Nat::small(i));
+    let idx = |p: PosRaw| nat_of(p.byte_idx().as_obj());
+    assert_eq!(st(td::string_drop_impl(s("héllo"), Nat::small(2))), "llo");
+    assert_eq!(st(td::string_drop_impl(s("hé"), Nat::small(9))), "");
+    assert_eq!(
+        st(td::string_drop_right_impl(s("héllo"), Nat::small(2))),
+        "hél"
+    );
+    assert!(td::string_is_prefix_of_impl(s("hé"), s("héllo")));
+    assert_eq!(st(td::string_trim_impl(s(" \t a b \n"))), "a b");
+    let is_a = Closure::from_fn(1, |a| {
+        lean_types::Boxed::new(a[0].unbox() == Some('a' as usize)).into_obj()
+    });
+    assert_eq!(
+        idx(td::string_next_while_impl(
+            s("aaéb"),
+            is_a.into_obj(),
+            pos(0)
+        )),
+        2
+    );
+    assert_eq!(idx(search::string_pos_of_impl(s("héllo"), 'l')), 3);
+    assert_eq!(idx(search::string_pos_of_impl(s("héllo"), 'z')), 6);
+    assert!(search::string_contains_impl(s("héllo"), 'é'));
+    let is_upper = Closure::from_fn(1, |a| {
+        let c = char::from_u32(a[0].unbox().unwrap() as u32).unwrap();
+        lean_types::Boxed::new(c.is_ascii_uppercase()).into_obj()
+    });
+    assert!(!search::string_any_impl(s("héllo"), is_upper.into_obj()));
+    assert_eq!(
+        (
+            search::string_front_impl(s("")),
+            search::string_front_impl(s("é"))
+        ),
+        ('A', 'é')
+    );
+    assert_eq!(
+        st(defs::string_pushn_impl(s("a"), 'é', Nat::small(3))),
+        "aééé"
+    );
+    assert!(defs::string_is_empty_impl(s("")));
+    let dot = Closure::from_fn(2, |a| {
+        let acc = LString::from_obj(a[0].clone());
+        let c = char::from_u32(a[1].unbox().unwrap() as u32).unwrap();
+        LString::new(&format!("{}{c}.", acc.as_str())).into_obj()
+    });
+    assert_eq!(
+        st(iterate::string_foldl_impl(dot.into_obj(), s(""), s("ab"))),
+        "a.b."
+    );
+    assert_eq!(idx(pos_raw::string_pos_min_impl(pos(3), pos(5))), 3);
+    assert_eq!(idx(pos_raw::string_pos_sub_impl(pos(3), pos(5))), 0);
+}
