@@ -903,3 +903,133 @@ pub fn inst_inhabited_of_monad(
 pub fn list_length_tr_aux(as_: &List<lean_obj::Obj>, n: Nat) -> Nat {
     n.add(&Nat::from_u64(as_.iter().count() as u64))
 }
+
+// ----- Compiled lambdas of Init.Prelude's instances (untyped, as compiled lambdas are) -----
+
+/// `ok a s` of `MacroM`/`EStateM`.
+fn estate_ok(a: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    EStateResult::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::ok(a, s).into_obj()
+}
+
+/// `Macro.instInhabitedMethods.default`'s `expandMacro? _ := pure none` (`_lam_0`).
+pub fn macro_default_expand_macro_q_lam(
+    _stx: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    estate_ok(lean_types::Option::<lean_obj::Obj>::none().into_obj(), s)
+}
+
+/// Its `getCurrNamespace := pure .anonymous` (`_lam_1`).
+pub fn macro_default_get_curr_namespace_lam(
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    estate_ok(Name::anonymous().into_obj(), s)
+}
+
+/// Its `hasDecl _ := pure false` (`_lam_2`).
+pub fn macro_default_has_decl_lam(
+    _n: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    estate_ok(lean_types::Boxed::new(false).into_obj(), s)
+}
+
+/// Its `resolveNamespace _ := pure []` (`_lam_3`).
+pub fn macro_default_resolve_lam(
+    _n: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    estate_ok(List::<lean_obj::Obj>::nil().into_obj(), s)
+}
+
+/// Its `resolveGlobalName _ := pure []` (`_lam_4`).
+pub fn macro_default_resolve_global_name_lam(
+    n: &lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    macro_default_resolve_lam(n, ctx, s)
+}
+
+/// `Macro.instMonadQuotationMacroM`'s `getCurrMacroScope` (`_lam_0`): the context's scope.
+pub fn macro_get_curr_macro_scope_lam(ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    estate_ok(
+        MacroContext::cast_ref(ctx)
+            .curr_macro_scope()
+            .clone()
+            .into_obj(),
+        s,
+    )
+}
+
+/// Its `getContext` (`_lam_1`): the context's quotation context.
+pub fn macro_get_context_lam(ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    estate_ok(
+        MacroContext::cast_ref(ctx)
+            .quot_context()
+            .clone()
+            .into_obj(),
+        s,
+    )
+}
+
+/// `Macro.instMonadRefMacroM`'s `getRef` (`_lam_0`): the context's reference.
+pub fn macro_get_ref_lam(
+    ctx: &lean_obj::Obj,
+    _unit: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    estate_ok(MacroContext::cast_ref(ctx).r#ref().clone().into_obj(), s)
+}
+
+/// Its `withRef ref x` (`_lam_1`): `x` under the context with `ref` (already replaced).
+pub fn macro_with_ref_lam(
+    r: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let c = MacroContext::cast_ref(ctx);
+    let ctx = MacroContext::mk(
+        c.methods().clone(),
+        c.quot_context().clone(),
+        c.curr_macro_scope().clone(),
+        c.curr_rec_depth().clone(),
+        c.max_rec_depth().clone(),
+        Syntax::from_obj(r),
+    );
+    lean_obj::closure::Closure::cast_ref(&x).apply2(ctx.into_obj(), s)
+}
+
+/// `PrettyPrinter.instMonadQuotationUnexpandM`'s `withFreshMacroScope x` (`_lam_1`): `x` itself
+/// (`UnexpandM` has no scopes), applied to the reference and the state.
+pub fn unexpand_with_fresh_macro_scope_lam(
+    x: lean_obj::Obj,
+    r: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(&x).apply2(r.clone(), s)
+}
+
+/// Its `withRef ref x` (`_lam_0`): `x` under the new reference.
+pub fn unexpand_with_ref_lam(
+    r: lean_obj::Obj,
+    x: lean_obj::Obj,
+    _old: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(&x).apply2(r, s)
+}
+
+/// `instMinNat`'s `min` (`_lam_0`).
+pub fn inst_min_nat_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> lean_obj::Obj {
+    if Nat::cast_ref(a) <= Nat::cast_ref(b) {
+        a.clone()
+    } else {
+        b.clone()
+    }
+}
