@@ -46,6 +46,20 @@ fn size_for(n: usize) -> usize {
     (n.max(8) * 2).next_power_of_two()
 }
 
+/// The room a table of `slots` slots keeps at a reset after a session of `len` entries, at most
+/// `size`: the room of the session (at least [`SMALL_ENTRIES`] entries) when the table has eight
+/// times that or more, else `size`. Clearing a table costs its size, not its entries: an
+/// `.olean` closure's check of Init at -j1 resets its worker about 130 times, most sessions a
+/// few hundred values, and clearing full-size tables took 98 ms of its 6.6 s (Dec 15). A session
+/// that needs more grows the table again.
+pub(crate) fn small_room(slots: usize, len: usize, size: usize) -> usize {
+    let want = size_for(len.max(SMALL_ENTRIES)).min(size);
+    if slots >= 8 * want { want } else { size }
+}
+
+/// The fewest entries a shrunk table has room for.
+const SMALL_ENTRIES: usize = 1024;
+
 impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     /// An empty map with room for `n` entries.
     pub(crate) fn with_capacity(n: usize) -> Self {
@@ -128,9 +142,10 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     }
 
     /// Empties the map, back to room for `keep` entries if it grew past that: a probe into a
-    /// sparse table of many megabytes misses the caches however few its entries.
+    /// sparse table of many megabytes misses the caches however few its entries. A table at
+    /// least eight times the room its session needed shrinks to that room (see [`small_room`]).
     pub(crate) fn reset(&mut self, keep: usize) {
-        let size = size_for(keep);
+        let size = small_room(self.slots.len(), self.len, size_for(keep));
         if self.slots.len() > size {
             self.slots = vec![(0, K::default(), V::default()); size];
             self.mask = size - 1;
@@ -175,5 +190,45 @@ mod tests {
         s.insert((u32::MAX, 0), ());
         assert!(s.contains_key(&(u32::MAX, 0)));
         assert!(!s.contains_key(&(0, u32::MAX)));
+    }
+}
+
+#[cfg(test)]
+mod room_tests {
+    use super::{MemoMap, size_for, small_room};
+
+    /// spec 014 FR1: after a small session a big table shrinks to the session's room, grows
+    /// back for a big session and gives back every value set, and forgets them all at a reset.
+    #[test]
+    fn a_memo_map_shrinks_to_a_small_sessions_room_and_grows_back() {
+        let keep = 1 << 16;
+        assert_eq!(
+            small_room(size_for(keep), 10, size_for(keep)),
+            size_for(1024)
+        );
+        assert_eq!(
+            small_room(size_for(keep), 40_000, size_for(keep)),
+            size_for(keep)
+        );
+        let mut m: MemoMap<(u32, u32), u32> = MemoMap::with_capacity(keep);
+        for round in 0..6u32 {
+            // Small and big sessions, in turn.
+            let n = if round % 2 == 0 { 10 } else { 100_000 };
+            for i in 0..n {
+                assert_eq!(m.get(&(i, round)), None);
+                assert_eq!(m.get(&(i, round.wrapping_sub(1))), None);
+                m.insert((i, round), i ^ round);
+            }
+            for i in 0..n {
+                assert_eq!(m.get(&(i, round)), Some(&(i ^ round)));
+            }
+            m.reset(keep as usize);
+            let room = m.slots.len();
+            if round % 2 == 0 {
+                assert_eq!(room, size_for(1024), "round {round}");
+            } else {
+                assert_eq!(room, size_for(keep as usize), "round {round}");
+            }
+        }
     }
 }

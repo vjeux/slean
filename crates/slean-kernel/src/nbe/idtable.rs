@@ -105,13 +105,15 @@ impl IdTable {
     }
 
     /// Empties the table, back to room for `keep` entries if it grew past that: a probe into
-    /// a sparse table of many megabytes misses the caches however few its entries.
+    /// a sparse table of many megabytes misses the caches however few its entries. A table at
+    /// least eight times the room its session needed shrinks to that room
+    /// ([`super::memomap::small_room`]).
     pub(crate) fn reset(&mut self, keep: usize) {
-        let size = size_for(keep);
+        let size = super::memomap::small_room(self.slots.len(), self.len, size_for(keep));
         if self.slots.len() > size {
             self.slots = vec![[0, 0]; size];
             self.mask = size - 1;
-        } else {
+        } else if self.len > 0 {
             self.slots.fill([0, 0]);
         }
         self.len = 0;
