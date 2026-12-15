@@ -665,6 +665,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_Structural_Main_0__Lean_Elab_Structural_elimMutualRecursion(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Structural_Main_0__Lean_Elab_Structural_elimMutualRecursion___boxed;
     }
+    port "_private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.inferRecArgPos" = crate::elab::pre_definition::structural::main::entry_infer_rec_arg_pos {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Main_0__Lean_Elab_Structural_inferRecArgPos(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::LArray<lean_obj::Nat>, lean_types::Prod<lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Main_0__Lean_Elab_Structural_inferRecArgPos___boxed;
+    }
     port "Lean.Elab.Structural.structuralRecursion" = crate::elab::pre_definition::structural::main::entry_structural_recursion {
         fn l_Lean_Elab_Structural_structuralRecursion(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Structural_structuralRecursion___boxed;
@@ -878,6 +882,10 @@ lean_obj::export! {
     globals [l_Lean_Elab_WF_debug_definition_wf_replaceRecApps];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Fix_34085118____hygCtx___hyg_4_ -> l_Lean_Elab_WF_debug_definition_wf_replaceRecApps] meta [];
+    port "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.replaceRecApps" = crate::elab::pre_definition::wf::fix::entry_replace_rec_apps {
+        fn l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_replaceRecApps(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_replaceRecApps___boxed;
+    }
     port "Lean.Elab.WF.assignSubsumed" = crate::elab::pre_definition::wf::fix::entry_assign_subsumed {
         fn l_Lean_Elab_WF_assignSubsumed(x0: &lean_obj::LArray<lean_types::lean::expr::MVarId>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_assignSubsumed___boxed;
@@ -1079,6 +1087,10 @@ lean_obj::export! {
         fn l_Lean_Elab_WF_GuessLex_solve(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::LArray<lean_obj::Obj>, x4: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_Elab_WF_GuessLex_solve___redArg(x2, x3, x4);
     }
+    port "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.solve.go" = crate::elab::pre_definition::wf::guess_lex::entry_solve_go_generic {
+        fn l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_solve_go(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::LArray<lean_obj::Obj>, x4: lean_obj::LArray<lean_obj::Obj>, x5: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_solve_go___redArg(x2, x3, x4, x5);
+    }
     port "Lean.Elab.WF.GuessLex.generateCombinations?" = crate::elab::pre_definition::wf::guess_lex::entry_generate_combinations_q {
         fn l_Lean_Elab_WF_GuessLex_generateCombinations_x3f(x0: &lean_obj::LArray<lean_obj::Nat>, x1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>;
         boxed l_Lean_Elab_WF_GuessLex_generateCombinations_x3f___boxed;
@@ -1094,6 +1106,10 @@ lean_obj::export! {
     port "Lean.Elab.WF.GuessLex.naryVarNames" = crate::elab::pre_definition::wf::guess_lex::nary_var_names {
         fn l_Lean_Elab_WF_GuessLex_naryVarNames(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_GuessLex_naryVarNames___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.naryVarNames.freshen" = crate::elab::pre_definition::wf::guess_lex::nary_var_names_freshen {
+        fn l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_naryVarNames_freshen(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_naryVarNames_freshen___boxed;
     }
     port "Lean.Elab.WF.GuessLex.instToStringGuessLexRel._lam_0" = crate::elab::pre_definition::wf::guess_lex::inst_to_string_guess_lex_rel_lam_0 {
         fn l_Lean_Elab_WF_GuessLex_instToStringGuessLexRel___lam__0(x0: u8) -> lean_obj::Obj;
@@ -1202,6 +1218,14 @@ lean_obj::export! {
     port "Lean.Elab.WF.mkWfParam" = crate::elab::pre_definition::wf::preprocess::entry_mk_wf_param {
         fn l_Lean_Elab_WF_mkWfParam(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_mkWfParam___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.anyLetValueIsWfParam" = crate::elab::pre_definition::wf::preprocess::entry_any_let_value_is_wf_param {
+        fn l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_anyLetValueIsWfParam(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_anyLetValueIsWfParam___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet" = crate::elab::pre_definition::wf::preprocess::entry_process_param_let {
+        fn l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_processParamLet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_processParamLet___boxed;
     }
     port "Lean.Elab.WF.paramProj" = crate::elab::pre_definition::wf::preprocess::simprocs::param_proj {
         fn l_Lean_Elab_WF_paramProj(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
@@ -1576,6 +1600,10 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::expr::Expr) -> bool;
         boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq___boxed;
     }
+    port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.hashChild" = crate::alpha_share_common_safe::hash_child {
+        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_hashChild(x0: &lean_types::lean::expr::Expr) -> u64;
+        boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_hashChild___boxed;
+    }
     port "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go" = crate::alpha_share_common_safe::go value_only {
         fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_go(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::sym::alpha_share_common::Context, x2: lean_types::lean::meta::sym::alpha_share_common::SymState) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_types::lean::meta::sym::alpha_share_common::SymState, lean_types::lean::expr::Expr>;
         boxed l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_go___boxed;
@@ -1620,6 +1648,9 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_ApplyResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::sym::apply::ApplyResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_ApplyResult_ctorElim___boxed;
         red_arg l_Lean_Meta_Sym_ApplyResult_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Meta.Sym.Apply.0.Lean.Meta.Sym.mkResultPos" = crate::apply::entry_mk_result_pos {
+        fn l___private_Lean_Meta_Sym_Apply_0__Lean_Meta_Sym_mkResultPos(x0: lean_types::lean::meta::sym::pattern::Pattern) -> lean_types::List<lean_obj::Nat>;
     }
     port "Lean.Meta.Sym.BackwardRule.apply" = crate::apply::entry_backward_rule_apply value_only {
         fn l_Lean_Meta_Sym_BackwardRule_apply(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::sym::apply::BackwardRule, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::sym::apply::ApplyResult via lean_types::monad::SymM<'_>;
@@ -1693,6 +1724,14 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Arith.classifyOrder?" = crate::arith::classify::entry_classify_order_q value_only {
         fn l_Lean_Meta_Sym_Arith_classifyOrder_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_classifyOrder_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go" = crate::arith::classify::helper_entries::classify_go {
+        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_classify_x3f_go(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::arith::types::ClassifyResult via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_classify_x3f_go___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryOrder?" = crate::arith::classify::helper_entries::try_order_q {
+        fn l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryOrder_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Arith_Classify_0__Lean_Meta_Sym_Arith_tryOrder_x3f___boxed;
     }
 }
 
@@ -1776,6 +1815,18 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Arith.isOffset?" = crate::arith::eval_num::entry_is_offset_q {
         fn l_Lean_Meta_Sym_Arith_isOffset_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Arith_isOffset_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalNatCore" = crate::arith::eval_num::entry_eval_nat_core {
+        fn l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalNatCore(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalNatCore___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalIntCore" = crate::arith::eval_num::entry_eval_int_core {
+        fn l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalIntCore(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Int> via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_evalIntCore___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.getOffset" = crate::arith::eval_num::entry_get_offset {
+        fn l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_getOffset(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat> via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Arith_EvalNum_0__Lean_Meta_Sym_Arith_getOffset___boxed;
     }
 }
 
@@ -2343,6 +2394,19 @@ lean_obj::export! {
         fn l_Lean_Grind_CommRing_Poly_numTerms(x0: &lean_types::init::grind::ring::comm_solver::Poly) -> lean_obj::Nat;
         boxed l_Lean_Grind_CommRing_Poly_numTerms___boxed;
     }
+    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.numTerms.go" = crate::arith::poly::poly_num_terms_go {
+        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_numTerms_go(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_numTerms_go___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Mon.toExpr.go" = crate::arith::poly::mon_to_expr_go {
+        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Mon_toExpr_go(x0: lean_types::init::grind::ring::comm_solver::Mon, x1: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Expr;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm" = crate::arith::poly::poly_to_expr_go_term {
+        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_toExpr_goTerm(x0: lean_obj::Int, x1: lean_types::init::grind::ring::comm_solver::Mon) -> lean_types::init::grind::ring::comm_solver::Expr;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.go" = crate::arith::poly::poly_to_expr_go {
+        fn l___private_Lean_Meta_Sym_Arith_Poly_0__Lean_Grind_CommRing_Poly_toExpr_go(x0: lean_types::init::grind::ring::comm_solver::Poly, x1: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::init::grind::ring::comm_solver::Expr;
+    }
     port "Lean.Grind.CommRing.Poly.divides" = crate::arith::poly::poly_divides {
         fn l_Lean_Grind_CommRing_Poly_divides(x0: &lean_types::init::grind::ring::comm_solver::Poly, x1: &lean_types::init::grind::ring::comm_solver::Mon) -> bool;
         boxed l_Lean_Grind_CommRing_Poly_divides___boxed;
@@ -2888,6 +2952,210 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_DSimp_evalGround___boxed;
         red_arg l_Lean_Meta_Sym_DSimp_evalGround___redArg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Sym_DSimp_evalGround___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.skipIfUnchanged" = crate::d_simp::eval_ground::entry_skip_if_unchanged {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_skipIfUnchanged(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::meta::sym::d_simp::d_simp_m::Result) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Result;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_skipIfUnchanged___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAdd" = crate::d_simp::eval_ground::entry_eval_add value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAdd(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAdd___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAdd___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAdd___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalSub" = crate::d_simp::eval_ground::entry_eval_sub value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalSub(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalSub___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalSub___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalSub___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMul" = crate::d_simp::eval_ground::entry_eval_mul value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMul(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMul___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMul___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMul___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv" = crate::d_simp::eval_ground::entry_eval_div value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalDiv(x0: &lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalDiv___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalDiv___redArg(x0 borrowed, x1, x2, x3, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalDiv___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMod" = crate::d_simp::eval_ground::entry_eval_mod value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMod(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMod___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMod___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalMod___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalNeg" = crate::d_simp::eval_ground::entry_eval_neg value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalNeg(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalNeg___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalNeg___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalNeg___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalComplement" = crate::d_simp::eval_ground::entry_eval_complement value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalComplement(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalComplement___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalComplement___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalComplement___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInv" = crate::d_simp::eval_ground::entry_eval_inv value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInv(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInv___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInv___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInv___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAnd" = crate::d_simp::eval_ground::entry_eval_and value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAnd(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAnd___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAnd___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalAnd___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalOr" = crate::d_simp::eval_ground::entry_eval_or value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalOr(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalOr___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalOr___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalOr___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalXOr" = crate::d_simp::eval_ground::entry_eval_xor value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalXOr(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalXOr___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalXOr___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalXOr___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow" = crate::d_simp::eval_ground::entry_eval_pow value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalPow(x0: &lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalPow___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalPow___redArg(x0 borrowed, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalPow___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift" = crate::d_simp::eval_ground::entry_eval_shift value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalShift(x0: bool, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalShift___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalShift___redArg(x0, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalShift___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntGcd" = crate::d_simp::eval_ground::entry_eval_int_gcd value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntGcd(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntGcd___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntGcd___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntGcd___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBMod" = crate::d_simp::eval_ground::entry_eval_int_bmod value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBMod(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBMod___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBMod___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBMod___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBDiv" = crate::d_simp::eval_ground::entry_eval_int_bdiv value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBDiv(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBDiv___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBDiv___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalIntBDiv___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBEq" = crate::d_simp::eval_ground::entry_eval_beq value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBEq(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBEq___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBEq___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBEq___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBNe" = crate::d_simp::eval_ground::entry_eval_bne value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBNe(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBNe___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBNe___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBNe___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2" = crate::d_simp::eval_ground::entry_eval_log2 value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalLog2(x0: lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalLog2___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalLog2___redArg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalLog2___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAppend" = crate::d_simp::eval_ground::entry_eval_bitvec_append value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAppend(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAppend___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAppend___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAppend___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecCast" = crate::d_simp::eval_ground::entry_eval_bitvec_cast value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecCast(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecCast___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecCast___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecCast___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend" = crate::d_simp::eval_ground::entry_eval_bitvec_shift_left_zero_extend value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecShiftLeftZeroExtend(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecShiftLeftZeroExtend___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecShiftLeftZeroExtend___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecShiftLeftZeroExtend___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb'" = crate::d_simp::eval_ground::entry_eval_bitvec_extract_lsb_prime value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecExtractLsb_x27(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecExtractLsb_x27___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecExtractLsb_x27___redArg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecExtractLsb_x27___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate" = crate::d_simp::eval_ground::entry_eval_bitvec_replicate value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecReplicate(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecReplicate___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecReplicate___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecReplicate___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAllOnes" = crate::d_simp::eval_ground::entry_eval_bitvec_all_ones value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAllOnes(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAllOnes___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAllOnes___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecAllOnes___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToNat" = crate::d_simp::eval_ground::entry_eval_bitvec_to_nat value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToNat(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToNat___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToNat___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToNat___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToInt" = crate::d_simp::eval_ground::entry_eval_bitvec_to_int value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToInt___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToInt___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToInt___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfInt" = crate::d_simp::eval_ground::entry_eval_bitvec_of_int value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfInt(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfInt___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfInt___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfInt___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToFin" = crate::d_simp::eval_ground::entry_eval_bitvec_to_fin value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToFin(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToFin___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToFin___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecToFin___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfFin" = crate::d_simp::eval_ground::entry_eval_bitvec_of_fin value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfFin(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfFin___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfFin___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfFin___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat" = crate::d_simp::eval_ground::entry_eval_bitvec_of_nat value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNat(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNat___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNat___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNat___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNatClamp" = crate::d_simp::eval_ground::entry_eval_bitvec_of_nat_clamp value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNatClamp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNatClamp___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNatClamp___redArg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalBitVecOfNatClamp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt8ToBitVec" = crate::d_simp::eval_ground::entry_eval_int8_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt8ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt8ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt8ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt8ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt16ToBitVec" = crate::d_simp::eval_ground::entry_eval_int16_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt16ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt16ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt16ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt16ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt32ToBitVec" = crate::d_simp::eval_ground::entry_eval_int32_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt32ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt32ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt32ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt32ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt64ToBitVec" = crate::d_simp::eval_ground::entry_eval_int64_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt64ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt64ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt64ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalInt64ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt8ToBitVec" = crate::d_simp::eval_ground::entry_eval_uint8_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt8ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt8ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt8ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt8ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt16ToBitVec" = crate::d_simp::eval_ground::entry_eval_uint16_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt16ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt16ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt16ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt16ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt32ToBitVec" = crate::d_simp::eval_ground::entry_eval_uint32_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt32ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt32ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt32ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt32ToBitVec___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt64ToBitVec" = crate::d_simp::eval_ground::entry_eval_uint64_to_bitvec value_only {
+        fn l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt64ToBitVec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt64ToBitVec___boxed;
+        red_arg l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt64ToBitVec___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_DSimp_EvalGround_0__Lean_Meta_Sym_DSimp_evalUInt64ToBitVec___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3030,6 +3298,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_DSimp_unfold(x0: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
         boxed l_Lean_Meta_Sym_DSimp_unfold___boxed;
         red_arg l_Lean_Meta_Sym_DSimp_unfold___redArg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Sym_DSimp_unfold___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.DSimp.Reduce.0.Lean.Meta.Sym.DSimp.ofReduce?" = crate::d_simp::reduce::of_reduce_q {
+        fn l___private_Lean_Meta_Sym_DSimp_Reduce_0__Lean_Meta_Sym_DSimp_ofReduce_x3f(x0: &lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Result;
+        boxed l___private_Lean_Meta_Sym_DSimp_Reduce_0__Lean_Meta_Sym_DSimp_ofReduce_x3f___boxed;
     }
 }
 
@@ -3322,6 +3594,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Goal_assumption(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_Goal_assumption___boxed;
     }
+    port "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp" = crate::grind::entry_goal_discharge_sym_simp value_only {
+        fn l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_Goal_dischargeSymSimp(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::discharger::DischargeResult via lean_types::monad::GrindM<'_>;
+        boxed l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_Goal_dischargeSymSimp___boxed;
+    }
     port "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger" = crate::grind::entry_mk_sym_simp_discharger value_only {
         fn l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_obj::Obj, x2: &lean_types::lean::meta::tactic::grind::types::Context, x3: lean_types::lean::meta::tactic::grind::types::GrindState, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::sym::simp::discharger::DischargeResult via lean_types::monad::SimpM<'_>;
         boxed l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___boxed;
@@ -3359,6 +3635,14 @@ lean_obj::export! {
     port "Lean.Meta.Sym.mkEqRefl" = crate::infer_type::mk_eq_refl {
         fn l_Lean_Meta_Sym_mkEqRefl(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_mkEqRefl___boxed;
+    }
+    port "_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.inferTypeWithoutCache" = crate::infer_type::infer_type_without_cache {
+        fn l___private_Lean_Meta_Sym_InferType_0__Lean_Meta_Sym_inferTypeWithoutCache(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_InferType_0__Lean_Meta_Sym_inferTypeWithoutCache___boxed;
+    }
+    port "_private.Lean.Meta.Sym.InferType.0.Lean.Meta.Sym.getLevelWithoutCache" = crate::infer_type::get_level_without_cache {
+        fn l___private_Lean_Meta_Sym_InferType_0__Lean_Meta_Sym_getLevelWithoutCache(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::level::Level via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_InferType_0__Lean_Meta_Sym_getLevelWithoutCache___boxed;
     }
 }
 
@@ -3408,9 +3692,25 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_instantiateRevS(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_instantiateRevS___boxed;
     }
+    port "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRangeS'" = crate::instantiate_s::entry_instantiate_range_s_prime value_only {
+        fn l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_instantiateRangeS_x27(x0: lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::Nat, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: bool, x5: &lean_types::lean::meta::sym::alpha_share_common::Context, x6: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_instantiateRangeS_x27___boxed;
+    }
+    port "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateS'" = crate::instantiate_s::entry_instantiate_s_prime value_only {
+        fn l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_instantiateS_x27(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: &lean_types::lean::meta::sym::alpha_share_common::Context, x4: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_instantiateS_x27___boxed;
+    }
     port "Lean.Meta.Sym.instantiateS" = crate::instantiate_s::entry_instantiate_s value_only {
         fn l_Lean_Meta_Sym_instantiateS(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_instantiateS___boxed;
+    }
+    port "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.betaRevS'" = crate::instantiate_s::entry_beta_rev_s_prime value_only {
+        fn l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_betaRevS_x27(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: &lean_types::lean::meta::sym::alpha_share_common::Context, x4: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_betaRevS_x27___boxed;
+    }
+    port "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS'" = crate::instantiate_s::entry_instantiate_rev_beta_s_prime value_only {
+        fn l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_instantiateRevBetaS_x27(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: &lean_types::lean::meta::sym::alpha_share_common::Context, x4: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Meta_Sym_InstantiateS_0__Lean_Meta_Sym_instantiateRevBetaS_x27___boxed;
     }
     port "Lean.Meta.Sym.instantiateRevBetaS" = crate::instantiate_s::entry_instantiate_rev_beta_s value_only {
         fn l_Lean_Meta_Sym_instantiateRevBetaS(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
@@ -3775,6 +4075,22 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_preprocessExprPattern(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_preprocessExprPattern___boxed;
     }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkCheckTypeMask" = crate::pattern::entry_mk_check_type_mask {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkCheckTypeMask(x0: &lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_obj::LArray<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkCheckTypeMask___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternCore" = crate::pattern::entry_mk_pattern_core {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternCore(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::sym::pattern::Pattern via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternCore___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkProofInstInfoMapFor" = crate::pattern::entry_mk_proof_inst_info_map_for {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkProofInstInfoMapFor(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::data::assoc_list::AssocList<lean_types::init::prelude::Name, lean_types::lean::meta::sym::sym_m::ProofInstInfo> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkProofInstInfoMapFor___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromType" = crate::pattern::entry_mk_pattern_from_type {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromType(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: &lean_types::Option<lean_obj::Nat>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::pattern::Pattern via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromType___boxed;
+    }
     port "Lean.Meta.Sym.mkPatternFromDecl" = crate::pattern::entry_mk_pattern_from_decl {
         fn l_Lean_Meta_Sym_mkPatternFromDecl(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_obj::Nat>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::pattern::Pattern via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_mkPatternFromDecl___boxed;
@@ -3800,7 +4116,10 @@ lean_obj::export! {
     port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go" = crate::pattern::mk_pattern_from_type_with_key_go {
         fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go(x0: _ O, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: lean_types::lean::expr::Expr, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::meta::sym::pattern::Pattern, lean_obj::Obj> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___boxed;
-        red_arg l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go._redArg" = crate::pattern::mk_pattern_from_type_with_key_go_red_arg {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___redArg___boxed;
     }
 }
 
@@ -3984,6 +4303,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Simp_mkCongrArg___boxed;
         red_arg l_Lean_Meta_Sym_Simp_mkCongrArg___redArg(x0, x1, x2, x3, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Sym_Simp_mkCongrArg___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun" = crate::simp::app::entry_mk_congr_fun value_only {
+        fn l___private_Lean_Meta_Sym_Simp_App_0__Lean_Meta_Sym_Simp_mkCongrFun(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: _ O, x6: bool, x7: bool, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_App_0__Lean_Meta_Sym_Simp_mkCongrFun___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_App_0__Lean_Meta_Sym_Simp_mkCongrFun___redArg(x0, x1, x2, x3, x4, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l___private_Lean_Meta_Sym_Simp_App_0__Lean_Meta_Sym_Simp_mkCongrFun___redArg___boxed;
+    }
     port "Lean.Meta.Sym.Simp.simpFixedPrefix" = crate::simp::app::entry_simp_fixed_prefix value_only {
         fn l_Lean_Meta_Sym_Simp_simpFixedPrefix(x0: lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: lean_obj::Nat, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpFixedPrefix___boxed;
@@ -3991,6 +4315,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.simpInterlaced" = crate::simp::app::entry_simp_interlaced value_only {
         fn l_Lean_Meta_Sym_Simp_simpInterlaced(x0: lean_types::lean::expr::Expr, x1: lean_obj::LArray<lean_types::Boxed<bool>>, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpInterlaced___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm" = crate::simp::app::entry_simp_using_congr_thm value_only {
+        fn l___private_Lean_Meta_Sym_Simp_App_0__Lean_Meta_Sym_Simp_simpUsingCongrThm(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::congr_theorems::CongrTheorem, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_App_0__Lean_Meta_Sym_Simp_simpUsingCongrThm___boxed;
     }
     port "Lean.Meta.Sym.Simp.simpAppArgs" = crate::simp::app::entry_simp_app_args value_only {
         fn l_Lean_Meta_Sym_Simp_simpAppArgs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
@@ -4036,6 +4364,30 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.simpArith" = crate::simp::arith::entry_simp_arith value_only {
         fn l_Lean_Meta_Sym_Simp_simpArith(x0: lean_obj::Obj, x1: bool, x2: bool, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpArith___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.simpArith._lam_0" = crate::simp::arith::lams::simp_arith_discharge value_only {
+        fn l_Lean_Meta_Sym_Simp_simpArith___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_simpArith___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation" = crate::simp::arith::entry_is_relation {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isRelation(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isRelation___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.cacheNormal" = crate::simp::arith::entry_cache_normal value_only {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal___redArg(x0, x1, x4 borrowed, void) boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_cacheNormal___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.postRelation" = crate::simp::arith::entry_post_relation value_only {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_postRelation(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: bool, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_postRelation___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc?" = crate::simp::arith::entry_is_nat_add_succ_q {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isNatAddSucc_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Nat>>;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero" = crate::simp::arith::entry_is_nat_zero {
+        fn l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isNatZero(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Sym_Simp_Arith_0__Lean_Meta_Sym_Simp_isNatZero___boxed;
     }
 }
 
@@ -4108,6 +4460,11 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.mkCongrInfo" = crate::simp::congr_info::entry_mk_congr_info value_only {
+        fn l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_mkCongrInfo(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::sym_m::CongrInfo via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_mkCongrInfo___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_mkCongrInfo___redArg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_mkCongrInfo___redArg___boxed;
+    }
     port "Lean.Meta.Sym.getCongrInfo" = crate::simp::congr_info::get_congr_info value_only {
         fn l_Lean_Meta_Sym_getCongrInfo(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::sym_m::CongrInfo via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_getCongrInfo___boxed;
@@ -4140,6 +4497,14 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpIte" = crate::simp::control_flow::simp_ite value_only {
+        fn l___private_Lean_Meta_Sym_Simp_ControlFlow_0__Lean_Meta_Sym_Simp_simpIte(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_ControlFlow_0__Lean_Meta_Sym_Simp_simpIte___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpDIte" = crate::simp::control_flow::simp_dite value_only {
+        fn l___private_Lean_Meta_Sym_Simp_ControlFlow_0__Lean_Meta_Sym_Simp_simpDIte(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_ControlFlow_0__Lean_Meta_Sym_Simp_simpDIte___boxed;
+    }
     port "Lean.Meta.Sym.Simp.simpCond" = crate::simp::control_flow::simp_cond value_only {
         fn l_Lean_Meta_Sym_Simp_simpCond(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpCond___boxed;
@@ -4218,6 +4583,9 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_DischargeResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::sym::simp::discharger::DischargeResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_Simp_DischargeResult_ctorElim___boxed;
         red_arg l_Lean_Meta_Sym_Simp_DischargeResult_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Meta.Sym.Simp.Discharger.0.Lean.Meta.Sym.Simp.resultToDischargeResult" = crate::simp::discharger::entry_result_to_discharge_result {
+        fn l___private_Lean_Meta_Sym_Simp_Discharger_0__Lean_Meta_Sym_Simp_resultToDischargeResult(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::sym::simp::simp_m::Result) -> lean_types::lean::meta::sym::simp::discharger::DischargeResult;
     }
     port "Lean.Meta.Sym.Simp.dischargeSimpSelf" = crate::simp::discharger::discharge_simp_self value_only {
         fn l_Lean_Meta_Sym_Simp_dischargeSimpSelf(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::discharger::DischargeResult via lean_types::monad::SimpM<'_>;
@@ -4324,6 +4692,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.simpArrow" = crate::simp::forall::simp_arrow value_only {
         fn l_Lean_Meta_Sym_Simp_simpArrow(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_simpArrow___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkPropDomainCastS" = crate::simp::forall::mk_prop_domain_cast_s value_only {
+        fn l___private_Lean_Meta_Sym_Simp_Forall_0__Lean_Meta_Sym_Simp_mkPropDomainCastS(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Forall_0__Lean_Meta_Sym_Simp_mkPropDomainCastS___boxed;
     }
     port "Lean.Meta.Sym.Simp.simpExistsPropDomain" = crate::simp::forall::simp_exists_prop_domain value_only {
         fn l_Lean_Meta_Sym_Simp_simpExistsPropDomain(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
@@ -4509,6 +4881,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Sym.Simp.Reduce.0.Lean.Meta.Sym.Simp.ofReduce?" = crate::simp::reduce::of_reduce_q value_only {
+        fn l___private_Lean_Meta_Sym_Simp_Reduce_0__Lean_Meta_Sym_Simp_ofReduce_x3f(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Reduce_0__Lean_Meta_Sym_Simp_ofReduce_x3f___boxed;
+    }
     port "Lean.Meta.Sym.Simp.beta" = crate::simp::reduce::beta value_only {
         fn l_Lean_Meta_Sym_Simp_beta(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_beta___boxed;
@@ -4625,6 +5001,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.Theorem.rewrite" = crate::simp::rewrite::entry_theorem_rewrite {
         fn l_Lean_Meta_Sym_Simp_Theorem_rewrite(x0: lean_types::lean::meta::sym::simp::theorems::Theorem, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Sym_Simp_Theorem_rewrite___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing" = crate::simp::rewrite::entry_rewrite_using {
+        fn l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_rewriteUsing(x0: &lean_obj::LArray<lean_types::Prod<lean_types::lean::meta::sym::simp::theorems::Theorem, lean_obj::Nat>>, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::Result, lean_types::Boxed<bool>> via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Rewrite_0__Lean_Meta_Sym_Simp_rewriteUsing___boxed;
     }
     port "Lean.Meta.Sym.Simp.Theorems.rewrite" = crate::simp::rewrite::entry_theorems_rewrite {
         fn l_Lean_Meta_Sym_Simp_Theorems_rewrite(x0: &lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
@@ -4881,6 +5261,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.Theorems.insert" = crate::simp::theorems::theorems_insert {
         fn l_Lean_Meta_Sym_Simp_Theorems_insert(x0: lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_types::lean::meta::sym::simp::theorems::Theorem) -> lean_types::lean::meta::sym::simp::theorems::Theorems;
     }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn" = crate::simp::theorems::entry_is_unfold_eqn {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_isUnfoldEqn(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_isUnfoldEqn___boxed;
+    }
     port "Lean.Meta.Sym.Simp.getSimpTheoremNames" = crate::simp::theorems::entry_get_simp_theorem_names {
         fn l_Lean_Meta_Sym_Simp_getSimpTheoremNames(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_Simp_getSimpTheoremNames___boxed;
@@ -5023,6 +5407,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_isUnfoldReducibleTarget___boxed;
         red_arg l_Lean_Meta_Sym_isUnfoldReducibleTarget___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Sym_isUnfoldReducibleTarget___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.mkSharedExprs" = crate::sym_m::mk_shared_exprs value_only {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_mkSharedExprs(x0: &lean_types::lean::meta::sym::alpha_share_common::Context, x1: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::meta::sym::sym_m::SharedExprs>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_mkSharedExprs___boxed;
+    }
     port "Lean.Meta.Sym.getSharedExprs" = crate::sym_m::get_shared_exprs {
         fn l_Lean_Meta_Sym_getSharedExprs(x0: slot, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::sym_m::SharedExprs via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_getSharedExprs___boxed;
@@ -5083,9 +5471,23 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_getIntExpr___boxed;
         red_arg l_Lean_Meta_Sym_getIntExpr___redArg(x0 borrowed, void) boxed l_Lean_Meta_Sym_getIntExpr___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.checkedShareCtx" = crate::sym_m::checked_share_ctx {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_checkedShareCtx(x0: slot, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::alpha_share_common::Context via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_checkedShareCtx___boxed;
+        red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_checkedShareCtx___redArg(x0 borrowed, x5 borrowed, void) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_checkedShareCtx___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairShareViolation" = crate::sym_m::repair_share_violation {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairShareViolation(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairShareViolation___boxed;
+        red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairShareViolation___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairShareViolation___redArg___boxed;
+    }
     port "Lean.Meta.Sym.shareCommonWithoutChecks" = crate::sym_m::share_common_without_checks value_only {
         fn l_Lean_Meta_Sym_shareCommonWithoutChecks(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_shareCommonWithoutChecks___boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairAndShare" = crate::sym_m::repair_and_share value_only {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairAndShare(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_repairAndShare___boxed;
     }
     port "Lean.Meta.Sym.shareCommon" = crate::sym_m::share_common value_only {
         fn l_Lean_Meta_Sym_shareCommon(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
@@ -5153,6 +5555,11 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_foldProjs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_foldProjs___boxed;
     }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl" = crate::sym_m::entry_sym_extension_get_state_core_impl {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>, x2: &lean_obj::LArray<lean_obj::Obj>, x3: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl___boxed;
+        red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl___redArg(x1 borrowed, x2 borrowed, void) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl___redArg___boxed;
+    }
     port "Lean.Meta.Sym.SymExtension.getState" = crate::sym_m::entry_sym_extension_get_state {
         fn l_Lean_Meta_Sym_SymExtension_getState(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_SymExtension_getState___boxed;
@@ -5202,6 +5609,10 @@ lean_obj::export! {
     }
     port "Lean.Meta.Sym.instInhabitedSymM" = crate::sym_m::inst_inhabited_sym_m {
         fn l_Lean_Meta_Sym_instInhabitedSymM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro" = crate::sym_m::expand_report_issue_macro {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro___boxed;
     }
     port "Lean.Meta.Sym.expandReportDbgIssueMacro" = crate::sym_m::expand_report_dbg_issue_macro {
         fn l_Lean_Meta_Sym_expandReportDbgIssueMacro(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
@@ -5285,6 +5696,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_preprocessExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_preprocessExpr___boxed;
     }
+    port "_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.preprocessLCtx" = crate::util::entry_preprocess_lctx value_only {
+        fn l___private_Lean_Meta_Sym_Util_0__Lean_Meta_Sym_preprocessLCtx(x0: lean_types::lean::local_context::LocalContext, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::local_context::LocalContext via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_Util_0__Lean_Meta_Sym_preprocessLCtx___boxed;
+    }
     port "Lean.Meta.Sym.preprocessMVar" = crate::util::preprocess_mvar value_only {
         fn l_Lean_Meta_Sym_preprocessMVar(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_preprocessMVar___boxed;
@@ -5296,6 +5711,10 @@ lean_obj::export! {
     port "Lean.MVarId.checkMaxShared" = crate::util::entry_mvar_id_check_max_shared {
         fn l_Lean_MVarId_checkMaxShared(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LString, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::SymM<'_>;
         boxed l_Lean_MVarId_checkMaxShared___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.levelsAlreadyNormalized" = crate::util::levels_already_normalized {
+        fn l___private_Lean_Meta_Sym_Util_0__Lean_Meta_Sym_levelsAlreadyNormalized(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Sym_Util_0__Lean_Meta_Sym_levelsAlreadyNormalized___boxed;
     }
     port "Lean.Meta.Sym.normalizeLevels" = crate::util::entry_normalize_levels {
         fn l_Lean_Meta_Sym_normalizeLevels(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
@@ -5520,9 +5939,20 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_External_SatOptions_configureSolver(x0: &lean_types::lean::meta::tactic::bv_decide::external::SatOptions, x1: &lean_types::lean::cadical::basic::Solver, x2: void) -> ();
         boxed l_Lean_Meta_Tactic_BVDecide_External_SatOptions_configureSolver___boxed;
     }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag" = crate::bv_decide::external::entry_flag {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flag(x0: &lean_obj::LString) -> lean_obj::LString;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flag___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flagValue" = crate::bv_decide::external::entry_flag_value {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flagValue(x0: &lean_obj::LString, x1: u32) -> lean_obj::LString;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_SatOptions_toArgs_flagValue___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.External.satQuery" = crate::bv_decide::external::entry_sat_query {
         fn l_Lean_Meta_Tactic_BVDecide_External_satQuery(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: &lean_obj::Nat, x4: bool, x5: u8 as lean_types::lean_std::tactic::bv_decide::syntax::SolverMode, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::bv_decide::external::SolverResult via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_External_satQuery___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse" = crate::bv_decide::external::model_parser::entry_parse {
+        fn l___private_Lean_Meta_Tactic_BVDecide_External_0__Lean_Meta_Tactic_BVDecide_External_ModelParser_parse(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>, lean_types::init::data::byte_array::basic::Iterator>;
     }
     port "Lean.Meta.Tactic.BVDecide.External.runInterruptible" = crate::bv_decide::external::entry_run_interruptible {
         fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible(x0: &lean_obj::Nat, x1: lean_types::init::system::io::SpawnArgs, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::bv_decide::external::TimedOut<lean_types::init::system::io::Output> via lean_types::monad::CoreM<'_>;
@@ -5631,6 +6061,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat" = crate::bv_decide::main::entry_bv_unsat {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Main_0__Lean_Meta_Tactic_BVDecide_bvUnsat(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>, x2: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert> via lean_types::monad::GrindM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Main_0__Lean_Meta_Tactic_BVDecide_bvUnsat___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.bvDecide'" = crate::bv_decide::main::entry_bv_decide_prime {
         fn l_Lean_Meta_Tactic_BVDecide_bvDecide_x27(x0: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target, x1: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_types::lean::meta::tactic::bv_decide::main::Result> via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_bvDecide_x27___boxed;
@@ -5671,9 +6105,18 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.withCaches" = crate::bv_decide::normalize::entry_with_caches {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_withCaches(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_withCaches___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_withCaches___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_withCaches___redArg___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize" = crate::bv_decide::normalize::entry_bv_normalize {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize(x0: &lean_types::Option<lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>>, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline" = crate::bv_decide::normalize::entry_run_pipeline {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize_runPipeline(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::PreProcessM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize_runPipeline___boxed;
     }
 }
 
@@ -6084,6 +6527,10 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps_0__Lean_Meta_Tactic_BVDecide_Normalize_symByContradiction(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId> via lean_types::monad::SymM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps_0__Lean_Meta_Tactic_BVDecide_Normalize_symByContradiction___boxed;
     }
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget" = crate::bv_decide::normalize::collect_hyps::entry_setup_target {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps_0__Lean_Meta_Tactic_BVDecide_Normalize_setupTarget(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>> via lean_types::monad::PreProcessM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps_0__Lean_Meta_Tactic_BVDecide_Normalize_setupTarget___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6130,6 +6577,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_253798575____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkRealizedName" = crate::bv_decide::normalize::enums::entry_mk_realized_name {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkRealizedName(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::LString) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_mkRealizedName___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecType?" = crate::bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecType_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
@@ -6257,6 +6708,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit.0.Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitProc" = crate::bv_decide::normalize::procs::entry_short_circuit_proc {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit_0__Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitProc(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit_0__Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitProc___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1" = crate::bv_decide::normalize::short_circuit::entry_short_circuit_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed;
@@ -6289,6 +6744,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc.go" = crate::bv_decide::normalize::simproc::entry_rewrite_simproc_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_rewriteSimproc_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimprocM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Normalize_Simproc_0__Lean_Meta_Tactic_BVDecide_Normalize_rewriteSimproc_go___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc" = crate::bv_decide::normalize::simproc::entry_rewrite_dsimproc {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteDsimproc(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteDsimproc___boxed;
@@ -6430,6 +6889,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof" = crate::bv_decide::prover::bitblast::entry_to_reflection_proof {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof(x0: lean_obj::LString, x1: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Bitblast_0__Lean_Meta_Tactic_BVDecide_LratCert_toReflectionProof___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.lratChecker" = crate::bv_decide::prover::bitblast::entry_lrat_checker {
         fn l_Lean_Meta_Tactic_BVDecide_lratChecker(x0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_obj::Obj> via lean_types::monad::LemmaM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_lratChecker___boxed;
@@ -6462,6 +6925,10 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.cegarBlaster" = crate::bv_decide::prover::cegar::entry_cegar_blaster {
         fn l_Lean_Meta_Tactic_BVDecide_cegarBlaster(x0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert> via lean_types::monad::LemmaM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_cegarBlaster___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop" = crate::bv_decide::prover::cegar::entry_cegar_loop {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_0__Lean_Meta_Tactic_BVDecide_cegarBlaster_cegarLoop(x0: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext, x1: lean_types::lean::expr::MVarId, x2: &lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::init::prelude::Except<lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample, lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_0__Lean_Meta_Tactic_BVDecide_cegarBlaster_cegarLoop___boxed;
     }
 }
 
@@ -6650,6 +7117,18 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Sat_AIG_empty___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec_spec__0 "Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0"] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf" = crate::bv_decide::prover::cegar::bit_vec::entry_push_new_cnf {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_pushNewCnf(x0: lean_obj::Nat, x1: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>, x2: slot, x3: slot restored, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio () via lean_types::monad::CegarM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_pushNewCnf___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.getAssignment" = crate::bv_decide::prover::cegar::bit_vec::entry_get_assignment {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_getAssignment(x0: &lean_obj::Nat, x1: slot, x2: slot restored, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>> via lean_types::monad::CegarM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_getAssignment___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver" = crate::bv_decide::prover::cegar::bit_vec::entry_run_sat_solver {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_runSatSolver(x0: lean_types::lean::cadical::basic::Solver, x1: slot, x2: slot restored, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio u8 as lean_types::lean::cadical::basic::Status via lean_types::monad::CegarM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_runSatSolver___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec" = crate::bv_decide::prover::cegar::bit_vec::entry_check_bit_vec {
         fn l_Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::init::prelude::Except<lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec>>>, lean_obj::LString> via lean_types::monad::CegarM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec___boxed;
@@ -7034,6 +7513,16 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_BVDecide_addCondLemmas___boxed;
         red_arg l_Lean_Meta_Tactic_BVDecide_addCondLemmas___redArg(x0, x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, x18 borrowed, x19 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_addCondLemmas___redArg___boxed;
     }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma" = crate::bv_decide::reflect::reify::entry_mk_cond_true_lemma {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot restored, x9: slot, x10: slot, x11: slot restored, x12: slot, x13: slot restored, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical> via lean_types::monad::ReifyM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma___redArg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondTrueLemma___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma" = crate::bv_decide::reflect::reify::entry_mk_cond_false_lemma {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical, x1: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x2: lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot restored, x9: slot, x10: slot, x11: slot restored, x12: slot, x13: slot restored, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical> via lean_types::monad::ReifyM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma___redArg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas_0__Lean_Meta_Tactic_BVDecide_addCondLemmas_mkCondFalseLemma___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7093,6 +7582,30 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::LemmaM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of___boxed;
     }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.registerAtom" = crate::bv_decide::reflect::reify::entry_register_atom {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_registerAtom(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: bool, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot, x8: slot restored, x9: slot, x10: slot restored, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_registerAtom___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.go" = crate::bv_decide::reflect::reify::entry_expr_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_go___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goOrAtom" = crate::bv_decide::reflect::reify::entry_expr_go_or_atom {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_goOrAtom(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVExpr> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_of_goOrAtom___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.go" = crate::bv_decide::reflect::reify::entry_logical_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_go___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.of.goOrAtom" = crate::bv_decide::reflect::reify::entry_logical_go_or_atom {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_goOrAtom(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVLogical> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVLogical_of_goOrAtom___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVPred.of.go" = crate::bv_decide::reflect::reify::entry_pred_go {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of_go(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::bv_decide::reflect::basic::ReifiedBVPred> via lean_types::monad::LemmaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Reflect_Reify_0__Lean_Meta_Tactic_BVDecide_ReifiedBVPred_of_go___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7144,6 +7657,11 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.TacticContext.new" = crate::bv_decide::tactic_context::entry_tactic_context_new {
         fn l_Lean_Meta_Tactic_BVDecide_TacticContext_new(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x2: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext via lean_types::monad::TermM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_TacticContext_new___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.TacticContext.new.determineSolver" = crate::bv_decide::tactic_context::entry_determine_solver {
+        fn l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver(x0: slot, x1: slot cell, x2: void) -> eio lean_types::init::system::file_path::FilePath via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___boxed;
+        red_arg l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg(x0 borrowed, void) boxed l___private_Lean_Meta_Tactic_BVDecide_TacticContext_0__Lean_Meta_Tactic_BVDecide_TacticContext_new_determineSolver___redArg___boxed;
     }
 }
 

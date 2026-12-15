@@ -19,9 +19,41 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_LeanExport_Basic_0__LeanExport_exportMetadata "_private.LeanExport.Basic.0.LeanExport.exportMetadata"] meta [];
+    port "_private.LeanExport.Basic.0.Lean.BinderInfo.toJson" = crate::basic::binder_info_to_json {
+        fn l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson(x0: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::data::json::basic::Json;
+        boxed l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson___boxed;
+    }
+    port "_private.LeanExport.Basic.0.Lean.ReducibilityHints.toJson" = crate::basic::reducibility_hints_to_json {
+        fn l___private_LeanExport_Basic_0__Lean_ReducibilityHints_toJson(x0: &lean_types::lean::declaration::ReducibilityHints) -> lean_types::lean::data::json::basic::Json;
+        boxed l___private_LeanExport_Basic_0__Lean_ReducibilityHints_toJson___boxed;
+    }
+    port "_private.LeanExport.Basic.0.Lean.DefinitionSafety.toJson" = crate::basic::definition_safety_to_json {
+        fn l___private_LeanExport_Basic_0__Lean_DefinitionSafety_toJson(x0: u8 as lean_types::lean::declaration::DefinitionSafety) -> lean_types::lean::data::json::basic::Json;
+        boxed l___private_LeanExport_Basic_0__Lean_DefinitionSafety_toJson___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.removeMData" = crate::basic::remove_m_data {
+        fn l___private_LeanExport_Basic_0__LeanExport_removeMData(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_removeMData___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpName" = crate::basic::dump_name {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpName(x0: lean_types::init::prelude::Name, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpName___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpLevel" = crate::basic::dump_level {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpLevel(x0: lean_types::lean::level::Level, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpLevel___boxed;
+    }
     port "LeanExport.dumpExprAux" = crate::basic::dump_expr_aux {
         fn l_LeanExport_dumpExprAux(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
         boxed l_LeanExport_dumpExprAux___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpUparams" = crate::basic::dump_uparams {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpUparams(x0: lean_types::List<lean_types::init::prelude::Name>, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::data::json::basic::Json, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpUparams___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpNames" = crate::basic::dump_names {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpNames(x0: lean_types::List<lean_types::init::prelude::Name>, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::data::json::basic::Json, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpNames___boxed;
     }
     port "LeanExport.dumpExpr" = crate::basic::dump_expr {
         fn l_LeanExport_dumpExpr(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
@@ -30,6 +62,26 @@ lean_obj::export! {
     port "LeanExport.dumpConstant" = crate::constant::dump_constant {
         fn l_LeanExport_dumpConstant(x0: lean_types::init::prelude::Name, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
         boxed l_LeanExport_dumpConstant___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpDeps" = crate::constant::dump_deps_entry {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpDeps(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpDeps___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpObj" = crate::constant::dump_obj_entry {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj(x0: &lean_types::List<lean_types::Prod<lean_obj::LString, lean_types::lean::data::json::basic::Json>>, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj___boxed;
+        red_arg l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj___redArg(x0 borrowed, x2, void) boxed l___private_LeanExport_Basic_0__LeanExport_dumpConstant_dumpObj___redArg___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpNatDeps" = crate::basic::dump_nat_deps {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpNatDeps(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpNatDeps___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpStrDeps" = crate::basic::dump_str_deps {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpStrDeps(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpStrDeps___boxed;
+    }
+    port "_private.LeanExport.Basic.0.Lean.KVMap.toJson" = crate::basic::kv_map_to_json {
+        fn l___private_LeanExport_Basic_0__Lean_KVMap_toJson(x0: lean_types::lean::data::kv_map::KVMap) -> lean_types::lean::data::json::basic::Json;
     }
     global l___private_LeanExport_Basic_0__LeanExport_exportMetadata = crate::basic::export_metadata;
     port "LeanExport.dumpMetadata" = crate::basic::dump_metadata {
@@ -73,6 +125,27 @@ lean_obj::export! {
     init_steps runtime [constant l_LeanExport_instInhabitedExportedEnv_default "LeanExport.instInhabitedExportedEnv.default", constant l_LeanExport_instInhabitedExportedEnv "LeanExport.instInhabitedExportedEnv"] meta [];
     global l_LeanExport_instInhabitedExportedEnv = crate::derived::lean_export_inst_inhabited_exported_env;
     global l_LeanExport_instInhabitedExportedEnv_default = crate::derived::lean_export_inst_inhabited_exported_env_default;
+    port "_private.LeanExport.Parse.0.LeanExport.Parse.parseItem" = crate::parse::parse_item {
+        fn l___private_LeanExport_Parse_0__LeanExport_Parse_parseItem(x0: lean_obj::LString, x1: lean_types::lean_export::parse::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
+        boxed l___private_LeanExport_Parse_0__LeanExport_Parse_parseItem___boxed;
+    }
+    port "_private.LeanExport.Parse.0.LeanExport.Parse.parseItems.go" = crate::parse::parse_items_loop {
+        fn l___private_LeanExport_Parse_0__LeanExport_Parse_parseItems_go(x0: lean_types::lean_export::parse::State, x1: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
+        boxed l___private_LeanExport_Parse_0__LeanExport_Parse_parseItems_go___boxed;
+    }
+    port "_private.LeanExport.Parse.0.LeanExport.Parse.parseMdata" = crate::parse::parse_mdata {
+        fn l___private_LeanExport_Parse_0__LeanExport_Parse_parseMdata(x0: lean_types::lean_export::parse::State, x1: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
+        boxed l___private_LeanExport_Parse_0__LeanExport_Parse_parseMdata___boxed;
+    }
+    port "_private.LeanExport.Parse.0.LeanExport.Parse.parseFile" = crate::parse::parse_file {
+        fn l___private_LeanExport_Parse_0__LeanExport_Parse_parseFile(x0: lean_types::lean_export::parse::State, x1: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
+        boxed l___private_LeanExport_Parse_0__LeanExport_Parse_parseFile___boxed;
+    }
+    port "_private.LeanExport.Parse.0.LeanExport.Parse.M.run" = crate::parse::m_run {
+        fn l___private_LeanExport_Parse_0__LeanExport_Parse_M_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::system::io::Stream, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
+        boxed l___private_LeanExport_Parse_0__LeanExport_Parse_M_run___boxed;
+        red_arg l___private_LeanExport_Parse_0__LeanExport_Parse_M_run___redArg(x1, x2, void) boxed l___private_LeanExport_Parse_0__LeanExport_Parse_M_run___redArg___boxed;
+    }
     port "LeanExport.parseStream" = crate::parse::parse_stream {
         fn l_LeanExport_parseStream(x0: lean_types::init::system::io::Stream, x1: void) -> eio lean_types::lean_export::parse::ExportedEnv;
         boxed l_LeanExport_parseStream___boxed;

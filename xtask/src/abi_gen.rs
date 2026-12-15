@@ -7615,7 +7615,6 @@ fn collect_live_internal_symbols(
     String,
 > {
     use slean_ir::interp::Env as _;
-    use slean_ir::types::{Alt, Decl, Expr, FnBody, Instr, Terminal};
     let mut live_syms: std::collections::HashSet<String> = Default::default();
     let mut live_decls: std::collections::HashSet<String> = Default::default();
     let mut add_sym = |s: &str| {
@@ -7695,46 +7694,18 @@ fn collect_live_internal_symbols(
         }
     }
 
-    // 3. Cross-module `.ir` callees across all modules in `lib_dir` (e.g. `@[inline]` public
-    //    functions inlining a private helper into another module's IR).
-    fn walk_body(
-        b: &FnBody,
-        defined: &std::collections::HashSet<&slean_ir::name::Name>,
-        out: &mut Vec<slean_ir::name::Name>,
-    ) {
-        for i in &b.instrs {
-            match i {
-                Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => {
-                    if !defined.contains(f) {
-                        out.push(f.clone());
-                    }
-                }
-                Instr::Jdecl(_, _, jb) => walk_body(jb, defined, out),
-                _ => {}
-            }
-        }
-        if let Terminal::Case { alts, .. } = &b.term {
-            for a in alts {
-                match a {
-                    Alt::Ctor(_, b) | Alt::Default(b) => walk_body(b, defined, out),
-                }
-            }
-        }
-    }
+    // 3. `.ir` callees across all modules in `lib_dir`:
+    //    - Cross-module callees (e.g. `@[inline]` public functions inlined into another Lean/Lake
+    //      module's IR).
+    //    - Same-module callees of public declarations (plus transitive callees through small
+    //      `<= 64`-instruction internal helpers): Lean's LCNF compiler auto-inlines small or
+    //      `@[inline]` public definitions (such as `Lean.Meta.getFunInfo -> getFunInfoAux`) into
+    //      downstream user / `#eval` IR; keeping their callees exported prevents the IR
+    //      interpreter from falling back to stock `.ir` against Rust-owned `External` caches.
     let jobs = std::thread::available_parallelism()
         .map(|n| n.get().min(16))
         .unwrap_or(8);
-    let per_file = crate::port_sigs::for_each_ir(lib_dir, jobs, |decls| {
-        let defined: std::collections::HashSet<&slean_ir::name::Name> =
-            decls.iter().map(|d| d.name()).collect();
-        let mut ext = Vec::new();
-        for d in decls {
-            if let Decl::Fdecl { body, .. } = d {
-                walk_body(body, &defined, &mut ext);
-            }
-        }
-        ext
-    })?;
+    let per_file = crate::port_sigs::for_each_ir(lib_dir, jobs, ir_exposed_callees)?;
     for names in per_file {
         for n in names {
             let s = env.export_name(&n).unwrap_or_else(|| env.symbol_stem(&n));
@@ -7745,10 +7716,179 @@ fn collect_live_internal_symbols(
     Ok((live_syms, live_decls))
 }
 
+/// spec 016 FR62: every C-ABI callee in one module's `.ir` that external or freshly elaborated
+/// user/downstream `.ir` can reach directly — all cross-module callees, every direct callee of a
+/// public declaration in the same module, and transitive callees through small (`<= 64`-instr)
+/// same-module internal helpers that Lean's compiler may inline.
+fn ir_exposed_callees(decls: &[slean_ir::types::Decl]) -> Vec<slean_ir::name::Name> {
+    use slean_ir::types::{Alt, Decl, Expr, FnBody, Instr, Terminal};
+    const SMALL_INTERNAL_INSTRS: usize = 64;
+
+    fn body_instrs(b: &FnBody) -> usize {
+        let mut n = b.instrs.len();
+        for i in &b.instrs {
+            if let Instr::Jdecl(_, _, jb) = i {
+                n += body_instrs(jb);
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                match a {
+                    Alt::Ctor(_, b) | Alt::Default(b) => n += body_instrs(b),
+                }
+            }
+        }
+        n
+    }
+
+    fn walk_calls(b: &FnBody, out: &mut Vec<slean_ir::name::Name>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => out.push(f.clone()),
+                Instr::Jdecl(_, _, jb) => walk_calls(jb, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                match a {
+                    Alt::Ctor(_, b) | Alt::Default(b) => walk_calls(b, out),
+                }
+            }
+        }
+    }
+
+    let mut by_name: std::collections::HashMap<&slean_ir::name::Name, &FnBody> =
+        std::collections::HashMap::with_capacity(decls.len());
+    for d in decls {
+        if let Decl::Fdecl { name, body, .. } = d {
+            by_name.insert(name, body);
+        }
+    }
+    let defined: std::collections::HashSet<&slean_ir::name::Name> =
+        decls.iter().map(|d| d.name()).collect();
+
+    let mut out: Vec<slean_ir::name::Name> = Vec::new();
+    let mut visited_small: std::collections::HashSet<slean_ir::name::Name> = Default::default();
+    let mut queue: std::collections::VecDeque<slean_ir::name::Name> = Default::default();
+
+    for d in decls {
+        let Decl::Fdecl { name, body, .. } = d else {
+            continue;
+        };
+        let is_public = !is_internal_export_decl(&name.to_string());
+        let mut calls = Vec::new();
+        walk_calls(body, &mut calls);
+        for f in calls {
+            if !defined.contains(&f) {
+                out.push(f);
+            } else if is_public {
+                out.push(f.clone());
+                if visited_small.insert(f.clone()) {
+                    queue.push_back(f);
+                }
+            }
+        }
+    }
+
+    while let Some(cur) = queue.pop_front() {
+        let Some(&body) = by_name.get(&cur) else {
+            continue;
+        };
+        if body_instrs(body) > SMALL_INTERNAL_INSTRS {
+            continue;
+        }
+        let mut calls = Vec::new();
+        walk_calls(body, &mut calls);
+        for f in calls {
+            if defined.contains(&f) {
+                out.push(f.clone());
+                if visited_small.insert(f.clone()) {
+                    queue.push_back(f);
+                }
+            }
+        }
+    }
+
+    out
+}
+
 #[cfg(test)]
 mod fr62_tests {
-    use super::{is_internal_export_decl, should_keep_export};
+    use super::{ir_exposed_callees, is_internal_export_decl, should_keep_export};
     use std::collections::HashSet;
+
+    /// spec 016 FR62: private helpers called directly by a public declaration (e.g. auto-inlined
+    /// `getFunInfo -> getFunInfoAux`) or transitively through a small internal wrapper stay
+    /// exposed so freshly elaborated user/`#eval` IR never falls back to stock `.ir`; deep
+    /// internal helpers only called by large private bodies stay prunable.
+    #[test]
+    fn public_inline_caller_keeps_private_callee() {
+        use slean_ir::name::Name;
+        use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, IrType, Param, Terminal};
+
+        let parse_name = |s: &str| {
+            s.split('.').fold(Name::anonymous(), |acc, part| {
+                if let Ok(n) = part.parse::<u64>() {
+                    acc.num(n)
+                } else {
+                    acc.str(part)
+                }
+            })
+        };
+        let mk_fn = |name: &str, instrs: Vec<Instr>| Decl::Fdecl {
+            name: parse_name(name),
+            params: vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(1)),
+            },
+            info: Default::default(),
+        };
+        let call = |x: u32, f: &str| {
+            Instr::Vdecl(
+                x,
+                IrType::Object,
+                Expr::Fap(parse_name(f), vec![Arg::Var(1)]),
+            )
+        };
+
+        let pub_fn = mk_fn(
+            "Lean.Meta.getFunInfo",
+            vec![call(
+                2,
+                "_private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux",
+            )],
+        );
+        // Large private helper (> 64 instrs) calling a deeper internal helper: `getFunInfoAux`
+        // itself is kept (direct callee of public `getFunInfo`), while `collectDeps` is not.
+        let mut big_instrs: Vec<Instr> = (2..70)
+            .map(|x| Instr::Vdecl(x, IrType::Object, Expr::Proj(0, 1)))
+            .collect();
+        big_instrs.push(call(
+            70,
+            "_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps",
+        ));
+        let priv_aux = mk_fn(
+            "_private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux",
+            big_instrs,
+        );
+        let deep_priv = mk_fn("_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps", vec![]);
+        let uncalled = mk_fn("_private.Lean.Meta.FunInfo.0.Lean.Meta.deadHelper", vec![]);
+
+        let exposed: HashSet<String> = ir_exposed_callees(&[pub_fn, priv_aux, deep_priv, uncalled])
+            .into_iter()
+            .map(|n| n.to_string())
+            .collect();
+        assert!(exposed.contains("_private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux"));
+        assert!(!exposed.contains("_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps"));
+        assert!(!exposed.contains("_private.Lean.Meta.FunInfo.0.Lean.Meta.deadHelper"));
+    }
 
     /// spec 016 FR62: unreferenced internal C-ABI exports are pruned while public declarations,
     /// `initFn`, `._auto*`, explicit `@[export]`, `init_schedule` steps, `#[lean_obj::builtin_*]`

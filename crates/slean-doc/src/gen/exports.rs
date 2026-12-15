@@ -67,6 +67,17 @@ lean_obj::export! {
         fn l_Lean_VersoDocstringView_of(x0: &lean_types::init::prelude::TSyntax) -> lean_types::lean::doc_string::add::VersoDocstringView;
         boxed l_Lean_VersoDocstringView_of___boxed;
     }
+    port "_private.Lean.DocString.Add.0.Lean.noSourceLocation" = crate::doc_string::add::no_source_location {
+        fn l___private_Lean_DocString_Add_0__Lean_noSourceLocation(x0: lean_obj::LString) -> lean_types::lean::message::MessageData;
+    }
+    port "_private.Lean.DocString.Add.0.Lean.docCommentRange" = crate::doc_string::add::doc_comment_range {
+        fn l___private_Lean_DocString_Add_0__Lean_docCommentRange(x0: &lean_types::lean::doc_string::add::VersoDocstringView) -> lean_types::init::prelude::Except<lean_types::lean::message::MessageData, lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::init::prelude::PosRaw>>>;
+        boxed l___private_Lean_DocString_Add_0__Lean_docCommentRange___boxed;
+    }
+    port "_private.Lean.DocString.Add.0.Lean.docStringRange" = crate::doc_string::add::doc_string_range {
+        fn l___private_Lean_DocString_Add_0__Lean_docStringRange(x0: &lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::Except<lean_types::lean::message::MessageData, lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::init::prelude::PosRaw>>>;
+        boxed l___private_Lean_DocString_Add_0__Lean_docStringRange___boxed;
+    }
     port "Lean.parseVersoDocStringAt" = crate::doc_string::add::parse_verso_doc_string_at {
         fn l_Lean_parseVersoDocStringAt(x0: &lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::TSyntax> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_parseVersoDocStringAt___boxed;
@@ -78,6 +89,10 @@ lean_obj::export! {
     port "Lean.reportVersoParseFailure" = crate::doc_string::add::report_verso_parse_failure {
         fn l_Lean_reportVersoParseFailure(x0: &lean_types::lean::doc_string::add::VersoDocstringView, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_reportVersoParseFailure___boxed;
+    }
+    port "_private.Lean.DocString.Add.0.Lean.execVersoBlocks" = crate::doc_string::add::exec_verso_blocks_entry {
+        fn l___private_Lean_DocString_Add_0__Lean_execVersoBlocks(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: lean_types::Option<lean_types::lean::data::position::FileMap>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::add::VersoDocResult via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_DocString_Add_0__Lean_execVersoBlocks___boxed;
     }
     port "Lean.versoDocStringOfText" = crate::doc_string::add::verso_doc_string_of_text {
         fn l_Lean_versoDocStringOfText(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Syntax, x2: lean_obj::LString, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::doc_string::add::VersoDocResult via lean_types::monad::TermM<'_>;
@@ -271,6 +286,11 @@ lean_obj::export! {
         boxed l_Lean_Doc_addDeferredCheck___boxed;
         red_arg l_Lean_Doc_addDeferredCheck___redArg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, x10 borrowed, void) boxed l_Lean_Doc_addDeferredCheck___redArg___boxed;
     }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.withSaveRestoreTermState" = crate::elab::doc_string::with_save_restore_term_state_entry {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_withSaveRestoreTermState(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_withSaveRestoreTermState___boxed;
+        red_arg l___private_Lean_Elab_DocString_0__Lean_Doc_withSaveRestoreTermState___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_DocString_0__Lean_Doc_withSaveRestoreTermState___redArg___boxed;
+    }
     port "Lean.Doc.DocM.execForModule" = crate::elab::doc_string::exec_for_module_entry {
         fn l_Lean_Doc_DocM_execForModule(x0: _ O, x1: lean_obj::Obj, x2: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::doc_string::deferred_check::DeferredCheck>> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Doc_DocM_execForModule___boxed;
@@ -296,6 +316,9 @@ lean_obj::export! {
     port "_private.Lean.Elab.DocString.0.Lean.Doc.asNamed" = crate::elab::doc_string::as_named {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_asNamed(x0: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::init::prelude::TSyntax>>;
     }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.takeFlag.asFlag" = crate::elab::doc_string::take_flag_as_flag {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_takeFlag_asFlag(x0: lean_types::init::prelude::TSyntax) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::Boxed<bool>>>;
+    }
     port "Lean.Doc.elabInline" = crate::elab::doc_string::elab_inline {
         fn l_Lean_Doc_elabInline(x0: lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_elabInline___boxed;
@@ -304,6 +327,30 @@ lean_obj::export! {
         fn l_Lean_Doc_elabBlock(x0: lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_elabBlock___boxed;
     }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.elabModSnippet'" = crate::elab::doc_string::elab_mod_snippet_prime {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_elabModSnippet_x27(x0: lean_types::lean::data::declaration_range::DeclarationRange, x1: lean_obj::Nat, x2: &lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::extension::Snippet via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_elabModSnippet_x27___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.fixupBlock" = crate::elab::doc_string::fixup_block {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_fixupBlock(x0: lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_fixupBlock___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.fixupPart" = crate::elab::doc_string::fixup_part {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_fixupPart(x0: lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_fixupPart___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.fixupBlocks" = crate::elab::doc_string::fixup_blocks_entry {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_fixupBlocks(x0: lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_fixupBlocks___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.fixupSnippet" = crate::elab::doc_string::fixup_snippet {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_fixupSnippet(x0: lean_types::lean::doc_string::extension::Snippet, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::extension::Snippet via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_fixupSnippet___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.warnUnusedRefs" = crate::elab::doc_string::warn_unused_refs {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_warnUnusedRefs(x0: slot scalar u8, x1: slot cell, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_warnUnusedRefs___boxed;
+    }
     port "Lean.Doc.elabBlocks" = crate::elab::doc_string::elab_blocks {
         fn l_Lean_Doc_elabBlocks(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_elabBlocks___boxed;
@@ -311,6 +358,14 @@ lean_obj::export! {
     port "Lean.Doc.elabModSnippet" = crate::elab::doc_string::elab_mod_snippet {
         fn l_Lean_Doc_elabModSnippet(x0: lean_types::lean::data::declaration_range::DeclarationRange, x1: &lean_obj::Obj, x2: lean_obj::Nat, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::extension::Snippet via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_elabModSnippet___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.docElementMessage" = crate::elab::doc_string::doc_element_message {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_docElementMessage(x0: lean_types::init::prelude::Name, x1: void) -> lean_types::lean::message::MessageData;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_docElementMessage___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.docElementMessage.isBuiltin" = crate::elab::doc_string::doc_element_message_is_builtin {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_docElementMessage_isBuiltin(x0: &lean_types::init::prelude::Name, x1: void) -> bool;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_docElementMessage_isBuiltin___boxed;
     }
     port "Lean.Doc.registerDocMVar" = crate::elab::doc_string::register_doc_m_var {
         fn l_Lean_Doc_registerDocMVar(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::message::MessageData, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TermM<'_>;
@@ -423,6 +478,10 @@ lean_obj::export! {
     port "Lean.Doc.addBuiltinCommandExpander" = crate::elab::doc_string::add_builtin_command_expander {
         fn l_Lean_Doc_addBuiltinCommandExpander(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: void) -> eio ();
         boxed l_Lean_Doc_addBuiltinCommandExpander___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.elabBlocks'" = crate::elab::doc_string::elab_blocks_prime_entry {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>, lean_obj::Obj> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27___boxed;
     }
     global l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec = crate::elab::doc_string::constants::role_view_spec;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec = crate::elab::doc_string::constants::directive_view_spec;
@@ -744,6 +803,19 @@ lean_obj::export! {
         boxed l_Lean_Doc_Data_instReprTactic_repr___boxed;
     }
     global l_Lean_Doc_Data_instReprTactic = crate::derived::lean_doc_data_inst_repr_tactic;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_1563348410____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_1741536020____hygCtx___hyg_10_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1741536020_hyg_ctx_hyg_10;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_2108039916____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_2108039916_hyg_ctx_hyg_8;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_264819094____hygCtx___hyg_15_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_264819094_hyg_ctx_hyg_15;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_3070054517____hygCtx___hyg_15_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3070054517_hyg_ctx_hyg_15;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_3165776479____hygCtx___hyg_10_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3165776479_hyg_ctx_hyg_10;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_3372342900____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3372342900_hyg_ctx_hyg_8;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_3430689252____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3430689252_hyg_ctx_hyg_8;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_3817989530____hygCtx___hyg_14_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3817989530_hyg_ctx_hyg_14;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_3992687814____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3992687814_hyg_ctx_hyg_8;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_933202971____hygCtx___hyg_15_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_933202971_hyg_ctx_hyg_15;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_975656928____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_975656928_hyg_ctx_hyg_8;
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_984454940____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hyg_8;
     port "Lean.Doc.DocHighlight.var.elim" = crate::derived::lean_doc_doc_highlight_var_elim {
         fn l_Lean_Doc_DocHighlight_var_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Doc_DocHighlight_var_elim___redArg(x1, x3);
@@ -800,17 +872,46 @@ lean_obj::export! {
     port "Lean.Doc.Data.instReprTactic.repr._redArg" = crate::derived::lean_doc_data_inst_repr_tactic_repr_red_arg {
         fn l_Lean_Doc_Data_instReprTactic_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom'" = crate::elab::doc_string::builtin::mk_ident_from_prime {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_mkIdentFrom_x27(x0: &lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::TSyntax;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_mkIdentFrom_x27___boxed;
+    }
     port "Lean.Doc.checkNameExists" = crate::elab::doc_string::builtin::check_name_exists {
         fn l_Lean_Doc_checkNameExists(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Doc_checkNameExists___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getQualified" = crate::elab::doc_string::builtin::get_qualified {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getQualified(x0: &lean_types::init::prelude::Name, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getQualified___boxed;
     }
     port "Lean.Doc.name" = crate::elab::doc_string::builtin::name {
         fn l_Lean_Doc_name(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::lean::elab::doc_string::builtin::scopes::DocScope, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_name___boxed;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.similarNames" = crate::elab::doc_string::builtin::similar_names {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_similarNames(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_similarNames___boxed;
+    }
     port "Lean.Doc.module" = crate::elab::doc_string::builtin::module {
         fn l_Lean_Doc_module(x0: u8, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_module___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.introduceAntiquotes" = crate::elab::doc_string::builtin::introduce_antiquotes {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_introduceAntiquotes(x0: lean_types::init::prelude::Syntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_introduceAntiquotes___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent" = crate::elab::doc_string::builtin::only_ident {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent.isEmpty" = crate::elab::doc_string::builtin::only_ident_is_empty {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent_isEmpty(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent_isEmpty___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.validateCat" = crate::elab::doc_string::builtin::validate_cat {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat(x0: lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat___redArg___boxed;
     }
     port "Lean.Doc.syntaxCat" = crate::elab::doc_string::builtin::syntax_cat {
         fn l_Lean_Doc_syntaxCat(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
@@ -854,6 +955,10 @@ lean_obj::export! {
         boxed l_Lean_Doc_suggestModule___boxed;
         red_arg l_Lean_Doc_suggestModule___redArg(x0 borrowed, x3 borrowed, x9 borrowed, void) boxed l_Lean_Doc_suggestModule___redArg___boxed;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getConvTactic" = crate::elab::doc_string::builtin::get_conv_tactic {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getConvTactic(x0: &lean_types::init::prelude::Syntax, x1: lean_obj::LString, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::prelude::Name via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getConvTactic___boxed;
+    }
     port "Lean.Doc.conv" = crate::elab::doc_string::builtin::conv {
         fn l_Lean_Doc_conv(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_conv___boxed;
@@ -865,9 +970,21 @@ lean_obj::export! {
     port "Lean.Doc.DocCode.push" = crate::elab::doc_string::builtin::doc_code_push {
         fn l_Lean_Doc_DocCode_push(x0: lean_types::lean::elab::doc_string::builtin::DocCode, x1: lean_obj::LString, x2: lean_types::Option<lean_types::lean::elab::doc_string::builtin::DocHighlight>) -> lean_types::lean::elab::doc_string::builtin::DocCode;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.withNl" = crate::elab::doc_string::builtin::output_with_nl {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_withNl(x0: lean_obj::LString) -> lean_obj::LString;
+    }
     port "Lean.Doc.attr" = crate::elab::doc_string::builtin::attr {
         fn l_Lean_Doc_attr(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_attr___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.attr.validateAttr" = crate::elab::doc_string::builtin::attr_validate_attr {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr(x0: lean_types::init::prelude::Syntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.optionNameAndVal" = crate::elab::doc_string::builtin::option_name_and_val {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_optionNameAndVal(x0: &lean_types::init::prelude::Syntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::data::kv_map::DataValue> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_optionNameAndVal___boxed;
     }
     port "Lean.Doc.open" = crate::elab::doc_string::builtin::open {
         fn l_Lean_Doc_open(x0: lean_types::init::prelude::TSyntax, x1: u8, x2: &lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
@@ -921,6 +1038,11 @@ lean_obj::export! {
         fn l_Lean_Doc_option(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_option___boxed;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.sortByDistance" = crate::elab::doc_string::builtin::output_sort_by_distance {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance(x0: _ O, x1: &lean_obj::LString, x2: lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::LString>>) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::LString>>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance___redArg(x1 borrowed, x2) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance___redArg___boxed;
+    }
     port "Lean.Doc.output" = crate::elab::doc_string::builtin::output {
         fn l_Lean_Doc_output(x0: lean_types::init::prelude::TSyntax, x1: lean_types::Option<lean_types::lean::elab::doc_string::WithSyntax<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>, x2: lean_types::init::prelude::TSyntax, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_output___boxed;
@@ -932,6 +1054,11 @@ lean_obj::export! {
     port "Lean.Doc.assert'" = crate::elab::doc_string::builtin::assert_prime {
         fn l_Lean_Doc_assert_x27(x0: &lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_assert_x27___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.throwOrNest" = crate::elab::doc_string::builtin::throw_or_nest_entry {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest(x0: _ O, x1: lean_types::lean::message::MessageData, x2: lean_obj::LArray<lean_types::lean::exception::Exception>, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest___redArg___boxed;
     }
     port "Lean.Doc.lean" = crate::elab::doc_string::builtin::lean_entry {
         fn l_Lean_Doc_lean(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: u8, x2: u8, x3: u8, x4: &lean_types::init::prelude::TSyntax, x5: slot scalar u8, x6: slot cell, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
@@ -1027,6 +1154,15 @@ lean_obj::export! {
         fn l_Lean_Doc_tactic_getArgs(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>, lean_obj::LArray<lean_types::init::prelude::TSyntax>> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_tactic_getArgs___boxed;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenContents" = crate::elab::doc_string::builtin::contents::given_contents {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenInstanceContents" = crate::elab::doc_string::builtin::contents::given_instance_contents {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenInstanceContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents" = crate::elab::doc_string::builtin::contents::assert_term_contents {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assertTermContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.1454002936._hygCtx._hyg.2" = crate::gen_init_builtin::init_fn_1454002936_2 {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_1454002936____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_1454002936____hygCtx___hyg_2____boxed;
@@ -1074,6 +1210,11 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw___regBuiltin_Lean_Doc_kw__3 "Lean.Doc.kw" Declare, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw___regBuiltin_Lean_Doc_kw_getArgs_docString__5 "Lean.Doc.kw.getArgs" DocString, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw___regBuiltin_Lean_Doc_kw_getArgs_declRange__7 "Lean.Doc.kw.getArgs" DeclRange, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw_x3f___regBuiltin_Lean_Doc_kw_x3f__3 "Lean.Doc.kw?" Declare, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw_x3f___regBuiltin_Lean_Doc_kw_x3f_getArgs_docString__5 "Lean.Doc.kw?.getArgs" DocString, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw_x3f___regBuiltin_Lean_Doc_kw_x3f_getArgs_declRange__7 "Lean.Doc.kw?.getArgs" DeclRange, init l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_Keywords_2987720204____hygCtx___hyg_2_, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw_x21___regBuiltin_Lean_Doc_kw_x21__3 "Lean.Doc.kw!" Declare, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw_x21___regBuiltin_Lean_Doc_kw_x21_getArgs_docString__5 "Lean.Doc.kw!.getArgs" DocString, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kw_x21___regBuiltin_Lean_Doc_kw_x21_getArgs_declRange__7 "Lean.Doc.kw!.getArgs" DeclRange, builtin l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_suggestKw___regBuiltin_Lean_Doc_suggestKw__1 "Lean.Doc.suggestKw" Declare] meta [];
+    global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_Keywords_1640796728____hygCtx___hyg_10_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_keywords_1640796728_hyg_ctx_hyg_10;
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl" = crate::elab::doc_string::builtin::keywords::kw_impl {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl(x0: &lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: bool, x3: lean_types::init::prelude::TSyntax, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl___boxed;
+    }
     port "Lean.Doc.kw" = crate::elab::doc_string::builtin::keywords::kw {
         fn l_Lean_Doc_kw(x0: &lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_kw___boxed;
@@ -1139,6 +1280,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionSyntax(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: &lean_obj::LString, x3: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
         boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionSyntax___boxed;
     }
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.posIndex" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_pos_index {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_posIndex(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw) -> lean_obj::Nat;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_posIndex___boxed;
+    }
     port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank" = crate::elab::doc_string::builtin::parsing::argument_range_is_blank {
         fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank(x0: lean_types::init::prelude::TSyntax) -> bool;
         boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank___boxed;
@@ -1166,6 +1311,9 @@ lean_obj::export! {
     port "Lean.Doc.DeferredCheck.addBuiltinHandler" = crate::elab::doc_string::builtin::postponed::add_builtin_handler {
         fn l_Lean_Doc_DeferredCheck_addBuiltinHandler(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_Doc_DeferredCheck_addBuiltinHandler___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.collect" = crate::elab::doc_string::builtin::postponed::collect {
+        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_collect(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::doc_string::deferred_check::DeferredCheck>>;
     }
     port "Lean.Doc.DeferredCheck.run" = crate::elab::doc_string::builtin::postponed::run {
         fn l_Lean_Doc_DeferredCheck_run(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_types::lean::message::MessageData>>> via lean_types::monad::CoreM<'_>;

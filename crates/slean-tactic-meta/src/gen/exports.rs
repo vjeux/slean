@@ -190,6 +190,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.mkConfigElaborator" = crate::elab::tactic::config_legacy::exports::mk_config_elaborator {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_mkConfigElaborator(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::init::prelude::TSyntax, x2: lean_types::init::prelude::TSyntax, x3: lean_types::init::prelude::TSyntax, x4: lean_types::init::prelude::TSyntax, x5: lean_types::init::prelude::TSyntax, x6: &lean_types::init::prelude::Context, x7: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_mkConfigElaborator___boxed;
+    }
     port "Lean.Elab.Tactic._aux_Lean_Elab_Tactic_Config___macroRules_Lean_Elab_Tactic_configElab_1" = crate::elab::tactic::config_legacy::exports::config_elab_macro {
         fn l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__configElab__1(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
         boxed l_Lean_Elab_Tactic___aux__Lean__Elab__Tactic__Config______macroRules__Lean__Elab__Tactic__configElab__1___boxed;
@@ -243,6 +247,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr" = crate::derived::_private_lean_elab_tactic_impossible_0_lean_elab_tactic_inst_eval_expr_impossible_config_eval_expr {
         fn l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig_evalExpr___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.mkImpossibleNegType" = crate::elab::tactic::impossible::exports::mk_impossible_neg_type {
+        fn l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType___boxed;
     }
     port "Lean.Elab.Tactic.evalImpossible" = crate::elab::tactic::impossible::exports::eval_impossible {
         fn l_Lean_Elab_Tactic_evalImpossible(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
@@ -319,6 +327,15 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_evalRwaAt(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalRwaAt___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.closeUsingFVar" = crate::elab::tactic::rwa::exports::close_using_fvar {
+        fn l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_closeUsingFVar(x0: lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_closeUsingFVar___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.evalRwaCore" = crate::elab::tactic::rwa::exports::eval_rwa_core {
+        fn l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_evalRwaCore(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: lean_types::init::prelude::TSyntax, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_evalRwaCore___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_evalRwaCore___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_evalRwaCore___redArg___boxed;
+    }
     port "_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Rwa.1572114636._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_unnecessary_rwa {
         fn l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Rwa_1572114636____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Rwa_1572114636____hygCtx___hyg_4____boxed;
@@ -388,6 +405,11 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.dsimpLocation'" = crate::elab::tactic::simp_trace::exports::dsimp_location_prime {
         fn l_Lean_Elab_Tactic_dsimpLocation_x27(x0: lean_types::lean::meta::tactic::simp::types::Context, x1: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x2: lean_types::lean::elab::tactic::location::Location, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::simp::types::Stats via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_dsimpLocation_x27___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.SimpTrace.0.Lean.Elab.Tactic.dsimpLocation'.go" = crate::elab::tactic::simp_trace::exports::dsimp_location_prime_go {
+        fn l___private_Lean_Elab_Tactic_SimpTrace_0__Lean_Elab_Tactic_dsimpLocation_x27_go(x0: lean_types::lean::meta::tactic::simp::types::Context, x1: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x2: lean_obj::LArray<lean_types::lean::expr::FVarId>, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::tactic::simp::types::Stats via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_SimpTrace_0__Lean_Elab_Tactic_dsimpLocation_x27_go___boxed;
+        red_arg l___private_Lean_Elab_Tactic_SimpTrace_0__Lean_Elab_Tactic_dsimpLocation_x27_go___redArg(x0, x1, x2, x3, x5 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_Tactic_SimpTrace_0__Lean_Elab_Tactic_dsimpLocation_x27_go___redArg___boxed;
     }
     port "Lean.Elab.Tactic.evalSimpTrace" = crate::elab::tactic::simp_trace::exports::eval_simp_trace {
         fn l_Lean_Elab_Tactic_evalSimpTrace(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
@@ -514,9 +536,43 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Try_checkTactic(x0: lean_types::lean::elab::term::term_elab_m::TacticSavedState, x1: lean_types::init::prelude::TSyntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Try_checkTactic___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.getSuggestionOfTactic" = crate::elab::tactic::r#try::exports::get_suggestion_of_tactic {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_getSuggestionOfTactic(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.filterSorry" = crate::elab::tactic::r#try::exports::filter_sorry {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_filterSorry(x0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_filterSorry___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.removeDuplicates" = crate::elab::tactic::r#try::exports::remove_duplicates {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_removeDuplicates(x0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_removeDuplicates___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.getSuggestionsCore" = crate::elab::tactic::r#try::exports::get_suggestions_core {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_getSuggestionsCore(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.getSuggestions" = crate::elab::tactic::r#try::exports::get_suggestions {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_getSuggestions(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::lean::meta::try_this::Suggestion>;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.toSuggestion" = crate::elab::tactic::r#try::exports::to_suggestion {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_toSuggestion(x0: lean_types::init::prelude::TSyntax) -> lean_types::lean::meta::try_this::Suggestion;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.throwEvalAndSuggestFailed" = crate::elab::tactic::r#try::exports::throw_eval_and_suggest_failed {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_throwEvalAndSuggestFailed(x0: _ O, x1: &lean_types::init::r#try::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_throwEvalAndSuggestFailed___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_throwEvalAndSuggestFailed___redArg(x1 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_throwEvalAndSuggestFailed___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.addSuggestions" = crate::elab::tactic::r#try::exports::add_suggestions {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_addSuggestions(x0: lean_types::init::prelude::Syntax, x1: lean_obj::LArray<lean_types::lean::meta::try_this::Suggestion>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_addSuggestions___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_addSuggestions___redArg(x0, x1, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_addSuggestions___redArg___boxed;
+    }
     port "Lean.Elab.Tactic.Try.evalAndSuggest" = crate::elab::tactic::r#try::exports::eval_and_suggest {
         fn l_Lean_Elab_Tactic_Try_evalAndSuggest(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::TSyntax, x2: lean_obj::Nat, x3: lean_types::init::r#try::Config, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Try_evalAndSuggest___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalAndSuggestWithBy" = crate::elab::tactic::r#try::exports::eval_and_suggest_with_by {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_evalAndSuggestWithBy(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::TSyntax, x2: lean_obj::Nat, x3: lean_types::init::r#try::Config, x4: lean_types::lean::message::MessageData, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_evalAndSuggestWithBy___boxed;
     }
     port "Lean.Elab.Tactic.Try.elabTryCore" = crate::elab::tactic::r#try::exports::elab_try_core {
         fn l_Lean_Elab_Tactic_Try_elabTryCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::r#try::Config, x2: lean_types::lean::message::MessageData, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TacticM<'_>;
@@ -590,6 +646,15 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Try.evalAndCollectSuggestions" = crate::elab::tactic::r#try::exports::eval_and_collect_suggestions {
         fn l_Lean_Elab_Tactic_Try_evalAndCollectSuggestions(x0: lean_types::init::prelude::TSyntax, x1: lean_obj::Nat, x2: lean_types::init::r#try::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::LArray<lean_types::lean::meta::try_this::Suggestion> via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Try_evalAndCollectSuggestions___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.wrapSuggestionWithBy" = crate::elab::tactic::r#try::exports::wrap_suggestion_with_by {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_wrapSuggestionWithBy(x0: lean_types::lean::meta::try_this::Suggestion, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::try_this::Suggestion via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_wrapSuggestionWithBy___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_wrapSuggestionWithBy___redArg(x0, x7 borrowed, void) boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_wrapSuggestionWithBy___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkTryEvalSuggestStxUnsafe" = crate::elab::tactic::r#try::exports::mk_try_eval_suggest_stx_unsafe {
+        fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_mkTryEvalSuggestStxUnsafe(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::r#try::collect::Result, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_mkTryEvalSuggestStxUnsafe___boxed;
     }
     global l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM = crate::elab::tactic::r#try::inst_monad_backtrack_saved_state_try_tactic_m;
     port "Lean.Elab.Tactic.Try.evalTryTrace" = crate::elab::tactic::r#try::exports::eval_try_trace {
@@ -884,6 +949,10 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.Cbv.CbvEvalState.addEntry" = crate::meta::tactic::cbv::cbv_eval_ext::exports::cbv_eval_state_add_entry {
         fn l_Lean_Meta_Tactic_Cbv_CbvEvalState_addEntry(x0: lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState, x1: lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry) -> lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState;
     }
+    port "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.CbvEvalState.rebuildLemmas" = crate::meta::tactic::cbv::cbv_eval_ext::exports::cbv_eval_state_rebuild_lemmas {
+        fn l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_CbvEvalState_rebuildLemmas(x0: &lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_CbvEvalState_rebuildLemmas___boxed;
+    }
     port "Lean.Meta.Tactic.Cbv.CbvEvalState.erase" = crate::meta::tactic::cbv::cbv_eval_ext::exports::cbv_eval_state_erase {
         fn l_Lean_Meta_Tactic_Cbv_CbvEvalState_erase(x0: lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState>;
         boxed l_Lean_Meta_Tactic_Cbv_CbvEvalState_erase___boxed;
@@ -1144,6 +1213,10 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Cbv_ControlFlow_0__Lean_Meta_Tactic_Cbv_simpDecidableRec(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l___private_Lean_Meta_Tactic_Cbv_ControlFlow_0__Lean_Meta_Tactic_Cbv_simpDecidableRec___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.tryMatchEquations" = crate::meta::tactic::cbv::control_flow::exports::try_match_equations {
+        fn l___private_Lean_Meta_Tactic_Cbv_ControlFlow_0__Lean_Meta_Tactic_Cbv_tryMatchEquations(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_ControlFlow_0__Lean_Meta_Tactic_Cbv_tryMatchEquations___boxed;
+    }
     port "Lean.Meta.Tactic.Cbv.reduceRecMatcher" = crate::meta::tactic::cbv::control_flow::exports::reduce_rec_matcher {
         fn l_Lean_Meta_Tactic_Cbv_reduceRecMatcher(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_reduceRecMatcher___boxed;
@@ -1180,6 +1253,17 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Main_1624789814____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_Cbv_cbv_warning, init l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Main_2158550632____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_Cbv_cbv_maxSteps] meta [];
+    port "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPre" = crate::meta::tactic::cbv::main::exports::cbv_pre {
+        fn l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_cbvPre(x0: &lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_cbvPre___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPost" = crate::meta::tactic::cbv::main::exports::cbv_post {
+        fn l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_cbvPost(x0: &lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_cbvPost___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.mkCbvMethods" = crate::meta::tactic::cbv::main::exports::mk_cbv_methods {
+        fn l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_mkCbvMethods(x0: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs) -> lean_types::lean::meta::sym::simp::simp_m::Methods;
+    }
     port "Lean.Meta.Tactic.Cbv.cbvEntry" = crate::meta::tactic::cbv::main::exports::cbv_entry {
         fn l_Lean_Meta_Tactic_Cbv_cbvEntry(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_cbvEntry___boxed;
@@ -1271,6 +1355,10 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState_default "Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default", constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState "Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState", init l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_TheoremsLookup_3695032707____hygCtx___hyg_2_ -> l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_cbvTheoremsLookup] meta [];
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState_default = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state_default;
+    port "_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Sym.Simp.Theorems.insertMany" = crate::meta::tactic::cbv::theorems_lookup::exports::theorems_insert_many {
+        fn l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Sym_Simp_Theorems_insertMany(x0: lean_types::lean::meta::sym::simp::theorems::Theorems, x1: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>) -> lean_types::lean::meta::sym::simp::theorems::Theorems;
+        boxed l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Sym_Simp_Theorems_insertMany___boxed;
+    }
     port "Lean.Meta.Tactic.Cbv.getEqnTheorems" = crate::meta::tactic::cbv::theorems_lookup::exports::get_eqn_theorems {
         fn l_Lean_Meta_Tactic_Cbv_getEqnTheorems(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorems via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_getEqnTheorems___boxed;
@@ -1317,6 +1405,14 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.Cbv.guardSimproc" = crate::meta::tactic::cbv::util::exports::guard_simproc {
         fn l_Lean_Meta_Tactic_Cbv_guardSimproc(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_guardSimproc___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isProp" = crate::meta::tactic::cbv::util::exports::is_prop {
+        fn l___private_Lean_Meta_Tactic_Cbv_Util_0__Lean_Meta_Tactic_Cbv_isProp(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_Util_0__Lean_Meta_Tactic_Cbv_isProp___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isProof" = crate::meta::tactic::cbv::util::exports::is_proof {
+        fn l___private_Lean_Meta_Tactic_Cbv_Util_0__Lean_Meta_Tactic_Cbv_isProof(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_Util_0__Lean_Meta_Tactic_Cbv_isProof___boxed;
     }
     port "Lean.Meta.Tactic.Cbv.isProofTerm" = crate::meta::tactic::cbv::util::exports::is_proof_term {
         fn l_Lean_Meta_Tactic_Cbv_isProofTerm(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
@@ -1643,9 +1739,16 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_TryThis_addSuggestions___boxed;
         red_arg l_Lean_Meta_Tactic_TryThis_addSuggestions___redArg(x0, x1, x2, x3, x5, x6, x7, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Tactic_TryThis_addSuggestions___redArg___boxed;
     }
+    port "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.evalTacticWithState" = crate::meta::tactic::try_this::exports::eval_tactic_with_state {
+        fn l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_evalTacticWithState(x0: lean_types::lean::elab::term::term_elab_m::TacticSavedState, x1: lean_types::init::prelude::TSyntax, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_evalTacticWithState___boxed;
+    }
     port "Lean.Meta.Tactic.TryThis.isValidTactic" = crate::meta::tactic::try_this::exports::is_valid_tactic {
         fn l_Lean_Meta_Tactic_TryThis_isValidTactic(x0: lean_types::lean::elab::term::term_elab_m::TacticSavedState, x1: lean_types::init::prelude::TSyntax, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Meta_Tactic_TryThis_isValidTactic___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.mkFailedToMakeTacticMsg" = crate::meta::tactic::try_this::exports::mk_failed_to_make_tactic_msg {
+        fn l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_mkFailedToMakeTacticMsg(x0: lean_types::lean::message::MessageData, x1: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData;
     }
     port "Lean.Meta.Tactic.TryThis.addExactSuggestion" = crate::meta::tactic::try_this::exports::add_exact_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_addExactSuggestion(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::init::prelude::Syntax>, x3: bool, x4: lean_types::Option<lean_obj::LString>, x5: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>, x6: bool, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: void) -> eio () via lean_types::monad::TacticM<'_>;
@@ -1666,6 +1769,14 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.TryThis.delabToRefinableSyntax" = crate::meta::tactic::try_this::exports::delab_to_refinable_syntax {
         fn l_Lean_Meta_Tactic_TryThis_delabToRefinableSyntax(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Tactic_TryThis_delabToRefinableSyntax___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.addExactSuggestionCore" = crate::meta::tactic::try_this::exports::add_exact_suggestion_core {
+        fn l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_addExactSuggestionCore(x0: bool, x1: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::core::Sum<lean_types::lean::meta::try_this::Suggestion, lean_types::lean::message::MessageData> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_addExactSuggestionCore___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.mkValidatedTactic" = crate::meta::tactic::try_this::exports::mk_validated_tactic {
+        fn l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_mkValidatedTactic(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::message::MessageData, x2: lean_types::lean::elab::term::term_elab_m::TacticSavedState, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Option<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::message::MessageData>> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_mkValidatedTactic___boxed;
     }
     port "Lean.Meta.Tactic.TryThis.addRewriteSuggestion" = crate::meta::tactic::try_this::exports::add_rewrite_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_addRewriteSuggestion(x0: lean_types::init::prelude::Syntax, x1: lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>>, x2: lean_types::lean::data::l_option::LOption<lean_types::lean::expr::Expr>, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio () via lean_types::monad::TacticM<'_>;
@@ -1738,6 +1849,9 @@ lean_obj::export! {
     }
     port "Lean.Parser.Tactic.Doc.getTacticExtensions" = crate::parser_tactic_doc::get_tactic_extensions_rs {
         fn l_Lean_Parser_Tactic_Doc_getTacticExtensions(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.bullet" = crate::parser_tactic_doc::entries::bullet {
+        fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_getTacticExtensionString_bullet(x0: lean_obj::LString) -> lean_obj::LString;
     }
     port "Lean.Parser.Tactic.Doc.tagInfo" = crate::parser_tactic_doc::lookup_entries::tag_info {
         fn l_Lean_Parser_Tactic_Doc_tagInfo(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;

@@ -32,6 +32,18 @@ lean_obj::export! {
     port "Lean.Elab.Command.removeFunctorPostfixInCtor" = crate::coinductive::remove_functor_postfix_in_ctor {
         fn l_Lean_Elab_Command_removeFunctorPostfixInCtor(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateEqLemmas" = crate::coinductive::generate_eq_lemmas {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateEqLemmas(x0: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateEqLemmas___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructors" = crate::coinductive::generate_coinductive_constructors {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructors(x0: lean_obj::Nat, x1: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x2: lean_obj::LArray<lean_types::lean::elab::coinductive::CoinductiveElabData>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructors___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.mkCasesOnCoinductive" = crate::coinductive::mk_cases_on_coinductive {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_mkCasesOnCoinductive(x0: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_mkCasesOnCoinductive___boxed;
+    }
     port "Lean.Elab.Command.elabCoinductive" = crate::coinductive::elab_coinductive {
         fn l_Lean_Elab_Command_elabCoinductive(x0: lean_obj::LArray<lean_types::lean::elab::coinductive::CoinductiveElabData>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Command_elabCoinductive___boxed;
@@ -155,6 +167,18 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Elab_Command_elabInductiveCommand "Lean.Elab.Command.elabInductiveCommand", builtin l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabInductiveCommand___regBuiltin_Lean_Elab_Command_elabInductiveCommand__1 "Lean.Elab.Command.elabInductiveCommand" Declare, builtin l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabInductiveCommand___regBuiltin_Lean_Elab_Command_elabInductiveCommand__3 "Lean.Elab.Command.elabInductiveCommand" Declare, constant l_Lean_Elab_Command_elabCoinductiveCommand "Lean.Elab.Command.elabCoinductiveCommand", builtin l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabCoinductiveCommand___regBuiltin_Lean_Elab_Command_elabCoinductiveCommand__1 "Lean.Elab.Command.elabCoinductiveCommand" Declare] meta [];
+    port "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.isInductiveFamily" = crate::inductive::is_inductive_family {
+        fn l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_isInductiveFamily(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_isInductiveFamily___boxed;
+    }
+    port "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.elabCtors" = crate::inductive::elab_ctors {
+        fn l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabCtors(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::lean::elab::mutual_inductive::ElabHeaderResult, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::List<lean_types::lean::declaration::Constructor> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabCtors___boxed;
+    }
+    port "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.inductiveSyntaxToView" = crate::inductive::inductive_syntax_to_view {
+        fn l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_inductiveSyntaxToView(x0: lean_types::lean::elab::decl_modifiers::Modifiers, x1: lean_types::init::prelude::Syntax, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::elab::mutual_inductive::InductiveView via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_inductiveSyntaxToView___boxed;
+    }
     port "Lean.Elab.Command.mkInductiveElabDescr" = crate::inductive::mk_inductive_elab_descr {
         fn l_Lean_Elab_Command_mkInductiveElabDescr(x0: bool) -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr;
         boxed l_Lean_Elab_Command_mkInductiveElabDescr___boxed;
@@ -266,9 +290,37 @@ lean_obj::export! {
     port "Lean.Elab.Command.InductiveViewToCoinductiveElab" = crate::mutual_inductive::inductive_view_to_coinductive_elab {
         fn l_Lean_Elab_Command_InductiveViewToCoinductiveElab(x0: lean_types::lean::elab::mutual_inductive::InductiveElabStep1) -> lean_types::lean::elab::coinductive::CoinductiveElabData;
     }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabInductiveViews" = crate::mutual_inductive::elab_inductive_views {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabInductiveViews(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveElabStep1>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::elab::mutual_inductive::FinalizeContext via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabInductiveViews___boxed;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabFlatInductiveViews" = crate::mutual_inductive::elab_flat_inductive_views {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabFlatInductiveViews(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveElabStep1>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabFlatInductiveViews___boxed;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addTermInfoViews" = crate::mutual_inductive::add_term_info_views {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_addTermInfoViews(x0: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_addTermInfoViews___boxed;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.applyDerivingHandlers" = crate::mutual_inductive::apply_deriving_handlers {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_applyDerivingHandlers(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_applyDerivingHandlers___boxed;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabInductiveViewsPostprocessing" = crate::mutual_inductive::elab_inductive_views_postprocessing {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabInductiveViewsPostprocessing(x0: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabInductiveViewsPostprocessing___boxed;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabInductiveViewsFinalize" = crate::mutual_inductive::elab_inductive_views_finalize {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabInductiveViewsFinalize(x0: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x1: lean_types::lean::elab::mutual_inductive::FinalizeContext, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_elabInductiveViewsFinalize___boxed;
+    }
     port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkFlatInductive" = crate::mutual_inductive::mk_flat_inductive {
         fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_mkFlatInductive(x0: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::List<lean_types::init::prelude::Name>, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: lean_types::List<lean_types::lean::declaration::InductiveType>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_mkFlatInductive___boxed;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkNoInductiveNameConflicts" = crate::mutual_inductive::check_no_inductive_name_conflicts {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_checkNoInductiveNameConflicts(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveElabStep1>, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_checkNoInductiveNameConflicts___boxed;
     }
     port "Lean.Elab.Command.elabInductives" = crate::mutual_inductive::elab_inductives {
         fn l_Lean_Elab_Command_elabInductives(x0: lean_obj::LArray<lean_types::Prod<lean_types::lean::elab::decl_modifiers::Modifiers, lean_types::init::prelude::Syntax>>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
@@ -284,6 +336,10 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.typelessBinder?" = crate::mutual_inductive::typeless_binder_q {
         fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_typelessBinder_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::TSyntax>, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>;
+    }
+    port "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.applyComputedFields" = crate::mutual_inductive::apply_computed_fields {
+        fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_applyComputedFields(x0: &lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveView>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_applyComputedFields___boxed;
     }
     port "Lean.Elab.Command.isInductiveCommand" = crate::mutual_inductive::is_inductive_command {
         fn l_Lean_Elab_Command_isInductiveCommand(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
@@ -554,9 +610,24 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withStructFields___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withStructFields___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withStructFields___redArg___boxed;
     }
+    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withParents" = crate::structure::with_parents {
+        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withParents(x0: _ O, x1: lean_types::lean::elab::structure::StructView, x2: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::ElabHeaderResult>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: lean_types::lean::elab::structure::State, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::structure::State> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withParents___boxed;
+        red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withParents___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withParents___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withFields" = crate::structure::with_fields {
+        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withFields(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::lean::elab::structure::StructFieldView>, x3: lean_obj::Obj, x4: lean_types::lean::elab::structure::State, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::structure::State> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withFields___boxed;
+        red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withFields___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withFields___redArg___boxed;
+    }
     port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructFieldDefaults" = crate::structure::elab_struct_field_defaults {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_elabStructFieldDefaults(x0: &lean_obj::LArray<lean_types::lean::elab::structure::StructFieldView>, x1: lean_types::lean::elab::structure::State, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::structure::State> via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_elabStructFieldDefaults___boxed;
+    }
+    port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.runStructElabM" = crate::structure::run_struct_elab_m {
+        fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::structure::State, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
+        red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
     }
     port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.4158476._hygCtx._hyg.4" = crate::options_startup::init_fn_structure_strict_resolution_order {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_4158476____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;

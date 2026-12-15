@@ -1373,6 +1373,9 @@ lean_obj::export! {
         fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_1135912363____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Parser_Command_0__Lean_Parser_Command_initFn_00___x40_Lean_Parser_Command_1135912363____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil" = crate::manual::skip_until {
+        fn l___private_Lean_Parser_Command_0__Lean_Parser_Command_skipUntil(x0: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
+    }
     global l_Lean_Parser_Command_InternalSyntax_end__local__scope = crate::gen_constants::c_l_lean_parser_command_internalsyntax_end_local_scope;
     global l_Lean_Parser_Command_declId___lam__0___closed__0___boxed__const__1 = crate::gen_constants::c_l_lean_parser_command_declid_lam_0_closed_0_boxed_const_1;
     global l_Lean_Parser_Command_declId___lam__0___closed__1___boxed__const__1 = crate::gen_constants::c_l_lean_parser_command_declid_lam_0_closed_1_boxed_const_1;
