@@ -2574,7 +2574,6 @@ pub fn precheck_fun(
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use crate::quot::{arg, args, is_none, is_of_kind, matches_null};
-    use lean_calls::lean::elab::quotation::precheck as qp;
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());
     let f = arg(&stx, 1);
     if !is_of_kind(&stx, &mt_term_kind("fun")) || !is_of_kind(&f, &mt_term_kind("basicFun")) {
@@ -2613,14 +2612,20 @@ pub fn precheck_fun(
             let ty = v.r#type().clone();
             let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(
                 0,
-                move |m, _| qp::precheck(m, ty.clone()).map_err(|e| e.into_obj()),
+                move |m, _| {
+                    crate::quotation::precheck::entries::precheck(m, ty.clone())
+                        .map(|()| lean_obj::Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                },
             );
             crate::quotation::precheck::entry_with_new_locals(m, &ids, k.into_obj())?;
             ids = ids.push(slean_init::core_data::init::prelude::syntax_get_id(v.id()));
         }
     }
     let k = Closure::from_monadic_fn_local::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
-        qp::precheck(m, body.clone()).map_err(|e| e.into_obj())
+        crate::quotation::precheck::entries::precheck(m, body.clone())
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
     });
     crate::quotation::precheck::entry_with_new_locals(m, &ids, k.into_obj())?;
     Ok(())
