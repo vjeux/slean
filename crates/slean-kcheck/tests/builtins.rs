@@ -90,3 +90,83 @@ fn literals_of_the_built_ins_are_accepted() {
         }
     }
 }
+
+/// spec 014 FR20: the built-ins' shapes look through annotations. Lean's `Nat.add` and its kin
+/// take `@& Nat` arguments, `mdata` in the types its environment holds (the export reader
+/// strips it); reading them as not built-in left `lean`'s fast kernel unfolding `Nat.ble` and
+/// `Nat.land` on literals, and rejecting `_sparseCasesOn` and omega's proofs (main 5c3c37975).
+#[test]
+fn built_in_operations_may_carry_annotations() {
+    use slean_kernel::builtins::{Builtins, nat_ops};
+    use slean_kernel::names::Names;
+    use slean_term::decl::{
+        ConstantInfo, ConstantVal, ConstructorVal, DefinitionVal, InductiveVal,
+    };
+    use slean_term::decl::{DefinitionSafety, ReducibilityHints};
+    use slean_term::{BinderInfo, ExprId, LevelId, LevelsId, Local, NameId, Store, TermsMut};
+    use std::collections::HashMap;
+
+    let frozen = Store::new().freeze();
+    let mut l = Local::new(&frozen);
+    let n = Names::new(&mut l);
+    let cv = |name: NameId, ty: ExprId| ConstantVal {
+        name,
+        level_params: Vec::new(),
+        ty,
+    };
+    let nat = l.mk_const(n.nat, LevelsId::EMPTY);
+    let one = l.mk_succ(LevelId::ZERO);
+    let ty = l.mk_sort(one);
+    let x = l.mk_name_from_dotted("x");
+    let borrowed = l.intern_mdata(Default::default());
+    let at_nat = l.mk_mdata(borrowed, nat);
+    let nat_to_nat = l.mk_pi(x, nat, nat, BinderInfo::Default);
+    // `@& Nat → @& Nat → Nat`
+    let inner = l.mk_pi(x, at_nat, nat, BinderInfo::Default);
+    let op_ty = l.mk_pi(x, at_nat, inner, BinderInfo::Default);
+    let mut env: HashMap<NameId, ConstantInfo> = HashMap::new();
+    env.insert(
+        n.nat,
+        ConstantInfo::Induct(InductiveVal {
+            cval: cv(n.nat, ty),
+            num_params: 0,
+            num_indices: 0,
+            all: vec![n.nat],
+            ctors: vec![n.nat_zero, n.nat_succ],
+            num_nested: 0,
+            is_rec: true,
+            is_unsafe: false,
+            is_reflexive: false,
+        }),
+    );
+    for (c, cidx, t, fields) in [(n.nat_zero, 0, nat, 0), (n.nat_succ, 1, nat_to_nat, 1)] {
+        env.insert(
+            c,
+            ConstantInfo::Ctor(ConstructorVal {
+                cval: cv(c, t),
+                induct: n.nat,
+                cidx,
+                num_params: 0,
+                num_fields: fields,
+                is_unsafe: false,
+            }),
+        );
+    }
+    env.insert(
+        n.nat_add,
+        ConstantInfo::Defn(DefinitionVal {
+            cval: cv(n.nat_add, op_ty),
+            value: ExprId::NONE,
+            hints: ReducibilityHints::Abbrev,
+            safety: DefinitionSafety::Safe,
+            all: vec![n.nat_add],
+        }),
+    );
+    let b = Builtins::of(&l, &n, &|c| env.get(&c).cloned());
+    assert!(b.nat);
+    let add = nat_ops(&n)
+        .iter()
+        .position(|&c| c == n.nat_add)
+        .expect("Nat.add");
+    assert!(b.nat_op(add), "{b:?}");
+}

@@ -205,10 +205,8 @@ pub(crate) fn is_prefix_of<T: Terms>(st: &T, p: NameId, mut n: NameId) -> bool {
 // -------------------------------------------------------------------------------------
 
 impl Checker<'_> {
-    /// `check_name`: the name must not be declared yet, and a name of the quotient package is
-    /// the quotient package's only (spec 014 FR20).
+    /// `check_name`: the name must not be declared yet.
     pub fn check_name(&mut self, n: NameId) -> R<()> {
-        crate::builtins::check_not_quot_name(&self.names, &self.st, n, None)?;
         self.check_name_free(n)
     }
 

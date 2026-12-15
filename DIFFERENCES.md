@@ -30,7 +30,11 @@ This is not a sandbox. As with stock Lean, building a project runs its code: `la
 
 ## Kernel
 
-- **Same verdicts.** slean's kernel accepts and rejects exactly the declarations stock Lean's kernel accepts and rejects.
+- **Same verdicts.** slean's kernel accepts and rejects exactly the declarations stock Lean's kernel accepts and rejects, except for the unsound ones of the next item.
+- **No proofs of `False` through look-alike constants.** Stock Lean's kernel trusts some constants by name. slean refuses what that lets through:
+  - **Literals need the real `Nat` and `String`.** In a `prelude` file that declares its own `Nat` or `String` (a proposition, an `unsafe` type), stock Lean types a literal of it, so `unsafe def String : Prop := False` makes `theorem bad : False := "x"` pass. `slean check` rejects such a literal, and computes `Nat.succ` and the `Nat` operations on literals only for the built-ins (`lean` keeps stock's verdict, which its port of Lean's kernel gives).
+  - **The quotient package's names in `slean check`.** In an export that holds the quotient package, a constant named `Quot`, `Quot.mk`, `Quot.lift` or `Quot.ind` that is not the package's is rejected. Lean cannot produce such an environment, since it adds the four at once.
+  Files that import `Init` are unaffected.
 - **A faster kernel by default.** By default, a faster kernel checks definitional equality by evaluation. When it rejects a declaration, slean's port of Lean's own kernel checks it again, and that verdict and message stand. `SLEAN_KERNEL=ref` uses only the port of Lean's kernel.
 - **Kernel messages and timeouts.** The wording of a kernel error (`(kernel) …`) can differ from stock Lean's, and so can the point at which a long kernel check hits its deterministic timeout.
 

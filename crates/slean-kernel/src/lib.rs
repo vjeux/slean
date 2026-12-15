@@ -99,7 +99,42 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
             }
         }
     }
+    check_quot_names(store, &env)?;
     Ok(env)
+}
+
+/// In an export that holds the quotient package, `Quot`, `Quot.mk`, `Quot.lift` and `Quot.ind`
+/// are its constants of their kinds (spec 014 FR20): Lean's kernel declares the four together
+/// (`add_quot`), each name free then, so a constant of one of these names declared as anything
+/// else beside the package was declared before it (which then cannot be added) or after it
+/// (declared twice). Without the package (a `prelude` file that never initializes it) the
+/// names are free, as in Lean.
+fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
+    if !env.iter().any(|e| matches!(e.info, ConstantInfo::Quot(_))) {
+        return Ok(());
+    }
+    let mut l = slean_term::Local::new(store);
+    let names = names::Names::new(&mut l);
+    for n in [names.quot, names.quot_mk, names.quot_lift, names.quot_ind] {
+        let Some(e) = env.get(n) else {
+            continue;
+        };
+        let want = builtins::quot_kind_of(&names, n);
+        if !matches!(&e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
+            return Err(CheckError {
+                decl: e.order as usize,
+                name: store.name_to_string(n),
+                error: KernelError {
+                    failure: Failure::Reject,
+                    msg: format!(
+                        "'{}' is a name of the quotient package and is declared as something else",
+                        store.name_to_string(n)
+                    ),
+                },
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Local terms a worker keeps before starting a new session.

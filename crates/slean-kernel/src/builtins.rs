@@ -7,7 +7,7 @@
 //! `Nat.succ` that is a definition, and with the names alone a literal proved `False` (gruszka's
 //! adversarial exports, issue #5). So a literal is typed, and a rule fires, only when the
 //! constants have the built-ins' shapes; otherwise a literal is rejected, and the names are
-//! ordinary constants. The quotient package's names are reserved likewise ([`quot_kind_of`]).
+//! ordinary constants. The quotient rule reads the kinds of the package's constants, not their names.
 
 use crate::names::Names;
 use slean_term::decl::{ConstantInfo, QuotKind};
@@ -68,14 +68,22 @@ impl Builtins {
         n: &Names,
         get: &dyn Fn(NameId) -> Option<ConstantInfo>,
     ) -> Builtins {
-        let is_const = |t: ExprId, c: NameId| matches!(st.expr_view(t), ExprView::Const(x, ls) if x == c && st.levels(ls).is_empty());
+        // Annotations (`@&`, the borrowed parameters of `Nat.add` and its kin, are `mdata` in a
+        // type Lean's environment holds) are not part of a type's shape.
+        let view = |mut t: ExprId| loop {
+            match st.expr_view(t) {
+                ExprView::MData(_, x) => t = x,
+                v => break v,
+            }
+        };
+        let is_const = |t: ExprId, c: NameId| matches!(view(t), ExprView::Const(x, ls) if x == c && st.levels(ls).is_empty());
         // `A → B`: a `Pi` whose body does not use its variable.
         let is_arrow = |t: ExprId, a: &dyn Fn(ExprId) -> bool, b: &dyn Fn(ExprId) -> bool| {
-            matches!(st.expr_view(t), ExprView::Pi(_, d, body, _)
+            matches!(view(t), ExprView::Pi(_, d, body, _)
                 if st.expr(body).loose_bvar_range() == 0 && a(d) && b(body))
         };
         let is_type = |t: ExprId| {
-            matches!(st.expr_view(t), ExprView::Sort(l)
+            matches!(view(t), ExprView::Sort(l)
                 if matches!(st.level_view(l), LevelView::Succ(z) if z == LevelId::ZERO))
         };
         // An inductive `T : Type` without universe parameters, parameters or indices: its
@@ -104,8 +112,8 @@ impl Builtins {
         let string_ok = plain_type(n.string).is_some();
         let (string, ch) = (n.string, n.char_);
         let is_list_char = |t: ExprId| {
-            matches!(st.expr_view(t), ExprView::App(f, a)
-                if is_const(a, ch) && matches!(st.expr_view(f), ExprView::Const(l, ls)
+            matches!(view(t), ExprView::App(f, a)
+                if is_const(a, ch) && matches!(view(f), ExprView::Const(l, ls)
                     if l == n.list && st.levels(ls) == [LevelId::ZERO]))
         };
         let list_ctor = |c: NameId| {
@@ -151,12 +159,9 @@ impl Builtins {
     }
 }
 
-/// The kind of quotient constant a name of the quotient package is: `Quot`, `Quot.mk`,
-/// `Quot.lift` and `Quot.ind` are reserved (spec 014 FR20). Lean's kernel declares the four
-/// together (`add_quot`), each name free then, so a constant of one of these names declared as
-/// anything else (an axiom, a definition, an inductive type, a quotient constant of another
-/// kind) was declared before the package, which then cannot be added, or after it, declared
-/// twice; while the kernel's quotient rule reads the names.
+/// The kind of quotient constant a name of the quotient package is (`Quot`, `Quot.mk`,
+/// `Quot.lift`, `Quot.ind`): an export that holds the package holds them as its constants of
+/// these kinds (`build_env`, spec 014 FR20).
 pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
     if name == n.quot {
         Some(QuotKind::Type)
@@ -168,24 +173,6 @@ pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
         Some(QuotKind::Ind)
     } else {
         None
-    }
-}
-
-/// Rejects declaring constant `name` as anything but the quotient constant of its kind when it
-/// is a name of the quotient package ([`quot_kind_of`]); `quot` is the kind the declaration
-/// gives it, if it is a quotient constant.
-pub fn check_not_quot_name(
-    n: &Names,
-    st: &impl Terms,
-    name: NameId,
-    quot: Option<QuotKind>,
-) -> crate::tc::R<()> {
-    match quot_kind_of(n, name) {
-        Some(k) if quot != Some(k) => crate::tc::reject(format!(
-            "'{}' is a name of the quotient package and is declared as something else",
-            st.name_to_string(name)
-        )),
-        _ => Ok(()),
     }
 }
 
