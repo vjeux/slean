@@ -18,7 +18,8 @@ pub const USAGE: &str =
       changed, removed in the target, unchanged, or unlocated (no source range). Prints a table
       per crate, then each changed and removed declaration with its module and lines; --crate
       keeps one crate, --diff prints both texts of each change. --write-compat holds each changed
-      declaration's ports on the target version (`>=V <decl> = pending`, a generated block at the
+      declaration's ports on the target version (`>=V <decl> = pending`, `<=V` for a target older than
+      the base, a generated block at the
       end of each crate's ports-compat.txt), so its compiled original runs there until re-ported.
       --callers lists the held ports whose Rust function Rust code still calls (those keep v4.36's
       behavior there: each must follow the target itself).
@@ -483,9 +484,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 036 FR2: holds each changed declaration's ports on the target version and later ones:
-/// a generated block of `>=<target> <decl> = pending` lines at the end of each crate's
-/// ports-compat.txt, replacing the block a previous run wrote (the lines outside it stay).
+/// spec 036 FR2: holds each changed declaration's ports on the target version and later ones (a
+/// target older than the base: on it and earlier ones): a generated block of
+/// `>=<target> <decl> = pending` (`<=<target>`) lines at the end of each crate's ports-compat.txt, replacing the block a previous run wrote (the lines outside it stay).
 /// When `only` is `Some(c)`, only crate `c` is updated; other crates' files stay untouched.
 fn write_compat_blocks(
     root: &Path,
@@ -544,8 +545,10 @@ fn write_compat_blocks(
             let mut sorted: Vec<&String> = entries;
             sorted.sort();
             sorted.dedup();
+            // a newer target holds there and after it; an older one there and before it
+            let op = if target < base { "<=" } else { ">=" };
             for e in sorted {
-                text.push_str(&format!(">={} {e} = pending\n", target.minor_str()));
+                text.push_str(&format!("{op}{} {e} = pending\n", target.minor_str()));
             }
             text.push_str(&end);
             text.push('\n');
@@ -1047,6 +1050,27 @@ mod helper_tests {
         assert!(init_after.contains(">=4.37 Init.NewDrift = pending"));
         let other_after = std::fs::read_to_string(meta_dir.join("ports-compat.txt")).unwrap();
         assert_eq!(other_after, other_before);
+
+        // spec 036 FR2: a target older than the base holds on it and earlier versions (`<=`): a
+        // `>=4.35` hold would also apply to 4.37
+        write_compat_blocks(
+            &tmp,
+            &held,
+            LeanMinor::V4_36,
+            LeanMinor::V4_35,
+            Some("slean-init"),
+        )
+        .unwrap();
+        let init_after = std::fs::read_to_string(init_dir.join("ports-compat.txt")).unwrap();
+        assert!(
+            init_after.contains("<=4.35 Init.NewDrift = pending"),
+            "{init_after}"
+        );
+        assert!(!init_after.contains(">=4.35"), "{init_after}");
+        assert!(
+            init_after.contains(">=4.37 Init.NewDrift = pending"),
+            "the 4.37 block stays"
+        );
 
         let _ = std::fs::remove_dir_all(&tmp);
     }
