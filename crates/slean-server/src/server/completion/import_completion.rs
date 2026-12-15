@@ -5,7 +5,6 @@
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::name_trie as trie_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -88,7 +87,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
             let parsed = slean_data::data::json_parse::parse(stdout.clone());
             let imports = match parsed.view() {
                 ExceptView::Ok { a0: j } => {
-                    let r = lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<
+                    let r = slean_data::data::json_from_to::array_from_json_q_as::<
                         Name,
                     >(
                         slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAME
@@ -172,20 +171,24 @@ pub fn find(
     let completion_pos = slean_data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, pos.clone());
     let items: Vec<CompletionItem> =
         if is_import_name_completion_request(header_stx.clone(), &completion_pos) {
-            trie_calls::to_array::<Name>(trie)
-                .iter()
-                .map(|n| item(support::name_to_string(n)))
-                .collect()
+            lean_obj::retype::<_, lean_obj::LArray<Name>>(slean_data::data::name_trie::to_array(
+                lean_obj::Value::into_obj(trie),
+            ))
+            .iter()
+            .map(|n| item(support::name_to_string(n)))
+            .collect()
         } else if is_import_cmd_completion_request(header_stx.clone(), &completion_pos) {
-            trie_calls::to_array::<Name>(trie)
-                .iter()
-                .map(|n| {
-                    item(LString::new(&format!(
-                        "import {}",
-                        support::name_to_string(n).as_str()
-                    )))
-                })
-                .collect()
+            lean_obj::retype::<_, lean_obj::LArray<Name>>(slean_data::data::name_trie::to_array(
+                lean_obj::Value::into_obj(trie),
+            ))
+            .iter()
+            .map(|n| {
+                item(LString::new(&format!(
+                    "import {}",
+                    support::name_to_string(n).as_str()
+                )))
+            })
+            .collect()
         } else {
             compute_partial_import_completions(header_stx, &completion_pos, trie)
                 .iter()

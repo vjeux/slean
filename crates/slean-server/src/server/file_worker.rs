@@ -1375,8 +1375,9 @@ pub(crate) fn report_snapshots_fast(
                 .clone()),
             ::lean_obj::retype(doc.init_snap().clone()),
         );
-        let root =
-            lean_calls::lean::language::basic::finished::<SnapshotTree>(LOption::none(), tree);
+        let root: lean_types::lean::language::basic::SnapshotTask<SnapshotTree> = lean_obj::retype(
+            slean_elab::language::basic::finished(LOption::none(), lean_obj::Value::into_obj(tree)),
+        );
         let mut st = Rs {
             has_blocked: false,
             all_info_trees: Vec::new(),
@@ -1924,8 +1925,8 @@ pub fn handle_post_request_special_cases(
             };
             let (doc, id, params) = (doc.get(), id.get(), params.get());
             let code_actions_of = |j: Json| {
-                lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<CodeAction>(
-                    lean_calls::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION
+                slean_data::data::json_from_to::array_from_json_q_as::<CodeAction>(
+                    slean_data::lean_globals::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION
                         .get()
                         .clone(),
                     j,
@@ -2288,8 +2289,7 @@ pub fn init_and_run_worker(
     if !slean_config::off("server-proof-cache") {
         slean_elab::proof_cache::set_read_only();
     }
-    use lean_calls::lean::data::lsp as lsp_calls;
-    let init_params = lsp_calls::communication::read_lsp_request_as::<
+    let init_params = slean_data::data::stream_io::read_lsp_request_as_typed::<
         lean_types::lean::data::lsp::init_shutdown::InitializeParams,
     >(
         i.clone(),
@@ -2301,7 +2301,7 @@ pub fn init_and_run_worker(
                 .into_obj(),
         ),
     )?;
-    let n = lsp_calls::communication::read_lsp_notification_as::<
+    let n = slean_data::data::stream_io::read_lsp_notification_as_typed::<
         lean_types::lean::data::lsp::extra::LeanDidOpenTextDocumentParams,
     >(
         i.clone(),

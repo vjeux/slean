@@ -489,6 +489,15 @@ fn lsp_read<T>(
     let r = read_lsp_header_port(h.clone()).and_then(|n| read(h, &n));
     r.map_err(|e| user_error(format!("Cannot read LSP {what}: {}", err_string(&e))))
 }
+/// [`read_lsp_request_as`] at the parameters' view, as lean-calls' `readLspRequestAs` is generic (spec
+/// 016 FR54: Rust callers call it directly; the export keeps the `Obj` signature).
+pub fn read_lsp_request_as_typed<T: Value>(
+    h: Stream,
+    expected_method: LString,
+    inst: FromJson<T>,
+) -> IoResult<Request<T>> {
+    read_lsp_request_as(h, expected_method, lean_obj::retype(inst)).map(lean_obj::retype)
+}
 /// `IO.FS.Stream.readLspRequestAs h expectedMethod α`.
 pub fn read_lsp_request_as(
     h: Stream,
@@ -498,6 +507,14 @@ pub fn read_lsp_request_as(
     lsp_read(&h, "request", |h, n| {
         read_request_as_u(h, n, expected_method, inst.as_obj())
     })
+}
+/// [`read_lsp_notification_as`] at the parameters' view (spec 016 FR54).
+pub fn read_lsp_notification_as_typed<T: Value>(
+    h: Stream,
+    expected_method: LString,
+    inst: FromJson<T>,
+) -> IoResult<Notification<T>> {
+    read_lsp_notification_as(h, expected_method, lean_obj::retype(inst)).map(lean_obj::retype)
 }
 /// `IO.FS.Stream.readLspNotificationAs h expectedMethod α`.
 pub fn read_lsp_notification_as(

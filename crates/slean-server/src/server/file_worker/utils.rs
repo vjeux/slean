@@ -13,7 +13,6 @@ use crate::support;
 use crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
 use lean_calls::init::data::byte_array::extra as byte_array_calls;
 use lean_calls::init::system::io as io_calls;
-use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_calls::lean_std::sync::mutex as mutex_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::monad::LeanRef;
@@ -167,7 +166,9 @@ pub fn editable_document_core_append_sticky_diagnostic(
         sticky.modify(|sticky_diags| {
             // `stickyDiags.filter (·.message.stripTags != diagnostic.message.stripTags)`.
             let kept = sticky_diags.foldl(
-                lean_calls::lean::data::persistent_array::empty(),
+                lean_obj::retype::<_, PersistentArray<InteractiveDiagnostic>>(
+                    slean_data::data::persistent_array::empty(),
+                ),
                 |acc, d| {
                     if strip(d).as_str() != text.as_str() {
                         acc.push(d.clone())
@@ -303,8 +304,14 @@ pub fn rpc_session_new(
     let bytes = io_calls::get_random_bytes(8)?;
     let new_id = byte_array_calls::to_u_int64_le_bang(&bytes);
     let objects = RpcObjectStore::mk(
-        phm::empty(&rpc_ref_beq(), &rpc_ref_hash()),
-        phm::empty(&usize_beq(), &usize_hash()),
+        lean_obj::retype(slean_data::data::persistent_hash_map::empty(
+            lean_obj::retype_ref(&rpc_ref_beq()),
+            lean_obj::retype_ref(&rpc_ref_hash()),
+        )),
+        lean_obj::retype(slean_data::data::persistent_hash_map::empty(
+            lean_obj::retype_ref(&usize_beq()),
+            lean_obj::retype_ref(&usize_hash()),
+        )),
         0,
         wire_format,
     );
@@ -358,8 +365,14 @@ pub fn rpc_session_keep_alive_time_ms() -> Nat {
 /// An empty `RpcObjectStore` (`{}`), for decoders that never read their store.
 pub(crate) fn empty_rpc_object_store() -> RpcObjectStore {
     RpcObjectStore::mk(
-        phm::empty(&rpc_ref_beq(), &rpc_ref_hash()),
-        phm::empty(&usize_beq(), &usize_hash()),
+        lean_obj::retype(slean_data::data::persistent_hash_map::empty(
+            lean_obj::retype_ref(&rpc_ref_beq()),
+            lean_obj::retype_ref(&rpc_ref_hash()),
+        )),
+        lean_obj::retype(slean_data::data::persistent_hash_map::empty(
+            lean_obj::retype_ref(&usize_beq()),
+            lean_obj::retype_ref(&usize_hash()),
+        )),
         0,
         RpcWireFormat::from_repr(0),
     )

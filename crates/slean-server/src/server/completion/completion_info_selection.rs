@@ -153,11 +153,11 @@ pub fn find_completion_infos_at(
             .into_obj()
     });
     let mut candidates: LArray<ContextualizedCompletionInfo> =
-        lean_calls::lean::elab::info_tree::util::fold_info(
+        lean_obj::Value::from_obj(slean_elab::info_tree::util::fold_info(
             go.into_obj(),
-            LArray::new(),
+            LArray::<lean_obj::Obj>::new().into_obj(),
             info_tree.clone(),
-        );
+        ));
     if candidates.is_empty() {
         candidates =
             crate::server::completion::synthetic_completion::exports::find_synthetic_completions(

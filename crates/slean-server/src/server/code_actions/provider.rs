@@ -328,11 +328,11 @@ pub fn hole_code_action_provider(
     });
     let tree = crate::server::snapshots::snapshot_info_tree(snap.clone());
     let holes: lean_obj::LArray<Prod<ContextInfo, TermInfo>> =
-        lean_calls::lean::elab::info_tree::util::fold_info(
+        lean_obj::Value::from_obj(slean_elab::info_tree::util::fold_info(
             f.into_obj(),
-            lean_obj::LArray::new(),
+            lean_obj::LArray::<lean_obj::Obj>::new().into_obj(),
             tree,
-        );
+        ));
     if holes.len() != 1 {
         return Ok(Vec::new());
     }
@@ -400,11 +400,11 @@ pub fn cmd_code_action_provider(
     });
     let tree = crate::server::snapshots::snapshot_info_tree(snap.clone());
     let cmds: lean_obj::LArray<Prod<ContextInfo, InfoTree>> =
-        lean_calls::lean::elab::info_tree::util::fold_info_tree(
-            lean_obj::LArray::new(),
+        lean_obj::Value::from_obj(slean_elab::info_tree::util::fold_info_tree(
+            lean_obj::LArray::<lean_obj::Obj>::new().into_obj(),
             f.into_obj(),
             tree,
-        );
+        ));
     let ext = crate::lean_globals::lean::server::code_actions::attr::CMD_CODE_ACTION_EXT.get();
     let default = Prod::new(
         lean_obj::LArray::new(),

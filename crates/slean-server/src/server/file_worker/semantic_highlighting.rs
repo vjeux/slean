@@ -570,10 +570,8 @@ pub fn collect_info_based_semantic_tokens(
         let info = lean_types::lean::elab::info_tree::types::Info::from_obj(a.next().unwrap());
         collect_info_based_semantic_tokens_lam_0(&info).into_obj()
     });
-    let nodes = lean_calls::lean::elab::info_tree::util::deepest_nodes::<LeanSemanticToken>(
-        p.into_obj(),
-        i,
-    );
+    let nodes: lean_types::List<LeanSemanticToken> =
+        lean_obj::retype(slean_elab::info_tree::util::deepest_nodes(p.into_obj(), i));
     LArray::from_vec(nodes.iter().cloned().collect())
 }
 

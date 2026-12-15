@@ -432,10 +432,12 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
         ),
         false,
     );
-    let finished = lean_calls::lean::language::basic::inst_inhabited_snapshot_task_default(
-        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
-            .get()
-            .clone(),
+    let finished = lean_obj::Value::from_obj(
+        slean_elab::derived::lean_language_inst_inhabited_snapshot_task_default(
+            slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
+                .get()
+                .clone(),
+        ),
     );
     let inner: TacticParsedSnapshotInner<TacticParsedSnapshot> = TacticParsedSnapshotInner::mk(
         snap,
@@ -445,9 +447,11 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
     );
     let raw = TransformedSnap::mk(
         inner,
-        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
-            .get()
-            .clone(),
+        lean_obj::retype(
+            slean_elab::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
+                .get()
+                .clone(),
+        ),
     );
     let v = TacticParsedSnapshot::mk(raw, lean_obj::LArray::new());
     let _ = pr::resolve(v, tac_snap.new());

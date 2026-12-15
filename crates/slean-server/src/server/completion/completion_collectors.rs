@@ -580,10 +580,9 @@ pub fn add_unresolved_completion_item_for_decl(
     let Some(c) = slean_meta::imports::environment_find_q(&env, decl_name) else {
         return Ok(Except::ok(unit()));
     };
-    use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
-    let kind = ehd_calls::get_completion_kind_for_decl(meta(m), &c)?;
-    let tags = ehd_calls::get_completion_tags_for_decl(meta(m), decl_name.clone())?;
-    let kind = completion_item_kind_of(kind);
+    use crate::server::completion::eligible_header_decls as ehd;
+    let kind = ehd::get_completion_kind_for_decl(meta(m), &c)?;
+    let tags = ehd::get_completion_tags_for_decl(meta(m), decl_name.clone())?;
     add_unresolved_completion_item(
         m,
         label,

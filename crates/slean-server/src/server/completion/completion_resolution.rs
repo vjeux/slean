@@ -4,7 +4,6 @@
 
 use crate::support;
 use lean_calls::init::data::format::basic as format_calls;
-use lean_calls::lean::declaration as decl_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -76,7 +75,7 @@ pub fn completion_item_resolve(
             CompletionIdentifierView::Const { decl_name } => {
                 slean_env::environment::find_q(env.clone(), decl_name.clone(), false)
                     .get()
-                    .map(decl_calls::r_type)
+                    .map(slean_data::vocab::declaration::ci_type)
             }
             CompletionIdentifierView::Fvar { id } => {
                 slean_data::vocab::local_context::find_q(lctx, id.clone())
