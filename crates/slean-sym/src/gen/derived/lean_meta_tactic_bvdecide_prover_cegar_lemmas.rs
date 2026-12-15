@@ -7,40 +7,29 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Tactic.BVDecide.ProcessHypResult.none.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_process_hyp_result_none_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_process_hyp_result_none_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.Tactic.BVDecide.ProcessHypResult.newHyps.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_process_hyp_result_new_hyps_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_process_hyp_result_new_hyps_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.Tactic.BVDecide.ProcessHypResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_process_hyp_result_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_process_hyp_result_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
+        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Meta.Tactic.BVDecide.ProcessHypResult.solved.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_process_hyp_result_solved_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_process_hyp_result_solved_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

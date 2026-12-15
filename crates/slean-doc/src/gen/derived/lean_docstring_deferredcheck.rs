@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Doc.instBEqDeferredCheckSite.beq`.
-pub fn lean_doc_inst_beq_deferred_check_site_beq(
-    a: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    b: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-) -> bool {
+pub fn lean_doc_inst_beq_deferred_check_site_beq(a: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+        b: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,26 +18,22 @@ lean_obj::import! {
     pap fn lean_doc_inst_beq_deferred_check_site_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed" / 2;
 }
 /// `Lean.Doc.instBEqDeferredCheckSite`: the closure over its one method.
-pub fn lean_doc_inst_beq_deferred_check_site()
--> lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
-    <lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::BEqApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(lean_obj::Value::into_obj(lean_doc_inst_beq_deferred_check_site_closure()))
+pub fn lean_doc_inst_beq_deferred_check_site() -> lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
+    <lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::BEqApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(
+        lean_obj::Value::into_obj(lean_doc_inst_beq_deferred_check_site_closure()))
 }
 /// `Lean.Doc.instInhabitedDeferredCheckSite.default`.
-pub fn lean_doc_inst_inhabited_deferred_check_site_default()
--> lean_types::lean::doc_string::deferred_check::DeferredCheckSite {
+pub fn lean_doc_inst_inhabited_deferred_check_site_default() -> lean_types::lean::doc_string::deferred_check::DeferredCheckSite {
     <lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value()
 }
 /// `Lean.Doc.instInhabitedDeferredCheckSite`: its default (a one-field class is its field).
-pub fn lean_doc_inst_inhabited_deferred_check_site() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(<lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value())
+pub fn lean_doc_inst_inhabited_deferred_check_site() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(
+        <lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value())
 }
 /// `Lean.Doc.instReprDeferredCheckSite.repr`.
-pub fn lean_doc_inst_repr_deferred_check_site_repr(
-    x: lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_inst_repr_deferred_check_site_repr(x: lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -46,70 +41,41 @@ lean_obj::import! {
     pap fn lean_doc_inst_repr_deferred_check_site_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprDeferredCheckSite_repr___boxed" / 2;
 }
 /// `Lean.Doc.instReprDeferredCheckSite`: the closure over its one method.
-pub fn lean_doc_inst_repr_deferred_check_site() -> lean_types::init::data::repr::Repr<
-    lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_doc_inst_repr_deferred_check_site_closure(),
-    ))
+pub fn lean_doc_inst_repr_deferred_check_site() -> lean_types::init::data::repr::Repr<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::data::repr::ReprApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(
+        lean_obj::Value::into_obj(lean_doc_inst_repr_deferred_check_site_closure()))
 }
 /// `Lean.Doc.DeferredCheckSite.moduleDoc.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_deferred_check_site_module_doc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_deferred_check_site_module_doc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.DeferredCheckSite.decl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_deferred_check_site_decl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_deferred_check_site_decl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.DeferredCheckSite.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_deferred_check_site_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_doc_deferred_check_site_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
+        x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone()]); i1_4 };
     x_6
+}
 }

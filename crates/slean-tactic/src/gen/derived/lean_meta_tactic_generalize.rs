@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedGeneralizeArg.default`.
-pub fn lean_meta_inst_inhabited_generalize_arg_default()
--> lean_types::lean::meta::tactic::generalize::GeneralizeArg {
+pub fn lean_meta_inst_inhabited_generalize_arg_default() -> lean_types::lean::meta::tactic::generalize::GeneralizeArg {
     <lean_types::lean::meta::tactic::generalize::GeneralizeArg as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedGeneralizeArg`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_generalize_arg()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::generalize::GeneralizeArg> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::generalize::GeneralizeArg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::generalize::GeneralizeArg>>::mk(<lean_types::lean::meta::tactic::generalize::GeneralizeArg as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_generalize_arg() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::generalize::GeneralizeArg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::generalize::GeneralizeArg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::generalize::GeneralizeArg>>::mk(
+        <lean_types::lean::meta::tactic::generalize::GeneralizeArg as Inhabited>::default_value())
+}
 }

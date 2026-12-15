@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Lsp.instInhabitedRpcRef.default`: a scalar constant.
 pub fn lean_lsp_inst_inhabited_rpc_ref_default() -> usize {
     0usize
@@ -25,7 +26,8 @@ lean_obj::import! {
 }
 /// `Lean.Lsp.instBEqRpcRef`: the closure over its one method.
 pub fn lean_lsp_inst_beq_rpc_ref() -> lean_types::init::prelude::BEq<lean_types::Boxed<usize>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<usize>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<usize>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_beq_rpc_ref_closure()))
+    <lean_types::init::prelude::BEq<lean_types::Boxed<usize>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<usize>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_beq_rpc_ref_closure()))
 }
 /// `Lean.Lsp.instHashableRpcRef.hash`: its one field's hash mixed into 0.
 pub fn lean_lsp_inst_hashable_rpc_ref_hash(x: usize) -> u64 {
@@ -36,42 +38,28 @@ lean_obj::import! {
     pap fn lean_lsp_inst_hashable_rpc_ref_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableRpcRef_hash___boxed" / 1;
 }
 /// `Lean.Lsp.instHashableRpcRef`: the closure over its one method.
-pub fn lean_lsp_inst_hashable_rpc_ref()
--> lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<usize>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_hashable_rpc_ref_closure()))
+pub fn lean_lsp_inst_hashable_rpc_ref() -> lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<usize>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_hashable_rpc_ref_closure()))
 }
 /// `Lean.Lsp.instFromJsonRpcWireFormat.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_wire_format_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-> {
-    except(<lean_types::Boxed<
-        lean_types::lean::server::rpc::basic::RpcWireFormat,
-    > as FromJson>::from_json::<Rt>(&x))
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>> {
+    except(<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat> as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonRpcWireFormat.fromJson`.
     pap fn lean_lsp_inst_from_json_rpc_wire_format_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcWireFormat`: the closure over its one method.
-pub fn lean_lsp_inst_from_json_rpc_wire_format()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_from_json_rpc_wire_format_closure(),
-    ))
+pub fn lean_lsp_inst_from_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_wire_format_closure()))
 }
 /// `Lean.Lsp.instToJsonRpcWireFormat.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_wire_format_to_json(
-    x: lean_types::lean::server::rpc::basic::RpcWireFormat,
-) -> lean_types::lean::data::json::basic::Json {
+        x: lean_types::lean::server::rpc::basic::RpcWireFormat) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
@@ -79,17 +67,9 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_wire_format_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcWireFormat`: the closure over its one method.
-pub fn lean_lsp_inst_to_json_rpc_wire_format()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_lsp_inst_to_json_rpc_wire_format_closure(),
-    ))
+pub fn lean_lsp_inst_to_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_wire_format_closure()))
 }
 /// `Lean.Server.instInhabitedWithRpcRef`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_inst_inhabited_with_rpc_ref<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
@@ -98,35 +78,25 @@ pub fn lean_server_inst_inhabited_with_rpc_ref<A2: lean_obj::Value>(x_2: A2) -> 
     x_3
 }
 /// `Lean.Server.instInhabitedWithRpcRef.default`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_inst_inhabited_with_rpc_ref_default<A2: lean_obj::Value>(
-    x_2: A2,
-) -> lean_obj::Obj {
+pub fn lean_server_inst_inhabited_with_rpc_ref_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = call_l_lean_server_instinhabitedwithrpcref_default_redarg(x_2.clone());
     x_3
 }
 /// `Lean.Lsp.RpcWireFormat.v1.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_rpc_wire_format_v1_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_rpc_wire_format_v1_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Lsp.RpcWireFormat.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_rpc_wire_format_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_lsp_rpc_wire_format_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Lsp.RpcWireFormat.v0.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_rpc_wire_format_v0_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_lsp_rpc_wire_format_v0_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

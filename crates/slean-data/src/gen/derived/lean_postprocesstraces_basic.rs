@@ -7,6 +7,7 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.PostprocessTraces.TraceTree.node.elim`: an eliminator (its IR's `case`).
     pub fn lean_postprocess_traces_trace_tree_node_elim<A2, A4>(x_2: A2, x_4: A4);
@@ -24,4 +25,5 @@ lean_types::lean_elim! {
     pub fn lean_postprocess_traces_trace_tree_leaf_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0, 1, 2, 3), 1 => (0), _ => unreachable
+}
 }

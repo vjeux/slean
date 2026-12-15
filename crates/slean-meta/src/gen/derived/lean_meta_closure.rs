@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Closure.instInhabitedToProcessElement.default`.
-pub fn lean_meta_closure_inst_inhabited_to_process_element_default()
--> lean_types::lean::meta::closure::ToProcessElement {
+pub fn lean_meta_closure_inst_inhabited_to_process_element_default() -> lean_types::lean::meta::closure::ToProcessElement {
     <lean_types::lean::meta::closure::ToProcessElement as Inhabited>::default_value()
 }
 /// `Lean.Meta.Closure.instInhabitedToProcessElement`: its default (a one-field class is its field).
-pub fn lean_meta_closure_inst_inhabited_to_process_element()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::closure::ToProcessElement> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::closure::ToProcessElement> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::closure::ToProcessElement>>::mk(<lean_types::lean::meta::closure::ToProcessElement as Inhabited>::default_value())
+pub fn lean_meta_closure_inst_inhabited_to_process_element() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::closure::ToProcessElement> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::closure::ToProcessElement> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::closure::ToProcessElement>>::mk(
+        <lean_types::lean::meta::closure::ToProcessElement as Inhabited>::default_value())
+}
 }

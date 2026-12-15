@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instInhabitedMaterializedDep.default`.
-pub fn lake_inst_inhabited_materialized_dep_default()
--> lean_types::lake::load::materialize::MaterializedDep {
+pub fn lake_inst_inhabited_materialized_dep_default() -> lean_types::lake::load::materialize::MaterializedDep {
     <lean_types::lake::load::materialize::MaterializedDep as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedMaterializedDep`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_materialized_dep()
--> lean_types::init::prelude::Inhabited<lean_types::lake::load::materialize::MaterializedDep> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::load::materialize::MaterializedDep> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::materialize::MaterializedDep>>::mk(<lean_types::lake::load::materialize::MaterializedDep as Inhabited>::default_value())
+pub fn lake_inst_inhabited_materialized_dep() -> lean_types::init::prelude::Inhabited<lean_types::lake::load::materialize::MaterializedDep> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::load::materialize::MaterializedDep> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::materialize::MaterializedDep>>::mk(
+        <lean_types::lake::load::materialize::MaterializedDep as Inhabited>::default_value())
+}
 }

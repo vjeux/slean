@@ -7,27 +7,33 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.RWState.nonOutput.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_non_output_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_non_output_elim<A2, A4>(
+        x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0), 2 => (0, 1), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.RWState.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_ctor_elim<A2, A3, A5>(
+        _x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0), 2 => (0, 1), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.RWState.normal.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_normal_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_normal_elim<A2, A4>(
+        x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0), 2 => (0, 1), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.RWState.output.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_output_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_server_file_worker_example_hover_0_lean_server_file_worker_hover_rwstate_output_elim<A2, A4>(
+        x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0), 2 => (0, 1), _ => unreachable
+}
 }

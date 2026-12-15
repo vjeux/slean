@@ -7,88 +7,70 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instReprAnsiMode.repr`.
-pub fn lake_inst_repr_ansi_mode_repr(
-    x: u8,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(
-        &<lean_types::lake::util::log::AnsiMode>::from_repr(x),
-        lean_types::derive::prec_of(prec),
-    )
+pub fn lake_inst_repr_ansi_mode_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&<lean_types::lake::util::log::AnsiMode>::from_repr(x), lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprAnsiMode.repr`.
     pap fn lake_inst_repr_ansi_mode_closure() -> lean_obj::closure::Closure = "l_Lake_instReprAnsiMode_repr___boxed" / 2;
 }
 /// `Lake.instReprAnsiMode`: the closure over its one method.
-pub fn lake_inst_repr_ansi_mode()
--> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>>>::mk(lean_obj::Value::into_obj(lake_inst_repr_ansi_mode_closure()))
+pub fn lake_inst_repr_ansi_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_ansi_mode_closure()))
 }
 /// `Lake.instInhabitedLog.default`.
 pub fn lake_inst_inhabited_log_default() -> lean_types::lake::util::log::Log {
     <lean_types::lake::util::log::Log as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedLog`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_log()
--> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Log>>::mk(<lean_types::lake::util::log::Log as Inhabited>::default_value())
+pub fn lake_inst_inhabited_log() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Log> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Log>>::mk(
+        <lean_types::lake::util::log::Log as Inhabited>::default_value())
 }
 /// `Lake.Log.instDecidableEqPos.decEq`.
 pub fn lake_log_inst_decidable_eq_pos_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-    DecEq::dec_eq(
-        <lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(a),
-        <lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(b),
-    )
+    DecEq::dec_eq(<lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(a),
+        <lean_types::lake::util::log::Pos as lean_obj::Value>::cast_ref(b))
 }
 /// `Lake.Log.instInhabitedPos.default`.
 pub fn lake_log_inst_inhabited_pos_default() -> lean_types::lake::util::log::Pos {
     <lean_types::lake::util::log::Pos as Inhabited>::default_value()
 }
 /// `Lake.Log.instInhabitedPos`: its default (a one-field class is its field).
-pub fn lake_log_inst_inhabited_pos()
--> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Pos>>::mk(<lean_types::lake::util::log::Pos as Inhabited>::default_value())
+pub fn lake_log_inst_inhabited_pos() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::Pos> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::Pos>>::mk(
+        <lean_types::lake::util::log::Pos as Inhabited>::default_value())
 }
 /// `Lake.instFromJsonLogEntry.fromJson`.
 pub fn lake_inst_from_json_log_entry_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_obj::Obj> {
     lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(
-        <lean_types::lake::util::log::LogEntry as FromJson>::from_json::<Rt>(&x),
-    )))
+        <lean_types::lake::util::log::LogEntry as FromJson>::from_json::<Rt>(&x))))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instFromJsonLogEntry.fromJson`.
     pap fn lake_inst_from_json_log_entry_closure() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogEntry_fromJson" / 1;
 }
 /// `Lake.instFromJsonLogEntry`: the closure over its one method.
-pub fn lake_inst_from_json_log_entry()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lake::util::log::LogEntry,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::lake::util::log::LogEntry,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::lake::util::log::LogEntry,
-    >>::mk(lean_obj::Value::into_obj(
-        lake_inst_from_json_log_entry_closure(),
-    ))
+pub fn lake_inst_from_json_log_entry() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::util::log::LogEntry> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::util::log::LogEntry> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lake::util::log::LogEntry>>::mk(
+        lean_obj::Value::into_obj(lake_inst_from_json_log_entry_closure()))
 }
 /// `Lake.instInhabitedLogEntry.default`.
 pub fn lake_inst_inhabited_log_entry_default() -> lean_types::lake::util::log::LogEntry {
     <lean_types::lake::util::log::LogEntry as Inhabited>::default_value()
 }
 /// `Lake.instInhabitedLogEntry`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_log_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::LogEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::LogEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::LogEntry>>::mk(<lean_types::lake::util::log::LogEntry as Inhabited>::default_value())
+pub fn lake_inst_inhabited_log_entry() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::log::LogEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::util::log::LogEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::log::LogEntry>>::mk(
+        <lean_types::lake::util::log::LogEntry as Inhabited>::default_value())
 }
 /// `Lake.instToJsonLogEntry.toJson`.
-pub fn lake_inst_to_json_log_entry_to_json(
-    x: &lean_obj::Obj,
-) -> lean_types::lean::data::json::basic::Json {
+pub fn lake_inst_to_json_log_entry_to_json(x: &lean_obj::Obj) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(<lean_types::lake::util::log::LogEntry as lean_obj::Value>::cast_ref(x))
 }
 lean_obj::import! {
@@ -96,37 +78,25 @@ lean_obj::import! {
     pap fn lake_inst_to_json_log_entry_closure() -> lean_obj::closure::Closure = "l_Lake_instToJsonLogEntry_toJson___boxed" / 1;
 }
 /// `Lake.instToJsonLogEntry`: the closure over its one method.
-pub fn lake_inst_to_json_log_entry()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::util::log::LogEntry>
-{
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::util::log::LogEntry> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::util::log::LogEntry>>::mk(lean_obj::Value::into_obj(lake_inst_to_json_log_entry_closure()))
+pub fn lake_inst_to_json_log_entry() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::util::log::LogEntry> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::util::log::LogEntry> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::util::log::LogEntry>>::mk(
+        lean_obj::Value::into_obj(lake_inst_to_json_log_entry_closure()))
 }
 /// `Lake.instFromJsonLogLevel.fromJson`.
 pub fn lake_inst_from_json_log_level_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {
-    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(<lean_types::Boxed<
-        lean_types::lake::util::log::LogLevel,
-    > as FromJson>::from_json::<Rt>(
-        &x
-    ))))
+        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
+        lean_obj::Obj> {
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(
+        <lean_types::Boxed<lean_types::lake::util::log::LogLevel> as FromJson>::from_json::<Rt>(&x))))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instFromJsonLogLevel.fromJson`.
     pap fn lake_inst_from_json_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogLevel_fromJson" / 1;
 }
 /// `Lake.instFromJsonLogLevel`: the closure over its one method.
-pub fn lake_inst_from_json_log_level()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::FromJson<
-        lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
-        lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-    >>::mk(lean_obj::Value::into_obj(
-        lake_inst_from_json_log_level_closure(),
-    ))
+pub fn lake_inst_from_json_log_level() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_from_json_log_level_closure()))
 }
 /// `Lake.instInhabitedLogLevel.default`: a scalar constant.
 pub fn lake_inst_inhabited_log_level_default() -> u8 {
@@ -138,43 +108,30 @@ pub fn lake_inst_inhabited_log_level() -> u8 {
 }
 /// `Lake.instOrdLogLevel.ord`.
 pub fn lake_inst_ord_log_level_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(
-        &<lean_types::lake::util::log::LogLevel>::from_repr(a),
-        &<lean_types::lake::util::log::LogLevel>::from_repr(b),
-    ))
+    lean_types::derive::lean_ordering(LeanOrd::ord(&<lean_types::lake::util::log::LogLevel>::from_repr(a),
+        &<lean_types::lake::util::log::LogLevel>::from_repr(b)))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instOrdLogLevel.ord`.
     pap fn lake_inst_ord_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdLogLevel_ord___boxed" / 2;
 }
 /// `Lake.instOrdLogLevel`: the closure over its one method.
-pub fn lake_inst_ord_log_level()
--> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>
-{
-    <lean_types::init::data::ord::basic::Ord<
-        lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-    > as lean_types::init::data::ord::basic::OrdApi<
-        lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-    >>::mk(lean_obj::Value::into_obj(lake_inst_ord_log_level_closure()))
+pub fn lake_inst_ord_log_level() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
+    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_ord_log_level_closure()))
 }
 /// `Lake.instReprLogLevel.repr`.
-pub fn lake_inst_repr_log_level_repr(
-    x: u8,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(
-        &<lean_types::lake::util::log::LogLevel>::from_repr(x),
-        lean_types::derive::prec_of(prec),
-    )
+pub fn lake_inst_repr_log_level_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&<lean_types::lake::util::log::LogLevel>::from_repr(x), lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprLogLevel.repr`.
     pap fn lake_inst_repr_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLogLevel_repr___boxed" / 2;
 }
 /// `Lake.instReprLogLevel`: the closure over its one method.
-pub fn lake_inst_repr_log_level()
--> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(lean_obj::Value::into_obj(lake_inst_repr_log_level_closure()))
+pub fn lake_inst_repr_log_level() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_log_level_closure()))
 }
 /// `Lake.instToJsonLogLevel.toJson`.
 pub fn lake_inst_to_json_log_level_to_json(x: u8) -> lean_types::lean::data::json::basic::Json {
@@ -185,63 +142,40 @@ lean_obj::import! {
     pap fn lake_inst_to_json_log_level_closure() -> lean_obj::closure::Closure = "l_Lake_instToJsonLogLevel_toJson___boxed" / 1;
 }
 /// `Lake.instToJsonLogLevel`: the closure over its one method.
-pub fn lake_inst_to_json_log_level() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-> {
-    <lean_types::lean::data::json::from_to_json::basic::ToJson<
-        lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
-        lean_types::Boxed<lean_types::lake::util::log::LogLevel>,
-    >>::mk(lean_obj::Value::into_obj(
-        lake_inst_to_json_log_level_closure(),
-    ))
+pub fn lake_inst_to_json_log_level() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lake::util::log::LogLevel>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lake::util::log::LogLevel>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_to_json_log_level_closure()))
 }
 /// `Lake.instOrdVerbosity.ord`.
 pub fn lake_inst_ord_verbosity_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(
-        &<lean_types::lake::util::log::Verbosity>::from_repr(a),
-        &<lean_types::lake::util::log::Verbosity>::from_repr(b),
-    ))
+    lean_types::derive::lean_ordering(LeanOrd::ord(&<lean_types::lake::util::log::Verbosity>::from_repr(a),
+        &<lean_types::lake::util::log::Verbosity>::from_repr(b)))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instOrdVerbosity.ord`.
     pap fn lake_inst_ord_verbosity_closure() -> lean_obj::closure::Closure = "l_Lake_instOrdVerbosity_ord___boxed" / 2;
 }
 /// `Lake.instOrdVerbosity`: the closure over its one method.
-pub fn lake_inst_ord_verbosity() -> lean_types::init::data::ord::basic::Ord<
-    lean_types::Boxed<lean_types::lake::util::log::Verbosity>,
-> {
-    <lean_types::init::data::ord::basic::Ord<
-        lean_types::Boxed<lean_types::lake::util::log::Verbosity>,
-    > as lean_types::init::data::ord::basic::OrdApi<
-        lean_types::Boxed<lean_types::lake::util::log::Verbosity>,
-    >>::mk(lean_obj::Value::into_obj(lake_inst_ord_verbosity_closure()))
+pub fn lake_inst_ord_verbosity() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> {
+    <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lake::util::log::Verbosity>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_ord_verbosity_closure()))
 }
 /// `Lake.instReprVerbosity.repr`.
-pub fn lake_inst_repr_verbosity_repr(
-    x: u8,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(
-        &<lean_types::lake::util::log::Verbosity>::from_repr(x),
-        lean_types::derive::prec_of(prec),
-    )
+pub fn lake_inst_repr_verbosity_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&<lean_types::lake::util::log::Verbosity>::from_repr(x), lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprVerbosity.repr`.
     pap fn lake_inst_repr_verbosity_closure() -> lean_obj::closure::Closure = "l_Lake_instReprVerbosity_repr___boxed" / 2;
 }
 /// `Lake.instReprVerbosity`: the closure over its one method.
-pub fn lake_inst_repr_verbosity()
--> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::Verbosity>>>::mk(lean_obj::Value::into_obj(lake_inst_repr_verbosity_closure()))
+pub fn lake_inst_repr_verbosity() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::Verbosity>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_verbosity_closure()))
 }
 /// `Lake.AnsiMode.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_ansi_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_ansi_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -288,11 +222,8 @@ pub fn lake_log_level_warning_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) 
     x_4.clone()
 }
 /// `Lake.LogLevel.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_log_level_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_log_level_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -307,11 +238,8 @@ pub fn lake_verbosity_normal_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -
     x_4.clone()
 }
 /// `Lake.Verbosity.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_verbosity_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_verbosity_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -341,112 +269,37 @@ pub fn lake_log_level_trace_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) ->
 pub fn lake_log_level_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_3: u8 = u8::from(
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
+    match x_3 as usize { 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(2); let x_5: u8 = u8::from(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
-    match x_3 as usize {
-        0 => {
-            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(2);
-            let x_5: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_4)),
-            );
-            match x_5 as usize {
-                0 => {
-                    let x_6: u8 = 3u8;
-                    x_6
-                }
-                1 => {
-                    let x_7: u8 = 2u8;
-                    x_7
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_9: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_8)),
-            );
-            match x_9 as usize {
-                0 => {
-                    let x_10: u8 = 1u8;
-                    x_10
-                }
-                1 => {
-                    let x_11: u8 = 0u8;
-                    x_11
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
+        match x_5 as usize { 0 => { let x_6: u8 = 3u8; x_6 } 1 => { let x_7: u8 = 2u8; x_7 } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_9: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)));
+        match x_9 as usize { 0 => { let x_10: u8 = 1u8; x_10 } 1 => { let x_11: u8 = 0u8; x_11 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lake.Verbosity.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_verbosity_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: u8 = u8::from(
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
+    match x_3 as usize { 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1); let x_5: u8 = u8::from(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
-    match x_3 as usize {
-        0 => {
-            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-            let x_5: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_4)),
-            );
-            match x_5 as usize {
-                0 => {
-                    let x_6: u8 = 2u8;
-                    x_6
-                }
-                1 => {
-                    let x_7: u8 = 1u8;
-                    x_7
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_8: u8 = 0u8;
-            x_8
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
+        match x_5 as usize { 0 => { let x_6: u8 = 2u8; x_6 } 1 => { let x_7: u8 = 1u8; x_7 } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_8: u8 = 0u8; x_8 } _ => unreachable!(
+        "a constructor the case lists") }
 }
 /// `Lake.Log.instDecidableEqPos`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_log_inst_decidable_eq_pos<A1: lean_obj::Value, A2: lean_obj::Value>(
-    x_1: &A1,
-    x_2: &A2,
-) -> bool {
+pub fn lake_log_inst_decidable_eq_pos<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_3: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
     (x_3) != 0
+}
 }

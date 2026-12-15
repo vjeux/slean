@@ -7,26 +7,23 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.instInhabitedJson.default`.
 pub fn lean_inst_inhabited_json_default() -> lean_types::lean::data::json::basic::Json {
     <lean_types::lean::data::json::basic::Json as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedJson`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_json()
--> lean_types::init::prelude::Inhabited<lean_types::lean::data::json::basic::Json> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::json::basic::Json> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::json::basic::Json>>::mk(<lean_types::lean::data::json::basic::Json as Inhabited>::default_value())
+pub fn lean_inst_inhabited_json() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json::basic::Json> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::data::json::basic::Json> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::json::basic::Json>>::mk(
+        <lean_types::lean::data::json::basic::Json as Inhabited>::default_value())
 }
 /// `Lean.instDecidableEqJsonNumber.decEq`.
-pub fn lean_inst_decidable_eq_json_number_dec_eq(
-    a: &lean_types::lean::data::json::basic::JsonNumber,
-    b: &lean_types::lean::data::json::basic::JsonNumber,
-) -> bool {
+pub fn lean_inst_decidable_eq_json_number_dec_eq(a: &lean_types::lean::data::json::basic::JsonNumber,
+        b: &lean_types::lean::data::json::basic::JsonNumber) -> bool {
     DecEq::dec_eq(a, b)
 }
 /// `Lean.instHashableJsonNumber.hash`.
-pub fn lean_inst_hashable_json_number_hash(
-    x: &lean_types::lean::data::json::basic::JsonNumber,
-) -> u64 {
+pub fn lean_inst_hashable_json_number_hash(x: &lean_types::lean::data::json::basic::JsonNumber) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -34,9 +31,9 @@ lean_obj::import! {
     pap fn lean_inst_hashable_json_number_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableJsonNumber_hash___boxed" / 1;
 }
 /// `Lean.instHashableJsonNumber`: the closure over its one method.
-pub fn lean_inst_hashable_json_number()
--> lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> {
-    <lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> as lean_types::init::prelude::HashableApi<lean_types::lean::data::json::basic::JsonNumber>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_json_number_closure()))
+pub fn lean_inst_hashable_json_number() -> lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> as lean_types::init::prelude::HashableApi<lean_types::lean::data::json::basic::JsonNumber>>::mk(
+        lean_obj::Value::into_obj(lean_inst_hashable_json_number_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.Json.num.elim`: an eliminator (its IR's `case`).
@@ -99,12 +96,10 @@ lean_types::lean_elim! {
     0 => k, 1 => ([s u8 0]), 5 => (0), _ => (0)
 }
 /// `Lean.instDecidableEqJsonNumber`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_decidable_eq_json_number<A1: lean_obj::Value, A2: lean_obj::Value>(
-    x_1: &A1,
-    x_2: &A2,
-) -> bool {
+pub fn lean_inst_decidable_eq_json_number<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: u8 = call_l_lean_instdecidableeqjsonnumber_deceq(x_1, x_2);
     (x_3) != 0
+}
 }

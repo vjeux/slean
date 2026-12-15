@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.DiscrTree.instBEqKey.beq`.
-pub fn lean_meta_discr_tree_inst_beq_key_beq(
-    a: &lean_types::lean::meta::discr_tree::types::Key,
-    b: &lean_types::lean::meta::discr_tree::types::Key,
-) -> bool {
+pub fn lean_meta_discr_tree_inst_beq_key_beq(a: &lean_types::lean::meta::discr_tree::types::Key,
+        b: &lean_types::lean::meta::discr_tree::types::Key) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,25 +18,22 @@ lean_obj::import! {
     pap fn lean_meta_discr_tree_inst_beq_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.DiscrTree.instBEqKey`: the closure over its one method.
-pub fn lean_meta_discr_tree_inst_beq_key()
--> lean_types::init::prelude::BEq<lean_types::lean::meta::discr_tree::types::Key> {
-    <lean_types::init::prelude::BEq<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(lean_obj::Value::into_obj(lean_meta_discr_tree_inst_beq_key_closure()))
+pub fn lean_meta_discr_tree_inst_beq_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::discr_tree::types::Key> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(
+        lean_obj::Value::into_obj(lean_meta_discr_tree_inst_beq_key_closure()))
 }
 /// `Lean.Meta.DiscrTree.instInhabitedKey.default`.
-pub fn lean_meta_discr_tree_inst_inhabited_key_default()
--> lean_types::lean::meta::discr_tree::types::Key {
+pub fn lean_meta_discr_tree_inst_inhabited_key_default() -> lean_types::lean::meta::discr_tree::types::Key {
     <lean_types::lean::meta::discr_tree::types::Key as Inhabited>::default_value()
 }
 /// `Lean.Meta.DiscrTree.instInhabitedKey`: its default (a one-field class is its field).
-pub fn lean_meta_discr_tree_inst_inhabited_key()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(<lean_types::lean::meta::discr_tree::types::Key as Inhabited>::default_value())
+pub fn lean_meta_discr_tree_inst_inhabited_key() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(
+        <lean_types::lean::meta::discr_tree::types::Key as Inhabited>::default_value())
 }
 /// `Lean.Meta.DiscrTree.instReprKey.repr`.
-pub fn lean_meta_discr_tree_inst_repr_key_repr(
-    x: lean_types::lean::meta::discr_tree::types::Key,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_meta_discr_tree_inst_repr_key_repr(x: lean_types::lean::meta::discr_tree::types::Key,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -45,9 +41,9 @@ lean_obj::import! {
     pap fn lean_meta_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_instReprKey_repr___boxed" / 2;
 }
 /// `Lean.Meta.DiscrTree.instReprKey`: the closure over its one method.
-pub fn lean_meta_discr_tree_inst_repr_key()
--> lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(lean_obj::Value::into_obj(lean_meta_discr_tree_inst_repr_key_closure()))
+pub fn lean_meta_discr_tree_inst_repr_key() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(
+        lean_obj::Value::into_obj(lean_meta_discr_tree_inst_repr_key_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.DiscrTree.Trie.node.elim`: an eliminator (its IR's `case`).
@@ -114,4 +110,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_discr_tree_trie_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
     0 => (0, 1), 1 => (0, 1), _ => unreachable
+}
 }

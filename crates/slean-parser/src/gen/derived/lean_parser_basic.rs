@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Parser.instBEqLeadingIdentBehavior.beq`.
-pub fn lean_parser_inst_beq_leading_ident_behavior_beq(
-    a: lean_types::lean::parser::basic::LeadingIdentBehavior,
-    b: lean_types::lean::parser::basic::LeadingIdentBehavior,
-) -> bool {
+pub fn lean_parser_inst_beq_leading_ident_behavior_beq(a: lean_types::lean::parser::basic::LeadingIdentBehavior,
+        b: lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,16 +18,9 @@ lean_obj::import! {
     pap fn lean_parser_inst_beq_leading_ident_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed" / 2;
 }
 /// `Lean.Parser.instBEqLeadingIdentBehavior`: the closure over its one method.
-pub fn lean_parser_inst_beq_leading_ident_behavior() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_parser_inst_beq_leading_ident_behavior_closure(),
-    ))
+pub fn lean_parser_inst_beq_leading_ident_behavior() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>>>::mk(
+        lean_obj::Value::into_obj(lean_parser_inst_beq_leading_ident_behavior_closure()))
 }
 /// `Lean.Parser.instInhabitedLeadingIdentBehavior.default`: a scalar constant.
 pub fn lean_parser_inst_inhabited_leading_ident_behavior_default() -> u8 {
@@ -39,10 +31,8 @@ pub fn lean_parser_inst_inhabited_leading_ident_behavior() -> u8 {
     lean_parser_inst_inhabited_leading_ident_behavior_default()
 }
 /// `Lean.Parser.instReprLeadingIdentBehavior.repr`.
-pub fn lean_parser_inst_repr_leading_ident_behavior_repr(
-    x: lean_types::lean::parser::basic::LeadingIdentBehavior,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_parser_inst_repr_leading_ident_behavior_repr(x: lean_types::lean::parser::basic::LeadingIdentBehavior,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -50,22 +40,13 @@ lean_obj::import! {
     pap fn lean_parser_inst_repr_leading_ident_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instReprLeadingIdentBehavior_repr___boxed" / 2;
 }
 /// `Lean.Parser.instReprLeadingIdentBehavior`: the closure over its one method.
-pub fn lean_parser_inst_repr_leading_ident_behavior() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_parser_inst_repr_leading_ident_behavior_closure(),
-    ))
+pub fn lean_parser_inst_repr_leading_ident_behavior() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>>>::mk(
+        lean_obj::Value::into_obj(lean_parser_inst_repr_leading_ident_behavior_closure()))
 }
 /// `Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq`.
-pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior_beq(
-    a: lean_types::lean::parser::basic::OrElseOnAntiquotBehavior,
-    b: lean_types::lean::parser::basic::OrElseOnAntiquotBehavior,
-) -> bool {
+pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior_beq(a: lean_types::lean::parser::basic::OrElseOnAntiquotBehavior,
+        b: lean_types::lean::parser::basic::OrElseOnAntiquotBehavior) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -73,32 +54,22 @@ lean_obj::import! {
     pap fn lean_parser_inst_beq_or_else_on_antiquot_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq___boxed" / 2;
 }
 /// `Lean.Parser.instBEqOrElseOnAntiquotBehavior`: the closure over its one method.
-pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_parser_inst_beq_or_else_on_antiquot_behavior_closure(),
-    ))
+pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>>>::mk(
+        lean_obj::Value::into_obj(lean_parser_inst_beq_or_else_on_antiquot_behavior_closure()))
 }
 /// `Lean.Parser.instInhabitedParserCategory.default`.
-pub fn lean_parser_inst_inhabited_parser_category_default()
--> lean_types::lean::parser::basic::ParserCategory {
+pub fn lean_parser_inst_inhabited_parser_category_default() -> lean_types::lean::parser::basic::ParserCategory {
     <lean_types::lean::parser::basic::ParserCategory as Inhabited>::default_value()
 }
 /// `Lean.Parser.instInhabitedParserCategory`: its default (a one-field class is its field).
-pub fn lean_parser_inst_inhabited_parser_category()
--> lean_types::init::prelude::Inhabited<lean_types::lean::parser::basic::ParserCategory> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::basic::ParserCategory> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::basic::ParserCategory>>::mk(<lean_types::lean::parser::basic::ParserCategory as Inhabited>::default_value())
+pub fn lean_parser_inst_inhabited_parser_category() -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::basic::ParserCategory> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::basic::ParserCategory> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::basic::ParserCategory>>::mk(
+        <lean_types::lean::parser::basic::ParserCategory as Inhabited>::default_value())
 }
 /// `Lean.Parser.instBEqRecoveryContext.beq`.
-pub fn lean_parser_inst_beq_recovery_context_beq(
-    a: &lean_types::lean::parser::basic::RecoveryContext,
-    b: &lean_types::lean::parser::basic::RecoveryContext,
-) -> bool {
+pub fn lean_parser_inst_beq_recovery_context_beq(a: &lean_types::lean::parser::basic::RecoveryContext,
+        b: &lean_types::lean::parser::basic::RecoveryContext) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -106,15 +77,13 @@ lean_obj::import! {
     pap fn lean_parser_inst_beq_recovery_context_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqRecoveryContext_beq___boxed" / 2;
 }
 /// `Lean.Parser.instBEqRecoveryContext`: the closure over its one method.
-pub fn lean_parser_inst_beq_recovery_context()
--> lean_types::init::prelude::BEq<lean_types::lean::parser::basic::RecoveryContext> {
-    <lean_types::init::prelude::BEq<lean_types::lean::parser::basic::RecoveryContext> as lean_types::init::prelude::BEqApi<lean_types::lean::parser::basic::RecoveryContext>>::mk(lean_obj::Value::into_obj(lean_parser_inst_beq_recovery_context_closure()))
+pub fn lean_parser_inst_beq_recovery_context() -> lean_types::init::prelude::BEq<lean_types::lean::parser::basic::RecoveryContext> {
+    <lean_types::init::prelude::BEq<lean_types::lean::parser::basic::RecoveryContext> as lean_types::init::prelude::BEqApi<lean_types::lean::parser::basic::RecoveryContext>>::mk(
+        lean_obj::Value::into_obj(lean_parser_inst_beq_recovery_context_closure()))
 }
 /// `Lean.Parser.instReprRecoveryContext.repr`.
-pub fn lean_parser_inst_repr_recovery_context_repr(
-    x: lean_types::lean::parser::basic::RecoveryContext,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_parser_inst_repr_recovery_context_repr(x: lean_types::lean::parser::basic::RecoveryContext,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -122,127 +91,77 @@ lean_obj::import! {
     pap fn lean_parser_inst_repr_recovery_context_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instReprRecoveryContext_repr___boxed" / 2;
 }
 /// `Lean.Parser.instReprRecoveryContext`: the closure over its one method.
-pub fn lean_parser_inst_repr_recovery_context()
--> lean_types::init::data::repr::Repr<lean_types::lean::parser::basic::RecoveryContext> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::parser::basic::RecoveryContext> as lean_types::init::data::repr::ReprApi<lean_types::lean::parser::basic::RecoveryContext>>::mk(lean_obj::Value::into_obj(lean_parser_inst_repr_recovery_context_closure()))
+pub fn lean_parser_inst_repr_recovery_context() -> lean_types::init::data::repr::Repr<lean_types::lean::parser::basic::RecoveryContext> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::parser::basic::RecoveryContext> as lean_types::init::data::repr::ReprApi<lean_types::lean::parser::basic::RecoveryContext>>::mk(
+        lean_obj::Value::into_obj(lean_parser_inst_repr_recovery_context_closure()))
 }
 /// `Lean.Parser.LeadingIdentBehavior.both.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_leading_ident_behavior_both_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_parser_leading_ident_behavior_both_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Parser.LeadingIdentBehavior.symbol.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_leading_ident_behavior_symbol_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_parser_leading_ident_behavior_symbol_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Parser.OrElseOnAntiquotBehavior.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_or_else_on_antiquot_behavior_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_parser_or_else_on_antiquot_behavior_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
+        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Parser.LeadingIdentBehavior.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_leading_ident_behavior_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_parser_leading_ident_behavior_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Parser.LeadingIdentBehavior.default.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_leading_ident_behavior_default_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_parser_leading_ident_behavior_default_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Parser.OrElseOnAntiquotBehavior.takeLongest.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_or_else_on_antiquot_behavior_take_longest_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_parser_or_else_on_antiquot_behavior_take_longest_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Parser.OrElseOnAntiquotBehavior.acceptLhs.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_or_else_on_antiquot_behavior_accept_lhs_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_parser_or_else_on_antiquot_behavior_accept_lhs_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Parser.OrElseOnAntiquotBehavior.merge.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_or_else_on_antiquot_behavior_merge_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_parser_or_else_on_antiquot_behavior_merge_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Parser.instDecidableEqRecoveryContext`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_inst_decidable_eq_recovery_context<A1: lean_obj::Value, A2: lean_obj::Value>(
-    x_1: &A1,
-    x_2: &A2,
-) -> bool {
+pub fn lean_parser_inst_decidable_eq_recovery_context<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
+        x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: u8 = call_l_lean_parser_instdecidableeqrecoverycontext_deceq(x_1, x_2);
     (x_3) != 0
 }
 /// `Lean.Parser.instDecidableEqRecoveryContext.decEq`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_parser_inst_decidable_eq_recovery_context_dec_eq<
-    A1: lean_obj::Value,
-    A2: lean_obj::Value,
->(
-    x_1: &A1,
-    x_2: &A2,
-) -> bool {
+pub fn lean_parser_inst_decidable_eq_recovery_context_dec_eq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
+        x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
     let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
     let x_5: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
     let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-    let x_7: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_3,
-        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
-        ),
-    );
-    (match x_7 as usize {
-        0 => x_7,
-        1 => {
-            let x_8: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                ) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_6)),
-            );
-            x_8
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }) != 0
+    let x_7: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_3)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5)));
+    (match x_7 as usize { 0 => {  x_7 } 1 => { let x_8: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))); x_8 } _ => unreachable!(
+        "a constructor the case lists") }) != 0
+}
 }

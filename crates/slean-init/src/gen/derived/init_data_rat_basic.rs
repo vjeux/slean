@@ -7,11 +7,10 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `instDecidableEqRat.decEq`.
-pub fn inst_decidable_eq_rat_dec_eq(
-    a: &lean_types::init::data::rat::basic::Rat,
-    b: &lean_types::init::data::rat::basic::Rat,
-) -> bool {
+pub fn inst_decidable_eq_rat_dec_eq(a: &lean_types::init::data::rat::basic::Rat,
+        b: &lean_types::init::data::rat::basic::Rat) -> bool {
     DecEq::dec_eq(a, b)
 }
 /// `instHashableRat.hash`.
@@ -23,7 +22,8 @@ lean_obj::import! {
     pap fn inst_hashable_rat_closure() -> lean_obj::closure::Closure = "l_instHashableRat_hash___boxed" / 1;
 }
 /// `instHashableRat`: the closure over its one method.
-pub fn inst_hashable_rat()
--> lean_types::init::prelude::Hashable<lean_types::init::data::rat::basic::Rat> {
-    <lean_types::init::prelude::Hashable<lean_types::init::data::rat::basic::Rat> as lean_types::init::prelude::HashableApi<lean_types::init::data::rat::basic::Rat>>::mk(lean_obj::Value::into_obj(inst_hashable_rat_closure()))
+pub fn inst_hashable_rat() -> lean_types::init::prelude::Hashable<lean_types::init::data::rat::basic::Rat> {
+    <lean_types::init::prelude::Hashable<lean_types::init::data::rat::basic::Rat> as lean_types::init::prelude::HashableApi<lean_types::init::data::rat::basic::Rat>>::mk(
+        lean_obj::Value::into_obj(inst_hashable_rat_closure()))
+}
 }

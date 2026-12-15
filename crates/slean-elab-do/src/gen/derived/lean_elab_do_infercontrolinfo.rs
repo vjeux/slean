@@ -7,21 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Do.instInhabitedControlInfo.default`.
-pub fn lean_elab_do_inst_inhabited_control_info_default()
--> lean_types::lean::elab::r#do::infer_control_info::ControlInfo {
+pub fn lean_elab_do_inst_inhabited_control_info_default() -> lean_types::lean::elab::r#do::infer_control_info::ControlInfo {
     <lean_types::lean::elab::r#do::infer_control_info::ControlInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.Do.instInhabitedControlInfo`: its default (a one-field class is its field).
-pub fn lean_elab_do_inst_inhabited_control_info() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::r#do::infer_control_info::ControlInfo,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::elab::r#do::infer_control_info::ControlInfo,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::elab::r#do::infer_control_info::ControlInfo,
-    >>::mk(
-        <lean_types::lean::elab::r#do::infer_control_info::ControlInfo as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_elab_do_inst_inhabited_control_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::infer_control_info::ControlInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::infer_control_info::ControlInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::r#do::infer_control_info::ControlInfo>>::mk(
+        <lean_types::lean::elab::r#do::infer_control_info::ControlInfo as Inhabited>::default_value())
+}
 }

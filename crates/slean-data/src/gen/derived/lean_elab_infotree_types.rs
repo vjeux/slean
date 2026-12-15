@@ -7,32 +7,28 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 /// `Lean.Elab.instInhabitedChoiceResolutionInfo.default`.
-pub fn lean_elab_inst_inhabited_choice_resolution_info_default()
--> lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo {
+pub fn lean_elab_inst_inhabited_choice_resolution_info_default() -> lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo {
     <lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedChoiceResolutionInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_choice_resolution_info() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo>>::mk(<lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_choice_resolution_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedCommandInfo.default`.
-pub fn lean_elab_inst_inhabited_command_info_default()
--> lean_types::lean::elab::info_tree::types::CommandInfo {
+pub fn lean_elab_inst_inhabited_command_info_default() -> lean_types::lean::elab::info_tree::types::CommandInfo {
     <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedCommandInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_command_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::CommandInfo>>::mk(<lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_command_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::CommandInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::CommandInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::CommandInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instReprDocElabKind.repr`.
-pub fn lean_elab_inst_repr_doc_elab_kind_repr(
-    x: lean_types::lean::elab::info_tree::types::DocElabKind,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_elab_inst_repr_doc_elab_kind_repr(x: lean_types::lean::elab::info_tree::types::DocElabKind,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -40,119 +36,97 @@ lean_obj::import! {
     pap fn lean_elab_inst_repr_doc_elab_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprDocElabKind_repr___boxed" / 2;
 }
 /// `Lean.Elab.instReprDocElabKind`: the closure over its one method.
-pub fn lean_elab_inst_repr_doc_elab_kind() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_elab_inst_repr_doc_elab_kind_closure(),
-    ))
+pub fn lean_elab_inst_repr_doc_elab_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::info_tree::types::DocElabKind>>>::mk(
+        lean_obj::Value::into_obj(lean_elab_inst_repr_doc_elab_kind_closure()))
 }
 /// `Lean.Elab.instInhabitedElabInfo.default`.
-pub fn lean_elab_inst_inhabited_elab_info_default()
--> lean_types::lean::elab::info_tree::types::ElabInfo {
+pub fn lean_elab_inst_inhabited_elab_info_default() -> lean_types::lean::elab::info_tree::types::ElabInfo {
     <lean_types::lean::elab::info_tree::types::ElabInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedElabInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_elab_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ElabInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ElabInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::ElabInfo>>::mk(<lean_types::lean::elab::info_tree::types::ElabInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_elab_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ElabInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::ElabInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::ElabInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::ElabInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedFieldInfo.default`.
-pub fn lean_elab_inst_inhabited_field_info_default()
--> lean_types::lean::elab::info_tree::types::FieldInfo {
+pub fn lean_elab_inst_inhabited_field_info_default() -> lean_types::lean::elab::info_tree::types::FieldInfo {
     <lean_types::lean::elab::info_tree::types::FieldInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedFieldInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_field_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::FieldInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::FieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::FieldInfo>>::mk(<lean_types::lean::elab::info_tree::types::FieldInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_field_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::FieldInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::FieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::FieldInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::FieldInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedInfo.default`.
 pub fn lean_elab_inst_inhabited_info_default() -> lean_types::lean::elab::info_tree::types::Info {
     <lean_types::lean::elab::info_tree::types::Info as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::Info> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::Info> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::Info>>::mk(<lean_types::lean::elab::info_tree::types::Info as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::Info> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::Info> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::Info>>::mk(
+        <lean_types::lean::elab::info_tree::types::Info as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedInfoState.default`.
-pub fn lean_elab_inst_inhabited_info_state_default()
--> lean_types::lean::elab::info_tree::types::InfoState {
+pub fn lean_elab_inst_inhabited_info_state_default() -> lean_types::lean::elab::info_tree::types::InfoState {
     <lean_types::lean::elab::info_tree::types::InfoState as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedInfoState`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_info_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::InfoState>>::mk(<lean_types::lean::elab::info_tree::types::InfoState as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_info_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::InfoState>>::mk(
+        <lean_types::lean::elab::info_tree::types::InfoState as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedInfoTree.default`.
-pub fn lean_elab_inst_inhabited_info_tree_default()
--> lean_types::lean::elab::info_tree::types::InfoTree {
+pub fn lean_elab_inst_inhabited_info_tree_default() -> lean_types::lean::elab::info_tree::types::InfoTree {
     <lean_types::lean::elab::info_tree::types::InfoTree as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedInfoTree`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_info_tree()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoTree> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoTree> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::InfoTree>>::mk(<lean_types::lean::elab::info_tree::types::InfoTree as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_info_tree() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoTree> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::InfoTree> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::InfoTree>>::mk(
+        <lean_types::lean::elab::info_tree::types::InfoTree as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedMacroExpansionInfo.default`.
-pub fn lean_elab_inst_inhabited_macro_expansion_info_default()
--> lean_types::lean::elab::info_tree::types::MacroExpansionInfo {
+pub fn lean_elab_inst_inhabited_macro_expansion_info_default() -> lean_types::lean::elab::info_tree::types::MacroExpansionInfo {
     <lean_types::lean::elab::info_tree::types::MacroExpansionInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedMacroExpansionInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_macro_expansion_info() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::info_tree::types::MacroExpansionInfo,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::elab::info_tree::types::MacroExpansionInfo,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::elab::info_tree::types::MacroExpansionInfo,
-    >>::mk(
-        <lean_types::lean::elab::info_tree::types::MacroExpansionInfo as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_elab_inst_inhabited_macro_expansion_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::MacroExpansionInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::MacroExpansionInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::MacroExpansionInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedPartialTermInfo.default`.
-pub fn lean_elab_inst_inhabited_partial_term_info_default()
--> lean_types::lean::elab::info_tree::types::PartialTermInfo {
+pub fn lean_elab_inst_inhabited_partial_term_info_default() -> lean_types::lean::elab::info_tree::types::PartialTermInfo {
     <lean_types::lean::elab::info_tree::types::PartialTermInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedPartialTermInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_partial_term_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::PartialTermInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::PartialTermInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::PartialTermInfo>>::mk(<lean_types::lean::elab::info_tree::types::PartialTermInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_partial_term_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::PartialTermInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::PartialTermInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::PartialTermInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::PartialTermInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedTacticInfo.default`.
-pub fn lean_elab_inst_inhabited_tactic_info_default()
--> lean_types::lean::elab::info_tree::types::TacticInfo {
+pub fn lean_elab_inst_inhabited_tactic_info_default() -> lean_types::lean::elab::info_tree::types::TacticInfo {
     <lean_types::lean::elab::info_tree::types::TacticInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedTacticInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_tactic_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TacticInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TacticInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::TacticInfo>>::mk(<lean_types::lean::elab::info_tree::types::TacticInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_tactic_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TacticInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TacticInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::TacticInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::TacticInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedTermInfo.default`.
-pub fn lean_elab_inst_inhabited_term_info_default()
--> lean_types::lean::elab::info_tree::types::TermInfo {
+pub fn lean_elab_inst_inhabited_term_info_default() -> lean_types::lean::elab::info_tree::types::TermInfo {
     <lean_types::lean::elab::info_tree::types::TermInfo as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedTermInfo`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_term_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TermInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TermInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::TermInfo>>::mk(<lean_types::lean::elab::info_tree::types::TermInfo as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_term_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TermInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TermInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::TermInfo>>::mk(
+        <lean_types::lean::elab::info_tree::types::TermInfo as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.dotId.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_dot_id_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Info.ctorElim`: an eliminator (its IR's `case`).
@@ -170,7 +144,8 @@ lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.errorName.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_error_name_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Info.ofMacroExpansionInfo.elim`: an eliminator (its IR's `case`).
@@ -182,13 +157,15 @@ lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.dot.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_dot_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.PartialContextInfo.commandCtx.elim`: an eliminator (its IR's `case`).
@@ -206,7 +183,8 @@ lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.fieldId.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_field_id_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Info.ofOptionInfo.elim`: an eliminator (its IR's `case`).
@@ -239,10 +217,7 @@ lean_types::lean_elim! {
     12 => (0), _ => (0)
 }
 /// `Lean.Elab.DocElabKind.codeBlock.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_doc_elab_kind_code_block_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_doc_elab_kind_code_block_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -250,7 +225,8 @@ lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.endSection.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_end_section_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.InfoTree.node.elim`: an eliminator (its IR's `case`).
@@ -259,10 +235,7 @@ lean_types::lean_elim! {
     2 => (0), _ => (0, 1)
 }
 /// `Lean.Elab.DocElabKind.role.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_doc_elab_kind_role_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_doc_elab_kind_role_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -312,7 +285,8 @@ lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.option.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_option_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.PartialContextInfo.autoImplicitCtx.elim`: an eliminator (its IR's `case`).
@@ -357,11 +331,8 @@ lean_types::lean_elim! {
     12 => (0), _ => (0)
 }
 /// `Lean.Elab.DocElabKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_doc_elab_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_doc_elab_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -375,33 +346,30 @@ lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.namespaceId.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_namespace_id_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.id.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_id_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.CompletionInfo.tactic.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_completion_info_tactic_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => ([o 0] [o 1] [s u8 0] [o 2]), _ => (0)
+    0 => (0, 1), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3]), 2 => (0, 1, 2, 3), 3 => (0, 1, 2, 3), 6 => (0, 1), 7 => (
+        [o 0] [o 1] [s u8 0] [o 2]), _ => (0)
 }
 /// `Lean.Elab.DocElabKind.command.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_doc_elab_kind_command_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_doc_elab_kind_command_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.DocElabKind.directive.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_doc_elab_kind_directive_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_doc_elab_kind_directive_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -410,4 +378,5 @@ lean_types::lean_elim! {
     pub fn lean_elab_info_of_fvar_alias_info_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     12 => (0), _ => (0)
+}
 }

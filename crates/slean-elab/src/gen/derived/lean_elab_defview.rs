@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.instBEqDefKind.beq`.
-pub fn lean_elab_inst_beq_def_kind_beq(
-    a: lean_types::lean::elab::def_view::DefKind,
-    b: lean_types::lean::elab::def_view::DefKind,
-) -> bool {
+pub fn lean_elab_inst_beq_def_kind_beq(a: lean_types::lean::elab::def_view::DefKind,
+        b: lean_types::lean::elab::def_view::DefKind) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,9 +18,9 @@ lean_obj::import! {
     pap fn lean_elab_inst_beq_def_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqDefKind_beq___boxed" / 2;
 }
 /// `Lean.Elab.instBEqDefKind`: the closure over its one method.
-pub fn lean_elab_inst_beq_def_kind()
--> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>> {
-    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>>>::mk(lean_obj::Value::into_obj(lean_elab_inst_beq_def_kind_closure()))
+pub fn lean_elab_inst_beq_def_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>>>::mk(
+        lean_obj::Value::into_obj(lean_elab_inst_beq_def_kind_closure()))
 }
 /// `Lean.Elab.instInhabitedDefKind.default`: a scalar constant.
 pub fn lean_elab_inst_inhabited_def_kind_default() -> u8 {
@@ -36,25 +35,21 @@ pub fn lean_elab_inst_inhabited_def_view_default() -> lean_types::lean::elab::de
     <lean_types::lean::elab::def_view::DefView as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedDefView`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_def_view()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::def_view::DefView>>::mk(<lean_types::lean::elab::def_view::DefView as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_def_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::def_view::DefView>>::mk(
+        <lean_types::lean::elab::def_view::DefView as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedDefViewElabHeaderData.default`.
-pub fn lean_elab_inst_inhabited_def_view_elab_header_data_default()
--> lean_types::lean::elab::def_view::DefViewElabHeaderData {
+pub fn lean_elab_inst_inhabited_def_view_elab_header_data_default() -> lean_types::lean::elab::def_view::DefViewElabHeaderData {
     <lean_types::lean::elab::def_view::DefViewElabHeaderData as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedDefViewElabHeaderData`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_def_view_elab_header_data()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefViewElabHeaderData> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefViewElabHeaderData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::def_view::DefViewElabHeaderData>>::mk(<lean_types::lean::elab::def_view::DefViewElabHeaderData as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_def_view_elab_header_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefViewElabHeaderData> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefViewElabHeaderData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::def_view::DefViewElabHeaderData>>::mk(
+        <lean_types::lean::elab::def_view::DefViewElabHeaderData as Inhabited>::default_value())
 }
 /// `Lean.Elab.DefKind.instance.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_def_kind_instance_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_def_kind_instance_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -64,43 +59,29 @@ pub fn lean_elab_def_kind_def_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) 
     x_4.clone()
 }
 /// `Lean.Elab.DefKind.theorem.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_def_kind_theorem_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_def_kind_theorem_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.DefKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_def_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_def_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Elab.DefKind.abbrev.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_def_kind_abbrev_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_def_kind_abbrev_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.DefKind.example.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_def_kind_example_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_def_kind_example_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.DefKind.opaque.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_def_kind_opaque_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_def_kind_opaque_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

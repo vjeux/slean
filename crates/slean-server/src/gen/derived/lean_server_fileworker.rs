@@ -7,45 +7,42 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Server.FileWorker.instInhabitedOutputMessage.default`.
-pub fn lean_server_file_worker_inst_inhabited_output_message_default()
--> lean_types::lean::server::file_worker::OutputMessage {
+pub fn lean_server_file_worker_inst_inhabited_output_message_default() -> lean_types::lean::server::file_worker::OutputMessage {
     <lean_types::lean::server::file_worker::OutputMessage as Inhabited>::default_value()
 }
 /// `Lean.Server.FileWorker.instInhabitedOutputMessage`: its default (a one-field class is its field).
-pub fn lean_server_file_worker_inst_inhabited_output_message()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::OutputMessage>>::mk(<lean_types::lean::server::file_worker::OutputMessage as Inhabited>::default_value())
+pub fn lean_server_file_worker_inst_inhabited_output_message() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::OutputMessage>>::mk(
+        <lean_types::lean::server::file_worker::OutputMessage as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo.default`.
-pub fn lean_server_file_worker_inst_inhabited_partial_handler_info_default()
--> lean_types::lean::server::file_worker::PartialHandlerInfo {
+pub fn lean_server_file_worker_inst_inhabited_partial_handler_info_default() -> lean_types::lean::server::file_worker::PartialHandlerInfo {
     <lean_types::lean::server::file_worker::PartialHandlerInfo as Inhabited>::default_value()
 }
 /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo`: its default (a one-field class is its field).
-pub fn lean_server_file_worker_inst_inhabited_partial_handler_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::PartialHandlerInfo>>::mk(<lean_types::lean::server::file_worker::PartialHandlerInfo as Inhabited>::default_value())
+pub fn lean_server_file_worker_inst_inhabited_partial_handler_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::PartialHandlerInfo>>::mk(
+        <lean_types::lean::server::file_worker::PartialHandlerInfo as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default`.
-pub fn lean_server_file_worker_inst_inhabited_report_snapshots_state_default()
--> lean_types::lean::server::file_worker::ReportSnapshotsState {
+pub fn lean_server_file_worker_inst_inhabited_report_snapshots_state_default() -> lean_types::lean::server::file_worker::ReportSnapshotsState {
     <lean_types::lean::server::file_worker::ReportSnapshotsState as Inhabited>::default_value()
 }
 /// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.instInhabitedReportSnapshotsState`: its default (a one-field class is its field).
-pub fn _private_lean_server_file_worker_0_lean_server_file_worker_inst_inhabited_report_snapshots_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::ReportSnapshotsState>
-{
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::server::file_worker::ReportSnapshotsState,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::server::file_worker::ReportSnapshotsState,
-    >>::mk(
-        <lean_types::lean::server::file_worker::ReportSnapshotsState as Inhabited>::default_value(),
-    )
+pub fn _private_lean_server_file_worker_0_lean_server_file_worker_inst_inhabited_report_snapshots_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::ReportSnapshotsState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::ReportSnapshotsState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::ReportSnapshotsState>>::mk(
+        <lean_types::lean::server::file_worker::ReportSnapshotsState as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`: `deriving TypeName`'s name of `Lean.Server.FileWorker.MemorizedInteractiveDiagnostics`.
-pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_3439114125_hyg_ctx_hyg_9()
--> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("MemorizedInteractiveDiagnostics"))
+pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_3439114125_hyg_ctx_hyg_9() -> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
+        "Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new(
+        "MemorizedInteractiveDiagnostics"))
+}
 }

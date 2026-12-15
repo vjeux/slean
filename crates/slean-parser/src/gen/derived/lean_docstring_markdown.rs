@@ -7,23 +7,23 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Doc.MarkdownM.instInhabitedInlineCtx.default`.
-pub fn lean_doc_markdown_m_inst_inhabited_inline_ctx_default()
--> lean_types::lean::doc_string::markdown::InlineCtx {
+pub fn lean_doc_markdown_m_inst_inhabited_inline_ctx_default() -> lean_types::lean::doc_string::markdown::InlineCtx {
     <lean_types::lean::doc_string::markdown::InlineCtx as Inhabited>::default_value()
 }
 /// `Lean.Doc.MarkdownM.instInhabitedInlineCtx`: its default (a one-field class is its field).
-pub fn lean_doc_markdown_m_inst_inhabited_inline_ctx()
--> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::InlineCtx> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::InlineCtx> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::markdown::InlineCtx>>::mk(<lean_types::lean::doc_string::markdown::InlineCtx as Inhabited>::default_value())
+pub fn lean_doc_markdown_m_inst_inhabited_inline_ctx() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::InlineCtx> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::InlineCtx> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::markdown::InlineCtx>>::mk(
+        <lean_types::lean::doc_string::markdown::InlineCtx as Inhabited>::default_value())
 }
 /// `Lean.Doc.instInhabitedMdRendererState.default`.
-pub fn lean_doc_inst_inhabited_md_renderer_state_default()
--> lean_types::lean::doc_string::markdown::MdRendererState {
+pub fn lean_doc_inst_inhabited_md_renderer_state_default() -> lean_types::lean::doc_string::markdown::MdRendererState {
     <lean_types::lean::doc_string::markdown::MdRendererState as Inhabited>::default_value()
 }
 /// `Lean.Doc.instInhabitedMdRendererState`: its default (a one-field class is its field).
-pub fn lean_doc_inst_inhabited_md_renderer_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::MdRendererState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::MdRendererState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::markdown::MdRendererState>>::mk(<lean_types::lean::doc_string::markdown::MdRendererState as Inhabited>::default_value())
+pub fn lean_doc_inst_inhabited_md_renderer_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::MdRendererState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::MdRendererState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::markdown::MdRendererState>>::mk(
+        <lean_types::lean::doc_string::markdown::MdRendererState as Inhabited>::default_value())
+}
 }

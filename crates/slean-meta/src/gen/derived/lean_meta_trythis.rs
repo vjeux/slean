@@ -7,25 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestion.default`.
-pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion_default()
--> lean_types::lean::meta::try_this::Suggestion {
+pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion_default() -> lean_types::lean::meta::try_this::Suggestion {
     <lean_types::lean::meta::try_this::Suggestion as Inhabited>::default_value()
 }
 /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestion`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::Suggestion> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::Suggestion> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::try_this::Suggestion>>::mk(<lean_types::lean::meta::try_this::Suggestion as Inhabited>::default_value())
+pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::Suggestion> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::Suggestion> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::try_this::Suggestion>>::mk(
+        <lean_types::lean::meta::try_this::Suggestion as Inhabited>::default_value())
 }
 /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionText.default`.
-pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion_text_default()
--> lean_types::lean::meta::try_this::SuggestionText {
+pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion_text_default() -> lean_types::lean::meta::try_this::SuggestionText {
     <lean_types::lean::meta::try_this::SuggestionText as Inhabited>::default_value()
 }
 /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionText`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion_text()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::SuggestionText> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::SuggestionText> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::try_this::SuggestionText>>::mk(<lean_types::lean::meta::try_this::SuggestionText as Inhabited>::default_value())
+pub fn lean_meta_tactic_try_this_inst_inhabited_suggestion_text() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::SuggestionText> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::try_this::SuggestionText> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::try_this::SuggestionText>>::mk(
+        <lean_types::lean::meta::try_this::SuggestionText as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Tactic.TryThis.SuggestionText.tsyntax.elim`: an eliminator (its IR's `case`).
@@ -44,4 +43,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_tactic_try_this_suggestion_text_string_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0), _ => unreachable
+}
 }

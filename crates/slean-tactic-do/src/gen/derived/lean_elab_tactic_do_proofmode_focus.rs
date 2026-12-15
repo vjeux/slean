@@ -7,15 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult.default`.
-pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_focus_result_default()
--> lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult {
+pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_focus_result_default() -> lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult {
     <lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult as Inhabited>::default_value()
 }
 /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult`: its default (a one-field class is its field).
-pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_focus_result()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult>>::mk(<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult as Inhabited>::default_value())
+pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_focus_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult>>::mk(
+        <lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult as Inhabited>::default_value())
+}
 }

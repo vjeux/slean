@@ -7,27 +7,23 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.CodeAction.instInhabitedCommandCodeActionEntry.default`.
-pub fn lean_code_action_inst_inhabited_command_code_action_entry_default()
--> lean_types::lean::server::code_actions::attr::CommandCodeActionEntry {
+pub fn lean_code_action_inst_inhabited_command_code_action_entry_default() -> lean_types::lean::server::code_actions::attr::CommandCodeActionEntry {
     <lean_types::lean::server::code_actions::attr::CommandCodeActionEntry as Inhabited>::default_value()
 }
 /// `Lean.CodeAction.instInhabitedCommandCodeActionEntry`: its default (a one-field class is its field).
-pub fn lean_code_action_inst_inhabited_command_code_action_entry()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::code_actions::attr::CommandCodeActionEntry,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry>>::mk(<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry as Inhabited>::default_value())
+pub fn lean_code_action_inst_inhabited_command_code_action_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry>>::mk(
+        <lean_types::lean::server::code_actions::attr::CommandCodeActionEntry as Inhabited>::default_value())
 }
 /// `Lean.CodeAction.instInhabitedCommandCodeActions.default`.
-pub fn lean_code_action_inst_inhabited_command_code_actions_default()
--> lean_types::lean::server::code_actions::attr::CommandCodeActions {
+pub fn lean_code_action_inst_inhabited_command_code_actions_default() -> lean_types::lean::server::code_actions::attr::CommandCodeActions {
     <lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value()
 }
 /// `Lean.CodeAction.instInhabitedCommandCodeActions`: its default (a one-field class is its field).
-pub fn lean_code_action_inst_inhabited_command_code_actions()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::code_actions::attr::CommandCodeActions,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActions>>::mk(<lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value())
+pub fn lean_code_action_inst_inhabited_command_code_actions() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActions> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActions>>::mk(
+        <lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value())
+}
 }

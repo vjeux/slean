@@ -67,290 +67,218 @@ mod lean_meta_tactic_grind_theorems;
 pub use lean_meta_tactic_grind_theorems::*;
 mod lean_meta_tactic_grind_types;
 pub use lean_meta_tactic_grind_types::*;
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )),
-    ));
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__1:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        lean_obj::Value::into_obj(lean_obj::LString::new("_inhabitedExprDummy"));
+static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("_inhabitedExprDummy"));
     x_1
 });
 /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__2:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__1
-            .get()
-            .clone();
+static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__1.get().clone();
     let x_2: lean_obj::Obj = call_l_lean_name_mkstr1(x_1.clone());
     x_2
 });
 /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__3:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__2
-            .get()
-            .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__2.get().clone();
     let x_3: lean_obj::Obj = call_l_lean_expr_const_override(x_2.clone(), x_1.clone());
     x_3
 });
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| {
-        let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE___CLOSED__0
-            .get()
-            .clone();
-        x_1
-    });
+static K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE___CLOSED__0.get().clone();
+    x_1
+});
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| {
-        let x_1: lean_obj::Obj =
-            lean_obj::Value::into_obj(pap_l_lean_meta_grind_instbeqematchdiagnode_beq_boxed_0());
-        x_1
-    });
+static K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_meta_grind_instbeqematchdiagnode_beq_boxed_0());
+    x_1
+});
 /// `Lean.Meta.Grind.instHashableEMatchDiagNode`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| {
-        let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE___CLOSED__0
-            .get()
-            .clone();
-        x_1
-    });
+static K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE___CLOSED__0.get().clone();
+    x_1
+});
 /// `Lean.Meta.Grind.instHashableEMatchDiagNode._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        lean_obj::Value::into_obj(pap_l_lean_meta_grind_insthashableematchdiagnode_hash_boxed_0());
+static K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_meta_grind_insthashableematchdiagnode_hash_boxed_0());
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = {
-        let i1_2: lean_obj::Obj =
-            K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__6
-                .get()
-                .clone();
-        i1_2
-    };
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i1_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__6.get().clone();
+        i1_2 };
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_0_boxed_0(),
-    );
+        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_0_boxed_0());
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__1:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_1_boxed_0(),
-    );
+        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_1_boxed_0());
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__2:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_2_boxed_0(),
-    );
+        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_2_boxed_0());
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__3:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_3_boxed_0(),
-    );
+        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_3_boxed_0());
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__4:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: u8 = 0u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_4_boxed_1(
-            x_2.clone(),
-        ),
-    );
+        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_4_boxed_1(x_2.clone()));
     x_3
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__5:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_5_boxed_1(
-            x_1.clone(),
-        ),
-    );
+        pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_5_boxed_1(x_1.clone()));
     x_2
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__6:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__5
-            .get()
-            .clone();
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__3
-            .get()
-            .clone();
-    let x_3: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__4
-            .get()
-            .clone();
-    let x_4: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__1
-            .get()
-            .clone();
-    let x_5: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    let x_6: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__2
-            .get()
-            .clone();
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__3.get().clone();
+    let x_3: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__4.get().clone();
+    let x_4: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__1.get().clone();
+    let x_5: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
+    let x_6: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__2.get().clone();
     let x_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(
-        0,
-        [
-            x_7.clone(),
-            x_6.clone(),
-            x_5.clone(),
-            x_4.clone(),
-            x_4.clone(),
-            x_3.clone(),
-            x_2.clone(),
-            x_3.clone(),
-            x_1.clone(),
-        ],
-        0,
-    )
-    .finish();
+    let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_6.clone(), x_5.clone(), x_4.clone(), x_4.clone(),
+        x_3.clone(), x_2.clone(), x_3.clone(), x_1.clone()], 0).finish();
     x_8
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__0:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        "(`Inhabited.default` for `IO.Error`)",
-    ));
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"));
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1:
-    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__0
-            .get()
-            .clone();
+static K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__0.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(18, [x_1.clone()], 0).finish();
     x_2
 });
 /// `Lean.Meta.Grind.instInhabitedTheorems.default._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = {
-        let i1_2: lean_obj::Obj =
-            K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__1
-                .get()
-                .clone();
-        i1_2
-    };
+static K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i1_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__1.get().clone();
+        i1_2 };
     x_1
 });
 /// `Lean.Meta.Grind.instInhabitedTheorems.default._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__0.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
     x_2
 });
 /// `Lean.Meta.Grind.instInhabitedTheorems.default._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__0
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone(), x_1.clone(), x_2.clone()], 0)
-            .finish();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__0.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone(), x_1.clone(), x_2.clone()],
+        0).finish();
     x_3
 });
 /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.instInhabitedTheorems.default.spec_0._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = { let i2_2: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__1.get().clone(); i2_2 };
+static K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i2_2: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__1.get().clone();
+        i2_2 };
     x_1
 });
 /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.instInhabitedTheorems.default.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = { let i3_2: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_MKEMPTYENTRIESARRAY___REDARG___CLOSED__0.get().clone(); i3_2 };
+static K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
+    let x_1: lean_obj::Obj = { let i3_2: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_MKEMPTYENTRIESARRAY___REDARG___CLOSED__0.get().clone();
+        i3_2 };
     x_1
 });
 /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Grind.instInhabitedTheorems.default.spec_0._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = K_L_LEAN_PERSISTENTHASHMAP_EMPTY___AT___00LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT_SPEC__0___REDARG___CLOSED__0.get().clone();
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
     x_2
 });
 /// `Lean.PersistentHashMap.mkEmptyEntriesArray._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_PERSISTENTHASHMAP_MKEMPTYENTRIESARRAY___REDARG___CLOSED__0: lean_obj::LeanLazy<
-    lean_obj::Obj,
-> = lean_obj::LeanLazy::new(|| {
+static K_L_LEAN_PERSISTENTHASHMAP_MKEMPTYENTRIESARRAY___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+        || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(2);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(32);
-    let x_3: lean_obj::Obj =
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone())
-                .to_u64()
-                .expect("a small size") as usize,
-            x_1.clone(),
-        ));
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone()).to_u64().expect("a small size") as usize,
+        x_1.clone()));
     x_3
 });
 lean_obj::import! {
-    fn call_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+    fn call_l_lean_expr_const_override(a0: lean_obj::Obj,
+        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn call_l_lean_expr_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_Expr_hash";
-    fn call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_AC_EqCnstrProof_ctorElim___redArg";
-    fn call_l_lean_meta_grind_arith_cutsat_eqcnstrproof_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim___redArg";
-    fn call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim___redArg";
-    fn call_l_lean_meta_grind_arith_linear_ineqcnstrproof_ctorelim_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim___redArg";
+    fn call_l_lean_meta_grind_ac_eqcnstrproof_ctorelim_redarg(a0: lean_obj::Obj,
+        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_AC_EqCnstrProof_ctorElim___redArg";
+    fn call_l_lean_meta_grind_arith_cutsat_eqcnstrproof_ctorelim_redarg(a0: lean_obj::Obj,
+        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim___redArg";
+    fn call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(a0: lean_obj::Obj,
+        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim___redArg";
+    fn call_l_lean_meta_grind_arith_linear_ineqcnstrproof_ctorelim_redarg(a0: lean_obj::Obj,
+        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim___redArg";
     fn call_l_lean_meta_grind_origin_key(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Grind_Origin_key";
     fn call_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn call_l_lean_name_reprprec(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_reprPrec";
-    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_grind_instreprcnstrrhs_repr_spec_0_spec_0_spec_2_spec_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Grind_instReprCnstrRHS_repr_spec__0_spec__0_spec__2_spec__3";
+    fn call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_grind_instreprcnstrrhs_repr_spec_0_spec_0_spec_2_spec_3(
+        a0: lean_obj::Obj, a1: lean_obj::Obj,
+        a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Grind_instReprCnstrRHS_repr_spec__0_spec__0_spec__2_spec__3";
     pap fn pap_l_lean_meta_grind_instbeqematchdiagnode_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq___boxed" / 2;
     pap fn pap_l_lean_meta_grind_insthashableematchdiagnode_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash___boxed" / 1;
     pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__0___boxed" / 13;
     pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__1___boxed" / 13;
     pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__2___boxed" / 1;
     pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__3___boxed" / 13;
-    pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_4_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__4___boxed" / 12;
-    pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_5_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__5___boxed" / 12;
+    pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_4_boxed_1(
+        a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__4___boxed" / 12;
+    pap fn pap_l_lean_meta_grind_instinhabitedsolverextension_default_redarg_lam_5_boxed_1(
+        a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__5___boxed" / 12;
+}
 }

@@ -7,27 +7,24 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.instInhabitedDecreasingBy.default`.
-pub fn lean_elab_inst_inhabited_decreasing_by_default()
--> lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy {
+pub fn lean_elab_inst_inhabited_decreasing_by_default() -> lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy {
     <lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedDecreasingBy`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_decreasing_by() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_decreasing_by() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>::mk(
+        <lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedPartialFixpoint.default`.
-pub fn lean_elab_inst_inhabited_partial_fixpoint_default()
--> lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint {
+pub fn lean_elab_inst_inhabited_partial_fixpoint_default() -> lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint {
     <lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedPartialFixpoint`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_partial_fixpoint() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_partial_fixpoint() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint>>::mk(
+        <lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedPartialFixpointType.default`: a scalar constant.
 pub fn lean_elab_inst_inhabited_partial_fixpoint_type_default() -> u8 {
@@ -38,57 +35,45 @@ pub fn lean_elab_inst_inhabited_partial_fixpoint_type() -> u8 {
     lean_elab_inst_inhabited_partial_fixpoint_type_default()
 }
 /// `Lean.Elab.instInhabitedTerminationBy.default`.
-pub fn lean_elab_inst_inhabited_termination_by_default()
--> lean_types::lean::elab::pre_definition::termination_hint::TerminationBy {
+pub fn lean_elab_inst_inhabited_termination_by_default() -> lean_types::lean::elab::pre_definition::termination_hint::TerminationBy {
     <lean_types::lean::elab::pre_definition::termination_hint::TerminationBy as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedTerminationBy`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_termination_by() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::pre_definition::termination_hint::TerminationBy,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_termination_by() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy>>::mk(
+        <lean_types::lean::elab::pre_definition::termination_hint::TerminationBy as Inhabited>::default_value())
 }
 /// `Lean.Elab.instInhabitedTerminationHints.default`.
-pub fn lean_elab_inst_inhabited_termination_hints_default()
--> lean_types::lean::elab::pre_definition::termination_hint::TerminationHints {
+pub fn lean_elab_inst_inhabited_termination_hints_default() -> lean_types::lean::elab::pre_definition::termination_hint::TerminationHints {
     <lean_types::lean::elab::pre_definition::termination_hint::TerminationHints as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedTerminationHints`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_termination_hints() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::pre_definition::termination_hint::TerminationHints,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints as Inhabited>::default_value())
+pub fn lean_elab_inst_inhabited_termination_hints() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints>>::mk(
+        <lean_types::lean::elab::pre_definition::termination_hint::TerminationHints as Inhabited>::default_value())
 }
 /// `Lean.Elab.PartialFixpointType.inductiveFixpoint.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_partial_fixpoint_type_inductive_fixpoint_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_partial_fixpoint_type_inductive_fixpoint_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.PartialFixpointType.coinductiveFixpoint.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_partial_fixpoint_type_coinductive_fixpoint_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_partial_fixpoint_type_coinductive_fixpoint_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Elab.PartialFixpointType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_partial_fixpoint_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_elab_partial_fixpoint_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Elab.PartialFixpointType.partialFixpoint.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_partial_fixpoint_type_partial_fixpoint_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_elab_partial_fixpoint_type_partial_fixpoint_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

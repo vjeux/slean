@@ -7,30 +7,23 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedAltVarNames.default`.
-pub fn lean_meta_inst_inhabited_alt_var_names_default()
--> lean_types::lean::meta::tactic::induction::AltVarNames {
+pub fn lean_meta_inst_inhabited_alt_var_names_default() -> lean_types::lean::meta::tactic::induction::AltVarNames {
     <lean_types::lean::meta::tactic::induction::AltVarNames as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedAltVarNames`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_alt_var_names()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::AltVarNames> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::AltVarNames> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::induction::AltVarNames>>::mk(<lean_types::lean::meta::tactic::induction::AltVarNames as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_alt_var_names() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::AltVarNames> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::AltVarNames> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::induction::AltVarNames>>::mk(
+        <lean_types::lean::meta::tactic::induction::AltVarNames as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedInductionSubgoal.default`.
-pub fn lean_meta_inst_inhabited_induction_subgoal_default()
--> lean_types::lean::meta::tactic::induction::InductionSubgoal {
+pub fn lean_meta_inst_inhabited_induction_subgoal_default() -> lean_types::lean::meta::tactic::induction::InductionSubgoal {
     <lean_types::lean::meta::tactic::induction::InductionSubgoal as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedInductionSubgoal`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_induction_subgoal()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::InductionSubgoal>
-{
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::meta::tactic::induction::InductionSubgoal,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::meta::tactic::induction::InductionSubgoal,
-    >>::mk(
-        <lean_types::lean::meta::tactic::induction::InductionSubgoal as Inhabited>::default_value(),
-    )
+pub fn lean_meta_inst_inhabited_induction_subgoal() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::InductionSubgoal> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::induction::InductionSubgoal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::induction::InductionSubgoal>>::mk(
+        <lean_types::lean::meta::tactic::induction::InductionSubgoal as Inhabited>::default_value())
+}
 }

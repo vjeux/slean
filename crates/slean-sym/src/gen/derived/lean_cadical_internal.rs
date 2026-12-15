@@ -7,10 +7,9 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Cadical.Internal.instHashableStatus.hash`.
-pub fn lean_cadical_internal_inst_hashable_status_hash(
-    x: lean_types::lean::cadical::internal::Status,
-) -> u64 {
+pub fn lean_cadical_internal_inst_hashable_status_hash(x: lean_types::lean::cadical::internal::Status) -> u64 {
     Hashable::hash(&x)
 }
 lean_obj::import! {
@@ -18,16 +17,9 @@ lean_obj::import! {
     pap fn lean_cadical_internal_inst_hashable_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_Internal_instHashableStatus_hash___boxed" / 1;
 }
 /// `Lean.Cadical.Internal.instHashableStatus`: the closure over its one method.
-pub fn lean_cadical_internal_inst_hashable_status() -> lean_types::init::prelude::Hashable<
-    lean_types::Boxed<lean_types::lean::cadical::internal::Status>,
-> {
-    <lean_types::init::prelude::Hashable<
-        lean_types::Boxed<lean_types::lean::cadical::internal::Status>,
-    > as lean_types::init::prelude::HashableApi<
-        lean_types::Boxed<lean_types::lean::cadical::internal::Status>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_cadical_internal_inst_hashable_status_closure(),
-    ))
+pub fn lean_cadical_internal_inst_hashable_status() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::cadical::internal::Status>>>::mk(
+        lean_obj::Value::into_obj(lean_cadical_internal_inst_hashable_status_closure()))
 }
 /// `Lean.Cadical.Internal.instInhabitedStatus.default`: a scalar constant.
 pub fn lean_cadical_internal_inst_inhabited_status_default() -> u8 {
@@ -38,10 +30,8 @@ pub fn lean_cadical_internal_inst_inhabited_status() -> u8 {
     lean_cadical_internal_inst_inhabited_status_default()
 }
 /// `Lean.Cadical.Internal.instReprStatus.repr`.
-pub fn lean_cadical_internal_inst_repr_status_repr(
-    x: lean_types::lean::cadical::internal::Status,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_cadical_internal_inst_repr_status_repr(x: lean_types::lean::cadical::internal::Status,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -49,47 +39,28 @@ lean_obj::import! {
     pap fn lean_cadical_internal_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_Internal_instReprStatus_repr___boxed" / 2;
 }
 /// `Lean.Cadical.Internal.instReprStatus`: the closure over its one method.
-pub fn lean_cadical_internal_inst_repr_status() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::cadical::internal::Status>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::cadical::internal::Status>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::cadical::internal::Status>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_cadical_internal_inst_repr_status_closure(),
-    ))
+pub fn lean_cadical_internal_inst_repr_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::cadical::internal::Status>>>::mk(
+        lean_obj::Value::into_obj(lean_cadical_internal_inst_repr_status_closure()))
 }
 /// `Lean.Cadical.Internal.Status.unsatisfiable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_unsatisfiable_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_cadical_internal_status_unsatisfiable_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Cadical.Internal.Status.unknown.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_unknown_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_cadical_internal_status_unknown_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Cadical.Internal.Status.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_cadical_internal_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Cadical.Internal.Status.satisfiable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_satisfiable_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_cadical_internal_status_satisfiable_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -97,70 +68,30 @@ pub fn lean_cadical_internal_status_satisfiable_elim<A2, A4: lean_obj::Value>(
 pub fn lean_cadical_internal_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: u8 = u8::from(
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
+    match x_3 as usize { 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1); let x_5: u8 = u8::from(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
-    match x_3 as usize {
-        0 => {
-            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-            let x_5: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_4)),
-            );
-            match x_5 as usize {
-                0 => {
-                    let x_6: u8 = 2u8;
-                    x_6
-                }
-                1 => {
-                    let x_7: u8 = 1u8;
-                    x_7
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_8: u8 = 0u8;
-            x_8
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
+        match x_5 as usize { 0 => { let x_6: u8 = 2u8; x_6 } 1 => { let x_7: u8 = 1u8; x_7 } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_8: u8 = 0u8; x_8 } _ => unreachable!(
+        "a constructor the case lists") }
 }
 /// `Lean.Cadical.Internal.instDecidableEqStatus`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_inst_decidable_eq_status<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
->(
-    x_1: A1,
-    x_2: A2,
-) -> bool {
+pub fn lean_cadical_internal_inst_decidable_eq_status<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
+        x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
     let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
-    let x_7: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_4,
-        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-        ),
-    );
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
+    let x_7: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)));
     (x_7) != 0
+}
 }

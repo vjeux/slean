@@ -7,32 +7,28 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instInhabitedSpecEntry.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_spec_entry_default()
--> lean_types::lean::compiler::lcnf::spec_info::SpecEntry {
+pub fn lean_compiler_lcnf_inst_inhabited_spec_entry_default() -> lean_types::lean::compiler::lcnf::spec_info::SpecEntry {
     <lean_types::lean::compiler::lcnf::spec_info::SpecEntry as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecEntry`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_spec_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecEntry>>::mk(<lean_types::lean::compiler::lcnf::spec_info::SpecEntry as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_inst_inhabited_spec_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecEntry>>::mk(
+        <lean_types::lean::compiler::lcnf::spec_info::SpecEntry as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecParamInfo.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_spec_param_info_default()
--> lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo {
+pub fn lean_compiler_lcnf_inst_inhabited_spec_param_info_default() -> lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo {
     <lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecParamInfo`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_spec_param_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>
-{
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_inst_inhabited_spec_param_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(
+        <lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.instReprSpecParamInfo.repr`.
-pub fn lean_compiler_lcnf_inst_repr_spec_param_info_repr(
-    x: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_compiler_lcnf_inst_repr_spec_param_info_repr(x: &lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -40,19 +36,18 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_repr_spec_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instReprSpecParamInfo`: the closure over its one method.
-pub fn lean_compiler_lcnf_inst_repr_spec_param_info()
--> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_spec_param_info_closure()))
+pub fn lean_compiler_lcnf_inst_repr_spec_param_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(
+        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_spec_param_info_closure()))
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecState.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_spec_state_default()
--> lean_types::lean::compiler::lcnf::spec_info::SpecState {
+pub fn lean_compiler_lcnf_inst_inhabited_spec_state_default() -> lean_types::lean::compiler::lcnf::spec_info::SpecState {
     <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecState`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_spec_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecState>>::mk(<lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_inst_inhabited_spec_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecState>>::mk(
+        <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim`: an eliminator (its IR's `case`).
@@ -89,4 +84,5 @@ lean_types::lean_elim! {
     pub fn lean_compiler_lcnf_spec_param_info_fixed_inst_elim<A2, A4>(x_2: &A2, x_4: A4);
     case x_2 borrowed, k x_4 owned;
     0 => ([s u8 0]), _ => k
+}
 }

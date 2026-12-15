@@ -7,95 +7,62 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Language.Snapshot.instInhabitedDiagnostics.default`.
-pub fn lean_language_snapshot_inst_inhabited_diagnostics_default()
--> lean_types::lean::language::basic::Diagnostics {
+pub fn lean_language_snapshot_inst_inhabited_diagnostics_default() -> lean_types::lean::language::basic::Diagnostics {
     <lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value()
 }
 /// `Lean.Language.Snapshot.instInhabitedDiagnostics`: its default (a one-field class is its field).
-pub fn lean_language_snapshot_inst_inhabited_diagnostics()
--> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::Diagnostics>>::mk(<lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value())
+pub fn lean_language_snapshot_inst_inhabited_diagnostics() -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::Diagnostics>>::mk(
+        <lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value())
 }
 /// `Lean.Language.SnapshotTask.instInhabitedReportingRange.default`.
-pub fn lean_language_snapshot_task_inst_inhabited_reporting_range_default()
--> lean_types::lean::language::basic::ReportingRange {
+pub fn lean_language_snapshot_task_inst_inhabited_reporting_range_default() -> lean_types::lean::language::basic::ReportingRange {
     <lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value()
 }
 /// `Lean.Language.SnapshotTask.instInhabitedReportingRange`: its default (a one-field class is its field).
-pub fn lean_language_snapshot_task_inst_inhabited_reporting_range()
--> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::ReportingRange>>::mk(<lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value())
+pub fn lean_language_snapshot_task_inst_inhabited_reporting_range() -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::ReportingRange>>::mk(
+        <lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value())
 }
 /// `Lean.Language.instInhabitedSnapshotTree.default`.
-pub fn lean_language_inst_inhabited_snapshot_tree_default()
--> lean_types::lean::language::basic::SnapshotTree {
+pub fn lean_language_inst_inhabited_snapshot_tree_default() -> lean_types::lean::language::basic::SnapshotTree {
     <lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value()
 }
 /// `Lean.Language.instInhabitedSnapshotTree`: its default (a one-field class is its field).
-pub fn lean_language_inst_inhabited_snapshot_tree()
--> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::SnapshotTree>>::mk(<lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value())
+pub fn lean_language_inst_inhabited_snapshot_tree() -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::SnapshotTree>>::mk(
+        <lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value())
 }
 /// `Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30`: `deriving TypeName`'s name of `Lean.Language.SnapshotTree`.
-pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30()
--> lean_types::init::prelude::Name {
+pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-                <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
-                ),
-                lean_obj::LString::new("Lean"),
-            ),
-            lean_obj::LString::new("Language"),
-        ),
-        lean_obj::LString::new("SnapshotTree"),
-    )
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
+        "Lean")), lean_obj::LString::new("Language")), lean_obj::LString::new("SnapshotTree"))
 }
 /// `Lean.Language.instInhabitedSnapshotTask`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_language_inst_inhabited_snapshot_task<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
+    let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
         let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_3: lean_obj::Obj =
-            K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0
-                .get()
-                .clone();
-        let i1_4: lean_obj::Obj =
-            lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
-            0,
-        )
-        .finish();
-        i1_5
-    };
+        let i1_3: lean_obj::Obj = K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0.get().clone();
+        let i1_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
+        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
+        0).finish(); i1_5 };
     x_3
 }
 /// `Lean.Language.instInhabitedSnapshotTask.default`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_language_inst_inhabited_snapshot_task_default<A2: lean_obj::Value>(
-    x_2: A2,
-) -> lean_obj::Obj {
+pub fn lean_language_inst_inhabited_snapshot_task_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
+    let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
         let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_3: lean_obj::Obj =
-            K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0
-                .get()
-                .clone();
-        let i1_4: lean_obj::Obj =
-            lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
-            0,
-        )
-        .finish();
-        i1_5
-    };
+        let i1_3: lean_obj::Obj = K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0.get().clone();
+        let i1_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
+        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
+        0).finish(); i1_5 };
     x_3
 }
 lean_types::lean_elim! {
@@ -123,19 +90,13 @@ lean_types::lean_elim! {
     1 => (0), _ => k
 }
 /// `Lean.Language.instInhabitedSnapshotTask.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_language_inst_inhabited_snapshot_task_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
+pub fn lean_language_inst_inhabited_snapshot_task_default_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj =
-        K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    let x_4: lean_obj::Obj =
-        lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(x_1.clone()));
-    let x_5: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone()], 0)
-            .finish();
+    let x_3: lean_obj::Obj = K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0.get().clone();
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(x_1.clone()));
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone()],
+        0).finish();
     x_5
+}
 }

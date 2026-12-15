@@ -7,15 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instInhabitedCasesAltInfo.default`.
-pub fn lean_inst_inhabited_cases_alt_info_default()
--> lean_types::lean::meta::cases_info::CasesAltInfo {
+pub fn lean_inst_inhabited_cases_alt_info_default() -> lean_types::lean::meta::cases_info::CasesAltInfo {
     <lean_types::lean::meta::cases_info::CasesAltInfo as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedCasesAltInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_cases_alt_info()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::cases_info::CasesAltInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::cases_info::CasesAltInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::cases_info::CasesAltInfo>>::mk(<lean_types::lean::meta::cases_info::CasesAltInfo as Inhabited>::default_value())
+pub fn lean_inst_inhabited_cases_alt_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::cases_info::CasesAltInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::cases_info::CasesAltInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::cases_info::CasesAltInfo>>::mk(
+        <lean_types::lean::meta::cases_info::CasesAltInfo as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.CasesAltInfo.ctorElim`: an eliminator (its IR's `case`).
@@ -34,4 +34,5 @@ lean_types::lean_elim! {
     pub fn lean_cases_alt_info_default_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0), _ => unreachable
+}
 }

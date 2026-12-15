@@ -7,75 +7,69 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_classify_result_default()
--> lean_types::lean::meta::sym::arith::types::ClassifyResult {
+pub fn lean_meta_sym_arith_inst_inhabited_classify_result_default() -> lean_types::lean::meta::sym::arith::types::ClassifyResult {
     <lean_types::lean::meta::sym::arith::types::ClassifyResult as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_classify_result()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::ClassifyResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::ClassifyResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::ClassifyResult>>::mk(<lean_types::lean::meta::sym::arith::types::ClassifyResult as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_classify_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::ClassifyResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::ClassifyResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::ClassifyResult>>::mk(
+        <lean_types::lean::meta::sym::arith::types::ClassifyResult as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedCommRing.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_comm_ring_default()
--> lean_types::lean::meta::sym::arith::types::CommRing {
+pub fn lean_meta_sym_arith_inst_inhabited_comm_ring_default() -> lean_types::lean::meta::sym::arith::types::CommRing {
     <lean_types::lean::meta::sym::arith::types::CommRing as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedCommRing`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_comm_ring()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommRing> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommRing> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::CommRing>>::mk(<lean_types::lean::meta::sym::arith::types::CommRing as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_comm_ring() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommRing> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommRing> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::CommRing>>::mk(
+        <lean_types::lean::meta::sym::arith::types::CommRing as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_comm_semiring_default()
--> lean_types::lean::meta::sym::arith::types::CommSemiring {
+pub fn lean_meta_sym_arith_inst_inhabited_comm_semiring_default() -> lean_types::lean::meta::sym::arith::types::CommSemiring {
     <lean_types::lean::meta::sym::arith::types::CommSemiring as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_comm_semiring()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommSemiring> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommSemiring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::CommSemiring>>::mk(<lean_types::lean::meta::sym::arith::types::CommSemiring as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_comm_semiring() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommSemiring> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommSemiring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::CommSemiring>>::mk(
+        <lean_types::lean::meta::sym::arith::types::CommSemiring as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedOrder.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_order_default()
--> lean_types::lean::meta::sym::arith::types::Order {
+pub fn lean_meta_sym_arith_inst_inhabited_order_default() -> lean_types::lean::meta::sym::arith::types::Order {
     <lean_types::lean::meta::sym::arith::types::Order as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedOrder`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_order()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Order> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Order> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Order>>::mk(<lean_types::lean::meta::sym::arith::types::Order as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_order() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Order> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Order> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Order>>::mk(
+        <lean_types::lean::meta::sym::arith::types::Order as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedRing.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_ring_default()
--> lean_types::lean::meta::sym::arith::types::Ring {
+pub fn lean_meta_sym_arith_inst_inhabited_ring_default() -> lean_types::lean::meta::sym::arith::types::Ring {
     <lean_types::lean::meta::sym::arith::types::Ring as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedRing`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_ring()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Ring> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Ring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Ring>>::mk(<lean_types::lean::meta::sym::arith::types::Ring as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_ring() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Ring> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Ring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Ring>>::mk(
+        <lean_types::lean::meta::sym::arith::types::Ring as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_semiring_default()
--> lean_types::lean::meta::sym::arith::types::Semiring {
+pub fn lean_meta_sym_arith_inst_inhabited_semiring_default() -> lean_types::lean::meta::sym::arith::types::Semiring {
     <lean_types::lean::meta::sym::arith::types::Semiring as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedSemiring`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_semiring()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Semiring> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Semiring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Semiring>>::mk(<lean_types::lean::meta::sym::arith::types::Semiring as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_semiring() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Semiring> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Semiring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Semiring>>::mk(
+        <lean_types::lean::meta::sym::arith::types::Semiring as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedState.default`.
-pub fn lean_meta_sym_arith_inst_inhabited_state_default()
--> lean_types::lean::meta::sym::arith::types::State {
+pub fn lean_meta_sym_arith_inst_inhabited_state_default() -> lean_types::lean::meta::sym::arith::types::State {
     <lean_types::lean::meta::sym::arith::types::State as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_sym_arith_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::State>>::mk(<lean_types::lean::meta::sym::arith::types::State as Inhabited>::default_value())
+pub fn lean_meta_sym_arith_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::State>>::mk(
+        <lean_types::lean::meta::sym::arith::types::State as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Sym.Arith.ClassifyResult.commRing.elim`: an eliminator (its IR's `case`).
@@ -112,4 +106,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_sym_arith_classify_result_non_comm_semiring_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     4 => k, _ => (0)
+}
 }

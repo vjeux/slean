@@ -7,25 +7,22 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.WidgetInstance`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243429567_hyg_ctx_hyg_1(
-    a: lean_types::lean::widget::types::WidgetInstance,
-    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
+        a: lean_types::lean::widget::types::WidgetInstance,
+        st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
     let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
-    let j = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
-    lean_obj::Obj::new_ctor(
-        0,
-        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
-        0,
-    )
-    .finish()
+    let j = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(
+        &a, &mut st);
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.WidgetInstance`'s `dec`.
 pub fn lean_widget_inst_rpc_encodable_widget_instance_dec_lean_widget_types_2243429567_hyg_ctx_hyg_1(
-    j: lean_types::lean::data::json::basic::Json,
-    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
-) -> lean_obj::Obj {
-    let r = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+        j: lean_types::lean::data::json::basic::Json,
+        st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(
+        &j, st);
     lean_obj::Value::into_obj(except(r))
+}
 }

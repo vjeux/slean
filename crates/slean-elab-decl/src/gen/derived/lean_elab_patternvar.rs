@@ -7,23 +7,23 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default`.
-pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_context_default()
--> lean_types::lean::elab::pattern_var::Context {
+pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_context_default() -> lean_types::lean::elab::pattern_var::Context {
     <lean_types::lean::elab::pattern_var::Context as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.CollectPatternVars.instInhabitedContext`: its default (a one-field class is its field).
-pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_context()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::Context> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pattern_var::Context>>::mk(<lean_types::lean::elab::pattern_var::Context as Inhabited>::default_value())
+pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_context() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::Context> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pattern_var::Context>>::mk(
+        <lean_types::lean::elab::pattern_var::Context as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState.default`.
-pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_state_default()
--> lean_types::lean::elab::pattern_var::State {
+pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_state_default() -> lean_types::lean::elab::pattern_var::State {
     <lean_types::lean::elab::pattern_var::State as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.CollectPatternVars.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pattern_var::State>>::mk(<lean_types::lean::elab::pattern_var::State as Inhabited>::default_value())
+pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pattern_var::State>>::mk(
+        <lean_types::lean::elab::pattern_var::State as Inhabited>::default_value())
+}
 }

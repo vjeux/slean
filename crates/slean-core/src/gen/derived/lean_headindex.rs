@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instBEqHeadIndex.beq`.
-pub fn lean_inst_beq_head_index_beq(
-    a: &lean_types::lean::head_index::HeadIndex,
-    b: &lean_types::lean::head_index::HeadIndex,
-) -> bool {
+pub fn lean_inst_beq_head_index_beq(a: &lean_types::lean::head_index::HeadIndex,
+        b: &lean_types::lean::head_index::HeadIndex) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,24 +18,22 @@ lean_obj::import! {
     pap fn lean_inst_beq_head_index_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqHeadIndex_beq___boxed" / 2;
 }
 /// `Lean.instBEqHeadIndex`: the closure over its one method.
-pub fn lean_inst_beq_head_index()
--> lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> {
-    <lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::BEqApi<lean_types::lean::head_index::HeadIndex>>::mk(lean_obj::Value::into_obj(lean_inst_beq_head_index_closure()))
+pub fn lean_inst_beq_head_index() -> lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> {
+    <lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::BEqApi<lean_types::lean::head_index::HeadIndex>>::mk(
+        lean_obj::Value::into_obj(lean_inst_beq_head_index_closure()))
 }
 /// `Lean.instInhabitedHeadIndex.default`.
 pub fn lean_inst_inhabited_head_index_default() -> lean_types::lean::head_index::HeadIndex {
     <lean_types::lean::head_index::HeadIndex as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedHeadIndex`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_head_index()
--> lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::InhabitedApi<lean_types::lean::head_index::HeadIndex>>::mk(<lean_types::lean::head_index::HeadIndex as Inhabited>::default_value())
+pub fn lean_inst_inhabited_head_index() -> lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::InhabitedApi<lean_types::lean::head_index::HeadIndex>>::mk(
+        <lean_types::lean::head_index::HeadIndex as Inhabited>::default_value())
 }
 /// `Lean.instReprHeadIndex.repr`.
-pub fn lean_inst_repr_head_index_repr(
-    x: lean_types::lean::head_index::HeadIndex,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_inst_repr_head_index_repr(x: lean_types::lean::head_index::HeadIndex,
+        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -44,9 +41,9 @@ lean_obj::import! {
     pap fn lean_inst_repr_head_index_closure() -> lean_obj::closure::Closure = "l_Lean_instReprHeadIndex_repr___boxed" / 2;
 }
 /// `Lean.instReprHeadIndex`: the closure over its one method.
-pub fn lean_inst_repr_head_index()
--> lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> as lean_types::init::data::repr::ReprApi<lean_types::lean::head_index::HeadIndex>>::mk(lean_obj::Value::into_obj(lean_inst_repr_head_index_closure()))
+pub fn lean_inst_repr_head_index() -> lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> as lean_types::init::data::repr::ReprApi<lean_types::lean::head_index::HeadIndex>>::mk(
+        lean_obj::Value::into_obj(lean_inst_repr_head_index_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.HeadIndex.const.elim`: an eliminator (its IR's `case`).
@@ -101,4 +98,5 @@ lean_types::lean_elim! {
     pub fn lean_head_index_lam_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0), 2 => (0), 3 => (0, 1), 4 => (0), _ => k
+}
 }

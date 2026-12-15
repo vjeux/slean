@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instBEqOwnedness.beq`.
-pub fn lean_compiler_lcnf_inst_beq_ownedness_beq(
-    a: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness,
-    b: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness,
-) -> bool {
+pub fn lean_compiler_lcnf_inst_beq_ownedness_beq(a: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness,
+        b: lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -19,74 +18,51 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_beq_ownedness_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instBEqOwnedness`: the closure over its one method.
-pub fn lean_compiler_lcnf_inst_beq_ownedness() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_compiler_lcnf_inst_beq_ownedness_closure(),
-    ))
+pub fn lean_compiler_lcnf_inst_beq_ownedness() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>>>::mk(
+        lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_ownedness_closure()))
 }
 /// `Lean.Compiler.LCNF.instInhabitedOwnedness.default`: a scalar constant.
 pub fn lean_compiler_lcnf_inst_inhabited_ownedness_default() -> u8 {
-    <lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness as Inhabited>::default_value()
-        as u8
+    <lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness as Inhabited>::default_value() as u8
 }
 /// `Lean.Compiler.LCNF.instInhabitedOwnedness`: its default (a one-field class is its field), a scalar constant.
 pub fn lean_compiler_lcnf_inst_inhabited_ownedness() -> u8 {
     lean_compiler_lcnf_inst_inhabited_ownedness_default()
 }
 /// `Lean.Compiler.LCNF.instInhabitedState.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_state_default()
--> lean_types::lean::compiler::lcnf::propagate_borrow::State {
+pub fn lean_compiler_lcnf_inst_inhabited_state_default() -> lean_types::lean::compiler::lcnf::propagate_borrow::State {
     <lean_types::lean::compiler::lcnf::propagate_borrow::State as Inhabited>::default_value()
 }
 /// `_private.Lean.Compiler.LCNF.PropagateBorrow.0.Lean.Compiler.LCNF.instInhabitedState`: its default (a one-field class is its field).
-pub fn _private_lean_compiler_lcnf_propagate_borrow_0_lean_compiler_lcnf_inst_inhabited_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::propagate_borrow::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::propagate_borrow::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::propagate_borrow::State>>::mk(<lean_types::lean::compiler::lcnf::propagate_borrow::State as Inhabited>::default_value())
+pub fn _private_lean_compiler_lcnf_propagate_borrow_0_lean_compiler_lcnf_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::propagate_borrow::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::propagate_borrow::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::propagate_borrow::State>>::mk(
+        <lean_types::lean::compiler::lcnf::propagate_borrow::State as Inhabited>::default_value())
 }
 /// `Lean.Compiler.LCNF.Ownedness.own.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_ownedness_own_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_ownedness_own_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.LCNF.Ownedness.bot.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_ownedness_bot_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_ownedness_bot_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.LCNF.Ownedness.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_ownedness_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_ownedness_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Compiler.LCNF.Ownedness.top.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_ownedness_top_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_ownedness_top_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Compiler.LCNF.Ownedness.borrow.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_ownedness_borrow_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_compiler_lcnf_ownedness_borrow_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

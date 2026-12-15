@@ -7,21 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.instInhabitedPreDefinition.default`.
-pub fn lean_elab_inst_inhabited_pre_definition_default()
--> lean_types::lean::elab::pre_definition::basic::PreDefinition {
+pub fn lean_elab_inst_inhabited_pre_definition_default() -> lean_types::lean::elab::pre_definition::basic::PreDefinition {
     <lean_types::lean::elab::pre_definition::basic::PreDefinition as Inhabited>::default_value()
 }
 /// `Lean.Elab.instInhabitedPreDefinition`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_pre_definition() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::elab::pre_definition::basic::PreDefinition,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::elab::pre_definition::basic::PreDefinition,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::elab::pre_definition::basic::PreDefinition,
-    >>::mk(
-        <lean_types::lean::elab::pre_definition::basic::PreDefinition as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_elab_inst_inhabited_pre_definition() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::basic::PreDefinition> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::basic::PreDefinition> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::basic::PreDefinition>>::mk(
+        <lean_types::lean::elab::pre_definition::basic::PreDefinition as Inhabited>::default_value())
+}
 }

@@ -7,23 +7,20 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default`.
-pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_default()
--> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp {
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_default() -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp {
     <lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp as Inhabited>::default_value()
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp as Inhabited>::default_value())
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>>::mk(
+        <lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp as Inhabited>::default_value())
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq`.
 pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_beq(
-    a: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-    b: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-) -> bool {
+        a: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+        b: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -31,21 +28,13 @@ lean_obj::import! {
     pap fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource`: the closure over its one method.
-pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source() -> lean_types::init::prelude::BEq<
-    lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure(),
-    ))
+pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(
+        lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure()))
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash`.
 pub fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_hash(
-    x: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-) -> u64 {
+        x: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> u64 {
     Hashable::hash(x)
 }
 lean_obj::import! {
@@ -53,41 +42,27 @@ lean_obj::import! {
     pap fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed" / 1;
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource`: the closure over its one method.
-pub fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source()
--> lean_types::init::prelude::Hashable<
-    lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-> {
-    <lean_types::init::prelude::Hashable<
-        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-    > as lean_types::init::prelude::HashableApi<
-        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure(),
-    ))
+pub fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(
+        lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure()))
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default`.
-pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source_default()
--> lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource {
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source_default() -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource {
     <lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource as Inhabited>::default_value()
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource as Inhabited>::default_value())
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(
+        <lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource as Inhabited>::default_value())
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget.default`.
-pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target_default()
--> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target {
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target_default() -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target {
     <lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target as Inhabited>::default_value()
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target as Inhabited>::default_value())
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target>>::mk(
+        <lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.ctorElim`: an eliminator (its IR's `case`).
@@ -96,31 +71,20 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0), 2 => (0), 3 => (0), _ => k
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.enumWithDefault.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_match_kind_enum_with_default_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_match_kind_enum_with_default_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+        x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-        let i1_5: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone(), i1_4.clone()]);
-        i1_5
-    };
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 };
     x_5
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.rewrite.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_dsimp_cache_id_rewrite_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_dsimp_cache_id_rewrite_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -131,10 +95,8 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0), 2 => (0), 3 => (0), _ => k
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.ac.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_simp_cache_id_ac_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_simp_cache_id_ac_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -181,51 +143,26 @@ lean_types::lean_elim! {
     0 => (0), 1 => (0), 2 => (0), 3 => (0), _ => k
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_match_kind_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_match_kind_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value,
+        A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-        let i1_5: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone(), i1_4.clone()]);
-        i1_5
-    };
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 };
     x_6
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_dsimp_cache_id_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_dsimp_cache_id_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
+        _x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_simp_cache_id_ctor_elim<
-    A2: lean_obj::Value,
-    A3,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_simp_cache_id_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
+        _x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -254,42 +191,27 @@ lean_types::lean_elim! {
     0 => (0), 1 => k, _ => unreachable
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId.rewrite.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_simp_cache_id_rewrite_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_simp_cache_id_rewrite_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.simpleEnum.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_match_kind_simple_enum_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_match_kind_simple_enum_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
+        x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
         let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
         let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-        let i1_5: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone(), i1_4.clone()]);
-        i1_5
-    };
+        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+        vec![i1_3.clone(), i1_4.clone()]); i1_5 };
     x_5
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId.reduction.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_tactic_bvdecide_normalize_dsimp_cache_id_reduction_elim<
-    A2,
-    A4: lean_obj::Value,
->(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_meta_tactic_bvdecide_normalize_dsimp_cache_id_reduction_elim<A2, A4: lean_obj::Value>(_x_2: A2,
+        x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

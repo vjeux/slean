@@ -7,25 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instReprInitTemplate.repr`.
-pub fn lake_inst_repr_init_template_repr(
-    x: u8,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(
-        &<lean_types::lake::cli::init::InitTemplate>::from_repr(x),
-        lean_types::derive::prec_of(prec),
-    )
+pub fn lake_inst_repr_init_template_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&<lean_types::lake::cli::init::InitTemplate>::from_repr(x), lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprInitTemplate.repr`.
     pap fn lake_inst_repr_init_template_closure() -> lean_obj::closure::Closure = "l_Lake_instReprInitTemplate_repr___boxed" / 2;
 }
 /// `Lake.instReprInitTemplate`: the closure over its one method.
-pub fn lake_inst_repr_init_template()
--> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>>
-{
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>>>::mk(lean_obj::Value::into_obj(lake_inst_repr_init_template_closure()))
+pub fn lake_inst_repr_init_template() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_init_template_closure()))
 }
 /// `Lake.InitTemplate.math.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_init_template_math_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
@@ -43,19 +37,13 @@ pub fn lake_init_template_lib_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) 
     x_4.clone()
 }
 /// `Lake.InitTemplate.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_init_template_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lake.InitTemplate.mathLax.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_math_lax_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lake_init_template_math_lax_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
@@ -68,107 +56,37 @@ pub fn lake_init_template_std_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) 
 pub fn lake_init_template_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_3: u8 = u8::from(
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
+    match x_3 as usize { 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(2); let x_5: u8 = u8::from(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
-    match x_3 as usize {
-        0 => {
-            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(2);
-            let x_5: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_4)),
-            );
-            match x_5 as usize {
-                0 => {
-                    let x_6: lean_obj::Obj = lean_obj::Obj::boxed(3);
-                    let x_7: u8 =
-                        u8::from(
-                            <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                                lean_obj::Obj,
-                            >::borrow(
-                                &x_1
-                            )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-                            ),
-                        );
-                    match x_7 as usize {
-                        0 => {
-                            let x_8: u8 = 4u8;
-                            x_8
-                        }
-                        1 => {
-                            let x_9: u8 = 3u8;
-                            x_9
-                        }
-                        _ => unreachable!("a constructor the case lists"),
-                    }
-                }
-                1 => {
-                    let x_10: u8 = 2u8;
-                    x_10
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        1 => {
-            let x_11: lean_obj::Obj = lean_obj::Obj::boxed(0);
-            let x_12: u8 = u8::from(
-                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_11)),
-            );
-            match x_12 as usize {
-                0 => {
-                    let x_13: u8 = 1u8;
-                    x_13
-                }
-                1 => {
-                    let x_14: u8 = 0u8;
-                    x_14
-                }
-                _ => unreachable!("a constructor the case lists"),
-            }
-        }
-        _ => unreachable!("a constructor the case lists"),
-    }
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
+        match x_5 as usize { 0 => { let x_6: lean_obj::Obj = lean_obj::Obj::boxed(3); let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)));
+        match x_7 as usize { 0 => { let x_8: u8 = 4u8; x_8 } 1 => { let x_9: u8 = 3u8; x_9 } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_10: u8 = 2u8; x_10 } _ => unreachable!(
+        "a constructor the case lists") } } 1 => { let x_11: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_12: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11)));
+        match x_12 as usize { 0 => { let x_13: u8 = 1u8; x_13 } 1 => { let x_14: u8 = 0u8; x_14 } _ => unreachable!(
+        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lake.instDecidableEqInitTemplate`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_decidable_eq_init_template<
-    A1: lean_types::BoxedScalar,
-    A2: lean_types::BoxedScalar,
->(
-    x_1: A1,
-    x_2: A2,
-) -> bool {
+pub fn lake_inst_decidable_eq_init_template<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
+        x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
     let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
-        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
-        o.unbox()
-            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
-    } as u64));
-    let x_7: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_4,
-        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-        ),
-    );
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        { let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5); o.unbox().unwrap_or_else(
+        || usize::from(o.tag().expect("an object"))) } as u64));
+    let x_7: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)));
     (x_7) != 0
+}
 }

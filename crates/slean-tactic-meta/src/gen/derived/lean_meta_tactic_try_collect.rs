@@ -7,26 +7,17 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_try_collector_inst_inhabited_ord_set<A2: lean_obj::Value, A3: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: &A3,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+pub fn lean_meta_try_collector_inst_inhabited_ord_set<A2: lean_obj::Value, A3: lean_obj::Value>(_x_2: &A2,
+        _x_3: &A3) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_try_collector_inst_inhabited_ord_set_default<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
->(
-    _x_2: &A2,
-    _x_3: &A3,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0
-        .get()
-        .clone();
+pub fn lean_meta_try_collector_inst_inhabited_ord_set_default<A2: lean_obj::Value, A3: lean_obj::Value>(_x_2: &A2,
+        _x_3: &A3) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0.get().clone();
     x_4
+}
 }

@@ -7,57 +7,68 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.other.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_other_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_other_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     3 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_ctor_elim<A2,
+        A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.false.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_false_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_false_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     3 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.success.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_success_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_success_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.notAnInvariantUse.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_not_an_invariant_use_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_not_an_invariant_use_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.true.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_true_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_true_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     3 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_ctor_elim<A2,
+        A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     3 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.punit.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_punit_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_punit_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     3 => (0), _ => k
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.unknownInvariantUse.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_unknown_invariant_use_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_unknown_invariant_use_elim<A2,
+        A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), _ => k
+}
 }

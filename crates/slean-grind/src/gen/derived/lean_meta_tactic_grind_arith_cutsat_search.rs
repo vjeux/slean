@@ -7,17 +7,15 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult.default`.
-pub fn lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result_default()
--> lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult {
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result_default() -> lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult {
     <lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result()
--> lean_types::init::prelude::Inhabited<
-    lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult,
-> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult>>::mk(<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as Inhabited>::default_value())
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult>>::mk(
+        <lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found.elim`: an eliminator (its IR's `case`).
@@ -42,4 +40,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_grind_arith_cutsat_find_int_val_result_dvd_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0), 2 => k, _ => unreachable
+}
 }

@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedDiagSummary.default`.
-pub fn lean_meta_inst_inhabited_diag_summary_default()
--> lean_types::lean::meta::diagnostics::DiagSummary {
+pub fn lean_meta_inst_inhabited_diag_summary_default() -> lean_types::lean::meta::diagnostics::DiagSummary {
     <lean_types::lean::meta::diagnostics::DiagSummary as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedDiagSummary`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_diag_summary()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::diagnostics::DiagSummary> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::diagnostics::DiagSummary> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::diagnostics::DiagSummary>>::mk(<lean_types::lean::meta::diagnostics::DiagSummary as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_diag_summary() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::diagnostics::DiagSummary> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::diagnostics::DiagSummary> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::diagnostics::DiagSummary>>::mk(
+        <lean_types::lean::meta::diagnostics::DiagSummary as Inhabited>::default_value())
+}
 }

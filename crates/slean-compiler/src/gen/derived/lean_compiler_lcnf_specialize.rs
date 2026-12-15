@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry.default`.
-pub fn lean_compiler_lcnf_specialize_inst_inhabited_cache_entry_default()
--> lean_types::lean::compiler::lcnf::specialize::CacheEntry {
+pub fn lean_compiler_lcnf_specialize_inst_inhabited_cache_entry_default() -> lean_types::lean::compiler::lcnf::specialize::CacheEntry {
     <lean_types::lean::compiler::lcnf::specialize::CacheEntry as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_specialize_inst_inhabited_cache_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::specialize::CacheEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::specialize::CacheEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::specialize::CacheEntry>>::mk(<lean_types::lean::compiler::lcnf::specialize::CacheEntry as Inhabited>::default_value())
+pub fn lean_compiler_lcnf_specialize_inst_inhabited_cache_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::specialize::CacheEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::specialize::CacheEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::specialize::CacheEntry>>::mk(
+        <lean_types::lean::compiler::lcnf::specialize::CacheEntry as Inhabited>::default_value())
+}
 }

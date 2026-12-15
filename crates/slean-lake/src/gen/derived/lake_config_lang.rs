@@ -7,31 +7,19 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lake.instReprConfigLang.repr`.
-pub fn lake_inst_repr_config_lang_repr(
-    x: u8,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(
-        &<lean_types::lake::config::lang::ConfigLang>::from_repr(x),
-        lean_types::derive::prec_of(prec),
-    )
+pub fn lake_inst_repr_config_lang_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&<lean_types::lake::config::lang::ConfigLang>::from_repr(x), lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprConfigLang.repr`.
     pap fn lake_inst_repr_config_lang_closure() -> lean_obj::closure::Closure = "l_Lake_instReprConfigLang_repr___boxed" / 2;
 }
 /// `Lake.instReprConfigLang`: the closure over its one method.
-pub fn lake_inst_repr_config_lang()
--> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>>
-{
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>,
-    >>::mk(lean_obj::Value::into_obj(
-        lake_inst_repr_config_lang_closure(),
-    ))
+pub fn lake_inst_repr_config_lang() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::config::lang::ConfigLang>>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_config_lang_closure()))
 }
 /// `Lake.ConfigLang.lean.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_config_lang_lean_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
@@ -39,11 +27,8 @@ pub fn lake_config_lang_lean_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -
     x_4.clone()
 }
 /// `Lake.ConfigLang.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_config_lang_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lake_config_lang_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
+        x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
@@ -51,4 +36,5 @@ pub fn lake_config_lang_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
 pub fn lake_config_lang_toml_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
 }

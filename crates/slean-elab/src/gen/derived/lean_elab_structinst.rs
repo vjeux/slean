@@ -7,75 +7,72 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Elab.Term.StructInst.instInhabitedExplicitSourceView.default`.
-pub fn lean_elab_term_struct_inst_inst_inhabited_explicit_source_view_default()
--> lean_types::lean::elab::struct_inst::ExplicitSourceView {
+pub fn lean_elab_term_struct_inst_inst_inhabited_explicit_source_view_default() -> lean_types::lean::elab::struct_inst::ExplicitSourceView {
     <lean_types::lean::elab::struct_inst::ExplicitSourceView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedExplicitSourceView`: its default (a one-field class is its field).
-pub fn lean_elab_term_struct_inst_inst_inhabited_explicit_source_view()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::ExplicitSourceView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::ExplicitSourceView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::ExplicitSourceView>>::mk(<lean_types::lean::elab::struct_inst::ExplicitSourceView as Inhabited>::default_value())
+pub fn lean_elab_term_struct_inst_inst_inhabited_explicit_source_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::ExplicitSourceView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::ExplicitSourceView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::ExplicitSourceView>>::mk(
+        <lean_types::lean::elab::struct_inst::ExplicitSourceView as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedFieldLHS.default`.
-pub fn lean_elab_term_struct_inst_inst_inhabited_field_lhs_default()
--> lean_types::lean::elab::struct_inst::FieldLHS {
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_lhs_default() -> lean_types::lean::elab::struct_inst::FieldLHS {
     <lean_types::lean::elab::struct_inst::FieldLHS as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedFieldLHS`: its default (a one-field class is its field).
-pub fn lean_elab_term_struct_inst_inst_inhabited_field_lhs()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldLHS> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldLHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::FieldLHS>>::mk(<lean_types::lean::elab::struct_inst::FieldLHS as Inhabited>::default_value())
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_lhs() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldLHS> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldLHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::FieldLHS>>::mk(
+        <lean_types::lean::elab::struct_inst::FieldLHS as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedFieldView.default`.
-pub fn lean_elab_term_struct_inst_inst_inhabited_field_view_default()
--> lean_types::lean::elab::struct_inst::FieldView {
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_view_default() -> lean_types::lean::elab::struct_inst::FieldView {
     <lean_types::lean::elab::struct_inst::FieldView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedFieldView`: its default (a one-field class is its field).
-pub fn lean_elab_term_struct_inst_inst_inhabited_field_view()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::FieldView>>::mk(<lean_types::lean::elab::struct_inst::FieldView as Inhabited>::default_value())
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::FieldView>>::mk(
+        <lean_types::lean::elab::struct_inst::FieldView as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedSourcesView.default`.
-pub fn lean_elab_term_struct_inst_inst_inhabited_sources_view_default()
--> lean_types::lean::elab::struct_inst::SourcesView {
+pub fn lean_elab_term_struct_inst_inst_inhabited_sources_view_default() -> lean_types::lean::elab::struct_inst::SourcesView {
     <lean_types::lean::elab::struct_inst::SourcesView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedSourcesView`: its default (a one-field class is its field).
-pub fn lean_elab_term_struct_inst_inst_inhabited_sources_view()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::SourcesView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::SourcesView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::SourcesView>>::mk(<lean_types::lean::elab::struct_inst::SourcesView as Inhabited>::default_value())
+pub fn lean_elab_term_struct_inst_inst_inhabited_sources_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::SourcesView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::SourcesView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::SourcesView>>::mk(
+        <lean_types::lean::elab::struct_inst::SourcesView as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedStructInstView.default`.
-pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default()
--> lean_types::lean::elab::struct_inst::StructInstView {
+pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default() -> lean_types::lean::elab::struct_inst::StructInstView {
     <lean_types::lean::elab::struct_inst::StructInstView as Inhabited>::default_value()
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedStructInstView`: its default (a one-field class is its field).
-pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_view()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::StructInstView>>::mk(<lean_types::lean::elab::struct_inst::StructInstView as Inhabited>::default_value())
+pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::StructInstView>>::mk(
+        <lean_types::lean::elab::struct_inst::StructInstView as Inhabited>::default_value())
 }
 /// `Lean.Elab.Term.StructInst.instInhabitedStructInstState.default`.
-pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_state_default()
--> lean_types::lean::elab::struct_inst::StructInstState {
+pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_state_default() -> lean_types::lean::elab::struct_inst::StructInstState {
     <lean_types::lean::elab::struct_inst::StructInstState as Inhabited>::default_value()
 }
 /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instInhabitedStructInstState`: its default (a one-field class is its field).
-pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_inst_inhabited_struct_inst_state()
--> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::StructInstState>>::mk(<lean_types::lean::elab::struct_inst::StructInstState as Inhabited>::default_value())
+pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_inst_inhabited_struct_inst_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::StructInstState>>::mk(
+        <lean_types::lean::elab::struct_inst::StructInstState as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.source.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_source_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_source_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1, 2, 3), 2 => (0), 3 => (0, 1, 2), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.term.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_term_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_term_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1, 2, 3), 2 => (0), 3 => (0, 1, 2), _ => unreachable
 }
@@ -105,13 +102,15 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.nested.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_nested_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_nested_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1, 2, 3), 2 => (0), 3 => (0, 1, 2), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_ctor_elim<A2, A3, A5>(_x_2: &A2,
+        x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), 1 => (0, 1, 2, 3), 2 => (0), 3 => (0, 1, 2), _ => unreachable
 }
@@ -123,7 +122,9 @@ lean_types::lean_elim! {
 }
 lean_types::lean_elim! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.proj.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_proj_elim<A2, A4>(x_2: A2, x_4: A4);
+    pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_proj_elim<A2, A4>(x_2: A2,
+        x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => (0, 1, 2, 3), 2 => (0), 3 => (0, 1, 2), _ => unreachable
+}
 }

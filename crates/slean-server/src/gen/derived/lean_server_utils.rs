@@ -7,13 +7,14 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Server.instInhabitedDocumentMeta.default`.
-pub fn lean_server_inst_inhabited_document_meta_default()
--> lean_types::lean::server::utils::DocumentMeta {
+pub fn lean_server_inst_inhabited_document_meta_default() -> lean_types::lean::server::utils::DocumentMeta {
     <lean_types::lean::server::utils::DocumentMeta as Inhabited>::default_value()
 }
 /// `Lean.Server.instInhabitedDocumentMeta`: its default (a one-field class is its field).
-pub fn lean_server_inst_inhabited_document_meta()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::utils::DocumentMeta>>::mk(<lean_types::lean::server::utils::DocumentMeta as Inhabited>::default_value())
+pub fn lean_server_inst_inhabited_document_meta() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::utils::DocumentMeta>>::mk(
+        <lean_types::lean::server::utils::DocumentMeta as Inhabited>::default_value())
+}
 }

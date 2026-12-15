@@ -7,11 +7,10 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.instBEqInternalExceptionId.beq`.
-pub fn lean_inst_beq_internal_exception_id_beq(
-    a: &lean_types::lean::internal_exception_id::InternalExceptionId,
-    b: &lean_types::lean::internal_exception_id::InternalExceptionId,
-) -> bool {
+pub fn lean_inst_beq_internal_exception_id_beq(a: &lean_types::lean::internal_exception_id::InternalExceptionId,
+        b: &lean_types::lean::internal_exception_id::InternalExceptionId) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -19,25 +18,17 @@ lean_obj::import! {
     pap fn lean_inst_beq_internal_exception_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqInternalExceptionId_beq___boxed" / 2;
 }
 /// `Lean.instBEqInternalExceptionId`: the closure over its one method.
-pub fn lean_inst_beq_internal_exception_id()
--> lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> {
-    <lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> as lean_types::init::prelude::BEqApi<lean_types::lean::internal_exception_id::InternalExceptionId>>::mk(lean_obj::Value::into_obj(lean_inst_beq_internal_exception_id_closure()))
+pub fn lean_inst_beq_internal_exception_id() -> lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> {
+    <lean_types::init::prelude::BEq<lean_types::lean::internal_exception_id::InternalExceptionId> as lean_types::init::prelude::BEqApi<lean_types::lean::internal_exception_id::InternalExceptionId>>::mk(
+        lean_obj::Value::into_obj(lean_inst_beq_internal_exception_id_closure()))
 }
 /// `Lean.instInhabitedInternalExceptionId.default`.
-pub fn lean_inst_inhabited_internal_exception_id_default()
--> lean_types::lean::internal_exception_id::InternalExceptionId {
+pub fn lean_inst_inhabited_internal_exception_id_default() -> lean_types::lean::internal_exception_id::InternalExceptionId {
     <lean_types::lean::internal_exception_id::InternalExceptionId as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedInternalExceptionId`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_internal_exception_id() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::internal_exception_id::InternalExceptionId,
-> {
-    <lean_types::init::prelude::Inhabited<
-        lean_types::lean::internal_exception_id::InternalExceptionId,
-    > as lean_types::init::prelude::InhabitedApi<
-        lean_types::lean::internal_exception_id::InternalExceptionId,
-    >>::mk(
-        <lean_types::lean::internal_exception_id::InternalExceptionId as Inhabited>::default_value(
-        ),
-    )
+pub fn lean_inst_inhabited_internal_exception_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::internal_exception_id::InternalExceptionId> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::internal_exception_id::InternalExceptionId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::internal_exception_id::InternalExceptionId>>::mk(
+        <lean_types::lean::internal_exception_id::InternalExceptionId as Inhabited>::default_value())
+}
 }

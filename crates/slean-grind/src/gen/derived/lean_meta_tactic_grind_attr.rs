@@ -7,6 +7,7 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.AttrKind.infer.elim`: an eliminator (its IR's `case`).
     pub fn lean_meta_grind_attr_kind_infer_elim<A2, A4>(x_2: A2, x_4: A4);
@@ -84,4 +85,5 @@ lean_types::lean_elim! {
     pub fn lean_meta_grind_attr_kind_inj_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => (0), 1 => ([s u8 0]), 5 => (0), 8 => ([s u8 0] [s u8 1]), 10 => ([s u8 0]), _ => k
+}
 }

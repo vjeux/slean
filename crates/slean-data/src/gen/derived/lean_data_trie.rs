@@ -7,6 +7,7 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+lean_types::lean_items! {
 lean_types::lean_elim! {
     /// `Lean.Data.Trie.leaf.elim`: an eliminator (its IR's `case`).
     pub fn lean_data_trie_leaf_elim<A3, A5>(x_3: A3, x_5: A5);
@@ -30,4 +31,5 @@ lean_types::lean_elim! {
     pub fn lean_data_trie_node1_elim<A3, A5>(x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), 1 => ([o 0] [s u8 0] [o 1]), 2 => (0, 1, 2), _ => unreachable
+}
 }

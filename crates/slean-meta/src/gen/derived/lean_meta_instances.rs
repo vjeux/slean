@@ -7,33 +7,32 @@ use super::*;
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedDefaultInstances.default`.
-pub fn lean_meta_inst_inhabited_default_instances_default()
--> lean_types::lean::meta::instances::DefaultInstances {
+pub fn lean_meta_inst_inhabited_default_instances_default() -> lean_types::lean::meta::instances::DefaultInstances {
     <lean_types::lean::meta::instances::DefaultInstances as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedDefaultInstances`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_default_instances()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::DefaultInstances> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::DefaultInstances> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::instances::DefaultInstances>>::mk(<lean_types::lean::meta::instances::DefaultInstances as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_default_instances() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::DefaultInstances> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::DefaultInstances> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::instances::DefaultInstances>>::mk(
+        <lean_types::lean::meta::instances::DefaultInstances as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedInstanceEntry.default`.
-pub fn lean_meta_inst_inhabited_instance_entry_default()
--> lean_types::lean::meta::instances::InstanceEntry {
+pub fn lean_meta_inst_inhabited_instance_entry_default() -> lean_types::lean::meta::instances::InstanceEntry {
     <lean_types::lean::meta::instances::InstanceEntry as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedInstanceEntry`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_instance_entry()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::InstanceEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::InstanceEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::instances::InstanceEntry>>::mk(<lean_types::lean::meta::instances::InstanceEntry as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_instance_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::InstanceEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::InstanceEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::instances::InstanceEntry>>::mk(
+        <lean_types::lean::meta::instances::InstanceEntry as Inhabited>::default_value())
 }
 /// `Lean.Meta.instInhabitedInstances.default`.
-pub fn lean_meta_inst_inhabited_instances_default() -> lean_types::lean::meta::instances::Instances
-{
+pub fn lean_meta_inst_inhabited_instances_default() -> lean_types::lean::meta::instances::Instances {
     <lean_types::lean::meta::instances::Instances as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedInstances`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_instances()
--> lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::Instances> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::Instances> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::instances::Instances>>::mk(<lean_types::lean::meta::instances::Instances as Inhabited>::default_value())
+pub fn lean_meta_inst_inhabited_instances() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::Instances> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::Instances> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::instances::Instances>>::mk(
+        <lean_types::lean::meta::instances::Instances as Inhabited>::default_value())
+}
 }
