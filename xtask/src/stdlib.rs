@@ -3122,6 +3122,28 @@ mod tests {
         assert_eq!(text, "_l_new___hyg_2 _l_old___hyg_1\n");
     }
 
+    /// spec 009 FR3, DEC-2: a release build aborts on a panic; the profiles we iterate and test with
+    /// (dev, gate, xtask) unwind, so their deliberate catches catch.
+    #[test]
+    fn release_aborts_and_the_iterating_profiles_unwind() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let toml = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let panic_of = |profile: &str| -> Option<String> {
+            let head = format!("[profile.{profile}]");
+            let at = toml.find(&head)? + head.len();
+            let body = &toml[at..];
+            let body = &body[..body.find("\n[").unwrap_or(body.len())];
+            body.lines()
+                .find_map(|l| l.trim().strip_prefix("panic = "))
+                .map(|v| v.trim_matches('"').to_string())
+        };
+        assert_eq!(panic_of("release").as_deref(), Some("abort"));
+        assert_eq!(panic_of("gate").as_deref(), Some("unwind"));
+        assert_eq!(panic_of("xtask").as_deref(), Some("unwind"));
+        // dev (and so test) keeps cargo's default, unwind.
+        assert_eq!(panic_of("dev"), None);
+    }
+
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local
     /// storage (the unstable flag with RUSTC_BOOTSTRAP for this build only, none of the binary's
     /// own flags), in a target directory of its own.
