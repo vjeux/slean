@@ -6017,6 +6017,18 @@ fn derived_exports(
                 if src.contains(&format!("call_{}(", words.join("_"))) {
                     own_red_arg.push((c.to_string(), decl.clone(), f.clone()));
                 }
+                // spec 016 FR63: a regular eliminator whose translation inlined its `_redArg` is
+                // written as one `lean_types::lean_elim!` invocation instead: the same function,
+                // its `case` as its layout (the entries and callees stay the translation's).
+                let src = if why == "an eliminator"
+                    && !ir_glue
+                    && !src.contains(&format!("call_{}(", words.join("_")))
+                    && let Some((m, _)) = lean_abi_gen::derive_lams::elim_macro(&d, &f, &lookup)
+                {
+                    m
+                } else {
+                    src
+                };
                 callees.insert(
                     decl.clone(),
                     (
@@ -6288,6 +6300,86 @@ fn derived_exports(
         }
         if !dropped {
             break;
+        }
+    }
+    // spec 016 FR64: a compiler-made function written above (a `_redArg` form, an `_at_`
+    // specialization) that nothing in the all-Rust link calls goes, entry and code: no kept
+    // written function's callee, no symbol slean's Rust names outside the derived functions and
+    // the export blocks (an `import!`, a `global!`, a string), no symbol downstream compiled code
+    // calls (porting/downstream-refs.tsv). Its IR stays in its module's .olean, which interpreted
+    // code calling it runs. Lambdas stay: an image's serialized closure finds its function by
+    // symbol.
+    {
+        let named = derived_free_references(std::path::Path::new("crates"));
+        let downstream: std::collections::BTreeSet<String> =
+            downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?
+                .into_values()
+                .flatten()
+                .collect();
+        let needed = |sym: &str| {
+            let boxed = format!("{sym}___boxed");
+            named.contains(sym)
+                || named.contains(&boxed)
+                || downstream.contains(sym)
+                || downstream.contains(&boxed)
+        };
+        let mut decls: Vec<String> = callees.keys().cloned().collect();
+        decls.sort();
+        loop {
+            let line_of = |entries: &std::collections::BTreeMap<&str, Vec<String>>,
+                           decl: &str,
+                           c: &str,
+                           f: &str| {
+                let base = format!("{decl} = derived::{f}");
+                let ir = format!("{base} (ir)");
+                entries[c]
+                    .iter()
+                    .find(|e| **e == base || **e == ir)
+                    .cloned()
+            };
+            let called: std::collections::BTreeSet<String> = decls
+                .iter()
+                .filter(|d| {
+                    let (c, f, _) = &callees[d.as_str()];
+                    line_of(&entries, d, c, f).is_some()
+                })
+                .flat_map(|d| callees[d.as_str()].2.iter())
+                .map(|s| s.strip_suffix("._boxed").unwrap_or(s).to_string())
+                .collect();
+            let mut dropped = false;
+            for decl in &decls {
+                let (c, f, _) = callees[decl.as_str()].clone();
+                let sym = slean_ir::name::Name::parse_escaped(decl).mangle("l_");
+                if !lean_abi_gen::calls::constants::compiler_made(&sym)
+                    || sym.contains("___lam__")
+                    || called.contains(decl)
+                    || needed(&sym)
+                {
+                    continue;
+                }
+                let Some(line) = line_of(&entries, decl, &c, &f) else {
+                    continue;
+                };
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .retain(|e| *e != line);
+                globals.remove(&line);
+                for text in code
+                    .get_mut(c.as_str())
+                    .into_iter()
+                    .flat_map(|m| m.values_mut())
+                {
+                    remove_fn(text, &f);
+                }
+                dropped = true;
+                if debug {
+                    eprintln!("derive from IR dropped: {decl}: nothing calls it");
+                }
+            }
+            if !dropped {
+                break;
+            }
         }
     }
     // `deriving RpcEncodable` (spec 002 FR17, lean_abi_gen::derive_rpc): the instance's `enc`
@@ -7568,6 +7660,36 @@ fn downstream_refs(
             .push(s.trim().to_string());
     }
     Ok(out)
+}
+
+/// spec 016 FR64: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`
+/// outside the derived functions (`src/gen/derived/`, whose calls the derived pass knows) and the
+/// export blocks (`src/gen/exports.rs`, which define them): hand-written code and the other
+/// generated files (closed constants, globals, encoders).
+fn derived_free_references(crates: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let mut files = Vec::new();
+    crate::util::walk(crates, &mut files);
+    let mut out = std::collections::BTreeSet::new();
+    for f in files.iter().filter(|f| {
+        let p = f.to_string_lossy().replace('\\', "/");
+        f.extension().is_some_and(|e| e == "rs")
+            && !p.contains("/src/gen/derived/")
+            && !p.ends_with("/src/gen/exports.rs")
+    }) {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for piece in text.split("\"l_").skip(1) {
+            let sym: String = piece
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if piece[sym.len()..].starts_with('"') {
+                out.insert(format!("l_{sym}"));
+            }
+        }
+    }
+    out
 }
 
 /// spec 016 FR53: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`

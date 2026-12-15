@@ -567,6 +567,224 @@ fn uses(lines: &[String], ret: &str, v: &str, skip: usize) -> bool {
         })
 }
 
+/// spec 016 FR63: a regular eliminator (`T.ctorElim`, `T.<ctor>.elim`), whose IR (its own
+/// `_redArg` inlined) is one `case` on a parameter, the major premise, every alternative of which
+/// returns the continuation parameter `k` or applies `k` to object fields of the matched
+/// constructor: written as one `lean_types::lean_elim!` invocation for the Rust function `f`, the
+/// same function `Lams::lambda_fn` writes from the IR (same signature, same `match` on the tag).
+/// None for any other shape (a scalar field, a scalar parameter, a call), which `lambda_fn`
+/// translates. With the source, the `_redArg` the eliminator calls (the translation inlines it and
+/// records it called, so that it keeps its own entry).
+pub fn elim_macro(
+    decl: &Decl,
+    f: &str,
+    lookup: &dyn Fn(&Name) -> Option<Decl>,
+) -> Option<(String, Option<Name>)> {
+    let Decl::Fdecl {
+        name,
+        params,
+        ty,
+        body,
+        ..
+    } = decl
+    else {
+        return None;
+    };
+    if !is_obj(ty) {
+        return None;
+    }
+    // The case and how its variables map to the declaration's parameters: the body itself, or
+    // its `_redArg` (`let r := f._redArg args; ret r`) with the arguments in place of that
+    // declaration's parameters.
+    let mut map: HashMap<u32, u32> = params.iter().map(|p| (p.x, p.x)).collect();
+    let mut case_body = body.clone();
+    let mut red_arg = None;
+    if body.instrs.len() == 1
+        && let Instr::Vdecl(r, _, Expr::Fap(callee, args)) = &body.instrs[0]
+        && matches!(&body.term, Terminal::Ret(Arg::Var(v)) if v == r)
+    {
+        let Decl::Fdecl {
+            params: rparams,
+            body: rbody,
+            ..
+        } = lookup(callee)?
+        else {
+            return None;
+        };
+        if rparams.len() != args.len() {
+            return None;
+        }
+        red_arg = Some(callee.clone());
+        map.clear();
+        for (p, a) in rparams.iter().zip(args) {
+            if let Arg::Var(v) = a {
+                map.insert(p.x, *v);
+            }
+        }
+        case_body = rbody;
+    }
+    let skip_rc = |i: &&Instr| !matches!(i, Instr::Inc { .. } | Instr::Dec { .. });
+    if case_body.instrs.iter().filter(skip_rc).count() != 0 {
+        return None;
+    }
+    let Terminal::Case { x, x_ty, alts, .. } = &case_body.term else {
+        return None;
+    };
+    if !is_obj(x_ty) {
+        return None;
+    }
+    let major = *map.get(x)?;
+    let mut k: Option<u32> = None;
+    let mut same_k = |v: u32| -> bool {
+        match map.get(&v) {
+            Some(&p) if k.is_none_or(|q| q == p) && p != major => {
+                k = Some(p);
+                true
+            }
+            _ => false,
+        }
+    };
+    let mut arms: Vec<String> = Vec::new();
+    let mut default = false;
+    for alt in alts {
+        let pat = match alt {
+            Alt::Ctor(info, _) => info.cidx.to_string(),
+            Alt::Default(_) => {
+                default = true;
+                "_".to_string()
+            }
+        };
+        let b = alt.body();
+        let instrs: Vec<&Instr> = b.instrs.iter().filter(skip_rc).collect();
+        let arm = match (&instrs[..], &b.term) {
+            ([], Terminal::Ret(Arg::Var(v))) if same_k(*v) => "k".to_string(),
+            (_, Terminal::Ret(Arg::Var(r))) if !instrs.is_empty() => {
+                let (last, decls) = instrs.split_last()?;
+                let Instr::Vdecl(r2, _, Expr::Ap(kv, args)) = last else {
+                    return None;
+                };
+                if r2 != r || !same_k(*kv) {
+                    return None;
+                }
+                // The matched constructor's object field count, the base of its scalar reads
+                // (known in a constructor's alternative; the default one reads objects only).
+                let size = match alt {
+                    Alt::Ctor(info, _) => Some(info.size),
+                    Alt::Default(_) => None,
+                };
+                // Each variable declared above the application: an object field, a scalar read
+                // (`[s acc off]`, `[b ty acc off]`, `[u i]` once boxed), as the translation reads
+                // it.
+                let mut objs: HashMap<u32, u32> = HashMap::new();
+                let mut scalars: HashMap<u32, (&'static str, u32, IrType)> = HashMap::new();
+                let mut usizes: HashMap<u32, u32> = HashMap::new();
+                let mut boxed: HashMap<u32, String> = HashMap::new();
+                for i in decls {
+                    let Instr::Vdecl(v, t, e) = i else {
+                        return None;
+                    };
+                    match e {
+                        Expr::Proj(idx, y) if y == x && is_obj(t) => {
+                            objs.insert(*v, *idx);
+                        }
+                        Expr::SProj(n, off, y) if y == x => {
+                            let acc = match t {
+                                IrType::UInt8 => "u8",
+                                IrType::UInt16 => "u16",
+                                IrType::UInt32 => "u32",
+                                IrType::UInt64 => "u64",
+                                IrType::Float => "f64",
+                                _ => return None,
+                            };
+                            scalars.insert(*v, (acc, 8 * (n.checked_sub(size?)?) + off, t.clone()));
+                        }
+                        Expr::UProj(i, y) if y == x => {
+                            usizes.insert(*v, i.checked_sub(size?)?);
+                        }
+                        Expr::Box(_, w) if is_obj(t) => {
+                            let item = if let Some((acc, off, ty)) = scalars.get(w) {
+                                match ty {
+                                    IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => {
+                                        format!("[s {acc} {off}]")
+                                    }
+                                    IrType::UInt64 => format!("[b u64 {acc} {off}]"),
+                                    IrType::Float => format!("[b f64 {acc} {off}]"),
+                                    _ => return None,
+                                }
+                            } else {
+                                format!("[u {}]", usizes.get(w)?)
+                            };
+                            boxed.insert(*v, item);
+                        }
+                        _ => return None,
+                    }
+                }
+                let items: Vec<(Option<u32>, String)> = args
+                    .iter()
+                    .map(|a| match a {
+                        Arg::Var(v) => match (objs.get(v), boxed.get(v)) {
+                            (Some(i), _) => Some((Some(*i), format!("[o {i}]"))),
+                            (None, Some(s)) => Some((None, s.clone())),
+                            _ => None,
+                        },
+                        Arg::Erased => None,
+                    })
+                    .collect::<Option<_>>()?;
+                if items.iter().all(|(i, _)| i.is_some()) {
+                    let idx: Vec<String> = items
+                        .iter()
+                        .filter_map(|(i, _)| i.map(|i| i.to_string()))
+                        .collect();
+                    format!("({})", idx.join(", "))
+                } else {
+                    let its: Vec<&str> = items.iter().map(|(_, s)| s.as_str()).collect();
+                    format!("({})", its.join(" "))
+                }
+            }
+            _ => return None,
+        };
+        arms.push(format!("{pat} => {arm}"));
+    }
+    let k = k?;
+    if !default {
+        arms.push("_ => unreachable".to_string());
+    }
+    // The signature `lambda_fn` writes for a typed function: an object parameter generic (a
+    // borrowed one by reference), one the body never reads `_x_N`; no scalar parameter.
+    let mut generics = Vec::new();
+    let mut sig = Vec::new();
+    let (mut major_held, mut k_held) = ("owned", "owned");
+    for p in params {
+        if matches!(p.ty, IrType::Void | IrType::Erased) {
+            continue;
+        }
+        if !is_obj(&p.ty) {
+            return None;
+        }
+        let g = format!("A{}", p.x);
+        let used = p.x == major || p.x == k;
+        let r = if p.borrow { format!("&{g}") } else { g.clone() };
+        let held = if p.borrow { "borrowed" } else { "owned" };
+        if p.x == major {
+            major_held = held;
+        }
+        if p.x == k {
+            k_held = held;
+        }
+        generics.push(g);
+        sig.push(format!("{}x_{}: {r}", if used { "" } else { "_" }, p.x));
+    }
+    Some((
+        format!(
+            "lean_types::lean_elim! {{\n    /// `{name}`: an eliminator (its IR's `case`).\n    pub fn {f}<{}>({});\n    case x_{major} {major_held}, k x_{k} {k_held};\n    {}\n}}\n",
+            generics.join(", "),
+            sig.join(", "),
+            arms.join(", ")
+        ),
+        red_arg,
+    ))
+}
+
 /// The lambdas of one crate: their functions, the globals they read and the closed terms they
 /// build. `lookup` gives a declaration's IR by name (a closed term may be another module's).
 pub struct Lams<'a> {
@@ -2006,6 +2224,75 @@ mod tests {
     /// constructor's fields, `k` itself for a nullary one) is its IR: its `_redArg` inlined
     /// over the arguments, a scalar field read at the IR's offset past the object fields and
     /// boxed, and an erased parameter dropped.
+    /// spec 016 FR63: an eliminator whose `case` applies the continuation to object fields of the
+    /// matched constructor (or returns it) is one `lean_elim!` invocation with the signature the
+    /// translation writes; one reading a scalar field is translated.
+    #[test]
+    fn regular_eliminator_is_a_macro() {
+        let red = fdecl(
+            "Lean.T.ctorElim._redArg",
+            vec![p(1, false, IrType::Object), p(2, false, IrType::Object)],
+            vec![],
+            Terminal::Case {
+                tid: Name::from_dotted("Lean.T"),
+                x: 1,
+                x_ty: IrType::Object,
+                alts: vec![
+                    Alt::Ctor(
+                        ctor("Lean.T.a", 0, 2, 0),
+                        FnBody {
+                            instrs: vec![
+                                Instr::Vdecl(3, IrType::Object, Expr::Proj(0, 1)),
+                                Instr::Vdecl(4, IrType::Object, Expr::Proj(1, 1)),
+                                Instr::Vdecl(
+                                    5,
+                                    IrType::Object,
+                                    Expr::Ap(2, vec![Arg::Var(4), Arg::Var(3)]),
+                                ),
+                            ],
+                            term: Terminal::Ret(Arg::Var(5)),
+                        },
+                    ),
+                    Alt::Default(FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(2)),
+                    }),
+                ],
+            },
+        );
+        let lookup = move |n: &Name| {
+            [red.clone()]
+                .into_iter()
+                .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
+        };
+        let elim = fdecl(
+            "Lean.T.ctorElim",
+            vec![
+                p(1, false, IrType::Erased),
+                p(2, true, IrType::Object),
+                p(3, false, IrType::Object),
+                p(4, false, IrType::Object),
+            ],
+            vec![Instr::Vdecl(
+                5,
+                IrType::Object,
+                Expr::Fap(
+                    Name::from_dotted("Lean.T.ctorElim._redArg"),
+                    vec![Arg::Var(3), Arg::Var(4)],
+                ),
+            )],
+            Terminal::Ret(Arg::Var(5)),
+        );
+        let (src, red) = elim_macro(&elim, "t_ctor_elim", &lookup).expect("a regular eliminator");
+        assert_eq!(red, Some(Name::from_dotted("Lean.T.ctorElim._redArg")));
+        assert!(
+            src.contains("pub fn t_ctor_elim<A2, A3, A4>(_x_2: &A2, x_3: A3, x_4: A4);"),
+            "{src}"
+        );
+        assert!(src.contains("case x_3 owned, k x_4 owned;"), "{src}");
+        assert!(src.contains("0 => (1, 0), _ => k"), "{src}");
+    }
+
     #[test]
     fn eliminator_cases_on_the_tag() {
         let red = fdecl(
@@ -2065,6 +2352,9 @@ mod tests {
             )],
             Terminal::Ret(Arg::Var(5)),
         );
+        // spec 016 FR63: a scalar field read and boxed, as the translation reads it.
+        let (m, _) = elim_macro(&elim, "t_ctor_elim", &lookup).expect("an eliminator");
+        assert!(m.contains("0 => ([o 0] [s u8 0]), _ => k"), "{m}");
         let src = lams
             .lambda_fn(&elim, "t_ctor_elim", true)
             .expect("translated");
