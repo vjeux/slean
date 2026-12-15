@@ -20,6 +20,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod alloc;
+pub mod ctx;
 mod decl;
 pub mod env;
 mod expr;
@@ -30,6 +31,7 @@ pub mod names;
 pub mod nbe;
 pub mod tc;
 
+pub use ctx::{Kernel, ReduceCtx};
 pub use env::Env;
 pub use expr::expr_eqv;
 pub use loader::{EnvLoader, Loading, NoLoader};

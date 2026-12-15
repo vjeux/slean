@@ -1,0 +1,93 @@
+//! What the reference checker's reductions ask of their context (spec 014 FR18).
+//!
+//! [`crate::Checker`]'s `whnf_core`, `whnf`, `infer` and `is_def_eq` are generic over a
+//! [`ReduceCtx`], so that one implementation serves both the kernel and a native Meta core
+//! (Step 3, Phase 3.0 P2). The kernel's context, [`Kernel`], answers every question with a
+//! constant, so the checker it instantiates compiles to the code it had before. A Meta context
+//! answers at run time: its metavariables' assignments and types, the free variables of its
+//! local context, the transparency that decides what unfolds, `zeta` and `zetaDelta`, and the
+//! reductions the kernel does not know (matchers, auxiliary definitions), through
+//! [`ReduceCtx::reduce_app`].
+//!
+//! What the kernel never decides stays with the context: assigning metavariables, postponing,
+//! unification heuristics. A definitional-equality question whose answer depends on an
+//! unassigned metavariable (an expression metavariable at a head, a universe metavariable in a
+//! comparison that fails) declines ([`crate::Failure::Decline`]) for the context to answer;
+//! facts about terms with metavariables are not cached, since an assignment can change them.
+//! A context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) calls
+//! [`crate::Checker::clear_caches`] first.
+
+use slean_term::decl::ConstantInfo;
+use slean_term::{ExprId, FVarId, Local};
+
+use crate::tc::{Checker, LocalDecl, R};
+
+/// The free variables a context declares carry this bit ([`ReduceCtx::FOREIGN_FVARS`]); the
+/// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
+pub const FOREIGN_FVAR: u32 = 1 << 31;
+
+/// The context of a [`Checker`]'s reductions. Every answer has the kernel's as its default.
+pub trait ReduceCtx: Sized {
+    /// Terms may contain metavariables (expression or universe ones). Off, none occurs: every
+    /// fact is cached by its terms alone and no question declines on one.
+    const MVARS: bool = false;
+
+    /// Free variables with [`FOREIGN_FVAR`] are declared by the context
+    /// ([`ReduceCtx::foreign_local_decl`]).
+    const FOREIGN_FVARS: bool = false;
+
+    /// The value assigned to the expression metavariable `m` (an `MVar` term), if any: the
+    /// reductions continue with it. Asked only with [`ReduceCtx::MVARS`].
+    #[inline(always)]
+    fn mvar_value(&mut self, _st: &mut Local<'_>, _m: ExprId) -> Option<ExprId> {
+        None
+    }
+
+    /// The type of the expression metavariable `m`. Asked only with [`ReduceCtx::MVARS`].
+    #[inline(always)]
+    fn mvar_type(&mut self, _st: &mut Local<'_>, _m: ExprId) -> Option<ExprId> {
+        None
+    }
+
+    /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
+    /// [`ReduceCtx::FOREIGN_FVARS`].
+    #[inline(always)]
+    fn foreign_local_decl(&self, _fv: FVarId) -> Option<LocalDecl> {
+        None
+    }
+
+    /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency).
+    /// The kernel unfolds every one.
+    #[inline(always)]
+    fn unfold_ok(&self, _c: &ConstantInfo) -> bool {
+        true
+    }
+
+    /// Meta's `zeta`: whether `let x := v; b` reduces to `b[v/x]`.
+    #[inline(always)]
+    fn zeta(&self) -> bool {
+        true
+    }
+
+    /// Meta's `zetaDelta`: whether a `let` variable of the local context reduces to its value.
+    #[inline(always)]
+    fn zeta_delta(&self) -> bool {
+        true
+    }
+
+    /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
+    /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
+    /// definitions, delayed assignments), tried before the recursor and quotient rules.
+    /// `None`: no such reduction.
+    #[inline(always)]
+    fn reduce_app(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
+        Ok(None)
+    }
+}
+
+/// The kernel's context: no metavariables, no foreign free variables, every definition and
+/// theorem unfolds, `zeta` and `zetaDelta` on.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Kernel;
+
+impl ReduceCtx for Kernel {}

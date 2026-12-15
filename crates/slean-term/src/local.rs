@@ -136,6 +136,42 @@ impl<'a> Local<'a> {
         self.syntax_idx.clear();
     }
 
+    /// [`Local::clear`], then gives back the room a large overlay grew to (spec 014 FR19): a
+    /// table with room for more than `4 * keep` entries is made again with room for `keep`, so
+    /// that an overlay reused for one declaration after another (a native Meta core's, one per
+    /// declaration) holds no more memory after a large declaration than before it, and its next
+    /// clear costs what the next declaration used, not the largest one's room.
+    pub fn clear_and_shrink(&mut self, keep: usize) {
+        self.clear();
+        fn vec<T>(v: &mut Vec<T>, keep: usize) {
+            if v.capacity() > 4 * keep {
+                *v = Vec::with_capacity(keep);
+            }
+        }
+        fn idx(t: &mut HashTable<u32>, keep: usize) {
+            if t.capacity() > 4 * keep {
+                *t = HashTable::with_capacity(keep);
+            }
+        }
+        let keep = keep.max(1);
+        vec(&mut self.names, keep);
+        idx(&mut self.name_idx, keep);
+        vec(&mut self.strs, keep);
+        idx(&mut self.str_idx, keep);
+        vec(&mut self.levels, keep);
+        idx(&mut self.level_idx, keep);
+        vec(&mut self.lists, keep);
+        idx(&mut self.list_idx, keep);
+        vec(&mut self.exprs, keep);
+        idx(&mut self.expr_idx, keep);
+        vec(&mut self.nats, keep);
+        idx(&mut self.nat_idx, keep);
+        vec(&mut self.mdatas, keep);
+        idx(&mut self.mdata_idx, keep);
+        vec(&mut self.syntaxes, keep);
+        idx(&mut self.syntax_idx, keep);
+    }
+
     /// Frees the heap objects of the entries about to be cleared: big numbers, metadata and
     /// syntax, and with `all` strings and level lists.
     fn free_heap(&mut self, all: bool) {
@@ -502,5 +538,41 @@ mod tests {
         l.clear();
         assert_eq!(l.num_local_levels(), 0);
         assert_eq!(l.num_local_exprs(), 0);
+    }
+
+    /// spec 014 FR19: an overlay reused for one declaration after another gives back the room a
+    /// large one grew it to; the base's terms keep their ids and the next declaration's local
+    /// terms intern again from the start.
+    #[test]
+    fn a_cleared_overlay_gives_back_a_large_declarations_room() {
+        let store = Store::new();
+        let (n, c) = {
+            let mut b = store.builder();
+            let n = b.mk_name_from_dotted("c");
+            (n, b.mk_const(n, LevelsId::EMPTY))
+        };
+        let base = store.freeze();
+        let mut l = base.local();
+        let small = l.local_bytes();
+        let mut e = c;
+        for i in 0..200_000u32 {
+            let v = l.mk_fvar(FVarId(i));
+            e = l.mk_app(e, v);
+        }
+        assert!(l.num_local_exprs() >= 200_000);
+        let large = l.local_bytes();
+        assert!(large > 8 << 20, "{large} bytes for 400,000 terms");
+        l.clear_and_shrink(1 << 10);
+        assert_eq!(l.num_local_exprs(), 0);
+        assert!(
+            l.local_bytes() < 1 << 20,
+            "{} bytes after the shrink",
+            l.local_bytes()
+        );
+        assert!(small < 1 << 20);
+        assert_eq!(l.mk_const(n, LevelsId::EMPTY), c);
+        let v = l.mk_fvar(FVarId(0));
+        assert_eq!(v.0, LOCAL_BIT);
+        assert_eq!(l.expr_view(v), ExprView::FVar(FVarId(0)));
     }
 }

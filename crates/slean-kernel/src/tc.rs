@@ -13,6 +13,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 
+use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
 use crate::env::Env;
 use crate::expr::*;
 use crate::level::LevelOps;
@@ -164,8 +165,11 @@ pub(crate) fn nat_bytes(v: &BigUint) -> usize {
     (v.bits() as usize).div_ceil(64).max(1) * 8
 }
 
-/// One kernel worker: a term store overlay, caches and a local context.
-pub struct Checker<'a> {
+/// One kernel worker: a term store overlay, caches and a local context. Its reductions are
+/// generic over their context `C` (spec 014 FR18, [`crate::ctx`]); the kernel's is [`Kernel`].
+pub struct Checker<'a, C = Kernel> {
+    /// The context of the reductions.
+    pub ctx: C,
     /// The term store.
     pub st: Local<'a>,
     /// The shared environment.
@@ -276,13 +280,42 @@ impl WellKnown {
     }
 }
 
-impl<'a> Checker<'a> {
-    /// A checker over `base` and `env`.
+impl<'a> Checker<'a, Kernel> {
+    /// A kernel checker over `base` and `env`.
     pub fn new(base: &'a Frozen, env: &'a Env) -> Checker<'a> {
+        Checker::with_ctx(base, env, Kernel)
+    }
+
+    /// [`Checker::new`] with a loader ([`Checker::set_loader`]).
+    pub fn with_loader<L: crate::loader::EnvLoader + 'a>(
+        base: &'a Frozen,
+        env: &'a Env,
+        loading: &'a crate::loader::Loading<L>,
+    ) -> Checker<'a> {
+        let mut c = Checker::new(base, env);
+        c.set_loader(loading);
+        c
+    }
+
+    /// [`Checker::add_inductive`] of the block `decode` writes into this checker's overlay (its
+    /// terms dropped with the session; spec 014 FR15).
+    pub fn add_inductive_decoded(
+        &mut self,
+        decode: impl FnOnce(&mut Local<'a>) -> crate::inductive::IndDecl,
+    ) -> R<Vec<ConstantInfo>> {
+        let d = decode(&mut self.st);
+        self.add_inductive(&d)
+    }
+}
+
+impl<'a, C: ReduceCtx> Checker<'a, C> {
+    /// A checker over `base` and `env` whose reductions ask `ctx` (spec 014 FR18).
+    pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let e = WellKnown::new(&mut st, &names);
         let mut c = Checker {
+            ctx,
             st,
             env,
             names,
@@ -387,6 +420,17 @@ impl<'a> Checker<'a> {
 
     /// Drops every local term and every cache (local ids become invalid).
     pub fn reset_session(&mut self) {
+        self.reset(None);
+    }
+
+    /// [`Checker::reset_session`] for a checker reused declaration after declaration (a native
+    /// Meta core's, spec 014 FR19): its overlay and caches also give back the room a large
+    /// declaration grew them to past `keep` entries ([`Local::clear_and_shrink`]).
+    pub fn reset_declaration(&mut self, keep: usize) {
+        self.reset(Some(keep));
+    }
+
+    fn reset(&mut self, shrink: Option<usize>) {
         self.clear_caches();
         self.lctx.clear();
         self.fvar_exprs.clear();
@@ -397,9 +441,45 @@ impl<'a> Checker<'a> {
         self.related_done.clear();
         self.own_consts.clear();
         self.epoch += 1;
-        self.st.clear();
+        match shrink {
+            None => self.st.clear(),
+            Some(keep) => {
+                self.st.clear_and_shrink(keep);
+                self.shrink_tables(keep.max(1));
+            }
+        }
         self.names = Names::new(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
+    }
+
+    /// Makes again, empty, every cleared table with room for more than `4 * keep` entries.
+    fn shrink_tables(&mut self, keep: usize) {
+        fn map<K, V>(m: &mut FxHashMap<K, V>, keep: usize) {
+            if m.capacity() > 4 * keep {
+                *m = FxHashMap::default();
+            }
+        }
+        fn set<K>(s: &mut FxHashSet<K>, keep: usize) {
+            if s.capacity() > 4 * keep {
+                *s = FxHashSet::default();
+            }
+        }
+        fn vec<T>(v: &mut Vec<T>, keep: usize) {
+            if v.capacity() > 4 * keep {
+                *v = Vec::new();
+            }
+        }
+        for m in &mut self.infer_cache {
+            map(m, keep);
+        }
+        map(&mut self.whnf_core_cache, keep);
+        map(&mut self.whnf_cache, keep);
+        map(&mut self.unfold_cache, keep);
+        map(&mut self.fvar_cache, keep);
+        set(&mut self.success, keep);
+        set(&mut self.failure, keep);
+        vec(&mut self.lctx, keep);
+        vec(&mut self.fvar_exprs, keep);
     }
 
     /// Clears the caches (but keeps local terms).
@@ -465,17 +545,6 @@ impl<'a> Checker<'a> {
         if L::LOADS {
             self.loader = Some(loading);
         }
-    }
-
-    /// [`Checker::new`] with a loader ([`Checker::set_loader`]).
-    pub fn with_loader<L: crate::loader::EnvLoader + 'a>(
-        base: &'a Frozen,
-        env: &'a Env,
-        loading: &'a crate::loader::Loading<L>,
-    ) -> Checker<'a> {
-        let mut c = Checker::new(base, env);
-        c.set_loader(loading);
-        c
     }
 
     /// Loads constant `n` unless the environment, the block or this session has it already
@@ -588,16 +657,6 @@ impl<'a> Checker<'a> {
             Some((c, _)) => Some((**c).clone()),
             None => self.env.get(n).map(|e| e.info.clone()),
         }
-    }
-
-    /// [`Checker::add_inductive`] of the block `decode` writes into this checker's overlay (its
-    /// terms dropped with the session; spec 014 FR15).
-    pub fn add_inductive_decoded(
-        &mut self,
-        decode: impl FnOnce(&mut Local<'a>) -> crate::inductive::IndDecl,
-    ) -> R<Vec<ConstantInfo>> {
-        let d = decode(&mut self.st);
-        self.add_inductive(&d)
     }
 
     /// `r` as a verdict: with a loader, a rejection after a lookup no load answered is a
@@ -851,10 +910,16 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// The local declaration of a free variable expression.
+    /// The local declaration of a free variable expression: the checker's own, or with
+    /// [`FOREIGN_FVAR`] the context's ([`ReduceCtx::foreign_local_decl`]).
     pub fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
         match self.view(fvar) {
-            ExprView::FVar(FVarId(i)) => self.lctx.get(i as usize).copied(),
+            ExprView::FVar(FVarId(i)) => {
+                if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 {
+                    return self.ctx.foreign_local_decl(FVarId(i));
+                }
+                self.lctx.get(i as usize).copied()
+            }
             _ => None,
         }
     }
@@ -1004,14 +1069,17 @@ impl<'a> Checker<'a> {
                 "type checker does not support loose bound variables, replace them with free variables before invoking it",
             );
         }
-        if let Some(&r) = self.infer_cache[infer_only as usize].get(&e.raw()) {
+        let cacheable = self.cacheable(e);
+        if cacheable && let Some(&r) = self.infer_cache[infer_only as usize].get(&e.raw()) {
             return Ok(r);
         }
         self.enter()?;
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        self.infer_cache[infer_only as usize].insert(e.raw(), r);
+        if cacheable {
+            self.infer_cache[infer_only as usize].insert(e.raw(), r);
+        }
         Ok(r)
     }
 
@@ -1033,7 +1101,14 @@ impl<'a> Checker<'a> {
                 Some(d) => Ok(d.ty),
                 None => reject("unknown free variable"),
             },
-            ExprView::MVar(_) => reject("kernel type checker does not support meta variables"),
+            ExprView::MVar(_) => {
+                if C::MVARS
+                    && let Some(t) = self.ctx.mvar_type(&mut self.st, e)
+                {
+                    return Ok(t);
+                }
+                reject("kernel type checker does not support meta variables")
+            }
             ExprView::BVar(_) => unreachable!("loose bound variables are rejected above"),
             ExprView::Sort(l) => {
                 if !infer_only {
@@ -1323,32 +1398,56 @@ impl<'a> Checker<'a> {
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
-            | ExprView::MVar(_)
             | ExprView::Pi(..)
             | ExprView::Const(..)
             | ExprView::Lam(..)
             | ExprView::NatSmall(_)
             | ExprView::NatBig(_)
             | ExprView::Str(_) => return Ok(e),
+            ExprView::MVar(_) => {
+                if C::MVARS
+                    && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
+                {
+                    return self.whnf_core(v, cheap_rec, cheap_proj);
+                }
+                return Ok(e);
+            }
             ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
             ExprView::FVar(_) => {
-                if !self.is_let_fvar(e) {
+                if !self.ctx.zeta_delta() || !self.is_let_fvar(e) {
                     return Ok(e);
                 }
             }
+            ExprView::Let(..) if !self.ctx.zeta() => return Ok(e),
             ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
         }
-        if let Some(&r) = self.whnf_core_cache.get(&e.raw()) {
+        let cacheable = self.cacheable(e);
+        if cacheable && let Some(&r) = self.whnf_core_cache.get(&e.raw()) {
             return Ok(r);
         }
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
         let (r, cache) = r?;
-        if cache && !cheap_rec && !cheap_proj {
+        if cacheable && cache && !cheap_rec && !cheap_proj {
             self.whnf_core_cache.insert(e.raw(), r);
         }
         Ok(r)
+    }
+
+    /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
+    /// with them ([`ReduceCtx::MVARS`]), not for a term with an expression metavariable,
+    /// which an assignment can change.
+    #[inline(always)]
+    fn cacheable(&self, e: ExprId) -> bool {
+        !C::MVARS || !self.st.expr(e).has_expr_mvar()
+    }
+
+    /// Whether a fact about the pair `t`, `s` may be cached: always without metavariables;
+    /// with them, only for terms with none (expression or universe ones).
+    #[inline(always)]
+    fn cacheable_pair(&self, t: ExprId, s: ExprId) -> bool {
+        !C::MVARS || !(self.st.expr(t).has_mvar() || self.st.expr(s).has_mvar())
     }
 
     /// Returns the result and whether it may be cached.
@@ -1388,7 +1487,9 @@ impl<'a> Checker<'a> {
                     let r = self.st.mk_apps(inst, &args[m..]);
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 } else if f == f0 {
-                    if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
+                    if let Some(r) = C::reduce_app(self, e)? {
+                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                    } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
                     } else {
                         Ok((e, false))
@@ -1411,27 +1512,37 @@ impl<'a> Checker<'a> {
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
-            | ExprView::MVar(_)
             | ExprView::Pi(..)
             | ExprView::NatSmall(_)
             | ExprView::NatBig(_)
             | ExprView::Str(_) => return Ok(e),
+            ExprView::MVar(_) => {
+                if C::MVARS
+                    && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
+                {
+                    return self.whnf(v);
+                }
+                return Ok(e);
+            }
             ExprView::MData(_, x) => return self.whnf(x),
             ExprView::FVar(_) => {
-                if !self.is_let_fvar(e) {
+                if !self.ctx.zeta_delta() || !self.is_let_fvar(e) {
                     return Ok(e);
                 }
             }
             _ => {}
         }
-        if let Some(&r) = self.whnf_cache.get(&e.raw()) {
+        let cacheable = self.cacheable(e);
+        if cacheable && let Some(&r) = self.whnf_cache.get(&e.raw()) {
             return Ok(r);
         }
         self.enter()?;
         let r = self.whnf_loop(e);
         self.depth -= 1;
         let r = r?;
-        self.whnf_cache.insert(e.raw(), r);
+        if cacheable {
+            self.whnf_cache.insert(e.raw(), r);
+        }
         Ok(r)
     }
 
@@ -1784,7 +1895,8 @@ impl<'a> Checker<'a> {
         let info = self.find_const(c)?;
         match &*info {
             ConstantInfo::Defn(_) | ConstantInfo::Thm(_)
-                if self.st.levels(ls).len() == info.cval().level_params.len() =>
+                if self.st.levels(ls).len() == info.cval().level_params.len()
+                    && self.ctx.unfold_ok(&info) =>
             {
                 Some(info)
             }
@@ -2017,6 +2129,31 @@ impl<'a> Checker<'a> {
         la.len() == lb.len() && la.iter().zip(&lb).all(|(&x, &y)| self.st.level_equiv(x, y))
     }
 
+    /// Whether a universe metavariable occurs in `a` (never without [`ReduceCtx::MVARS`]).
+    #[inline(always)]
+    fn levels_have_mvar(&self, a: LevelsId) -> bool {
+        C::MVARS
+            && self
+                .st
+                .levels(a)
+                .iter()
+                .any(|&l| self.st.level(l).has_mvar())
+    }
+
+    /// Whether the head of `e` is an expression metavariable (never without
+    /// [`ReduceCtx::MVARS`]); after `whnf_core`, an unassigned one.
+    #[inline(always)]
+    fn mvar_head(&self, e: ExprId) -> bool {
+        C::MVARS && self.kind(self.st.app_head(e)) == ExprKind::MVar
+    }
+
+    /// The answer to a definitional-equality question that turned on an unassigned
+    /// metavariable: the context's to give (spec 014 FR18).
+    #[cold]
+    fn mvar_decides<T>() -> R<T> {
+        decline("an unassigned metavariable decides this definitional equality")
+    }
+
     fn quick_is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
         if t == s || self.success.contains(&pair_key(t, s)) || self.alpha_eqv(t, s) {
             return Ok(Some(true));
@@ -2034,7 +2171,14 @@ impl<'a> Checker<'a> {
                     else {
                         unreachable!()
                     };
-                    return Ok(Some(self.st.level_equiv(a, b)));
+                    let eq = self.st.level_equiv(a, b);
+                    if C::MVARS
+                        && !eq
+                        && (self.st.level(a).has_mvar() || self.st.level(b).has_mvar())
+                    {
+                        return Self::mvar_decides();
+                    }
+                    return Ok(Some(eq));
                 }
                 ExprKind::MData => {
                     let (ExprView::MData(_, a), ExprView::MData(_, b)) =
@@ -2262,7 +2406,9 @@ impl<'a> Checker<'a> {
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        self.failure.insert(pair_key(*t_n, *s_n));
+                        if self.cacheable_pair(*t_n, *s_n) {
+                            self.failure.insert(pair_key(*t_n, *s_n));
+                        }
                     }
                     let ut = self.unfold_definition(*t_n).expect("delta");
                     *t_n = self.whnf_core(ut, false, true)?;
@@ -2397,7 +2543,7 @@ impl<'a> Checker<'a> {
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r {
+        if r && self.cacheable_pair(t, s) {
             self.success.insert(pair_key(t, s));
         }
         Ok(r)
@@ -2422,6 +2568,10 @@ impl<'a> Checker<'a> {
         {
             return Ok(r);
         }
+        // An unassigned metavariable at a head: Meta may assign it (spec 014 FR18).
+        if self.mvar_head(t_n) || self.mvar_head(s_n) {
+            return Self::mvar_decides();
+        }
         if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
             return Ok(r);
         }
@@ -2430,9 +2580,13 @@ impl<'a> Checker<'a> {
         }
         if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) = (self.view(t_n), self.view(s_n))
             && c1 == c2
-            && self.levels_def_eq(l1, l2)
         {
-            return Ok(true);
+            if self.levels_def_eq(l1, l2) {
+                return Ok(true);
+            }
+            if self.levels_have_mvar(l1) || self.levels_have_mvar(l2) {
+                return Self::mvar_decides();
+            }
         }
         if let (ExprView::FVar(a), ExprView::FVar(b)) = (self.view(t_n), self.view(s_n))
             && a == b
