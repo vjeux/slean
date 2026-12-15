@@ -231,6 +231,8 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
+    // The main thread only joins its stand-in: it holds nothing (spec 010 FR27's fork_runtime).
+    set_waiting_main_thread(true);
     let h = spawn_lean_thread(None, move || {
         let a = args;
         let _guard = crate::stack_overflow::StackGuard::new();

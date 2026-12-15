@@ -310,6 +310,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "The REPL's cache of imported headers: every request imports again.",
     ),
     e(
+        "repl-fork",
+        "`slean repl --serve`'s sessions in forked children (spec 034 FR13): each on a task of the server instead.",
+    ),
+    e(
         "exact-index",
         "The library-search index: neither read nor saved (spec 027 FR6).",
     ),

@@ -69,7 +69,7 @@ enum Backend {
     },
     Server {
         stream: std::os::unix::net::UnixStream,
-        end: Arc<Mutex<Option<(i32, Option<String>)>>>,
+        end: Arc<Mutex<Option<super::serve::End>>>,
         ended: mpsc::Receiver<()>,
     },
 }
@@ -135,7 +135,7 @@ fn read_responses(
     output: impl std::io::Read + Send + 'static,
     generation: u64,
     tx: mpsc::Sender<Event>,
-    end: Option<(Arc<Mutex<Option<(i32, Option<String>)>>>, mpsc::Sender<()>)>,
+    end: Option<(Arc<Mutex<Option<super::serve::End>>>, mpsc::Sender<()>)>,
 ) {
     std::thread::spawn(move || {
         let mut r = BufReader::new(output);
@@ -149,7 +149,7 @@ fn read_responses(
             if let Some(last) = last {
                 if let Some((slot, done)) = &end {
                     *slot.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(last.unwrap_or((
+                        Some(last.unwrap_or(super::serve::End::Exit(
                             1,
                             Some("slean repl: the server ended the session".into()),
                         )));
@@ -256,15 +256,17 @@ impl Worker {
             }
             Backend::Server { end, ended, .. } => {
                 let _ = ended.recv();
-                let (code, msg) = end
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .clone()
-                    .unwrap_or((1, None));
-                if let Some(m) = msg {
-                    eprintln!("uncaught exception: {m}");
+                let end = end.lock().unwrap_or_else(|e| e.into_inner()).take();
+                match end.unwrap_or(super::serve::End::Exit(1, None)) {
+                    super::serve::End::Exit(code, msg) => {
+                        if let Some(m) = msg {
+                            eprintln!("uncaught exception: {m}");
+                        }
+                        Some(ExitStatus::from_raw((code & 0xff) << 8))
+                    }
+                    // The session's process was killed (spec 034 FR13): this one ends the same way.
+                    super::serve::End::Signal(sig) => Some(ExitStatus::from_raw(sig & 0x7f)),
                 }
-                Some(ExitStatus::from_raw((code & 0xff) << 8))
             }
         }
     }

@@ -90,6 +90,37 @@ pub fn process_input(
     cmd_state: Option<&CommandState>,
     publish: Option<&Publish<'_>>,
 ) -> Result<Processed, IoError> {
+    Ok(
+        process_input_as(input, cmd_state, publish, HeaderUse::Session)?
+            .expect("a session's input is processed"),
+    )
+}
+
+/// What an import of a header is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HeaderUse {
+    /// A session's request: its commands follow; the imported states are computed in the
+    /// background ([`prefetch_lazy_states`]).
+    Session,
+    /// A forking server's preload (spec 034 FR13): the header only, its imported states computed
+    /// now and the environment frozen (spec 010 FR26), so that every forked session shares it.
+    Preload,
+}
+
+/// spec 034 FR13: imports `input`'s header into the header cache, unless it is there, its lazy
+/// imported states computed and the environment frozen, so that the sessions a forking server
+/// forks afterwards find it there and share its pages.
+pub fn preload_header(input: &str) -> Result<(), IoError> {
+    process_input_as(input, None, None, HeaderUse::Preload).map(|_| ())
+}
+
+/// [`process_input`], or with [`HeaderUse::Preload`] its header's import only (`None`).
+fn process_input_as(
+    input: &str,
+    cmd_state: Option<&CommandState>,
+    publish: Option<&Publish<'_>>,
+    header_use: HeaderUse,
+) -> Result<Option<Processed>, IoError> {
     // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
     // requests on no environment checked in parallel) lose each other's modules. The search path
     // and the initializer flag are process-wide too.
@@ -150,7 +181,15 @@ pub fn process_input(
                         lean_types::init::prelude::Name::anonymous(),
                     )?;
                     let (env, out) = (r.fst().clone(), r.snd().clone());
-                    prefetch_lazy_states(&env);
+                    match header_use {
+                        HeaderUse::Session => prefetch_lazy_states(&env),
+                        HeaderUse::Preload => {
+                            // Computed now, on this thread (a forking server runs no other), and
+                            // frozen: every forked session then reads them where they are.
+                            slean_env::lazy_import::force_all(&env, 0, 1);
+                            lean_obj::Value::as_obj(&env).freeze_persistent();
+                        }
+                    }
                     if slean_data::vocab::message::to_array(&messages).is_empty()
                         && slean_data::vocab::message::to_array(&out).is_empty()
                     {
@@ -160,6 +199,9 @@ pub fn process_input(
                 }
             };
             drop(guard);
+            if header_use == HeaderUse::Preload {
+                return Ok(None);
+            }
             let header_only = slean_elab::command::mk_state(env, messages, opts);
             let (after, messages, trees) = process_commands_with_info_trees(
                 input_ctx,
@@ -167,24 +209,24 @@ pub fn process_input(
                 header_only.clone(),
                 publish,
             )?;
-            Ok(Processed {
+            Ok(Some(Processed {
                 initial: header_only,
                 after,
                 messages,
                 trees,
-            })
+            }))
         }
         Some(before) => {
             drop(guard);
             let parser_state = lean_types::lean::parser::module::ModuleParserState::default_value();
             let (after, messages, trees) =
                 process_commands_with_info_trees(input_ctx, parser_state, before.clone(), publish)?;
-            Ok(Processed {
+            Ok(Some(Processed {
                 initial: before.clone(),
                 after,
                 messages,
                 trees,
-            })
+            }))
         }
     }
 }

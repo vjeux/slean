@@ -12,6 +12,7 @@
 mod cheat;
 mod command;
 mod ext;
+mod fork_serve;
 mod infotree;
 mod infotree_json;
 mod pickle;
