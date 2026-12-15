@@ -281,7 +281,7 @@ pub(crate) fn add_checked(
                 ));
             } else if let Some(t) = log_all() {
                 t.write(&format!(
-                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={}\n",
+                    "slean-kernel: {} reference={ref_label} fast={} ref_ms={:.3} fast_ms={:.3} decode_ms={:.3} setup_ms={:.3} check_ms={:.3} thaw_ms={:.3} dec_ms={:.3} freeze_ms={:.3} loaded={} values={} held={} store={} kept={}\n",
                     decl_label(d),
                     v.label(),
                     t_ref.as_secs_f64() * 1e3,
@@ -296,6 +296,7 @@ pub(crate) fn add_checked(
                     VALUES.with(|n| n.get()),
                     HELD.with(|n| n.get()),
                     STORE.with(|n| n.get()),
+                    KEPT.with(|n| n.get()),
                 ));
             }
             r
@@ -1066,6 +1067,9 @@ thread_local! {
     /// `SLEAN_LOG=fast-kernel-all`): a check decodes its declaration's own terms into its checker's
     /// overlay, so only the constants it loaded grow it.
     static STORE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The objects of this file the store's memo kept alive after the last check (for
+    /// `SLEAN_LOG=fast-kernel-all`).
+    static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
@@ -1078,13 +1082,44 @@ thread_local! {
 /// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
 static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
 
-/// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it.
+/// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
+/// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
     let free = KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).pop();
     let mut known = free.unwrap_or_else(|| Known::new(false));
     let r = f(&mut known);
-    KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).push(known);
+    if known.too_big() {
+        if let Some(t) = log_all() {
+            t.write(&format!(
+                "slean-kernel: a store dropped: exprs={} kept={}\n",
+                known.store.as_ref().map_or(0, |s| s.expr_capacity()),
+                known.memo.keep.len()
+            ));
+        }
+    } else {
+        KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).push(known);
+    }
     r
+}
+
+/// The most expressions a pooled store holds, and the most objects of this file its memo keeps
+/// alive, before it is dropped for a new one: a long-lived process (the language server's file
+/// workers, the REPL) elaborates version after version of its files, whose constants the checks
+/// load and keep, and would otherwise keep every version's to the end. A batch elaboration's
+/// stores stay far below (lean-bench generated-data-heavy: 0.57 M expressions over all its
+/// stores; Mathlib's `RingTheory.LaurentSeries`: 0.12 M).
+const STORE_EXPRS_MAX: u32 = 1 << 22;
+const KEPT_MAX: usize = 1 << 20;
+
+impl Known {
+    /// Whether this store is past what a pooled store may hold ([`STORE_EXPRS_MAX`],
+    /// [`KEPT_MAX`]).
+    fn too_big(&self) -> bool {
+        self.store
+            .as_ref()
+            .is_some_and(|s| s.expr_capacity() > STORE_EXPRS_MAX)
+            || self.memo.keep.len() > KEPT_MAX
+    }
 }
 impl Known {
     fn new(theorems: bool) -> Known {
@@ -1245,6 +1280,7 @@ fn check_with(
     VALUES.with(|n| n.set(loading.loader().values.get()));
     HELD.with(|n| n.set(known.objs.len()));
     STORE.with(|n| n.set(frozen.expr_capacity() as usize));
+    KEPT.with(|n| n.set(known.memo.keep.len()));
     let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
     let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
     let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
@@ -2249,5 +2285,19 @@ mod tests {
         .join()
         .expect("the second thread");
         assert!(found, "the second thread made a new store");
+    }
+
+    /// spec 014 FR15: a pooled store that grew past what one may hold is dropped rather than
+    /// given back (a long-lived process would otherwise keep every version of its files'
+    /// constants); a new one is not.
+    #[test]
+    fn a_store_past_its_bound_is_not_kept() {
+        let mut known = Known::new(false);
+        assert!(!known.too_big());
+        known
+            .memo
+            .keep
+            .extend((0..=KEPT_MAX).map(|_| lean_obj::Shared::new(Obj::boxed(0))));
+        assert!(known.too_big());
     }
 }
