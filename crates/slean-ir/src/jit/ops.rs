@@ -36,6 +36,11 @@ const NAT_AND_ARRAY: &[&str] = &[
     "lean_nat_dec_eq",
     "lean_nat_dec_lt",
     "lean_nat_dec_le",
+    "lean_int_add",
+    "lean_int_sub",
+    "lean_int_dec_eq",
+    "lean_int_dec_lt",
+    "lean_int_dec_le",
     "lean_array_get_size",
     "lean_array_size",
     "lean_array_uget",
@@ -445,7 +450,12 @@ impl Translator<'_, '_> {
             t.b.set_cold_block(big);
             t.b.ins().brif(small, fast, &[], big, &[]);
             t.b.switch_to_block(fast);
-            let s = t.b.ins().ishl_imm_u(v, 1);
+            // `lean_box((unsigned)n)`: a small `Int` is boxed zero-extended from 32 bits, as the
+            // runtime makes it (a sign-extended box of a negative value would compare unequal to
+            // the runtime's and hash differently).
+            let w = t.b.ins().ireduce(types::I32, v);
+            let w = t.b.ins().uextend(types::I64, w);
+            let s = t.b.ins().ishl_imm_u(w, 1);
             let boxed = t.b.ins().bor_imm_u(s, 1);
             t.b.ins().jump(join, &[boxed.into()]);
             t.b.switch_to_block(big);
