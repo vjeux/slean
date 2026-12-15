@@ -83,7 +83,7 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
         return Ok(LString::new(""));
     };
     let blocks = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::doc_string::syntax::get_verso_blocks(blocks)
+        lean_obj::Value::into_obj(slean_parser::safe::doc_constants::get_verso_blocks(blocks))
     } else {
         lean_calls::init::prelude::get_args(Syntax::cast_ref(blocks.as_obj())).into_obj()
     });
