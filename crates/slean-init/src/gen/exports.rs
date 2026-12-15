@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6ba596a1349a55f4
+//! ports.txt fingerprint: 8ab1a2d2b5ee1a87
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -8499,26 +8499,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending init_data_format_basic_pending;
-    global l_Std_instInhabitedFormat = crate::derived::std_inst_inhabited_format;
-    global l_Std_instInhabitedFormat_default = crate::derived::std_inst_inhabited_format_default;
-    port "Std.Format.instBEqFlattenAllowability.beq" = crate::derived::std_format_inst_beq_flatten_allowability_beq {
-        fn l_Std_Format_instBEqFlattenAllowability_beq(x0: &lean_types::init::data::format::basic::FlattenAllowability, x1: &lean_types::init::data::format::basic::FlattenAllowability) -> bool;
-        boxed l_Std_Format_instBEqFlattenAllowability_beq___boxed;
-    }
-    global l_Std_Format_instBEqFlattenAllowability = crate::derived::std_format_inst_beq_flatten_allowability;
-    port "Std.Format.instBEqFlattenBehavior.beq" = crate::derived::std_format_inst_beq_flatten_behavior_beq {
-        fn l_Std_Format_instBEqFlattenBehavior_beq(x0: u8 as lean_types::init::data::format::basic::FlattenBehavior, x1: u8 as lean_types::init::data::format::basic::FlattenBehavior) -> bool;
-        boxed l_Std_Format_instBEqFlattenBehavior_beq___boxed;
-    }
-    global l_Std_Format_instBEqFlattenBehavior = crate::derived::std_format_inst_beq_flatten_behavior;
-    global l_Std_Format_instInhabitedFlattenBehavior: u8 = crate::derived::std_format_inst_inhabited_flatten_behavior;
-    global l_Std_Format_instInhabitedFlattenBehavior_default: u8 = crate::derived::std_format_inst_inhabited_flatten_behavior_default;
-    global l___private_Init_Data_Format_Basic_0__Std_Format_instInhabitedSpaceResult = crate::derived::_private_init_data_format_basic_0_std_format_inst_inhabited_space_result;
-    global l_Std_Format_instInhabitedSpaceResult_default = crate::derived::std_format_inst_inhabited_space_result_default;
-}
-
-lean_obj::export! {
     pending init_data_int_bitwise_basic_pending;
     global l_Int_instComplement = crate::gen_constants::c_l_int_instcomplement;
     global l_Int_instHShiftLeftNat = crate::gen_constants::c_l_int_insthshiftleftnat;
@@ -9083,47 +9063,6 @@ lean_obj::export! {
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__4 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_4;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__5 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_5;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__6 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_6;
-}
-
-lean_obj::export! {
-    pending init_metatypes_pending;
-    port "Lean.Meta.DSimp.instBEqConfig.beq" = crate::derived::lean_meta_dsimp_inst_beq_config_beq {
-        fn l_Lean_Meta_DSimp_instBEqConfig_beq(x0: &lean_types::init::meta_types::DSimpConfig, x1: &lean_types::init::meta_types::DSimpConfig) -> bool;
-        boxed l_Lean_Meta_DSimp_instBEqConfig_beq___boxed;
-    }
-    global l_Lean_Meta_DSimp_instBEqConfig = crate::derived::lean_meta_dsimp_inst_beq_config;
-    global l_Lean_Meta_DSimp_instInhabitedConfig = crate::derived::lean_meta_dsimp_inst_inhabited_config;
-    global l_Lean_Meta_DSimp_instInhabitedConfig_default = crate::derived::lean_meta_dsimp_inst_inhabited_config_default;
-    port "Lean.Meta.instBEqEtaStructMode.beq" = crate::derived::lean_meta_inst_beq_eta_struct_mode_beq {
-        fn l_Lean_Meta_instBEqEtaStructMode_beq(x0: u8 as lean_types::init::meta_types::EtaStructMode, x1: u8 as lean_types::init::meta_types::EtaStructMode) -> bool;
-        boxed l_Lean_Meta_instBEqEtaStructMode_beq___boxed;
-    }
-    global l_Lean_Meta_instBEqEtaStructMode = crate::derived::lean_meta_inst_beq_eta_struct_mode;
-    global l_Lean_Meta_instInhabitedEtaStructMode: u8 = crate::derived::lean_meta_inst_inhabited_eta_struct_mode;
-    global l_Lean_Meta_instInhabitedEtaStructMode_default: u8 = crate::derived::lean_meta_inst_inhabited_eta_struct_mode_default;
-    port "Lean.Meta.instBEqOccurrences.beq" = crate::derived::lean_meta_inst_beq_occurrences_beq {
-        fn l_Lean_Meta_instBEqOccurrences_beq(x0: lean_types::init::meta_types::Occurrences, x1: lean_types::init::meta_types::Occurrences) -> bool;
-        boxed l_Lean_Meta_instBEqOccurrences_beq___boxed;
-    }
-    global l_Lean_Meta_instBEqOccurrences = crate::derived::lean_meta_inst_beq_occurrences;
-    global l_Lean_Meta_instInhabitedOccurrences = crate::derived::lean_meta_inst_inhabited_occurrences;
-    global l_Lean_Meta_instInhabitedOccurrences_default = crate::derived::lean_meta_inst_inhabited_occurrences_default;
-    port "Lean.Meta.Simp.instBEqConfig.beq" = crate::derived::lean_meta_simp_inst_beq_config_beq {
-        fn l_Lean_Meta_Simp_instBEqConfig_beq(x0: &lean_types::init::meta_types::SimpConfig, x1: &lean_types::init::meta_types::SimpConfig) -> bool;
-        boxed l_Lean_Meta_Simp_instBEqConfig_beq___boxed;
-    }
-    global l_Lean_Meta_Simp_instBEqConfig = crate::derived::lean_meta_simp_inst_beq_config;
-    global l_Lean_Meta_Simp_instInhabitedConfig = crate::derived::lean_meta_simp_inst_inhabited_config;
-    global l_Lean_Meta_Simp_instInhabitedConfig_default = crate::derived::lean_meta_simp_inst_inhabited_config_default;
-    port "Lean.Meta.instBEqTransparencyMode.beq" = crate::derived::lean_meta_inst_beq_transparency_mode_beq {
-        fn l_Lean_Meta_instBEqTransparencyMode_beq(x0: u8 as lean_types::init::meta_types::TransparencyMode, x1: u8 as lean_types::init::meta_types::TransparencyMode) -> bool;
-        boxed l_Lean_Meta_instBEqTransparencyMode_beq___boxed;
-    }
-    global l_Lean_Meta_instBEqTransparencyMode = crate::derived::lean_meta_inst_beq_transparency_mode;
-    global l_Lean_Meta_instInhabitedTransparencyMode: u8 = crate::derived::lean_meta_inst_inhabited_transparency_mode;
-    global l_Lean_Meta_instInhabitedTransparencyMode_default: u8 = crate::derived::lean_meta_inst_inhabited_transparency_mode_default;
-    global l_Lean_instInhabitedNameGenerator = crate::derived::lean_inst_inhabited_name_generator;
-    global l_Lean_instInhabitedNameGenerator_default = crate::derived::lean_inst_inhabited_name_generator_default;
 }
 
 lean_obj::export! {
