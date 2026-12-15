@@ -22,14 +22,11 @@ fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
-/// `isNonRecursive preDef`: the value does not mention the definition.
+/// `isNonRecursive preDef`: the value does not mention the definition, read from its summary
+/// (spec 023 FR9).
 pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
     let n = pre_def.decl_name().clone();
-    crate::port_util::expr_find(
-        pre_def.value(),
-        |e| matches!(e.view(), ExprView::Const { decl_name, .. } if name_beq(&n, decl_name)),
-    )
-    .is_none()
+    !slean_data::util::fold_consts::summary(pre_def.value()).has_const(|c| name_beq(&n, c))
 }
 
 /// `setLevelMVarsAtPreDef preDef`: lingering universe metavariables set to zero, for error
@@ -67,7 +64,9 @@ pub fn beta_reduce_let_rec_apps(
 ) -> MetaResult<LArray<PreDefinition>> {
     let mut out = Vec::with_capacity(pre_defs.len());
     for pre_def in pre_defs.iter() {
-        if crate::port_util::expr_find(pre_def.value(), |e| is_rec_fn_const(e, &pre_defs)).is_none()
+        // `preDef.value.find? (·.isConstOf …)` from the value's summary (spec 023 FR9)
+        if !slean_data::util::fold_consts::summary(pre_def.value())
+            .has_const(|c| pre_defs.iter().any(|p| name_beq(p.decl_name(), c)))
         {
             out.push(pre_def.clone());
             continue;

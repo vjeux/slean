@@ -76,6 +76,36 @@ pub fn id_memoized<V: Clone + 'static>(
     id_memoized_read(memo, map, key, lookup, V::clone)
 }
 
+/// What the memo holds for (`map`, `key`), read by `read` where it is: `None` when it holds
+/// nothing for them. No lookup runs and nothing is filled: for a caller that would rather ask the
+/// underlying question itself than fill the memo with its answer.
+pub fn id_memo_peek<V: 'static, R>(
+    memo: &'static LocalKey<RefCell<IdMemo<V>>>,
+    map: &Obj,
+    key: &Obj,
+    read: impl Fn(&V) -> R,
+) -> Option<R> {
+    let slot = slot_of(key);
+    memo.try_with(|memo| {
+        let mut memo = memo.try_borrow_mut().ok()?;
+        for w in 0..2 {
+            if let Some(way) = &memo.ways[w]
+                && way.map.ptr_eq(map)
+            {
+                let r = match &way.entries[slot] {
+                    Some((g, k, v)) if *g == way.generation && k.ptr_eq(key) => Some(read(v)),
+                    _ => None,
+                };
+                memo.last = w;
+                return r;
+            }
+        }
+        None
+    })
+    .ok()
+    .flatten()
+}
+
 /// [`id_memoized`] reading the memoized value where it is: `read` sees it borrowed, so a hit
 /// clones only what `read` returns (not the value, then what is read from it, then a drop of
 /// the value). `read` runs while the memo is borrowed; a lookup it reaches through the same memo
@@ -87,32 +117,13 @@ pub fn id_memoized_read<V: 'static, R>(
     lookup: impl FnOnce() -> V,
     read: impl Fn(&V) -> R,
 ) -> R {
-    let slot = slot_of(key);
     let memo_key = memo;
-    let hit = memo
-        .try_with(|memo| {
-            let mut memo = memo.try_borrow_mut().ok()?;
-            for w in 0..2 {
-                if let Some(way) = &memo.ways[w]
-                    && way.map.ptr_eq(map)
-                {
-                    let r = match &way.entries[slot] {
-                        Some((g, k, v)) if *g == way.generation && k.ptr_eq(key) => Some(read(v)),
-                        _ => None,
-                    };
-                    memo.last = w;
-                    return r;
-                }
-            }
-            None
-        })
-        .ok()
-        .flatten();
-    if let Some(r) = hit {
+    if let Some(r) = id_memo_peek(memo, map, key, &read) {
         return r;
     }
     let v = lookup();
     let r = read(&v);
+    let slot = slot_of(key);
     let key = key.clone();
     let _ = memo.try_with(|memo| {
         let Ok(mut memo) = memo.try_borrow_mut() else {

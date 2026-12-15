@@ -206,7 +206,12 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.
 pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
-    if crate::port_util::expr_find(&e, crate::rec_app_syntax::has_rec_app_syntax).is_none() {
+    // a value whose summary saw no `mdata` has no annotation (spec 023 FR9)
+    let no_mdata =
+        slean_data::util::fold_consts::summary_if_known(&e).is_some_and(|s| !s.has_mdata);
+    if no_mdata
+        || crate::port_util::expr_find(&e, crate::rec_app_syntax::has_rec_app_syntax).is_none()
+    {
         return Ok(e);
     }
     // `Core.transform e (post := fun e => return .done (if hasRecAppSyntax e then e.mdataExpr! else e))`
