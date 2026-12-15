@@ -129,8 +129,7 @@ pub fn waiting_main_thread() -> bool {
     WAITING_MAIN_THREAD.load(Ordering::Relaxed)
 }
 
-// set by `lean_main` (the `lean-lib` feature)
-#[cfg_attr(not(feature = "lean-lib"), allow(dead_code))]
+// set by `lean_main` (the `lean-lib` feature) and `lean_run_main`
 pub(crate) fn set_waiting_main_thread(v: bool) {
     WAITING_MAIN_THREAD.store(v, Ordering::Relaxed);
 }
@@ -231,6 +230,9 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
+    // spec 010 FR27: this thread only joins the stand-in, holding nothing, so a fork from the
+    // stand-in (`task::fork_runtime`: `repl --serve`, a fork server) counts it as a quiet thread
+    set_waiting_main_thread(true);
     let h = spawn_lean_thread(None, move || {
         let a = args;
         let _guard = crate::stack_overflow::StackGuard::new();
@@ -238,7 +240,9 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
     })
     .expect("failed to create thread");
-    match h.join() {
+    let r = h.join();
+    set_waiting_main_thread(false);
+    match r {
         Ok(r) => r.0,
         Err(e) => std::panic::resume_unwind(e),
     }

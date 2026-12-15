@@ -116,5 +116,38 @@ fn main() {
         }
         Err(e) => panic!("fork_runtime refused a quiet task manager: {e}"),
     }
+    // spec 010 FR27: a fork from the stand-in thread `lean_run_main` runs a program's main on
+    // (`repl --serve` and fork servers run there): the blocked main thread counts as quiet
+    // SAFETY: a main function of this file's, with no arguments.
+    let r = unsafe { slean_rt_core::init::lean_run_main(fork_from_main, 0, core::ptr::null_mut()) };
+    assert_eq!(lean_unbox(r), 7, "the fork from the stand-in ran");
     println!("fork_runtime: ok");
+}
+
+/// A program's main for `lean_run_main`: forks a child that runs a task and exits 0; the parent
+/// waits for it and returns 7 (boxed), or 0 when the fork was refused or the child failed.
+unsafe extern "C-unwind" fn fork_from_main(
+    _argc: i32,
+    _argv: *mut *mut core::ffi::c_char,
+) -> *mut lean_object {
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    match fork_runtime() {
+        Ok(0) => {
+            // SAFETY: a timer for this process alone.
+            unsafe { libc::alarm(30) };
+            std::process::exit(if run(answer) == 42 { 0 } else { 1 });
+        }
+        Ok(pid) => {
+            let mut status = 0;
+            // SAFETY: waits for the child forked above.
+            let ok = unsafe { libc::waitpid(pid, &mut status, 0) } == pid
+                && libc::WIFEXITED(status)
+                && libc::WEXITSTATUS(status) == 0;
+            lean_box(if ok { 7 } else { 0 })
+        }
+        Err(e) => {
+            eprintln!("fork_runtime from lean_run_main's stand-in: {e}");
+            lean_box(0)
+        }
+    }
 }
