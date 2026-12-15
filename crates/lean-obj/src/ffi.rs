@@ -285,6 +285,12 @@ impl<T: Value> Global<T> {
         {
             force();
         }
+        // spec 002 FR30: B0 (no Init/Std C) fills a global of an unported module from its IR.
+        if (self.read)().is_null()
+            && let Some(fill) = null_global_filler()
+        {
+            fill((self.read)() as *const *mut lean_object as usize);
+        }
         let slot = (self.read)();
         assert!(
             !slot.is_null(),
@@ -299,6 +305,26 @@ impl<T: Value> Global<T> {
 /// The forcers of the globals defined in Rust, by their slot's address (spec 016 FR22): a map, as
 /// every `global` port registers one at start-up (thousands since lean-derive's instance objects:
 /// a list scanned on each registration made start-up quadratic, 26 M instructions).
+/// spec 002 FR30: what [`Global::get`] calls, with the slot's address, for a global still null
+/// that no forcer computes: slean-ir's `slean_b0_fill_global`, found by its symbol (no binary
+/// registers it), with which a binary linked without Init's and Std's compiled code (B0) stores
+/// the constant computed from its IR there (elsewhere it does nothing). Interface for slean-ir
+/// (perf-jit).
+fn null_global_filler() -> Option<extern "C" fn(usize)> {
+    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let f = *F.get_or_init(|| {
+        crate::dynsym::lookup(b"slean_b0_fill_global").unwrap_or_else(|| {
+            if crate::dynsym::has_table() {
+                0
+            } else {
+                crate::dynsym::dlsym_addr(c"slean_b0_fill_global")
+            }
+        })
+    });
+    // SAFETY: slean-ir's `slean_b0_fill_global`, an `extern "C" fn(usize)`.
+    (f != 0).then(|| unsafe { std::mem::transmute::<usize, extern "C" fn(usize)>(f) })
+}
+
 static FORCERS: std::sync::Mutex<std::collections::BTreeMap<usize, fn()>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
 

@@ -910,3 +910,60 @@ pub extern "C" fn slean_cold_tail_init_exit() {
         s.borrow_mut().pop();
     });
 }
+
+/// spec 002 FR30: what a link-time stub of an unported Init/Std function calls once, with the
+/// function's C symbol (NUL-terminated, the stub object's own constant), in a slean built with no
+/// Init/Std C and no cold tail (`xtask link-check --init-std --b0`): the address of the function
+/// compiled just in time ([`crate::jit::shim::resolve_symbol`]). A symbol that cannot be compiled
+/// aborts the process with its reason: there is no caller to report to.
+///
+/// # Safety
+/// `symbol` is a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_resolve_stub(symbol: *const std::ffi::c_char) -> usize {
+    // SAFETY: the stub passes its own NUL-terminated constant.
+    let s = unsafe { std::ffi::CStr::from_ptr(symbol) }.to_string_lossy();
+    match crate::interp::catch(|| crate::jit::shim::resolve_symbol(&s)).and_then(|r| r) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("slean: {s} (an Init/Std function no port defines) cannot be compiled: {e}");
+            std::process::abort();
+        }
+    }
+}
+
+/// spec 002 FR30: slean-leanobj's resolver of a compiled original B0 lacks (`port::b0_resolve`,
+/// which finds this symbol: no binary has to register it). In B0 only (the stub object's mark), the
+/// original of `symbol` from the IR: with `mode` 0 or 2 the function's address (2: a failure not
+/// reported, another mode follows), with 1 the constant's value; 0 when it cannot (the reason
+/// printed) or the binary is not B0.
+///
+/// # Safety
+/// `symbol` is a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_b0_resolve(symbol: *const std::ffi::c_char, mode: u8) -> usize {
+    if !crate::jit::resolve::is_b0() {
+        return 0;
+    }
+    // SAFETY: the caller passes a NUL-terminated name.
+    let s = unsafe { std::ffi::CStr::from_ptr(symbol) }.to_string_lossy();
+    let r = crate::interp::catch(|| crate::jit::resolve::resolve_for_original(&s, mode == 1))
+        .and_then(|r| r);
+    match r {
+        Ok(a) => a,
+        Err(e) => {
+            if mode != 2 {
+                eprintln!("slean: the original of {s} is not linked, and from its IR: {e}");
+            }
+            0
+        }
+    }
+}
+
+/// spec 002 FR30: lean-obj's filler of a Lean global read while still null (`ffi::Global::get`,
+/// which finds this symbol): in B0, one of the stub object's data words gets its constant from
+/// the IR ([`crate::jit::resolve::b0_fill_global`]); elsewhere nothing.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_b0_fill_global(slot: usize) {
+    crate::jit::resolve::b0_fill_global(slot);
+}

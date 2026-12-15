@@ -685,6 +685,9 @@ enum Backend {
 /// ([`aot::compile_module`]).
 pub struct Jit {
     backend: Backend,
+    /// spec 002 FR30: whether the boxed wrappers of `extern`s compile too (B0 links no C that
+    /// defines them; the extern's implementation is then reached by its own symbol).
+    extern_boxed: bool,
     ctx: Context,
     fctx: FunctionBuilderContext,
     env: Arc<dyn JitEnv>,
@@ -1035,6 +1038,7 @@ impl Jit {
             counter: None,
             trace_sym: None,
             stack_ctors: Default::default(),
+            extern_boxed: false,
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
         };
@@ -1284,6 +1288,24 @@ impl Jit {
             .collect())
     }
 
+    /// spec 002 FR30: compile the boxed wrappers of `extern`s too ([`Jit::compile`] skips them: in
+    /// a binary with Lean's C, theirs is native).
+    pub fn compile_extern_boxed(&mut self) {
+        self.extern_boxed = true;
+    }
+
+    /// spec 002 FR30: [`Jit::compile_addresses`] without registering the symbols.
+    pub fn compile_addresses_unregistered(
+        &mut self,
+        names: &[Name],
+    ) -> Result<Vec<(String, usize)>, String> {
+        let compiled = self.compile_inner(names, false)?;
+        Ok(compiled
+            .into_iter()
+            .map(|(n, a)| (self.defined[&intern(&n)].1.clone(), a))
+            .collect())
+    }
+
     /// spec 002 FR30: compiles `names` as [`Jit::compile`] does (registering their symbols), and
     /// returns each compiled function's C symbol and address.
     pub fn compile_addresses(&mut self, names: &[Name]) -> Result<Vec<(String, usize)>, String> {
@@ -1368,7 +1390,8 @@ impl Jit {
             // The boxed wrapper of an `extern` only calls the extern: its native code is the C
             // wrapper compiled with the extern's implementation, if any. Compiling it here would
             // make it the extern's implementation (and call itself).
-            if n.last_str() == Some("_boxed")
+            if !self.extern_boxed
+                && n.last_str() == Some("_boxed")
                 && matches!(self.decl(&n.prefix()).as_deref(), Some(Decl::Extern { .. }))
             {
                 continue;

@@ -14,7 +14,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock};
 
 use crate::fileenv::FileEnv;
 use crate::name::Name;
@@ -31,6 +31,13 @@ struct Resolver {
     index: HashMap<String, usize>,
     /// The modules' functions (with parameters), by module index.
     modules: Vec<(Name, Vec<Name>)>,
+    /// C symbol of each constant (nullary declaration) of the packages: its module index and name.
+    constants: HashMap<String, (usize, Name)>,
+    /// Constants computed for a binary with no compiled original (persistent values).
+    values: HashMap<String, usize>,
+    /// Originals compiled unregistered (their symbols stay the ports' for the interpreter).
+    originals: HashMap<String, usize>,
+    originals_compiled: HashSet<usize>,
     compiled: HashSet<usize>,
     addresses: HashMap<String, usize>,
 }
@@ -87,9 +94,10 @@ impl Resolver {
         if roots.is_empty() {
             return Err("resolve_symbol: no Init or Std module on the search path".into());
         }
-        let env = Arc::new(FileEnv::open_modules(&roots, search)?);
+        let env = FileEnv::open_modules(&roots, search)?.into_env();
         let mut index = HashMap::new();
         let mut modules = Vec::new();
+        let mut constants = HashMap::new();
         for info in env.module_infos() {
             let mname = info.name.to_string();
             if !PACKAGES
@@ -104,7 +112,11 @@ impl Resolver {
                 let Some(decl) = JitEnv::decl(&*env, d) else {
                     continue;
                 };
-                if !matches!(&*decl, Decl::Fdecl { .. }) || decl.params().is_empty() {
+                if !matches!(&*decl, Decl::Fdecl { .. }) {
+                    continue;
+                }
+                if decl.params().is_empty() {
+                    constants.insert(super::c_name_of(&*env, &decl), (modules.len(), d.clone()));
                     continue;
                 }
                 index.insert(super::c_name_of(&*env, &decl), i);
@@ -112,11 +124,16 @@ impl Resolver {
             }
             modules.push((info.name.clone(), fns));
         }
-        let jit = Jit::new(env.clone(), env.clone())?;
+        let mut jit = Jit::new(env.clone(), env.clone())?;
+        jit.compile_extern_boxed();
         Ok(Resolver {
             jit,
             index,
             modules,
+            constants,
+            values: HashMap::new(),
+            originals: HashMap::new(),
+            originals_compiled: HashSet::new(),
             compiled: HashSet::new(),
             addresses: HashMap::new(),
         })
@@ -146,6 +163,68 @@ impl Resolver {
     }
 }
 
+impl Resolver {
+    /// spec 002 FR30: for a binary with no compiled original of an Init/Std module (B0): the
+    /// address of the function `symbol` compiled from its IR without registering it (the ported
+    /// module's symbols stay Rust's for the interpreter).
+    fn resolve_original(&mut self, symbol: &str) -> Result<usize, String> {
+        if let Some(&a) = self.originals.get(symbol) {
+            return Ok(a);
+        }
+        let &m = self
+            .index
+            .get(symbol)
+            .ok_or_else(|| format!("{symbol}: no Init or Std function defines it"))?;
+        if self.originals_compiled.insert(m) {
+            let names = self.modules[m].1.clone();
+            let compiled = crate::interp::catch(|| self.jit.compile_addresses_unregistered(&names))
+                .and_then(|r| r)
+                .map_err(|e| format!("{}: {e}", self.modules[m].0))?;
+            self.originals.extend(compiled);
+        }
+        self.originals
+            .get(symbol)
+            .copied()
+            .ok_or_else(|| format!("{symbol}: module {} compiled without it", self.modules[m].0))
+    }
+}
+
+/// spec 002 FR30: `slean_leanobj::port::set_symbol_resolver`'s resolver: the original of `symbol`
+/// (a function, or with `data` a constant's value, persistent) from the IR, for a binary that
+/// links no compiled original of Init and Std (B0). A constant is computed by the interpreter
+/// without the resolver's lock held: computing it may compile other functions.
+pub fn resolve_for_original(symbol: &str, data: bool) -> Result<usize, String> {
+    let search = super::shim::search_path();
+    let lock = resolver(&search);
+    if !data {
+        let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+        return match &mut *g {
+            Ok(r) => r.resolve_original(symbol),
+            Err(e) => Err(e.clone()),
+        };
+    }
+    let (module, decl) = {
+        let g = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let r = g.as_ref().map_err(|e| e.clone())?;
+        if let Some(&v) = r.values.get(symbol) {
+            return Ok(v);
+        }
+        let (m, d) = r
+            .constants
+            .get(symbol)
+            .ok_or_else(|| format!("{symbol}: no Init or Std constant defines it"))?;
+        (r.modules[*m].0.to_string(), d.to_string())
+    };
+    let v = crate::interp::eval_constant_for_init(&module, &decl)?;
+    if !crate::abi::lean_is_scalar(v as crate::abi::Obj) {
+        // SAFETY: an owned object the process keeps for good.
+        unsafe { crate::abi::lean_mark_persistent(v as crate::abi::Obj) };
+    }
+    let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let r = g.as_mut().map_err(|e| e.clone())?;
+    Ok(*r.values.entry(symbol.to_string()).or_insert(v))
+}
+
 /// spec 002 FR30: the address of the Init/Std function whose C symbol is `symbol`, compiled just
 /// in time with its whole module at the first request (later requests return the same address).
 /// The IR is the process's search path's (`LEAN_PATH`, then the toolchain's `lib/lean`).
@@ -160,5 +239,49 @@ pub fn resolve_symbol_in(search: &[PathBuf], symbol: &str) -> Result<usize, Stri
     match &mut *g {
         Ok(r) => r.resolve(symbol),
         Err(e) => Err(e.clone()),
+    }
+}
+
+/// spec 002 FR30: whether this binary is B0, linked without Init's and Std's compiled code (its
+/// stub object defines `slean_b0_stubs`, `xtask link-check --init-std --b0`).
+pub fn is_b0() -> bool {
+    static B0: OnceLock<bool> = OnceLock::new();
+    *B0.get_or_init(|| !crate::abi::lookup_native("slean_b0_stubs").is_null())
+}
+
+/// spec 002 FR30: B0's filler for a Lean global read while still null
+/// (`lean_obj::ffi::set_null_global_filler`): when `slot` is one of the stub object's data words
+/// (its table `slean_b0_data`), the constant of that symbol computed from the IR is stored there.
+/// Anything else is left alone (the read then reports the global uninitialized).
+pub fn b0_fill_global(slot: usize) {
+    if !is_b0() {
+        return;
+    }
+    static TABLE: OnceLock<HashMap<usize, String>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let mut m = HashMap::new();
+        let len = crate::abi::lookup_native("slean_b0_data_len");
+        let data = crate::abi::lookup_native("slean_b0_data");
+        if len.is_null() || data.is_null() {
+            return m;
+        }
+        // SAFETY: the stub object's table: `slean_b0_data_len` entries of a NUL-terminated name
+        // and the address of that symbol's data word, both static.
+        unsafe {
+            let n = *(len as *const usize);
+            for e in std::slice::from_raw_parts(data as *const [usize; 2], n) {
+                let name = std::ffi::CStr::from_ptr(e[0] as *const std::ffi::c_char);
+                m.insert(e[1], name.to_string_lossy().into_owned());
+            }
+        }
+        m
+    });
+    let Some(name) = table.get(&slot) else {
+        return;
+    };
+    match resolve_for_original(name, true) {
+        // SAFETY: `slot` is the stub object's data word for `name`, a `lean_object*` global.
+        Ok(v) => unsafe { *(slot as *mut usize) = v },
+        Err(e) => eprintln!("slean: {name} (a global no port defines) from its IR: {e}"),
     }
 }

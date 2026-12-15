@@ -1068,6 +1068,15 @@ impl Interp {
     /// this process has it.
     fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Native> {
         crate::jit::aot::ensure_loaded();
+        // spec 002 FR30: B0 links no Init/Std C, which holds the boxed wrappers of externs: one is
+        // compiled from its IR and registered before the lookups below (its body reaches the
+        // extern's implementation by the extern's own C name).
+        if code.is_extern && crate::jit::resolve::is_b0() {
+            let (_, boxed) = self.env.native_names(&code.name);
+            if abi::lookup_native(&boxed).is_null() {
+                let _ = crate::jit::resolve::resolve_symbol(&boxed);
+            }
+        }
         if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
             return n;
         }
@@ -1781,7 +1790,8 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
                 .iter()
                 .map(|(m, _)| m.to_string())
                 .collect();
-            let env: Arc<dyn Env> = Arc::new(env);
+            // Registered, so that the closures its constants make (stub closures) find it.
+            let env: Arc<dyn Env> = env.into_env();
             let i = std::rc::Rc::new(Interp::new(env));
             INTERPS.with(|v| v.borrow_mut().push((i.clone(), mods)));
             i

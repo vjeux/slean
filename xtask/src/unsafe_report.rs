@@ -262,7 +262,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // thunked entries).
     // +1 (runtime, spec 010 FR26): Obj::freeze_persistent, the safe entry to freeze_persistent.
     // +2 (windows-port, spec 035 FR11): COFF `.slean$m` pointer-table Sync impl and slice walk.
-    ("lean-obj", 151),
+    // +1 (perf-jit, spec 002 FR30, B0): ffi::null_global_filler calls slean-ir's filler by its symbol.
+    ("lean-obj", 152),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -283,7 +284,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // adoption of an original's closed term (check mode's once aliases).
     // +1 (perf-jit, spec 002 FR30): port::static_initialize_original calls the IR-compiled original's
     // static initializer by address.
-    ("slean-leanobj", 21),
+    // +4 (perf-jit, spec 002 FR30, B0): port::original and port::resolve return the IR-compiled
+    // function, or a no-op initializer, for what a binary without Init/Std C lacks; b0_resolve
+    // calls slean-ir's resolver by its symbol.
+    ("slean-leanobj", 25),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep): mimalloc as Rust's global allocator in
     // builds linking Lean's C runtime (the `GlobalAlloc` impl and its 3 calls).
     ("slean-cli", 4),
@@ -316,7 +320,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // code passes.
     // +7 (windows-port, spec 035 FR11): Win32 LoadLibraryW/GetProcAddress/GetModuleHandleExW/
     // GetModuleInformation/GetCurrentThreadStackLimits and RtlAddFunctionTable SEH JIT unwind.
-    ("slean-ir", 95),
+    // +7 (perf-jit, spec 002 FR30, B0): capi::slean_resolve_stub and slean_b0_resolve read the
+    // symbol passed; abi's two IR-compiled float conversions; resolve marks a computed constant
+    // persistent, reads the stub object's data table and fills a data word.
+    ("slean-ir", 102),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.

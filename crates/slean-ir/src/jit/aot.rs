@@ -700,6 +700,7 @@ fn compile_module_with(
     let module = ObjectModule::new(builder);
     let jit_env: Arc<dyn JitEnv> = env.clone();
     let mut jit = Jit {
+        extern_boxed: false,
         ctx: module.make_context(),
         backend: Backend::Aot(Box::new(Unit {
             module,
