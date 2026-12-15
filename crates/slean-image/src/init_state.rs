@@ -142,21 +142,12 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         }
     }
     let by_value: HashMap<usize, &Name> = values.iter().map(|(n, o)| (o.addr(), n)).collect();
-    // the entries whose values an image cannot hold, by name (the first few)
-    let mut refused: Vec<String> = Vec::new();
-    let mut check = |label: String, v: &Obj| {
-        if unsaveable(v) && refused.len() < 8 {
-            refused.push(label);
-        }
-    };
     let (mut cell_globals, mut cell_named) = (Vec::new(), Vec::new());
     for (cell, now) in changed {
         if let Some(sym) = globals.get(&cell.addr()) {
             let sym = std::str::from_utf8(sym).map_err(|e| e.to_string())?;
-            check(sym.to_string(), &now);
             cell_globals.push(pair(LString::new(sym).into_obj(), now));
         } else if let Some(n) = by_value.get(&cell.addr()) {
-            check(n.display_cpp(), &now);
             cell_named.push(pair(name_obj(n), now));
         } else {
             return Err(
@@ -164,17 +155,15 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
             );
         }
     }
-    let mut named = Vec::new();
-    for (n, o) in values.iter().filter(|(n, _)| !before.contains(&key(n))) {
-        check(n.display_cpp(), o);
-        named.push(pair(name_obj(n), o.clone()));
-    }
-    if !refused.is_empty() {
-        return Err(format!(
-            "values an image cannot hold (an external object): {}",
-            refused.join(", ")
-        ));
-    }
+    // No walk of the values here: through the initializers' interpreted closures they reach the
+    // whole environment (tens of millions of objects for Mathlib), which the image's compactor
+    // walks once anyway. A value it cannot hold (an external object) fails that save, which is
+    // then made again without the state ([`refused_entries`] names the entries).
+    let named: Vec<Obj> = values
+        .iter()
+        .filter(|(n, _)| !before.contains(&key(n)))
+        .map(|(n, o)| pair(name_obj(n), o.clone()))
+        .collect();
     let summary = Summary {
         globals: cell_globals.len(),
         named_cells: cell_named.len(),
@@ -194,28 +183,77 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
     Ok(summary)
 }
 
-/// Why an image cannot hold `value`, if it cannot: an external object (a `Std.Mutex`, a Rust
-/// closure) in it. Tasks and promises are kept by value, as the environment's own are: the
-/// initializers' interpreted closures hold the environment they ran in.
-fn unsaveable(value: &Obj) -> bool {
+/// A hasher for object addresses (8-aligned, distinct): one multiplication.
+#[derive(Default)]
+struct AddrHasher(u64);
+
+impl std::hash::Hasher for AddrHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, _: &[u8]) {
+        unreachable!("addresses only")
+    }
+    fn write_usize(&mut self, a: usize) {
+        self.0 = (a as u64 >> 3).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+/// The entries of `state` (as [`end_with`] made it) whose values hold an external object (a
+/// `Std.Mutex`, a Rust closure), by name, at most 8: what made an image fail to take the state.
+/// One walk for all the entries, the objects an earlier entry reached not visited again, and at
+/// most `budget` objects visited (the values reach the whole environment).
+pub(crate) fn refused_entries(state: &Obj, budget: usize) -> Vec<String> {
     use lean_obj::graph::Node;
     use slean_rt::lean::LeanExternal;
-    let mut seen = HashSet::new();
-    let mut todo = vec![value.clone()];
-    while let Some(o) = todo.pop() {
-        if o.unbox().is_some() || !seen.insert(o.addr()) {
+    let mut seen: HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>> = HashSet::default();
+    let mut refused = Vec::new();
+    let Some(c) = state.ctor() else {
+        return refused;
+    };
+    let entries = (0..3).flat_map(|i| {
+        LArray::<Obj>::cast_ref(c.field(i))
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+    });
+    for entry in entries {
+        let Some(p) = entry.ctor() else {
             continue;
+        };
+        let (label, value) = (p.field(0).clone(), p.field(1).clone());
+        let mut todo = vec![value];
+        let mut found = false;
+        while let Some(o) = todo.pop() {
+            if seen.len() >= budget {
+                return refused;
+            }
+            if o.unbox().is_some() || !seen.insert(o.addr()) {
+                continue;
+            }
+            match lean_obj::graph::node(&o) {
+                Node::Ctor { fields, .. } => todo.extend(fields.iter().cloned()),
+                Node::Array(xs) => todo.extend(xs.iter().cloned()),
+                Node::Closure { fixed, .. } => todo.extend(fixed.iter().cloned()),
+                Node::Thunk(Some(v)) | Node::Ref(v) => todo.push(v.clone()),
+                Node::Opaque(t) if t == LeanExternal as u8 => {
+                    found = true;
+                    break;
+                }
+                _ => {}
+            }
         }
-        match lean_obj::graph::node(&o) {
-            Node::Ctor { fields, .. } => todo.extend(fields.iter().cloned()),
-            Node::Array(xs) => todo.extend(xs.iter().cloned()),
-            Node::Closure { fixed, .. } => todo.extend(fixed.iter().cloned()),
-            Node::Thunk(Some(v)) | Node::Ref(v) => todo.push(v.clone()),
-            Node::Opaque(t) if t == LeanExternal as u8 => return true,
-            _ => {}
+        if found {
+            refused.push(match label.is_string() {
+                true => LString::from_obj(label).as_str().to_string(),
+                false => obj_name(&label).map_or_else(|| "?".into(), |n| n.display_cpp()),
+            });
+            if refused.len() == 8 {
+                break;
+            }
         }
     }
-    false
+    refused
 }
 
 /// The state the next save keeps, taken (none when the last recording kept nothing).
@@ -387,15 +425,18 @@ mod tests {
         assert!(end_with(&slots).is_ok());
         assert!(take_pending().is_some());
 
-        // a value holding an external object: refused, the entry named
+        // a value holding an external object: kept by the recording (no walk of the values, which
+        // reach the whole environment); the save then fails on it and names the entry
         assert!(begin());
         let rust = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
-        cell.set(rust);
-        let why = end_with(&slots).unwrap_err();
-        assert!(
-            why.contains("external") && why.contains("l_test_initRef"),
-            "{why}"
+        cell.set(Obj::new_ctor(0, [Obj::boxed(7), rust], 0).finish());
+        assert!(end_with(&slots).is_ok());
+        let state = take_pending().unwrap();
+        assert_eq!(
+            refused_entries(&state, 1 << 20),
+            vec!["l_test_initRef".to_string()]
         );
-        assert!(take_pending().is_none());
+        // within a visit budget too small to reach the external object: nothing named
+        assert!(refused_entries(&state, 2).is_empty());
     }
 }
