@@ -20,5 +20,4 @@ slean-env = { path = "../slean-env" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-meta = { path = "../slean-meta" }
 slean-rt = { path = "../slean-rt" }
-slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-parser = { path = "../slean-parser" }

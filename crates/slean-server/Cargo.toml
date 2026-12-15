@@ -46,4 +46,3 @@ slean-pp = { path = "../slean-pp" }
 slean-compiler = { path = "../slean-compiler" }
 slean-doc = { path = "../slean-doc" }
 slean-grammar = { path = "../slean-grammar" }
-slean-kernel-lean = { path = "../slean-kernel-lean" }
