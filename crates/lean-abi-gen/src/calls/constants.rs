@@ -1616,7 +1616,7 @@ pub fn compiler_made(s: &str) -> bool {
 }
 
 /// The C symbol an `import!` line of [`Generated::imports`] names (`… = "sym";`, `… = "sym" / n;`).
-fn imported_symbol(line: &str) -> Option<&str> {
+pub fn imported_symbol(line: &str) -> Option<&str> {
     let rest = &line[line.find("= \"")? + 3..];
     Some(&rest[..rest.find('"')?])
 }

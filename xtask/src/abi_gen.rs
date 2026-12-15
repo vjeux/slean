@@ -2505,6 +2505,26 @@ fn write_exports(
                 let chosen: Vec<String> =
                     translate.get(module.as_str()).cloned().unwrap_or_default();
                 syms.extend(chosen.iter().cloned());
+                // ... and the compiler-made functions of the module its generated constants import
+                // by symbol (`Nat.reprArray`, computed at init, calls `List.mapTR.loop`'s
+                // specialization): with no Init/Std C (spec 002 FR30's B0) they would otherwise be
+                // compiled from IR at start-up, before their module exists.
+                {
+                    use lean_abi_gen::calls::constants::Callees as _;
+                    let module_syms: BTreeSet<String> =
+                        ir.decls.iter().map(|d| env.symbol(d.name())).collect();
+                    for line in generated.imports.values() {
+                        if let Some(c) = lean_abi_gen::calls::constants::imported_symbol(line) {
+                            let base = c.strip_suffix("___boxed").unwrap_or(c);
+                            if module_syms.contains(base)
+                                && lean_abi_gen::calls::constants::compiler_made(base)
+                                && !syms.iter().any(|s| s == base)
+                            {
+                                syms.push(base.to_string());
+                            }
+                        }
+                    }
+                }
                 {
                     use lean_abi_gen::calls::constants::Callees as _;
                     for d in &ir.decls {
