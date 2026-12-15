@@ -571,11 +571,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "whnf-memo-min-work",
-        "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 64; spec 027 FR12, FR13).",
+        "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 8; spec 027 FR12, FR13).",
     ),
     e(
         "whnf-memo-limited",
-        "1: the whnf and isDefEq replay memos run under a heartbeat limit too, while an eighth of it is left (default 0: only without a limit; spec 027 FR12).",
+        "0: the whnf and isDefEq replay memos run only without a heartbeat limit (default 1: under a limit too, while an eighth of it is left; spec 027 FR12).",
     ),
     e(
         "cache-max-gb",
