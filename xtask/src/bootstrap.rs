@@ -9,16 +9,18 @@ use crate::util::{self, Args};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
-    "  bootstrap [--out DIR] [--b0 TOOLCHAIN] [--library-src DIR] [--lean-version V]
+    "  bootstrap [--out DIR] [--b0 TOOLCHAIN] [--library-src DIR] [--lean-version V] [--jobs N]
       spec 002 FR31: the stage0-free bootstrap end to end, naming the first missing piece:
       (1) B0, slean with no Lean-generated C and no IR compiled from the release (spec 002 FR30's
       run-time resolver); until it exists, --b0 names the toolchain to use instead (default
       target/slean-toolchain), reported as not stage0-free; (2) B0 builds Lean's library from
       source (--library-src, default the version's pinned sources) in a copy of its toolchain whose
-      lib/lean holds no module file; (3) B1, slean whose cold tail is compiled from that library's
-      IR; (4) the library built again by the toolchain holding step 2's, each module's .slean the
-      same as step 2's. Works in DIR (default target/bootstrap); fails unless every step ran and
-      the libraries agree.
+      lib/lean holds no module file; (3) B1, `xtask slean --cold-tail --cold-tail-ir-from` that
+      library (rebuilding target/slean-toolchain); (4) B1 builds the library again in a copy of its
+      toolchain with no module file, each module's .slean the same as step 2's. Works in DIR
+      (default target/bootstrap); fails unless every step ran and the libraries agree. Two builds
+      agree when each module's .slean is the same or holds the same module but for theorem proofs
+      (spec 001 DEC-7). --compare A B compares two builds' lib/lean only.
 ";
 
 /// A step's outcome, for the report.
@@ -30,8 +32,40 @@ enum Step {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["out", "b0", "library-src", "lean-version"])?;
-    args.check(&["out", "b0", "library-src", "lean-version"])?;
+    let args = Args::parse(
+        args,
+        &[
+            "out",
+            "b0",
+            "library-src",
+            "lean-version",
+            "jobs",
+            "compare",
+        ],
+    )?;
+    args.check(&[
+        "out",
+        "b0",
+        "library-src",
+        "lean-version",
+        "jobs",
+        "compare",
+    ])?;
+    // --compare A B: only the fixpoint's comparison, of two library builds' lib/lean.
+    if let Some(a) = args.value("compare") {
+        let b = args
+            .positional
+            .first()
+            .cloned()
+            .ok_or("bootstrap: --compare A B names two directories")?;
+        let c = compare_libraries(Path::new(a), Path::new(&b))?;
+        eprintln!("bootstrap: {}", c.describe());
+        return if c.differ.is_empty() && c.only_first.is_empty() && c.only_second.is_empty() {
+            Ok(())
+        } else {
+            Err("bootstrap: the libraries differ".into())
+        };
+    }
     let root = util::repo_root();
     let out = args
         .value("out")
@@ -94,44 +128,67 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
 
-    // (3) B1: the cold tail compiled from that library's IR (`xtask cold-tail` reads each module's
-    // `.ir`; the library slean builds writes `.slean`, spec 038).
+    // (3) B1: slean whose cold tail is compiled from that library's IR (its `.slean` files, read
+    // through slean-ir's `slean_ir_dir`), linked by `xtask slean` into target/slean-toolchain.
     let built = first.join("build/lib/lean");
-    if library && built.join("Init.ir").is_file() {
-        steps.push((
-            "B1",
-            Step::Missing(
-                "`xtask slean --cold-tail` taking its IR from the library just built".into(),
-            ),
-        ));
-    } else if library {
-        steps.push((
-            "B1",
-            Step::Missing(format!(
-                "IR the cold tail can read in the library slean built ({} has `.slean` files and no \
-                 `.ir`; `xtask cold-tail` compiles from `<lib>/<Module>.ir`)",
-                built.display()
-            )),
-        ));
+    let mut b1: Option<PathBuf> = None;
+    if library {
+        let log = out.join("b1.log");
+        let file = std::fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+        let status =
+            std::process::Command::new(std::env::current_exe().map_err(|e| format!("xtask: {e}"))?)
+                .args(["slean", "--jobs", &util::jobs(&args).to_string()])
+                .args(["--cold-tail", "--cold-tail-ir-from"])
+                .arg(&built)
+                .current_dir(&root)
+                .stdout(file.try_clone().map_err(|e| e.to_string())?)
+                .stderr(file)
+                .status()
+                .map_err(|e| format!("xtask slean: {e}"))?;
+        if status.success() {
+            let tc1 = out.join("toolchain-b1");
+            empty_toolchain(&root.join("target/slean-toolchain"), &tc1)?;
+            steps.push((
+                "B1",
+                Step::Ran(format!(
+                    "the cold tail compiled from {} ({})",
+                    built.display(),
+                    tc1.display()
+                )),
+            ));
+            b1 = Some(tc1);
+        } else {
+            steps.push((
+                "B1",
+                Step::Failed(format!(
+                    "`xtask slean --cold-tail --cold-tail-ir-from {}` ({status}; {})",
+                    built.display(),
+                    log.display()
+                )),
+            ));
+        }
     }
 
-    // (4) The library again, by the toolchain holding the first (B0's, until B1 exists), each
-    // module's `.slean` the same as the first build's.
+    // (4) The library again, by B1 in its own toolchain with no module file (by B0's toolchain,
+    // which holds the first library, when B1 could not be built), each module's `.slean` the same
+    // as the first build's.
     if library {
         let second = out.join("library-2");
-        match crate::library_src::build_and_install(&tc, &src, &second) {
+        let by = b1.as_deref().unwrap_or(&tc);
+        let who = if b1.is_some() { "B1" } else { "B0" };
+        match crate::library_src::build_and_install(by, &src, &second) {
             Ok(_) => {
                 let c = compare_libraries(&built, &second.join("build/lib/lean"))?;
                 steps.push((
                     "fixpoint",
                     if c.differ.is_empty() && c.only_first.is_empty() && c.only_second.is_empty() {
-                        Step::Ran(format!("{} modules' .slean identical", c.same))
+                        Step::Ran(format!("{who}'s library: {}", c.describe()))
                     } else {
-                        Step::Failed(c.describe())
+                        Step::Failed(format!("{who}'s library: {}", c.describe()))
                     },
                 ));
             }
-            Err(e) => steps.push(("fixpoint", Step::Failed(e))),
+            Err(e) => steps.push(("fixpoint", Step::Failed(format!("{who}'s library: {e}")))),
         }
     }
 
@@ -214,6 +271,8 @@ fn empty_toolchain(from: &Path, to: &Path) -> Result<usize, String> {
 #[derive(Debug, Default, PartialEq)]
 struct Comparison {
     same: usize,
+    /// Different bytes, the same module but for theorem proofs (spec 001 DEC-7).
+    equivalent: usize,
     differ: Vec<String>,
     only_first: Vec<String>,
     only_second: Vec<String>,
@@ -223,6 +282,12 @@ impl Comparison {
     fn describe(&self) -> String {
         let few = |v: &[String]| v.iter().take(10).cloned().collect::<Vec<_>>().join(", ");
         let mut parts = vec![format!("{} modules identical", self.same)];
+        if self.equivalent > 0 {
+            parts.push(format!(
+                "{} the same but for theorem proofs (spec 001 DEC-7)",
+                self.equivalent
+            ));
+        }
         if !self.differ.is_empty() {
             parts.push(format!(
                 "{} differ ({})",
@@ -275,11 +340,47 @@ fn compare_libraries(a: &Path, b: &Path) -> Result<Comparison, String> {
         if read(a)? == read(b)? {
             c.same += 1;
         } else {
-            c.differ.push(name(p));
+            match equivalent(&a.join(p), &b.join(p), &name(p)) {
+                Ok(()) => c.equivalent += 1,
+                Err(why) => {
+                    eprintln!("bootstrap: {} differs: {why}", name(p));
+                    c.differ.push(name(p));
+                }
+            }
         }
     }
     c.only_second = fb.difference(&fa).map(name).collect();
     Ok(c)
+}
+
+/// Whether two module files (each a module's own `.slean`) hold the same module but for theorem
+/// proofs (`slean_olean::equiv`, spec 001 DEC-7); `Err` names the first difference.
+fn equivalent(a: &Path, b: &Path, module: &str) -> Result<(), String> {
+    let (x, y) = (slean_image(a, module)?, slean_image(b, module)?);
+    slean_olean::equiv::equivalent(&x, &y)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and
+/// `.olean.private` parts when it has them (spec 038's part files, `slean_db::native`).
+fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
+    let held = slean_db::native::Held::Own(path.to_path_buf());
+    let files = slean_db::native::module_files(&held, module, &Vec::new)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut parts = Vec::new();
+    for ext in slean_db::values::DATA_SUFFIXES {
+        if let Some((_, bytes)) = files.iter().find(|(e, _)| *e == ext) {
+            let at = PathBuf::from(format!("{}{ext}", path.with_extension("").display()));
+            parts.push(
+                slean_olean::image::Part::from_vec(at, bytes.clone()).map_err(|e| e.to_string())?,
+            );
+        }
+    }
+    if parts.is_empty() {
+        return Err(format!("{}: no .olean part", path.display()));
+    }
+    slean_olean::image::Image::from_parts(parts).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -355,6 +456,7 @@ mod tests {
             c,
             Comparison {
                 same: 1,
+                equivalent: 0,
                 differ: vec!["Init.Core".into()],
                 only_first: vec!["Init.Only".into()],
                 only_second: vec!["Std.New".into()],

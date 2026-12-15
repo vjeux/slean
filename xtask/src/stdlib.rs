@@ -231,6 +231,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
         "pgo-use",
         "cold-tail-packages",
+        "cold-tail-ir-from",
         "library-src",
     ];
     let raw: Vec<String> = args.collect();
