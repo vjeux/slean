@@ -737,14 +737,17 @@ fn build(args: &Args) -> Result<(), String> {
 }
 
 /// Builds the release binaries here, with the build machine's paths remapped out of them (FR4):
-/// panic locations otherwise name `$CARGO_HOME`'s registry and this checkout's build scripts.
+/// panic locations otherwise name `$CARGO_HOME`'s registry and this checkout's build scripts, and
+/// the C and C++ that build scripts compile (the cxx bridge of CaDiCaL's bindings, zstd, BLAKE3)
+/// name their sources through `__FILE__` and debug info.
 fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, String> {
-    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
-    for (from, to) in cargo_home()
+    let maps: Vec<(PathBuf, &str)> = cargo_home()
         .map(|c| (c, "/cargo"))
         .into_iter()
         .chain([(root.to_path_buf(), "/slean")])
-    {
+        .collect();
+    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+    for (from, to) in &maps {
         flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -753,6 +756,11 @@ fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, St
     cmd.args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }]);
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
+    }
+    for var in ["CFLAGS", "CXXFLAGS"] {
+        let mut c = std::env::var(var).unwrap_or_default();
+        c.push_str(&c_prefix_maps(&maps));
+        cmd.env(var, c.trim());
     }
     let st = cmd
         .env("RUSTFLAGS", flags.trim())
@@ -774,6 +782,14 @@ fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, St
     } else {
         root.join(format!("{dir}-{}", lean_minor(lean)))
     })
+}
+
+/// The C and C++ compilers' spelling of `maps` (FR4): `-ffile-prefix-map`, which GCC and clang apply
+/// to `__FILE__` and to debug info alike.
+fn c_prefix_maps(maps: &[(PathBuf, &str)]) -> String {
+    maps.iter()
+        .map(|(from, to)| format!(" -ffile-prefix-map={}={to}", from.display()))
+        .collect()
 }
 
 /// A Lean version's minor, `4.37` for `4.37.0-rc2`.
@@ -2580,6 +2596,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    /// spec 035 FR4: the C and C++ build scripts compile get the same prefix maps as Rust's
+    /// `--remap-path-prefix`, so that `__FILE__` names no build machine's directory (a 1.4.0
+    /// candidate's bin/lean named `$CARGO_HOME`'s cxx-1.0.206/src/cxx.cc).
+    #[test]
+    fn c_sources_are_remapped_as_rust_ones_are() {
+        let maps = [
+            (PathBuf::from("/b/u/.cargo"), "/cargo"),
+            (PathBuf::from("/b/u/slean"), "/slean"),
+        ];
+        assert_eq!(
+            c_prefix_maps(&maps),
+            " -ffile-prefix-map=/b/u/.cargo=/cargo -ffile-prefix-map=/b/u/slean=/slean"
+        );
+        assert_eq!(c_prefix_maps(&[]), "");
+    }
 
     /// spec 035 FR4, DEC-7: a binary the archive carries verbatim from the stock toolchain may name
     /// the machine Lean's release was built on (GitHub's macOS runners, /Users/runner, as is the
