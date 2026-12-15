@@ -116,6 +116,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !b0.join("bin/lean").is_file() {
         return Err(format!("bootstrap: {}: no bin/lean", b0.display()));
     }
+    // (1b) The closure, measured: B0 builds the library with the release's IR as its resolver's
+    // fallback (`SLEAN_B0_IR`, never imports) and logs every symbol it resolves or fills
+    // (`SLEAN_LOG=b0-resolve=`); those first needed before their module's `.slean` was written are
+    // what the lanes still owe (functions and data alike, `xtask link-check --hits --built`).
+    if args.value("b0").is_none() {
+        steps.push(("closure", measure_closure(&root, &out, &b0, &src, minor)?));
+    }
 
     // (2) The library from source, by B0, with no module file of the release in its lib/lean.
     let tc = out.join("toolchain");
@@ -125,7 +132,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         tc.display()
     );
     let first = out.join("library-1");
-    let library = match crate::library_src::build_and_install(&tc, &src, &first) {
+    let library = match crate::library_src::build_and_install(&tc, &src, &first, &[]) {
         Ok(b) => {
             let s = format!(
                 "{} modules built from {} in {:.0} s, no release module file in sight",
@@ -190,7 +197,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let second = out.join("library-2");
         let by = b1.as_deref().unwrap_or(&tc);
         let who = if b1.is_some() { "B1" } else { "B0" };
-        match crate::library_src::build_and_install(by, &src, &second) {
+        match crate::library_src::build_and_install(by, &src, &second, &[]) {
             Ok(_) => {
                 let c = compare_libraries(&built, &second.join("build/lib/lean"))?;
                 steps.push((
@@ -231,6 +238,72 @@ fn report(steps: &[(&str, Step)]) -> Result<(), String> {
     } else {
         Err("bootstrap: not stage0-free yet (the steps above name what is missing)".into())
     }
+}
+
+/// `xtask bootstrap`'s step 1b (see `run`): the declarations B0 needed before their module was
+/// built, measured on a library build whose resolver falls back on the release's IR.
+fn measure_closure(
+    root: &Path,
+    out: &Path,
+    b0: &Path,
+    src: &Path,
+    minor: slean_version::LeanMinor,
+) -> Result<Step, String> {
+    let Some(release) = crate::stdlib::official_toolchain_for(minor) else {
+        return Ok(Step::Missing(
+            "the release's toolchain, whose IR the measuring build falls back on".into(),
+        ));
+    };
+    let tc = out.join("toolchain-measure");
+    empty_toolchain(b0, &tc)?;
+    let log = out.join("b0-resolve");
+    let _ = std::fs::remove_file(&log);
+    let lib0 = out.join("library-0");
+    let env = [
+        ("SLEAN_B0_IR", release.join("lib/lean").into_os_string()),
+        ("SLEAN_LOG", format!("b0-resolve={}", log.display()).into()),
+    ];
+    if let Err(e) = crate::library_src::build_and_install(&tc, src, &lib0, &env) {
+        return Ok(Step::Failed(format!(
+            "B0 could not build the library even with the release's IR to fall back on: {e}"
+        )));
+    }
+    let built = lib0.join("build/lib/lean");
+    let status =
+        std::process::Command::new(std::env::current_exe().map_err(|e| format!("xtask: {e}"))?)
+            .args(["link-check", "--hits"])
+            .arg(&log)
+            .arg("--built")
+            .arg(&built)
+            .current_dir(root)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map_err(|e| format!("xtask link-check: {e}"))?;
+    if !status.success() {
+        return Ok(Step::Failed(format!(
+            "`xtask link-check --hits {}` ({status})",
+            log.display()
+        )));
+    }
+    let tsv = root.join("target/link-check/bootstrap.tsv");
+    let rows: Vec<String> = std::fs::read_to_string(&tsv)
+        .map_err(|e| format!("{}: {e}", tsv.display()))?
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| l.split('\t').skip(1).collect::<Vec<_>>().join(" "))
+        .collect();
+    Ok(if rows.is_empty() {
+        Step::Ran("no declaration is needed before its module is built".into())
+    } else {
+        Step::Missing(format!(
+            "{} declarations needed before their module is built, functions and data ({}{}; all in {})",
+            rows.len(),
+            rows.iter().take(8).cloned().collect::<Vec<_>>().join(", "),
+            if rows.len() > 8 { ", ..." } else { "" },
+            tsv.display()
+        ))
+    })
 }
 
 /// Builds B0 at `<out>/b0`: `xtask slean`, then `xtask link-check --init-std --b0 <out>/b0`, which

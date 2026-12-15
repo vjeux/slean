@@ -778,7 +778,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => crate::lean_src::ensure(minor)?.join("src"),
         };
         let out = root.join("target/slean-library").join(minor.minor_str());
-        let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
+        let b = crate::library_src::build_and_install(&toolchain, &src, &out, &[])?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
             b.modules,

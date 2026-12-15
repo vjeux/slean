@@ -120,13 +120,14 @@ fn build_env(
 }
 
 /// Builds Lean's library from `src` (a release's `src` directory) with `toolchain`'s `lake` in
-/// `out`, then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
+/// `out` (`extra_env` added to its environment), then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
 /// the release's files of that module there (links into the mirrored release: removing one never
 /// touches the release itself; spec 035 FR10's mirror).
 pub(crate) fn build_and_install(
     toolchain: &Path,
     src: &Path,
     out: &Path,
+    extra_env: &[(&str, std::ffi::OsString)],
 ) -> Result<LibraryBuild, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let start = std::time::Instant::now();
@@ -152,6 +153,10 @@ pub(crate) fn build_and_install(
         std::env::var_os("HOME"),
         std::env::var_os("SLEAN_LOG"),
     ) {
+        cmd.env(k, v);
+    }
+    // The caller's own additions (`xtask bootstrap`'s measuring pass: `SLEAN_B0_IR`, its log).
+    for (k, v) in extra_env {
         cmd.env(k, v);
     }
     let log = out.join("build.log");
