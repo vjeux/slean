@@ -425,13 +425,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.allow_other_reference = true;
         }
         if a.slean.is_none() && !a.reference_only {
-            let tc_lean = repo_root()
-                .join(format!("target/slean-toolchain-{}", minor.minor_str()))
-                .join("bin/lean");
-            if tc_lean.exists() {
-                a.slean = Some(tc_lean);
+            let tc = format!("target/slean-toolchain-{}", minor.minor_str());
+            let tc_lean = repo_root().join(&tc).join("bin/lean");
+            if !tc_lean.exists() {
+                // spec 040 FR59: never the default version's slean against this version's
+                // reference (tactics, Dec 15: a failed 4.37 build left 4.36 tested silently).
+                return Err(format!(
+                    "oracle: --lean-version {v}: no slean toolchain for it at {tc} (build it with `cargo xtask stdlib --lean-version {v}`, or name one with --slean)",
+                    v = minor.default_version_str()
+                ));
             }
+            a.slean = Some(tc_lean);
         }
+    }
+    // spec 040 FR59: the slean under test is of the version the run compares against.
+    if let Some(s) = &a.slean {
+        check_slean_version(s, minor)?;
     }
     let reference = Reference::locate(
         a.reference.as_deref(),
@@ -1519,4 +1528,70 @@ fn record_landing_gate(
 /// the user's other caches linked ([`crate::util::cache_home_owning`]).
 fn oracle_cache_home(work: &std::path::Path) -> std::path::PathBuf {
     work.join("cache-home")
+}
+
+/// spec 040 FR59: the Lean version a `lean --version` output names (`Lean (version 4.36.0, …`).
+pub fn version_in(output: &str) -> Option<String> {
+    let rest = output.split("version ").nth(1)?;
+    let v: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+        .collect();
+    v.starts_with(|c: char| c.is_ascii_digit()).then_some(v)
+}
+
+/// spec 040 FR59: refuses a slean whose `--version` names another Lean minor version than the
+/// run's (an output naming no Lean version slean knows passes: older or wrapped binaries).
+pub fn slean_version_matches(
+    reported: Option<&str>,
+    minor: slean_version::LeanMinor,
+) -> Result<(), String> {
+    let Some(v) = reported else {
+        return Ok(());
+    };
+    match slean_version::LeanMinor::parse(v) {
+        Ok(m) if m == minor => Ok(()),
+        // Not a Lean version slean knows (another tool's own version): nothing to compare.
+        Err(_) => Ok(()),
+        Ok(_) => Err(format!(
+            "oracle: the slean under test reports Lean {v}, but the run compares against Lean {}",
+            minor.default_version_str()
+        )),
+    }
+}
+
+fn check_slean_version(
+    bin: &std::path::Path,
+    minor: slean_version::LeanMinor,
+) -> Result<(), String> {
+    let Ok(o) = std::process::Command::new(bin).arg("--version").output() else {
+        return Ok(());
+    };
+    let text = String::from_utf8_lossy(&o.stdout).to_string();
+    slean_version_matches(version_in(&text).as_deref(), minor)
+        .map_err(|e| format!("{e} ({})", bin.display()))
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    /// spec 040 FR59: a slean of another Lean version than the run's is refused (positive
+    /// controls: the same version, and an output naming none, pass).
+    #[test]
+    fn a_slean_of_another_version_is_refused() {
+        let out = "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b, Release)\n";
+        assert_eq!(version_in(out).as_deref(), Some("4.36.0"));
+        let v437 = slean_version::LeanMinor::parse("4.37.0").unwrap();
+        let v436 = slean_version::LeanMinor::parse("4.36.0").unwrap();
+        let e = slean_version_matches(Some("4.36.0"), v437).unwrap_err();
+        assert!(
+            e.contains("reports Lean 4.36.0") && e.contains("4.37"),
+            "{e}"
+        );
+        assert_eq!(slean_version_matches(Some("4.36.0"), v436), Ok(()));
+        assert_eq!(slean_version_matches(None, v437), Ok(()));
+        assert_eq!(slean_version_matches(Some("0.1.0"), v437), Ok(()));
+        assert_eq!(version_in("no version here"), None);
+    }
 }
