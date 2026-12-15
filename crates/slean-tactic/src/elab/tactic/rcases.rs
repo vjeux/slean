@@ -483,9 +483,7 @@ fn rcases_core_body(
                 let header = lean_types::Option::some(calls::string_to_message_data(
                     "Tactic `rcases` failed: scrutinee",
                 ));
-                let r = lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error::<
-                    lean_obj::Obj,
-                >(
+                let r = slean_elab::term::term_elab_m::throw_type_mismatch_error(
                     t.inner_mut(),
                     &header,
                     expected,
@@ -857,10 +855,8 @@ pub fn rcases(
                             t,
                             Syntax::from_obj(a2.into_obj()),
                         )?;
-                        let stx = lean_calls::lean::elab::term::term_elab_m::expr_to_syntax(
-                            t,
-                            ty.clone(),
-                        )?;
+                        let stx = slean_elab::term::term_elab_m::expr_to_syntax(t, ty.clone())
+                            .map(lean_obj::retype::<_, lean_types::init::prelude::TSyntax>)?;
                         Ok((RCasesPatt::typed(r#ref.clone(), a1, stx), Some(ty)))
                     })?
                 }

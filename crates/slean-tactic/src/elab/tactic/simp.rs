@@ -456,13 +456,14 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                             let (code, mvar4) = (code.clone(), mvar3.clone());
                             let synth = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
                                 use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi as _};
-                                lean_calls::lean::elab::synthetic_m_vars::run_tactic(
+                                slean_elab::synthetic_m_vars::run_tactic(
                                     m,
                                     slean_data::vocab::expr::mvar_id_bang(&mvar4),
                                     code.clone(),
                                     TacticMVarKind::term(),
                                     false,
                                 )
+                                .map(|()| lean_obj::Obj::boxed(0))
                                 .map_err(|e| e.into_obj())
                             });
                             let _: Obj = slean_elab::synthetic_m_vars::with_synthesize_imp(m, synth.into_obj(), lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1))?;
@@ -493,9 +494,21 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                         }
                     },
                 );
-                let res = lean_calls::lean::elab::term::term_elab_m::run::<
-                    lean_types::Option<lean_types::lean::expr::Expr>,
-                >(m, run_tac.into_obj(), ctx.clone(), s)?;
+                let res = slean_elab::term::term_elab_m::term_elab_m_run(
+                    m,
+                    run_tac.into_obj(),
+                    ctx.clone(),
+                    s,
+                )
+                .map(
+                    lean_obj::retype::<
+                        _,
+                        lean_types::Prod<
+                            lean_types::Option<lean_types::lean::expr::Expr>,
+                            lean_types::lean::elab::term::term_elab_m::TermState,
+                        >,
+                    >,
+                )?;
                 use lean_types::ProdApi as _;
                 cell.set(res.snd().clone().into_obj());
                 Ok(res.fst().clone())

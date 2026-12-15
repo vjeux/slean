@@ -159,11 +159,12 @@ fn run(
             m,
             |m| {
                 let iter = call_meta(m, &s.next_iter, vec![g.clone().into_obj()])?;
-                lean_calls::lean::meta::iterator::first_m::<List<MVarId>, List<MVarId>>(
+                slean_meta::iterator::exports::first_m(
                     m,
                     lean_types::lean::meta::iterator::Iterator::from_obj(iter),
                     f.into_obj(),
                 )
+                .map(List::<MVarId>::from_obj)
                 .map(Some)
             },
             |_, _| Ok(None),

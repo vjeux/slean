@@ -700,7 +700,7 @@ pub(crate) mod cmd {
         let k = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, move |t, c, _| {
             x(t, c).map(|r| r.into_obj()).map_err(|e| e.into_obj())
         });
-        lean_calls::lean::elab::command::lift_term_elab_m::<R>(c, k.into_obj())
+        slean_elab::command::lift_term_elab_m(c, k.into_obj()).map(R::from_obj)
     }
 
     /// `· matches `(Parser.Term.attrInstance| expose)`.

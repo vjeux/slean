@@ -1017,7 +1017,7 @@ fn with_elab_target<R: Value>(
         })();
         r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::binders::elab_binders::<R>(t, binders, cont.into_obj())
+    slean_elab::binders::elab_binders(t, binders, cont.into_obj()).map(R::from_obj)
 }
 
 fn header_binders(header: &Header) -> Vec<Syntax> {
