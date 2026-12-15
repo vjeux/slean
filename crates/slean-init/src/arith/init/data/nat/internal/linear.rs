@@ -111,7 +111,7 @@ fn reverse_append(r: Vec<(Nat, Nat)>, m: Poly) -> Poly {
 }
 
 /// `hugeFuel` of Nat/Internal/Linear.lean.
-const HUGE_FUEL: u64 = 1_000_000;
+pub(crate) const HUGE_FUEL: u64 = 1_000_000;
 
 /// `Poly.cancelAux fuel m₁ m₂ r₁ r₂`: the monomials of two normalized polynomials with each
 /// variable's smaller coefficient subtracted from both sides; when the fuel runs out, the rest

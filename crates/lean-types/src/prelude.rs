@@ -28,6 +28,7 @@ pub use crate::generated::init::data::ac::ExprApi as _;
 pub use crate::generated::init::data::byte_array::basic::IteratorApi as _;
 pub use crate::generated::init::data::cast::NatCastApi as _;
 pub use crate::generated::init::data::dyadic::basic::DyadicApi as _;
+pub use crate::generated::init::data::float::model::format::basic::FormatApi as _;
 pub use crate::generated::init::data::float::model::unpacked::basic::UnpackedFloatApi as _;
 pub use crate::generated::init::data::format::basic::FlattenAllowabilityApi as _;
 pub use crate::generated::init::data::format::basic::FormatApi as _;

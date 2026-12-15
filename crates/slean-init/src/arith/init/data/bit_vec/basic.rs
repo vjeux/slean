@@ -8,7 +8,7 @@
 
 use crate::arith::init::data::bit_vec::basic_aux::{add, sub};
 use crate::arith::num::{self, bit_len, mod_two_pow, nat, test_bit, two_pow};
-use lean_obj::{Int, LString, Nat};
+use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{BitVec, Fin};
 use lean_types::prelude::*;
@@ -370,6 +370,11 @@ pub fn repr(n: Nat, a: BitVec) -> Format {
         Format::append(Format::append(text("0x"), text(&to_hex(&n, &a))), text("#")),
         text(&n.to_string()),
     )
+}
+
+/// `Nat.cast` specialized in `BitVec.toInt` (`Nat.cast._at_.BitVec.toInt.spec_0`): `Int.ofNat a`.
+pub fn nat_cast_at_to_int(a: lean_obj::Obj) -> lean_obj::Obj {
+    Int::of_nat(&Nat::from_obj(a)).into_obj()
 }
 
 #[cfg(test)]

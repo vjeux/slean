@@ -468,6 +468,7 @@ BitVec.umod = arith::init::data::bit_vec::basic::umod
 BitVec.ushiftRight = arith::init::data::bit_vec::basic::ushift_right
 BitVec.xor = arith::init::data::bit_vec::basic::xor
 BitVec.zeroExtend = arith::init::data::bit_vec::basic::zero_extend
+Nat.cast._at_.BitVec.toInt.spec_0 = arith::init::data::bit_vec::basic::nat_cast_at_to_int
 # Init.Data.BitVec.BasicAux
 BitVec.add = arith::init::data::bit_vec::basic_aux::add
 BitVec.ofNatClamp = arith::init::data::bit_vec::basic_aux::of_nat_clamp
@@ -483,6 +484,29 @@ Fin.shiftLeft = arith::init::data::fin::basic::shift_left
 Fin.shiftRight = arith::init::data::fin::basic::shift_right
 Fin.sub = arith::init::data::fin::basic::sub
 Fin.xor = arith::init::data::fin::basic::xor
+# Init.Data.Float.Model.Float
+Float.Model.ofNat = arith::init::data::float::model::float::of_nat
+Float.Model.pack = arith::init::data::float::model::float::pack
+# Init.Data.Float.Model.Float32
+Float32.Model.ofNat = arith::init::data::float::model::float32::of_nat
+Float32.Model.pack = arith::init::data::float::model::float32::pack
+# Init.Data.Float.Model.Format.Basic
+Nat.cast._at_.Float.Model.totalExponent.spec_0 = arith::init::data::float::model::format::basic::nat_cast_at_total_exponent
+# Init.Data.Float.Model.Unpacked.Operations.OfNat
+Float.Model.UnpackedFloat.ofNat = arith::init::data::float::model::unpacked::operations::of_nat::of_nat
+Nat.cast._at_.Float.Model.UnpackedFloat.ofNat.spec_0 = arith::init::data::float::model::unpacked::operations::of_nat::nat_cast_at_of_nat
+# Init.Data.Float.Model.Unpacked.Pack.Basic
+Float.Model.UnpackedFloat.pack = arith::init::data::float::model::unpacked::pack::basic::pack
+Float.Model.UnpackedFloat.packComponents = arith::init::data::float::model::unpacked::pack::basic::pack_components
+Float.Model.UnpackedFloat.packedNaN = arith::init::data::float::model::unpacked::pack::basic::packed_na_n
+# Init.Data.Float.Model.Unpacked.Round
+Float.Model.UnpackedFloat.normalize = arith::init::data::float::model::unpacked::round::normalize
+_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Float.Model.UnpackedFloat.shiftToExponent.spec_0 = arith::init::data::float::model::unpacked::round::repeat_tr_loop_at_shift_to_exponent
+# Init.Data.Float.Model.Unpacked.Sign
+Float.Model.UnpackedFloat.Sign.toBitVec = arith::init::data::float::model::unpacked::sign::to_bit_vec
+# Init.Data.Int.Basic
+Int.pow = arith::init::data::int::basic::pow
+instOfNat = arith::init::data::int::basic::inst_of_nat
 # Init.Data.Int.Bitwise.Basic
 Int.not = arith::init::data::int::bitwise::basic::not
 Int.shiftLeft = arith::init::data::int::bitwise::basic::shift_left
@@ -512,8 +536,16 @@ Int.Internal.Linear.Poly.mul = arith::init::data::int::linear::mul
 Int.Internal.Linear.Poly.norm = arith::init::data::int::linear::poly_norm
 Int.Internal.Linear.Poly.tail = arith::init::data::int::linear::tail
 Int.Internal.Linear.cdiv = arith::init::data::int::linear::cdiv
+# Init.Data.Int.Repr
+Int.repr = arith::init::data::int::repr::repr
+# Init.Data.Nat.Basic
+_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop = arith::init::data::nat::basic::repeat_tr_loop
 # Init.Data.Nat.Bitwise.Basic
 Nat.testBit = arith::init::data::nat::bitwise::basic::test_bit
+# Init.Data.Nat.Div.Basic
+Nat.mod.inductionOn = arith::init::data::nat::div::basic::mod_induction_on
+# Init.Data.Nat.Fold
+_private.Init.Data.Nat.Fold.0.Nat.foldTR.loop = arith::init::data::nat::fold::fold_tr_loop
 # Init.Data.Nat.Internal.Linear
 Nat.Internal.Linear.Expr.inc = arith::init::data::nat::internal::linear::inc
 Nat.Internal.Linear.Expr.toPoly = arith::init::data::nat::internal::linear::expr_to_poly
@@ -524,6 +556,11 @@ Nat.Internal.Linear.PolyCnstr.isUnsat = arith::init::data::nat::internal::linear
 Nat.Internal.Linear.PolyCnstr.isValid = arith::init::data::nat::internal::linear::is_valid
 Nat.Internal.Linear.PolyCnstr.norm = arith::init::data::nat::internal::linear::poly_cnstr_norm
 Nat.Internal.Linear.PolyCnstr.toExpr = arith::init::data::nat::internal::linear::poly_cnstr_to_expr
+# Init.Data.Nat.Internal.SOM
+_private.Init.Data.Nat.Internal.SOM.0.Nat.Internal.SOM.Poly.mulMon.go = arith::init::data::nat::internal::som::mul_mon_go
+# Init.Data.Nat.Power2.Basic
+Nat.nextPowerOfTwo = arith::init::data::nat::power2::basic::next_power_of_two
+_private.Init.Data.Nat.Power2.Basic.0.Nat.nextPowerOfTwo.go = arith::init::data::nat::power2::basic::next_power_of_two_go
 # Init.Data.Rat.Basic
 Rat.add = arith::init::data::rat::basic::add
 Rat.ceil = arith::init::data::rat::basic::ceil
@@ -545,11 +582,13 @@ Int16.pow = arith::init::data::s_int::basic::int16_pow
 Int32.pow = arith::init::data::s_int::basic::int32_pow
 Int64.pow = arith::init::data::s_int::basic::int64_pow
 Int8.pow = arith::init::data::s_int::basic::int8_pow
+instToStringInt8._lam_0 = arith::init::data::s_int::basic::inst_to_string_int8_lam
 # Init.Data.UInt.Basic
 UInt16.pow = arith::init::data::u_int::basic::u_int16_pow
 UInt32.pow = arith::init::data::u_int::basic::u_int32_pow
 UInt64.pow = arith::init::data::u_int::basic::u_int64_pow
 UInt8.pow = arith::init::data::u_int::basic::u_int8_pow
+instMinUSize._lam_0 = arith::init::data::u_int::basic::inst_min_usize_lam
 # Init.Data.UInt.BasicAux
 UInt8.toFin = arith::init::data::u_int::basic_aux::u_int8_to_fin
 UInt8.ofNatClamp = arith::init::data::u_int::basic_aux::u_int8_of_nat_clamp
@@ -766,6 +805,8 @@ Std.Sat.AIG.RefVec.ite.go = sat::lean_std::sat::aig::r#if::ref_vec_ite_go
 # ---- builtins (elaborator core): builtin attributes' registrations, initialize_Init, initialize_Std ----
 
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
+# pending (derived instances, off until their landing gate): Float.Model.UnpackedFloat.instReprSign.repr = derived::float_model_unpacked_float_inst_repr_sign_repr
+# pending (init! would interpret): Float.Model.UnpackedFloat.instReprSign = derived::float_model_unpacked_float_inst_repr_sign
 # pending (derived instances, off until their landing gate): IO.FS.instReprDirEntry.repr = derived::io_fs_inst_repr_dir_entry_repr
 # pending (init! would interpret): IO.FS.instReprDirEntry = derived::io_fs_inst_repr_dir_entry
 # pending (derived instances, off until their landing gate): IO.FS.instBEqFileType.beq = derived::io_fs_inst_beq_file_type_beq
@@ -874,6 +915,8 @@ Std.Sat.AIG.RefVec.ite.go = sat::lean_std::sat::aig::r#if::ref_vec_ite_go
 # pending (init! would interpret): Nat.Internal.Linear.instInhabitedExpr.default = derived::nat_internal_linear_inst_inhabited_expr_default
 # pending (derived instances, off until their landing gate): Nat.Internal.Linear.instBEqPolyCnstr.beq = derived::nat_internal_linear_inst_beq_poly_cnstr_beq
 # pending (init! would interpret): Nat.Internal.Linear.instBEqPolyCnstr = derived::nat_internal_linear_inst_beq_poly_cnstr
+# pending (init! would interpret): Nat.Internal.SOM.instInhabitedExpr = derived::nat_internal_som_inst_inhabited_expr
+# pending (init! would interpret): Nat.Internal.SOM.instInhabitedExpr.default = derived::nat_internal_som_inst_inhabited_expr_default
 # pending (derived instances, off until their landing gate): instDecidableEqRat.decEq = derived::inst_decidable_eq_rat_dec_eq
 # pending (derived instances, off until their landing gate): instHashableRat.hash = derived::inst_hashable_rat_hash
 # pending (init! would interpret): instHashableRat = derived::inst_hashable_rat
@@ -952,17 +995,85 @@ StateRefT'.instMonadExceptOf._redArg._lam_2 = gen_constants::d_l_statereft_x27_i
 StateRefT'.instMonadExceptOf._redArg._lam_1 = gen_constants::d_l_statereft_x27_instmonadexceptof_redarg_lam_1
 BitVec.nil = gen_constants::c_l_bitvec_nil
 BitVec.toHex._boxed_const_1 = gen_constants::c_l_bitvec_tohex_boxed_const_1
+Float.Model.inf = gen_constants::c_l_float_model_inf
+# pending (generated constants, off until their landing gate): Float.Model.instAdd = gen_constants::c_l_float_model_instadd
+# pending (generated constants, off until their landing gate): Float.Model.instBEq = gen_constants::c_l_float_model_instbeq
+# pending (generated constants, off until their landing gate): Float.Model.instDiv = gen_constants::c_l_float_model_instdiv
+Float.Model.instInhabited = gen_constants::c_l_float_model_instinhabited
+Float.Model.instLE = gen_constants::c_l_float_model_instle
+Float.Model.instLT = gen_constants::c_l_float_model_instlt
+# pending (generated constants, off until their landing gate): Float.Model.instMax = gen_constants::c_l_float_model_instmax
+# pending (generated constants, off until their landing gate): Float.Model.instMin = gen_constants::c_l_float_model_instmin
+# pending (generated constants, off until their landing gate): Float.Model.instMul = gen_constants::c_l_float_model_instmul
+# pending (generated constants, off until their landing gate): Float.Model.instNeg = gen_constants::c_l_float_model_instneg
+# pending (generated constants, off until their landing gate): Float.Model.instSub = gen_constants::c_l_float_model_instsub
+Float.Model.nan = gen_constants::c_l_float_model_nan
+Float32.Model.inf = gen_constants::c_l_float32_model_inf
+# pending (generated constants, off until their landing gate): Float32.Model.instAdd = gen_constants::c_l_float32_model_instadd
+# pending (generated constants, off until their landing gate): Float32.Model.instBEq = gen_constants::c_l_float32_model_instbeq
+# pending (generated constants, off until their landing gate): Float32.Model.instDiv = gen_constants::c_l_float32_model_instdiv
+Float32.Model.instInhabited = gen_constants::c_l_float32_model_instinhabited
+Float32.Model.instLE = gen_constants::c_l_float32_model_instle
+Float32.Model.instLT = gen_constants::c_l_float32_model_instlt
+# pending (generated constants, off until their landing gate): Float32.Model.instMax = gen_constants::c_l_float32_model_instmax
+# pending (generated constants, off until their landing gate): Float32.Model.instMin = gen_constants::c_l_float32_model_instmin
+# pending (generated constants, off until their landing gate): Float32.Model.instMul = gen_constants::c_l_float32_model_instmul
+# pending (generated constants, off until their landing gate): Float32.Model.instNeg = gen_constants::c_l_float32_model_instneg
+# pending (generated constants, off until their landing gate): Float32.Model.instSub = gen_constants::c_l_float32_model_instsub
+Float32.Model.nan = gen_constants::c_l_float32_model_nan
+# pending (generated constants, off until their landing gate): Float.Model.Format.binary32 = gen_constants::c_l_float_model_format_binary32
+# pending (generated constants, off until their landing gate): Float.Model.Format.binary64 = gen_constants::c_l_float_model_format_binary64
+Float.Model.Format.he._autoParam = gen_constants::c_l_float_model_format_he_autoparam
+Float.Model.Format.hm._autoParam = gen_constants::c_l_float_model_format_hm_autoparam
+# pending (generated constants, off until their landing gate): Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat = gen_constants::c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat
+# pending (generated constants, off until their landing gate): Float.Model.UnpackedFloat.Sign.instDiv = gen_constants::c_l_float_model_unpackedfloat_sign_instdiv
+# pending (generated constants, off until their landing gate): Float.Model.UnpackedFloat.Sign.instMul = gen_constants::c_l_float_model_unpackedfloat_sign_instmul
+# pending (generated constants, off until their landing gate): Float.Model.UnpackedFloat.Sign.instNeg = gen_constants::c_l_float_model_unpackedfloat_sign_instneg
+# pending (generated constants, off until their landing gate): Float.Model.UnpackedFloat.Sign.instOrd = gen_constants::c_l_float_model_unpackedfloat_sign_instord
+# pending (generated constants, off until their landing gate): Int.instAdd = gen_constants::c_l_int_instadd
+# pending (generated constants, off until their landing gate): Int.instDvd = gen_constants::c_l_int_instdvd
+# pending (generated constants, off until their landing gate): Int.instLEInt = gen_constants::c_l_int_instleint
+# pending (generated constants, off until their landing gate): Int.instLTInt = gen_constants::c_l_int_instltint
+# pending (generated constants, off until their landing gate): Int.instMax = gen_constants::c_l_int_instmax
+# pending (generated constants, off until their landing gate): Int.instMin = gen_constants::c_l_int_instmin
+# pending (generated constants, off until their landing gate): Int.instMul = gen_constants::c_l_int_instmul
+# pending (generated constants, off until their landing gate): Int.instNatPow = gen_constants::c_l_int_instnatpow
+# pending (generated constants, off until their landing gate): Int.instNegInt = gen_constants::c_l_int_instnegint
+# pending (generated constants, off until their landing gate): Int.instSub = gen_constants::c_l_int_instsub
+# pending (generated constants, off until their landing gate): instIntCastInt = gen_constants::c_l_instintcastint
+# pending (generated constants, off until their landing gate): instNatCastInt = gen_constants::c_l_instnatcastint
 # pending (generated constants, off until their landing gate): Int.instComplement = gen_constants::c_l_int_instcomplement
 # pending (generated constants, off until their landing gate): Int.instHShiftLeftNat = gen_constants::c_l_int_insthshiftleftnat
 # pending (generated constants, off until their landing gate): Int.instHShiftRightNat = gen_constants::c_l_int_insthshiftrightnat
 # pending (generated constants, off until their landing gate): Int.instDiv = gen_constants::c_l_int_instdiv
 # pending (generated constants, off until their landing gate): Int.instMod = gen_constants::c_l_int_instmod
 # pending (generated constants, off until their landing gate): Int.Internal.Linear.hugeFuel = gen_constants::c_l_int_internal_linear_hugefuel
+# pending (generated constants, off until their landing gate): Int.instRepr = gen_constants::c_l_int_instrepr
+# pending (generated constants, off until their landing gate): Nat.instMax = gen_constants::c_l_nat_instmax
+Nat.instTransLe = gen_constants::c_l_nat_insttransle
+Nat.instTransLeLt = gen_constants::c_l_nat_insttranslelt
+Nat.instTransLt = gen_constants::c_l_nat_insttranslt
+Nat.instTransLtLe = gen_constants::c_l_nat_insttransltle
 # pending (generated constants, off until their landing gate): Nat.instAndOp = gen_constants::c_l_nat_instandop
 # pending (generated constants, off until their landing gate): Nat.instOrOp = gen_constants::c_l_nat_instorop
 # pending (generated constants, off until their landing gate): Nat.instShiftLeft = gen_constants::c_l_nat_instshiftleft
 # pending (generated constants, off until their landing gate): Nat.instShiftRight = gen_constants::c_l_nat_instshiftright
 # pending (generated constants, off until their landing gate): Nat.instXorOp = gen_constants::c_l_nat_instxorop
+Nat.instDvd = gen_constants::c_l_nat_instdvd
+Nat.dfoldRev._auto_1 = gen_constants::c_l_nat_dfoldrev_auto_1
+Nat.dfoldRev_add._auto_5 = gen_constants::c_l_nat_dfoldrev_add_auto_5
+Nat.dfoldRev_congr._auto_1 = gen_constants::c_l_nat_dfoldrev_congr_auto_1
+Nat.dfoldRev_succ._auto_3 = gen_constants::c_l_nat_dfoldrev_succ_auto_3
+Nat.dfoldRev_zero._auto_1 = gen_constants::c_l_nat_dfoldrev_zero_auto_1
+Nat.dfold._auto_1 = gen_constants::c_l_nat_dfold_auto_1
+Nat.dfold_add._auto_5 = gen_constants::c_l_nat_dfold_add_auto_5
+Nat.dfold_congr._auto_1 = gen_constants::c_l_nat_dfold_congr_auto_1
+Nat.dfold_succ._auto_3 = gen_constants::c_l_nat_dfold_succ_auto_3
+Nat.dfold_zero._auto_1 = gen_constants::c_l_nat_dfold_zero_auto_1
+_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3 = gen_constants::c_l_private_init_data_nat_fold_0_nat_apply_dfoldcast_auto_3
+_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1 = gen_constants::c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1
+_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9 = gen_constants::c_l_private_init_data_nat_fold_0_nat_dfoldcast_eq_dfoldcast_iff_auto_9
+_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5 = gen_constants::c_l_private_init_data_nat_fold_0_nat_dfold_loop_succ_auto_5
 Nat.Internal.Linear.fixedVar = gen_constants::c_l_nat_internal_linear_fixedvar
 Nat.Internal.Linear.hugeFuel = gen_constants::c_l_nat_internal_linear_hugefuel
 instInhabitedStdGen = gen_constants::c_l_instinhabitedstdgen
