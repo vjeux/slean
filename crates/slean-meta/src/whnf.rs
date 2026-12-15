@@ -1909,6 +1909,7 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
     if use_cache {
         let key = whnf_cache_key(m, e);
         let r2 = r.clone();
+        crate::whnf_memo::log_insert(lean::CACHE_WHNF, key.as_obj(), r.as_obj());
         lean::modify_meta_cache_field(
             m,
             lean::CACHE_WHNF,
@@ -1921,8 +1922,13 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
     Ok(r)
 }
 
-/// `whnfImp e` (`@[export lean_whnf]`).
+/// `whnfImp e` (`@[export lean_whnf]`), through the replay memo of terms with free variables
+/// (spec 027 FR12).
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    crate::whnf_memo::whnf(m, e, whnf_imp_go)
+}
+
+fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     slean_version::if_else_ge_4_37!({
         lc::meta::basic::whnf(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
     } else {{
