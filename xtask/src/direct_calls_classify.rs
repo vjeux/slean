@@ -298,6 +298,10 @@ pub struct Classed {
     pub class: Class,
     pub decl: String,
     pub owner: String,
+    /// The Rust path of the port (a function's), or "".
+    pub port: String,
+    /// Where the reference is: `crates/<crate>/src/…:<line>`.
+    pub site: String,
 }
 
 /// Every counted reference of every crate (or of `only`), classed.
@@ -333,14 +337,18 @@ pub fn classify(root: &Path, only: Option<&str>) -> Vec<Classed> {
             let Ok(text) = std::fs::read_to_string(&f) else {
                 continue;
             };
-            for (_, path) in references_in(&text) {
+            for (line, path) in references_in(&text) {
+                let mut port = String::new();
                 let (class, decl, owner) = if let Some(decl) = fns.get(&path) {
                     match ports.get(decl) {
-                        Some((owner, _)) => (
-                            relation(krate, owner, &deps, &reach, false),
-                            decl.clone(),
-                            owner.clone(),
-                        ),
+                        Some((owner, p)) => {
+                            port = p.clone();
+                            (
+                                relation(krate, owner, &deps, &reach, false),
+                                decl.clone(),
+                                owner.clone(),
+                            )
+                        }
                         None => (Class::FnUnported, decl.clone(), String::new()),
                     }
                 } else if let Some((decl, sym)) = statics.get(&path) {
@@ -360,6 +368,8 @@ pub fn classify(root: &Path, only: Option<&str>) -> Vec<Classed> {
                     class,
                     decl,
                     owner,
+                    port,
+                    site: format!("{}:{line}", rel.display()),
                 });
             }
         }
@@ -762,4 +772,23 @@ mod tests {
         .collect();
         assert_eq!(g, want);
     }
+}
+
+/// `--classify --list`: every counted reference, one per line: its class, the crate making it, the
+/// crate owning its port or storage, its Lean declaration, the port's Rust path and its site,
+/// tab-separated (spec 016 FR58: what to move or connect, declaration by declaration).
+pub fn list(root: &Path, only: Option<&str>) -> String {
+    let mut out = String::new();
+    for c in classify(root, only) {
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\n",
+            c.class.short(),
+            c.krate,
+            c.owner,
+            c.decl,
+            c.port,
+            c.site
+        ));
+    }
+    out
 }
