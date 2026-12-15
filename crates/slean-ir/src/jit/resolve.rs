@@ -149,7 +149,7 @@ impl Resolver {
             .ok_or_else(|| format!("{symbol}: no Init or Std function defines it"))?;
         if self.compiled.insert(m) {
             let names = self.modules[m].1.clone();
-            let compiled = crate::interp::catch(|| self.jit.compile_addresses(&names))
+            let compiled = crate::interp::catch(|| Ok(self.jit.compile_addresses(&names)))
                 .and_then(|r| r)
                 .map_err(|e| format!("{}: {e}", self.modules[m].0))?;
             for (sym, addr) in compiled {
@@ -177,9 +177,10 @@ impl Resolver {
             .ok_or_else(|| format!("{symbol}: no Init or Std function defines it"))?;
         if self.originals_compiled.insert(m) {
             let names = self.modules[m].1.clone();
-            let compiled = crate::interp::catch(|| self.jit.compile_addresses_unregistered(&names))
-                .and_then(|r| r)
-                .map_err(|e| format!("{}: {e}", self.modules[m].0))?;
+            let compiled =
+                crate::interp::catch(|| Ok(self.jit.compile_addresses_unregistered(&names)))
+                    .and_then(|r| r)
+                    .map_err(|e| format!("{}: {e}", self.modules[m].0))?;
             self.originals.extend(compiled);
         }
         self.originals

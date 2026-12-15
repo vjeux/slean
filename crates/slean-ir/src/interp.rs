@@ -34,9 +34,29 @@ pub enum ErrorKind {
     Throwable,
 }
 
-/// An interpreter error, carried by a panic payload.
+/// An interpreter error: returned through the interpreter's frames ([`IResult`]), or carried by a
+/// panic payload where compiled code lies between it and its `catch` (an unwinding build only).
 #[derive(Clone, Debug)]
 pub struct InterpError(pub String, pub ErrorKind);
+
+/// spec 015 FR29: what interpreted code returns: an interpreter error goes back through the
+/// interpreter's frames to its [`catch`] as a value, no unwinding involved (a release build,
+/// `panic = "abort"`, cannot unwind: spec 009 DEC-2), boxed so that a result stays two words.
+pub type IResult<T> = Result<T, Box<InterpError>>;
+
+/// An interpreter error of class `exception` (C++'s `throw exception(msg)`), to return.
+#[cold]
+pub fn fail(msg: impl Into<String>) -> Box<InterpError> {
+    Box::new(InterpError(msg.into(), ErrorKind::Exception))
+}
+
+/// Raises a returned error where no interpreter frame can return it any further: a stub called by
+/// compiled code, a C entry point, code outside the interpreter (as [`throw`] does).
+#[cold]
+pub fn reraise(e: Box<InterpError>) -> ! {
+    let InterpError(msg, kind) = *e;
+    raise(msg, kind)
+}
 
 thread_local! {
     /// How many [`catch`]es enclose the running code on this thread.
@@ -54,11 +74,22 @@ pub fn throw_throwable(msg: impl Into<String>) -> ! {
 }
 
 /// Raises `msg`: as a Rust panic when a [`catch`] encloses it (the frames up to it hold no C++
-/// handler for the error), otherwise as the C++ exception.
+/// handler for the error), otherwise as the C++ exception. A release build cannot unwind (spec 009
+/// DEC-2): there an error a `catch` would take ends the process, reported, as only an error raised
+/// in an interpreted closure that compiled code called still gets here inside a `catch` (the
+/// interpreter returns its own: [`IResult`]).
 fn raise(msg: String, kind: ErrorKind) -> ! {
     if CATCHES.with(|c| c.get()) == 0 {
         cxx::throw(kind, &msg)
     }
+    #[cfg(panic = "abort")]
+    {
+        eprintln!(
+            "slean: an interpreter error in a closure called from compiled code, which a release build cannot unwind to its handler: {msg}"
+        );
+        std::process::abort()
+    }
+    #[cfg(not(panic = "abort"))]
     std::panic::resume_unwind(Box::new(InterpError(msg, kind)))
 }
 
@@ -74,8 +105,9 @@ pub unsafe extern "C-unwind" fn slean_ir_throw(msg: *const u8, len: usize) -> ! 
 }
 
 /// Runs `f`, turning interpreter errors of class `exception` into `Err`, as C++'s
-/// `catch (exception & ex)`; other errors and panics continue unwinding.
-pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
+/// `catch (exception & ex)`: those `f` returns, and (in an unwinding build) those raised under it
+/// where compiled code lay between; other errors and panics continue.
+pub fn catch<R>(f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
     struct Leave;
     impl Drop for Leave {
         fn drop(&mut self) {
@@ -88,10 +120,12 @@ pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
     };
     match r {
-        Ok(r) => Ok(r),
+        Ok(Ok(r)) => Ok(r),
+        Ok(Err(e)) if e.1 == ErrorKind::Exception => Err(e.0),
+        // Not caught here: on to an enclosing `catch`, or into C++.
+        Ok(Err(e)) => reraise(e),
         Err(e) => match e.downcast::<InterpError>() {
             Ok(ie) if ie.1 == ErrorKind::Exception => Err(ie.0),
-            // Not caught here: on to an enclosing `catch`, or into C++.
             Ok(ie) => raise(ie.0, ie.1),
             Err(e) => std::panic::resume_unwind(e),
         },
@@ -423,6 +457,73 @@ mod reuse_tests {
             before + 1,
             "none active: env 13's interpreter"
         );
+    }
+
+    /// `Numbered`, but every declaration depends on `sorry` (through `Bad.decl`).
+    struct Sorry(Numbered);
+
+    impl Env for Sorry {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            self.0.code(f)
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            self.0.symbol_stem(f)
+        }
+        fn export_name(&self, f: &Name) -> Option<String> {
+            self.0.export_name(f)
+        }
+        fn has_init_attr(&self, f: &Name) -> bool {
+            self.0.has_init_attr(f)
+        }
+        fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+            self.0.regular_init_fn_name(f)
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            Some(Name::from_dotted("Bad.decl"))
+        }
+        fn start_interpreter(&self) -> bool {
+            self.0.start_interpreter()
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            self.0.identity()
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            self.0.closure_ctx()
+        }
+    }
+
+    /// spec 015 FR29: an interpreter error comes back as a value, no unwinding: outside any
+    /// `catch` (where a raised error would end the process instead), and through `catch` as its
+    /// `Err`, the interpreter staying usable: `evalConst`'s `sorry` check (Lean's
+    /// tests/elab/decideNative.lean, which aborted a `panic = "abort"` build) and an unknown
+    /// declaration.
+    #[test]
+    fn interpreter_errors_return_without_unwinding() {
+        let made = Arc::new(AtomicUsize::new(0));
+        let i = Interp::new(Arc::new(Sorry(Numbered(21, made.clone()))));
+        let f = intern(&Name::from_dotted("Uses.sorry"));
+        let e = run_boxed(&i, f, &mut []).expect_err("a declaration using sorry");
+        assert_eq!(e.1, ErrorKind::Exception);
+        assert_eq!(
+            e.0,
+            "cannot evaluate code because 'Bad.decl' uses 'sorry' and/or contains errors"
+        );
+        let i = Interp::new(Arc::new(Numbered(22, made)));
+        let g = intern(&Name::from_dotted("Unknown.decl"));
+        let e = i
+            .call_boxed(g, &mut [])
+            .expect_err("an unknown declaration");
+        assert_eq!(e.0, "(interpreter) unknown declaration 'Unknown.decl'");
+        for _ in 0..2 {
+            let r = i.catch(|| i.call_boxed(g, &mut []));
+            assert!(
+                matches!(&r, Err(m) if m.contains("unknown declaration 'Unknown.decl'")),
+                "{r:?}"
+            );
+        }
     }
 }
 
@@ -973,7 +1074,7 @@ impl Interp {
 
     /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
     /// abandoned, so this interpreter stays usable.
-    pub fn catch<R>(&self, f: impl FnOnce() -> R) -> Result<R, String> {
+    pub fn catch<R>(&self, f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
         let (stack, frames) = (self.st().stack.len(), self.st().frames.len());
         let r = catch(f);
         if r.is_err() {
@@ -1020,8 +1121,9 @@ impl Interp {
         }
     }
 
-    /// Stack overflow protection (`check_system("interpreter")`).
-    fn check_system(&self) {
+    /// Stack overflow protection (`check_system("interpreter")`): a `throwable`, which no
+    /// `catch` takes.
+    fn check_system(&self) -> IResult<()> {
         if approx_sp() < stack_threshold() {
             let mut msg = format!(
                 "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
@@ -1031,22 +1133,23 @@ impl Interp {
             for (i, f) in frames.iter().rev().enumerate() {
                 msg.push_str(&format!("#{} {}\n", i + 1, name_of(*f).display_cpp()));
             }
-            throw_throwable(msg);
+            return Err(Box::new(InterpError(msg, ErrorKind::Throwable)));
         }
+        Ok(())
     }
 
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
-    fn slot(&self, f: FnId) -> (&Code, Option<Native>) {
+    fn slot(&self, f: FnId) -> IResult<(&Code, Option<Native>)> {
         // SAFETY (both returns): slots are never removed while the interpreter lives, and the
         // slot's `Arc` keeps the code alive at a stable address.
         if let Some(s) = self.st().slots.get(f) {
-            return (unsafe { &*Arc::as_ptr(&s.code) }, s.native);
+            return Ok((unsafe { &*Arc::as_ptr(&s.code) }, s.native));
         }
         let Some(code) = self.env.code(f) else {
-            throw(format!(
+            return Err(fail(format!(
                 "(interpreter) unknown declaration '{}'",
                 name_of(f).display_cpp()
-            ));
+            )));
         };
         let native = self
             .resolve_native(&code, self.st().frames.last().copied())
@@ -1061,7 +1164,7 @@ impl Interp {
             },
         );
         // SAFETY: as above (the slot just inserted keeps `code` alive at a stable address).
-        (unsafe { &*ptr }, native)
+        Ok((unsafe { &*ptr }, native))
     }
 
     /// The native code of `code`, called by the function `caller` (none at an entry point), if
@@ -1142,21 +1245,21 @@ impl Interp {
     }
 
     /// Runs the body of `code` in the frame at `bp`, whose parameters are already set.
-    fn run(&self, code: &Code, bp: usize) -> u64 {
+    fn run(&self, code: &Code, bp: usize) -> IResult<u64> {
         let Some(body) = code.body() else {
-            throw(format!(
+            return Err(fail(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
                 code.name.display_cpp()
-            ));
+            )));
         };
-        self.check_system();
+        self.check_system()?;
         let mut b: &Block = &body.entry;
         loop {
             for op in b.ops.iter() {
-                self.exec(op, bp);
+                self.exec(op, bp)?;
             }
             match &b.term {
-                Term::Ret(a) => return self.arg(bp, *a),
+                Term::Ret(a) => return Ok(self.arg(bp, *a)),
                 Term::Jmp(j, ys) => {
                     let jp = &body.jps[*j as usize];
                     for (p, a) in jp.params.iter().zip(ys.iter()) {
@@ -1175,7 +1278,7 @@ impl Interp {
                     };
                     let Some((_, next)) = alts.iter().find(|(t, _)| t.is_none_or(|t| t == tag))
                     else {
-                        throw("incomplete case");
+                        return Err(fail("incomplete case"));
                     };
                     b = next;
                 }
@@ -1202,19 +1305,19 @@ impl Interp {
                         }
                     }
                     b = &body.entry;
-                    self.check_system();
+                    self.check_system()?;
                 }
-                Term::Throw(msg) => throw(msg.to_string()),
+                Term::Throw(msg) => return Err(fail(msg.to_string())),
             }
         }
     }
 
-    fn exec(&self, op: &Op, bp: usize) {
+    fn exec(&self, op: &Op, bp: usize) -> IResult<()> {
         // SAFETY: the IR guarantees the shapes and uniqueness the operations assume.
         unsafe {
             match op {
                 Op::Let(x, t, e) => {
-                    let v = self.eval(e, *t, bp);
+                    let v = self.eval(e, *t, bp)?;
                     self.set(bp, *x, v);
                 }
                 Op::Set(x, i, y) => {
@@ -1237,7 +1340,7 @@ impl Interp {
                         Ty::U16 => abi::lean_ctor_set_uint16(o, off, v as u16),
                         Ty::U32 => abi::lean_ctor_set_uint32(o, off, v as u32),
                         Ty::U64 => abi::lean_ctor_set_uint64(o, off, v),
-                        Ty::USize | Ty::Obj => throw("invalid instruction"),
+                        Ty::USize | Ty::Obj => return Err(fail("invalid instruction")),
                     }
                 }
                 Op::Inc(x, n) => abi::lean_inc_n(self.obj(bp, *x), *n as usize),
@@ -1249,6 +1352,7 @@ impl Interp {
                 Op::Del(x) => abi::lean_del_object(self.obj(bp, *x)),
             }
         }
+        Ok(())
     }
 
     unsafe fn alloc_ctor(&self, tag: u32, objs: u32, scalar_sz: u32, args: &[A], bp: usize) -> Obj {
@@ -1263,10 +1367,10 @@ impl Interp {
         }
     }
 
-    fn eval(&self, e: &Ex, t: Ty, bp: usize) -> u64 {
+    fn eval(&self, e: &Ex, t: Ty, bp: usize) -> IResult<u64> {
         // SAFETY: the IR guarantees the shapes and ownership the operations assume.
         unsafe {
-            match e {
+            Ok(match e {
                 Ex::Tag(tag) => abi::lean_box(*tag as usize) as u64,
                 Ex::Ctor {
                     tag,
@@ -1326,13 +1430,13 @@ impl Interp {
                         Ty::U16 => abi::lean_ctor_get_uint16(o, off) as u64,
                         Ty::U32 => abi::lean_ctor_get_uint32(o, off) as u64,
                         Ty::U64 => abi::lean_ctor_get_uint64(o, off),
-                        Ty::USize | Ty::Obj => throw("invalid instruction"),
+                        Ty::USize | Ty::Obj => return Err(fail("invalid instruction")),
                     }
                 }
-                Ex::Fap(f, ys) => self.call(*f, ys, bp),
-                Ex::Const(f) => self.load(*f, t),
+                Ex::Fap(f, ys) => self.call(*f, ys, bp)?,
+                Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
-                    let (code, native) = self.slot(*f);
+                    let (code, native) = self.slot(*f)?;
                     let mut buf = ArgBuf::new(ys.len());
                     let args = buf.slice();
                     for (i, a) in ys.iter().enumerate() {
@@ -1361,7 +1465,7 @@ impl Interp {
                         args[i] = self.arg(bp, *a) as Obj;
                     }
                     let f = self.obj(bp, *x);
-                    abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()) as u64
+                    self.apply(f, args)? as u64
                 }
                 Ex::Box(bt, x) => box_t(self.get(bp, *x), *bt) as u64,
                 Ex::Unbox(x) => unbox_t(self.obj(bp, *x), t),
@@ -1371,7 +1475,7 @@ impl Interp {
                     *o
                 }
                 Ex::IsShared(x) => !abi::lean_is_exclusive(self.obj(bp, *x)) as u64,
-            }
+            })
         }
     }
 
@@ -1408,38 +1512,49 @@ impl Interp {
     }
 
     /// A saturated call of `f` with arguments from the frame at `bp` (`call`).
-    fn call(&self, f: FnId, ys: &[A], bp: usize) -> u64 {
+    fn call(&self, f: FnId, ys: &[A], bp: usize) -> IResult<u64> {
         self.call_with(f, ys.len(), |i| self.arg(bp, ys[i]))
     }
 
-    /// The number of parameters of `f`.
+    /// The number of parameters of `f`. For compiled code, which raises the interpreter's errors
+    /// ([`reraise`]), as the entry points below.
     pub fn arity(&self, f: FnId) -> usize {
-        self.slot(f).0.params.len()
+        self.slot(f).unwrap_or_else(|e| reraise(e)).0.params.len()
     }
 
     /// The value of the nullary function `f`, borrowed from this interpreter's cache.
     pub fn load_const(&self, f: FnId) -> u64 {
-        let t = self.slot(f).0.ret;
+        self.try_load_const(f).unwrap_or_else(|e| reraise(e))
+    }
+
+    /// [`Interp::load_const`], its error returned.
+    pub fn try_load_const(&self, f: FnId) -> IResult<u64> {
+        let t = self.slot(f)?.0.ret;
         self.load(f, t)
     }
 
     /// The value (owned) of the nullary function `f` computed from its IR body, whatever native
     /// global it has: `init!` fills that global with it (spec 016 FR22).
-    pub fn eval_body(&self, f: FnId) -> u64 {
-        let (code, _) = self.slot(f);
+    pub fn eval_body(&self, f: FnId) -> IResult<u64> {
+        let (code, _) = self.slot(f)?;
         let bp = self.st().stack.len();
         self.invoke(code, bp)
     }
 
     /// Whether `f` returns an object (rather than an unboxed scalar).
     pub fn returns_obj(&self, f: FnId) -> bool {
-        !self.slot(f).0.ret.is_scalar()
+        !self
+            .slot(f)
+            .unwrap_or_else(|e| reraise(e))
+            .0
+            .ret
+            .is_scalar()
     }
 
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
     pub fn pap(&self, f: FnId, args: &mut [Obj]) -> Obj {
-        let (code, native) = self.slot(f);
+        let (code, native) = self.slot(f).unwrap_or_else(|e| reraise(e));
         // SAFETY: closures of the declared arity over owned arguments.
         unsafe {
             match native {
@@ -1463,23 +1578,24 @@ impl Interp {
     /// borrowed, owned ones consumed), for compiled code calling interpreted code.
     pub fn call_values(&self, f: FnId, vals: &[u64]) -> u64 {
         self.call_with(f, vals.len(), |i| vals[i])
+            .unwrap_or_else(|e| reraise(e))
     }
 
     /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
     #[inline]
-    fn call_with(&self, f: FnId, n: usize, arg: impl Fn(usize) -> u64) -> u64 {
-        let (code, native) = self.slot(f);
+    fn call_with(&self, f: FnId, n: usize, arg: impl Fn(usize) -> u64) -> IResult<u64> {
+        let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
             self.call_native(f, code, nat, n, arg)
         } else {
             if code.is_extern {
                 let (mangled, boxed) = self.env.native_names(&code.name);
-                throw(format!(
+                return Err(fail(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
                     code.name.display_cpp(),
                     boxed,
                     mangled
-                ));
+                )));
             }
             // Evaluate the arguments in the caller's frame, then run in a new one.
             let new_bp = self.st().stack.len();
@@ -1502,14 +1618,14 @@ impl Interp {
         nat: Native,
         n: usize,
         arg: impl Fn(usize) -> u64,
-    ) -> u64 {
+    ) -> IResult<u64> {
         // SAFETY: boxed-ABI call with arguments of the declared types.
         unsafe {
             let mut buf = ArgBuf::new(n);
             let args = buf.slice();
             for (i, p) in code.params.iter().enumerate().take(n) {
                 if p.unsupported {
-                    throw(UNSUPPORTED_TYPE);
+                    return Err(fail(UNSUPPORTED_TYPE));
                 }
                 let o = box_t(arg(i), p.ty);
                 if nat.boxed && p.borrow {
@@ -1522,14 +1638,14 @@ impl Interp {
             self.push_frame(f);
             let o = curry(nat.addr, args);
             self.pop_frame();
-            if code.ret.is_scalar() {
+            Ok(if code.ret.is_scalar() {
                 // This unboxing is not in the IR: consume the box.
                 let r = unbox_t(o, code.ret);
                 abi::lean_dec(o);
                 r
             } else {
                 o as u64
-            }
+            })
         }
     }
 
@@ -1569,7 +1685,7 @@ impl Interp {
     /// Runs `code` in a new frame at `new_bp` whose parameters were pushed: its native code
     /// once it was compiled just in time (a stub closure, or a slot resolved before), else its
     /// body.
-    fn invoke(&self, code: &Code, new_bp: usize) -> u64 {
+    fn invoke(&self, code: &Code, new_bp: usize) -> IResult<u64> {
         if jit_enabled() {
             self.note_run(code);
             if let Some(nat) = jit_native(code) {
@@ -1593,29 +1709,30 @@ impl Interp {
             .stack
             .resize(new_bp + frame.max(code.params.len()), 0);
         self.push_frame(code.id);
-        let r = self.run(code, new_bp);
+        // An error leaves the frame and its slots to the `catch` it returns to.
+        let r = self.run(code, new_bp)?;
         self.pop_frame();
         self.st().stack.truncate(new_bp);
-        r
+        Ok(r)
     }
 
     /// The value of the nullary function `f` (`load`). Cached values are borrowed.
-    fn load(&self, f: FnId, t: Ty) -> u64 {
+    fn load(&self, f: FnId, t: Ty) -> IResult<u64> {
         if let Some(s) = self.st().slots.get(f)
             && let Some(v) = s.constant
         {
-            return v;
+            return Ok(v);
         }
         if let Some(&o) = init_globals().read().unwrap().get(&f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
-            return if t.is_scalar() {
+            return Ok(if t.is_scalar() {
                 unsafe { unbox_t(o as Obj, t) }
             } else {
                 o as u64
-            };
+            });
         }
-        let (code, native) = self.slot(f);
+        let (code, native) = self.slot(f)?;
         if let Some(n) = native {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
@@ -1638,46 +1755,46 @@ impl Interp {
             // which a ported module's Rust steps replace: such a constant is computed from its IR
             // below.
             if v != 0 || t.is_scalar() {
-                return v;
+                return Ok(v);
             }
         }
         // No native code, so it might be part of the current module.
         if self.env.regular_init_fn_name(&code.name).is_some() {
             // We don't know whether `[init]` decls can be re-executed, so let's not.
-            throw(format!(
+            return Err(fail(format!(
                 "cannot evaluate `[init]` declaration '{}' in the same module",
                 code.name.display_cpp()
-            ));
+            )));
         }
         if code.is_extern {
-            throw(format!(
+            return Err(fail(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
                 code.name.display_cpp()
-            ));
+            )));
         }
         if code.body_is_unreachable {
-            throw(format!(
+            return Err(fail(format!(
                 "interpreter: cannot evaluate '{}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)",
                 code.name.display_cpp()
-            ));
+            )));
         }
         let bp = self.st().stack.len();
-        let r = self.invoke(code, bp);
+        let r = self.invoke(code, bp)?;
         if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
         }
-        r
+        Ok(r)
     }
 
     /// Calls `f` with owned boxed arguments, supporting under- and over-application and nullary
     /// constants (`call_boxed`).
-    pub fn call_boxed(&self, f: FnId, args: &mut [Obj]) -> Obj {
-        let (code, native) = self.slot(f);
+    pub fn call_boxed(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
+        let (code, native) = self.slot(f)?;
         // SAFETY: boxed-ABI closures and application.
         unsafe {
-            let mut r = if code.params.is_empty() {
+            let r = if code.params.is_empty() {
                 let t = code.ret;
-                let r = box_t(self.load(f, t), t);
+                let r = box_t(self.load(f, t)?, t);
                 if !t.is_scalar() {
                     abi::lean_inc(r);
                 }
@@ -1691,26 +1808,84 @@ impl Interp {
                 let c = boxed.as_deref().unwrap_or(code);
                 self.stub_closure(c, &mut [])
             };
-            if !args.is_empty() {
-                r = abi::lean_apply_n(r, args.len() as u32, args.as_mut_ptr());
+            if args.is_empty() {
+                Ok(r)
+            } else {
+                self.apply(r, args)
             }
-            r
+        }
+    }
+
+    /// `lean_apply_n(f, args)`, `f` and `args` owned. A stub closure of this interpreter's
+    /// environment given at least its arity runs here (as its stub would: [`stub_entry`]), so that
+    /// its errors return to this interpreter's `catch` (spec 015 FR29); anything else goes through
+    /// the runtime.
+    ///
+    /// # Safety
+    /// `f` is a closure (or object `lean_apply_n` takes) and `args` owned objects.
+    unsafe fn apply(&self, f: Obj, args: &mut [Obj]) -> IResult<Obj> {
+        // SAFETY: the caller's closure and arguments; a closure's fixed arguments are read and
+        // given a reference before the closure's own is released, as `lean_apply_n` does.
+        unsafe {
+            let through_runtime =
+                |args: &mut [Obj]| Ok(abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()));
+            if args.is_empty()
+                || abi::lean_is_scalar(f)
+                || abi::lean_ptr_tag(f) != abi::LEAN_CLOSURE
+            {
+                return through_runtime(args);
+            }
+            let c = &*(f as *const abi::lean_closure_object);
+            let (arity, fixed) = (c.m_arity as usize, c.m_num_fixed as usize);
+            if !is_stub_fn(c.m_fun)
+                || fixed < 3
+                || fixed + args.len() < arity
+                || self.env.identity()
+                    != (
+                        abi::lean_closure_get(f, 0) as usize,
+                        abi::lean_closure_get(f, 1) as usize,
+                    )
+            {
+                return through_runtime(args);
+            }
+            let take = arity - fixed;
+            let mut all: Vec<Obj> = Vec::with_capacity(arity);
+            for i in 0..fixed {
+                let o = abi::lean_closure_get(f, i);
+                abi::lean_inc(o);
+                all.push(o);
+            }
+            abi::lean_dec(f);
+            all.extend_from_slice(&args[..take]);
+            // The context and declaration arguments are released when the call ends, as the stub
+            // releases them.
+            let code = self.env.stub_code(all[2]);
+            let r = self.run_stub(&code, &all[3..]);
+            for o in &all[..3] {
+                abi::lean_dec(*o);
+            }
+            let r = r?;
+            if take < args.len() {
+                self.apply(r, &mut args[take..])
+            } else {
+                Ok(r)
+            }
         }
     }
 
     /// Runs the code of a stub closure with its owned boxed arguments (`stub_m`).
-    fn run_stub(&self, code: &Code, args: &[Obj]) -> Obj {
+    fn run_stub(&self, code: &Code, args: &[Obj]) -> IResult<Obj> {
         let bp = self.st().stack.len();
         for a in args {
             self.st().stack.push(*a as u64);
         }
-        self.invoke(code, bp) as Obj
+        Ok(self.invoke(code, bp)? as Obj)
     }
 
     /// Runs `main` with the command-line arguments (`run_main`).
-    pub fn run_main(&self, args: &[String]) -> u32 {
+    pub fn run_main(&self, args: &[String]) -> IResult<u32> {
         let f = intern(&Name::from_dotted("main"));
-        let (code, _) = self.slot(f);
+        let (code, _) = self.slot(f)?;
         // SAFETY: building Lean values and calling `main` through the boxed ABI.
         unsafe {
             let mut call_args = Vec::new();
@@ -1726,8 +1901,8 @@ impl Interp {
                 call_args.push(l);
             }
             call_args.push(abi::lean_io_mk_world());
-            let w = self.call_boxed(f, &mut call_args);
-            if abi::lean_io_result_is_ok(w) {
+            let w = self.call_boxed(f, &mut call_args)?;
+            Ok(if abi::lean_io_result_is_ok(w) {
                 let ret = if self.env.main_returns_uint32() {
                     abi::lean_unbox_uint32(abi::lean_io_result_get_value(w))
                 } else {
@@ -1739,7 +1914,7 @@ impl Interp {
                 abi::lean_io_result_show_error(w);
                 abi::lean_dec_ref(w);
                 1
-            }
+            })
         }
     }
 }
@@ -1824,12 +1999,12 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
         // SAFETY: boxed-ABI call and IO results.
         unsafe {
             let mut args = [abi::lean_io_mk_world()];
-            let r = interp.call_boxed(init_decl, &mut args);
-            if abi::lean_io_result_is_ok(r) {
+            let r = interp.call_boxed(init_decl, &mut args)?;
+            Ok(if abi::lean_io_result_is_ok(r) {
                 let o = abi::lean_io_result_get_value(r);
                 abi::lean_mark_persistent(o);
                 abi::lean_dec_ref(r);
-                let (_, native) = interp.slot(decl);
+                let (_, native) = interp.slot(decl)?;
                 match native {
                     Some(n) => *(n.addr as *mut Obj) = o,
                     None => {
@@ -1839,7 +2014,7 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 abi::lean_io_result_mk_ok(abi::lean_box(0))
             } else {
                 r
-            }
+            })
         }
     });
     match r {
@@ -1871,13 +2046,13 @@ pub fn type_returns_uint32<V: View>(cinfo: V) -> crate::decode::Result<bool> {
 }
 
 /// `runBoxed`: `call_boxed` after the `sorry` check.
-pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> Obj {
+pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
     let name = name_of(f);
     if let Some(d) = interp.env.sorry_dep(&name) {
-        throw(format!(
+        return Err(fail(format!(
             "cannot evaluate code because '{}' uses 'sorry' and/or contains errors",
             d.display_cpp()
-        ));
+        )));
     }
     interp.call_boxed(f, args)
 }
@@ -1958,7 +2133,10 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
             let code = interp.env.stub_code(d);
             let n = n.unwrap_or(3 + code.params.len());
             let all = std::slice::from_raw_parts(args, n);
-            interp.run_stub(&code, &all[3..])
+            // Compiled code called the stub: its error cannot return through that code.
+            interp
+                .run_stub(&code, &all[3..])
+                .unwrap_or_else(|e| reraise(e))
         };
         let cur = CURRENT.with(|c| c.get());
         if !cur.is_null() && (*cur).env.identity() == (a as usize, b as usize) {
@@ -2008,6 +2186,11 @@ stubs! {
     l_slean_ir_stub_14: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14;
     l_slean_ir_stub_15: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15;
     l_slean_ir_stub_16: a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16;
+}
+
+/// Whether `f` is a stub function (of any arity): the closure runs interpreted code.
+fn is_stub_fn(f: *mut c_void) -> bool {
+    f == l_slean_ir_stub_n as *mut c_void || (4..=16).any(|n| stub_closure_fn(n) == f)
 }
 
 /// The stub function for a closure of arity `n` (3 extra arguments + the function's), `get_stub`.
