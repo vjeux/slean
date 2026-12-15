@@ -14,9 +14,9 @@ use std::path::{Component, Path, PathBuf};
 /// The repository releases come from.
 pub const REPO: &str = slean_cdn::SLEAN_REPO;
 
-/// The release platform of this machine, as archives name it (spec 035 FR3), if slean ships one.
-pub fn platform() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
+/// The release platform for `(os, arch)`, as archives name it (spec 035 FR3), if slean ships one.
+pub fn platform_for(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
         ("linux", "x86_64") => Some("linux"),
         ("linux", "aarch64") => Some("linux_aarch64"),
         ("macos", "aarch64") => Some("darwin_aarch64"),
@@ -24,6 +24,11 @@ pub fn platform() -> Option<&'static str> {
         ("windows", "x86_64") => Some("windows"),
         _ => None,
     }
+}
+
+/// The release platform of this machine, as archives name it (spec 035 FR3), if slean ships one.
+pub fn platform() -> Option<&'static str> {
+    platform_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
 /// The archive's top-level directory: `slean-4.36.0-slean.1.0.0-linux` for tag
@@ -425,5 +430,20 @@ mod tests {
             Some("ab12")
         );
         assert_eq!(sums_entry(sums, "missing"), None);
+    }
+
+    /// spec 035 FR3, FR9: `platform_for` maps all five release architectures to elan's target names.
+    #[test]
+    fn platform_for_names_all_five_release_architectures() {
+        assert_eq!(platform_for("linux", "x86_64"), Some("linux"));
+        assert_eq!(platform_for("linux", "aarch64"), Some("linux_aarch64"));
+        assert_eq!(platform_for("macos", "aarch64"), Some("darwin_aarch64"));
+        assert_eq!(platform_for("macos", "x86_64"), Some("darwin"));
+        assert_eq!(platform_for("windows", "x86_64"), Some("windows"));
+        assert_eq!(platform_for("linux", "riscv64"), None);
+        assert_eq!(
+            platform(),
+            platform_for(std::env::consts::OS, std::env::consts::ARCH)
+        );
     }
 }

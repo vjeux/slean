@@ -64,17 +64,30 @@ const ASAN_CFLAGS: &[&str] = &[
     // definitions would clash with the ports' own
     "-fno-sanitize-address-use-odr-indicator",
 ];
-/// The target an `--asan` or PGO build names explicitly (so that its RUSTFLAGS stay off build
-/// scripts and procedural macros).
-const HOST_TARGET: &str = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-    "aarch64-apple-darwin"
-} else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-    "aarch64-unknown-linux-gnu"
-} else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
-    "x86_64-pc-windows-gnullvm"
-} else {
-    "x86_64-unknown-linux-gnu"
-};
+/// The Rust target triple for a supported `(os, arch)` pair (spec 035 FR3, FR7, FR11).
+const fn host_target_for(os: &str, arch: &str) -> &'static str {
+    match (os.as_bytes(), arch.as_bytes()) {
+        (b"macos", b"aarch64") => "aarch64-apple-darwin",
+        (b"macos", b"x86_64") => "x86_64-apple-darwin",
+        (b"linux", b"aarch64") => "aarch64-unknown-linux-gnu",
+        (b"windows", b"x86_64") => "x86_64-pc-windows-gnullvm",
+        _ => "x86_64-unknown-linux-gnu",
+    }
+}
+
+/// The target an `--asan`, `--lto` or PGO build names explicitly (so that its RUSTFLAGS stay off
+/// build scripts and procedural macros).
+const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
+
+/// macOS (spec 035 FR7): align Rust objects with [`MACOS_MIN`] (`11.0`, the stock toolchain's
+/// floor) when `MACOSX_DEPLOYMENT_TARGET` is unset. `aarch64-apple-darwin` rustc already defaults
+/// to `11.0`, while `x86_64-apple-darwin` rustc defaults to `10.12` and would otherwise disagree
+/// with C objects compiled with `-mmacosx-version-min=11.0`.
+fn apply_macos_deployment_target(cmd: &mut Command) {
+    if cfg!(target_vendor = "apple") && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+        cmd.env("MACOSX_DEPLOYMENT_TARGET", "11.0");
+    }
+}
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
@@ -477,6 +490,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             // the tools' `main` packages and slean-leanir set their `cfg(..._linked)` when
             // SLEAN_INTERNAL_LINK_ARGS is set; slean-cli's, which reads it, runs with the binary only.
             .env("SLEAN_INTERNAL_LINK_ARGS", gate_file_name(&scan_link));
+        apply_macos_deployment_target(&mut c);
         let o = c
             .stderr(std::process::Stdio::inherit())
             .output()
@@ -554,6 +568,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .map(|_| (crate::shared_lib::BUNDLED_ENV, base.as_path())),
             )
             .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
+        apply_macos_deployment_target(&mut c);
         if !traps {
             let s = c.status().map_err(|e| e.to_string())?;
             return Ok((s.success(), String::new()));
@@ -1084,6 +1099,7 @@ fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
         cmd.env("CARGO_ENCODED_RUSTFLAGS", "-Ztls-model=initial-exec")
             .env("RUSTC_BOOTSTRAP", "1");
     }
+    apply_macos_deployment_target(&mut cmd);
     (cmd, target)
 }
 
@@ -3075,6 +3091,53 @@ mod tests {
         assert_eq!(reads, 1, "OBJCOPY is read outside objcopy_program");
         if cfg!(target_vendor = "apple") && std::env::var_os("OBJCOPY").is_none() {
             assert_eq!(super::objcopy_program(), "llvm-objcopy");
+        }
+    }
+
+    /// spec 035 FR3, FR7, FR11: `HOST_TARGET` covers all five release platforms, including
+    /// `linux_aarch64` (`aarch64-unknown-linux-gnu`) and Intel `darwin` (`x86_64-apple-darwin`).
+    #[test]
+    fn host_target_covers_all_five_release_platforms() {
+        assert_eq!(
+            super::host_target_for("linux", "x86_64"),
+            "x86_64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            super::host_target_for("linux", "aarch64"),
+            "aarch64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            super::host_target_for("macos", "aarch64"),
+            "aarch64-apple-darwin"
+        );
+        assert_eq!(
+            super::host_target_for("macos", "x86_64"),
+            "x86_64-apple-darwin"
+        );
+        assert_eq!(
+            super::host_target_for("windows", "x86_64"),
+            "x86_64-pc-windows-gnullvm"
+        );
+        assert_eq!(
+            super::HOST_TARGET,
+            super::host_target_for(std::env::consts::OS, std::env::consts::ARCH)
+        );
+    }
+
+    /// spec 035 FR7: on macOS (both Apple Silicon and Intel), Cargo invocations set
+    /// `MACOSX_DEPLOYMENT_TARGET=11.0` when unset so Rust and C (`MACOS_MIN`) share the stock floor.
+    #[test]
+    fn macos_cargo_builds_target_the_stock_floor() {
+        let mut c = std::process::Command::new("true");
+        super::apply_macos_deployment_target(&mut c);
+        let got = c
+            .get_envs()
+            .find(|(k, _)| *k == "MACOSX_DEPLOYMENT_TARGET")
+            .and_then(|(_, v)| v.map(|v| v.to_os_string()));
+        if cfg!(target_vendor = "apple") && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+            assert_eq!(got.as_deref(), Some(std::ffi::OsStr::new("11.0")));
+        } else {
+            assert_eq!(got, None);
         }
     }
     /// spec 035 FR4: a toolchain `xtask slean` assembles has a `lib` of its own. Files added to
