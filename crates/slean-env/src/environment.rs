@@ -96,11 +96,15 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
 /// `async`, which write through `modifyCheckedAsync`.
 const CHECKED: usize = 1 << 40;
 
-/// An extension's state in an environment (see [`CHECKED`]); `None` out of range.
+/// An extension's state in an environment (see [`CHECKED`]); `None` out of range, or for a `sync` or
+/// `async` extension while the checked environment is still being computed: its state is not
+/// waited for, which would wait for every declaration still being checked (lean4#13705: a write
+/// recorded after a theorem whose check waits on the command hung the language server). The
+/// write is then recorded without its state before (spec 030 FR4's net no-op check keeps it).
 fn state_at(env: &Obj, idx: usize) -> Option<Obj> {
     let env = LeanEnvironment::cast_ref(env);
     let exts = if idx & CHECKED != 0 {
-        env.checked().get().extensions()
+        env.checked().try_get()?.extensions()
     } else {
         env.base().private().extensions()
     };

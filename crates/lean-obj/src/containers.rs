@@ -688,20 +688,35 @@ impl<T: Value> LTask<T> {
 
     /// `t.get`: the task's value, borrowed from the task; blocks until the task has finished.
     pub fn get(&self) -> &T {
+        self.value(true).expect("a task waited for has its value")
+    }
+
+    /// The task's value if it has finished (`IO.hasFinished`), without waiting for it.
+    pub fn try_get(&self) -> Option<&T> {
+        self.value(false)
+    }
+
+    /// The task's value, waited for (`wait`) or only if it is there.
+    fn value(&self, wait: bool) -> Option<&T> {
         let p = self.obj.as_raw();
         assert!(
             !self.obj.is_scalar() && self.obj.tag() == Some(slean_rt::lean::LeanTask as u8),
             "not a task: {:?}",
             self.obj
         );
-        // SAFETY: a task object (checked); `lean_task_get` returns once its value is set, and a
-        // finished task's `m_value` slot is never written again while the task lives, which
-        // `&self` ensures. `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is
-        // `repr(transparent)` over.
+        // SAFETY: a task object (checked); `lean_task_get` returns once its value is set, and
+        // `lean_io_get_task_state` reads its state (2: finished, its value set); a finished task's
+        // `m_value` slot is never written again while the task lives, which `&self` ensures.
+        // `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is `repr(transparent)`
+        // over.
         unsafe {
-            slean_rt::lean::lean_task_get(p);
+            if wait {
+                slean_rt::lean::lean_task_get(p);
+            } else if slean_rt::lean::lean_io_get_task_state(p) != 2 {
+                return None;
+            }
             let slot = std::ptr::addr_of!((*slean_rt::lean::lean_to_task(p)).m_value);
-            T::cast_ref(&*(slot as *const Obj))
+            Some(T::cast_ref(&*(slot as *const Obj)))
         }
     }
 }

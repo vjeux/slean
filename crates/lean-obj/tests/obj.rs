@@ -387,6 +387,9 @@ fn tasks_pure_and_get() {
     use lean_obj::LTask;
     let t = LTask::pure(LString::new("done"));
     assert_eq!(t.get().as_str(), "done");
+    // Finished: `try_get` has its value too, without waiting (slean-env reads a checked
+    // environment's extension states only this way when recording a write: lean4#13705).
+    assert_eq!(t.try_get().map(|s| s.as_str()), Some("done"));
     let shared = t.clone();
     assert_eq!(shared.get().as_str(), "done");
 }

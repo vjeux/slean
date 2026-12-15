@@ -63,7 +63,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR8 | `constant_maps_never_read_persistent_constants`; `constant_maps_count_the_constants_of_counted_module_data` | integration |
 | FR9 | `xtask slean` (the new toolchain's leanchecker checks Init.Data.Nat.Basic and exits 0) | integration |
 | FR10 | `oracle lean-tests` and `oracle mathlib-modules`, both with SLEAN_DEBUG=parallel-import-check (no state differs, every result the reference's) | integration, corpus |
-| FR11 | `oracle slean-tests` (tests/lean/env/ext_modify_state_modes.lean: sync and async .mainEnv writes, compared with the reference) | integration |
+| FR11 | `oracle slean-tests` (tests/lean/env/ext_modify_state_modes.lean: sync and async .mainEnv writes, compared with the reference); `oracle lean-tests` on v4.37 (tests/server_interactive/issue13705.lean, lean4#13705: a sync or async write recorded by the language server while the checked environment is still being computed does not wait for it); lean-obj `tasks_pure_and_get` (LTask::try_get) | integration |
 | FR12 | `oracle slean-tests` (tests/lean/env/unknown_attribute_add_erase.lean: both errors and the attribute command's, compared with the reference) | integration |
 | FR13 | `oracle slean-tests` (tests/lean/env/warn_if_uses_sorry.lean: sorries under binders, in let bodies, two in one declaration, a tactic sorry, an error first, the option off) | integration |
 | FR14 | `oracle mathlib-modules` (Batteries registers environment linters; the snapshots are part of each module's .olean, compared byte for byte) | corpus |
