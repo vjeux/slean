@@ -791,7 +791,11 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
             spec = spec.arg(a);
         }
         if job.lean_path {
-            spec = spec.env("LEAN_PATH", &toolchain_lib);
+            // leanchecker runs `lean` from PATH.
+            let path = std::env::var("PATH").unwrap_or_default();
+            spec = spec
+                .env("LEAN_PATH", &toolchain_lib)
+                .env("PATH", format!("{}:{path}", toolchain_bin.display()));
         }
         let name = job.args.join("_").replace('/', "_");
         slean_oracle::process::run(&spec, &logs.join(format!("{name}.log")))
@@ -901,7 +905,7 @@ fn rich_training(tests: &Path, root: &Path) -> Result<Vec<TrainJob>, String> {
     jobs.push(TrainJob {
         cwd: src,
         tool: "leanchecker",
-        args: vec!["Init.Data.List.Lemmas".to_string()],
+        args: vec!["--fresh".to_string(), "Init".to_string()],
         lean_path: true,
     });
     Ok(jobs)
