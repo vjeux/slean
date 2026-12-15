@@ -1130,3 +1130,344 @@ pub fn syntax_get_tail_pos_q_loop(
     }
     LOption::none()
 }
+
+// ---- Instance builders (the bootstrap closure's instance dictionaries) ----
+//
+// Init.Prelude's instances over other instances (`[Monad m] : Monad (ReaderT ρ m)`, ...), as the
+// compiled code builds them: each dictionary is a structure of paps of the instance's lambdas,
+// which are ported functions (generated, or below), never Rust closures, so a dictionary stays
+// saveable in an import image.
+
+lean_obj::import! {
+    pap fn p_reader_map(functor: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+    pap fn p_reader_map_const(functor: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+    pap fn p_reader_seq(seq: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+    pap fn p_reader_seq_left(seq_left: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+    pap fn p_reader_seq_right(seq_right: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+    pap fn p_reader_pure(e1: lean_obj::Obj, e2: lean_obj::Obj, monad: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
+    pap fn p_reader_bind(e1: lean_obj::Obj, e2: lean_obj::Obj, monad: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+    pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn p_beq_of_dec_eq(dec_eq: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instBEqOfDecidableEq___redArg___lam__0___boxed" / 3;
+    pap fn p_estate_map(e1: lean_obj::Obj, e2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_map" / 7;
+    pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+    pap fn p_estate_pure(e1: lean_obj::Obj, e2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_pure" / 5;
+    pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+    pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+    pap fn p_estate_seq_right(e1: lean_obj::Obj, e2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_seqRight" / 7;
+    pap fn p_estate_bind(e1: lean_obj::Obj, e2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_bind" / 7;
+    pap fn p_quot_lam_0(with_fresh: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg___lam__0" / 3;
+    pap fn p_quot_lam_1(monad_map: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg___lam__1" / 4;
+    pap fn p_ref_lam_0(with_ref: lean_obj::Obj, stx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg___lam__0" / 4;
+    pap fn p_ref_lam_1(with_ref: lean_obj::Obj, monad_map: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg___lam__1" / 5;
+}
+
+/// An erased argument (`◾`).
+fn erased() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+
+/// Field `i` of a dictionary (a structure object).
+fn field(o: &lean_obj::Obj, i: usize) -> lean_obj::Obj {
+    o.ctor()
+        .unwrap_or_else(|| panic!("a dictionary: {o:?}"))
+        .field(i)
+        .clone()
+}
+
+/// `f ◾ x`.
+fn app_e1(f: &lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(f).apply2(erased(), x)
+}
+
+/// A dictionary: a constructor object of tag 0 over `fields`.
+fn dict<const N: usize>(fields: [lean_obj::Obj; N]) -> lean_obj::Obj {
+    lean_obj::Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// `ReaderT`'s `Functor` over the monad's own `functor`: `map` and `mapConst` pass the context on.
+fn reader_functor(functor: lean_obj::Obj) -> lean_obj::Obj {
+    dict([
+        p_reader_map(functor.clone()).into_obj(),
+        p_reader_map_const(functor).into_obj(),
+    ])
+}
+
+/// `ReaderT.instApplicativeOfMonad` over `monad` (`_redArg`): `pure` and the `seq` family pass
+/// the context on (`toFunctor`, `toPure`, `toSeq`, `toSeqLeft`, `toSeqRight`).
+fn reader_applicative(monad: &lean_obj::Obj) -> lean_obj::Obj {
+    let app = field(monad, 0);
+    dict([
+        reader_functor(field(&app, 0)),
+        p_reader_pure(erased(), erased(), monad.clone()).into_obj(),
+        p_reader_seq(field(&app, 2)).into_obj(),
+        p_reader_seq_left(field(&app, 3)).into_obj(),
+        p_reader_seq_right(field(&app, 4)).into_obj(),
+    ])
+}
+
+/// `ReaderT.instFunctorOfMonad` (`[Monad m] : Functor (ReaderT ρ m)`, untyped).
+pub fn reader_t_inst_functor_of_monad(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+) -> lean_types::init::prelude::Functor<lean_obj::Obj> {
+    Value::from_obj(reader_functor(field(&field(monad.as_obj(), 0), 0)))
+}
+
+/// `ReaderT.instApplicativeOfMonad` (`[Monad m] : Applicative (ReaderT ρ m)`, untyped).
+pub fn reader_t_inst_applicative_of_monad(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+) -> lean_types::init::prelude::Applicative<lean_obj::Obj> {
+    Value::from_obj(reader_applicative(monad.as_obj()))
+}
+
+/// `ReaderT.instMonad` over `monad` (untyped): its applicative and
+/// `ReaderT.bind`.
+fn reader_monad(monad: lean_obj::Obj) -> lean_obj::Obj {
+    dict([
+        reader_applicative(&monad),
+        p_reader_bind(erased(), erased(), monad).into_obj(),
+    ])
+}
+
+/// `ReaderT.instMonadFunctor` (`MonadFunctor m (ReaderT ρ m)`, untyped): its `monadMap`.
+pub fn reader_t_inst_monad_functor() -> lean_types::init::prelude::MonadFunctor<lean_obj::Obj> {
+    Value::from_obj(p_reader_monad_map().into_obj())
+}
+
+/// `ReaderT.instMonadLift` (`MonadLift m (ReaderT ρ m)`, untyped): its `monadLift`.
+pub fn reader_t_inst_monad_lift() -> lean_types::init::prelude::MonadLift<lean_obj::Obj> {
+    Value::from_obj(p_reader_monad_lift().into_obj())
+}
+
+/// `instBEqOfDecidableEq` (`[DecidableEq α] : BEq α`, untyped): `beq a b := decide (a = b)`.
+pub fn inst_beq_of_decidable_eq(
+    dec_eq: lean_obj::Obj,
+) -> lean_types::init::prelude::BEq<lean_obj::Obj> {
+    Value::from_obj(p_beq_of_dec_eq(dec_eq).into_obj())
+}
+
+/// `EStateM.instMonad` (untyped): `EStateM.map`, `pure`, `seqRight` and `bind`, with the
+/// instance's `mapConst`, `seq` and `seqLeft` lambdas.
+pub fn e_state_m_inst_monad() -> lean_types::init::prelude::Monad<lean_obj::Obj> {
+    let functor = dict([
+        p_estate_map(erased(), erased()).into_obj(),
+        p_estate_map_const().into_obj(),
+    ]);
+    let applicative = dict([
+        functor,
+        p_estate_pure(erased(), erased()).into_obj(),
+        p_estate_seq().into_obj(),
+        p_estate_seq_left().into_obj(),
+        p_estate_seq_right(erased(), erased()).into_obj(),
+    ]);
+    Value::from_obj(dict([
+        applicative,
+        p_estate_bind(erased(), erased()).into_obj(),
+    ]))
+}
+
+/// `instMonadQuotationOfMonadFunctorOfMonadLift` (`[MonadFunctor m n] [MonadLift m n]
+/// [MonadQuotation m] : MonadQuotation n`, `_redArg`, untyped): the `MonadRef` part lifted, the
+/// scope and context lifted, `withFreshMacroScope` through `monadMap`.
+fn monad_quotation(
+    monad_map: lean_obj::Obj,
+    monad_lift: lean_obj::Obj,
+    quot: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let with_fresh = p_quot_lam_0(field(&quot, 3)).into_obj();
+    dict([
+        inst_monad_ref_of_monad_lift_of_monad_functor(
+            monad_lift.clone(),
+            monad_map.clone(),
+            field(&quot, 0),
+        ),
+        app_e1(&monad_lift, field(&quot, 1)),
+        app_e1(&monad_lift, field(&quot, 2)),
+        p_quot_lam_1(monad_map, with_fresh).into_obj(),
+    ])
+}
+
+/// `instMonadQuotationOfMonadFunctorOfMonadLift`'s `withFreshMacroScope` step (`_redArg._lam_0
+/// withFresh x`, untyped): `withFreshMacroScope x`.
+pub fn inst_monad_quotation_lam_0(with_fresh: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    app_e1(&with_fresh, x)
+}
+
+/// `instMonadQuotationOfMonadFunctorOfMonadLift`'s lifted step (`_redArg._lam_1 monadMap k x`,
+/// untyped): `monadMap k x`.
+pub fn inst_monad_quotation_lam_1(
+    monad_map: lean_obj::Obj,
+    k: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(&monad_map).apply3(erased(), k, x)
+}
+
+/// `instMonadRefOfMonadLiftOfMonadFunctor` (`[MonadLift m n] [MonadFunctor m n] [MonadRef m] :
+/// MonadRef n`, `_redArg`, untyped): `getRef` lifted, `withRef ref x` through `monadMap`.
+pub fn inst_monad_ref_of_monad_lift_of_monad_functor(
+    monad_lift: lean_obj::Obj,
+    monad_map: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let get_ref = app_e1(&monad_lift, field(&r, 0));
+    dict([get_ref, p_ref_lam_1(field(&r, 1), monad_map).into_obj()])
+}
+
+/// `instMonadRefOfMonadLiftOfMonadFunctor`'s inner step (`_redArg._lam_0 withRef ref x`, untyped):
+/// `withRef ref x`.
+pub fn inst_monad_ref_lam_0(
+    with_ref: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(&with_ref).apply3(erased(), stx, x)
+}
+
+/// `instMonadRefOfMonadLiftOfMonadFunctor`'s `withRef` (`_redArg._lam_1 withRef monadMap ref x`,
+/// untyped): `monadMap (withRef ref) x`.
+pub fn inst_monad_ref_lam_1(
+    with_ref: lean_obj::Obj,
+    monad_map: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = p_ref_lam_0(with_ref, stx).into_obj();
+    lean_obj::closure::Closure::cast_ref(&monad_map).apply3(erased(), k, x)
+}
+
+/// `ReaderT.instApplicativeOfMonad._redArg` (untyped).
+pub fn reader_t_inst_applicative_of_monad_red_arg(monad: lean_obj::Obj) -> lean_obj::Obj {
+    reader_applicative(&monad)
+}
+
+/// `ReaderT.instMonad._redArg` (untyped).
+pub fn reader_t_inst_monad_red_arg(monad: lean_obj::Obj) -> lean_obj::Obj {
+    reader_monad(monad)
+}
+
+/// `ReaderT.instMonad` (`[Monad m] : Monad (ReaderT ρ m)`): its applicative and `ReaderT.bind`.
+pub fn reader_t_inst_monad(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+) -> lean_types::init::prelude::Monad<lean_obj::Obj> {
+    Value::from_obj(reader_monad(monad.into_obj()))
+}
+
+/// `instMonadQuotationOfMonadFunctorOfMonadLift` (`[MonadFunctor m n] [MonadLift m n]
+/// [MonadQuotation m] : MonadQuotation n`).
+pub fn inst_monad_quotation_of_monad_functor_of_monad_lift(
+    monad_map: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>,
+    monad_lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
+    quot: lean_types::init::prelude::MonadQuotation<lean_obj::Obj>,
+) -> lean_types::init::prelude::MonadQuotation<lean_obj::Obj> {
+    Value::from_obj(monad_quotation(
+        monad_map.into_obj(),
+        monad_lift.into_obj(),
+        quot.into_obj(),
+    ))
+}
+
+/// `instMonadQuotationOfMonadFunctorOfMonadLift._redArg` (untyped).
+pub fn inst_monad_quotation_of_monad_functor_of_monad_lift_red_arg(
+    monad_map: lean_obj::Obj,
+    monad_lift: lean_obj::Obj,
+    quot: lean_obj::Obj,
+) -> lean_obj::Obj {
+    monad_quotation(monad_map, monad_lift, quot)
+}
+
+lean_obj::import! {
+    pap fn p_reader_bind_lam_0(f: lean_obj::Obj, r: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___redArg___lam__0___boxed" / 3;
+}
+
+/// `ReaderT.pure a := fun _ => pure a` (`[Monad m]`).
+pub fn reader_t_pure(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    a: lean_obj::Obj,
+    _r: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    reader_t_pure_red_arg(monad.into_obj(), a)
+}
+
+/// `ReaderT.pure._redArg monad a` (untyped).
+pub fn reader_t_pure_red_arg(monad: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    app_e1(&field(&field(&monad, 0), 1), a)
+}
+
+/// `ReaderT.bind x f := fun r => x r >>= fun a => f a r` (`[Monad m]`).
+pub fn reader_t_bind(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    x: lean_obj::Obj,
+    f: lean_obj::Obj,
+    r: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    reader_t_bind_red_arg(monad.into_obj(), x, f, r)
+}
+
+/// `ReaderT.bind._redArg monad x f r` (untyped).
+pub fn reader_t_bind_red_arg(
+    monad: lean_obj::Obj,
+    x: lean_obj::Obj,
+    f: lean_obj::Obj,
+    r: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = p_reader_bind_lam_0(f, r.clone()).into_obj();
+    let xr = lean_obj::closure::Closure::cast_ref(&x).apply1(r.clone());
+    lean_obj::closure::Closure::cast_ref(&field(&monad, 1)).apply(vec![erased(), erased(), xr, k])
+}
+
+/// `ReaderT.bind`'s continuation (`_redArg._lam_0 f r a`, untyped): `f a r`.
+pub fn reader_t_bind_lam_0(f: lean_obj::Obj, r: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(&f).apply2(a, r.clone())
+}
+
+/// `EStateM.Result.ok a s`, untyped.
+fn estate_ok_obj(a: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::Obj::new_ctor(0, [a, s], 0).finish()
+}
+
+/// `x s`, split: `Ok((a, s))` for `.ok a s`, `Err(r)` (the result itself) for `.error e s`.
+fn estate_run(
+    x: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> Result<(lean_obj::Obj, lean_obj::Obj), lean_obj::Obj> {
+    let r = lean_obj::closure::Closure::cast_ref(x).apply1(s);
+    let c = r.ctor().expect("an EStateM.Result");
+    if c.tag() == 0 {
+        Ok((c.field(0).clone(), c.field(1).clone()))
+    } else {
+        Err(r)
+    }
+}
+
+/// `EStateM.pure a s := .ok a s` (untyped).
+pub fn e_state_m_pure(a: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
+    Value::from_obj(estate_ok_obj(a, s))
+}
+
+/// An `EStateM.Result` over untyped values.
+type EStateResult3 = lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+
+/// `EStateM.map f x s` (untyped): `.ok (f a) s'` when `x s` is `.ok a s'`, else its error.
+pub fn e_state_m_map(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
+    Value::from_obj(match estate_run(&x, s) {
+        Ok((a, s)) => estate_ok_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(a), s),
+        Err(r) => r,
+    })
+}
+
+/// `EStateM.seqRight x y s` (untyped): `y () s'` when `x s` is `.ok _ s'`, else its error.
+pub fn e_state_m_seq_right(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
+    Value::from_obj(match estate_run(&x, s) {
+        Ok((_, s)) => lean_obj::closure::Closure::cast_ref(&y).apply2(lean_obj::Obj::boxed(0), s),
+        Err(r) => r,
+    })
+}
+
+/// `EStateM.bind x f s` (untyped): `f a s'` when `x s` is `.ok a s'`, else its error.
+pub fn e_state_m_bind(x: lean_obj::Obj, f: lean_obj::Obj, s: lean_obj::Obj) -> EStateResult3 {
+    Value::from_obj(match estate_run(&x, s) {
+        Ok((a, s)) => lean_obj::closure::Closure::cast_ref(&f).apply2(a, s),
+        Err(r) => r,
+    })
+}

@@ -2726,3 +2726,81 @@ fn sep_array_elems_and_substring_to_name_match_lean() {
     let bad = d::substring_raw_to_name(p::string_to_raw_substring(s("a..b")));
     assert_eq!(bad, Name::anonymous());
 }
+
+/// spec 002 FR29: Init.Prelude's instance builders build their dictionaries from paps of the
+/// instances' lambdas: `EStateM.instMonad`'s `pure`, `instBEqOfDecidableEq`'s `beq`,
+/// `instMonadRefOfMonadLiftOfMonadFunctor`'s lifted `getRef` and `withRef`, and
+/// `ReaderT.instMonad`'s `pure` and `bind` over a hand-built identity monad.
+#[test]
+fn instance_builders_match_lean() {
+    use lean_obj::Obj;
+    use slean_init::core_data::init::prelude as p;
+    let field = |o: &Obj, i: usize| o.ctor().unwrap().field(i).clone();
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    let e = || Obj::boxed(0);
+    // EStateM.instMonad: `pure a s = .ok a s`.
+    let m = p::e_state_m_inst_monad().into_obj();
+    let pure = field(&field(&m, 0), 1);
+    let r = Closure::cast_ref(&pure).apply(vec![e(), n(5), n(9)]);
+    let c = r.ctor().unwrap();
+    assert_eq!(
+        (
+            c.tag(),
+            nat_of(&c.field(0).clone()),
+            nat_of(&c.field(1).clone())
+        ),
+        (0, 5, 9)
+    );
+    // instBEqOfDecidableEq over `Nat.decEq`.
+    let dec_eq = Closure::from_fn(2, |a| {
+        lean_types::Boxed::new(nat_of(&a[0]) == nat_of(&a[1])).into_obj()
+    });
+    let beq = p::inst_beq_of_decidable_eq(dec_eq.into_obj()).into_obj();
+    assert_eq!(Closure::cast_ref(&beq).apply2(n(3), n(3)).unbox(), Some(1));
+    assert_eq!(Closure::cast_ref(&beq).apply2(n(3), n(4)).unbox(), Some(0));
+    // MonadRef lifted through an identity `monadLift` and `monadMap`.
+    let lift = Closure::from_fn(2, |a| a[1].clone()).into_obj();
+    let map = Closure::from_fn(3, |a| {
+        Closure::cast_ref(&a[1]).apply2(Obj::boxed(0), a[2].clone())
+    })
+    .into_obj();
+    let with_ref = Closure::from_fn(3, |a| {
+        lean_types::Prod::<Obj, Obj>::new(a[1].clone(), a[2].clone()).into_obj()
+    })
+    .into_obj();
+    let r = Obj::new_ctor(0, [n(42), with_ref], 0).finish();
+    let d = p::inst_monad_ref_of_monad_lift_of_monad_functor(lift, map, r);
+    assert_eq!(nat_of(&field(&d, 0)), 42);
+    let pr = Closure::cast_ref(&field(&d, 1)).apply(vec![e(), n(1), n(2)]);
+    assert_eq!((nat_of(&field(&pr, 0)), nat_of(&field(&pr, 1))), (1, 2));
+    // ReaderT over the identity monad: `pure a r = a`, `bind x f r = f (x r) r`.
+    let id_map = Closure::from_fn(4, |a| Closure::cast_ref(&a[2]).apply1(a[3].clone())).into_obj();
+    let id_pure = Closure::from_fn(2, |a| a[1].clone()).into_obj();
+    let id_bind = Closure::from_fn(4, |a| Closure::cast_ref(&a[3]).apply1(a[2].clone())).into_obj();
+    let functor = Obj::new_ctor(0, [id_map.clone(), id_map], 0).finish();
+    let seq = Closure::from_fn(4, |a| Obj::boxed(0)).into_obj();
+    let app = Obj::new_ctor(0, [functor, id_pure, seq.clone(), seq.clone(), seq], 0).finish();
+    let id_monad = Obj::new_ctor(0, [app, id_bind], 0).finish();
+    let rm = p::reader_t_inst_monad_red_arg(id_monad);
+    let r_pure = field(&field(&rm, 0), 1);
+    assert_eq!(
+        nat_of(&Closure::cast_ref(&r_pure).apply(vec![e(), n(7), n(100)])),
+        7
+    );
+    let x = Closure::from_fn(1, |a| Nat::from_u64(nat_of(&a[0]) + 1).into_obj()).into_obj();
+    let f = Closure::from_fn(2, |a| {
+        Nat::from_u64(nat_of(&a[0]) * 10 + nat_of(&a[1])).into_obj()
+    })
+    .into_obj();
+    let r_bind = field(&rm, 1);
+    assert_eq!(
+        nat_of(&Closure::cast_ref(&r_bind).apply(vec![e(), e(), x, f, n(3)])),
+        43
+    );
+    // Array.appendList.
+    let a = slean_init::core_data::init::data::array::basic::array_append_list(
+        lean_obj::LArray::from_vec(vec![n(1)]),
+        List::from_vec(vec![n(2), n(3)]),
+    );
+    assert_eq!(a.iter().map(nat_of).collect::<Vec<_>>(), vec![1, 2, 3]);
+}

@@ -328,3 +328,16 @@ pub fn array_inst_functor_map_const_lam(b: lean_obj::Obj, a: lean_obj::Obj) -> l
     let n = LArray::<lean_obj::Obj>::cast_ref(&a).len();
     LArray::from_vec(vec![b; n]).into_obj()
 }
+
+/// `Array.appendList as bs`: `bs`'s elements pushed onto `as`, in order.
+pub fn array_append_list(xs: LArray<Obj>, bs: lean_types::List<Obj>) -> LArray<Obj> {
+    use lean_types::ListApi as _;
+    let mut v = xs.as_slice().to_vec();
+    v.extend(bs.iter().cloned());
+    LArray::from_vec(v)
+}
+
+/// `Array.appendList._redArg as bs`.
+pub fn array_append_list_red_arg(xs: Obj, bs: Obj) -> Obj {
+    array_append_list(LArray::from_obj(xs), lean_types::List::from_obj(bs)).into_obj()
+}

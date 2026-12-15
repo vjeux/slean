@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9d42c699078c40c8
+//! ports.txt fingerprint: 3349ca16db2f3fc1
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -1554,8 +1554,6 @@ lean_obj::export! {
         l_Array_any___boxed(O, O, O, O, O) -> O; // Array.any (boxed)
         l_Array_any___redArg(O, O, O, O) -> u8; // Array.any._redArg def (Object, Object, @& TObject, TObject) : UInt8
         l_Array_any___redArg___boxed(O, O, O, O) -> O; // Array.any._redArg (boxed)
-        l_Array_appendList(O, O, O) -> O; // Array.appendList def (Erased, Object, TObject) : Object
-        l_Array_appendList___redArg(O, O) -> O; // Array.appendList._redArg def (Object, TObject) : Object
         l_Array_back(O, O, O) -> O; // Array.back def (Erased, @& Object, Erased) : TObject
         l_Array_back___boxed(O, O, O) -> O; // Array.back (boxed)
         l_Array_back___redArg(O) -> O; // Array.back._redArg def (@& Object) : TObject
@@ -1908,6 +1906,12 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Array_swap___auto__1 "Array.swap._auto_1", constant l_Array_swap___auto__3 "Array.swap._auto_3", constant l_Array_back___auto__1 "Array.back._auto_1", constant l_Array_swapAt___auto__1 "Array.swapAt._auto_1", constant l_Array_eraseIdx___auto__1 "Array.eraseIdx._auto_1", constant l_Array_insertIdx___auto__1 "Array.insertIdx._auto_1"];
+    port "Array.appendList" = crate::core_data::init::data::array::basic::array_append_list {
+        fn l_Array_appendList(x0: _ O, x1: lean_obj::LArray<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+    }
+    port "Array.appendList._redArg" = crate::core_data::init::data::array::basic::array_append_list_red_arg {
+        fn l_Array_appendList___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Array.append" = crate::core_data::init::data::array::basic::array_append {
         fn l_Array_append(x0: _ O, x1: lean_obj::LArray<lean_obj::Obj>, x2: &lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
         boxed l_Array_append___boxed;
@@ -9221,8 +9225,6 @@ lean_obj::export! {
         l_EStateM_Result_ok_elim___redArg(O, O) -> O; // EStateM.Result.ok.elim._redArg def (Object, TObject) : TObject
         l_EStateM_adaptExcept(O, O, O, O, O, O, O) -> O; // EStateM.adaptExcept def (Erased, Erased, Erased, Erased, TObject, Object, TObject) : Object
         l_EStateM_adaptExcept___redArg(O, O, O) -> O; // EStateM.adaptExcept._redArg def (TObject, Object, TObject) : Object
-        l_EStateM_bind(O, O, O, O, O, O, O) -> O; // EStateM.bind def (Erased, Erased, Erased, Erased, Object, Object, TObject) : Object
-        l_EStateM_bind___redArg(O, O, O) -> O; // EStateM.bind._redArg def (Object, Object, TObject) : Object
         l_EStateM_dummyRestore(O, O, O) -> O; // EStateM.dummyRestore def (Erased, @& TObject, Tagged) : TObject
         l_EStateM_dummyRestore___boxed(O, O, O) -> O; // EStateM.dummyRestore (boxed)
         l_EStateM_dummyRestore___redArg(O) -> O; // EStateM.dummyRestore._redArg def (@& TObject) : TObject
@@ -9238,18 +9240,13 @@ lean_obj::export! {
         l_EStateM_instInhabitedResult___redArg(O, O) -> O; // EStateM.instInhabitedResult._redArg def (TObject, TObject) : Object
         l_EStateM_instInhabited___redArg(O) -> O; // EStateM.instInhabited._redArg def (TObject) : Object
         l_EStateM_instInhabited___redArg___lam__0(O, O) -> O; // EStateM.instInhabited._redArg._lam_0 def (TObject, TObject) : Object
-        l_EStateM_instMonad(O, O) -> O; // EStateM.instMonad def (Erased, Erased) : Object
         l_EStateM_instMonadExceptOfOfBacktrackable(O, O, O, O) -> O; // EStateM.instMonadExceptOfOfBacktrackable def (Erased, Erased, Erased, Object) : Object
         l_EStateM_instMonadExceptOfOfBacktrackable___redArg(O) -> O; // EStateM.instMonadExceptOfOfBacktrackable._redArg def (Object) : Object
         l_EStateM_instMonadStateOf(O, O) -> O; // EStateM.instMonadStateOf def (Erased, Erased) : Object
         l_EStateM_instMonadStateOf___redArg() -> O; // EStateM.instMonadStateOf._redArg def (Void) : Object
         l_EStateM_instMonadStateOf___redArg___boxed(O) -> O; // EStateM.instMonadStateOf._redArg (boxed)
-        l_EStateM_instMonad___redArg() -> O; // EStateM.instMonad._redArg def (Void) : Object
-        l_EStateM_instMonad___redArg___boxed(O) -> O; // EStateM.instMonad._redArg (boxed)
         l_EStateM_instOrElseOfBacktrackable(O, O, O, O, O) -> O; // EStateM.instOrElseOfBacktrackable def (Erased, Erased, Erased, Erased, Object) : Object
         l_EStateM_instOrElseOfBacktrackable___redArg(O) -> O; // EStateM.instOrElseOfBacktrackable._redArg def (Object) : Object
-        l_EStateM_map(O, O, O, O, O, O, O) -> O; // EStateM.map def (Erased, Erased, Erased, Erased, TObject, Object, TObject) : Object
-        l_EStateM_map___redArg(O, O, O) -> O; // EStateM.map._redArg def (TObject, Object, TObject) : Object
         l_EStateM_modifyGet(O, O, O, O, O) -> O; // EStateM.modifyGet def (Erased, Erased, Erased, Object, TObject) : Object
         l_EStateM_modifyGet___redArg(O, O) -> O; // EStateM.modifyGet._redArg def (Object, TObject) : Object
         l_EStateM_nonBacktrackable(O) -> O; // EStateM.nonBacktrackable def (Erased) : Object
@@ -9257,14 +9254,10 @@ lean_obj::export! {
         l_EStateM_nonBacktrackable___redArg___boxed(O) -> O; // EStateM.nonBacktrackable._redArg (boxed)
         l_EStateM_orElse(O, O, O, O, O, O, O, O) -> O; // EStateM.orElse def (Erased, Erased, Erased, Erased, Object, Object, Object, TObject) : Object
         l_EStateM_orElse___redArg(O, O, O, O) -> O; // EStateM.orElse._redArg def (Object, Object, Object, TObject) : Object
-        l_EStateM_pure(O, O, O, O, O) -> O; // EStateM.pure def (Erased, Erased, Erased, TObject, TObject) : Object
-        l_EStateM_pure___redArg(O, O) -> O; // EStateM.pure._redArg def (TObject, TObject) : Object
         l_EStateM_run(O, O, O, O, O) -> O; // EStateM.run def (Erased, Erased, Erased, Object, TObject) : Object
         l_EStateM_run___redArg(O, O) -> O; // EStateM.run._redArg def (Object, TObject) : Object
         l_EStateM_run_x27(O, O, O, O, O) -> O; // EStateM.run' def (Erased, Erased, Erased, Object, TObject) : TObject
         l_EStateM_run_x27___redArg(O, O) -> O; // EStateM.run'._redArg def (Object, TObject) : TObject
-        l_EStateM_seqRight(O, O, O, O, O, O, O) -> O; // EStateM.seqRight def (Erased, Erased, Erased, Erased, Object, Object, TObject) : Object
-        l_EStateM_seqRight___redArg(O, O, O) -> O; // EStateM.seqRight._redArg def (Object, Object, TObject) : Object
         l_EStateM_set(O, O, O, O) -> O; // EStateM.set def (Erased, Erased, TObject, @& TObject) : Object
         l_EStateM_set___boxed(O, O, O, O) -> O; // EStateM.set (boxed)
         l_EStateM_set___redArg(O) -> O; // EStateM.set._redArg def (TObject) : Object
@@ -9430,10 +9423,7 @@ lean_obj::export! {
         l_Lean_instInhabitedTSyntax___boxed(O) -> O; // Lean.instInhabitedTSyntax (boxed)
         l_Lean_instInhabitedTSyntax___redArg() -> O; // Lean.instInhabitedTSyntax._redArg def (Void) : TObject
         l_Lean_instInhabitedTSyntax___redArg___boxed(O) -> O; // Lean.instInhabitedTSyntax._redArg (boxed)
-        l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift(O, O, O, O, O) -> O; // Lean.instMonadQuotationOfMonadFunctorOfMonadLift def (Erased, Erased, TObject, TObject, Object) : Object
-        l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(O, O, O) -> O; // Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg def (TObject, TObject, Object) : Object
         l_Lean_instMonadRefOfMonadLiftOfMonadFunctor(O, O, O, O, O) -> O; // Lean.instMonadRefOfMonadLiftOfMonadFunctor def (Erased, Erased, TObject, TObject, Object) : Object
-        l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg(O, O, O) -> O; // Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg def (TObject, TObject, Object) : Object
         l_List_append(O, O, O) -> O; // List.append def (Erased, TObject, @& TObject) : TObject
         l_List_append___boxed(O, O, O) -> O; // List.append (boxed)
         l_List_append___redArg(O, O) -> O; // List.append._redArg def (TObject, @& TObject) : TObject
@@ -9542,30 +9532,12 @@ lean_obj::export! {
         l_ReaderT_adapt___boxed(O, O, O, O, O, O, O) -> O; // ReaderT.adapt (boxed)
         l_ReaderT_adapt___redArg(O, O, O) -> O; // ReaderT.adapt._redArg def (TObject, TObject, @& TObject) : TObject
         l_ReaderT_adapt___redArg___boxed(O, O, O) -> O; // ReaderT.adapt._redArg (boxed)
-        l_ReaderT_bind(O, O, O, O, O, O, O, O) -> O; // ReaderT.bind def (Erased, Erased, Object, Erased, Erased, TObject, TObject, @& TObject) : TObject
-        l_ReaderT_bind___boxed(O, O, O, O, O, O, O, O) -> O; // ReaderT.bind (boxed)
-        l_ReaderT_bind___redArg(O, O, O, O) -> O; // ReaderT.bind._redArg def (Object, TObject, TObject, @& TObject) : TObject
-        l_ReaderT_bind___redArg___boxed(O, O, O, O) -> O; // ReaderT.bind._redArg (boxed)
-        l_ReaderT_instApplicativeOfMonad(O, O, O) -> O; // ReaderT.instApplicativeOfMonad def (Erased, Erased, Object) : Object
-        l_ReaderT_instApplicativeOfMonad___redArg(O) -> O; // ReaderT.instApplicativeOfMonad._redArg def (Object) : Object
-        l_ReaderT_instFunctorOfMonad(O, O, O) -> O; // ReaderT.instFunctorOfMonad def (Erased, Erased, Object) : Object
-        l_ReaderT_instMonad(O, O, O) -> O; // ReaderT.instMonad def (Erased, Erased, Object) : Object
         l_ReaderT_instMonadExceptOf(O, O, O, O) -> O; // ReaderT.instMonadExceptOf def (Erased, Erased, Erased, Object) : Object
         l_ReaderT_instMonadExceptOf___redArg(O) -> O; // ReaderT.instMonadExceptOf._redArg def (Object) : Object
-        l_ReaderT_instMonadFunctor(O, O) -> O; // ReaderT.instMonadFunctor def (Erased, Erased) : TObject
-        l_ReaderT_instMonadFunctor___redArg() -> O; // ReaderT.instMonadFunctor._redArg def (Void) : TObject
-        l_ReaderT_instMonadFunctor___redArg___boxed(O) -> O; // ReaderT.instMonadFunctor._redArg (boxed)
-        l_ReaderT_instMonadLift(O, O) -> O; // ReaderT.instMonadLift def (Erased, Erased) : TObject
-        l_ReaderT_instMonadLift___redArg() -> O; // ReaderT.instMonadLift._redArg def (Void) : TObject
-        l_ReaderT_instMonadLift___redArg___boxed(O) -> O; // ReaderT.instMonadLift._redArg (boxed)
-        l_ReaderT_instMonad___redArg(O) -> O; // ReaderT.instMonad._redArg def (Object) : Object
         l_ReaderT_mk(O, O, O, O, O) -> O; // ReaderT.mk def (Erased, Erased, Erased, TObject, @& TObject) : TObject
         l_ReaderT_mk___boxed(O, O, O, O, O) -> O; // ReaderT.mk (boxed)
         l_ReaderT_mk___redArg(O, O) -> O; // ReaderT.mk._redArg def (TObject, @& TObject) : TObject
         l_ReaderT_mk___redArg___boxed(O, O) -> O; // ReaderT.mk._redArg (boxed)
-        l_ReaderT_pure(O, O, O, O, O, O) -> O; // ReaderT.pure def (Erased, Erased, Object, Erased, TObject, @& TObject) : TObject
-        l_ReaderT_pure___boxed(O, O, O, O, O, O) -> O; // ReaderT.pure (boxed)
-        l_ReaderT_pure___redArg(O, O) -> O; // ReaderT.pure._redArg def (Object, TObject) : TObject
         l_ReaderT_read(O, O, O, O) -> O; // ReaderT.read def (Erased, Erased, Object, @& TObject) : TObject
         l_ReaderT_read___boxed(O, O, O, O) -> O; // ReaderT.read (boxed)
         l_ReaderT_read___redArg(O, O) -> O; // ReaderT.read._redArg def (Object, @& TObject) : TObject
@@ -9619,8 +9591,6 @@ lean_obj::export! {
         l_inferInstance___boxed(O, O) -> O; // inferInstance (boxed)
         l_inferInstance___redArg(O) -> O; // inferInstance._redArg def (@& TObject) : TObject
         l_inferInstance___redArg___boxed(O) -> O; // inferInstance._redArg (boxed)
-        l_instBEqOfDecidableEq(O, O) -> O; // instBEqOfDecidableEq def (Erased, Object) : Object
-        l_instBEqOfDecidableEq___redArg(O) -> O; // instBEqOfDecidableEq._redArg def (Object) : Object
         l_instDecidableEqBitVec(O, O, O) -> u8; // instDecidableEqBitVec def (@& TObject, @& TObject, @& TObject) : UInt8
         l_instDecidableEqBitVec___boxed(O, O, O) -> O; // instDecidableEqBitVec (boxed)
         l_instDecidableEqBitVec___redArg(O, O) -> u8; // instDecidableEqBitVec._redArg def (@& TObject, @& TObject) : UInt8
@@ -10179,6 +10149,94 @@ lean_obj::export! {
         fn l___private_Init_Prelude_0__Lean_Syntax_getTailPos_x3f_loop(x0: bool, x1: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: lean_obj::Nat) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
         boxed l___private_Init_Prelude_0__Lean_Syntax_getTailPos_x3f_loop___boxed;
     }
+    port "ReaderT.instFunctorOfMonad" = crate::core_data::init::prelude::reader_t_inst_functor_of_monad {
+        fn l_ReaderT_instFunctorOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::Functor<lean_obj::Obj>;
+        red_arg l_ReaderT_instFunctorOfMonad___redArg(x2);
+    }
+    port "ReaderT.instApplicativeOfMonad" = crate::core_data::init::prelude::reader_t_inst_applicative_of_monad {
+        fn l_ReaderT_instApplicativeOfMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::Applicative<lean_obj::Obj>;
+    }
+    port "ReaderT.instApplicativeOfMonad._redArg" = crate::core_data::init::prelude::reader_t_inst_applicative_of_monad_red_arg {
+        fn l_ReaderT_instApplicativeOfMonad___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instMonad" = crate::core_data::init::prelude::reader_t_inst_monad {
+        fn l_ReaderT_instMonad(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::Monad<lean_obj::Obj>;
+    }
+    port "ReaderT.instMonad._redArg" = crate::core_data::init::prelude::reader_t_inst_monad_red_arg {
+        fn l_ReaderT_instMonad___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instMonadFunctor" = crate::core_data::init::prelude::reader_t_inst_monad_functor {
+        fn l_ReaderT_instMonadFunctor(x0: _ O, x1: _ O) -> lean_types::init::prelude::MonadFunctor<lean_obj::Obj>;
+        red_arg l_ReaderT_instMonadFunctor___redArg(void) boxed l_ReaderT_instMonadFunctor___redArg___boxed;
+    }
+    port "ReaderT.instMonadLift" = crate::core_data::init::prelude::reader_t_inst_monad_lift {
+        fn l_ReaderT_instMonadLift(x0: _ O, x1: _ O) -> lean_types::init::prelude::MonadLift<lean_obj::Obj>;
+        red_arg l_ReaderT_instMonadLift___redArg(void) boxed l_ReaderT_instMonadLift___redArg___boxed;
+    }
+    port "instBEqOfDecidableEq" = crate::core_data::init::prelude::inst_beq_of_decidable_eq {
+        fn l_instBEqOfDecidableEq(x0: _ O, x1: lean_obj::Obj) -> lean_types::init::prelude::BEq<lean_obj::Obj>;
+        red_arg l_instBEqOfDecidableEq___redArg(x1);
+    }
+    port "EStateM.instMonad" = crate::core_data::init::prelude::e_state_m_inst_monad {
+        fn l_EStateM_instMonad(x0: _ O, x1: _ O) -> lean_types::init::prelude::Monad<lean_obj::Obj>;
+        red_arg l_EStateM_instMonad___redArg(void) boxed l_EStateM_instMonad___redArg___boxed;
+    }
+    port "Lean.instMonadQuotationOfMonadFunctorOfMonadLift" = crate::core_data::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift {
+        fn l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadFunctor<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x4: lean_types::init::prelude::MonadQuotation<lean_obj::Obj>) -> lean_types::init::prelude::MonadQuotation<lean_obj::Obj>;
+    }
+    port "Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg" = crate::core_data::init::prelude::inst_monad_quotation_of_monad_functor_of_monad_lift_red_arg {
+        fn l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg._lam_0" = crate::core_data::init::prelude::inst_monad_quotation_lam_0 {
+        fn l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instMonadQuotationOfMonadFunctorOfMonadLift._redArg._lam_1" = crate::core_data::init::prelude::inst_monad_quotation_lam_1 {
+        fn l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg" = crate::core_data::init::prelude::inst_monad_ref_of_monad_lift_of_monad_functor {
+        fn l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg._lam_0" = crate::core_data::init::prelude::inst_monad_ref_lam_0 {
+        fn l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg._lam_1" = crate::core_data::init::prelude::inst_monad_ref_lam_1 {
+        fn l_Lean_instMonadRefOfMonadLiftOfMonadFunctor___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.pure" = crate::core_data::init::prelude::reader_t_pure {
+        fn l_ReaderT_pure(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ReaderT_pure___boxed;
+    }
+    port "ReaderT.pure._redArg" = crate::core_data::init::prelude::reader_t_pure_red_arg {
+        fn l_ReaderT_pure___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.bind" = crate::core_data::init::prelude::reader_t_bind {
+        fn l_ReaderT_bind(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: _ O, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ReaderT_bind___boxed;
+    }
+    port "ReaderT.bind._redArg" = crate::core_data::init::prelude::reader_t_bind_red_arg {
+        fn l_ReaderT_bind___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ReaderT_bind___redArg___boxed;
+    }
+    port "ReaderT.bind._redArg._lam_0" = crate::core_data::init::prelude::reader_t_bind_lam_0 {
+        fn l_ReaderT_bind___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ReaderT_bind___redArg___lam__0___boxed;
+    }
+    port "EStateM.pure" = crate::core_data::init::prelude::e_state_m_pure {
+        fn l_EStateM_pure(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_EStateM_pure___redArg(x3, x4);
+    }
+    port "EStateM.map" = crate::core_data::init::prelude::e_state_m_map {
+        fn l_EStateM_map(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_EStateM_map___redArg(x4, x5, x6);
+    }
+    port "EStateM.seqRight" = crate::core_data::init::prelude::e_state_m_seq_right {
+        fn l_EStateM_seqRight(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_EStateM_seqRight___redArg(x4, x5, x6);
+    }
+    port "EStateM.bind" = crate::core_data::init::prelude::e_state_m_bind {
+        fn l_EStateM_bind(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_EStateM_bind___redArg(x4, x5, x6);
+    }
     port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
         fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -10229,17 +10287,14 @@ lean_obj::export! {
         fn l_Lean_Macro_throwError___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Macro_throwError___redArg___boxed;
     }
-    port "ReaderT.instFunctorOfMonad._redArg" = crate::gen_constants::d_l_readert_instfunctorofmonad_redarg {
-        fn l_ReaderT_instFunctorOfMonad___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "ReaderT.instFunctorOfMonad._redArg._lam_0" = crate::gen_constants::d_l_readert_instfunctorofmonad_redarg_lam_0 {
-        fn l_ReaderT_instFunctorOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "ReaderT.instMonadExceptOf._redArg._lam_2" = crate::gen_constants::d_l_readert_instmonadexceptof_redarg_lam_2 {
         fn l_ReaderT_instMonadExceptOf___redArg___lam__2(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "ReaderT.instMonadExceptOf._redArg._lam_1" = crate::gen_constants::d_l_readert_instmonadexceptof_redarg_lam_1 {
         fn l_ReaderT_instMonadExceptOf___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ReaderT.instFunctorOfMonad._redArg._lam_0" = crate::gen_constants::d_l_readert_instfunctorofmonad_redarg_lam_0 {
+        fn l_ReaderT_instFunctorOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "instMonadStateOfMonadStateOf._redArg" = crate::gen_constants::d_l_instmonadstateofmonadstateof_redarg {
         fn l_instMonadStateOfMonadStateOf___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
@@ -14651,6 +14706,15 @@ lean_obj::export! {
     global l_String_instHSubRawSlice = crate::gen_constants::c_l_string_insthsubrawslice;
     global l_String_instInhabitedSlice = crate::gen_constants::c_l_string_instinhabitedslice;
     global l_instAppendString = crate::gen_constants::c_l_instappendstring;
+}
+
+lean_obj::export! {
+    pending init_data_string_hashable_pending;
+    port "String.instHashableRaw.hash" = crate::derived::string_inst_hashable_raw_hash {
+        fn l_String_instHashableRaw_hash(x0: &lean_types::init::prelude::PosRaw) -> u64;
+        boxed l_String_instHashableRaw_hash___boxed;
+    }
+    global l_String_instHashableRaw = crate::derived::string_inst_hashable_raw;
 }
 
 lean_obj::export! {

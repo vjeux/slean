@@ -328,8 +328,6 @@ lean_obj::import! {
     pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
     pap fn p_l_readert_instapplicativeofmonad_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__0" / 3;
     pap fn p_l_readert_instapplicativeofmonad_redarg_lam_2_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__2" / 3;
-    pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
-    pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     pap fn p_l_readert_instmonadexceptof_redarg_lam_1_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__1" / 3;
     pap fn p_l_readert_pure_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
     pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
@@ -11955,20 +11953,6 @@ pub fn d_l_readert_instapplicativeofmonad_redarg_lam_4(
         x_7.clone(),
     );
     return x_9;
-}
-
-/// `ReaderT.instFunctorOfMonad._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_readert_instfunctorofmonad_redarg(p_1: lean_obj::Obj) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
-    let mut _x_3 = lean_obj::Obj::boxed(0);
-    let x_5 = x_2.ctor().expect("a constructor object").field(0).clone();
-    let x_6 = lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_5.clone()));
-    let x_7 = lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_5.clone()));
-    let mut x_9 = lean_obj::Obj::new_ctor(0, [x_6.clone(), x_7.clone()], 0).finish();
-    let mut x_8 = x_9.clone();
-    return x_8;
 }
 
 /// `ReaderT.instFunctorOfMonad._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
