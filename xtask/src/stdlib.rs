@@ -1460,14 +1460,15 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
 /// static relocation model makes those calls, and accesses to statics, direct.
-/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-3, DEC-5, spec 035
-/// DEC-7): `gate` by default; `pgo-gen` (opt-level 2, no cross-crate LTO, panic=abort) for the
-/// throwaway instrumented `--pgo-generate` build; `release` (thin LTO, no debug info) for `--lto`,
-/// final `--pgo-use`, and coverage; `release-debug` (`release` with line tables) for them with
-/// `--debuginfo`, and for the memcheck and asan builds (`checked`), whose reports name source lines.
+/// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-3, DEC-5): `gate` by
+/// default; `release` (thin LTO, no debug info) for `--lto`, BOTH `--pgo-generate` and `--pgo-use`
+/// (same-commit lean-bench A/B showed a non-LTO `-O2` `pgo-gen` regresses all 15 elab benchmarks
+/// by +13–24% instructions:u by losing cross-crate thin-LTO profile context), and coverage;
+/// `release-debug` (`release` with line tables) for them with `--debuginfo`, and for the memcheck
+/// and asan builds (`checked`), whose reports name source lines.
 fn toolchain_profile(
     release: bool,
-    pgo_generate: bool,
+    _pgo_generate: bool,
     coverage: bool,
     checked: bool,
     debuginfo: bool,
@@ -1477,8 +1478,6 @@ fn toolchain_profile(
     }
     Ok(if checked || debuginfo {
         "release-debug"
-    } else if pgo_generate {
-        "pgo-gen"
     } else if release || coverage {
         "release"
     } else {
@@ -1531,12 +1530,8 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 fn pgo_cflags(pgo: &Pgo) -> Result<(Vec<String>, String), String> {
     Ok(match pgo {
         Pgo::Off => (Vec::new(), String::new()),
-        // Throwaway instrumented C compile uses `-O2` (overriding CFLAGS's `-O3`); final `--pgo-use`
-        // keeps `-O3 -fprofile-use=...` (spec 035 DEC-7).
-        Pgo::Generate => (
-            vec!["-O2".into(), "-fprofile-generate".into()],
-            String::new(),
-        ),
+        // Keep `-O3` from CFLAGS on `--pgo-generate` matching `--pgo-use`.
+        Pgo::Generate => (vec!["-fprofile-generate".into()], String::new()),
         Pgo::Use(p) => {
             let data = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
             (
@@ -3734,7 +3729,7 @@ mod tests {
     fn release_builds_have_no_debug_info_unless_asked() {
         use super::toolchain_profile as p;
         assert_eq!(p(false, false, false, false, false), Ok("gate"));
-        assert_eq!(p(true, true, false, false, false), Ok("pgo-gen"));
+        assert_eq!(p(true, true, false, false, false), Ok("release"));
         assert_eq!(p(true, false, false, false, false), Ok("release"));
         assert_eq!(p(false, false, true, false, false), Ok("release"));
         assert_eq!(p(true, false, false, false, true), Ok("release-debug"));
@@ -4084,34 +4079,18 @@ mod tests {
         assert!(out_dir(&args(&[])).ends_with("target/slean"));
         assert_eq!(
             pgo_cflags(&Pgo::Generate).unwrap(),
-            (
-                vec!["-O2".to_string(), "-fprofile-generate".to_string()],
-                String::new()
-            )
+            (vec!["-fprofile-generate".to_string()], String::new())
         );
-        // spec 035 DEC-7: throwaway pgo-gen uses `[profile.pgo-gen]` (lto = false, opt-level = 2,
-        // codegen-units = 16, panic = "abort"), while final pgo-use stays on `[profile.release]`.
+        // Both `--pgo-generate` and `--pgo-use` use `[profile.release]` (thin LTO, -O3) so
+        // cross-crate thin-LTO profile context matches the final binary.
         assert_eq!(
             super::toolchain_profile(true, true, false, false, false).unwrap(),
-            "pgo-gen"
+            "release"
         );
         assert_eq!(
             super::toolchain_profile(true, false, false, false, false).unwrap(),
             "release"
         );
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let toml = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
-        let head = "[profile.pgo-gen]";
-        let at = toml
-            .find(head)
-            .expect("Cargo.toml defines [profile.pgo-gen]")
-            + head.len();
-        let body = &toml[at..];
-        let body = &body[..body.find("\n[").unwrap_or(body.len())];
-        assert!(body.contains("lto = false"), "{body}");
-        assert!(body.contains("opt-level = 2"), "{body}");
-        assert!(body.contains("codegen-units = 16"), "{body}");
-        assert!(body.contains("panic = \"abort\""), "{body}");
         let dir = std::env::temp_dir().join(format!("slean-pgo-flags-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("slean.profdata");
