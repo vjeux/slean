@@ -26,6 +26,7 @@ pub mod abstract_mvars;
 pub mod abstract_nested_proofs;
 pub mod ac_lt;
 pub mod app_builder;
+pub mod arena_bridge;
 pub mod args_packer;
 pub mod basic;
 pub mod basic_misc;

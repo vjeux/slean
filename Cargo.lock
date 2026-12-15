@@ -1816,6 +1816,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "nix",
+ "num-bigint",
  "slean-config",
  "slean-core",
  "slean-data",
@@ -1824,6 +1825,7 @@ dependencies = [
  "slean-init",
  "slean-leanobj",
  "slean-rt",
+ "slean-term",
  "slean-version",
  "smallvec",
 ]
