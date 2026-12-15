@@ -29,6 +29,7 @@ pub mod extra_mod_uses;
 pub mod free_regions;
 pub mod globals;
 pub mod hygiene;
+pub mod import_census;
 pub mod internal_exception_id;
 pub mod isolated_streams;
 pub mod keyed_decls_attribute;

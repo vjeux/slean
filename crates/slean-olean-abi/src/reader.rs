@@ -157,7 +157,7 @@ pub unsafe fn read_file_with(
         return r;
     }
     #[cfg(unix)]
-    let (file_id, size, version, base_addr, buffer, is_mmap) = {
+    let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
         let cpath = CString::new(path)
             .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
         // SAFETY: a valid C string.
@@ -177,12 +177,18 @@ pub unsafe fn read_file_with(
             .unwrap()
             .insert(path.as_bytes().into(), file_id.unwrap());
         let size = st.st_size as usize;
-        let mut header = [0u8; HEADER_SIZE];
+        // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
+        // slot): read from the file, not through the mapping, so that loading a region touches none
+        // of its pages (each first touch maps the 64 KiB around it: 2 GB of `import Mathlib`'s
+        // resident memory was the first page of each of its 44,000 region files).
+        let mut header = [0u8; HEADER_SIZE + 16];
         let n = readn(fd.0, &mut header);
         if n < 0 {
             return Err(format!("failed to read file '{path}': {}", strerror()));
         }
-        let (version, base_addr) = region_header(path, &header[..n as usize])?;
+        let (version, base_addr) = region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;
+        let head: Option<[u8; 16]> = (n as usize == HEADER_SIZE + 16)
+            .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
 
         // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
         // fixup walk may write into the mapping.
@@ -204,10 +210,10 @@ pub unsafe fn read_file_with(
                 }
             }
         }
-        (file_id, size, version, base_addr, buffer, is_mmap)
+        (file_id, size, version, base_addr, buffer, is_mmap, head)
     };
     #[cfg(windows)]
-    let (file_id, size, version, base_addr, buffer, is_mmap) = {
+    let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
         use std::io::{Read, Seek, SeekFrom};
         use std::os::windows::io::AsRawHandle;
         let mut file =
@@ -259,12 +265,20 @@ pub unsafe fn read_file_with(
                 }
             }
         }
-        (file_id, size, version, base_addr, buffer, is_mmap)
+        (
+            file_id,
+            size,
+            version,
+            base_addr,
+            buffer,
+            is_mmap,
+            None::<[u8; 16]>,
+        )
     };
     // SAFETY: the buffer holds the file's `size` bytes.
     unsafe {
         finish(
-            path, buffer, size, is_mmap, version, base_addr, deps, policy, file_id,
+            path, buffer, size, is_mmap, version, base_addr, deps, policy, file_id, head,
         )
     }
 }
@@ -300,7 +314,7 @@ pub unsafe fn read_bytes_with(
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, size);
         finish(
-            path, buffer, size, is_mmap, version, base_addr, deps, policy, None,
+            path, buffer, size, is_mmap, version, base_addr, deps, policy, None, None,
         )
     }
 }
@@ -372,6 +386,7 @@ unsafe fn from_archive(
             deps,
             policy,
             Some(id),
+            None,
         ))
     }
 }
@@ -585,7 +600,9 @@ fn validated() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<usize, Validat
 }
 
 /// The processing common to a region read from its file and from an archive: validation (spec
-/// 017 FR22), the v3 closure and library tables, then the pointer fixup (`region_reader`).
+/// 017 FR22), the v3 closure and library tables, then the pointer fixup (`region_reader`). `head`:
+/// the 16 bytes after the header, read from the file, which the region's pages need not be touched
+/// for.
 #[allow(clippy::too_many_arguments)]
 unsafe fn finish(
     path: &str,
@@ -597,6 +614,7 @@ unsafe fn finish(
     deps: Vec<RegionView>,
     policy: Policy,
     id: Option<FileId>,
+    head: Option<[u8; 16]>,
 ) -> Result<Loaded, String> {
     let fail = |m: String| -> Result<Loaded, String> {
         // SAFETY: the buffer was set up above and nothing refers to it yet.
@@ -619,9 +637,15 @@ unsafe fn finish(
                 .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
         };
         let u64_at = |o: usize| {
-            bytes
-                .get(o..o + 8)
-                .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+            head.filter(|_| (HEADER_SIZE..=HEADER_SIZE + 8).contains(&o))
+                .map(|h| {
+                    u64::from_le_bytes(h[o - HEADER_SIZE..o - HEADER_SIZE + 8].try_into().unwrap())
+                })
+                .or_else(|| {
+                    bytes
+                        .get(o..o + 8)
+                        .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+                })
         };
         let Some(ds) = u64_at(HEADER_SIZE) else {
             return fail(format!("truncated v{version} header"));
@@ -736,6 +760,13 @@ unsafe fn finish(
         begin: unsafe { buffer.add(data_off) },
         base: base_addr + data_off,
         deps,
+        // The root slot, the data section's first word, as read from the file.
+        root: head
+            .filter(|_| data_off + 8 <= HEADER_SIZE + 16 && data_sz >= 8)
+            .map(|h| {
+                let o = data_off - HEADER_SIZE;
+                u64::from_le_bytes(h[o..o + 8].try_into().unwrap()) as usize
+            }),
     };
     // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): whether it and its dependencies sit at
     // their base addresses (else the reader fixes its every pointer; a heap image's closures moved
@@ -822,6 +853,9 @@ struct Reader {
     begin: *mut u8,
     base: usize,
     deps: Vec<RegionView>,
+    /// The root slot's value, when it was read from the file (the fast path then reads nothing
+    /// through the region's pages).
+    root: Option<usize>,
 }
 
 impl Reader {
@@ -872,6 +906,9 @@ impl Reader {
         }
         // Fast path: the region and every dependency are at their base addresses.
         if self.begin as usize == self.base && self.deps.iter().all(|d| d.begin == d.base_addr) {
+            if let Some(root) = self.root {
+                return Ok(root as *mut lean_object);
+            }
             // SAFETY: the root slot is the first word of the data section.
             return Ok(unsafe { (self.begin as *const *mut lean_object).read() });
         }

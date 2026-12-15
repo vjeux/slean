@@ -150,6 +150,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "import-census",
+        "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header.",
+    ),
+    e(
         "jit",
         "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
     ),

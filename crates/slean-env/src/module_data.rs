@@ -1455,6 +1455,7 @@ fn finalize_import_v436(
         <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as lean_containers::TreeMapExt<Name, Obj>>::empty()
             .into_obj(),
     );
+    crate::import_census::report(&env);
     let ctx = RealizationContext::mk(
         lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
         opts,
