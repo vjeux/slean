@@ -393,7 +393,7 @@ fn empty_toolchain(from: &Path, to: &Path) -> Result<usize, String> {
                 go(&src, &dst, skipped)?;
             } else if ft.is_symlink() {
                 let target = std::fs::read_link(&src).map_err(|e| io(&src, e))?;
-                std::os::unix::fs::symlink(&target, &dst).map_err(|e| io(&dst, e))?;
+                crate::util::symlink_any(&target, &dst).map_err(|e| io(&dst, e))?;
             } else if is_module_file(&entry.file_name().to_string_lossy()) {
                 *skipped += 1;
             } else if std::fs::hard_link(&src, &dst).is_err() {
@@ -556,7 +556,7 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(&p, f).unwrap();
         }
-        std::os::unix::fs::symlink("lean", from.join("bin/lake")).unwrap();
+        crate::util::symlink_any(Path::new("lean"), &from.join("bin/lake")).unwrap();
         let to = root.join("to");
         assert_eq!(empty_toolchain(&from, &to).unwrap(), 7);
         assert!(to.join("bin/lean").is_file());
