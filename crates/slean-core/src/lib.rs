@@ -50,5 +50,7 @@ pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
+#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-core.rs";);

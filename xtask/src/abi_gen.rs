@@ -7069,6 +7069,30 @@ fn interprets_at_init(constants: &[String], provided: &dyn Fn(&str) -> bool) -> 
 
 #[cfg(test)]
 mod tests {
+    /// spec 036 FR2: a crate's generated constants follow the Lean version like its exports: every
+    /// crate with a `gen_constants` module declares the non-default version's file too (v4.37's
+    /// slean-core exports named constants only v4.37's file defines).
+    #[test]
+    fn every_crate_s_generated_constants_follow_the_lean_version() {
+        let root = crate::util::repo_root().join("crates");
+        let mut missing = vec![];
+        for e in std::fs::read_dir(&root).expect("crates") {
+            let lib = e.expect("entry").path().join("src/lib.rs");
+            let Ok(text) = std::fs::read_to_string(&lib) else {
+                continue;
+            };
+            if text.contains("pub mod gen_constants;")
+                && !text.contains("abi_non_default_leaf_mod!(pub mod gen_constants")
+            {
+                missing.push(lib.display().to_string());
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "no non-default gen_constants: {missing:?}"
+        );
+    }
+
     /// spec 016 FR22: the constants init! would interpret are the schedule's constant steps (a
     /// module's derived globals wait on these alone, not on every nullary declaration).
     #[test]
