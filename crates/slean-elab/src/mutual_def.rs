@@ -3704,6 +3704,14 @@ fn fill_holes_run(
     Ok(())
 }
 
+/// spec 010 FR17: whether an asynchronous proof's environment is frozen: in a batch elaboration
+/// only (`slean_rt::init::batch_elaboration`), which keeps it to the end anyway; a long-lived
+/// process would keep every version. `SLEAN_OFF=async-freeze` turns it off.
+fn freeze_async_env() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    slean_rt::init::batch_elaboration() && !*OFF.get_or_init(|| slean_config::off("async-freeze"))
+}
+
 /// `elabMutualDef.elabAsync header view declId`: a single theorem elaborated asynchronously. Its
 /// signature is committed now; the body, kernel checking and deriving run in a snapshot task,
 /// their info trees landing in a hole of the main info tree.
@@ -3824,6 +3832,12 @@ pub fn elab_mutual_def_elab_async(
         lean_obj::Shared::new(views.clone()),
         lean_obj::Shared::new(info_promise.clone()),
     );
+    // spec 010 FR17: the environment the proof elaborates in is shared with the main thread and
+    // every other proof task; frozen, taking and dropping references to it touches no count's cache
+    // line. A batch elaboration keeps it to the end (the environment it writes).
+    if freeze_async_env() {
+        ar2.freeze();
+    }
     let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
         let (h, ar, vars, sc, views, ip) = (
             h2.get().clone(),

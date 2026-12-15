@@ -334,6 +334,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
     ),
     e(
+        "async-freeze",
+        "Freezing the environment an asynchronous proof (`Elab.async`) shares with the main thread, in a batch elaboration (spec 010 FR17).",
+    ),
+    e(
         "region-archives",
         "Region archives on the import path: each region is read from its own file (spec 038 DEC-2).",
     ),
