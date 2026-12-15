@@ -238,6 +238,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 038 FR6).",
     ),
     e(
+        "whnf-memo",
+        "Each thread's counts of the replay memo of `whnf` on terms with free variables, every 10 s: lookups, hits, stores, calls not recorded (spec 027 FR12).",
+    ),
+    e(
         "fast-kernel",
         "The fast kernel's disagreements with the reference kernel (spec 014 FR15): `slean-kernel disagreement: <decl> reference=<…> fast=<…>`, on standard error when this area is off.",
     ),
@@ -324,6 +328,10 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "proof-cache-precheck",
         "The proof-term cache's check of a hit before it is used (for measurements: spec 038 FR6).",
+    ),
+    e(
+        "whnf-memo",
+        "The replay memo of `whnf` on terms with free variables and no metavariables, without a heartbeat limit (spec 027 FR12).",
     ),
     e(
         "par-kernel",
@@ -476,6 +484,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "proof-cache-min-ms",
         "The elaboration time (ms, a decimal) below which a body is not stored (default 5; 0: every body).",
+    ),
+    e(
+        "whnf-memo-min-ns",
+        "The fewest nanoseconds a `whnf` call on a term with free variables must take for the memo to record it (default 4000; spec 027 FR12).",
     ),
     e(
         "cache-max-gb",

@@ -491,6 +491,7 @@ fn check_infer_type_cache_v436(
     let ty = infer(m)?;
     if !ty.has_mvar() {
         let t = ty.clone();
+        crate::whnf_memo::log_insert(lean::CACHE_INFER_TYPE, key.as_obj(), ty.as_obj());
         lean::modify_meta_cache_field(
             m,
             lean::CACHE_INFER_TYPE,
