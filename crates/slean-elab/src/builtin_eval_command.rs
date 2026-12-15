@@ -94,6 +94,7 @@ pub mod entries {
         selection = "419:7-419:15"
     )]
     pub fn elab_eval(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        let _full = crate::info_tree::batch::enter_full_info();
         elab_eval_cmd(m, &stx, "eval", false)
     }
 
@@ -104,6 +105,7 @@ pub mod entries {
         lean_src = "Lean/Elab/BuiltinEvalCommand.lean:270"
     )]
     pub fn elab_eval_bang(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        let _full = crate::info_tree::batch::enter_full_info();
         elab_eval_cmd(m, &stx, "evalBang", true)
     }
 
@@ -116,6 +118,7 @@ pub mod entries {
         selection = "426:4-426:14"
     )]
     pub fn elab_run_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        let _full = crate::info_tree::batch::enter_full_info();
         elab_run(
             m,
             &stx,

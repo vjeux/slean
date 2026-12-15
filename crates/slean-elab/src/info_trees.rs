@@ -31,38 +31,55 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
     }
     let tk = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(0));
     let cmd = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(2));
-    if !m.with_state(|s| s.info_state().enabled()) {
-        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
-            "Info trees are disabled, can not use `#info_trees`.",
-        ));
-        slean_core::rt::log::log_error(m, msg)?;
-        return Ok(());
+    // spec 023 FR8: `#info_trees` always records full info trees; if batch elision auto-disabled
+    // `infoState.enabled` for this command, restore it here (explicit `withEnableInfoTree false`
+    // still logs the disabled error).
+    let _full_guard = crate::info_tree::batch::enter_full_info();
+    let reenabled = if !m.with_state(|s| s.info_state().enabled()) {
+        if crate::info_tree::batch::is_auto_elided() {
+            crate::info_tree::main::enable_info_tree(m, true);
+            true
+        } else {
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Info trees are disabled, can not use `#info_trees`.",
+            ));
+            slean_core::rt::log::log_error(m, msg)?;
+            return Ok(());
+        }
+    } else {
+        false
+    };
+    let res = (|| -> Result<(), Exception> {
+        elab_command(m, cmd)?;
+        let info_state = m.with_state(|s| s.info_state().clone());
+        let substituted = crate::info_tree::basic::info_state_substitute_lazy(info_state);
+        let trees = substituted.get().trees().clone();
+        for t in slean_data::data::persistent_array::to_list(&trees).iter() {
+            // `(← t.format)`, lifted from `IO` (`Command.liftIO`)
+            let fmt = match crate::info_tree::main::info_tree_format(
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(t.clone())),
+                LOption::none(),
+            ) {
+                Ok(f) => f,
+                Err(ex) => {
+                    let r = m.ctx().r#ref().clone();
+                    let s = slean_init::system::init::system::io_error::to_string(ex);
+                    return Err(Exception::error(
+                        r,
+                        slean_data::vocab::message_format::string_to_message_data_port(s),
+                    ));
+                }
+            };
+            slean_core::rt::log::log_info_at(
+                m,
+                &tk,
+                slean_data::vocab::message::message_of_format(fmt),
+            )?;
+        }
+        Ok(())
+    })();
+    if reenabled {
+        crate::info_tree::main::enable_info_tree(m, false);
     }
-    elab_command(m, cmd)?;
-    let info_state = m.with_state(|s| s.info_state().clone());
-    let substituted = crate::info_tree::basic::info_state_substitute_lazy(info_state);
-    let trees = substituted.get().trees().clone();
-    for t in slean_data::data::persistent_array::to_list(&trees).iter() {
-        // `(← t.format)`, lifted from `IO` (`Command.liftIO`)
-        let fmt = match crate::info_tree::main::info_tree_format(
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(t.clone())),
-            LOption::none(),
-        ) {
-            Ok(f) => f,
-            Err(ex) => {
-                let r = m.ctx().r#ref().clone();
-                let s = slean_init::system::init::system::io_error::to_string(ex);
-                return Err(Exception::error(
-                    r,
-                    slean_data::vocab::message_format::string_to_message_data_port(s),
-                ));
-            }
-        };
-        slean_core::rt::log::log_info_at(
-            m,
-            &tk,
-            slean_data::vocab::message::message_of_format(fmt),
-        )?;
-    }
-    Ok(())
+    res
 }

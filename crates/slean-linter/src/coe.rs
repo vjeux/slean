@@ -7,10 +7,8 @@
 use crate::rt_helpers::{
     get_info_trees, get_linter_options, get_main_module, log_lint, log_warning_at,
 };
-use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
@@ -36,7 +34,6 @@ fn s(text: &str) -> MessageData {
 /// its info trees) checked against `coercionsBannedInCore` in core modules, and against the
 /// `deprecated` attribute when `linter.deprecatedCoercions` is on.
 pub fn run(m: &mut CommandM<'_>) -> R<()> {
-    use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
     use lean_types::lean::elab::term::term_elab_m::{CoeExpansionTrace, CoeExpansionTraceApi as _};
     let main_module = get_main_module(m)?;
     let root = lean_calls::init::meta::defs::get_root(&main_module);
@@ -46,69 +43,59 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     let lo = get_linter_options(m)?;
     let should_warn =
         crate::init::get_linter_value(&name(&["linter", "deprecatedCoercions"]), true, &lo);
+    if !is_core && !should_warn {
+        return Ok(());
+    }
     let trees = get_info_trees(m)?;
-    let trees: Vec<InfoTree> = trees.foldl(Vec::new(), |mut v, t| {
-        v.push(t.clone());
-        v
-    });
-    let trace_ty = name(&["Lean", "Elab", "Term", "CoeExpansionTrace"]);
+    // spec 023 FR8: read `CoeExpansionTrace` infos from the shared single-pass command summary.
+    let summary = crate::info_summary::get_or_build(&trees);
+    if summary.coe_traces.is_empty() {
+        return Ok(());
+    }
     let banned: Vec<Name> = LArray::<Name>::from_obj(COERCIONS_BANNED_IN_CORE.get().clone())
         .iter()
         .cloned()
         .collect();
-    for tree in &trees {
-        crate::info_util::visit_m(tree, None, &mut |_, info, _| -> R<bool> {
-            if let InfoView::OfCustomInfo { i: ci } = info.view() {
-                if let Some(v) = crate::info_util::dynamic_get(ci.value(), &trace_ty) {
-                    let trace = CoeExpansionTrace::from_obj(v);
-                    let decls: Vec<Name> = trace.expanded_coe_decls().iter().cloned().collect();
-                    for coe_decl in decls {
-                        if is_core && banned.contains(&coe_decl) {
-                            let msg = [
-                                s("This term uses the coercion `"),
-                                slean_data::vocab::message::message_of_name(coe_decl.clone()),
-                                s("`, which is banned in Lean's core library."),
-                            ]
-                            .into_iter()
-                            .reduce(MessageData::compose)
-                            .unwrap();
-                            log_warning_at(m, ci.stx().clone(), msg)?;
-                        }
-                        if should_warn {
-                            let env = {
-                                use lean_types::lean::elab::command::StateApi as _;
-                                m.with_state(|st| st.env().clone())
-                            };
-                            if !crate::deprecated::is_deprecated(&env, &coe_decl) {
-                                continue;
-                            }
-                            let msg = [
-                                s("This term uses the deprecated coercion `"),
-                                slean_data::vocab::message_format::of_const_name_port(
-                                    coe_decl.clone(),
-                                    true,
-                                ),
-                                s("`."),
-                            ]
-                            .into_iter()
-                            .reduce(MessageData::compose)
-                            .unwrap();
-                            let tagged = MessageData::tagged(
-                                name(&["Lean", "Linter", "deprecatedAttr"]),
-                                msg,
-                            );
-                            log_lint(
-                                m,
-                                LINTER_DEPRECATED_COERCIONS.get().clone(),
-                                ci.stx().clone(),
-                                tagged,
-                            )?;
-                        }
-                    }
-                }
+    for (ci_stx, v) in &summary.coe_traces {
+        let trace = CoeExpansionTrace::from_obj(v.clone());
+        let decls: Vec<Name> = trace.expanded_coe_decls().iter().cloned().collect();
+        for coe_decl in decls {
+            if is_core && banned.contains(&coe_decl) {
+                let msg = [
+                    s("This term uses the coercion `"),
+                    slean_data::vocab::message::message_of_name(coe_decl.clone()),
+                    s("`, which is banned in Lean's core library."),
+                ]
+                .into_iter()
+                .reduce(MessageData::compose)
+                .unwrap();
+                log_warning_at(m, ci_stx.clone(), msg)?;
             }
-            Ok(true)
-        })?;
+            if should_warn {
+                let env = {
+                    use lean_types::lean::elab::command::StateApi as _;
+                    m.with_state(|st| st.env().clone())
+                };
+                if !crate::deprecated::is_deprecated(&env, &coe_decl) {
+                    continue;
+                }
+                let msg = [
+                    s("This term uses the deprecated coercion `"),
+                    slean_data::vocab::message_format::of_const_name_port(coe_decl.clone(), true),
+                    s("`."),
+                ]
+                .into_iter()
+                .reduce(MessageData::compose)
+                .unwrap();
+                let tagged = MessageData::tagged(name(&["Lean", "Linter", "deprecatedAttr"]), msg);
+                log_lint(
+                    m,
+                    LINTER_DEPRECATED_COERCIONS.get().clone(),
+                    ci_stx.clone(),
+                    tagged,
+                )?;
+            }
+        }
     }
     Ok(())
 }

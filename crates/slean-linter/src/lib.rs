@@ -40,6 +40,7 @@ pub mod lean_globals;
 slean_version::abi_non_default_leaf_mod!(pub mod lean_globals = "lean_globals/slean-linter.rs";);
 pub mod extra_startup;
 pub mod global_attribute_in;
+pub mod info_summary;
 pub mod info_util;
 pub mod init;
 pub mod init_startup;
