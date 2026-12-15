@@ -670,9 +670,14 @@ pub fn read_module_data_parts_of_mod(
 /// `.slean`).
 fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoError> {
     let m_file = slean_data::util::path::find_olean(m.clone())?;
-    if crate::native_slean::read_store(&m, &m_file, false).is_some()
-        || !lean_calls::init::system::io::path_exists(&m_file)
-    {
+    // spec 038 FR1: a module its directory's store holds, read once (asking `read_store` whether
+    // the store holds it reads the parts: a second read could not map them at their base addresses,
+    // the first mapping still there, and relocated each, +1.7 GB mapped on an `import Lean` hit of a
+    // store-only toolchain).
+    if let Some(parts) = crate::native_slean::read_store(&m, &m_file, false) {
+        return Ok((parts?, Vec::new()));
+    }
+    if !lean_calls::init::system::io::path_exists(&m_file) {
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
     }
     read_parts_summarized(&m_file)

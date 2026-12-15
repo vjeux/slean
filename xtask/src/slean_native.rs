@@ -345,6 +345,37 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         "a store, the cache mapped",
         lean_run(lean, dir, &["B.lean"], &store_env),
     )?;
+    // spec 038 FR1: a warm import reads each held module's parts once, at their base addresses
+    // (asking `read_store` whether a store held a module read its parts, and the second read could
+    // not map them where the first had: every part of a store-only toolchain's core relocated,
+    // +1.7 GB mapped on an `import Lean` hit).
+    let stats = dir.join("stats-store");
+    let stats_log = format!("region-stats={}", stats.display());
+    let _ = std::fs::remove_file(&stats);
+    let mut stats_env = store_env.to_vec();
+    stats_env.push(("SLEAN_LOG", stats_log.as_str()));
+    same(
+        "a store, the cache mapped, its reads counted",
+        lean_run(lean, dir, &["B.lean"], &stats_env),
+    )?;
+    let line = std::fs::read_to_string(&stats).map_err(|e| format!("{}: {e}", stats.display()))?;
+    let reads: Vec<u64> = line
+        .lines()
+        .find_map(|l| l.strip_prefix("region-reads "))
+        .map(|l| {
+            l.split_whitespace()
+                .filter_map(|v| v.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    // (one region placed elsewhere because its range was taken is a rare chance; the store's five
+    // parts read twice were five)
+    if reads.len() != 3 || reads[0] == 0 || reads[1] > 2 || reads[2] != 0 {
+        return Err(format!(
+            "a store, the cache mapped: a warm import read its regions as {reads:?} (read, \
+             relocated, walked): expected some, at most two relocated, none walked"
+        ));
+    }
     // An entry cut short (a crash during a fill: archives are written without fsync) is written
     // again by the next run, which prints the same.
     let first = std::fs::read_dir(&cache2)
