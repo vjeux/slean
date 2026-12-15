@@ -47,6 +47,33 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
     u64::from_le_bytes(*d.as_bytes().first_chunk::<8>().expect("32 bytes"))
 }
 
+/// spec 014 FR22: Lean's kernel compares `Eq`'s and `Eq.refl`'s types with the expected ones
+/// structurally, `mdata` included, when it adds the quotient (`check_eq_type` of `quot.cpp`), so
+/// it refuses `init_quot` when the file writes either type with an `mdata` node, which the reader
+/// dropped: the quotient declaration (its first record, `Quot`) and stock's message, or `None`.
+pub fn quot_refused_for_mdata(export: &slean_ndjson::Export) -> Option<(usize, String)> {
+    use slean_ndjson::ExportDecl;
+    use slean_term::Terms;
+    use slean_term::decl::{ConstantInfo, QuotKind};
+    let k = export.decls.iter().position(
+        |d| matches!(d, ExportDecl::Constant(ConstantInfo::Quot(q)) if q.kind == QuotKind::Type),
+    )?;
+    let named = |s: &str| {
+        export
+            .mdata_types
+            .iter()
+            .any(|&n| export.store.name_to_string(n) == s)
+    };
+    let msg = if named("Eq") {
+        "failed to initialize quot module, 'Eq' has an expected type"
+    } else if named("Eq.refl") {
+        "failed to initialize quot module, unexpected type for 'Eq' type constructor"
+    } else {
+        return None;
+    };
+    Some((k, msg.to_string()))
+}
+
 /// `slean-kcheck [check] FILE.ndjson ...` (and `--olean`): see the `slean-kcheck` binary's
 /// documentation. The multi-call `lean` started as `kcheck` runs it (spec 004 FR26), and so does
 /// this package's executable, with the plain `slean` build's allocator.
@@ -135,6 +162,14 @@ fn run() {
     if read_only {
         println!("read {} declarations", export.decls.len());
         return;
+    }
+    if let Some((k, msg)) = quot_refused_for_mdata(&export) {
+        let name = match &export.decls[k] {
+            slean_ndjson::ExportDecl::Constant(c) => export.store.name_to_string(c.name()),
+            _ => String::new(),
+        };
+        println!("rejected: declaration #{k} {name}: {msg}");
+        std::process::exit(1);
     }
     let t1 = std::time::Instant::now();
     let opts = slean_kernel::CheckOptions {

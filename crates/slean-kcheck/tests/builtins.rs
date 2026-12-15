@@ -215,3 +215,42 @@ fn the_quotient_package_may_come_references_first() {
     assert!(check(&["Quot", "Quot.lift", "Quot.mk", "Quot.ind"]));
     assert!(!check(&["Quot", "Quot.lift", "Quot.ind", "Quot.mk"]));
 }
+
+/// spec 014 FR22: Lean's kernel refuses `init_quot` when the file writes `Eq`'s or `Eq.refl`'s
+/// type with an `mdata` node (`check_eq_type` compares them structurally), with its messages,
+/// though the reader drops the node; an export without one initializes the quotient.
+/// (`data/quot-package.ndjson` with an `mdata` record wrapped around `Eq`'s type, id 6, or
+/// `Eq.refl`'s, id 12.)
+#[test]
+fn the_quotient_refuses_an_eq_written_with_annotations() {
+    let text = include_str!("data/quot-package.ndjson");
+    let refused = |text: &str| {
+        let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        slean_kcheck::quot_refused_for_mdata(&ex).map(|(_, m)| m)
+    };
+    assert_eq!(refused(text), None);
+    let wrap = |of: u64, field: &str| {
+        let mdata = format!(
+            "{{\"ie\":200,\"mdata\":{{\"data\":{{\"k\":{{\"bool\":true}}}},\"expr\":{of}}}}}\n"
+        );
+        let decl = text.find("{\"inductive\"").expect("Eq's block");
+        let mut t = format!("{}{mdata}{}", &text[..decl], &text[decl..]);
+        let old = format!("{field},\"type\":{of}}}");
+        assert!(t.contains(&old), "{old}");
+        t = t.replacen(&old, &format!("{field},\"type\":200}}"), 1);
+        t
+    };
+    let eq = wrap(
+        6,
+        "\"name\":1,\"numIndices\":1,\"numNested\":0,\"numParams\":2",
+    );
+    assert_eq!(
+        refused(&eq).as_deref(),
+        Some("failed to initialize quot module, 'Eq' has an expected type")
+    );
+    let refl = wrap(12, "\"name\":9,\"numFields\":0,\"numParams\":2");
+    assert_eq!(
+        refused(&refl).as_deref(),
+        Some("failed to initialize quot module, unexpected type for 'Eq' type constructor")
+    );
+}
