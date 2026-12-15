@@ -2,6 +2,22 @@
 //! the globals this crate's generated glue defines (`crate::exports`) that the workspace reads,
 //! under the module paths of lean-calls: each reads the crate's own storage in place.
 pub mod init {
+    pub mod control {
+        pub mod id {
+            lean_obj::own_global! {
+                /// `Id.instMonad`
+                pub static INST_MONAD: lean_types::init::prelude::Monad<lean_obj::Obj> = crate::exports::init_control_id::l_Id_instMonad;
+            }
+        }
+    }
+    pub mod data {
+        pub mod random {
+            lean_obj::own_global! {
+                /// `IO.stdGenRef`
+                pub static STD_GEN_REF: lean_obj::Obj = crate::exports::init_data_random::l_IO_stdGenRef;
+            }
+        }
+    }
     pub mod grind {
         pub mod ring {
             pub mod comm_solver {

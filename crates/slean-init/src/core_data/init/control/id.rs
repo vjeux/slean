@@ -1,0 +1,113 @@
+//! `Init.Control.Id` (`src/Init/Control/Id.lean`): the identity monad's instances, `Id.run`, and
+//! `ForIn.toArray`/`ForIn.toList` over a pure `ForIn` (core_data lane, ported by perf-meta as agreed
+//! with frontend; spec 002 FR29). The instances themselves (`Id.instMonad`, `Id.hasBind`,
+//! `Id.instMonadAttach`) are generated constants over the lambdas below.
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Obj, Value as _};
+use lean_types::init::core::{ForIn, ForInStep, ForInStepApi as _};
+use lean_types::init::prelude::{MonadLiftT, OfNat, Pure};
+use lean_types::{List, ListApi as _};
+
+/// `PUnit.unit`, the argument `seq` and `seqRight` apply their thunk to.
+fn unit() -> Obj {
+    Obj::boxed(0)
+}
+
+/// An erased argument (`◾`) of a closure application.
+fn erased() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Id.instMonad`'s `map f x := f x` (its `_lam_0`).
+pub fn inst_monad_lam_0(f: Obj, x: Obj) -> Obj {
+    Closure::from_obj(f).apply1(x)
+}
+
+/// `Id.instMonad`'s `mapConst a _ := a` (its `_lam_1`).
+pub fn inst_monad_lam_1(a: &Obj, _x: &Obj) -> Obj {
+    a.clone()
+}
+
+/// `Id.instMonad`'s `pure a := a` (its `_lam_2`).
+pub fn inst_monad_lam_2(a: &Obj) -> Obj {
+    a.clone()
+}
+
+/// `Id.instMonad`'s `seq f x := f (x ())` (its `_lam_3`).
+pub fn inst_monad_lam_3(f: Obj, x: Obj) -> Obj {
+    let v = Closure::from_obj(x).apply1(unit());
+    Closure::from_obj(f).apply1(v)
+}
+
+/// `Id.instMonad`'s `seqLeft a _ := a` (its `_lam_4`).
+pub fn inst_monad_lam_4(a: &Obj, _x: &Obj) -> Obj {
+    a.clone()
+}
+
+/// `Id.instMonad`'s `seqRight _ b := b ()` (its `_lam_5`).
+pub fn inst_monad_lam_5(_a: &Obj, b: Obj) -> Obj {
+    Closure::from_obj(b).apply1(unit())
+}
+
+/// `Id.instMonad`'s `bind x f := f x` (its `_lam_6`).
+pub fn inst_monad_lam_6(x: Obj, f: Obj) -> Obj {
+    Closure::from_obj(f).apply1(x)
+}
+
+/// `Id.instOfNat [OfNat α n] : OfNat (Id α) n`: the given instance.
+pub fn inst_of_nat(_n: &Nat, inst: &OfNat<Obj>) -> OfNat<Obj> {
+    inst.clone()
+}
+
+/// `Id.instOfNat._aux_1`, the compiler's copy of the instance's value.
+pub fn inst_of_nat_aux_1(_n: &Nat, inst: &OfNat<Obj>) -> OfNat<Obj> {
+    inst.clone()
+}
+
+/// `Id.run x := x` (Id.lean:63).
+pub fn run(x: &Obj) -> Obj {
+    x.clone()
+}
+
+lean_obj::import! {
+    /// `Id.instMonadLiftTOfPure._redArg._lam_0` (`monadLift x := pure x`), partially applied.
+    pap fn p_inst_monad_lift_t_of_pure_lam_0() -> Closure = "l_Id_instMonadLiftTOfPure___redArg___lam__0" / 3;
+    /// `ForIn.toArray._redArg._lam_0` (the loop's step), as a closure.
+    pap fn p_for_in_to_array_lam_0() -> Closure = "l_ForIn_toArray___redArg___lam__0" / 2;
+}
+
+/// `Id.instMonadLiftTOfPure [Pure m] : MonadLiftT Id m`: `monadLift x := pure x`, a closure over
+/// the `Pure` instance (a single-field structure: its `pure`).
+pub fn inst_monad_lift_t_of_pure(pure: Pure<Obj>) -> MonadLiftT<Obj, Obj> {
+    MonadLiftT::from_obj(p_inst_monad_lift_t_of_pure_lam_0().apply1(pure.into_obj()))
+}
+
+/// `Id.instMonadLiftTOfPure`'s `monadLift x := pure x` (its `_redArg._lam_0`).
+pub fn inst_monad_lift_t_of_pure_lam_0(pure: Obj, x: Obj) -> Obj {
+    Closure::from_obj(pure).apply2(erased(), x)
+}
+
+/// `ForIn.toArray xs`: `ForIn.forIn xs #[] (fun a acc => pure (.yield (acc.push a))) |> Id.run`
+/// (Id.lean:85), the `ForIn Id` instance being its `forIn`.
+pub fn for_in_to_array(for_in: ForIn<Obj, Obj>, xs: Obj) -> LArray<Obj> {
+    let init = LArray::<Obj>::with_capacity(0);
+    let step = p_for_in_to_array_lam_0();
+    LArray::from_obj(Closure::from_obj(for_in.into_obj()).apply(vec![
+        erased(),
+        xs,
+        init.into_obj(),
+        step.into_obj(),
+    ]))
+}
+
+/// `ForIn.toArray`'s step `fun a acc => pure (.yield (acc.push a))` (its `_redArg._lam_0`).
+pub fn for_in_to_array_lam_0(a: Obj, acc: Obj) -> Obj {
+    ForInStep::<LArray<Obj>>::r#yield(LArray::<Obj>::from_obj(acc).push(a)).into_obj()
+}
+
+/// `ForIn.toList xs := ForIn.toArray xs |>.toList` (Id.lean:89).
+pub fn for_in_to_list(for_in: ForIn<Obj, Obj>, xs: Obj) -> List<Obj> {
+    let a = for_in_to_array(for_in, xs);
+    List::from_vec(a.iter().cloned().collect())
+}
