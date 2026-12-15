@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e94ba6189209ad22
+//! ports.txt fingerprint: 0e3a54206099ac02
 
 lean_obj::export! {
     module init_control_id = "Init.Control.Id";
@@ -465,6 +465,194 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_control_stateref = "Init.Control.StateRef";
+    initializers runtime_initialize_Init_Control_StateRef, meta_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
+    imports [
+        Init_System_ST: runtime_initialize_Init_System_ST, initialize_Init_System_ST;
+        Init_Control_Reader: runtime_initialize_Init_Control_Reader, initialize_Init_Control_Reader;
+    ];
+    phases runtime [runtime_initialize_Init_System_ST, runtime_initialize_Init_Control_Reader] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "StateRefT'.get" = crate::core_data::init::control::state_ref::get {
+        fn l_StateRefT_x27_get(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_get___boxed;
+        red_arg l_StateRefT_x27_get___redArg(x3, x4 borrowed) boxed l_StateRefT_x27_get___redArg___boxed;
+    }
+    port "StateRefT'.set" = crate::core_data::init::control::state_ref::set {
+        fn l_StateRefT_x27_set(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_set___boxed;
+        red_arg l_StateRefT_x27_set___redArg(x3, x4, x5 borrowed) boxed l_StateRefT_x27_set___redArg___boxed;
+    }
+    port "StateRefT'.modifyGet" = crate::core_data::init::control::state_ref::modify_get {
+        fn l_StateRefT_x27_modifyGet(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::Obj, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_modifyGet___boxed;
+        red_arg l_StateRefT_x27_modifyGet___redArg(x4, x5, x6 borrowed) boxed l_StateRefT_x27_modifyGet___redArg___boxed;
+    }
+    port "StateRefT'.lift" = crate::core_data::init::control::state_ref::lift {
+        fn l_StateRefT_x27_lift(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_lift___boxed;
+        red_arg l_StateRefT_x27_lift___redArg(x4 borrowed) boxed l_StateRefT_x27_lift___redArg___boxed;
+    }
+    port "StateRefT'.run" = crate::core_data::init::control::state_ref::run {
+        fn l_StateRefT_x27_run(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_StateRefT_x27_run___redArg(x3, x4, x6, x7);
+    }
+    port "StateRefT'.run'" = crate::core_data::init::control::state_ref::run2 {
+        fn l_StateRefT_x27_run_x27(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_StateRefT_x27_run_x27___redArg(x3, x4, x6, x7);
+    }
+    port "StateRefT'.run._redArg._lam_0" = crate::core_data::init::control::state_ref::run_lam_0 {
+        fn l_StateRefT_x27_run___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "StateRefT'.run._redArg._lam_1" = crate::core_data::init::control::state_ref::run_lam_1 {
+        fn l_StateRefT_x27_run___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "StateRefT'.run._redArg._lam_2" = crate::core_data::init::control::state_ref::run_lam_2 {
+        fn l_StateRefT_x27_run___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "StateRefT'.run'._redArg._lam_0" = crate::core_data::init::control::state_ref::run2_lam_0 {
+        fn l_StateRefT_x27_run_x27___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "StateRefT'.instMonad" = crate::core_data::init::control::state_ref::inst_monad {
+        fn l_StateRefT_x27_instMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::prelude::Monad<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instMonad___redArg(x3);
+    }
+    port "StateRefT'.instMonad._aux_1" = crate::core_data::init::control::state_ref::inst_monad_aux_1 {
+        fn l_StateRefT_x27_instMonad___aux__1(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__1___boxed;
+        red_arg l_StateRefT_x27_instMonad___aux__1___redArg(x3, x6, x7, x8 borrowed) boxed l_StateRefT_x27_instMonad___aux__1___redArg___boxed;
+    }
+    port "StateRefT'.instMonad._aux_3" = crate::core_data::init::control::state_ref::inst_monad_aux_3 {
+        fn l_StateRefT_x27_instMonad___aux__3(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__3___boxed;
+        red_arg l_StateRefT_x27_instMonad___aux__3___redArg(x3, x6, x7, x8 borrowed) boxed l_StateRefT_x27_instMonad___aux__3___redArg___boxed;
+    }
+    port "StateRefT'.instMonad._aux_5" = crate::core_data::init::control::state_ref::inst_monad_aux_5 {
+        fn l_StateRefT_x27_instMonad___aux__5(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__5___boxed;
+        red_arg l_StateRefT_x27_instMonad___aux__5___redArg(x3, x6, x7, x8 borrowed) boxed l_StateRefT_x27_instMonad___aux__5___redArg___boxed;
+    }
+    port "StateRefT'.instMonad._aux_7" = crate::core_data::init::control::state_ref::inst_monad_aux_7 {
+        fn l_StateRefT_x27_instMonad___aux__7(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__7___boxed;
+        red_arg l_StateRefT_x27_instMonad___aux__7___redArg(x3, x6, x7, x8 borrowed) boxed l_StateRefT_x27_instMonad___aux__7___redArg___boxed;
+    }
+    port "StateRefT'.instMonad._aux_9" = crate::core_data::init::control::state_ref::inst_monad_aux_9 {
+        fn l_StateRefT_x27_instMonad___aux__9(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__9___boxed;
+        red_arg l_StateRefT_x27_instMonad___aux__9___redArg(x3, x6, x7, x8 borrowed) boxed l_StateRefT_x27_instMonad___aux__9___redArg___boxed;
+    }
+    port "StateRefT'.instMonad._aux_5._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_aux_5_lam_0 {
+        fn l_StateRefT_x27_instMonad___aux__5___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__5___redArg___lam__0___boxed;
+    }
+    port "StateRefT'.instMonad._aux_7._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_aux_7_lam_0 {
+        fn l_StateRefT_x27_instMonad___aux__7___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonad___aux__7___redArg___lam__0___boxed;
+    }
+    port "StateRefT'.instAlternativeOfMonad" = crate::core_data::init::control::state_ref::inst_alternative_of_monad {
+        fn l_StateRefT_x27_instAlternativeOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::control::basic::Alternative<lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::control::basic::Alternative<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instAlternativeOfMonad___redArg(x3, x4);
+    }
+    port "StateRefT'.instAlternativeOfMonad._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_alternative_lam_0 {
+        fn l_StateRefT_x27_instAlternativeOfMonad___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instAlternativeOfMonad___redArg___lam__0___boxed;
+    }
+    port "StateRefT'.instAlternativeOfMonad._redArg._lam_1" = crate::core_data::init::control::state_ref::inst_alternative_lam_1 {
+        fn l_StateRefT_x27_instAlternativeOfMonad___redArg___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instAlternativeOfMonad___redArg___lam__1___boxed;
+    }
+    port "StateRefT'.instAlternativeOfMonad._redArg._lam_2" = crate::core_data::init::control::state_ref::inst_alternative_lam_2 {
+        fn l_StateRefT_x27_instAlternativeOfMonad___redArg___lam__2(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instAlternativeOfMonad___redArg___lam__2___boxed;
+    }
+    port "StateRefT'.instMonadAttachOfMonad" = crate::core_data::init::control::state_ref::inst_monad_attach_of_monad {
+        fn l_StateRefT_x27_instMonadAttachOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::control::monad_attach::MonadAttach<lean_obj::Obj>) -> lean_types::init::control::monad_attach::MonadAttach<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instMonadAttachOfMonad___redArg(x3, x4);
+    }
+    port "StateRefT'.instMonadAttachOfMonad._aux_1" = crate::core_data::init::control::state_ref::inst_monad_attach_aux_1 {
+        fn l_StateRefT_x27_instMonadAttachOfMonad___aux__1(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::control::monad_attach::MonadAttach<lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj, x7: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonadAttachOfMonad___aux__1___boxed;
+        red_arg l_StateRefT_x27_instMonadAttachOfMonad___aux__1___redArg(x3, x4, x6, x7 borrowed) boxed l_StateRefT_x27_instMonadAttachOfMonad___aux__1___redArg___boxed;
+    }
+    port "StateRefT'.instMonadAttachOfMonad._aux_1._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_attach_aux_1_lam_0 {
+        fn l_StateRefT_x27_instMonadAttachOfMonad___aux__1___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonadAttachOfMonad___aux__1___redArg___lam__0___boxed;
+    }
+    port "StateRefT'.instMonadExceptOf" = crate::core_data::init::control::state_ref::inst_monad_except_of {
+        fn l_StateRefT_x27_instMonadExceptOf(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>) -> lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instMonadExceptOf___redArg(x4);
+    }
+    port "StateRefT'.instMonadExceptOf._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_except_of_lam_0 {
+        fn l_StateRefT_x27_instMonadExceptOf___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed;
+    }
+    port "StateRefT'.instMonadExceptOf._redArg._lam_1" = crate::core_data::init::control::state_ref::inst_monad_except_of_lam_1 {
+        fn l_StateRefT_x27_instMonadExceptOf___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "StateRefT'.instMonadExceptOf._redArg._lam_2" = crate::core_data::init::control::state_ref::inst_monad_except_of_lam_2 {
+        fn l_StateRefT_x27_instMonadExceptOf___redArg___lam__2(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "StateRefT'.instMonadFunctor" = crate::core_data::init::control::state_ref::inst_monad_functor {
+        fn l_StateRefT_x27_instMonadFunctor(x0: _ O, x1: _ O, x2: _ O) -> lean_types::init::prelude::MonadFunctor<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instMonadFunctor___redArg(void) boxed l_StateRefT_x27_instMonadFunctor___redArg___boxed;
+    }
+    port "StateRefT'.instMonadFunctor._aux_1" = crate::core_data::init::control::state_ref::inst_monad_functor_aux_1 {
+        fn l_StateRefT_x27_instMonadFunctor___aux__1(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonadFunctor___aux__1___boxed;
+        red_arg l_StateRefT_x27_instMonadFunctor___aux__1___redArg(x4, x5, x6 borrowed) boxed l_StateRefT_x27_instMonadFunctor___aux__1___redArg___boxed;
+    }
+    port "StateRefT'.instMonadLift" = crate::core_data::init::control::state_ref::inst_monad_lift {
+        fn l_StateRefT_x27_instMonadLift(x0: _ O, x1: _ O, x2: _ O) -> lean_types::init::prelude::MonadLift<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instMonadLift___redArg(void) boxed l_StateRefT_x27_instMonadLift___redArg___boxed;
+    }
+    port "StateRefT'.instMonadStateOfOfMonadLiftTST" = crate::core_data::init::control::state_ref::inst_monad_state_of_of_monad_lift_t_st {
+        fn l_StateRefT_x27_instMonadStateOfOfMonadLiftTST(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>) -> lean_types::init::prelude::MonadStateOf<lean_obj::Obj>;
+        red_arg l_StateRefT_x27_instMonadStateOfOfMonadLiftTST___redArg(x3);
+    }
+    port "StateRefT'.instMonadStateOfOfMonadLiftTST._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_state_of_lam_0 {
+        fn l_StateRefT_x27_instMonadStateOfOfMonadLiftTST___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_StateRefT_x27_instMonadStateOfOfMonadLiftTST___redArg___lam__0___boxed;
+    }
+    port "instMonadControlStateRefT'" = crate::core_data::init::control::state_ref::inst_monad_control_state_ref_t {
+        fn l_instMonadControlStateRefT_x27(x0: _ O, x1: _ O, x2: _ O) -> lean_types::init::control::basic::MonadControl<lean_obj::Obj>;
+        red_arg l_instMonadControlStateRefT_x27___redArg(void) boxed l_instMonadControlStateRefT_x27___redArg___boxed;
+    }
+    port "instMonadControlStateRefT'._aux_1" = crate::core_data::init::control::state_ref::inst_monad_control_aux_1 {
+        fn l_instMonadControlStateRefT_x27___aux__1(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_instMonadControlStateRefT_x27___aux__1___boxed;
+        red_arg l_instMonadControlStateRefT_x27___aux__1___redArg(x4, x5 borrowed) boxed l_instMonadControlStateRefT_x27___aux__1___redArg___boxed;
+    }
+    port "instMonadControlStateRefT'._aux_1._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_control_aux_1_lam_0 {
+        fn l_instMonadControlStateRefT_x27___aux__1___redArg___lam__0(x0: &lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instMonadControlStateRefT_x27___aux__1___redArg___lam__0___boxed;
+    }
+    port "instMonadControlStateRefT'._aux_3" = crate::core_data::init::control::state_ref::inst_monad_control_aux_3 {
+        fn l_instMonadControlStateRefT_x27___aux__3(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_instMonadControlStateRefT_x27___aux__3___boxed;
+        red_arg l_instMonadControlStateRefT_x27___aux__3___redArg(x4 borrowed) boxed l_instMonadControlStateRefT_x27___aux__3___redArg___boxed;
+    }
+    port "instMonadFinallyStateRefT'" = crate::core_data::init::control::state_ref::inst_monad_finally_state_ref_t {
+        fn l_instMonadFinallyStateRefT_x27(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::control::except::MonadFinally<lean_obj::Obj>) -> lean_types::init::control::except::MonadFinally<lean_obj::Obj>;
+        red_arg l_instMonadFinallyStateRefT_x27___redArg(x3);
+    }
+    port "instMonadFinallyStateRefT'._aux_1" = crate::core_data::init::control::state_ref::inst_monad_finally_aux_1 {
+        fn l_instMonadFinallyStateRefT_x27___aux__1(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x4: _ O, x5: _ O, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_instMonadFinallyStateRefT_x27___aux__1___boxed;
+        red_arg l_instMonadFinallyStateRefT_x27___aux__1___redArg(x3, x6, x7, x8 borrowed) boxed l_instMonadFinallyStateRefT_x27___aux__1___redArg___boxed;
+    }
+    port "instMonadFinallyStateRefT'._aux_1._redArg._lam_0" = crate::core_data::init::control::state_ref::inst_monad_finally_aux_1_lam_0 {
+        fn l_instMonadFinallyStateRefT_x27___aux__1___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instMonadFinallyStateRefT_x27___aux__1___redArg___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module init_data_random = "Init.Data.Random";
     initializers runtime_initialize_Init_Data_Random, meta_initialize_Init_Data_Random, initialize_Init_Data_Random;
     imports [
@@ -529,5 +717,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_id, init_control_option, init_control_state, init_data_random];
+    entry_points [init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_random];
 }

@@ -33,11 +33,6 @@ pub fn proj(o: &Obj, i: usize) -> Obj {
         .clone()
 }
 
-/// `o` as a closure.
-pub fn closure(o: Obj) -> Closure {
-    Closure::from_obj(o)
-}
-
 /// `Monad.toBind` of `monad`: its `bind`.
 pub fn bind_fn(monad: &Obj) -> Obj {
     proj(monad, 1)
@@ -46,11 +41,6 @@ pub fn bind_fn(monad: &Obj) -> Obj {
 /// `Monad.toApplicative` then `Applicative.toPure` of `monad`: its `pure`.
 pub fn pure_fn(monad: &Obj) -> Obj {
     proj(&proj(monad, 0), 1)
-}
-
-/// `Monad.toApplicative` then `Applicative.toFunctor` of `monad`.
-pub fn functor_of(monad: &Obj) -> Obj {
-    proj(&proj(monad, 0), 0)
 }
 
 /// `bind x f` through the `bind` closure of a monad (its two erased type arguments first).
