@@ -366,6 +366,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-config",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
     "slean-hash",
+    // olean/db: omega's elimination over flat integers (spec 001 FR2).
+    "slean-omega",
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.
     "slean-init",
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).

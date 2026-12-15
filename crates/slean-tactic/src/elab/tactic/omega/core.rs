@@ -188,7 +188,7 @@ pub fn is_empty(p: &Problem) -> bool {
 }
 
 /// `{ assumptions, eliminations }` with the other fields at their defaults.
-fn fresh_problem(
+pub(crate) fn fresh_problem(
     assumptions: LArray<Obj>,
     eliminations: lean_types::List<Prod<Fact, Prod<Nat, Int>>>,
 ) -> Problem {
@@ -956,20 +956,32 @@ pub fn fourier_motzkin_data(p: &Problem) -> Vec<FourierMotzkinData> {
     let zero = Int::from_i64(0);
     let one = Nat::small(1);
     for (_, f) in constraints_entries(p.constraints()) {
-        let xs = f.coeffs().clone();
-        let s = f.constraint().clone();
+        let s = f.constraint();
+        let (has_lower, has_upper) = (
+            s.lower_bound().get().is_some(),
+            s.upper_bound().get().is_some(),
+        );
+        // `IntList.get xs i` (`xs[i]?.getD 0`) for each variable, from one walk of the list.
+        let xs: Vec<Int> = f.coeffs().iter().take(n).cloned().collect();
         for (i, d) in data.iter_mut().enumerate() {
-            let x = coeffs_calls::get(&xs, Nat::small(i));
+            let x = xs.get(i).cloned().unwrap_or_else(|| zero.clone());
             if x == zero {
                 // `f :: d.irrelevant`.
                 d.irrelevant.push(f.clone());
             } else {
-                let s2 = cst::scale(x.clone(), s.clone());
-                if s2.lower_bound().get().is_some() {
+                // `(s.scale x).lowerBound.isSome` and `upperBound`: `scale` maps the bounds for a
+                // positive `x` and swaps them for a negative one (Init/Omega/Constraint.lean).
+                let positive = x > zero;
+                let (lower, upper) = if positive {
+                    (has_lower, has_upper)
+                } else {
+                    (has_upper, has_lower)
+                };
+                if lower {
                     d.lower.push((f.clone(), x.clone()));
                     d.lower_exact = d.lower_exact && x.nat_abs() == one;
                 }
-                if s2.upper_bound().get().is_some() {
+                if upper {
                     d.upper.push((f.clone(), x.clone()));
                     d.upper_exact = d.upper_exact && x.nat_abs() == one;
                 }

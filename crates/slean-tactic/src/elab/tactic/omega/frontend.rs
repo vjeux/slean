@@ -1955,10 +1955,16 @@ pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
             )
         })?;
     }
-    let prob2 = if prob.possible() {
-        super::core::elimination(m, prob)?
+    // In a caching run without the trace, slean-omega runs it over flat integers when it can.
+    let native = if prob.possible() && super::proof_cache::active() && !tracing_omega(m) {
+        super::native::elimination(&prob)
     } else {
-        prob
+        None
+    };
+    let prob2 = match native {
+        Some(p2) => p2,
+        None if prob.possible() => super::core::elimination(m, prob)?,
+        None => prob,
     };
     if tracing_omega(m) {
         let atoms = super::omega_m::atoms_list(m)?;

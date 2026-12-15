@@ -11,6 +11,8 @@ repository.workspace = true
 rustc-hash = { workspace = true }
 # spec 007: SLEAN_DEBUG=omega-check.
 slean-config = { path = "../slean-config" }
+# omega's elimination over flat integers.
+slean-omega = { path = "../slean-omega" }
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../slean-init" }
 slean-hash = { path = "../slean-hash" }
