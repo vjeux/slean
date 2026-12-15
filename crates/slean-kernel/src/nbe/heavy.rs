@@ -37,6 +37,9 @@ impl Claim {
             self.gate.release(self.ticket, self.held);
             self.ticket = 0;
             self.held = 0;
+            // The session it was gave back what it held: the C library's arenas keep it
+            // otherwise (spec 014 FR28).
+            crate::alloc::trim_system_heap();
         }
     }
 }

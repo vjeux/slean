@@ -67,3 +67,36 @@ unsafe impl GlobalAlloc for HugePageAlloc {
         unsafe { System.dealloc(p, l) }
     }
 }
+
+/// spec 014 FR28: gives the free memory of the C library's arenas back to the system (glibc's
+/// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included),
+/// at most once a second. A heavy declaration's session gives back gigabytes when it ends (a
+/// CFSG certificate's big numbers), which glibc's per-thread arenas otherwise keep: 68 GiB of 88
+/// workers' on the CFSG closure (gruszka-verify, Dec 15). A no-op without glibc.
+pub fn trim_system_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        use std::sync::OnceLock;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static START: OnceLock<std::time::Instant> = OnceLock::new();
+        static NEXT_MS: AtomicU64 = AtomicU64::new(0);
+        let now = START
+            .get_or_init(std::time::Instant::now)
+            .elapsed()
+            .as_millis() as u64;
+        let next = NEXT_MS.load(Ordering::Relaxed);
+        if now < next
+            || NEXT_MS
+                .compare_exchange(next, now + 1000, Ordering::Relaxed, Ordering::Relaxed)
+                .is_err()
+        {
+            return;
+        }
+        // SAFETY: `malloc_trim` takes each arena's lock itself and gives back only free memory:
+        // any thread may call it at any time, as glibc documents (slean-rt-core's
+        // `alloc::trim_system_heap` makes the same call).
+        unsafe {
+            libc::malloc_trim(0);
+        }
+    }
+}
