@@ -529,9 +529,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         && now.saturating_sub(state.last_versions_unix) >= versions_hours * 3600
     {
         let t = std::time::Instant::now();
+        // The versions generate side by side (each in its own target/lean-abi/<minor>; a generator
+        // is one process), then compile one at a time (each check takes the build's jobs).
+        let generated: Vec<Option<String>> = std::thread::scope(|s| {
+            let root = &root;
+            let hs: Vec<_> = OTHER_VERSIONS
+                .iter()
+                .map(|(v, _)| s.spawn(move || version_generate(root, v)))
+                .collect();
+            hs.into_iter()
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| Some("its generation panicked".into()))
+                })
+                .collect()
+        });
         let results: Vec<(&str, Option<String>)> = OTHER_VERSIONS
             .iter()
-            .map(|(v, feature)| (*v, version_check(&root, v, feature)))
+            .zip(generated)
+            .map(|((v, feature), g)| (*v, g.or_else(|| version_compile(&root, feature))))
             .collect();
         let (line, all) = versions_line(&head, &results, t.elapsed().as_secs());
         println!("{line}");
@@ -717,26 +733,28 @@ fn version_exports(root: &Path, version: &str) -> Vec<(String, String)> {
     files
 }
 
-/// Whether `version` compiles: `None`, or the first errors. LEAN_SYSROOT is unset so that the
-/// generators read that version's own toolchain (elan's); the check builds into its own
-/// target directory.
-fn version_check(root: &Path, version: &str, feature: &str) -> Option<String> {
-    let run = |c: &mut Command| -> Result<(), String> {
-        let o = c
-            .current_dir(root)
-            .env_remove("LEAN_SYSROOT")
-            .output()
-            .map_err(|e| e.to_string())?;
-        if o.status.success() {
-            return Ok(());
-        }
-        let text = format!(
-            "{}{}",
-            String::from_utf8_lossy(&o.stdout),
-            String::from_utf8_lossy(&o.stderr)
-        );
-        Err(first_errors(&text, 4))
-    };
+/// Runs `c` in `root` with LEAN_SYSROOT unset (the generators then read the version's own elan
+/// toolchain): Ok, or its first errors.
+fn run_for_version(root: &Path, c: &mut Command) -> Result<(), String> {
+    let o = c
+        .current_dir(root)
+        .env_remove("LEAN_SYSROOT")
+        .output()
+        .map_err(|e| e.to_string())?;
+    if o.status.success() {
+        return Ok(());
+    }
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    Err(first_errors(&text, 4))
+}
+
+/// spec 004 FR6, spec 036 FR5: `version`'s glue, generated: `None`, or why not.
+fn version_generate(root: &Path, version: &str) -> Option<String> {
+    let run = |c: &mut Command| run_for_version(root, c);
     // Every abi-gen generator gen-check knows (calls, safe views, closed constants, Lake's
     // encoders and decoders, exports), in its order, for this version (Dec 15: exports alone left
     // the version's closed constants missing).
@@ -754,6 +772,13 @@ fn version_check(root: &Path, version: &str, feature: &str) -> Option<String> {
             dups.iter().take(4).cloned().collect::<Vec<_>>().join("; ")
         ));
     }
+    None
+}
+
+/// spec 004 FR6, spec 036 FR5: whether slean-init and slean-cli compile for the version `feature`
+/// selects, in its own target directory: `None`, or the first errors.
+fn version_compile(root: &Path, feature: &str) -> Option<String> {
+    let run = |c: &mut Command| run_for_version(root, c);
     let target = root.join(format!("target/version-check-{feature}"));
     let features = format!("slean-version/{feature}");
     run(Command::new("cargo")
