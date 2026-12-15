@@ -41,7 +41,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       build and run the executable natively as Lake does; a library's static facet must build
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
       code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does, and
-      answer slean's probes, and load once, printing as Lake's own build does.
+      answer slean's probes, and load once, printing as Lake's own build does, for `build` and
+      `setup-file` alike.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -51,6 +52,26 @@ struct Outcome {
     code: i32,
     out: String,
     err: String,
+}
+
+/// An outcome to compare across two copies of a workspace: its exit code and its output with the
+/// copy's directory as `<ws>` and the monitor's durations (` (167ms)`) cut, which no two runs
+/// share; streams and order kept.
+fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
+    let d = dir.to_string_lossy();
+    let cut = |s: &str| -> String {
+        s.replace(&*d, "<ws>")
+            .lines()
+            .map(|l| match l.rfind(" (") {
+                Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
+                    l[..i].to_string()
+                }
+                _ => l.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    (o.code, cut(&o.out), cut(&o.err))
 }
 
 fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Outcome, String> {
@@ -1331,24 +1352,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
         )?;
         let c = run_in(&wc, &lake, args, &[native_env[0]])?;
-        let norm = |o: &Outcome, dir: &Path| {
-            let d = dir.to_string_lossy();
-            // Durations aside (` (167ms)`), which no two runs share; streams and order kept.
-            let cut = |s: &str| -> String {
-                s.replace(&*d, "<ws>")
-                    .lines()
-                    .map(|l| match l.rfind(" (") {
-                        Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
-                            l[..i].to_string()
-                        }
-                        _ => l.to_string(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            };
-            (o.code, cut(&o.out), cut(&o.err))
-        };
-        if norm(&e, &we) != norm(&c, &wc) {
+        if without_durations(&e, &we) != without_durations(&c, &wc) {
             once_wrong.push(format!(
                 "{label}: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
                 e.code, e.out, e.err, c.code, c.out, c.err
@@ -1360,6 +1364,63 @@ pub fn run(args: &Args) -> Result<(), String> {
         "the entry loads once, printing as Lake's own build does",
         once_wrong.is_empty(),
         once_wrong.join("\n\n"),
+    );
+    // 32. `lake setup-file` through the entry (spec 031 FR14, FR25): the same fresh workspace,
+    // its root module's setup asked twice (the first load writes the manifest, the second is
+    // slean's), through the entry and through slean-lake's CLI: the same exit code, setup JSON
+    // and messages each time.
+    let (se, sc) = (once("setup-entry")?, once("setup-cli")?);
+    let mut setup_wrong = Vec::new();
+    for round in ["first", "second"] {
+        let e = run_in(
+            &se,
+            &lake,
+            &["setup-file", "Once.lean"],
+            &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
+        )?;
+        let c = run_in(&sc, &lake, &["setup-file", "Once.lean"], &[native_env[0]])?;
+        if e.code != 0 || without_durations(&e, &se) != without_durations(&c, &sc) {
+            setup_wrong.push(format!(
+                "{round} setup-file: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
+                e.code, e.out, e.err, c.code, c.out, c.err
+            ));
+        }
+    }
+    // And one that goes to Lake: a module whose library needs a custom target with an edited
+    // input (the entry builds its imports with `setupServerModule`).
+    let (ce, cc) = (
+        scratch.join("setup-custom-entry"),
+        scratch.join("setup-custom-cli"),
+    );
+    for (dir, env) in [
+        (
+            &ce,
+            &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")][..],
+        ),
+        (&cc, &[native_env[0]][..]),
+    ] {
+        crate::daemon_check_lake::generate_custom(dir)?;
+        run_in(dir, &lake, &["build"], env)?;
+        std::fs::write(dir.join("data.txt"), "two\n").map_err(|e| e.to_string())?;
+    }
+    let e = run_in(
+        &ce,
+        &lake,
+        &["setup-file", "Custom.lean"],
+        &[native_env[0], ("SLEAN_DEBUG", "lake-runner-entry")],
+    )?;
+    let c = run_in(&cc, &lake, &["setup-file", "Custom.lean"], &[native_env[0]])?;
+    if e.code != 0 || without_durations(&e, &ce) != without_durations(&c, &cc) {
+        setup_wrong.push(format!(
+            "setup-file of a stale custom target's module: through the entry exit {}:\n{}{}\nthrough slean-lake's CLI exit {}:\n{}{}",
+            e.code, e.out, e.err, c.code, c.out, c.err
+        ));
+    }
+    step(
+        32,
+        "setup-file through the entry gives what slean-lake's CLI gives",
+        setup_wrong.is_empty(),
+        setup_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

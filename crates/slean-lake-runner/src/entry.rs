@@ -1,18 +1,20 @@
-//! `lake --slean-describe=<dir> build …` answered by the runner (spec 031 FR14, FR25, FR26; the
-//! coordinator's Step 2B): the workspace loaded with Lake's own exported loader
-//! (`Lake.loadWorkspace`, whichever code Lake's is: slean-lake's ports or Lake compiled from its
-//! IR, spec 002 FR30), described ([`crate::describe`]) and offered to slean's native build
-//! ([`crate::offer`]), slean's probe requests answered from Lake's exported functions too
-//! ([`crate::probe`]). Lake's stock CLI knows no `--slean-describe`, so this entry is what lets it
-//! run Lake's own code everywhere else.
+//! `lake --slean-describe=<dir> build …` and `lake --slean-describe=<dir> setup-file …` answered
+//! by the runner (spec 031 FR14, FR25, FR26; the coordinator's Step 2B): the workspace loaded
+//! with Lake's own exported loader (`Lake.loadWorkspace`, whichever code Lake's is: slean-lake's
+//! ports or Lake compiled from its IR, spec 002 FR30), described ([`crate::describe`]) and
+//! offered to slean's native build ([`crate::offer`]), slean's probe requests answered from
+//! Lake's exported functions too ([`crate::probe`]). Lake's stock CLI knows no
+//! `--slean-describe`, so this entry is what lets it run Lake's own code everywhere else.
 //!
 //! The workspace is loaded once, as Lake's `build` loads it: its log printed as it comes (on
 //! standard error, at the options' level and ANSI mode), and whether it logged anything recorded
 //! (FR26). A failed load exits with 1, its errors printed. When slean builds (`native`), the
-//! entry exits with 254; otherwise it runs the rest of Lake's `build` itself on the loaded
+//! entry exits with 254; otherwise it runs the rest of Lake's command itself on the loaded
 //! workspace (Lake/CLI/Main.lean's `build` after `loadWorkspace`: `parseTargetSpecs`, the
-//! empty-targets warning, the buildable check, `Workspace.runBuild (buildSpecs specs)`), so a
-//! load's side effects (a manifest written, dependencies cloned) and its messages happen once.
+//! empty-targets warning, the buildable check, `Workspace.runBuild (buildSpecs specs)`;
+//! Serve.lean's `setupFile`: `Workspace.runBuild (setupServerModule …)` and the `ModuleSetup`
+//! printed), so a load's side effects (a manifest written, dependencies cloned) and its messages
+//! happen once.
 //!
 //! The entry runs behind slean-lake's CLI (`SLEAN_DEBUG=lake-runner-entry`) until the flip, and
 //! declines (`None`) a command line it does not run exactly as Lake would: another command, an
@@ -52,6 +54,16 @@ lean_obj::import! {
     fn parse_package_spec(ws: &Obj, spec: LString) -> Obj = "l_Lake_parsePackageSpec";
     /// `Lake.Workspace.root ws`.
     fn workspace_root(ws: Obj) -> Obj = "l_Lake_Workspace_root";
+    /// `Lake.setupServerModule fileName path header?` (`FetchM`: its six arguments).
+    fn setup_server_module(file_name: LString, path: FilePath, header: Obj, a0: Obj, a1: &Obj, a2: &Obj, a3: &Obj, a4: &Obj, a5: Obj) -> Obj = "l_Lake_setupServerModule";
+    /// `Lake.realConfigFile cfgFile` (`BaseIO`).
+    fn real_config_file(cfg_file: FilePath) -> FilePath = "l_Lake_realConfigFile";
+    /// `Lake.resolvePath path` (`BaseIO`).
+    fn resolve_path(path: FilePath) -> FilePath = "l_Lake_resolvePath";
+    /// `ToJson ModuleSetup`.
+    fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
+    /// `FromJson ModuleHeader` (`Except String ModuleHeader`).
+    fn module_header_from_json(j: lean_types::lean::data::json::basic::Json) -> Obj = "l_Lean_instFromJsonModuleHeader_fromJson";
 }
 
 /// The option that makes a command line the offer's (`slean_build::lake::offer::OPTION`).
@@ -85,7 +97,9 @@ pub struct Invocation {
     /// `-o` (`outputsFile?`) and `--package` (`package?`).
     pub outputs_file: Option<String>,
     pub package: Option<String>,
-    /// The build's target specifications.
+    /// `build` or `setup-file`.
+    pub command: String,
+    /// The command's arguments: `build`'s target specifications, `setup-file`'s file and header.
     pub targets: Vec<String>,
     pub rest: Vec<String>,
 }
@@ -230,7 +244,8 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
         }
     }
     inv.dir = dir?;
-    (command.as_deref() == Some("build")).then_some(inv)
+    inv.command = command?;
+    matches!(inv.command.as_str(), "build" | "setup-file").then_some(inv)
 }
 
 /// `Lake.setConfigOpt kvPair`'s split: `key[=value]` (the value empty without one).
@@ -498,6 +513,9 @@ fn run(list: &[String], args: Obj) -> u32 {
     let Some(cfg) = load_config(&inv, &inv.rest) else {
         return lake_cli(string_list(&inv.rest));
     };
+    if inv.command == "setup-file" {
+        return setup_file(&inv, cfg, args);
+    }
     LOGGED.store(false, std::sync::atomic::Ordering::Relaxed);
     let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
         // `MainM.runLoggerIO`: the logger printed the errors.
@@ -510,6 +528,143 @@ fn run(list: &[String], args: Obj) -> u32 {
         Ok(crate::offer::Verdict::Native) => 254,
         Ok(crate::offer::Verdict::Lake) => build_loaded(&inv, ws),
         Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
+    }
+}
+
+/// `setupFile`'s configuration (`mkBuildConfig opts`: `out` standard error, no success line).
+fn setup_file_config(inv: &Invocation) -> Obj {
+    let cfg = build_config(inv, None);
+    let c = cfg.ctor().expect("a BuildConfig");
+    let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
+        .u8(0, inv.fail_lv)
+        .u8(1, inv.out_lv())
+        .u8(2, inv.ansi)
+        .finish();
+    let fields = [
+        log_cfg,
+        c.field(1).clone(),
+        c.field(2).clone(),
+        c.field(3).clone(),
+        c.field(4).clone(),
+    ];
+    let mut b = Obj::new_ctor(0, fields, 6);
+    for i in 0..5 {
+        b = b.u8(i, c.u8(i));
+    }
+    b.u8(5, 0).finish()
+}
+
+/// `IO.eprint msg`: what `setupFile` prints on its failures, as it is (no log entry).
+fn eprint(msg: &str) {
+    use std::io::Write as _;
+    let mut e = std::io::stderr();
+    let _ = e.write_all(msg.as_bytes());
+    let _ = e.flush();
+}
+
+/// `lake setup-file <file> [header]` (Lake/CLI/Main.lean's `setupFile`, then
+/// Lake/CLI/Serve.lean's `setupFile`): the header read (`-`: a line of standard input), the
+/// workspace loaded once and offered, else the file's imports built (`setupServerModule`) and its
+/// `ModuleSetup` printed. The cases `setupFile` answers without loading (no configuration file,
+/// the file is the configuration file, `LAKE_INVALID_CONFIG`) are declined before anything is
+/// read.
+fn setup_file(inv: &Invocation, cfg: Obj, args: Obj) -> u32 {
+    let (file, header) = match inv.targets.as_slice() {
+        [f] => (f.clone(), None),
+        [f, h] => (f.clone(), Some(h.clone())),
+        _ => return lake_cli(args),
+    };
+    let file_path = resolve_path(path(&file));
+    // `LoadConfig.configFile` (field 8).
+    let config_file = cfg.ctor().expect("a LoadConfig").field(8).clone();
+    let config_file = real_config_file(FilePath::from_obj(config_file));
+    use lean_types::init::system::file_path::FilePathApi as Fp;
+    let config_str = Fp::to_string(&config_file).clone();
+    if config_str.as_str().is_empty()
+        || config_str.as_str() == Fp::to_string(&file_path).as_str()
+        || std::env::var_os("LAKE_INVALID_CONFIG").is_some()
+    {
+        return lake_cli(args);
+    }
+    let header = match header {
+        None => None,
+        Some(h) => {
+            let h = if h == "-" {
+                let mut line = String::new();
+                if let Err(e) = std::io::stdin().read_line(&mut line) {
+                    return main_error(&e.to_string());
+                }
+                line
+            } else {
+                h
+            };
+            let parsed = slean_data::data::json_parse::parse(LString::new(&h)).into_obj();
+            let p = parsed.ctor().expect("an Except");
+            // `Except`: `error` is constructor 0, `ok` 1.
+            let r = if p.tag() == 0 {
+                Err(LString::cast_ref(p.field(0)).as_str().to_string())
+            } else {
+                let r = module_header_from_json(
+                    lean_types::lean::data::json::basic::Json::from_obj(p.field(0).clone()),
+                );
+                let rc = r.ctor().expect("an Except");
+                if rc.tag() == 0 {
+                    Err(LString::cast_ref(rc.field(0)).as_str().to_string())
+                } else {
+                    Ok(rc.field(0).clone())
+                }
+            };
+            match r {
+                Ok(h) => Some(h),
+                Err(e) => return main_error(&format!("failed to parse header JSON: {e}")),
+            }
+        }
+    };
+    LOGGED.store(false, std::sync::atomic::Ordering::Relaxed);
+    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+        eprint("Failed to load the Lake workspace.\n");
+        return 1;
+    };
+    let quiet = !LOGGED.load(std::sync::atomic::Ordering::Relaxed);
+    let probes = |req: &str| Some(crate::probe::probes(&ws, req));
+    let offered = crate::offer::slean_describe(&ws, &path(&inv.dir), header.clone(), quiet, probes);
+    // `discard <| (sleanDescribe ws dir header?).toBaseIO`: only `native` stops here.
+    if let Ok(crate::offer::Verdict::Native) = offered {
+        return 254;
+    }
+    let header = header.map_or_else(none, some);
+    let (name, fp) = (
+        lean_obj::Shared::new(LString::new(&file).into_obj()),
+        lean_obj::Shared::new(file_path.into_obj()),
+    );
+    let header = lean_obj::Shared::new(header);
+    let build = Closure::from_fn(7, move |a| {
+        setup_server_module(
+            LString::from_obj(name.get().clone()),
+            FilePath::from_obj(fp.get().clone()),
+            header.get().clone(),
+            a[0].clone(),
+            &a[1],
+            &a[2],
+            &a[3],
+            &a[4],
+            a[5].clone(),
+        )
+    })
+    .into_obj();
+    match workspace_run_build(Obj::boxed(0), ws, build, setup_file_config(inv)) {
+        Ok(setup) => {
+            use std::io::Write as _;
+            let json = slean_data::data::json::compress(module_setup_to_json(setup));
+            let mut out = std::io::stdout();
+            let _ = writeln!(out, "{}", json.as_str());
+            let _ = out.flush();
+            0
+        }
+        Err(_) => {
+            eprint("Failed to build module dependencies.\n");
+            1
+        }
     }
 }
 
@@ -606,7 +761,13 @@ mod tests {
         assert!(parse(&s(&["--slean-describe=/d", "--old", "build"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "--zzz", "build"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "build", "--log-level", "loud"])).is_none());
-        assert!(parse(&s(&["--slean-describe=/d", "setup-file", "F.lean"])).is_none());
+        assert!(parse(&s(&["--slean-describe=/d", "serve"])).is_none());
+        // `setup-file`: its file and header are the command's arguments.
+        let sf = parse(&s(&["--slean-describe=/d", "setup-file", "F.lean", "-"])).expect("taken");
+        assert_eq!(
+            (sf.command.as_str(), sf.targets.clone()),
+            ("setup-file", s(&["F.lean", "-"]))
+        );
         assert!(parse(&s(&["build"])).is_none());
         let inv = parse(&s(&[
             "--slean-describe=/d",
