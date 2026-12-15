@@ -373,7 +373,11 @@ pub fn metadata_contents_lit() -> Parser {
     let add_token = Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
         let core = ParserContextCore::from_obj(args.pop().expect("the parser context"));
         let tokens =
-            lean_calls::lean::data::trie::insert(core.tokens().clone(), &s("%%%"), s("%%%"));
+            lean_obj::retype(slean_data::data::trie::insert(
+            lean_obj::retype(core.tokens().clone()),
+            &s("%%%"),
+            lean_obj::Value::into_obj(s("%%%")),
+        ));
         core.with_tokens(tokens).into_obj()
     });
     let add_token = add_token.into_obj();

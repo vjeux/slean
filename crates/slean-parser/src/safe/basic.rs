@@ -1886,12 +1886,13 @@ fn token_fn_aux(c: &ParserContext, s: ParserState) -> ParserState {
         raw_str_lit_fn_aux(i, c, set_pos(s, x.next(i)))
     } else {
         let ic = input_of(c);
-        let tk = lean_calls::lean::data::trie::match_prefix(
-            ic.input_string(),
-            c.to_parser_context_core().tokens(),
-            pos(i),
-            ic.end_pos().byte_idx(),
-        );
+        let tk: lean_types::Option<lean_obj::LString> =
+            lean_obj::retype(slean_data::data::trie::match_prefix(
+                ic.input_string(),
+                lean_obj::retype_ref(c.to_parser_context_core().tokens()),
+                pos(i),
+                ic.end_pos().byte_idx(),
+            ));
         ident_fn_aux(i, &tk, Name::anonymous(), true, c, s)
     }
 }
