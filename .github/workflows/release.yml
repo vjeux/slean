@@ -59,6 +59,10 @@ jobs:
         run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
       - if: runner.os == 'Linux'
         run: df -h / /mnt && sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && sudo mkdir -p /mnt/target && sudo chown "$USER" /mnt/target && df -h / /mnt
+      # Memory for the PGO build's links: the runner has 16 GB, and the first run lost its runner after
+      # 73 minutes of `release build` (Dec 15). 24 GB of swap on /mnt, and three jobs.
+      - if: runner.os == 'Linux'
+        run: sudo swapoff -a && sudo rm -f /mnt/swapfile && sudo fallocate -l 24G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && free -h
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit || github.sha }}
@@ -101,7 +105,7 @@ jobs:
         run: cargo xtask abi-gen --exports --decoders --lean-version "$LEAN"
       - if: inputs.lean_version != '4.36.0'
         run: cargo xtask abi-gen --exports --lean-version "$LEAN"
-      - run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --stock "$LEAN_SYSROOT"
+      - run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --stock "$LEAN_SYSROOT" --jobs 3
       - run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
       - if: always()
         run: df -h / && ls -l target/slean-release || true
