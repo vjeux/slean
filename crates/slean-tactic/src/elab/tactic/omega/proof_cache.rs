@@ -1,0 +1,383 @@
+//! Sharing in `omega`'s proof terms. Within one `omega` run, each proof below is built once and
+//! shared by every use:
+//! - each justification's proof, per atoms term;
+//! - each assumption's proof, per atoms term;
+//! - the atoms' `Coeffs` term, per atoms state;
+//! - each `toExpr` of an integer or a coefficient list.
+//!
+//! Lean's `omega` builds the same terms (spec 001 FR2: the same values) but rebuilds each per use.
+//! `Justification.proof` expands a justification DAG as a tree, and every leaf of the case split
+//! rebuilds its assumptions. `core/omega`'s `sub_abs_4` builds 15.8 million objects for 134,616
+//! distinct ones. The passes that walk the result (`mkLambdaFVars` at each case split, the
+//! auxiliary theorem's closure, the kernel) cache by object, so shared they walk each distinct
+//! subterm once.
+//!
+//! A run's caches live on a per-thread stack ([`with_run`]). Outside a run (another caller of the
+//! ported functions) nothing is cached. Every key keeps its objects alive, so no address is
+//! reused while it is in a cache.
+
+use lean_obj::{Int, Obj, Value};
+use lean_types::init::omega::constraint::Constraint;
+use lean_types::prelude::*;
+
+/// `Lean.Omega.Coeffs`: a `List Int`.
+type Coeffs = lean_types::List<Int>;
+use lean_types::lean::expr::Expr;
+use rustc_hash::FxHashMap;
+use std::cell::RefCell;
+
+/// An integer as a cache key: its value.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum IntKey {
+    Small(i64),
+    Big(bool, Vec<u64>),
+}
+
+fn int_key(i: &Int) -> IntKey {
+    match i.to_i64() {
+        Some(v) => IntKey::Small(v),
+        None => match i.parts() {
+            Some((neg, limbs)) => IntKey::Big(neg, limbs.to_vec()),
+            None => IntKey::Small(0),
+        },
+    }
+}
+
+fn coeffs_key(c: &Coeffs) -> Vec<IntKey> {
+    c.iter().map(int_key).collect()
+}
+
+/// The address of an object, its identity while the object is alive.
+fn addr(o: &Obj) -> usize {
+    o.addr()
+}
+
+#[derive(Default)]
+struct Run {
+    ints: FxHashMap<IntKey, Expr>,
+    coeffs: FxHashMap<Vec<IntKey>, Expr>,
+    constraints: FxHashMap<(Option<IntKey>, Option<IntKey>), Expr>,
+    /// The proofs built in MetaM ([`memo`]).
+    proofs: FxHashMap<Key, Entry>,
+    /// The case splits' hypotheses in scope, outermost first ([`in_branch`]).
+    branches: Vec<Expr>,
+    /// For cached proofs and the terms [`lambda_branch`] built, and each of their subterms, by
+    /// address (the term kept alive here): the deepest of the hypotheses in scope when it was
+    /// recorded that it contains, as its index in `branches` (-1: none). A hypothesis pushed later
+    /// can't occur in it, so [`lambda_branch`] skips it.
+    depths: FxHashMap<usize, (Expr, i32)>,
+}
+
+thread_local! {
+    static RUNS: RefCell<Vec<Run>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` as one `omega` run: the proofs it builds share their parts. A nested run has its own
+/// caches.
+pub fn with_run<R>(f: impl FnOnce() -> R) -> R {
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            RUNS.with(|r| {
+                r.borrow_mut().pop();
+            });
+        }
+    }
+    RUNS.with(|r| r.borrow_mut().push(Run::default()));
+    let _pop = Pop;
+    f()
+}
+
+fn with_top<R>(f: impl FnOnce(&mut Run) -> R) -> Option<R> {
+    RUNS.with(|r| r.borrow_mut().last_mut().map(f))
+}
+
+/// `build` once per value of `i` in the current run.
+pub fn int_expr(i: &Int, build: impl FnOnce() -> Expr) -> Expr {
+    let k = int_key(i);
+    if let Some(Some(e)) = with_top(|r| r.ints.get(&k).cloned()) {
+        return e;
+    }
+    let e = build();
+    with_top(|r| r.ints.insert(k, e.clone()));
+    e
+}
+
+/// `build` once per value of `c` in the current run.
+pub fn coeffs_expr(c: &Coeffs, build: impl FnOnce() -> Expr) -> Expr {
+    if with_top(|_| ()).is_none() {
+        return build();
+    }
+    let k = coeffs_key(c);
+    if let Some(Some(e)) = with_top(|r| r.coeffs.get(&k).cloned()) {
+        return e;
+    }
+    let e = build();
+    with_top(|r| r.coeffs.insert(k, e.clone()));
+    e
+}
+
+/// `build` once per value of `s` in the current run.
+pub fn constraint_expr(s: &Constraint, build: impl FnOnce() -> Expr) -> Expr {
+    use lean_types::init::omega::constraint::ConstraintApi;
+    if with_top(|_| ()).is_none() {
+        return build();
+    }
+    let k = (
+        s.lower_bound().get().map(int_key),
+        s.upper_bound().get().map(int_key),
+    );
+    if let Some(Some(e)) = with_top(|r| r.constraints.get(&k).cloned()) {
+        return e;
+    }
+    let e = build();
+    with_top(|r| r.constraints.insert(k, e.clone()));
+    e
+}
+
+/// A proof [`memo`] keeps, by the addresses of the objects it is the proof of (kept alive by its
+/// entry).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Key {
+    /// `Justification.proof v assumptions j`, by `j` and `v`.
+    Justification(usize, usize),
+    /// An assumption's delayed proof, by the closure and `v`.
+    Assumption(usize, usize),
+    /// `atomsCoeffs`, by the atoms state.
+    Atoms(usize),
+}
+
+impl Key {
+    pub fn justification(j: &Obj, v: &Expr) -> Key {
+        Key::Justification(addr(j), addr(v.as_obj()))
+    }
+    pub fn assumption(p: &Obj, v: &Expr) -> Key {
+        Key::Assumption(addr(p), addr(v.as_obj()))
+    }
+    pub fn atoms(state: &Obj) -> Key {
+        Key::Atoms(addr(state))
+    }
+}
+
+/// What each build of a [`memo`] proof after the first draws from the name generator.
+#[derive(Clone, Copy)]
+enum Draws {
+    /// Built once: the second build measures it.
+    Unknown,
+    /// This many fresh names.
+    Again(u64),
+    /// The build replaced the generator (another prefix): built every time.
+    Always,
+}
+
+struct Entry {
+    /// The objects the key's addresses are of.
+    _keep: Vec<Obj>,
+    term: Expr,
+    draws: Draws,
+}
+
+/// The name generator of the monad the proofs are built in: Lean's builds draw fresh names
+/// (`mkFreshId`, for the metavariables of `mkAppM` and instance synthesis), and the names drawn
+/// later must be the reference's (spec 001 FR1, FR3: the fresh names are hashed, and a hash order
+/// can show).
+pub trait FreshNames {
+    /// The generator's prefix and next index.
+    fn fresh_state(&mut self) -> (Obj, u64);
+    /// Draws `n` fresh names without using them.
+    fn skip_fresh(&mut self, n: u64);
+}
+
+/// The proof `build` gives for `key`, built once per run and shared. Lean builds it at every use:
+/// each later use draws from the name generator what Lean's build would. The second build is
+/// done (its term dropped) to measure that, and every later one skips that many names. A
+/// failure is not remembered. Outside a run, `build` is called.
+pub fn memo<M: FreshNames, E>(
+    m: &mut M,
+    key: Key,
+    keep: &[&Obj],
+    mut build: impl FnMut(&mut M) -> Result<Expr, E>,
+) -> Result<Expr, E> {
+    enum Hit {
+        NoRun,
+        Miss,
+        Measure(Expr),
+        Again(Expr, u64),
+        Always,
+    }
+    let hit = with_top(|r| match r.proofs.get(&key) {
+        None => Hit::Miss,
+        Some(e) => match e.draws {
+            Draws::Unknown => Hit::Measure(e.term.clone()),
+            Draws::Again(n) => Hit::Again(e.term.clone(), n),
+            Draws::Always => Hit::Always,
+        },
+    })
+    .unwrap_or(Hit::NoRun);
+    match hit {
+        Hit::NoRun | Hit::Always => build(m),
+        Hit::Again(t, n) => {
+            m.skip_fresh(n);
+            Ok(t)
+        }
+        Hit::Measure(t) => {
+            let (p0, i0) = m.fresh_state();
+            build(m)?;
+            let (p1, i1) = m.fresh_state();
+            let draws = if slean_leanobj::obj::name_eq(&p0, &p1) && i1 >= i0 {
+                Draws::Again(i1 - i0)
+            } else {
+                Draws::Always
+            };
+            with_top(|r| {
+                if let Some(e) = r.proofs.get_mut(&key) {
+                    e.draws = draws;
+                }
+            });
+            Ok(t)
+        }
+        Hit::Miss => {
+            let t = build(m)?;
+            with_top(|r| {
+                r.proofs.insert(
+                    key,
+                    Entry {
+                        _keep: keep.iter().map(|o| (*o).clone()).collect(),
+                        term: t.clone(),
+                        draws: Draws::Unknown,
+                    },
+                );
+                record_depths(r, &t);
+            });
+            Ok(t)
+        }
+    }
+}
+
+/// Records the deepest case-split hypothesis in scope that `e` and each of its subterms with free
+/// variables contains (its index in `branches`; -1: none), walking the subterms not recorded
+/// before, children first.
+fn record_depths(r: &mut Run, e: &Expr) -> i32 {
+    use slean_leanobj::obj::{ExprExt, ExprKind, ExprNode, name_eq};
+    let known = |r: &Run, x: &Expr| -> Option<i32> {
+        if !ExprNode::of(x).has_fvar() {
+            return Some(-1);
+        }
+        r.depths.get(&addr(x.as_obj())).map(|(_, d)| *d)
+    };
+    if let Some(d) = known(r, e) {
+        return d;
+    }
+    // (term, its children pushed)
+    let mut todo: Vec<(Expr, bool)> = vec![(e.clone(), false)];
+    while let Some((x, expanded)) = todo.pop() {
+        if known(r, &x).is_some() {
+            continue;
+        }
+        let n = ExprNode::of(&x);
+        let kids: Vec<&Expr> = match n.kind {
+            ExprKind::App => vec![n.expr(0), n.expr(1)],
+            ExprKind::Lambda | ExprKind::Pi => vec![n.expr(1), n.expr(2)],
+            ExprKind::Let => vec![n.expr(1), n.expr(2), n.expr(3)],
+            ExprKind::MData => vec![n.expr(1)],
+            ExprKind::Proj => vec![n.expr(2)],
+            _ => vec![],
+        };
+        if !expanded && kids.iter().any(|k| known(r, k).is_none()) {
+            todo.push((x.clone(), true));
+            for k in kids {
+                if known(r, k).is_none() {
+                    todo.push((k.clone(), false));
+                }
+            }
+            continue;
+        }
+        let mut d = kids
+            .iter()
+            .map(|k| known(r, k).unwrap_or(-1))
+            .max()
+            .unwrap_or(-1);
+        if n.kind == ExprKind::FVar
+            && let Some(i) = r
+                .branches
+                .iter()
+                .position(|h| name_eq(h.fvar_name(), x.fvar_name()))
+        {
+            d = d.max(i as i32);
+        }
+        r.depths.insert(addr(x.as_obj()), (x.clone(), d));
+    }
+    known(r, e).unwrap_or(-1)
+}
+
+/// Runs `f` in the case split's branch that assumes `h`.
+pub fn in_branch<R>(h: &Expr, f: impl FnOnce() -> R) -> R {
+    struct Pop(bool);
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            if self.0 {
+                with_top(|r| r.branches.pop());
+            }
+        }
+    }
+    let pushed = with_top(|r| r.branches.push(h.clone())).is_some();
+    let _pop = Pop(pushed);
+    f()
+}
+
+/// `mkLambdaFVars #[h] e` for the hypothesis `h : ty` (named `n`) of the innermost branch, which
+/// `e` (its proof of `False`) mentions: `.lam n ty.headBeta (e.abstract #[h]) .default`, as Lean\'s
+/// `mkBinding` gives it for a local hypothesis and a term without metavariables. The parts of `e`
+/// cached before `h` was assumed are not walked: they can't contain it. `None` outside a run, or
+/// with metavariables (the caller then calls `mkLambdaFVars`).
+pub fn lambda_branch(
+    n: &lean_types::init::prelude::Name,
+    ty: &Expr,
+    h: &Expr,
+    e: &Expr,
+) -> Option<Expr> {
+    use slean_leanobj::obj::{ExprExt, ExprKind, ExprNode, mk_bvar, name_eq};
+    if e.has_mvar() || ty.has_mvar() {
+        return None;
+    }
+    let (d, depths) = with_top(|r| {
+        let d = r.branches.len() as i32 - 1;
+        let top = r.branches.last().cloned();
+        (d, top, std::mem::take(&mut r.depths))
+    })
+    .and_then(|(d, top, depths)| match top {
+        Some(t) if name_eq(t.fvar_name(), h.fvar_name()) => Some((d, depths)),
+        _ => {
+            with_top(|r| r.depths = depths);
+            None
+        }
+    })?;
+    let keep = |m: &Expr, _: u32| {
+        let mn = ExprNode::of(m);
+        (!mn.has_fvar() && !mn.has_mvar())
+            || depths.get(&addr(m.as_obj())).is_some_and(|(_, k)| *k < d)
+    };
+    let body = slean_leanobj::replace::replace_keeping(e, keep, |m, offset| {
+        let mn = ExprNode::of(m);
+        if !mn.has_fvar() && !mn.has_mvar() {
+            return Some(m.clone());
+        }
+        if mn.kind == ExprKind::FVar && name_eq(h.fvar_name(), m.fvar_name()) {
+            return Some(mk_bvar(&lean_obj::Nat::from_u64(offset as u64).into_obj()));
+        }
+        None
+    });
+    let ty = slean_data::vocab::expr2::head_beta(ty.clone());
+    let lam = Expr::lam(
+        n.clone(),
+        ty,
+        body,
+        lean_types::lean::expr::BinderInfo::Default,
+    );
+    // Its new parts recorded, so that the outer branches skip what does not mention theirs.
+    with_top(|r| {
+        r.depths = depths;
+        record_depths(r, &lam);
+    });
+    Some(lam)
+}

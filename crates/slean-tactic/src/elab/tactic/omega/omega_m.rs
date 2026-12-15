@@ -348,10 +348,38 @@ pub fn atoms_list(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
     slean_meta::app_builder::exports::mk_list_lit(meta(m), int_ty(), List::from_vec(xs))
 }
 
-/// `atomsCoeffs`: the atoms as a `Coeffs`.
+/// `atomsCoeffs`: the atoms as a `Coeffs`, built once per atoms state in an `omega` run
+/// ([`super::proof_cache`]).
 pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
-    let l = atoms_list(m)?;
-    Ok(Expr::app(cnst(&NAME_COEFFS_OF_LIST, vec![]), l))
+    let st = m.inner_mut().get_state().into_obj();
+    let key = super::proof_cache::Key::atoms(&st);
+    super::proof_cache::memo(m, key, &[&st], |m| {
+        let l = atoms_list(m)?;
+        Ok(Expr::app(cnst(&NAME_COEFFS_OF_LIST, vec![]), l))
+    })
+}
+
+/// The core state's name generator (`Core.State.ngen`).
+impl super::proof_cache::FreshNames for OmegaM<'_> {
+    fn fresh_state(&mut self) -> (Obj, u64) {
+        use lean_types::init::meta_types::NameGeneratorApi;
+        use lean_types::lean::core_m::StateApi;
+        let g = meta(self).inner().with_state(|s| s.ngen().clone());
+        let idx = g.idx().to_small().map_or(u64::MAX, |i| i as u64);
+        (g.name_prefix().clone().into_obj(), idx)
+    }
+    fn skip_fresh(&mut self, n: u64) {
+        use lean_types::init::meta_types::NameGeneratorApi;
+        use lean_types::lean::core_m::StateApi;
+        if n == 0 {
+            return;
+        }
+        meta(self).inner_mut().state().update(|s| {
+            let g = s.ngen().clone();
+            let next = Nat::add(g.idx(), &Nat::from_u64(n));
+            s.with_ngen(g.with_idx(next))
+        });
+    }
 }
 
 fn app(f: &ConstName, us: Vec<Level>, args: Vec<Expr>) -> Expr {

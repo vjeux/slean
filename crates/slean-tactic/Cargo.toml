@@ -7,6 +7,10 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# omega's proof-term caches (olean/db, the coordinator's omega track).
+rustc-hash = { workspace = true }
+# spec 007: SLEAN_DEBUG=omega-check.
+slean-config = { path = "../slean-config" }
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../slean-init" }
 slean-hash = { path = "../slean-hash" }

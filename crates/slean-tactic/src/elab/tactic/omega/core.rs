@@ -354,17 +354,37 @@ fn meta_of<'m, 'a>(m: &'m mut OmegaM<'a>) -> &'m mut MetaM<'a> {
         .inner_mut()
 }
 
-/// `Justification.proof v assumptions j`: the proof that `s.sat' c v = true`.
+/// `Justification.proof v assumptions j`: the proof that `s.sat' c v = true`, built once per
+/// justification and atoms term in an `omega` run ([`super::proof_cache`]: Lean's builds the same
+/// term once per use, expanding the justification DAG as a tree).
 pub fn justification_proof(
     m: &mut OmegaM<'_>,
     v: &Expr,
     assumptions: &LArray<Obj>,
     j: &Justification,
 ) -> MetaResult<Expr> {
+    use super::proof_cache::{Key, memo};
+    memo(
+        m,
+        Key::justification(j.as_obj(), v),
+        &[j.as_obj(), v.as_obj()],
+        |m| justification_proof_uncached(m, v, assumptions, j),
+    )
+}
+
+fn justification_proof_uncached(
+    m: &mut OmegaM<'_>,
+    v: &Expr,
+    assumptions: &LArray<Obj>,
+    j: &Justification,
+) -> MetaResult<Expr> {
+    use super::proof_cache::{Key, memo};
     use lean_types::lean::elab::tactic::omega::core::JustificationView as J;
     match j.view() {
         J::Assumption { i, .. } => match assumptions.get(calls::nat_to_usize(i)) {
-            Some(p) => run_proof(m, p),
+            Some(p) => memo(m, Key::assumption(p, v), &[p, v.as_obj()], |m| {
+                run_proof(m, p)
+            }),
             None => {
                 calls::lean_panic("index out of bounds");
                 Ok(lean_types::lean::expr::Expr::bvar(Nat::small(0)))
@@ -1177,23 +1197,27 @@ static OPTION_SOME_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
 
 /// `toExpr (i : Int)` (`instToExprInt`).
 fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
-    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
-    lean_types::lean::expr::Expr::from_obj(
-        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-            .apply1(i.clone().into_obj()),
-    )
+    super::proof_cache::int_expr(i, || {
+        let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
+        lean_types::lean::expr::Expr::from_obj(
+            Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
+                .apply1(i.clone().into_obj()),
+        )
+    })
 }
 
 /// `toExpr (c : List Int)` (`List.toExprAux` with `ToExpr (List Int)`'s `nil` and `cons`).
 pub(crate) fn coeffs_to_expr(c: &Coeffs) -> lean_types::lean::expr::Expr {
     use lean_types::lean::expr::Expr;
-    let items: Vec<Int> = c.iter().cloned().collect();
-    items
-        .iter()
-        .rev()
-        .fold(LIST_NIL_INT.get().clone(), |acc, a| {
-            Expr::app(Expr::app(LIST_CONS_INT.get().clone(), int_to_expr(a)), acc)
-        })
+    super::proof_cache::coeffs_expr(c, || {
+        let items: Vec<Int> = c.iter().cloned().collect();
+        items
+            .iter()
+            .rev()
+            .fold(LIST_NIL_INT.get().clone(), |acc, a| {
+                Expr::app(Expr::app(LIST_CONS_INT.get().clone(), int_to_expr(a)), acc)
+            })
+    })
 }
 
 /// `toExpr (o : Option Int)`.
@@ -1232,13 +1256,15 @@ pub fn linear_combo_to_expr(
 /// `toExpr s` (`instToExprConstraint`).
 pub fn constraint_to_expr(s: &Constraint) -> lean_types::lean::expr::Expr {
     use lean_types::lean::expr::Expr;
-    Expr::app(
+    super::proof_cache::constraint_expr(s, || {
         Expr::app(
-            CONSTRAINT_MK.get().clone(),
-            option_int_to_expr(s.lower_bound()),
-        ),
-        option_int_to_expr(s.upper_bound()),
-    )
+            Expr::app(
+                CONSTRAINT_MK.get().clone(),
+                option_int_to_expr(s.lower_bound()),
+            ),
+            option_int_to_expr(s.upper_bound()),
+        )
+    })
 }
 
 /// `instToExprLinearCombo`: its `toExpr` the ported lambda over `instToExprInt`.

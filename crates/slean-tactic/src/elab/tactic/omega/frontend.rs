@@ -1693,8 +1693,54 @@ pub fn omega(
 ) -> MetaResult<()> {
     let g2 = g.clone();
     m.with_mvar_context(g, move |m| {
+        use lean_types::init::meta_types::NameGeneratorApi;
+        use lean_types::lean::core_m::StateApi;
         let mp = meta_problem_trivial().with_facts(facts);
-        let prf: Expr = super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))?;
+        // With a trace class enabled, nothing is shared: Lean's repeated builds repeat their trace
+        // messages.
+        let tracing = slean_core::rt::core_m::CoreOps::options(m.core()).has_trace();
+        // spec 001 FR2: with `SLEAN_DEBUG=omega-check`, the proof is first built without sharing,
+        // and the whole core and Meta state then put back: the shared build must give the same term
+        // and leave the name generator where it left it.
+        let check = if slean_config::debug("omega-check") && !tracing {
+            let core0 = m.inner().with_state(|s| s.clone());
+            let meta0 = m.with_state(|s| s.clone());
+            let mp = mp.clone();
+            let plain: Expr = super::omega_m::run(m, cfg.clone(), move |m| omega_impl(m, mp))?;
+            let ngen = m.inner().with_state(|s| s.ngen().clone());
+            m.inner_mut().state().update(|_| core0);
+            m.state().update(|_| meta0);
+            Some((plain, ngen))
+        } else {
+            None
+        };
+        // One run: its proofs share their parts (`proof_cache`).
+        let prf: Expr = if tracing {
+            super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))?
+        } else {
+            super::proof_cache::with_run(|| {
+                super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))
+            })?
+        };
+        if let Some((plain, ngen)) = check {
+            let now = m.inner().with_state(|s| s.ngen().clone());
+            let same_names = now.idx() == ngen.idx()
+                && slean_leanobj::obj::name_eq(
+                    now.name_prefix().as_obj(),
+                    ngen.name_prefix().as_obj(),
+                );
+            if !calls::expr_equal(&prf, &plain) || !same_names {
+                let what = if same_names {
+                    "the proof built with shared parts differs from the one built without"
+                } else {
+                    "the build with shared parts drew another number of fresh names"
+                };
+                return throw_error(
+                    m,
+                    calls::string_to_message_data(&format!("omega-check: {what}")),
+                );
+            }
+        }
         calls::assign(m, &g2, prf);
         Ok(())
     })
@@ -1799,14 +1845,21 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
                         .clone()
                         .with_facts(List::from_vec(vec![h1.clone()]))
                         .with_disjunctions(t.clone());
-                    let (m1, n) = process_facts(m, m1)?;
-                    if !n.is_zero() {
-                        let p1 = omega_impl(m, m1)?;
-                        let p1 = calls::mk_lambda_fvars(meta(m), &[h1.clone()], p1)?;
-                        Ok(Some(p1))
-                    } else {
-                        Ok(None)
-                    }
+                    super::proof_cache::in_branch(&h1, || {
+                        let (m1, n) = process_facts(m, m1)?;
+                        if !n.is_zero() {
+                            let p1 = omega_impl(m, m1)?;
+                            let p1 =
+                                match super::proof_cache::lambda_branch(N_H1.get(), &ty1, &h1, &p1)
+                                {
+                                    Some(l) => l,
+                                    None => calls::mk_lambda_fvars(meta(m), &[h1.clone()], p1)?,
+                                };
+                            Ok(Some(p1))
+                        } else {
+                            Ok(None)
+                        }
+                    })
                 },
                 false,
                 "",
@@ -1825,8 +1878,13 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
                         .clone()
                         .with_facts(List::from_vec(vec![h2.clone()]))
                         .with_disjunctions(t.clone());
-                    let p2 = omega_impl(m, m2)?;
-                    let p2 = calls::mk_lambda_fvars(meta(m), &[h2.clone()], p2)?;
+                    let p2 = super::proof_cache::in_branch(&h2, || {
+                        let p2 = omega_impl(m, m2)?;
+                        match super::proof_cache::lambda_branch(N_H2.get(), &ty2, &h2, &p2) {
+                            Some(l) => Ok(l),
+                            None => calls::mk_lambda_fvars(meta(m), &[h2.clone()], p2),
+                        }
+                    })?;
                     Ok(slean_data::vocab::expr::mk_app_n(
                         cnst(&N_OR_ELIM, vec![]),
                         &LArray::from_vec(vec![
@@ -1851,6 +1909,11 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
     }
 }
 
+/// `isTracingEnabledFor `omega`: what `trace[omega]` checks before building its message.
+fn tracing_omega(m: &mut OmegaM<'_>) -> bool {
+    slean_core::rt::trace::is_tracing_enabled_for(meta(m).core(), N_TRACE_OMEGA.get())
+}
+
 /// `omegaImpl m`: processes the facts, runs the omega algorithm, and splits disjunctions while
 /// no contradiction is found.
 pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
@@ -1860,29 +1923,34 @@ pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
         return throw_error(meta(m), calls::string_to_message_data("failed"));
     }
     let prob = p.problem().clone();
-    let atoms = super::omega_m::atoms_list(m)?;
-    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
-        slean_core::m!(
-            "Extracted linear arithmetic problem:\nAtoms: ",
-            atoms.clone(),
-            "\n",
-            super::core::problem_msg(&prob)
-        )
-    })?;
+    // `trace[omega] m!"… {← atomsList} …"`: the atoms listed only when the class is enabled.
+    if tracing_omega(m) {
+        let atoms = super::omega_m::atoms_list(m)?;
+        slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+            slean_core::m!(
+                "Extracted linear arithmetic problem:\nAtoms: ",
+                atoms.clone(),
+                "\n",
+                super::core::problem_msg(&prob)
+            )
+        })?;
+    }
     let prob2 = if prob.possible() {
         super::core::elimination(m, prob)?
     } else {
         prob
     };
-    let atoms = super::omega_m::atoms_list(m)?;
-    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
-        slean_core::m!(
-            "After elimination:\nAtoms: ",
-            atoms.clone(),
-            "\n",
-            super::core::problem_msg(&prob2)
-        )
-    })?;
+    if tracing_omega(m) {
+        let atoms = super::omega_m::atoms_list(m)?;
+        slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+            slean_core::m!(
+                "After elimination:\nAtoms: ",
+                atoms.clone(),
+                "\n",
+                super::core::problem_msg(&prob2)
+            )
+        })?;
+    }
     if prob2.possible() {
         return split_disjunction(m, p);
     }
@@ -1902,10 +1970,14 @@ pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let prf = meta(m).instantiate_mvars(prf);
-    let prf_ty = meta(m).infer_type(prf.clone())?;
-    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
-        slean_core::m!("omega found a contradiction, proving ", prf_ty.clone())
-    })?;
+    // `trace[omega] m!"… {← inferType prf}"`: the type inferred only when the class is enabled
+    // (it walked every leaf's proof, a cache key the size of the proof).
+    if tracing_omega(m) {
+        let prf_ty = meta(m).infer_type(prf.clone())?;
+        slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+            slean_core::m!("omega found a contradiction, proving ", prf_ty.clone())
+        })?;
+    }
     Ok(prf)
 }
 

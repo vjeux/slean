@@ -514,6 +514,10 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
+        "omega-check",
+        "Each `omega` proof is built a second time without shared parts, and the two must be the same term (spec 001 FR2).",
+    ),
+    e(
         "cranelift-verify",
         "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
     ),
