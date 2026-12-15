@@ -1379,13 +1379,15 @@ struct Bar {
 /// The bars of `import Lean`, from v4.36.0-slean.1.3.1 (olean/db, Dec 14): with a cold cache it
 /// fills the whole Lean core, 47-58 s user and 3.8-4.4 GB on quiet machines (56.6 s and 3.0 GiB
 /// in its release verify, on a shared machine at load 172: user time grows with the load), and
-/// warm it takes about 0.2 s and 1 GB. No release does worse.
+/// warm it takes about 0.2 s and 1 GB. No release does worse. On macOS a warm import took 2.5 s
+/// user and 1.7 GB on a macos-15 runner (the release-macos workflow, Dec 14), so its warm bar is
+/// 4 s until that gap with Linux closes.
 const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
 };
 const WARM_IMPORT_BAR: Bar = Bar {
-    user_s: 1.0,
+    user_s: if cfg!(target_os = "macos") { 4.0 } else { 1.0 },
     rss_mib: 2048,
 };
 
