@@ -114,6 +114,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child processes of slean-image's build-epoch test.",
     ),
     e(
+        "SLEAN_INTERNAL_EPOCH_DIR",
+        "The directory of slean-image's build-epoch test's links (`lake`, and the wrappers `perf` and `lean`).",
+    ),
+    e(
         "SLEAN_INTERNAL_MEMCHECK_CHILD",
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),

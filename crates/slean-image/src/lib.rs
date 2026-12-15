@@ -2121,15 +2121,35 @@ fn proc_stat_fields(pid: &str) -> Option<Vec<String>> {
     Some(rest.split_whitespace().map(str::to_owned).collect())
 }
 
-/// This process's parent when it is Lake: its pid and start time (clock ticks since boot).
+/// The Lake process this process was started by, its pid and start time (clock ticks since boot):
+/// its parent, or an ancestor through up to three wrappers (`perf stat`, `timeout`, `nice`, a
+/// shell script, which may be named `lean`), never past a language server (`lean --server`: its
+/// file workers are not one build).
+/// spec 011 FR12: a per-module `perf stat` around each `lean` hid Lake, and with it every rule of a
+/// Lake build (one save at a time, the same-build check, fresh outputs).
 fn lake_parent() -> Option<(String, String)> {
-    let ppid = proc_stat_fields("self")?.get(1)?.clone();
-    let comm = std::fs::read_to_string(format!("/proc/{ppid}/comm")).ok()?;
-    if comm.trim_end() != "lake" {
-        return None;
+    let mut pid = proc_stat_fields("self")?.get(1)?.clone();
+    for _ in 0..4 {
+        let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+        match comm.trim_end() {
+            "lake" => {
+                let start = proc_stat_fields(&pid)?.get(19)?.clone();
+                return Some((pid, start));
+            }
+            "lean" => {
+                let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+                if cmdline.split(|&b| b == 0).any(|a| a == b"--server") {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+        pid = proc_stat_fields(&pid)?.get(1)?.clone();
+        if pid == "0" || pid == "1" {
+            return None;
+        }
     }
-    let start = proc_stat_fields(&ppid)?.get(19)?.clone();
-    Some((ppid, start))
+    None
 }
 
 /// When the Lake build this process belongs to started (seconds since the epoch), when its parent
@@ -2333,7 +2353,9 @@ mod epoch_tests {
 
     /// spec 011 FR12: the build of a process started by Lake is Lake's (its pid first); a process
     /// whose parent is not Lake has none. The test runs itself as `lake` (a symbolic link of that
-    /// name to its binary), which runs it once more as the child.
+    /// name to its binary), which runs it once more as the child: directly, through wrappers named
+    /// `perf` and `lean` (Lake still found), and through `lean --server` (not: a language server's
+    /// file workers are not one build).
     #[test]
     #[cfg(target_os = "linux")]
     fn build_epoch_names_a_lake_parent_only() {
@@ -2346,30 +2368,54 @@ mod epoch_tests {
                 .output()
                 .unwrap()
         };
+        let epoch_of = |child: std::process::Output| -> String {
+            let out = String::from_utf8_lossy(&child.stdout).to_string();
+            out.lines()
+                .find_map(|l| l.split_once("EPOCH:").map(|(_, e)| e.to_string()))
+                .unwrap_or_else(|| {
+                    panic!("no line: {out} {}", String::from_utf8_lossy(&child.stderr))
+                })
+        };
         match std::env::var("SLEAN_INTERNAL_EPOCH_ROLE").as_deref() {
             Ok("child") => println!("\nEPOCH:{}", build_epoch().unwrap_or_default()),
+            // a process between Lake and `lean` (`perf stat`, a shell): passes the child's line on
+            Ok("wrapper") => println!("\nEPOCH:{}", epoch_of(run(&me, "child"))),
             Ok("lake") => {
-                let child = run(&me, "child");
-                let out = String::from_utf8_lossy(&child.stdout);
-                let epoch = out
-                    .lines()
-                    .find_map(|l| l.split_once("EPOCH:").map(|(_, e)| e))
-                    .unwrap_or_else(|| {
-                        panic!("no line: {out} {}", String::from_utf8_lossy(&child.stderr))
-                    });
-                assert!(
-                    epoch.starts_with(&format!("lake {} ", std::process::id())),
-                    "{epoch:?}"
-                );
+                let lake = format!("lake {} ", std::process::id());
+                let epoch = epoch_of(run(&me, "child"));
+                assert!(epoch.starts_with(&lake), "{epoch:?}");
+                // through wrappers (`perf stat`; a toolchain's `bin/lean` script), still this build
+                let dir = PathBuf::from(std::env::var("SLEAN_INTERNAL_EPOCH_DIR").unwrap());
+                for wrapper in ["perf", "lean"] {
+                    let epoch = epoch_of(run(&dir.join(wrapper), "wrapper"));
+                    assert!(epoch.starts_with(&lake), "through {wrapper}: {epoch:?}");
+                }
+                // not past a language server (`lean --server`, here its first argument)
+                let server = {
+                    use std::os::unix::process::CommandExt;
+                    std::process::Command::new(dir.join("lean"))
+                        .arg0("--server")
+                        .args(["--exact", this, "--nocapture", "--test-threads=1"])
+                        .env("SLEAN_INTERNAL_EPOCH_ROLE", "wrapper")
+                        .output()
+                        .unwrap()
+                };
+                assert_eq!(epoch_of(server), "", "through lean --server");
             }
             _ => {
                 assert_eq!(build_epoch(), None, "a test's parent is not Lake");
                 let dir = std::env::temp_dir().join(format!("slean-epoch-{}", std::process::id()));
                 std::fs::create_dir_all(&dir).unwrap();
-                let lake = dir.join("lake");
-                let _ = std::fs::remove_file(&lake);
-                std::os::unix::fs::symlink(&me, &lake).unwrap();
-                let out = run(&lake, "lake");
+                for name in ["lake", "perf", "lean"] {
+                    let _ = std::fs::remove_file(dir.join(name));
+                    std::os::unix::fs::symlink(&me, dir.join(name)).unwrap();
+                }
+                let out = std::process::Command::new(dir.join("lake"))
+                    .args(["--exact", this, "--nocapture", "--test-threads=1"])
+                    .env("SLEAN_INTERNAL_EPOCH_ROLE", "lake")
+                    .env("SLEAN_INTERNAL_EPOCH_DIR", &dir)
+                    .output()
+                    .unwrap();
                 std::fs::remove_dir_all(&dir).unwrap();
                 assert!(
                     out.status.success(),
