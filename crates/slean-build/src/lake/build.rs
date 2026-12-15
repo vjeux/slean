@@ -646,6 +646,13 @@ pub struct Plan {
     /// root package's module jobs so far, the `SLEAN_TUNE=fork-server-start`th of which starts it.
     fork_server: std::sync::Arc<OnceLock<Option<std::sync::Arc<super::fork_server::ForkServer>>>>,
     fork_jobs: AtomicUsize,
+    /// spec 015 FR21, spec 031 FR18: for each module, Lake's `import dynlibs` trace when it mixes in
+    /// shared libraries Lake built (`None`: none, the empty trace native precompilation leaves).
+    import_dynlibs: Vec<Option<BuildTrace>>,
+    /// The libraries whose shared libraries (Lake built them) those traces mix in: a native build
+    /// rebuilds none of their modules, since Lake would link the library again
+    /// (`lake_dynlibs_fresh`).
+    pub lake_dynlib_libs: std::collections::BTreeSet<(usize, usize)>,
 }
 
 /// A library's static archive (`LeanLib.recBuildStatic` without exports, spec 031 FR28): `ar`
@@ -742,6 +749,56 @@ fn map_bounded<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
             .flat_map(|h| h.join().expect("a header reader panicked"))
             .collect()
     })
+}
+
+/// `LeanLib.precompileModules`: the package's or the library's.
+fn lib_precompile_modules(p: &super::workspace::Package, l: &LeanLibConfig) -> bool {
+    p.config.precompile_modules || l.precompile_modules
+}
+
+/// `LeanLib.shouldPrecompile`: its modules precompiled, or `precompileLibrary`.
+fn lib_should_precompile(p: &super::workspace::Package, l: &LeanLibConfig) -> bool {
+    lib_precompile_modules(p, l) || l.precompile_library
+}
+
+/// `LeanLib.precompileImports` (what `Module.shouldPrecompileImports` reads): precompiled modules,
+/// or the package's or the library's `precompileImports`.
+fn lib_precompile_imports(p: &super::workspace::Package, l: &LeanLibConfig) -> bool {
+    lib_precompile_modules(p, l) || p.config.lean.precompile_imports || l.lean.precompile_imports
+}
+
+/// `System.Platform`'s shared library extension (`sharedLibExt`).
+fn shared_lib_ext() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "dylib"
+    } else if cfg!(windows) {
+        "dll"
+    } else {
+        "so"
+    }
+}
+
+/// `Module.dynlibFile`: the module's own shared library, in its package's `leanLibDir`.
+fn module_dynlib_file(p: &super::workspace::Package, module: &Name) -> PathBuf {
+    let stem = super::mangle::module_initialization_stem(module, p.id().as_deref());
+    p.lean_lib_dir()
+        .join(format!("{stem}.{}", shared_lib_ext()))
+}
+
+/// `LeanLib.sharedLibFile`: the library's shared library (`nameToSharedLib libName`), in its
+/// package's `sharedLibDir`.
+fn lib_shared_file(p: &super::workspace::Package, l: &LeanLibConfig) -> PathBuf {
+    let name = if l.lib_name.is_empty() {
+        super::mangle::module_initialization_stem(&l.name, p.id().as_deref())
+    } else {
+        l.lib_name.clone()
+    };
+    let file = if cfg!(windows) {
+        format!("{name}.dll")
+    } else {
+        format!("lib{name}.{}", shared_lib_ext())
+    };
+    join(&p.build_dir(), &p.config.native_lib_dir).join(file)
 }
 
 /// spec 015 FR21: whether Lake built shared libraries for package `p`: a `.so`, `.dylib` or `.dll`
@@ -1528,14 +1585,136 @@ impl Plan {
             failures: Default::default(),
             fork_server: Default::default(),
             fork_jobs: AtomicUsize::new(0),
+            import_dynlibs: Vec::new(),
+            lake_dynlib_libs: Default::default(),
         };
         if let Some(f) = fetch {
             plan.fetch_build_caches(f)?;
         }
         plan.check_supported()?;
         plan.check_acyclic()?;
+        plan.compute_import_dynlibs()?;
         plan.compute_extra_deps()?;
         Ok(plan)
+    }
+
+    /// Lake's `Module.imports`: the workspace modules among module `i`'s direct imports, in the
+    /// header's order.
+    fn direct_imports(&self, i: usize) -> Vec<usize> {
+        let mut out: Vec<usize> = Vec::new();
+        for j in self.inputs[i].imports.iter().filter_map(|(_, r)| *r) {
+            if !out.contains(&j) {
+                out.push(j);
+            }
+        }
+        out
+    }
+
+    /// `collectImportsAux` (Lake/Build/Module.lean): module `i`'s `transImports` (`trans`: every
+    /// transitive import) or `precompileImports` (those of libraries that `shouldPrecompile`), in
+    /// Lake's order: each direct import's own, then the import itself, each module once.
+    fn collect_imports(
+        &self,
+        i: usize,
+        trans: bool,
+        memo: &mut HashMap<(usize, bool), std::rc::Rc<Vec<usize>>>,
+    ) -> std::rc::Rc<Vec<usize>> {
+        if let Some(v) = memo.get(&(i, trans)) {
+            return v.clone();
+        }
+        let mut set: Vec<usize> = Vec::new();
+        let mut seen: HashSet<usize> = HashSet::new();
+        for j in self.direct_imports(i) {
+            for &k in self.collect_imports(j, trans, memo).iter() {
+                if seen.insert(k) {
+                    set.push(k);
+                }
+            }
+            let m = &self.modules[j];
+            let p = &self.ws.packages[m.pkg];
+            if (trans || lib_should_precompile(p, &p.config.lean_libs[m.lib])) && seen.insert(j) {
+                set.push(j);
+            }
+        }
+        let set = std::rc::Rc::new(set);
+        memo.insert((i, trans), set.clone());
+        set
+    }
+
+    /// spec 015 FR21, spec 031 FR18: each module's `import dynlibs` as Lake's
+    /// `Module.recFetchPreSetup` mixes it in (`fetchImportLibs`: each imported library's shared
+    /// library once, or each imported module's own when the module's library precompiles its
+    /// modules), for the shared libraries Lake built (here, by Lean's Lake, or in a downloaded
+    /// archive whose traces and hashes unpacking keeps): each one's hash, from its `.hash` file. A
+    /// natively precompiled library has no shared library, and native precompilation leaves it
+    /// out. `Err` when a shared library Lake built has no hash.
+    fn compute_import_dynlibs(&mut self) -> Result<(), String> {
+        let built: Vec<bool> = self
+            .ws
+            .packages
+            .iter()
+            .map(lake_built_shared_libraries)
+            .collect();
+        if !built.iter().any(|b| *b) {
+            return Ok(());
+        }
+        let mut memo = HashMap::new();
+        let mut out: Vec<Option<BuildTrace>> = vec![None; self.modules.len()];
+        let mut used = std::collections::BTreeSet::new();
+        for (i, slot) in out.iter_mut().enumerate() {
+            let m = &self.modules[i];
+            let p = &self.ws.packages[m.pkg];
+            let l = &p.config.lean_libs[m.lib];
+            let precompile_modules = lib_precompile_modules(p, l);
+            let precompile_imports = lib_precompile_imports(p, l);
+            let imps = self.collect_imports(i, precompile_imports, &mut memo);
+            let mut libs: HashSet<&Name> = HashSet::new();
+            let mut files: Vec<(usize, usize, PathBuf)> = Vec::new();
+            for &j in imps.iter() {
+                let mj = &self.modules[j];
+                let pj = &self.ws.packages[mj.pkg];
+                let lj = &pj.config.lean_libs[mj.lib];
+                if libs.contains(&lj.name) {
+                    continue;
+                }
+                if l.name == lj.name {
+                    // The library as a whole includes the module itself.
+                    if precompile_modules {
+                        files.push((mj.pkg, mj.lib, module_dynlib_file(pj, &mj.name)));
+                    }
+                } else if precompile_imports || lib_should_precompile(pj, lj) {
+                    files.push((mj.pkg, mj.lib, lib_shared_file(pj, lj)));
+                    libs.insert(&lj.name);
+                }
+            }
+            let mut trace = BuildTrace::nil("import dynlibs");
+            let mut any = false;
+            for (pk, lb, file) in files {
+                if !built[pk] {
+                    continue;
+                }
+                let hash_file = PathBuf::from(format!("{}.hash", file.display()));
+                let hash = std::fs::read_to_string(&hash_file)
+                    .ok()
+                    .and_then(|s| Hash::from_hex(s.trim()))
+                    .ok_or_else(|| {
+                        format!(
+                            "{}: a shared library Lake built has no hash ({})",
+                            m.name,
+                            hash_file.display()
+                        )
+                    })?;
+                trace = trace.mix(BuildTrace::of_hash(hash, file.display().to_string()));
+                used.insert((pk, lb));
+                any = true;
+            }
+            if any {
+                *slot = Some(trace);
+            }
+        }
+        self.import_dynlibs = out;
+        self.lake_dynlib_libs = used;
+        Ok(())
     }
 
     /// spec 031 FR29: the build caches Lake's `extraDep` job of each package the plan reaches would
@@ -2067,23 +2246,10 @@ impl Plan {
             .collect();
             // spec 015 FR21, spec 031 FR18: a library precompiled by a package whose shared
             // libraries Lake built (Lake's own build, Lean's Lake, or a downloaded archive's, whose
-            // traces unpacking keeps): its importers' traces mix them in, which native
-            // precompilation leaves out, so the native path would build every importer again
-            // (Aeneas's tests after a first build from source: 374 jobs on a no-op); Lake's own
-            // build replays them.
-            if !precompiled.is_empty() {
-                if p.build_dir().join(super::ARCHIVE_MARKER).exists() {
-                    bad.push(format!(
-                        "{} from a downloaded build archive",
-                        precompiled.join(", ")
-                    ));
-                } else if lake_built_shared_libraries(p) {
-                    bad.push(format!(
-                        "{} with shared libraries Lake built",
-                        precompiled.join(", ")
-                    ));
-                }
-            }
+            // traces and hashes unpacking keeps) is built natively too: its importers' traces mix
+            // in the hashes Lake recorded (`compute_import_dynlibs`), and a build that would
+            // rebuild one of its modules goes to Lake (`lake_dynlibs_fresh`), which links the
+            // library again.
             // spec 031 FR25: a precompiled library of a package that declares an `extern_lib`:
             // Lake links the library's native code into its shared libraries
             // (`Module.recBuildDynlib`), from a recipe only Lake evaluates.
@@ -2355,8 +2521,16 @@ impl Plan {
         let l = &p.config.lean_libs[m.lib];
         let input = &self.inputs[i];
         let deps = BuildTrace::nil("deps").mix(extra).mix(info.trace.clone());
+        // spec 015 FR21, spec 031 FR18: the shared libraries Lake built that the module's imports
+        // need (`compute_import_dynlibs`).
+        let import_dynlibs = self
+            .import_dynlibs
+            .get(i)
+            .cloned()
+            .flatten()
+            .unwrap_or_else(|| BuildTrace::nil("import dynlibs"));
         let libs = BuildTrace::nil("libs")
-            .mix(BuildTrace::nil("import dynlibs"))
+            .mix(import_dynlibs)
             .mix(BuildTrace::nil("package external libraries"))
             .mix(BuildTrace::nil("module dynlibs"))
             .mix(BuildTrace::nil("module plugins"));

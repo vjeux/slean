@@ -134,6 +134,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     let plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(&inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&plan)?;
+    lake_dynlibs_fresh(&plan)?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
     }
@@ -296,6 +297,7 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     )
     .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&plan)?;
+    lake_dynlibs_fresh(&plan)?;
     let [exe] = plan.exes.as_slice() else {
         return Err("exe: not one executable planned".into());
     };
@@ -475,22 +477,7 @@ fn artifact_cache_unconsulted(plan: &Plan) -> Result<(), String> {
         CacheUse::Lake => return Err("artifact cache".into()),
         CacheUse::Scopes(used) => used,
     };
-    let opts = BuildOptions {
-        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
-        rehash: false,
-        no_build: false,
-        verbose: false,
-        quiet: true,
-        dry_run: true,
-        silent: true,
-        lake_output: false,
-        lake_stderr: false,
-        ansi: false,
-        fail_lv: 3,
-        out_lv: None,
-        runner: None,
-    };
-    let report = plan.build(&opts);
+    let report = plan.build(&silent_dry_run());
     let pkg_of: std::collections::HashMap<String, usize> = plan
         .modules
         .iter()
@@ -511,6 +498,49 @@ fn artifact_cache_unconsulted(plan: &Plan) -> Result<(), String> {
         return Err("artifact cache: the root package has jobs to build".into());
     }
     Ok(())
+}
+
+/// A build that builds nothing and prints nothing: which modules and jobs a build would build
+/// (its report's failures).
+fn silent_dry_run() -> BuildOptions {
+    BuildOptions {
+        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        rehash: false,
+        no_build: false,
+        verbose: false,
+        quiet: true,
+        dry_run: true,
+        silent: true,
+        lake_output: false,
+        lake_stderr: false,
+        ansi: false,
+        fail_lv: 3,
+        out_lv: None,
+        runner: None,
+    }
+}
+
+/// spec 015 FR21, spec 031 FR18: a plan whose traces mix in shared libraries Lake built
+/// (`Plan::lake_dynlib_libs`) stays native only while none of those libraries' modules needs
+/// building (a silent dry run): Lake would link the library again, and its importers' traces
+/// would mix in the new library's hash, which a native build cannot know.
+fn lake_dynlibs_fresh(plan: &Plan) -> Result<(), String> {
+    if plan.lake_dynlib_libs.is_empty() {
+        return Ok(());
+    }
+    let report = plan.build(&silent_dry_run());
+    let stale = report.failed.iter().find(|n| {
+        plan.by_name.get(*n).is_some_and(|&i| {
+            let m = &plan.modules[i];
+            plan.lake_dynlib_libs.contains(&(m.pkg, m.lib))
+        })
+    });
+    match stale {
+        Some(n) => Err(format!(
+            "{n}: a module of a library whose shared libraries Lake built needs building"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Loads the workspace at `dir` when every package is configured by `lakefile.toml`: the
@@ -696,6 +726,7 @@ fn run_setup_file(
     let (ws, toolchain, manifest_missing) = load_toml_workspace(dir)?;
     artifact_cache_unused(&ws)?;
     let (plan, edited) = prepare_setup(ws, toolchain, path, header)?;
+    lake_dynlibs_fresh(&plan)?;
     if manifest_missing {
         create_manifest(dir, plan.ws.root())?;
     }
@@ -865,6 +896,7 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
                 pending.probe(libs, !inv.opts.no_build)
             })?;
             artifact_cache_unconsulted(&plan)?;
+            lake_dynlibs_fresh(&plan)?;
             Ok(plan)
         });
     let plan = match planned {
@@ -900,6 +932,7 @@ fn setup_file_through_lake(
         let (mut plan, edited) = prepare_setup(ws, tc, path, h).map_err(|d| d.why)?;
         // (`setupFile` builds the file's imports: what only Lake builds is built too.)
         probe_plan(&mut plan, &mut |libs| pending.probe(libs, true))?;
+        lake_dynlibs_fresh(&plan)?;
         Ok((plan, edited))
     });
     let (plan, edited) = match prepared {

@@ -207,6 +207,24 @@ fn comparable(o: &Outcome, ws: &Path) -> (i32, Vec<String>) {
     (o.code, lines)
 }
 
+/// [`comparable`]'s lines with each job's total blanked too (`[_/_]`): Lake's monitor prints a
+/// job that finishes early with the total registered so far (`✔ [0/3] Ran root:extraDep` in a
+/// build of 8 jobs), slean's native report knows it from the start; the last line still compares
+/// the totals (`Build completed successfully (8 jobs).`).
+fn without_totals((code, lines): (i32, Vec<String>)) -> (i32, Vec<String>) {
+    let mut lines: Vec<String> = lines
+        .into_iter()
+        .map(|l| match (l.find("[_/"), l.find(']')) {
+            (Some(a), Some(b)) if a + 3 < b && l[a + 3..b].bytes().all(|c| c.is_ascii_digit()) => {
+                format!("{}[_/_]{}", &l[..a], &l[b + 1..])
+            }
+            _ => l,
+        })
+        .collect();
+    lines.sort();
+    (code, lines)
+}
+
 fn count(o: &Outcome, word: &str) -> usize {
     o.out
         .lines()
@@ -1816,7 +1834,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             || (build.join(".slean-archive").is_file()
                 && build.join("lib/lean/note.txt").is_file()
                 && !build.join("lib/lean/fake.so").exists());
-        if comparable(&native, &native_ws) != comparable(&own, &own_ws)
+        if without_totals(comparable(&native, &native_ws))
+            != without_totals(comparable(&own, &own_ws))
             || native.code != 0
             || !path
                 .lines()
@@ -1841,6 +1860,89 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a dependency's build cache fetched natively, as Lake's own build fetches it (FR29)",
         bc_wrong.is_empty(),
         bc_wrong.join("\n\n"),
+    );
+    // 37. A precompiled library whose shared libraries Lake built (spec 015 FR21, spec 031 FR18):
+    // after Lake's own build (`SLEAN_OFF=lake-native`, `.so` files and their hashes), a no-op is
+    // native and builds nothing; an edited importer is rebuilt natively, its trace mixing in the
+    // library's recorded hash as Lake's does (Lake's own build then builds nothing); an edited
+    // module of the library goes to Lake, which links the library again.
+    let pd = scratch.join("lake-dynlibs");
+    self::write(
+        &pd.join("dep/lakefile.toml"),
+        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\nprecompileModules = true\n",
+    )?;
+    self::write(&pd.join("dep/Dep.lean"), "import Dep.A\ndef d := a\n")?;
+    self::write(&pd.join("dep/Dep/A.lean"), "def a := 1\n")?;
+    let pd_root = pd.join("root");
+    self::write(
+        &pd_root.join("lakefile.toml"),
+        "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+    )?;
+    self::write(&pd_root.join("R.lean"), "import Dep\ndef r := d\n")?;
+    run_in(&pd_root, &lake, &["update"], &native_env)?;
+    let pd_own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+    let pd_log = pd.join("native.log");
+    let pd_log_arg = format!("lake-native={}", pd_log.to_string_lossy());
+    let pd_native = [native_env[0], ("SLEAN_LOG", pd_log_arg.as_str())];
+    let pd_run = |env: &[(&str, &str)]| -> Result<(Outcome, String), String> {
+        let _ = std::fs::remove_file(&pd_log);
+        let o = run_in(&pd_root, &lake, &["build"], env)?;
+        let path = std::fs::read_to_string(&pd_log)
+            .unwrap_or_default()
+            .lines()
+            .last()
+            .unwrap_or("")
+            .to_string();
+        Ok((o, path))
+    };
+    let built = |o: &Outcome| count(o, "Built ");
+    let (own1, _) = pd_run(&pd_own)?;
+    let so_built = pd
+        .join("dep/.lake/build/lib/lean")
+        .read_dir()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().ends_with(".so.hash"));
+    let (noop, noop_path) = pd_run(&pd_native)?;
+    self::write(&pd_root.join("R.lean"), "import Dep\ndef r := d + 1\n")?;
+    let (edit, edit_path) = pd_run(&pd_native)?;
+    let (own2, _) = pd_run(&pd_own)?;
+    self::write(&pd.join("dep/Dep/A.lean"), "def a := 2\n")?;
+    let (dep_edit, dep_path) = pd_run(&pd_native)?;
+    step(
+        37,
+        "a precompiled library whose shared libraries Lake built: no-ops and importers native, its modules Lake's",
+        own1.code == 0
+            && so_built
+            && noop.code == 0
+            && noop_path.starts_with("native:")
+            && built(&noop) == 0
+            && edit.code == 0
+            && edit_path.starts_with("native:")
+            && built(&edit) == 1
+            && own2.code == 0
+            && built(&own2) == 0
+            && dep_edit.code == 0
+            && dep_path.contains("shared libraries Lake built needs building"),
+        format!(
+            "Lake's own build (exit {}, .so hashes {so_built}):\n{}{}\nno-op (exit {}): {noop_path}\n{}{}\nedited importer (exit {}): {edit_path}\n{}{}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {dep_path}\n{}{}",
+            own1.code,
+            own1.out,
+            own1.err,
+            noop.code,
+            noop.out,
+            noop.err,
+            edit.code,
+            edit.out,
+            edit.err,
+            own2.code,
+            own2.out,
+            own2.err,
+            dep_edit.code,
+            dep_edit.out,
+            dep_edit.err
+        ),
     );
     if failures.is_empty() {
         Ok(())

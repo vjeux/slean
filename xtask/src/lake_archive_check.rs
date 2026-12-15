@@ -167,8 +167,8 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
             "with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
         ));
     }
-    // A build by slean's default path after it replays them too: the native planner leaves an
-    // archive's precompiled library to Lake's own build, whose traces mix in the recorded hashes.
+    // A build by slean's default path after it replays them too: natively, the importers' traces
+    // mixing in the hashes Lake recorded beside the archive's libraries (spec 015 FR21).
     let (out, setup) = build(lake, &root, 3, true)?;
     if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
         return Err(format!(
