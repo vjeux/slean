@@ -114,6 +114,8 @@ lean_obj::import! {
     /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
     /// initializer named `sym` if the binary has it.
     fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
+    /// slean-ir's: binds the interpreter to the runtime and to Lean's environments (idempotent).
+    fn slean_ir_ensure_ready() -> u8 = "slean_ir_ensure_ready";
 }
 
 /// `attr.getParam? env fn`.
@@ -536,8 +538,7 @@ pub fn run_init_attr_for_mod(
     mod_idx: &Nat,
 ) -> Result<(), IoError> {
     use lean_types::Prod;
-    use lean_types::init::prelude::{ExceptView, Inhabited, InhabitedApi as _};
-    use lean_types::init::system::io_error::ErrorApi as _;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     let in_server = slean_data::data::options::get_bool_q(
         opts,
@@ -622,18 +623,71 @@ pub fn run_init_attr_for_mod(
         {
             continue;
         }
+        run_init_entry(&env, opts, decl, init_decl)?;
+    }
+    Ok(())
+}
+
+/// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
+/// declaration (`init_decl` anonymous) evaluated and run, else `runInit` of its initializer, which
+/// stores the value (the interpreter's `[init]` values, or the declaration's native slot). Tagged
+/// with the declaration's name for an import image's recording (spec 011 FR19: the cells it
+/// writes; `Name.toString (escape := true)`, as slean-image keys `[init]` values).
+fn run_init_entry(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    decl: &Name,
+    init_decl: &Name,
+) -> Result<(), IoError> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::init::system::io_error::ErrorApi as _;
+    let key = lean_calls::init::data::to_string::name::to_string(decl.clone(), true);
+    lean_obj::init_snapshot::producing(key.as_str(), || {
         if matches!(init_decl.view(), NameView::Anonymous) {
-            let f = match slean_env::environment::eval_const(&env, opts, decl, false).view() {
+            let f = match slean_env::environment::eval_const(env, opts, decl, false).view() {
                 ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
                 ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
             };
             f.call(&mut lean_obj::monad::Io::new(), Vec::new())
                 .map_err(IoError::from_obj)?;
         } else {
-            lean_run_init(&env, opts, decl, init_decl)?;
+            lean_run_init(env, opts, decl, init_decl)?;
         }
-    }
-    Ok(())
+        Ok(())
+    })
+}
+
+/// spec 011 FR19: runs the `[init]` declaration `decl` alone, as [`run_init_attr_for_mod`] does for
+/// each of a module's (its builtin initializer, else its regular one, else `decl` itself when it is
+/// an `IO Unit` initializer), marking nothing module-wide: an image hit re-runs the initializers
+/// whose values it could not keep (a value holding a task, a mutex, …) and restores the rest.
+pub fn run_init_decl(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    decl: &Name,
+) -> Result<(), String> {
+    let init_decl = match get_init_fn_name_for_q(env.clone(), decl.clone()).get() {
+        Some(i) => i.clone(),
+        None if is_io_unit_init_fn(env.clone(), decl.clone()) => Name::anonymous(),
+        None => {
+            return Err(format!(
+                "{}: not an `[init]` declaration",
+                lean_calls::init::data::to_string::name::to_string(decl.clone(), true).as_str()
+            ));
+        }
+    };
+    run_init_entry(env, opts, decl, &init_decl).map_err(|e| {
+        lean_calls::init::system::io_error::to_string(e)
+            .as_str()
+            .to_string()
+    })
+}
+
+/// spec 011 FR19: binds the interpreter to this process's runtime and to Lean's environment
+/// objects (slean-ir's `slean_ir_ensure_ready`, idempotent), for an import image's hit, which skips
+/// the initializers that bind them at their first run.
+pub fn ensure_interpreter_ready() {
+    let _ = slean_ir_ensure_ready();
 }
 
 /// `runInitAttrsForModules env modIdxs opts` (`--incr-load`): [`run_init_attr_for_mod`] for each

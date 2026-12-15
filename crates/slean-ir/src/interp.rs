@@ -2163,6 +2163,9 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
 /// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
 /// when the stub knows it statically (`stub_m_aux`).
 unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
+    // spec 011 FR19: a stub closure restored with an import image can be the process's first
+    // evaluation, before any initializer or C entry point bound the runtime (an OnceLock check).
+    abi::load_process().expect("the Lean runtime symbols of this process");
     // The context and declaration arguments are released when the call ends, as the C++ stub's
     // object wrappers do.
     struct Release([Obj; 3]);
@@ -2266,6 +2269,23 @@ fn stub_closure_fn(n: usize) -> *mut c_void {
 
 #[cfg(test)]
 mod env_factory_tests {
+    /// spec 015 FR31: a stub closure restored with an import image can be the process's first
+    /// evaluation (olean/db's control, Dec 15: the hit skipped the initializers that bind the
+    /// runtime, and the first restored closure panicked): the stub entry binds the runtime before
+    /// any runtime call. Checked in the source, as the capi entries are (test binaries cannot link
+    /// them).
+    #[test]
+    fn the_stub_entry_binds_the_runtime_first() {
+        let src = include_str!("interp.rs");
+        let body = &src[src.find("unsafe fn stub_entry(").expect("stub_entry")..];
+        let bind = body.find("abi::load_process()").expect("the binding");
+        assert!(bind < body.find("abi::lean_dec(").expect("a release"));
+        assert!(bind < body.find("stub_code(").expect("the code"));
+        let capi = include_str!("capi.rs");
+        let ready = &capi[capi.find("fn slean_ir_ensure_ready").expect("the hook")..];
+        assert!(ready[..ready.find("\n}").expect("its end")].contains("init();"));
+    }
+
     /// spec 015 FR28: a stub closure over one of Lean's environment objects sets up the factory
     /// before reading it (elaborator core's `xtask bootstrap`: a macro expanded through such a
     /// closure before any C entry point panicked, Dec 15). The C entry points live behind the

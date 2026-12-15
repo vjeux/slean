@@ -621,6 +621,15 @@ pub(crate) fn init() {
     });
 }
 
+/// spec 011 FR19: binds the interpreter to this process's runtime and to Lean's environment objects
+/// (idempotent): what the C entry points do first, for an import image's hit, which skips the
+/// initializers that would (slean-compiler-ir's `init_attr::ensure_interpreter_ready`).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_ir_ensure_ready() -> u8 {
+    init();
+    1
+}
+
 /// `with_interpreter` on a Lean environment: reuse this thread's interpreter if it runs on the
 /// same environment and options.
 fn with_lean_env<R>(env: Obj, opts: Obj, decl: FnId, f: impl FnOnce(&Interp) -> R) -> R {
