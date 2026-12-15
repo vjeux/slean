@@ -2,19 +2,13 @@
 //! the globals this crate's generated glue defines (`crate::exports`) that the workspace reads,
 //! under the module paths of lean-calls: each reads the crate's own storage in place.
 pub mod init {
-    pub mod control {
-        pub mod id {
-            lean_obj::own_global! {
-                /// `Id.instMonad`
-                pub static INST_MONAD: lean_types::init::prelude::Monad<lean_obj::Obj> = crate::exports::init_control_id::l_Id_instMonad;
-            }
-        }
-    }
     pub mod data {
-        pub mod random {
-            lean_obj::own_global! {
-                /// `IO.stdGenRef`
-                pub static STD_GEN_REF: lean_obj::Obj = crate::exports::init_data_random::l_IO_stdGenRef;
+        pub mod format {
+            pub mod basic {
+                lean_obj::own_global! {
+                    /// `Std.Format.defWidth`
+                    pub static DEF_WIDTH: lean_obj::Nat = crate::exports::init_data_format_basic::l_Std_Format_defWidth;
+                }
             }
         }
     }
@@ -28,6 +22,66 @@ pub mod init {
                     pub static INST_INHABITED_EXPR_DEFAULT: lean_types::init::grind::ring::comm_solver::Expr = crate::exports::init_grind_ring_commsolver::l_Lean_Grind_CommRing_instInhabitedExpr_default;
                 }
             }
+        }
+    }
+    pub mod meta {
+        pub mod defs {
+            lean_obj::own_global! {
+                /// `Lean.githash`
+                pub static GITHASH: lean_obj::LString = crate::exports::init_meta_defs::l_Lean_githash;
+                /// `Lean.versionString`
+                pub static VERSION_STRING: lean_obj::LString = crate::exports::init_meta_defs::l_Lean_versionString;
+            }
+        }
+    }
+    pub mod meta_types {
+        lean_obj::own_global! {
+            /// `Lean.Meta.Simp.neutralConfig`
+            pub static NEUTRAL_CONFIG: lean_types::init::meta_types::SimpConfig = crate::exports::init_metatypes::l_Lean_Meta_Simp_neutralConfig;
+        }
+    }
+    pub mod prelude {
+        lean_obj::own_global! {
+            /// `Lean.maxRecDepthErrorMessage`
+            pub static MAX_REC_DEPTH_ERROR_MESSAGE: lean_obj::LString = crate::exports::init_prelude::l_Lean_maxRecDepthErrorMessage;
+            /// `Lean.identKind`
+            pub static IDENT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_identKind;
+            /// `Lean.nameLitKind`
+            pub static NAME_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_nameLitKind;
+            /// `Lean.scientificLitKind`
+            pub static SCIENTIFIC_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_scientificLitKind;
+            /// `Lean.strLitKind`
+            pub static STR_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_strLitKind;
+            /// `ByteArray.empty`
+            pub static BYTE_ARRAY_EMPTY: lean_types::ByteArray = crate::exports::init_prelude::l_ByteArray_empty;
+            /// `Lean.charLitKind`
+            pub static CHAR_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_charLitKind;
+            /// `System.Platform.numBits`
+            pub static NUM_BITS: lean_obj::Nat = crate::exports::init_prelude::l_System_Platform_numBits;
+            /// `Lean.interpolatedStrLitKind`
+            pub static INTERPOLATED_STR_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_interpolatedStrLitKind;
+            /// `Lean.numLitKind`
+            pub static NUM_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_numLitKind;
+            /// `Lean.choiceKind`
+            pub static CHOICE_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_choiceKind;
+            /// `Lean.hexnumKind`
+            pub static HEXNUM_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_hexnumKind;
+            /// `Lean.nullKind`
+            pub static NULL_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_nullKind;
+            /// `Lean.interpolatedStrKind`
+            pub static INTERPOLATED_STR_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_interpolatedStrKind;
+            /// `Lean.firstFrontendMacroScope`
+            pub static FIRST_FRONTEND_MACRO_SCOPE: lean_obj::Nat = crate::exports::init_prelude::l_Lean_firstFrontendMacroScope;
+            /// `Lean.instInhabitedName`
+            pub static INST_INHABITED_NAME: lean_types::init::prelude::Inhabited<lean_types::init::prelude::Name> = crate::exports::init_prelude::l_Lean_instInhabitedName;
+            /// `Lean.fieldIdxKind`
+            pub static FIELD_IDX_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_fieldIdxKind;
+            /// `Lean.instInhabitedSyntax`
+            pub static INST_INHABITED_SYNTAX: lean_types::init::prelude::Inhabited<lean_types::init::prelude::Syntax> = crate::exports::init_prelude::l_Lean_instInhabitedSyntax;
+            /// `Lean.hygieneInfoKind`
+            pub static HYGIENE_INFO_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_hygieneInfoKind;
+            /// `Lean.groupKind`
+            pub static GROUP_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_groupKind;
         }
     }
     pub mod system {
