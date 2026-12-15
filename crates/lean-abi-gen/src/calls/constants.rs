@@ -1258,7 +1258,19 @@ impl Tr<'_> {
                             .iter()
                             .map(|(a, t)| arg(a, &types, t.starts_with('&')))
                             .collect();
-                        let _ = writeln!(out, "        let {xn} = {bname}({});", call.join(", "));
+                        let call = format!("{bname}({})", call.join(", "));
+                        // A scalar result bound to an object (`let x : obj := isWindows ()`, a
+                        // `Bool` one) is boxed, as lean.h's `lean_box` / `lean_box_uint64` would.
+                        let call = match (scalar(ty), result.as_str()) {
+                            (None, "u8" | "u16" | "u32") => {
+                                format!("lean_obj::Obj::boxed({call} as usize)")
+                            }
+                            (None, "u64" | "usize" | "f64" | "f32") => {
+                                format!("lean_obj::ffi::IntoBoxed::into_boxed({call})")
+                            }
+                            _ => call,
+                        };
+                        let _ = writeln!(out, "        let {xn} = {call};");
                         continue;
                     }
                     let (params, result) = signature(&d)?;
@@ -2323,6 +2335,42 @@ mod tests {
             out.skipped[0].1.contains("an extern callee"),
             "{:?}",
             out.skipped
+        );
+    }
+
+    /// spec 016 FR46: an extern's scalar result bound to an object is boxed (a `Bool` platform
+    /// query returned as an object constant: perf-elab-kernel's E0308, Dec 15).
+    #[test]
+    fn a_scalar_extern_result_bound_to_an_object_is_boxed() {
+        use slean_ir::types::ExternEntry;
+        let query = Decl::Extern {
+            name: n("M.isWindows"),
+            params: vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            ty: IrType::UInt8,
+            ext: vec![ExternEntry::Standard(
+                n("all"),
+                "lean_internal_is_windows".into(),
+            )],
+        };
+        let win = def(
+            "M.win",
+            0,
+            vec![Instr::Vdecl(
+                1,
+                IrType::Object,
+                Expr::Fap(n("M.isWindows"), vec![Arg::Erased]),
+            )],
+            ret(1),
+        );
+        let out = run(&[win], vec![query], &["M.win"]);
+        assert!(
+            out.fns["c_l_m_win"].contains("lean_obj::Obj::boxed(f_lean_internal_is_windows("),
+            "{:?}",
+            out.fns
         );
     }
 
