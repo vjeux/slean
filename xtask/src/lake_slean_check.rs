@@ -40,7 +40,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       described library's default facets must come from Lake's description; `lake exe` must
       build and run the executable natively as Lake does; a library's static facet must build
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
-      code. BIN is a
+      code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does.
+      BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -1213,6 +1214,41 @@ pub fn run(args: &Args) -> Result<(), String> {
         format!(
             "plain library (exit {}): {plain_path}{}{}\nprecompiled library (exit {}): {pre_path}{}{}",
             e1.code, e1.out, e1.err, e2.code, e2.out, e2.err
+        ),
+    );
+    // 27. slean-lake-runner's entry (`SLEAN_DEBUG=lake-runner-entry`, spec 031 FR25): the same
+    // workspace, loaded by Lake's own exported loader, offered as slean-lake's CLI offers it: the
+    // plain library builds natively; the precompiled one goes to Lake's own CLI, which builds it
+    // (or fails) as in step 26.
+    let er = scratch.join("externlib-entry");
+    std::fs::create_dir_all(&er).map_err(|e| e.to_string())?;
+    for f in ["lakefile.lean", "Plain.lean", "Pre.lean"] {
+        std::fs::copy(el.join(f), er.join(f)).map_err(|e| e.to_string())?;
+    }
+    let er_log = scratch.join("externlib-entry.log");
+    let er_log_arg = format!("lake-native={}", er_log.to_string_lossy());
+    let entry_env = [
+        native_env[0],
+        ("SLEAN_LOG", er_log_arg.as_str()),
+        ("SLEAN_DEBUG", "lake-runner-entry"),
+    ];
+    let r1 = run_in(&er, &lake, &["build"], &entry_env)?;
+    let entry_plain = std::fs::read_to_string(&er_log).unwrap_or_default();
+    let _ = std::fs::remove_file(&er_log);
+    let r2 = run_in(&er, &lake, &["build", "Pre"], &entry_env)?;
+    let entry_pre = std::fs::read_to_string(&er_log).unwrap_or_default();
+    step(
+        27,
+        "the runner's entry offers a lakefile.lean workspace as slean-lake's CLI does",
+        r1.code == 0
+            && entry_plain.lines().any(|l| l.starts_with("native:"))
+            && entry_pre
+                .lines()
+                .any(|l| l.starts_with("delegated") && l.contains("extern_lib ffi"))
+            && r2.code == e2.code,
+        format!(
+            "plain library (exit {}): {entry_plain}{}{}\nprecompiled library (exit {}, step 26's {}): {entry_pre}{}{}",
+            r1.code, r1.out, r1.err, r2.code, e2.code, r2.out, r2.err
         ),
     );
     if failures.is_empty() {

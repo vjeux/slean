@@ -13,6 +13,10 @@ path = "src/lib.rs"
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
+# `NameMap`s (`-K`'s configuration options, the entry's empty ones).
+lean-containers = { path = "../lean-containers" }
+# Init's file IO, ported there (`IO.FS.writeFile`, `readFile`, `pathExists`, `IO.sleep`).
+slean-init = { path = "../slean-init" }
 slean-data = { path = "../slean-data" }
 # `ModuleHeader`'s `ToJson` (setup-file's header), ported there.
 slean-env = { path = "../slean-env" }

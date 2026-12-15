@@ -1306,6 +1306,7 @@ dependencies = [
  "slean-kcheck",
  "slean-kernel",
  "slean-lake",
+ "slean-lake-runner",
  "slean-leanc",
  "slean-leanchecker",
  "slean-leanexport",
@@ -1708,11 +1709,13 @@ name = "slean-lake-runner"
 version = "0.0.0"
 dependencies = [
  "lean-calls",
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "serde_json",
  "slean-data",
  "slean-env",
+ "slean-init",
 ]
 
 [[package]]

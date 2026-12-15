@@ -10,3 +10,5 @@
 #![forbid(unsafe_code)]
 
 pub mod describe;
+pub mod entry;
+pub mod offer;

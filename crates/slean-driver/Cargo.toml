@@ -66,6 +66,8 @@ slean-snapshot-client = { path = "../slean-snapshot-client" }
 # `bin/leanchecker`, `bin/leanir` and `bin/kcheck` are links to the binary, which runs the `main` of
 # the tool its link names.
 slean-lake = { path = "../slean-lake" }
+# The offer's entry (spec 031 FR25), behind `SLEAN_DEBUG=lake-runner-entry`.
+slean-lake-runner = { path = "../slean-lake-runner" }
 slean-leanexport = { path = "../slean-leanexport" }
 slean-leanchecker = { path = "../slean-leanchecker" }
 rayon = { workspace = true }

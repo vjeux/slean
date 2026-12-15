@@ -129,24 +129,11 @@ fn json_mk_obj(kvs: Vec<(&str, Obj)>) -> Obj {
     slean_data::data::json::mk_obj(Value::cast_ref(&list)).into_obj()
 }
 
-/// `dir / name` (Lake's `joinRelative`).
-fn join(
-    dir: &lean_types::init::system::file_path::FilePath,
-    name: &str,
-) -> lean_types::init::system::file_path::FilePath {
-    use lean_types::init::system::file_path::FilePathApi as _;
-    crate::util::file_path::join_relative_port(
-        dir.clone(),
-        lean_types::init::system::file_path::FilePath::mk(LString::new(name)),
-    )
-}
-
 /// The description of the loaded workspace `ws` (spec 031 FR14, FR25), as its JSON: the runner's
-/// (`slean_lake_runner::describe`, from Lake's exported functions), when every package declares
-/// only targets a `lakefile.toml` can express or custom `target`s (whose libraries slean asks
-/// Lake to probe, [`slean_probes`]); `None` otherwise. `quiet`: the load logged nothing (FR26). A
-/// warm daemon's `lake build` takes it in-process (spec 030 FR19), the child of
-/// `--slean-describe` through files ([`slean_describe`]).
+/// (`slean_lake_runner::describe`, from Lake's exported functions), every target a `lakefile.toml`
+/// cannot express described as data. `quiet`: the load logged nothing (FR26). A warm daemon's
+/// `lake build` takes it in-process (spec 030 FR19), the child of `--slean-describe` through
+/// files ([`slean_describe`]).
 pub fn slean_description(
     ws: &Obj,
     header_q: &lean_types::Option<lean_types::lean::setup::ModuleHeader>,
@@ -302,48 +289,27 @@ fn probe_extra_dep(ws: &Obj, lib: &Obj) -> Vec<(&'static str, Obj)> {
     ]
 }
 
-/// `Lake.sleanDescribe ws dir header?` (slean's lean-patches/0071): the description
-/// ([`slean_description`]; `quiet` when the load logged nothing, spec 031 FR26), when there is
-/// one, to `<dir>/workspace.json` (through a `.tmp` and a rename); then up to 600000 polls, a
-/// millisecond apart, for `<dir>/verdict`: `native` exits with 254, `probe` answers slean's probe
-/// request ([`slean_probes`]: `probe.txt` in, `probes.json` out) and waits for the next verdict,
-/// anything else returns.
+/// `Lake.sleanDescribe ws dir header?` (slean's lean-patches/0071): the runner's offer of the
+/// workspace (`slean_lake_runner::offer`; `quiet` when the load logged nothing, spec 031 FR26),
+/// slean's probe requests answered by [`slean_probes`]: `native` exits with 254, anything else
+/// returns (Lake runs the command as usual).
 pub fn slean_describe(
     ws: Obj,
     dir: lean_types::init::system::file_path::FilePath,
     header_q: lean_types::Option<lean_types::lean::setup::ModuleHeader>,
     quiet: bool,
 ) -> Result<Obj, IoError> {
-    let text = slean_description(&ws, &header_q, quiet);
-    let tmp = join(&dir, "workspace.json.tmp");
-    slean_init::system::init::system::io::write_file(&tmp, &text)?;
-    lean_calls::init::system::io::rename(&tmp, &join(&dir, "workspace.json"))?;
-    let verdict = join(&dir, "verdict");
-    for _ in 0..600000u32 {
-        if slean_init::system::init::system::io::path_exists(&verdict) {
-            match slean_init::system::init::system::io::read_file(&verdict)?.as_str() {
-                "native" => {
-                    lean_calls::init::system::io::exit::<Obj>(254)?;
-                }
-                // slean asks for probes (spec 031 FR20): `probe.txt` in, `probes.json` out, then
-                // the next verdict.
-                "probe" => {
-                    lean_calls::init::system::io::remove_file(&verdict)?;
-                    let req = slean_init::system::init::system::io::read_file(&join(&dir, "probe.txt"))?;
-                    let answer = slean_probes(&ws, req.as_str());
-                    let tmp = join(&dir, "probes.json.tmp");
-                    slean_init::system::init::system::io::write_file(&tmp, &answer)?;
-                    lean_calls::init::system::io::rename(&tmp, &join(&dir, "probes.json"))?;
-                    continue;
-                }
-                _ => {}
-            }
-            return Ok(Obj::boxed(0));
+    let header = header_q.get().map(|h| h.clone().into_obj());
+    let probes = |req: &str| Some(slean_probes(&ws, req).as_str().to_string());
+    match slean_lake_runner::offer::slean_describe(&ws, &dir, header, quiet, probes)? {
+        slean_lake_runner::offer::Verdict::Native => {
+            lean_calls::init::system::io::exit::<Obj>(254)?;
+            Ok(Obj::boxed(0))
         }
-        slean_init::system::init::system::io::sleep(1);
+        slean_lake_runner::offer::Verdict::Lake => Ok(Obj::boxed(0)),
     }
-    Ok(Obj::boxed(0))
 }
+
 
 /// `stream.putStr s`, its IO error (if any) as an `Err` of the error object.
 fn put_str(stream: lean_types::init::system::io::Stream, s: LString) -> Result<Obj, Obj> {
