@@ -622,6 +622,28 @@ fn parse_pair(s: &str) -> Result<(LeanMinor, LeanMinor), String> {
     Ok((LeanMinor::parse(a)?, LeanMinor::parse(b)?))
 }
 
+/// Resolve `minor`'s elan stock toolchain directly from `ELAN_HOME`/`~/.elan`, ignoring
+/// `LEAN_SYSROOT` so an ambient single-version `LEAN_SYSROOT` never makes `version-diff` compare
+/// one toolchain against itself.
+fn resolve_elan_sysroot(minor: LeanMinor) -> Result<PathBuf, String> {
+    let elan = std::env::var_os("ELAN_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))
+        .ok_or_else(|| "HOME/ELAN_HOME not set".to_owned())?;
+    for dir in minor.elan_toolchain_dirs() {
+        let p = elan.join("toolchains").join(dir);
+        if p.join("lib/lean").is_dir() {
+            return Ok(p);
+        }
+    }
+    Err(format!(
+        "no elan toolchain installed for Lean {} under {}/toolchains (run `elan toolchain install leanprover/lean4:v{}`)",
+        minor.minor_str(),
+        elan.display(),
+        minor.release_str()
+    ))
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let flag = |f: &str| -> Option<String> {
@@ -653,8 +675,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let started = std::time::Instant::now();
     let roots: Vec<(LeanMinor, PathBuf)> = needed_versions
         .iter()
-        .map(|&v| Ok((v, crate::abi_gen::resolve_sysroot(v, true)?)))
+        .map(|&v| Ok((v, resolve_elan_sysroot(v)?)))
         .collect::<Result<_, String>>()?;
+    let mut seen_roots: HashMap<PathBuf, LeanMinor> = HashMap::new();
+    for (v, p) in &roots {
+        if let Some(prev) = seen_roots.insert(p.clone(), *v) {
+            return Err(format!(
+                "version-diff: Lean {} and {} both resolved to {}",
+                prev.minor_str(),
+                v.minor_str(),
+                p.display()
+            ));
+        }
+    }
     let loaded: Vec<(LeanMinor, Result<Toolchain, String>)> = roots
         .into_par_iter()
         .map(|(v, sysroot)| (v, Toolchain::load(sysroot)))
