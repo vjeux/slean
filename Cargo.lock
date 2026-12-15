@@ -1951,6 +1951,7 @@ dependencies = [
  "sha2",
  "signal-hook",
  "slean-db",
+ "slean-olean",
  "toml",
  "wait4",
  "xxhash-rust",

@@ -660,6 +660,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             freed >> 20
         );
     }
+    // spec 040 FR58: the kept `.olean` parts stay bounded: a week (an item whose part was pruned
+    // runs both sides again once, keeping them anew).
+    if let Ok(rd) = std::fs::read_dir(work.join("olean-store")) {
+        for e in rd.flatten() {
+            let _ = prune_images(
+                &e.path(),
+                std::time::Duration::from_secs(7 * 86400),
+                u64::MAX,
+            );
+        }
+    }
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
         let slean = match &bin {

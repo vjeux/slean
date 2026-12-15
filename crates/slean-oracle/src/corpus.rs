@@ -412,6 +412,8 @@ impl Ctx {
         let logs = work.join("logs");
         std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
         let reference_id = reference_identity(&reference)?;
+        // spec 040 FR58: the `.olean` parts each run writes are kept under their hashes here.
+        crate::olean_store::set_dir(work.join("olean-store"));
         let ctx = Ctx {
             cache: Cache::new(work.join("cache"), rerun),
             work,
@@ -1001,11 +1003,17 @@ fn collect_artifacts_with(
                 .unwrap_or(&p)
                 .to_string_lossy()
                 .to_string();
-            let hash = |mut bytes: Vec<u8>| {
+            // spec 040 FR58: an `.olean` part is also kept under its hash, to be opened as a module
+            // when the other side's bytes differ.
+            let hash = |key: &str, mut bytes: Vec<u8>| {
                 if let Some((from, to)) = rewrite {
                     replace_bytes(&mut bytes, from, to);
                 }
-                crate::hash::bytes(&bytes).hex()
+                let hex = crate::hash::bytes(&bytes).hex();
+                if crate::olean_store::module_of(key).is_some() {
+                    crate::olean_store::put(&hex, &bytes);
+                }
+                hex
             };
             if native {
                 // spec 040 FR52: the parts the reference writes as files of their own, compared
@@ -1015,7 +1023,9 @@ fn collect_artifacts_with(
                         let base = rel.trim_end_matches(".slean");
                         for (suffix, bytes) in parts {
                             if ARTIFACT_EXTENSIONS.contains(&suffix) {
-                                out.insert(format!("{base}{suffix}"), hash(bytes));
+                                let key = format!("{base}{suffix}");
+                                let h = hash(&key, bytes);
+                                out.insert(key, h);
                             }
                         }
                     }
@@ -1028,7 +1038,8 @@ fn collect_artifacts_with(
             let Ok(bytes) = std::fs::read(&p) else {
                 continue;
             };
-            out.insert(rel, hash(bytes));
+            let h = hash(&rel, bytes);
+            out.insert(rel, h);
         }
     }
     let mut out = BTreeMap::new();
@@ -1052,16 +1063,64 @@ fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
     }
 }
 
-/// The differences between two sides' build outputs, one line per file (none: identical).
+/// The differences between two sides' build outputs, one line per file (none: identical). An
+/// `.olean` part whose bytes differ is no difference when its module is the reference's (spec 001
+/// DEC-8, spec 040 FR58: `slean_olean::equiv`); `.ilean`, `.ir` and the rest compare byte for byte.
 pub fn artifact_differences(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
 ) -> Vec<String> {
+    artifact_differences_with(
+        reference,
+        slean,
+        None,
+        &crate::olean_store::equivalent_parts,
+    )
+}
+
+/// [`artifact_differences`] with the `.olean` parts kept in `store` compared as modules.
+pub fn artifact_differences_in(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+    store: &Path,
+) -> Vec<String> {
+    artifact_differences_with(
+        reference,
+        slean,
+        Some(store),
+        &crate::olean_store::equivalent_parts,
+    )
+}
+
+/// The end of a difference line whose module could not be compared (a side's parts not kept):
+/// both sides then run again, once.
+pub const NOT_COMPARED: &str = "(no kept copy to compare as a module)";
+
+/// [`artifact_differences`] with the store (none: bytes only) and the module comparison given.
+pub fn artifact_differences_with(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+    store: Option<&Path>,
+    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+) -> Vec<String> {
+    use crate::olean_store::Verdict;
+    let verdicts = store
+        .map(|st| crate::olean_store::compare_modules(reference, slean, st, open))
+        .unwrap_or_default();
     let mut out = vec![];
     for (p, h) in reference {
         match slean.get(p) {
             None => out.push(format!("{p}: written by the reference only")),
-            Some(s) if s != h => out.push(format!("{p}: bytes differ")),
+            Some(s) if s != h => {
+                match crate::olean_store::module_of(p).and_then(|m| verdicts.get(m)) {
+                    Some(Verdict::Equivalent) => {}
+                    Some(Verdict::Different(why)) => out.push(format!(
+                        "{p}: bytes differ, and the module is not the reference's: {why}"
+                    )),
+                    Some(Verdict::Unknown) => out.push(format!("{p}: bytes differ {NOT_COMPARED}")),
+                    None => out.push(format!("{p}: bytes differ")),
+                }
+            }
             _ => {}
         }
     }
@@ -1430,10 +1489,10 @@ fn run_script(
     t: &ScriptTask,
     src_tree: &Path,
 ) -> Result<ScriptRun, String> {
-    let r = run_script_once(ctx, side, item, t, src_tree)?;
+    let r = run_script_once(ctx, side, item, t, src_tree, false)?;
     // A crash is never retried away (spec 040 FR34): only a quick empty failure is.
     if transient(side.is_slean, &r) && !(side.is_slean && crashed(&r)) {
-        return run_script_once(ctx, side, item, t, src_tree);
+        return run_script_once(ctx, side, item, t, src_tree, false);
     }
     Ok(r)
 }
@@ -1444,6 +1503,7 @@ fn run_script_once(
     item: &Item,
     t: &ScriptTask,
     src_tree: &Path,
+    fresh: bool,
 ) -> Result<ScriptRun, String> {
     let ns = if side.is_slean {
         "slean-script"
@@ -1455,6 +1515,7 @@ fn run_script_once(
     // A coverage run must run slean: its results are not cached.
     let cached = !(side.is_slean && ctx.coverage.is_some());
     if cached
+        && !fresh
         && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key)
         && reusable(side.is_slean, &r)
     {
@@ -1729,8 +1790,16 @@ fn check_script(
             Status::Fail
         }
     } else if s.exit == Exit::Code(0) {
-        // The test passes; the build outputs it wrote must be the reference's, byte for byte.
-        let diffs = artifact_differences(&r.artifacts, &s.artifacts);
+        // The test passes; the build outputs it wrote must be the reference's (byte for byte, or
+        // the same modules: spec 040 FR58).
+        let store = ctx.work.join("olean-store");
+        let mut diffs = artifact_differences_in(&r.artifacts, &s.artifacts, &store);
+        if diffs.iter().any(|d| d.ends_with(NOT_COMPARED)) {
+            // A side ran before its parts were kept: both run again, once, keeping them.
+            let r2 = run_script_once(ctx, reference, item, t, src_tree, true)?;
+            let s2 = run_script_once(ctx, side, item, t, src_tree, true)?;
+            diffs = artifact_differences_in(&r2.artifacts, &s2.artifacts, &store);
+        }
         if diffs.is_empty() {
             Status::Pass
         } else {
@@ -2381,7 +2450,14 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         && s.exit == r.exit
         && crate::normalize::same_output(&s.output, &r.output)
     {
-        let diffs = artifact_differences(&r.artifacts, &s.artifacts);
+        let store = ctx.work.join("olean-store");
+        let mut diffs = artifact_differences_in(&r.artifacts, &s.artifacts, &store);
+        if diffs.iter().any(|d| d.ends_with(NOT_COMPARED)) {
+            // spec 040 FR58: a side ran before its parts were kept: both run again, once.
+            let r2 = run_cmd_side_with(ctx, item, t, false, true)?.0;
+            let s2 = run_cmd_side_with(ctx, item, t, true, true)?.0;
+            diffs = artifact_differences_in(&r2.artifacts, &s2.artifacts, &store);
+        }
         if diffs.is_empty() {
             Status::Pass
         } else {
