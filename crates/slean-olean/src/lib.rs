@@ -21,6 +21,7 @@ pub mod closure;
 pub mod decls;
 pub mod decode;
 pub mod encode;
+pub mod equiv;
 pub mod error;
 pub mod export;
 pub mod ext;

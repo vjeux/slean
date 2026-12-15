@@ -112,8 +112,9 @@ fn compile(
     }
 }
 
-/// The files each run wrote for `module`, by name; the differences between the two runs.
-fn compare(reference: &Path, slean: &Path) -> Result<Vec<String>, String> {
+/// The files each run wrote for `module`, by name; the differences between the two runs, and the
+/// module files that differ only in theorem proofs (spec 001 DEC-7: not differences).
+fn compare(reference: &Path, slean: &Path) -> Result<(Vec<String>, Vec<String>), String> {
     let names = |dir: &Path| -> Result<std::collections::BTreeSet<String>, String> {
         Ok(std::fs::read_dir(dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?
@@ -145,7 +146,33 @@ fn compare(reference: &Path, slean: &Path) -> Result<Vec<String>, String> {
             }
         }
     }
-    Ok(diffs)
+    // spec 001 DEC-7: a module whose files differ only in theorem proofs is the same module.
+    let mut notes = Vec::new();
+    let module_of = |line: &String| {
+        let file = line.split(':').next().unwrap_or("").to_string();
+        [".olean.server", ".olean.private", ".olean"]
+            .iter()
+            .find_map(|ext| file.strip_suffix(ext).map(|m| format!("{m}.olean")))
+    };
+    let oleans: std::collections::BTreeSet<String> = diffs.iter().filter_map(module_of).collect();
+    for olean in oleans {
+        let open = |dir: &Path| slean_olean::image::Image::open_module(&dir.join(&olean));
+        let (Ok(x), Ok(y)) = (open(reference), open(slean)) else {
+            continue;
+        };
+        match slean_olean::equiv::equivalent(&x, &y) {
+            Ok(e) => {
+                diffs.retain(|l| module_of(l).as_deref() != Some(olean.as_str()));
+                notes.push(format!(
+                    "{olean}: the same module but for the proofs of {} theorem(s) (spec 001 DEC-7), {} with fewer axioms",
+                    e.proofs_differ.len(),
+                    e.fewer_axioms.len()
+                ));
+            }
+            Err(e) => diffs.push(format!("{olean}: {e}")),
+        }
+    }
+    Ok((diffs, notes))
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -235,7 +262,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let results = util::par_map(
         &items,
         jobs,
-        |(m, root, file)| -> Result<Vec<String>, String> {
+        |(m, root, file)| -> Result<(Vec<String>, Vec<String>), String> {
             let (a, b) = (out.join("reference").join(m), out.join("slean").join(m));
             compile(&reference, root, &lib, m, file, &a)?;
             compile(&slean, root, &lib, m, file, &b)?;
@@ -243,9 +270,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         },
     );
     let (mut same, mut failed) = (0, 0);
-    let mut differ = 0;
+    let (mut differ, mut proofs) = (0, 0);
     for ((m, _, _), r) in items.iter().zip(results) {
-        match r {
+        if let Ok((_, notes)) = &r {
+            for line in notes {
+                println!("{m}: {line}");
+            }
+            proofs += usize::from(!notes.is_empty());
+        }
+        match r.map(|(d, _)| d) {
             Ok(d) if d.is_empty() => same += 1,
             Ok(d) => {
                 differ += 1;
@@ -260,7 +293,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     println!(
-        "compiler-diff: {} modules, {same} identical, {differ} differ, {failed} failed",
+        "compiler-diff: {} modules, {same} identical ({proofs} of them but for theorem proofs), {differ} differ, {failed} failed",
         items.len()
     );
     if differ + failed > 0 {

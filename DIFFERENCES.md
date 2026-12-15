@@ -24,6 +24,10 @@ This is not a sandbox. As with stock Lean, building a project runs its code: `la
 - **One cache budget.** slean's caches under `~/.cache/slean` share a 25 GiB budget, least recently used entries going first. `SLEAN_TUNE=cache-max-gb=<GiB>` changes it, and `slean gc` trims every cache to its budget right away.
 - **Prebuilt Mathlib from slean's CDN.** `lake` fetches compact `.slean` stores of Mathlib and its dependencies from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn), in place of `lake exe cache get`'s `.olean` archives. It is on by default, and `SLEAN_CDN=0` turns it off.
 
+## Opt-in proof shortcuts
+
+- **omega case-split pruning.** With `SLEAN_TUNE=omega-pruning=on`, `omega` in a theorem's proof does not explore the other branch of a case split when one branch proves the goal without its case hypothesis, where stock Lean explores both. The theorems are the same, with the same statements and axioms, but their proofs, and the `.olean` files holding them, can differ, and the unused-variables linter can report a hypothesis that only the skipped branch used.
+
 ## Kernel
 
 - **Same verdicts.** slean's kernel accepts and rejects exactly the declarations stock Lean's kernel accepts and rejects.

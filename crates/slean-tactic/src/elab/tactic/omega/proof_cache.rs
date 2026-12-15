@@ -55,6 +55,8 @@ fn addr(o: &Obj) -> usize {
 
 #[derive(Default)]
 struct Run {
+    /// Whether its case splits may be pruned ([`with_run`]).
+    may_prune: bool,
     ints: FxHashMap<IntKey, Expr>,
     coeffs: FxHashMap<Vec<IntKey>, Expr>,
     constraints: FxHashMap<(Option<IntKey>, Option<IntKey>), Expr>,
@@ -98,9 +100,9 @@ thread_local! {
     static RUNS: RefCell<Vec<Run>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` as one `omega` run: the proofs it builds share their parts. A nested run has its own
-/// caches.
-pub fn with_run<R>(f: impl FnOnce() -> R) -> R {
+/// Runs `f` as one `omega` run: the proofs it builds share their parts, and its case splits may be
+/// pruned when `may_prune` (a theorem's value). A nested run has its own caches.
+pub fn with_run<R>(may_prune: bool, f: impl FnOnce() -> R) -> R {
     struct Pop;
     impl Drop for Pop {
         fn drop(&mut self) {
@@ -109,7 +111,12 @@ pub fn with_run<R>(f: impl FnOnce() -> R) -> R {
             });
         }
     }
-    RUNS.with(|r| r.borrow_mut().push(Run::default()));
+    RUNS.with(|r| {
+        r.borrow_mut().push(Run {
+            may_prune,
+            ..Run::default()
+        })
+    });
     let _pop = Pop;
     f()
 }
@@ -195,6 +202,11 @@ impl Key {
     pub fn atoms(atoms: &[Expr]) -> Key {
         Key::Atoms(atoms.iter().map(|a| addr(a.as_obj())).collect())
     }
+}
+
+/// Whether the current run's case splits may be pruned (false outside a run).
+pub fn may_prune() -> bool {
+    with_top(|r| r.may_prune).unwrap_or(false)
 }
 
 /// Whether an `omega` run is caching proofs on this thread.
@@ -625,4 +637,13 @@ fn value_digest(r: &mut Run, c: &Obj, depth: usize) -> u128 {
         Some(d) => digest_words(&[2, d]),
         None => digest_words(&[3, a as u128]),
     }
+}
+
+/// Whether `e` mentions the innermost case split's hypothesis (one of its subterms recorded with
+/// that depth); `None` outside a run.
+pub fn mentions_top_branch(e: &Expr) -> Option<bool> {
+    with_top(|r| {
+        let d = r.branches.len() as i32 - 1;
+        d >= 0 && record_depths(r, e) >= d
+    })
 }

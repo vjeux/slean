@@ -346,6 +346,10 @@ pub const OFF_FEATURES: &[Entry] = &[
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
     e(
+        "omega-pruning",
+        "`on`: in a theorem's value, omega skips a case split's other branch when one branch proves `False` without its hypothesis, so its proofs can differ from Lean's (spec 001 DEC-7); `off` (the default): Lean's proofs.",
+    ),
+    e(
         "jit-threshold",
         "Runs of an interpreted function before it is compiled just in time (default 1536).",
     ),

@@ -19,6 +19,7 @@ pub mod message;
 pub mod monad_env;
 pub mod names;
 pub mod options;
+pub mod theorem_body;
 pub mod trace;
 pub mod views;
 
