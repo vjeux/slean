@@ -2067,3 +2067,55 @@ fn core_and_string_functions_match_lean() {
         "b"
     );
 }
+
+/// spec 002 FR29: Init.Data.List.Control's `forM`, `anyM` (stopping at the first `true`) and
+/// `mapM.loop` run their effects in order through the monad; `List.toString` is `[a, b, c]`;
+/// `Array.instFunctor`'s `mapConst` and the coercion lambda.
+#[test]
+fn list_control_and_small_lambdas_match_lean() {
+    use slean_init::core_data::init::coe::coe_apply_lam;
+    use slean_init::core_data::init::data::array::basic::array_inst_functor_map_const_lam;
+    use slean_init::core_data::init::data::list::control as lc;
+    use slean_init::core_data::init::data::to_string::extra::list_to_string;
+    let l = List::from_vec([3u64, 1, 4].map(|x| Nat::from_u64(x).into_obj()).to_vec());
+    let f = Closure::from_fn(1, |a| tell(nat_of(&a[0]), lean_obj::Obj::boxed(0)));
+    let (_, log) = run(lc::list_for_m(writer(), l.clone(), f.into_obj()));
+    assert_eq!(log, vec![3, 1, 4]);
+    // anyM (· == 1) logs 3 then 1 and stops.
+    let p = Closure::from_fn(1, |a| {
+        let x = nat_of(&a[0]);
+        tell(x, lean_types::Boxed::new(x == 1).into_obj())
+    });
+    let (v, log) = run(lc::list_any_m(writer(), p.into_obj(), l.clone()));
+    assert_eq!((v.unbox(), log), (Some(1), vec![3, 1]));
+    let double = Closure::from_fn(1, |a| {
+        tell(nat_of(&a[0]), Nat::from_u64(2 * nat_of(&a[0])).into_obj())
+    });
+    let (v, log) = run(lc::list_map_m_loop(
+        writer(),
+        double.into_obj(),
+        l.clone(),
+        List::nil(),
+    ));
+    let v: Vec<u64> = List::<lean_obj::Obj>::from_obj(v)
+        .iter()
+        .map(nat_of)
+        .collect();
+    assert_eq!((v, log), (vec![6, 2, 8], vec![3, 1, 4]));
+    let ts = lean_types::init::data::to_string::basic::ToString::<lean_obj::Obj>::from_obj(
+        Closure::from_fn(1, |a| s(&nat_of(&a[0]).to_string()).into_obj()).into_obj(),
+    );
+    assert_eq!(list_to_string(ts.clone(), l.clone()).as_str(), "[3, 1, 4]");
+    assert_eq!(list_to_string(ts.clone(), List::nil()).as_str(), "[]");
+    let arr = LArray::from_vec(vec![Nat::small(1).into_obj(), Nat::small(2).into_obj()]).into_obj();
+    let consts = LArray::<lean_obj::Obj>::from_obj(array_inst_functor_map_const_lam(
+        Nat::small(9).into_obj(),
+        arr,
+    ));
+    assert_eq!(consts.iter().map(nat_of).collect::<Vec<_>>(), vec![9, 9]);
+    let succ = Closure::from_fn(1, |a| Nat::from_u64(nat_of(&a[0]) + 1).into_obj());
+    assert_eq!(
+        nat_of(&coe_apply_lam(succ.into_obj(), Nat::small(41).into_obj())),
+        42
+    );
+}
