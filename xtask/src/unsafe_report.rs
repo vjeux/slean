@@ -368,7 +368,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // run_shell, shell), the command-line parser (shell_args, and its test), the inherited task
     // manager's limit.
     // +2 (runtime, spec 010 FR34): heap_stats' walk of the segments and glibc's mallinfo2.
-    ("slean-rt-core", 1030),
+    // +8 (runtime, spec 010 FR35): the reference-count census: its sampled object header read, the
+    // unwinder (backtrace), its exit report's registration (atexit) and the loader's symbol names
+    // (dladdr, twice), and its test's object.
+    ("slean-rt-core", 1038),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

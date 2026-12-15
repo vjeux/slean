@@ -486,9 +486,15 @@ pub unsafe extern "C-unwind" fn lean_dec_ref_cold(mut o: *mut lean_object) {
             if lean_is_never_freed(o) {
                 return;
             }
-            if lean_rc_atomic(o).fetch_add(1, Ordering::AcqRel) != -1 {
+            let last = lean_rc_atomic(o).fetch_add(1, Ordering::AcqRel) == -1;
+            if crate::rc_census::on() {
+                crate::rc_census::mt_release(o, last);
+            }
+            if !last {
                 return;
             }
+        } else if crate::rc_census::on() {
+            crate::rc_census::st_last();
         }
         let mut todo: *mut lean_object = core::ptr::null_mut();
         loop {
@@ -758,8 +764,14 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
             return;
         }
         let mut todo = Todo::new(o);
+        // spec 010 FR35: the census remembers which call marked each object
+        let census = crate::rc_census::on();
+        let mut marked = Vec::new();
         while let Some(o) = todo.pop() {
             if !lean_is_scalar(o) && is_unshared(o) {
+                if census {
+                    marked.push(o as usize);
+                }
                 let rc = lean_internal_get_rc(o);
                 lean_internal_set_rc(
                     o,
@@ -772,6 +784,9 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
                 let visit = |c: *mut lean_object| !lean_is_scalar(c) && is_unshared(c);
                 push_children(o, &mut todo, visit, mark_mt_fn);
             }
+        }
+        if census {
+            crate::rc_census::marked(&marked);
         }
     }
 }

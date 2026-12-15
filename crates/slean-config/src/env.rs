@@ -286,6 +286,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "The fast kernel's disagreements with the reference kernel (spec 014 FR15): `slean-kernel disagreement: <decl> reference=<…> fast=<…>`, on standard error when this area is off.",
     ),
     e(
+        "rc-census",
+        "At exit, the reference-count census (spec 010 FR35): releases of thread-shared objects (atomic) against single-threaded last references, their objects' shapes and callers, and what lean_mark_mt marks and for whom.",
+    ),
+    e(
         "fast-kernel-all",
         "A line for every declaration the fast kernel checked beside the reference (`SLEAN_DEBUG=fast-kernel-check`): both verdicts and times, and what the fast kernel loaded.",
     ),

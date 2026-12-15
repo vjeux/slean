@@ -44,6 +44,7 @@ pub mod object;
 pub(crate) mod os;
 pub use os::{lookup_process_symbol, process_exited};
 pub mod process;
+pub(crate) mod rc_census;
 pub mod sharecommon;
 pub(crate) mod shell_args;
 pub mod stack_overflow;

@@ -24,6 +24,8 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
+    // spec 010 FR35: `SLEAN_LOG=rc-census`
+    crate::rc_census::init();
     // Lean's CaDiCaL bindings (slean-cadical's port) register their external class with their
     // first solver: no initializer runs here (spec 028 DEC-3).
 }
