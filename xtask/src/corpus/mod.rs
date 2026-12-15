@@ -1017,7 +1017,10 @@ fn run_package(
     // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
     // round's trees of a package that differs, which `corpus bisect` replays.
     let agree = res.verdict.agrees();
-    let differs = matches!(res.verdict, Verdict::Differs | Verdict::LeanDiffers);
+    let differs = matches!(
+        res.verdict,
+        Verdict::Differs | Verdict::LeanDiffers | Verdict::HeartbeatTimeouts
+    );
     let first: Vec<&Option<PathBuf>> = [res.reference.first(), res.slean.first()]
         .into_iter()
         .flatten()
@@ -1234,6 +1237,7 @@ pub fn judge(
     } else {
         compare::compare(&sides.0, &sides.1, 8)
     };
+    let compared = problems.len();
     if let Some(a) = &accepted {
         for (module, why) in a.not_equivalent.iter().take(8) {
             problems.push(format!("{module}.olean is not equivalent: {why}"));
@@ -1265,7 +1269,12 @@ pub fn judge(
             }
         }
     }
-    let verdict = if problems.is_empty() || verdict == Verdict::Timeout {
+    // A difference only in heartbeat timeouts stays one, unless the no-op or later rounds add a
+    // problem of their own.
+    let verdict = if problems.is_empty()
+        || verdict == Verdict::Timeout
+        || (verdict == Verdict::HeartbeatTimeouts && problems.len() == compared)
+    {
         verdict
     } else if lean_results {
         Verdict::LeanDiffers

@@ -278,6 +278,9 @@ pub enum Verdict {
     LeanMatch,
     /// `--out-of-the-box` (FR18): Lean's results differ (the problems say how).
     LeanDiffers,
+    /// `--out-of-the-box` (FR18): Lean's results differ only where one side hit a deterministic
+    /// heartbeat timeout the other did not (heartbeat parity, spec 001 FR5).
+    HeartbeatTimeouts,
 }
 
 impl Verdict {
@@ -291,6 +294,7 @@ impl Verdict {
             Verdict::ReferenceOnly => "reference-only",
             Verdict::LeanMatch => "lean-results-match",
             Verdict::LeanDiffers => "lean-results-differ",
+            Verdict::HeartbeatTimeouts => "lean-results-differ-heartbeat-timeouts",
         }
     }
 
@@ -395,13 +399,103 @@ pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<Str
         ));
     }
     let verdict = if !problems.is_empty() {
-        Verdict::LeanDiffers
+        if heartbeat_timeouts_only(r.log, s.log, &br, &bs) {
+            Verdict::HeartbeatTimeouts
+        } else {
+            Verdict::LeanDiffers
+        }
     } else if r.exit == Exit::Code(0) {
         Verdict::LeanMatch
     } else {
         Verdict::SameFailure
     };
     (verdict, problems)
+}
+
+/// A job block's status mark, Lake verb and target (`⚠ Ran M` is `('⚠', "Ran", "M")`).
+fn block_head(block: &str) -> Option<(char, &str, &str)> {
+    let head = block.lines().next()?;
+    let mark = head.chars().next()?;
+    let mut words = head.split_whitespace().skip(1);
+    Some((mark, words.next()?, words.next()?))
+}
+
+/// Whether a block reports a deterministic heartbeat timeout, the elaborator's
+/// (`(deterministic) timeout at …`) or the kernel's (`(kernel) deterministic timeout`).
+fn is_heartbeat_timeout(block: &str) -> bool {
+    block.contains("(deterministic) timeout") || block.contains("(kernel) deterministic timeout")
+}
+
+/// FR18: whether Lean's results differ only because one side hit a deterministic heartbeat
+/// timeout the other did not (heartbeat parity, spec 001 FR5): the failing targets differ, every
+/// target only one side failed failed there with a `(deterministic) timeout`, and every module
+/// result only one side reported belongs to such a target or to a module the other side only
+/// ran its import check for (`Ran`: its build stopped behind the timeout).
+fn heartbeat_timeouts_only(
+    r: &NormalizedLog,
+    s: &NormalizedLog,
+    only_r: &[String],
+    only_s: &[String],
+) -> bool {
+    let failing = |l: &NormalizedLog| -> std::collections::BTreeSet<String> {
+        l.summary
+            .iter()
+            .filter_map(|x| x.strip_prefix("- "))
+            .map(str::to_string)
+            .collect()
+    };
+    let (rf, sf) = (failing(r), failing(s));
+    let differ: Vec<(&NormalizedLog, &String)> = rf
+        .difference(&sf)
+        .map(|t| (r, t))
+        .chain(sf.difference(&rf).map(|t| (s, t)))
+        .collect();
+    if differ.is_empty() {
+        return false;
+    }
+    let timed_out = |l: &NormalizedLog, target: &str| {
+        l.blocks.iter().any(|b| {
+            block_head(b).is_some_and(|(m, _, t)| m == '✖' && t == target)
+                && is_heartbeat_timeout(b)
+        })
+    };
+    if !differ.iter().all(|(l, t)| timed_out(l, t)) {
+        return false;
+    }
+    let differing: std::collections::BTreeSet<&str> =
+        differ.iter().map(|(_, t)| t.as_str()).collect();
+    let only_ran = |l: &NormalizedLog, target: &str| {
+        l.blocks
+            .iter()
+            .filter_map(|b| block_head(b))
+            .filter(|(_, _, t)| *t == target)
+            .all(|(_, verb, _)| verb == "Ran")
+    };
+    // A module where either side hit a timeout: its messages diverge from there on.
+    let timed_out_in = |l: &NormalizedLog, target: &str| {
+        l.blocks
+            .iter()
+            .any(|b| block_head(b).is_some_and(|(_, _, t)| t == target) && is_heartbeat_timeout(b))
+    };
+    let explained = |result: &String| {
+        let Some(target) = result
+            .lines()
+            .next()
+            .and_then(|h| h.split_whitespace().nth(1))
+        else {
+            return false;
+        };
+        // A module's facet (`M:irArts`) follows its module.
+        let module = target.split(':').next().unwrap_or(target);
+        [target, module].iter().any(|t| {
+            differing.contains(t)
+                || only_ran(r, t)
+                || only_ran(s, t)
+                || timed_out_in(r, t)
+                || timed_out_in(s, t)
+        })
+    };
+    only_r.iter().chain(only_s).all(explained)
 }
 
 /// What one side's build gave, as compared.
@@ -577,6 +671,59 @@ mod tests {
         let native = "✔ [0/2] Ran job computation\n✔ [1/2] Ran p:extraDep\n✔ [2/2] Built A\nBuild completed successfully (2 jobs).\n";
         assert_eq!(normalize_log(lake, &[]).jobs, Some(2));
         assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
+    }
+
+    /// spec 041 FR18: Lean's results that differ only where one side hit a deterministic heartbeat
+    /// timeout (its dependents only import-checked, `Ran`) are told apart from other differences.
+    #[test]
+    fn heartbeat_timeout_differences_are_told_apart() {
+        let timeout = "error: A.lean:5:2: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached";
+        let r_log = normalize_log(
+            &format!(
+                "✖ [1/3] Building A (9s)\n{timeout}\n⚠ [2/3] Ran B\nwarning: B.lean: imports `M` from package `m`\n✔ [3/3] Built C (1s)\nSome required targets logged failures:\n- A\nerror: build failed\n"
+            ),
+            &[],
+        );
+        let s_log = normalize_log(
+            "✔ [1/3] Built A (3s)\n⚠ [2/3] Built B (2s)\nwarning: B.lean: imports `M` from package `m`\nwarning: B.lean:7:1: `f` has been deprecated\n✔ [3/3] Built C (1s)\nBuild completed successfully (3 jobs).\n",
+            &[],
+        );
+        let none = BTreeMap::new();
+        let side = |exit, log| Side {
+            exit,
+            log,
+            outputs: &none,
+        };
+        let (v, p) = compare_lean_results(
+            &side(Exit::Code(1), &r_log),
+            &side(Exit::Code(0), &s_log),
+            5,
+        );
+        assert_eq!(v, Verdict::HeartbeatTimeouts, "{p:?}");
+        assert_eq!(v.as_str(), "lean-results-differ-heartbeat-timeouts");
+        assert!(!v.agrees());
+        // The kernel's timeout counts too.
+        let kernel = normalize_log(
+            "✖ [1/3] Building A (9s)\nerror: A.lean:5:2: (kernel) deterministic timeout\n⚠ [2/3] Ran B\nwarning: B.lean: imports `M` from package `m`\n✔ [3/3] Built C (1s)\nSome required targets logged failures:\n- A\nerror: build failed\n",
+            &[],
+        );
+        let (v, _) = compare_lean_results(
+            &side(Exit::Code(1), &kernel),
+            &side(Exit::Code(0), &s_log),
+            5,
+        );
+        assert_eq!(v, Verdict::HeartbeatTimeouts);
+        // Another error in place of the timeout is a plain difference.
+        let other = normalize_log(
+            "✖ [1/3] Building A (9s)\nerror: A.lean:5:2: unknown identifier `x`\n⚠ [2/3] Ran B\nwarning: B.lean: imports `M` from package `m`\n✔ [3/3] Built C (1s)\nSome required targets logged failures:\n- A\nerror: build failed\n",
+            &[],
+        );
+        let (v, _) = compare_lean_results(
+            &side(Exit::Code(1), &other),
+            &side(Exit::Code(0), &s_log),
+            5,
+        );
+        assert_eq!(v, Verdict::LeanDiffers);
     }
 
     /// spec 041 FR18: a package's own target (`pkg/target`) is compared on its status only: what
