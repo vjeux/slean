@@ -4,9 +4,9 @@
 #[allow(unused_imports)]
 use super::*;
 #[allow(unused_imports)]
-use crate::derive_rt::{Rt, except};
-#[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
+#[allow(unused_imports)]
+use slean_data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lean.Html.Syntax.instInhabitedAttrValView.default`.
 pub fn lean_html_syntax_inst_inhabited_attr_val_view_default() -> lean_types::lean::data::html::syntax::AttrValView {

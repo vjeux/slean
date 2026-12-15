@@ -2,7 +2,6 @@
 //! the `html%{…}` term elaborator and the element checks. The views of
 //! Lean/Data/Html/Syntax.lean are monad-generic; they are plain Rust here.
 
-pub(crate) use crate::names::{name, name_fresh};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::Sum;
@@ -16,6 +15,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::{CoreM, TermM};
 use lean_types::prelude::*;
+pub(crate) use slean_data::names::{name, name_fresh};
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -23,7 +23,7 @@ pub(crate) fn html_kind(k: &str) -> Name {
     name_fresh(&["Lean", "Html", "Syntax", k])
 }
 fn text(s: &str) -> MessageData {
-    crate::vocab::message_format::string_to_message_data_port(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     lean_calls::init::prelude::name_beq(&lean_calls::init::prelude::get_kind(stx.clone()), k)
@@ -55,15 +55,15 @@ fn unsupported() -> Exception {
     )
 }
 fn str_const() -> Expr {
-    crate::vocab::expr::mk_const(name(&["String"]), lean_types::List::nil())
+    slean_data::vocab::expr::mk_const(name(&["String"]), lean_types::List::nil())
 }
 fn level_zero() -> lean_types::lean::level::Level {
-    crate::vocab::level::of_nat(&Nat::small(0))
+    slean_data::vocab::level::of_nat(&Nat::small(0))
 }
 /// `Prod String String`.
 fn pair_type() -> Expr {
-    crate::vocab::expr::mk_app2(
-        crate::vocab::expr::mk_const(
+    slean_data::vocab::expr::mk_app2(
+        slean_data::vocab::expr::mk_const(
             name(&["Prod"]),
             lean_types::List::from_vec(vec![level_zero(), level_zero()]),
         ),
@@ -301,13 +301,13 @@ pub fn check_names_match(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj> {
                         MessageData::compose(
                             MessageData::compose(
                                 text("Mismatched end tag, expected `"),
-                                crate::vocab::message_format::string_to_message_data_port(
+                                slean_data::vocab::message_format::string_to_message_data_port(
                                     start_name,
                                 ),
                             ),
                             text("` but got `"),
                         ),
-                        crate::vocab::message_format::string_to_message_data_port(end_name),
+                        slean_data::vocab::message_format::string_to_message_data_port(end_name),
                     ),
                     text("`"),
                 ),
@@ -327,7 +327,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
         return Ok(Obj::boxed(0));
     }
     let tag_name = view_node_atom(&v.start_tag.name)?;
-    if !crate::data::html::is_void_element(tag_name.clone()) {
+    if !slean_data::data::html::is_void_element(tag_name.clone()) {
         return Ok(Obj::boxed(0));
     }
     let lt = lean_calls::init::prelude::syntax_get_pos_q(&v.start_tag.lt, false);
@@ -338,7 +338,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
             let source = m.ctx().to_cold().file_map().source().clone();
             let self_closing = lean_calls::init::data::string::basic::raw_extract(&source, lt, gt);
             let self_closing = LString::new(&format!("{}/>", self_closing.as_str()));
-            let msg = crate::vocab::message::message_of_format(
+            let msg = slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "Make it self-closing",
                 )),
@@ -351,7 +351,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
         MessageData::compose(
             MessageData::compose(
                 text("Void element `"),
-                crate::vocab::message_format::string_to_message_data_port(tag_name),
+                slean_data::vocab::message_format::string_to_message_data_port(tag_name),
             ),
             text("` cannot have children or an end tag"),
         ),
@@ -395,8 +395,8 @@ pub fn elab_attr_val(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
     with_ref(m, &raw.clone(), |m| match attr_val_view(&raw)? {
         AttrValView::Str(s) => {
-            let v = crate::data::html_syntax::decode_character_references(core(m), ts(&s))?;
-            Ok(crate::vocab::expr::mk_str_lit(v))
+            let v = crate::html_syntax::decode_character_references(core(m), ts(&s))?;
+            Ok(slean_data::vocab::expr::mk_str_lit(v))
         }
         AttrValView::Interp(stx) => {
             let t = interp_term(&stx, false)?;
@@ -449,7 +449,7 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
     with_ref(m, &raw.clone(), |m| {
         let prod_mk = || {
-            crate::vocab::expr::mk_const(
+            slean_data::vocab::expr::mk_const(
                 name(&["Prod", "mk"]),
                 lean_types::List::from_vec(vec![level_zero(), level_zero()]),
             )
@@ -458,22 +458,22 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
             AttrView::Val { name: n, val } => {
                 let n = view_node_atom(&n)?;
                 let val = elab_attr_val(m, &ts(&val))?;
-                Ok(Sum::inl(crate::vocab::expr::mk_app4(
+                Ok(Sum::inl(slean_data::vocab::expr::mk_app4(
                     prod_mk(),
                     str_const(),
                     str_const(),
-                    crate::vocab::expr::mk_str_lit(n),
+                    slean_data::vocab::expr::mk_str_lit(n),
                     val,
                 )))
             }
             AttrView::Bool(n) => {
                 let n = view_node_atom(&n)?;
-                Ok(Sum::inl(crate::vocab::expr::mk_app4(
+                Ok(Sum::inl(slean_data::vocab::expr::mk_app4(
                     prod_mk(),
                     str_const(),
                     str_const(),
-                    crate::vocab::expr::mk_str_lit(n),
-                    crate::vocab::expr::mk_str_lit(LString::new("")),
+                    slean_data::vocab::expr::mk_str_lit(n),
+                    slean_data::vocab::expr::mk_str_lit(LString::new("")),
                 )))
             }
             AttrView::Interp(false, stx) => {
@@ -519,8 +519,8 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
                     name(&["Lean", "Parser", "Term", "app"]),
                     vec![f, q.node(name(&["null"]), vec![named, t])],
                 );
-                let array_type = crate::vocab::expr::mk_app(
-                    crate::vocab::expr::mk_const(
+                let array_type = slean_data::vocab::expr::mk_app(
+                    slean_data::vocab::expr::mk_const(
                         name(&["Array"]),
                         lean_types::List::from_vec(vec![level_zero()]),
                     ),
@@ -542,7 +542,7 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
         lean_types::List::nil(),
     )?;
     let array_fn = |f: &str| {
-        crate::vocab::expr::mk_const(
+        slean_data::vocab::expr::mk_const(
             name_fresh(&["Array", f]),
             lean_types::List::from_vec(vec![level_zero()]),
         )
@@ -551,11 +551,14 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
         let e = elab_attr(m, attr)?;
         attrs = match e.view() {
             SumView::Inl { val } => {
-                crate::vocab::expr::mk_app3(array_fn("push"), pair.clone(), attrs, val.clone())
+                slean_data::vocab::expr::mk_app3(array_fn("push"), pair.clone(), attrs, val.clone())
             }
-            SumView::Inr { val } => {
-                crate::vocab::expr::mk_app3(array_fn("append"), pair.clone(), attrs, val.clone())
-            }
+            SumView::Inr { val } => slean_data::vocab::expr::mk_app3(
+                array_fn("append"),
+                pair.clone(),
+                attrs,
+                val.clone(),
+            ),
             _ => unreachable!("Sum: two constructors"),
         };
     }
@@ -563,7 +566,7 @@ pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr>
 }
 
 fn html_const(c: &str) -> Expr {
-    crate::vocab::expr::mk_const(name_fresh(&["Lean", "Html", c]), lean_types::List::nil())
+    slean_data::vocab::expr::mk_const(name_fresh(&["Lean", "Html", c]), lean_types::List::nil())
 }
 
 /// `elabContent stx` (private): the content as an `Html` term.
@@ -586,9 +589,9 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
                         Some(c) => Some(elab_content(m, &ts(c))?),
                         None => None,
                     };
-                    es.push(crate::vocab::expr::mk_app3(
+                    es.push(slean_data::vocab::expr::mk_app3(
                         html_const("element"),
-                        crate::vocab::expr::mk_str_lit(tag_name),
+                        slean_data::vocab::expr::mk_str_lit(tag_name),
                         attrs,
                         children.unwrap_or_else(|| html_const("empty")),
                     ));
@@ -596,13 +599,13 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
                     Ok::<(), Exception>(())
                 })?,
                 ContentItemView::TextComments(tcs) => {
-                    let r = crate::data::html_syntax::get_syntax(tcs.clone());
+                    let r = crate::html_syntax::get_syntax(tcs.clone());
                     with_ref(m, &r, |m| {
-                        let val = crate::data::html_syntax::get_text(core(m), &tcs)?;
+                        let val = crate::html_syntax::get_text(core(m), &tcs)?;
                         if !val.as_str().is_empty() {
-                            es.push(crate::vocab::expr::mk_app(
+                            es.push(slean_data::vocab::expr::mk_app(
                                 html_const("text"),
-                                crate::vocab::expr::mk_str_lit(val),
+                                slean_data::vocab::expr::mk_str_lit(val),
                             ));
                         }
                         Ok::<(), Exception>(())
@@ -628,7 +631,7 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
                     } else {
                         t
                     };
-                    let html = crate::vocab::expr::mk_const(
+                    let html = slean_data::vocab::expr::mk_const(
                         name(&["Lean", "Html"]),
                         lean_types::List::nil(),
                     );
@@ -640,13 +643,17 @@ pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
         if es.is_empty() {
             return Ok(html_const("empty"));
         }
-        let html = crate::vocab::expr::mk_const(name(&["Lean", "Html"]), lean_types::List::nil());
+        let html =
+            slean_data::vocab::expr::mk_const(name(&["Lean", "Html"]), lean_types::List::nil());
         let children = lean_calls::lean::meta::app_builder::mk_array_lit(
             m.inner_mut(),
             html,
             lean_types::List::from_vec(es),
         )?;
-        Ok(crate::vocab::expr::mk_app(html_const("ofArray"), children))
+        Ok(slean_data::vocab::expr::mk_app(
+            html_const("ofArray"),
+            children,
+        ))
     })
 }
 
