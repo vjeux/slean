@@ -2431,10 +2431,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             .join("target/lean-abi")
             .join(minor.minor_str())
             .join("init-aliases");
-        let mut ld = String::from(
-            "/* spec 036 FR2, FR4: v4.36 -> target-version initFn hygiene-hash aliases. */\n",
-        );
-        let mut count = 0usize;
+        let mut pairs: Vec<(String, String)> = Vec::new();
         if let Ok(entries) = std::fs::read_dir(&alias_dir) {
             let mut paths: Vec<PathBuf> = entries
                 .filter_map(|e| e.ok().map(|e| e.path()))
@@ -2454,23 +2451,24 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                                 // drops symbols with no static undefined reference) so `dlsym`
                                 // by-name lookups (e.g. `#[builtin_simproc]` hygienic `UInt`/`SInt`
                                 // decls) find the v4.36 alias in `.dynsym` too (spec 036 FR4).
-                                ld.push_str(&format!("{old_c} = {new_c};\n"));
-                                count += 1;
+                                pairs.push((old_c.to_string(), new_c.to_string()));
                             }
                         }
                     }
                 }
             }
         }
-        if count > 0 {
-            let ld_path = out.join("init-aliases.ld");
-            write_if_changed(&ld_path, &ld)?;
+        if !pairs.is_empty() {
+            let (name, text, flag) = init_alias_link(&pairs, cfg!(target_vendor = "apple"));
+            let path = out.join(name);
+            write_if_changed(&path, &text)?;
             eprintln!(
-                "stdlib ({}): wrote {} ({count} initFn hygiene-hash aliases)",
+                "stdlib ({}): wrote {} ({} initFn hygiene-hash aliases)",
                 minor.minor_str(),
-                ld_path.display()
+                path.display(),
+                pairs.len()
             );
-            tail.push(format!("-Wl,-T,{}", ld_path.display()));
+            tail.push(format!("{flag}{}", path.display()));
         }
     }
     if let Some(flag) = linker.export_dynamic() {
@@ -3049,6 +3047,19 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 036 FR4: another Lean version's initFn aliases reach each linker in its own form: a linker
+    /// script for GNU ld and lld, an alias list for Apple's ld64, which takes no linker script (the
+    /// v4.35 macOS release build of Dec 15 failed on `-T`).
+    #[test]
+    fn init_aliases_link_as_each_linker_reads_them() {
+        let pairs = vec![("l_old___hyg_1".to_string(), "l_new___hyg_2".to_string())];
+        let (name, text, flag) = super::init_alias_link(&pairs, false);
+        assert_eq!((name, flag), ("init-aliases.ld", "-Wl,-T,"));
+        assert!(text.ends_with("l_old___hyg_1 = l_new___hyg_2;\n"), "{text}");
+        let (name, text, flag) = super::init_alias_link(&pairs, true);
+        assert_eq!((name, flag), ("init-aliases.txt", "-Wl,-alias_list,"));
+        assert_eq!(text, "_l_new___hyg_2 _l_old___hyg_1\n");
+    }
 
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local
     /// storage (the unstable flag with RUSTC_BOOTSTRAP for this build only, none of the binary's
@@ -3741,6 +3752,33 @@ fn cc_for_trap(args: &Args) -> String {
     args.value("cc")
         .map(String::from)
         .unwrap_or_else(|| "cc".into())
+}
+
+/// spec 036 FR4: the link input that makes each `(old, new)` pair's v4.36 symbol `old` an alias of the
+/// target version's `new`, with the linker flag that reads it, as `(file name, text, flag)`. GNU ld
+/// and lld read a linker script (`old = new;`, unconditional, not `PROVIDE`). Apple's ld64 takes no
+/// linker script (`ld: unknown options: -T`, the v4.35 release build of Dec 15, spec 035 FR7) and
+/// reads an alias list instead: `_new _old`, the Mach-O names with their underscore, each alias
+/// global as `dlsym` needs.
+fn init_alias_link(
+    pairs: &[(String, String)],
+    apple: bool,
+) -> (&'static str, String, &'static str) {
+    if apple {
+        let mut t = String::new();
+        for (old, new) in pairs {
+            t.push_str(&format!("_{new} _{old}\n"));
+        }
+        ("init-aliases.txt", t, "-Wl,-alias_list,")
+    } else {
+        let mut t = String::from(
+            "/* spec 036 FR2, FR4: v4.36 -> target-version initFn hygiene-hash aliases. */\n",
+        );
+        for (old, new) in pairs {
+            t.push_str(&format!("{old} = {new};\n"));
+        }
+        ("init-aliases.ld", t, "-Wl,-T,")
+    }
 }
 
 /// The trap every symbol a gate link leaves unresolved aliases: a call aborts, naming the build.
