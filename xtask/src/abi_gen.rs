@@ -1140,6 +1140,14 @@ fn apply_ports_compat(
     }
 }
 
+/// spec 036 FR2: whether a crate's hand-written port of `decl` makes the module of `decl` the crate's
+/// in a version whose ports-compat holds `held`: a held declaration is not ported there, so it
+/// claims nothing (v4.37 moved slean-data's held `Lean.Name.hasNum` into slean-init's
+/// Init.Meta.Defs).
+fn claims_module(decl: &str, held: &std::collections::BTreeSet<String>) -> bool {
+    !held.contains(decl)
+}
+
 /// spec 036 FR2: the declarations a version's ports-compat holds (`<pred> <decl> = pending | hold`).
 fn held_by_compat(
     compat: &std::collections::HashMap<String, String>,
@@ -4800,6 +4808,15 @@ fn derived_exports(
             continue;
         };
         let hand = text.split(BEGIN).next().unwrap_or_default();
+        // spec 036 FR2: a declaration this version's ports-compat holds (`= pending | hold`) is not
+        // ported here, so it claims no module: v4.37 moved `Lean.Name.hasNum` (slean-data's, held
+        // there) into Init.Meta.Defs, whose derived instances then went to slean-data, which swapped
+        // the module slean-init swaps too (381 duplicate symbols at the link).
+        let held: std::collections::BTreeSet<String> = if is_default {
+            Default::default()
+        } else {
+            held_by_compat(&read_ports_compat(&dir, minor)?)
+        };
         for line in hand.lines() {
             // `# owns: <module>`: a module with no hand-written entry (only derived instances) is
             // this crate's (spec 002 FR17).
@@ -4826,6 +4843,9 @@ fn derived_exports(
                 if let Some(m) = module_of_entry(decl.trim(), |d| tdb.module_of(d)) {
                     owners.entry(m).or_insert_with(|| crate_name.clone());
                 }
+                continue;
+            }
+            if !claims_module(decl.trim(), &held) {
                 continue;
             }
             hand_ported.insert(decl.trim().to_string());
@@ -7089,6 +7109,20 @@ mod tests {
 
     /// spec 036 FR2: a version's `pending` holds a hand or v4.36 port, never the constant generated
     /// from that version's IR, so a held constant keeps a native value on it.
+    /// spec 036 FR2: a declaration a version's ports-compat holds claims no module there (v4.37
+    /// moved slean-data's held `Lean.Name.hasNum` into slean-init's Init.Meta.Defs, whose derived
+    /// instances then went to slean-data: 381 duplicate symbols), another one does.
+    #[test]
+    fn a_held_declaration_claims_no_module() {
+        let held: std::collections::BTreeSet<String> = ["Lean.Name.hasNum".to_string()].into();
+        assert!(!super::claims_module("Lean.Name.hasNum", &held));
+        assert!(super::claims_module("Lean.Name.appendAfter", &held));
+        assert!(super::claims_module(
+            "Lean.Name.hasNum",
+            &Default::default()
+        ));
+    }
+
     #[test]
     fn pending_keeps_the_versions_generated_constants() {
         let pending = "pending".to_string();
