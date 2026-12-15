@@ -246,24 +246,23 @@ impl Closure {
             cls,
             captures,
             arity + n + 1,
-            Box::new(move |mut args: Vec<Obj>| {
-                let mut own = args.split_off(fixed);
-                // The world token, then the context arguments, follow the own arguments.
-                let ctx: Vec<Obj> = own.split_off(arity);
-                let scalars = <M::Handle<'static> as MonadHandle>::SCALARS;
-                // A scalar context argument arrives boxed; the handle takes its unboxed word.
-                let slots: Vec<*mut lean_object> = ctx[..n]
-                    .iter()
-                    .enumerate()
-                    .map(|(i, o)| match (scalars >> i & 1 == 1, o.unbox()) {
-                        (true, Some(w)) => w as *mut lean_object,
-                        _ => o.as_raw(),
-                    })
-                    .collect();
+            Box::new(move |args: Vec<Obj>| {
+                let MonadicArgs {
+                    captures,
+                    own,
+                    ctx,
+                    slots,
+                } = monadic_args(
+                    args,
+                    fixed,
+                    arity,
+                    n,
+                    <M::Handle<'static> as MonadHandle>::SCALARS,
+                );
                 // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order;
                 // `ctx` keeps them alive while the handle is used.
                 let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
-                let r = f(&mut m, &args, own);
+                let r = f(&mut m, &captures, own);
                 drop(m);
                 drop(ctx);
                 est_out(r)
@@ -525,4 +524,46 @@ fn abort_on_panic(e: Box<dyn std::any::Any + Send>) -> ! {
         .unwrap_or_else(|| "a non-string panic payload".to_string());
     eprintln!("slean: a Rust panic reached compiled Lean code through a closure: {msg}");
     std::process::abort()
+}
+
+/// A monadic closure's arguments split as its function takes them: the captures, the own
+/// arguments, the context arguments after them (the world token last), and the words the handle
+/// is built from.
+struct MonadicArgs {
+    captures: Vec<Obj>,
+    own: Vec<Obj>,
+    ctx: Vec<Obj>,
+    slots: Vec<*mut lean_object>,
+}
+
+/// spec 021 FR23: the splitting of a monadic closure's arguments, one function for every closure
+/// (each of `monadic_with`'s 1,100 instances carried it): `fixed` captures, `arity` own arguments,
+/// then the context arguments, of which the first `n` build the handle, a scalar one (bit `i` of
+/// `scalars`) arriving boxed and passed as its unboxed word.
+#[inline(never)]
+fn monadic_args(
+    mut args: Vec<Obj>,
+    fixed: usize,
+    arity: usize,
+    n: usize,
+    scalars: u64,
+) -> MonadicArgs {
+    let mut own = args.split_off(fixed);
+    // The world token, then the context arguments, follow the own arguments.
+    let ctx: Vec<Obj> = own.split_off(arity);
+    // A scalar context argument arrives boxed; the handle takes its unboxed word.
+    let slots: Vec<*mut lean_object> = ctx[..n]
+        .iter()
+        .enumerate()
+        .map(|(i, o)| match (scalars >> i & 1 == 1, o.unbox()) {
+            (true, Some(w)) => w as *mut lean_object,
+            _ => o.as_raw(),
+        })
+        .collect();
+    MonadicArgs {
+        captures: args,
+        own,
+        ctx,
+        slots,
+    }
 }
