@@ -492,3 +492,75 @@ pub fn hash_map_for_m(
         .collect();
     for_m_from(inst.into_obj(), f, LArray::from_vec(entries).into_obj(), 0)
 }
+
+/// `Std.HashMap.toArray`'s step (`_redArg._lam_0 acc k v`, untyped): `acc.push (k, v)`.
+pub fn hash_map_to_array_lam_0(acc: Obj, k: Obj, v: Obj) -> Obj {
+    LArray::<Obj>::from_obj(acc)
+        .push(Prod::<Obj, Obj>::new(k, v).into_obj())
+        .into_obj()
+}
+
+/// `Std.HashMap.toArray`'s bucket fold (`_redArg._lam_1 inst f init bucket`, untyped):
+/// `AssocList.foldlM`.
+pub fn hash_map_to_array_lam_1(inst: Obj, f: Obj, init: Obj, bucket: Obj) -> Obj {
+    crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m(
+        lean_types::init::prelude::Monad::from_obj(inst),
+        f,
+        init,
+        Al::from_obj(bucket),
+    )
+}
+
+/// `hash k` through the instance.
+pub(crate) fn hash_with(hash: &Hashable<Obj>, k: &Obj) -> u64 {
+    Boxed::<u64>::from_obj(Closure::cast_ref(hash.hash()).apply1(k.clone())).get()
+}
+
+/// `Raw₀.expand.go hash i source target` (private, ported at d_hash_map::internal::defs): `source[i:]`'s entries reinserted into
+/// `target`, each bucket's head first (`reinsertAux`).
+pub(crate) fn raw0_expand_go(
+    hash: Hashable<Obj>,
+    i: Nat,
+    source: LArray<Al>,
+    target: LArray<Al>,
+) -> LArray<Al> {
+    let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    let mut target = target.as_slice().to_vec();
+    for bucket in source.iter().skip(start) {
+        for (k, v) in entries(bucket) {
+            let j = mk_idx(target.len(), hash_with(&hash, &k));
+            let tail = std::mem::replace(&mut target[j], Al::nil());
+            target[j] = Al::cons(k, v, tail);
+        }
+    }
+    LArray::from_vec(target)
+}
+
+/// `AssocList.length l`.
+pub(crate) fn assoc_list_length(l: &Al) -> Nat {
+    Nat::small(entries(l).len())
+}
+
+/// `AssocList.filter.go f acc l` (private): `l`'s entries `f` keeps, consed onto `acc` (so in
+/// reverse order).
+pub(crate) fn assoc_list_filter_go(f: Obj, acc: Al, l: Al) -> Al {
+    let f = Closure::cast_ref(&f);
+    entries(&l).into_iter().fold(acc, |acc, (k, v)| {
+        if f.apply2(k.clone(), v.clone()).unbox() == Some(1) {
+            Al::cons(k, v, acc)
+        } else {
+            acc
+        }
+    })
+}
+
+/// `Raw₀.filter`'s bucket step (`_redArg._lam_0 f bucket`, untyped): `AssocList.filter f`.
+pub(crate) fn raw0_filter_lam_0(f: Obj, bucket: Obj) -> Obj {
+    assoc_list_filter_go(f, Al::nil(), Al::from_obj(bucket)).into_obj()
+}
+
+/// `computeSize`'s step (`_redArg._lam_0 d b`, untyped): `d + b.length`.
+pub(crate) fn compute_size_lam_0(d: &Obj, b: &Obj) -> Obj {
+    let d = Nat::cast_ref(d);
+    d.add(&assoc_list_length(Al::cast_ref(b))).into_obj()
+}

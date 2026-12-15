@@ -11,6 +11,14 @@ pub mod init {
         }
     }
     pub mod data {
+        pub mod format {
+            pub mod basic {
+                lean_obj::own_global! {
+                    /// `Std.Format.defWidth`
+                    pub static DEF_WIDTH: lean_obj::Nat = crate::exports::init_data_format_basic::l_Std_Format_defWidth;
+                }
+            }
+        }
         pub mod random {
             lean_obj::own_global! {
                 /// `IO.stdGenRef`
@@ -38,6 +46,12 @@ pub mod init {
                 /// `Lean.versionString`
                 pub static VERSION_STRING: lean_obj::LString = crate::exports::init_meta_defs::l_Lean_versionString;
             }
+        }
+    }
+    pub mod meta_types {
+        lean_obj::own_global! {
+            /// `Lean.Meta.Simp.neutralConfig`
+            pub static NEUTRAL_CONFIG: lean_types::init::meta_types::SimpConfig = crate::exports::init_metatypes::l_Lean_Meta_Simp_neutralConfig;
         }
     }
     pub mod prelude {

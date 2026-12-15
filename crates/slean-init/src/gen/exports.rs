@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6e613bfa0123a4f0
+//! ports.txt fingerprint: 5f3a1bb82400e57c
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -10019,6 +10019,14 @@ lean_obj::export! {
         boxed l_Lean_Macro_throwUnsupported___boxed;
         red_arg l_Lean_Macro_throwUnsupported___redArg(x2);
     }
+    port "_private.Init.Prelude.0.Lean.Syntax.getHeadInfo?.loop" = crate::core_data::init::prelude::syntax_get_head_info_q_loop {
+        fn l___private_Init_Prelude_0__Lean_Syntax_getHeadInfo_x3f_loop(x0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_obj::Nat) -> lean_types::Option<lean_types::init::prelude::SourceInfo>;
+        boxed l___private_Init_Prelude_0__Lean_Syntax_getHeadInfo_x3f_loop___boxed;
+    }
+    port "_private.Init.Prelude.0.Lean.Syntax.getTailPos?.loop" = crate::core_data::init::prelude::syntax_get_tail_pos_q_loop {
+        fn l___private_Init_Prelude_0__Lean_Syntax_getTailPos_x3f_loop(x0: bool, x1: &lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: lean_obj::Nat) -> lean_types::Option<lean_types::init::prelude::PosRaw>;
+        boxed l___private_Init_Prelude_0__Lean_Syntax_getTailPos_x3f_loop___boxed;
+    }
     port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
         fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -11436,10 +11444,6 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_AssocList_get_x21___boxed(O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.AssocList.get! (boxed)
         l_Std_DHashMap_Internal_AssocList_get_x21___redArg(O, O, O, O) -> O; // Std.DHashMap.Internal.AssocList.get!._redArg def (Object, @& TObject, TObject, TObject) : TObject
         l_Std_DHashMap_Internal_AssocList_get_x21___redArg___boxed(O, O, O, O) -> O; // Std.DHashMap.Internal.AssocList.get!._redArg (boxed)
-        l_Std_DHashMap_Internal_AssocList_length(O, O, O) -> O; // Std.DHashMap.Internal.AssocList.length def (Erased, Erased, @& TObject) : TObject
-        l_Std_DHashMap_Internal_AssocList_length___boxed(O, O, O) -> O; // Std.DHashMap.Internal.AssocList.length (boxed)
-        l_Std_DHashMap_Internal_AssocList_length___redArg(O) -> O; // Std.DHashMap.Internal.AssocList.length._redArg def (@& TObject) : TObject
-        l_Std_DHashMap_Internal_AssocList_length___redArg___boxed(O) -> O; // Std.DHashMap.Internal.AssocList.length._redArg (boxed)
         l_Std_DHashMap_Internal_AssocList_map(O, O, O, O, O) -> O; // Std.DHashMap.Internal.AssocList.map def (Erased, Erased, Erased, TObject, TObject) : TObject
         l_Std_DHashMap_Internal_AssocList_map___redArg(O, O) -> O; // Std.DHashMap.Internal.AssocList.map._redArg def (TObject, TObject) : TObject
         l_Std_DHashMap_Internal_AssocList_modify(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.AssocList.modify def (Erased, Erased, Object, Erased, TObject, TObject, TObject) : TObject
@@ -11459,7 +11463,6 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_instInhabitedAssocList_default___redArg() -> O; // Std.DHashMap.Internal.instInhabitedAssocList.default._redArg def (Void) : TObject
         l_Std_DHashMap_Internal_instInhabitedAssocList_default___redArg___boxed(O) -> O; // Std.DHashMap.Internal.instInhabitedAssocList.default._redArg (boxed)
         l___private_Std_Data_DHashMap_Internal_AssocList_Basic_0__Std_DHashMap_Internal_AssocList_filterMap_go(O, O, O, O, O, O) -> O; // _private.Std.Data.DHashMap.Internal.AssocList.Basic.0.Std.DHashMap.Internal.AssocList.filterMap.go def (Erased, Erased, Erased, Object, TObject, TObject) : TObject
-        l___private_Std_Data_DHashMap_Internal_AssocList_Basic_0__Std_DHashMap_Internal_AssocList_filter_go(O, O, O, O, O) -> O; // _private.Std.Data.DHashMap.Internal.AssocList.Basic.0.Std.DHashMap.Internal.AssocList.filter.go def (Erased, Erased, Object, TObject, TObject) : TObject
         l___private_Std_Data_DHashMap_Internal_AssocList_Basic_0__Std_DHashMap_Internal_AssocList_forInStep_go(O, O, O, O, O, O, O, O) -> O; // _private.Std.Data.DHashMap.Internal.AssocList.Basic.0.Std.DHashMap.Internal.AssocList.forInStep.go def (Erased, Erased, Erased, Erased, Object, TObject, TObject, TObject) : TObject
         l___private_Std_Data_DHashMap_Internal_AssocList_Basic_0__Std_DHashMap_Internal_AssocList_map_go(O, O, O, O, O, O) -> O; // _private.Std.Data.DHashMap.Internal.AssocList.Basic.0.Std.DHashMap.Internal.AssocList.map.go def (Erased, Erased, Erased, TObject, TObject, TObject) : TObject
     ];
@@ -11479,6 +11482,15 @@ lean_obj::export! {
         fn l_Std_DHashMap_Internal_AssocList_contains(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>) -> bool;
         boxed l_Std_DHashMap_Internal_AssocList_contains___boxed;
         red_arg l_Std_DHashMap_Internal_AssocList_contains___redArg(x2, x3, x4) boxed l_Std_DHashMap_Internal_AssocList_contains___redArg___boxed;
+    }
+    port "Std.DHashMap.Internal.AssocList.length" = crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_length {
+        fn l_Std_DHashMap_Internal_AssocList_length(x0: _ O, x1: _ O, x2: &lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Nat;
+        boxed l_Std_DHashMap_Internal_AssocList_length___boxed;
+        red_arg l_Std_DHashMap_Internal_AssocList_length___redArg(x2 borrowed) boxed l_Std_DHashMap_Internal_AssocList_length___redArg___boxed;
+    }
+    port "_private.Std.Data.DHashMap.Internal.AssocList.Basic.0.Std.DHashMap.Internal.AssocList.filter.go" = crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_filter_go {
+        fn l___private_Std_Data_DHashMap_Internal_AssocList_Basic_0__Std_DHashMap_Internal_AssocList_filter_go(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l___private_Std_Data_DHashMap_Internal_AssocList_Basic_0__Std_DHashMap_Internal_AssocList_filter_go___redArg(x2, x3, x4);
     }
 }
 
@@ -11652,6 +11664,17 @@ lean_obj::export! {
     port "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.numBucketsForCapacity" = crate::core_data::lean_std::data::d_hash_map::internal::defs::num_buckets_for_capacity {
         fn l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_numBucketsForCapacity(x0: &lean_obj::Nat) -> lean_obj::Nat;
         boxed l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_numBucketsForCapacity___boxed;
+    }
+    port "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go" = crate::core_data::lean_std::data::d_hash_map::internal::defs::raw0_expand_go {
+        fn l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>>, x5: lean_types::init::prelude::Subtype<lean_obj::LArray<lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>>, lean_obj::Obj>) -> lean_types::init::prelude::Subtype<lean_obj::LArray<lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::Obj, lean_obj::Obj>>, lean_obj::Obj>;
+        red_arg l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___redArg(x2, x3, x4, x5);
+    }
+    port "Std.DHashMap.Internal.Raw₀.filter._redArg._lam_0" = crate::core_data::lean_std::data::d_hash_map::internal::defs::raw0_filter_lam_0 {
+        fn l_Std_DHashMap_Internal_Raw_u2080_filter___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DHashMap.Internal.computeSize._redArg._lam_0" = crate::core_data::lean_std::data::d_hash_map::internal::defs::compute_size_lam_0 {
+        fn l_Std_DHashMap_Internal_computeSize___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_computeSize___redArg___lam__0___boxed;
     }
     port "Std.DHashMap.Internal.Raw₀.Const.getD._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg {
         fn l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
@@ -11873,6 +11896,12 @@ lean_obj::export! {
         fn l_Array_groupByKey(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>;
         red_arg l_Array_groupByKey___redArg(x2, x3, x4, x5);
     }
+    port "Std.HashMap.toArray._redArg._lam_0" = crate::core_data::lean_std::data::hash_map::basic::hash_map_to_array_lam_0 {
+        fn l_Std_HashMap_toArray___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.HashMap.toArray._redArg._lam_1" = crate::core_data::lean_std::data::hash_map::basic::hash_map_to_array_lam_1 {
+        fn l_Std_HashMap_toArray___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -12028,6 +12057,12 @@ lean_obj::export! {
     port "Std.HashSet.ofArray" = crate::core_data::lean_std::data::hash_set::basic::hash_set_of_array {
         fn l_Std_HashSet_ofArray(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_obj::LArray<lean_obj::Obj>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>;
         red_arg l_Std_HashSet_ofArray___redArg(x1, x2, x3);
+    }
+    port "Std.HashSet.toArray._redArg._lam_0" = crate::core_data::lean_std::data::hash_set::basic::hash_set_to_array_lam_0 {
+        fn l_Std_HashSet_toArray___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.HashSet.toArray._redArg._lam_1" = crate::core_data::lean_std::data::hash_set::basic::hash_set_to_array_lam_1 {
+        fn l_Std_HashSet_toArray___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -13994,6 +14029,10 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_core_pending;
+    global l_instInhabitedNonScalar = crate::derived::inst_inhabited_non_scalar;
+    global l_instInhabitedNonScalar_default = crate::derived::inst_inhabited_non_scalar_default;
+    global l_instInhabitedPNonScalar = crate::derived::inst_inhabited_pnon_scalar;
+    global l_instInhabitedPNonScalar_default = crate::derived::inst_inhabited_pnon_scalar_default;
     global l_Task_Priority_dedicated = crate::gen_constants::c_l_task_priority_dedicated;
     global l_Task_Priority_default = crate::gen_constants::c_l_task_priority_default;
     global l_Task_Priority_max = crate::gen_constants::c_l_task_priority_max;
@@ -14083,6 +14122,22 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_data_format_basic_pending;
+    global l_Std_instInhabitedFormat = crate::derived::std_inst_inhabited_format;
+    global l_Std_instInhabitedFormat_default = crate::derived::std_inst_inhabited_format_default;
+    port "Std.Format.instBEqFlattenAllowability.beq" = crate::derived::std_format_inst_beq_flatten_allowability_beq {
+        fn l_Std_Format_instBEqFlattenAllowability_beq(x0: &lean_types::init::data::format::basic::FlattenAllowability, x1: &lean_types::init::data::format::basic::FlattenAllowability) -> bool;
+        boxed l_Std_Format_instBEqFlattenAllowability_beq___boxed;
+    }
+    global l_Std_Format_instBEqFlattenAllowability = crate::derived::std_format_inst_beq_flatten_allowability;
+    port "Std.Format.instBEqFlattenBehavior.beq" = crate::derived::std_format_inst_beq_flatten_behavior_beq {
+        fn l_Std_Format_instBEqFlattenBehavior_beq(x0: u8 as lean_types::init::data::format::basic::FlattenBehavior, x1: u8 as lean_types::init::data::format::basic::FlattenBehavior) -> bool;
+        boxed l_Std_Format_instBEqFlattenBehavior_beq___boxed;
+    }
+    global l_Std_Format_instBEqFlattenBehavior = crate::derived::std_format_inst_beq_flatten_behavior;
+    global l_Std_Format_instInhabitedFlattenBehavior: u8 = crate::derived::std_format_inst_inhabited_flatten_behavior;
+    global l_Std_Format_instInhabitedFlattenBehavior_default: u8 = crate::derived::std_format_inst_inhabited_flatten_behavior_default;
+    global l___private_Init_Data_Format_Basic_0__Std_Format_instInhabitedSpaceResult = crate::derived::_private_init_data_format_basic_0_std_format_inst_inhabited_space_result;
+    global l_Std_Format_instInhabitedSpaceResult_default = crate::derived::std_format_inst_inhabited_space_result_default;
     global l_Std_Format_defIndent = crate::gen_constants::c_l_std_format_defindent;
     global l_Std_Format_defUnicode: u8 = crate::gen_constants::c_l_std_format_defunicode;
     global l_Std_Format_instAppend = crate::gen_constants::c_l_std_format_instappend;
@@ -14224,6 +14279,13 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_data_ord_basic_pending;
+    global l_instInhabitedOrdering: u8 = crate::derived::inst_inhabited_ordering;
+    global l_instInhabitedOrdering_default: u8 = crate::derived::inst_inhabited_ordering_default;
+    port "instReprOrdering.repr" = crate::derived::inst_repr_ordering_repr {
+        fn l_instReprOrdering_repr(x0: u8 as lean_types::init::data::ord::basic::Ordering, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_instReprOrdering_repr___boxed;
+    }
+    global l_instReprOrdering = crate::derived::inst_repr_ordering;
     global l_instOrdBool = crate::gen_constants::c_l_instordbool;
     global l_instOrdChar = crate::gen_constants::c_l_instordchar;
     global l_instOrdInt = crate::gen_constants::c_l_instordint;
@@ -14441,6 +14503,18 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_data_string_iterate_pending;
+    global l_String_Slice_instInhabitedByteIterator = crate::derived::string_slice_inst_inhabited_byte_iterator;
+    global l_String_Slice_instInhabitedByteIterator_default = crate::derived::string_slice_inst_inhabited_byte_iterator_default;
+    port "String.Slice.instInhabitedPosIterator.default" = crate::derived::string_slice_inst_inhabited_pos_iterator_default {
+        fn l_String_Slice_instInhabitedPosIterator_default(x0: &lean_types::init::data::string::defs::Slice) -> lean_types::init::data::string::iterate::PosIterator;
+        boxed l_String_Slice_instInhabitedPosIterator_default___boxed;
+        red_arg l_String_Slice_instInhabitedPosIterator_default___redArg(void) boxed l_String_Slice_instInhabitedPosIterator_default___redArg___boxed;
+    }
+    port "String.Slice.instInhabitedRevPosIterator.default" = crate::derived::string_slice_inst_inhabited_rev_pos_iterator_default {
+        fn l_String_Slice_instInhabitedRevPosIterator_default(x0: &lean_types::init::data::string::defs::Slice) -> lean_types::init::data::string::iterate::RevPosIterator;
+        boxed l_String_Slice_instInhabitedRevPosIterator_default___boxed;
+        red_arg l_String_Slice_instInhabitedRevPosIterator_default___redArg(void) boxed l_String_Slice_instInhabitedRevPosIterator_default___redArg___boxed;
+    }
     global l_String_Slice_instInhabitedRevByteIterator = crate::gen_constants::c_l_string_slice_instinhabitedrevbyteiterator;
 }
 
@@ -14813,6 +14887,43 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_metatypes_pending;
+    port "Lean.Meta.DSimp.instBEqConfig.beq" = crate::derived::lean_meta_dsimp_inst_beq_config_beq {
+        fn l_Lean_Meta_DSimp_instBEqConfig_beq(x0: &lean_types::init::meta_types::DSimpConfig, x1: &lean_types::init::meta_types::DSimpConfig) -> bool;
+        boxed l_Lean_Meta_DSimp_instBEqConfig_beq___boxed;
+    }
+    global l_Lean_Meta_DSimp_instBEqConfig = crate::derived::lean_meta_dsimp_inst_beq_config;
+    global l_Lean_Meta_DSimp_instInhabitedConfig = crate::derived::lean_meta_dsimp_inst_inhabited_config;
+    global l_Lean_Meta_DSimp_instInhabitedConfig_default = crate::derived::lean_meta_dsimp_inst_inhabited_config_default;
+    port "Lean.Meta.instBEqEtaStructMode.beq" = crate::derived::lean_meta_inst_beq_eta_struct_mode_beq {
+        fn l_Lean_Meta_instBEqEtaStructMode_beq(x0: u8 as lean_types::init::meta_types::EtaStructMode, x1: u8 as lean_types::init::meta_types::EtaStructMode) -> bool;
+        boxed l_Lean_Meta_instBEqEtaStructMode_beq___boxed;
+    }
+    global l_Lean_Meta_instBEqEtaStructMode = crate::derived::lean_meta_inst_beq_eta_struct_mode;
+    global l_Lean_Meta_instInhabitedEtaStructMode: u8 = crate::derived::lean_meta_inst_inhabited_eta_struct_mode;
+    global l_Lean_Meta_instInhabitedEtaStructMode_default: u8 = crate::derived::lean_meta_inst_inhabited_eta_struct_mode_default;
+    port "Lean.Meta.instBEqOccurrences.beq" = crate::derived::lean_meta_inst_beq_occurrences_beq {
+        fn l_Lean_Meta_instBEqOccurrences_beq(x0: lean_types::init::meta_types::Occurrences, x1: lean_types::init::meta_types::Occurrences) -> bool;
+        boxed l_Lean_Meta_instBEqOccurrences_beq___boxed;
+    }
+    global l_Lean_Meta_instBEqOccurrences = crate::derived::lean_meta_inst_beq_occurrences;
+    global l_Lean_Meta_instInhabitedOccurrences = crate::derived::lean_meta_inst_inhabited_occurrences;
+    global l_Lean_Meta_instInhabitedOccurrences_default = crate::derived::lean_meta_inst_inhabited_occurrences_default;
+    port "Lean.Meta.Simp.instBEqConfig.beq" = crate::derived::lean_meta_simp_inst_beq_config_beq {
+        fn l_Lean_Meta_Simp_instBEqConfig_beq(x0: &lean_types::init::meta_types::SimpConfig, x1: &lean_types::init::meta_types::SimpConfig) -> bool;
+        boxed l_Lean_Meta_Simp_instBEqConfig_beq___boxed;
+    }
+    global l_Lean_Meta_Simp_instBEqConfig = crate::derived::lean_meta_simp_inst_beq_config;
+    global l_Lean_Meta_Simp_instInhabitedConfig = crate::derived::lean_meta_simp_inst_inhabited_config;
+    global l_Lean_Meta_Simp_instInhabitedConfig_default = crate::derived::lean_meta_simp_inst_inhabited_config_default;
+    port "Lean.Meta.instBEqTransparencyMode.beq" = crate::derived::lean_meta_inst_beq_transparency_mode_beq {
+        fn l_Lean_Meta_instBEqTransparencyMode_beq(x0: u8 as lean_types::init::meta_types::TransparencyMode, x1: u8 as lean_types::init::meta_types::TransparencyMode) -> bool;
+        boxed l_Lean_Meta_instBEqTransparencyMode_beq___boxed;
+    }
+    global l_Lean_Meta_instBEqTransparencyMode = crate::derived::lean_meta_inst_beq_transparency_mode;
+    global l_Lean_Meta_instInhabitedTransparencyMode: u8 = crate::derived::lean_meta_inst_inhabited_transparency_mode;
+    global l_Lean_Meta_instInhabitedTransparencyMode_default: u8 = crate::derived::lean_meta_inst_inhabited_transparency_mode_default;
+    global l_Lean_instInhabitedNameGenerator = crate::derived::lean_inst_inhabited_name_generator;
+    global l_Lean_instInhabitedNameGenerator_default = crate::derived::lean_inst_inhabited_name_generator_default;
     global l_Lean_Meta_Simp_defaultMaxSteps = crate::gen_constants::c_l_lean_meta_simp_defaultmaxsteps;
     global l_Lean_Meta_instCoeListNatOccurrences = crate::gen_constants::c_l_lean_meta_instcoelistnatoccurrences;
 }

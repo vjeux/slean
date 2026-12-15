@@ -2487,3 +2487,71 @@ fn list_for_in_loop_stops_at_done() {
     ));
     assert_eq!((nat_of(&v), log), (104, vec![3, 1, 4]));
 }
+
+/// spec 002 FR29: the bucket helpers the hash maps' compiled code calls: `AssocList.length`,
+/// `AssocList.filter.go` (kept entries consed onto the accumulator, so reversed), `computeSize`'s
+/// step, `Raw₀.filter`'s step, `Raw₀.expand.go` (every entry reinserted, none lost) and
+/// `HashMap.toArray`'s push step.
+#[test]
+fn hash_map_bucket_helpers_match_lean() {
+    use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
+        AssocList, AssocListApi,
+    };
+    use slean_init::core_data::lean_std::data::d_hash_map::internal::{
+        assoc_list::basic as al, defs as rd,
+    };
+    use slean_init::core_data::lean_std::data::hash_map::basic as hmb;
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    let bucket = |xs: &[u64]| {
+        xs.iter()
+            .rev()
+            .fold(AssocList::<lean_obj::Obj, lean_obj::Obj>::nil(), |t, &k| {
+                AssocList::cons(n(k), n(k * 10), t)
+            })
+    };
+    let keys = |l: &AssocList<lean_obj::Obj, lean_obj::Obj>| {
+        let mut out = vec![];
+        let mut l = l.clone();
+        while let lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListView::Cons { key, tail, .. } = l.view() {
+            out.push(nat_of(key));
+            let t = tail.clone();
+            l = t;
+        }
+        out
+    };
+    assert_eq!(
+        nat_of(al::assoc_list_length(&bucket(&[1, 2, 3])).as_obj()),
+        3
+    );
+    let odd = Closure::from_fn(2, |a| {
+        lean_types::Boxed::new(nat_of(&a[0]) % 2 == 1).into_obj()
+    });
+    let kept = al::assoc_list_filter_go(
+        odd.clone().into_obj(),
+        AssocList::nil(),
+        bucket(&[1, 2, 3, 5]),
+    );
+    assert_eq!(keys(&kept), vec![5, 3, 1]);
+    let f = rd::raw0_filter_lam_0(odd.into_obj(), bucket(&[1, 2, 3]).into_obj());
+    assert_eq!(keys(&AssocList::from_obj(f)), vec![3, 1]);
+    assert_eq!(
+        nat_of(&rd::compute_size_lam_0(&n(4), &bucket(&[7, 8]).into_obj())),
+        6
+    );
+    let source = lean_obj::LArray::from_vec(vec![bucket(&[1, 2]), bucket(&[3])]);
+    let target = lean_types::init::prelude::Subtype::from_obj(
+        lean_obj::LArray::from_vec(vec![AssocList::<lean_obj::Obj, lean_obj::Obj>::nil(); 4])
+            .into_obj(),
+    );
+    let out = rd::raw0_expand_go(nat_hashable(), Nat::small(0), source, target);
+    let out = lean_obj::LArray::<AssocList<lean_obj::Obj, lean_obj::Obj>>::from_obj(out.into_obj());
+    let mut all: Vec<u64> = out.iter().flat_map(|b| keys(b)).collect();
+    all.sort();
+    assert_eq!(all, vec![1, 2, 3]);
+    let arr = hmb::hash_map_to_array_lam_0(
+        lean_obj::LArray::<lean_obj::Obj>::new().into_obj(),
+        n(1),
+        n(2),
+    );
+    assert_eq!(lean_obj::LArray::<lean_obj::Obj>::from_obj(arr).len(), 1);
+}

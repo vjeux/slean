@@ -136,3 +136,15 @@ pub fn hash_set_of_array(beq: BEq<Obj>, hash: Hashable<Obj>, l: LArray<Obj>) -> 
     }
     set(m)
 }
+
+/// `Std.HashSet.toArray`'s step (`_redArg._lam_0 acc k _`, untyped): `acc.push k`.
+pub fn hash_set_to_array_lam_0(acc: Obj, k: Obj, _unit: Obj) -> Obj {
+    LArray::<Obj>::from_obj(acc).push(k).into_obj()
+}
+
+/// `Std.HashSet.toArray`'s bucket fold (`_redArg._lam_1`, untyped): `AssocList.foldlM`.
+pub fn hash_set_to_array_lam_1(inst: Obj, f: Obj, init: Obj, bucket: Obj) -> Obj {
+    crate::core_data::lean_std::data::hash_map::basic::hash_map_to_array_lam_1(
+        inst, f, init, bucket,
+    )
+}

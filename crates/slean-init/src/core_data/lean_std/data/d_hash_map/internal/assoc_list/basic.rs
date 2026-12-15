@@ -53,3 +53,17 @@ pub fn assoc_list_get_q(beq: BEq<Obj>, a: Obj, l: Al) -> lean_types::Option<Obj>
 pub fn assoc_list_contains(beq: BEq<Obj>, a: Obj, l: Al) -> bool {
     al_contains(&beq, &a, &l)
 }
+
+/// `AssocList.length l`.
+pub fn assoc_list_length(l: &AssocList<Obj, Obj>) -> lean_obj::Nat {
+    crate::core_data::lean_std::data::hash_map::basic::assoc_list_length(l)
+}
+
+/// `AssocList.filter.go f acc l` (private): `l`'s entries `f` keeps, consed onto `acc`.
+pub fn assoc_list_filter_go(
+    f: Obj,
+    acc: AssocList<Obj, Obj>,
+    l: AssocList<Obj, Obj>,
+) -> AssocList<Obj, Obj> {
+    crate::core_data::lean_std::data::hash_map::basic::assoc_list_filter_go(f, acc, l)
+}

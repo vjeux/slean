@@ -1101,3 +1101,32 @@ pub fn with_the_reader(
 ) -> lean_obj::Obj {
     lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply3(lean_obj::Obj::boxed(0), f, x)
 }
+
+/// `getHeadInfo?.loop args i` (private): the first head information of `args[i:]`.
+pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<SourceInfo> {
+    let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    for a in args.as_slice().iter().skip(start) {
+        let r = syntax_get_head_info_q(a);
+        if r.get().is_some() {
+            return r;
+        }
+    }
+    LOption::none()
+}
+
+/// `getTailPos?.loop canonicalOnly args i` (private): the first tail position of `args`, read
+/// from the end, skipping its last `i`.
+pub fn syntax_get_tail_pos_q_loop(
+    canonical_only: bool,
+    args: &LArray<Syntax>,
+    i: Nat,
+) -> LOption<PosRaw> {
+    let skip = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    for a in args.as_slice().iter().rev().skip(skip) {
+        let r = syntax_get_tail_pos_q(a, canonical_only);
+        if r.get().is_some() {
+            return r;
+        }
+    }
+    LOption::none()
+}

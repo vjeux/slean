@@ -89,3 +89,34 @@ pub fn num_buckets_for_capacity(capacity: &lean_obj::Nat) -> lean_obj::Nat {
         .mul(&lean_obj::Nat::small(4))
         .div(&lean_obj::Nat::small(3))
 }
+
+/// `Raw₀.expand.go hash i source target` (private): `source[i:]`'s entries reinserted into
+/// `target`, each bucket's head first (`reinsertAux`).
+pub fn raw0_expand_go(
+    hash: Hashable<Obj>,
+    i: lean_obj::Nat,
+    source: Buckets,
+    target: Subtype<Buckets, Obj>,
+) -> Subtype<Buckets, Obj> {
+    // A subtype is represented by its value.
+    let target = Buckets::from_obj(target.into_obj());
+    let out =
+        crate::core_data::lean_std::data::hash_map::basic::raw0_expand_go(hash, i, source, target);
+    Subtype::from_obj(out.into_obj())
+}
+
+/// A map's buckets.
+type Buckets = lean_obj::LArray<
+    lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<Obj, Obj>,
+>;
+use lean_types::init::prelude::Subtype;
+
+/// `Raw₀.filter`'s bucket step (`_redArg._lam_0 f bucket`, untyped): `AssocList.filter f`.
+pub fn raw0_filter_lam_0(f: Obj, bucket: Obj) -> Obj {
+    crate::core_data::lean_std::data::hash_map::basic::raw0_filter_lam_0(f, bucket)
+}
+
+/// `computeSize`'s step (`_redArg._lam_0 d b`, untyped): `d + b.length`.
+pub fn compute_size_lam_0(d: &Obj, b: &Obj) -> Obj {
+    crate::core_data::lean_std::data::hash_map::basic::compute_size_lam_0(d, b)
+}
