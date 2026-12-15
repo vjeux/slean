@@ -22,6 +22,20 @@ fn per_decl_stats() -> bool {
     *S.get_or_init(|| slean_config::log("nbe-stats-decl").is_some())
 }
 
+/// Whether `SLEAN_LOG=nbe-heavy` asks for the declarations after which a worker holds
+/// [`heavy_bytes`] or more (spec 014 FR17).
+fn heavy_log() -> bool {
+    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *S.get_or_init(|| slean_config::log("nbe-heavy").is_some())
+}
+
+/// The bytes a worker holds after a check that `SLEAN_LOG=nbe-heavy` reports
+/// (`SLEAN_TUNE=nbe-heavy-mib`, default 256 MiB).
+fn heavy_bytes() -> usize {
+    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *S.get_or_init(|| slean_config::tune::<usize>("nbe-heavy-mib").unwrap_or(256) << 20)
+}
+
 /// Whether `SLEAN_DEBUG=decl` asks to print each declaration's type and value (read once:
 /// a lookup of the environment per declaration is measurable on Mathlib).
 fn debug_decl() -> bool {
@@ -781,6 +795,25 @@ fn check_nbe_impl<
                             current.store(k + 1, Ordering::Relaxed);
                             let r = w.check(decls, k);
                             current.store(0, Ordering::Relaxed);
+                            if heavy_log() {
+                                let [v, e, o, c] = w.vk.held_bytes();
+                                let r = w.tc.st.local_bytes();
+                                if v + e + o + c + r >= heavy_bytes() {
+                                    let (vals, terms) = w.vk.held();
+                                    let name = crate::decl_name(&decls[k])
+                                        .map_or_else(String::new, |n| store.name_to_string(n));
+                                    slean_config::logln!(
+                                        "nbe-heavy",
+                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB, reference checker {} MiB",
+                                        (v + e + o + c + r) >> 20,
+                                        v >> 20,
+                                        e >> 20,
+                                        o >> 20,
+                                        c >> 20,
+                                        r >> 20
+                                    );
+                                }
+                            }
                             checked.fetch_add(1, Ordering::Relaxed);
                             // A session past its size is dropped now rather than at the next
                             // check, its grown room given back (spec 014 FR17): a worker that

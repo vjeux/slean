@@ -145,6 +145,11 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     pub(crate) fn len(&self) -> usize {
         self.len
     }
+
+    /// The heap bytes of its slots.
+    pub(crate) fn bytes(&self) -> usize {
+        self.slots.capacity() * std::mem::size_of::<(u32, K, V)>()
+    }
 }
 
 #[cfg(test)]

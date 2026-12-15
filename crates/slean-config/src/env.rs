@@ -194,6 +194,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "The fast kernel's operation counts for the run (non-zero in `nbe-stats` feature builds).",
     ),
     e(
+        "nbe-heavy",
+        "Each declaration after whose check a fast-kernel worker holds 256 MiB or more (`SLEAN_TUNE=nbe-heavy-mib`): its name, the worker's bytes, values and overlay terms.",
+    ),
+    e(
         "nbe-stats-decl",
         "The fast kernel's operation counts per declaration, and for the run.",
     ),
@@ -444,6 +448,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "nbe-session-log2",
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
+    ),
+    e(
+        "nbe-heavy-mib",
+        "The worker size in MiB from which `SLEAN_LOG=nbe-heavy` reports a declaration (default 256).",
     ),
     e(
         "kcheck-cold-proofs",
