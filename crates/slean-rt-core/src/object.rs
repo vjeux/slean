@@ -684,6 +684,46 @@ pub unsafe fn freeze_shared(o: *mut lean_object) {
     }
 }
 
+unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, live (its class's `foreach` contract).
+    unsafe { freeze_persistent(o) };
+    lean_box(0)
+}
+
+/// spec 010 FR26: makes every object reached from `o` never counted and never freed, so that no
+/// reference taken or dropped later writes to it: a single-threaded object (this thread's) gets the
+/// persistent count, 0, as `lean_mark_persistent` gives it, and is traversed whole (mutable cells
+/// and external objects included); a live multi-threaded one gets the sticky count, with one
+/// compare-and-swap as [`freeze_shared`] does, so references other threads take and drop meanwhile
+/// stay safe, and only its immutable fields are traversed. Persistent and sticky objects are left as
+/// they are, and not traversed. A process that forks after freezing what its children read (a
+/// server's imported environment) keeps those pages shared: no child's reference dirties them.
+///
+/// # Safety
+/// `o` is a scalar or a live object the caller holds a reference to. (Every single-threaded object
+/// is its creating thread's by Lean's object model, so the calling thread owns those it reaches.)
+pub unsafe fn freeze_persistent(o: *mut lean_object) {
+    // SAFETY: the caller's contract; a multi-threaded count is replaced as `freeze_shared` does.
+    unsafe {
+        let mut todo = Todo::new(o);
+        while let Some(o) = todo.pop() {
+            if lean_is_scalar(o) {
+                continue;
+            }
+            let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
+            if is_unshared(o) {
+                lean_internal_set_rc(o, 0);
+                push_children(o, &mut todo, visit, freeze_persistent_fn);
+            } else if freeze_count(lean_rc_atomic(o)) {
+                let tag = lean_ptr_tag(o);
+                if tag <= LeanMaxCtorTag || tag == LeanClosure || tag == LeanArray {
+                    push_children(o, &mut todo, visit, freeze_persistent_fn);
+                }
+            }
+        }
+    }
+}
+
 /// Swaps a live multi-threaded count for the sticky one: whether this call froze its object.
 fn freeze_count(rc: &core::sync::atomic::AtomicI32) -> bool {
     let mut cur = rc.load(Ordering::Relaxed);

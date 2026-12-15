@@ -54,6 +54,17 @@ impl Obj {
     }
 
     #[inline(always)]
+    /// spec 010 FR26: makes every object reachable from this value never counted and never freed,
+    /// so that no reference taken or dropped later writes to it (`slean_rt::object::freeze_persistent`):
+    /// before forking children that read it, or before threads share it. What it reaches is never
+    /// freed, by this process or its children.
+    pub fn freeze_persistent(&self) {
+        // SAFETY: `self` is a live reference (or a scalar); the single-threaded objects it reaches
+        // are this thread's (Lean's object model), and the multi-threaded ones take the sticky count
+        // with one compare-and-swap, safe while other threads hold references.
+        unsafe { slean_rt::object::freeze_persistent(self.as_raw()) }
+    }
+
     pub fn is_scalar(&self) -> bool {
         lean_is_scalar(self.ptr)
     }

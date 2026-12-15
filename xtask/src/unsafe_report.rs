@@ -260,7 +260,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // slean-rt-core's `freeze_shared`.
     // +2 (Dec 14, spec 036 FR4): `Thunk::pure` and `Thunk::get` (v4.37 `ConstTrie` / `ConstMap`
     // thunked entries).
-    ("lean-obj", 148),
+    // +1 (runtime, spec 010 FR26): Obj::freeze_persistent, the safe entry to freeze_persistent.
+    ("lean-obj", 149),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -338,7 +339,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // uv/tcp +4; -1 from b1ab08d81 mi_malloc_small on main).
     // +1 (perf-jit, spec 010 FR25): lean_h_exports.rs, lean.h's inline functions as symbols for
     // the IR-compiled Init/Std (two macro blocks cover its 275 functions; one fit the old budget).
-    ("slean-rt-core", 913),
+    // +5 (runtime, spec 010 FR26, FR27): freeze_persistent and its external-object callback, fork_runtime's
+    // fork and child-side reset, TaskManager::forget_threads.
+    ("slean-rt-core", 918),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

@@ -3,7 +3,7 @@
 #![cfg(feature = "abi")]
 
 use slean_rt_core::lean::*;
-use slean_rt_core::object::freeze_shared;
+use slean_rt_core::object::{freeze_persistent, freeze_shared};
 
 /// A constructor of `fields`.
 unsafe fn ctor(fields: &[*mut lean_object]) -> *mut lean_object {
@@ -108,5 +108,50 @@ fn freezing_is_safe_while_other_threads_count() {
             }
             assert!(sticky(root));
         }
+    }
+}
+
+/// spec 010 FR26: a single-threaded graph becomes persistent whole (a reference's contents
+/// included), and the multi-threaded objects it reaches become sticky; references taken and dropped
+/// afterwards write to none of them, and nothing is freed.
+#[test]
+fn freeze_persistent_stops_every_count() {
+    // SAFETY: objects built and owned here; the shared part is marked multi-threaded first.
+    unsafe {
+        let shared_leaf = ctor(&[lean_box(3)]);
+        let shared = ctor(&[shared_leaf]);
+        lean_mark_mt(shared);
+        let r = lean_alloc_small_object(core::mem::size_of::<lean_ref_object>() as u32)
+            as *mut lean_ref_object;
+        lean_set_st_header(r as *mut lean_object, LeanRef as u32, 0);
+        let cell_value = ctor(&[lean_box(4)]);
+        (*r).m_value = cell_value;
+        let leaf = ctor(&[lean_box(5)]);
+        let root = ctor(&[leaf, shared, r as *mut lean_object]);
+        freeze_persistent(root);
+        for o in [root, leaf, r as *mut lean_object, cell_value] {
+            assert_eq!(
+                lean_internal_get_rc(o),
+                0,
+                "a single-threaded object is persistent"
+            );
+        }
+        assert!(
+            sticky(shared) && sticky(shared_leaf),
+            "a multi-threaded object is sticky"
+        );
+        lean_inc(root);
+        lean_inc(leaf);
+        lean_dec(leaf);
+        lean_dec(root);
+        lean_dec(root);
+        assert_eq!(lean_internal_get_rc(root), 0);
+        assert_eq!(lean_internal_get_rc(leaf), 0);
+        lean_inc(shared);
+        lean_dec(shared);
+        assert!(sticky(shared));
+        // a second freeze finds nothing to do
+        freeze_persistent(root);
+        assert_eq!(lean_internal_get_rc(root), 0);
     }
 }
