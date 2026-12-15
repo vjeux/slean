@@ -2019,7 +2019,7 @@ pub fn collect_deps(
         indices.iter().cloned().partition(is_fvar);
     let indices_fvar: Vec<lean_types::lean::expr::FVarId> = indices_fvar
         .iter()
-        .map(lean_calls::lean::expr::fvar_id_bang)
+        .map(slean_data::vocab::expr::fvar_id_bang)
         .collect();
     let mut to_add: Vec<lean_types::lean::expr::FVarId> = Vec::new();
     let fvar_set: Vec<lean_types::lean::expr::FVarId> =

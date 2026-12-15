@@ -121,7 +121,7 @@ fn throw_tactic_ex<T: Value>(
     tactic: &str,
     msg: &str,
 ) -> MetaResult<T> {
-    lean_calls::lean::meta::tactic::util::throw_tactic_ex(
+    slean_meta::tactic_util::exports::throw_tactic_ex(
         m,
         crate::options::name_of(&[tactic]),
         mvar_id,
@@ -131,6 +131,7 @@ fn throw_tactic_ex<T: Value>(
             )),
         ),
     )
+    .map(T::from_obj)
 }
 
 /// `deltaLHS mvarId`: in the goal's context, the equation's left-hand side delta-reduced (an error

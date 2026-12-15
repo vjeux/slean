@@ -318,11 +318,8 @@ fn get_rec_arg_infos_body(
                 )
                 .into_obj()
             });
-            lean_calls::lean::meta::basic::map_error_imp::<RecArgInfo>(
-                m,
-                x.into_obj(),
-                f.into_obj(),
-            )
+            slean_meta::scoped::exports::map_error_imp(m, x.into_obj(), f.into_obj())
+                .map(RecArgInfo::from_obj)
         })?;
         return Ok(Prod::new(LArray::from_vec(vec![rec_arg_info]), text("")));
     }

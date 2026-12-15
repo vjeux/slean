@@ -15,6 +15,19 @@ lean_obj::import! {
     fn profileit(category: &LString, opts: &Options, f: Obj, decl: Name) -> Obj = "lean_profileit";
 }
 
+/// [`profileit_io_unsafe`] at the result's and the error's views, as lean-calls' `profileitIOUnsafe` is
+/// generic (spec 016 FR54: Rust callers call it directly; the export keeps the `Obj` signature).
+pub fn profileit_io_unsafe_as<E: lean_obj::Value, T: lean_obj::Value>(
+    category: &LString,
+    opts: &Options,
+    act: Obj,
+    decl: Name,
+) -> Result<T, E> {
+    profileit_io_unsafe(category, opts, act, decl)
+        .map(lean_obj::Value::from_obj)
+        .map_err(lean_obj::Value::from_obj)
+}
+
 /// `profileitIOUnsafe category opts act decl`: `profileit` of the thunk running `act` (`unsafeEIO`:
 /// its result or error as an `Except`), whose result is returned or thrown.
 pub fn profileit_io_unsafe(

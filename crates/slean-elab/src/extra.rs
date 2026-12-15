@@ -1112,9 +1112,12 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
                 .map(|v| lean_types::Boxed::new(v).into_obj())
                 .map_err(|e| e.into_obj())
             });
-            let same = lean_calls::lean::meta::basic::with_new_m_ctx_depth_imp::<
-                lean_types::Boxed<bool>,
-            >(m.inner_mut(), false, check.into_obj())?
+            let same = slean_meta::scoped::exports::with_new_mctx_depth_imp(
+                m.inner_mut(),
+                false,
+                check.into_obj(),
+            )
+            .map(lean_types::Boxed::<bool>::from_obj)?
             .get();
             if same {
                 return Ok(());

@@ -87,8 +87,8 @@ pub fn io_process_commands_incrementally_go(
             })
             .collect();
         let trees = trees.into_iter().fold(
-            lean_calls::lean::data::persistent_array::empty(),
-            lean_calls::lean::data::persistent_array::push,
+            lean_obj::retype(slean_data::data::persistent_array::empty()),
+            slean_data::data::persistent_array::push,
         );
         let cmd_state = task_get::<CommandResultSnapshot>(snap.elab_snap().result_snap())
             .cmd_state()
@@ -374,8 +374,8 @@ pub fn load_incr_snapshot(
     let text = slean_init::system::init::system::io::read_file(&deps_file)?;
     let parsed = match slean_data::data::json_parse::parse(text).view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
-            lean_calls::lean::data::json::from_to_json::basic::array_from_json_q(
-                lean_calls::lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
+            slean_data::data::json_from_to::array_from_json_q_as(
+                slean_env::lean_globals::lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
                     .get()
                     .clone(),
                 a0.clone(),
@@ -869,7 +869,7 @@ pub fn run_frontend(
                 lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
             },
         );
-        lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, Obj>(
+        slean_data::util::profile::profileit_io_unsafe_as::<IoError, Obj>(
             &LString::new(".olean serialization"),
             &final_opts,
             act.into_obj(),

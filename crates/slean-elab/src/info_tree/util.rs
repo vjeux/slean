@@ -786,7 +786,7 @@ pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exce
             let e = get_error_explanation(m, eni.error_name());
             return Ok(LOption::from_option(
                 e.get()
-                    .map(lean_calls::lean::error_explanation::summary_with_severity),
+                    .map(slean_env::error_explanation::summary_with_severity),
             ));
         }
         InfoView::OfDocInfo { i: di } => {

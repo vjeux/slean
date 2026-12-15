@@ -65,12 +65,13 @@ pub fn init_fn() -> Result<Obj, IoError> {
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring.
 pub fn init_fn_doc_string() -> Result<Obj, IoError> {
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    slean_parser::safe::doc_extension::rest::add_builtin_doc_string(
         init_fn_name(),
         LString::new(
             "Uses documentation from a specified declaration.\n\n`@[inherit_doc decl]` is used to inherit the documentation from the declaration `decl`.",
         ),
     )
+    .map(|()| Obj::boxed(0))
 }
 
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``.

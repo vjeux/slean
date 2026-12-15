@@ -516,11 +516,11 @@ fn activate_scoped<M: OpenDeclM>(m: &mut M, ns: &Name) -> Res<()> {
     .get();
     for ext in exts.iter() {
         let env = m.get_env();
-        let env = lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped::<
-            lean_obj::Obj,
-            lean_obj::Obj,
-            lean_obj::Obj,
-        >(Value::from_obj(ext.clone()), env, ns.clone());
+        let env = slean_env::scoped_env_extension::activate_scoped(
+            Value::from_obj(ext.clone()),
+            env,
+            ns.clone(),
+        );
         m.set_env(env);
     }
     Ok(())

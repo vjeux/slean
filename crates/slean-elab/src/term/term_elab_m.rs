@@ -4048,9 +4048,7 @@ pub fn expose_level_mvars(
     };
     let mut post = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| {
         let e2 = match e.view() {
-            ExprView::Const { us, .. }
-                if us.iter().any(lean_calls::lean::level::level_has_m_var) =>
-            {
+            ExprView::Const { us, .. } if us.iter().any(slean_data::vocab::level::has_mvar) => {
                 slean_data::vocab::expr3::set_pp_universes(e.clone(), true)
             }
             ExprView::Sort { u } if slean_data::vocab::level::has_mvar(u) => {
@@ -5441,9 +5439,16 @@ pub fn term_elab_m_to_io(
             .map_err(Value::into_obj)
         },
     );
-    let r = lean_calls::lean::meta::basic::to_io::<
+    let r: lean_types::Prod<
         lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TermState>,
-    >(run.into_obj(), ctx_core, s_core, ctx_meta.clone(), s_meta)?;
+        lean_types::Prod<lean_types::lean::core_m::State, lean_types::lean::meta::basic::State>,
+    > = lean_obj::retype(slean_meta::basic_misc::exports::meta_m_to_io(
+        run.into_obj(),
+        ctx_core,
+        s_core,
+        ctx_meta.clone(),
+        s_meta,
+    )?);
     let (a_s, cores) = (r.fst().clone(), r.snd().clone());
     let (a, s) = (a_s.fst().clone(), a_s.snd().clone());
     let (s_core, s_meta) = (cores.fst().clone(), cores.snd().clone());
@@ -5952,7 +5957,7 @@ pub fn nested_exception_to_message_data(m: &mut TermM<'_>, ex: &Exception) -> Me
                     lean_types::init::data::format::basic::Format::text(LString::new(s)),
                 )
             };
-            let s = lean_calls::lean::message::string_to_message_data;
+            let s = slean_data::vocab::message_format::string_to_message_data_port;
             MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(

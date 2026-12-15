@@ -524,12 +524,13 @@ pub fn init_fn_macro_attribute() -> Result<Obj, IoError> {
 /// `src/Lean/Elab/PreDefinition/EqUnfold.lean`'s `builtin_initialize registerReservedNameAction fun
 /// name => …`: its `initFn`, the action the pap of the exported `_lam_0` (spec 002 FR26).
 pub fn init_fn_eq_unfold_reserved_name_action() -> Result<Obj, IoError> {
-    lean_calls::lean::reserved_name_action::register_reserved_name_action(
+    slean_meta::reserved_name_action::register_reserved_name_action(
         lean_obj::Shared::new(lean_obj::Value::into_obj(
             eq_unfold_reserved_name_action_pap(),
         ))
         .into_inner(),
     )
+    .map(|()| Obj::boxed(0))
 }
 
 /// The `eq_unfold` reserved-name action (`initFn._lam_0`): for `p.eq_unfold`, whether `p` (or
