@@ -1439,3 +1439,85 @@ mod tests {
         .unwrap();
     }
 }
+
+/// spec 011 FR2: the GNU build ID of the ELF executable `exe` (its `NT_GNU_BUILD_ID` note, read
+/// from its `PT_NOTE` segments), or `None` (another format, or no such note).
+pub fn build_id(exe: &std::path::Path) -> Option<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(exe).ok()?;
+    let mut read_at = |off: u64, len: usize| -> Option<Vec<u8>> {
+        let mut b = vec![0u8; len];
+        f.seek(SeekFrom::Start(off)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        Some(b)
+    };
+    let eh = read_at(0, 64)?;
+    if &eh[..4] != b"\x7fELF" || eh[4] != 2 || eh[5] != 1 {
+        return None;
+    }
+    let u16_at = |b: &[u8], o: usize| u16::from_le_bytes(b[o..o + 2].try_into().unwrap());
+    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+    let (phoff, phentsize, phnum) = (
+        u64_at(&eh, 0x20),
+        u16_at(&eh, 0x36) as usize,
+        u16_at(&eh, 0x38) as usize,
+    );
+    if phentsize < 56 || phnum > 4096 {
+        return None;
+    }
+    let ph = read_at(phoff, phentsize * phnum)?;
+    for i in 0..phnum {
+        let p = &ph[i * phentsize..(i + 1) * phentsize];
+        // PT_NOTE
+        if u32_at(p, 0) != 4 {
+            continue;
+        }
+        let (off, size) = (u64_at(p, 0x08), u64_at(p, 0x20));
+        if size > 1 << 20 {
+            continue;
+        }
+        let notes = read_at(off, size as usize)?;
+        let mut at = 0usize;
+        while at + 12 <= notes.len() {
+            let (namesz, descsz, kind) = (
+                u32_at(&notes, at) as usize,
+                u32_at(&notes, at + 4) as usize,
+                u32_at(&notes, at + 8),
+            );
+            let name_at = at + 12;
+            let desc_at = name_at + namesz.next_multiple_of(4);
+            let end = desc_at + descsz.next_multiple_of(4);
+            if end > notes.len() {
+                break;
+            }
+            // NT_GNU_BUILD_ID, owner "GNU"
+            if kind == 3 && &notes[name_at..name_at + namesz] == b"GNU\0" && descsz > 0 {
+                return Some(notes[desc_at..desc_at + descsz].to_vec());
+            }
+            at = end;
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod build_id_tests {
+    /// spec 011 FR2: an image key names the binary by its build ID, which a copy of the binary
+    /// keeps (a copy has another file identity) and a file without an ELF build ID note lacks.
+    #[test]
+    fn the_build_id_names_the_binary_by_its_contents() {
+        let exe = std::env::current_exe().unwrap();
+        let id = super::build_id(&exe).expect("the test binary has a build ID");
+        assert!(id.len() >= 8, "{id:?}");
+        let dir = std::env::temp_dir().join(format!("slean-build-id-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("copy");
+        std::fs::copy(&exe, &copy).unwrap();
+        assert_eq!(super::build_id(&copy), Some(id));
+        let other = dir.join("other");
+        std::fs::write(&other, b"#!/bin/sh\n").unwrap();
+        assert_eq!(super::build_id(&other), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -17,7 +17,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 ## Requirements
 
 - **FR1 — Hits only for identical keys.** A lookup MUST hit only an image saved under the same key. A change to any key part MUST miss. That includes an .olean file rewritten in place with the same size and modification time and other bytes (FR18: the key names files without their change time, and a file whose change time moved is checked by its bytes).
-- **FR2 — Keys ignore the loader's library order.** The key MUST NOT depend on the order in which the dynamic loader lists the loaded libraries.
+- **FR2 — Keys ignore the loader's library order.** The key MUST NOT depend on the order in which the dynamic loader lists the loaded libraries. It MUST name the running binary by its path and its GNU build ID when it has one, so that a reinstalled or copied binary at the same path keeps its images (the save records the binary's digest among the key's files, FR18), and by its file identity otherwise.
 - **FR3 — A save is found by the next identical lookup.** An image MUST be filed under the key its own lookup computed, with the libraries recorded at that lookup, even when the import loads more libraries before the save. Running the same command twice MUST hit on the second run, `import Mathlib` included.
 - **FR4 — Native libraries.** When imported modules have an ahead-of-time library, it MUST be loaded before the key is computed, both at lookup and at save. That way the key names it and a later run can relocate the image's closures into it. On a hit, every imported module's native initializer MUST run, as `finalizeImport` runs them, whenever a native library was loaded. Otherwise only the modules with `[init]` work run theirs.
 - **FR5 — Rejections are explained.** An image that is found but not used (damaged, saved for another key, or not relocatable in this process) MUST be logged in `SLEAN_LOG=image` as `reject <key> <pid> <reason>`, and the import MUST proceed as a miss.
@@ -46,7 +46,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `import_cache_hits_only_identical_keys`; `digests_are_blake3_over_what_was_written` | unit |
-| FR2 | `import_keys_ignore_library_order` | unit |
+| FR2 | `import_keys_ignore_library_order`; `the_build_id_names_the_binary_by_its_contents` (slean-image src/verify.rs: a copy of the binary has its build ID, a script none) | unit |
 | FR3 | `import_save_reuses_the_libraries_of_its_load`; `oracle lean-bench` (its images pass fails an item that saved and then did not hit, the Mathlib programs included) | unit, integration |
 | FR4 | `xtask images-aot-check`; `native_libraries_make_hits_run_every_module_initializer` | integration, unit |
 | FR5 | `import_cache_hits_only_identical_keys` (a damaged image's reject line names its reason) | unit |

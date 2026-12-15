@@ -208,12 +208,25 @@ impl Digest {
         self.u64(id.ino);
     }
 
-    /// The running binary and the libraries `libs` (see [`key_libs`]), by file identity.
+    /// The running binary, by its path and its build ID (its file identity when it has none), and
+    /// the libraries `libs` (see [`key_libs`]), by file identity. A build ID names the binary's
+    /// contents, so that a reinstalled or copied toolchain at the same path keeps its images
+    /// (perf-corpus-lake: a harness copying the toolchain before each build changed every key; an
+    /// elan reinstall, a restored CI cache or a container layer do the same); the save still records
+    /// the binary's digest among the key's files, which a load seeing its change time moved checks.
     pub fn binary(&mut self, libs: &[String]) {
         // `current_exe` reads `/proc/self/exe` on Linux and asks dyld on Darwin (spec 035 FR7),
         // where `/proc` does not exist and the key would otherwise not name the binary at all.
         let exe = std::env::current_exe().unwrap_or_default();
-        self.file(exe.as_os_str().as_encoded_bytes());
+        static BUILD_ID: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+        match BUILD_ID.get_or_init(|| verify::build_id(&exe)) {
+            Some(id) => {
+                self.bytes(exe.as_os_str().as_encoded_bytes());
+                self.u64(2);
+                self.bytes(id);
+            }
+            None => self.file(exe.as_os_str().as_encoded_bytes()),
+        }
         self.u64(libs.len() as u64);
         for l in libs {
             self.file(l.as_bytes());
