@@ -97,6 +97,9 @@ struct LocalConst {
     once: Option<(DataId, FuncId)>,
     ty: IrType,
     closed: bool,
+    /// Rust's variable of the constant's plain name, when Rust defines it (the constant is renamed)
+    /// and it is an object: read first, as the C original's code reads it (spec 002 FR30).
+    rust: Option<DataId>,
 }
 
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
@@ -390,11 +393,29 @@ impl Translator<'_, '_> {
         let ty = cl_ty(t);
         let id = intern(f);
         if let Some(c) = self.jit.unit().consts.get(&id).cloned() {
+            // spec 002 FR30: a constant Rust defines is Rust's variable once that is set, as for
+            // the C original's code (see `LocalConst::rust`).
+            let rust_set = c.rust.map(|rust| {
+                let addr = self.data_addr(rust);
+                let v = self.b.ins().load(types::I64, NOTRAP, addr, 0);
+                let own = self.b.create_block();
+                let join = self.b.create_block();
+                let r = self.b.append_block_param(join, ty);
+                self.b.ins().brif(v, join, &[v.into()], own, &[]);
+                self.b.switch_to_block(own);
+                (join, r)
+            });
             let value = self.data_addr(c.value);
-            let Some((cell, init)) = c.once else {
-                return Ok(self.b.ins().load(ty, NOTRAP, value, 0));
+            let own = match c.once {
+                None => self.b.ins().load(ty, NOTRAP, value, 0),
+                Some((cell, init)) => self.once(value, cell, init, &c.ty),
             };
-            return Ok(self.once(value, cell, init, &c.ty));
+            let Some((join, r)) = rust_set else {
+                return Ok(own);
+            };
+            self.b.ins().jump(join, &[own.into()]);
+            self.b.switch_to_block(join);
+            return Ok(r);
         }
         let Some(decl) = self.jit.env.decl(f) else {
             // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
@@ -777,6 +798,15 @@ fn compile_module_with(
                 None => (sym.clone(), Linkage::Export),
             };
             let value = jit.declare_data(&data_sym, linkage, size_of(&ty), true)?;
+            // The C original's zero-initialized global is weak, so its code reads Rust's variable,
+            // which Rust's init steps set: this module's code reads it too when it is set, and its
+            // own storage (set by its initializer, or computed on first use) only while it is not.
+            // (An object's variable is null until set; a scalar's cannot tell, and keeps its own.)
+            let rust = if data_sym != sym && !ty.is_scalar() {
+                Some(jit.declare_data(&sym, Linkage::Import, 8, false)?)
+            } else {
+                None
+            };
             // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
             // when the module is initialized as builtin, else the constant is computed from its
             // body when used, as the interpreter does for imported modules.
@@ -801,6 +831,7 @@ fn compile_module_with(
                     once,
                     ty,
                     closed,
+                    rust,
                 },
             );
             stats.constants += 1;
