@@ -8,12 +8,17 @@
 //! Adapted from lean-bench's `runner/src/measure.rs` (https://github.com/vjeux/lean-bench,
 //! Apache-2.0, Copyright 2026 Christopher Chedeau).
 
+#[cfg(unix)]
 use nix::sys::signal::{Signal, killpg};
+#[cfg(unix)]
 use nix::unistd::Pid;
 use serde::{Deserialize, Serialize};
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
+#[cfg(unix)]
 use std::os::unix::process::{CommandExt, ExitStatusExt};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -59,33 +64,49 @@ pub fn deadline() -> Option<Instant> {
     *DEADLINE.lock().unwrap()
 }
 
-/// Kills a process group (the group a child leads: `process_group(0)`).
+/// Kills a process group (the group a child leads: `process_group(0)` on Unix, `taskkill /T /F`
+/// on Windows).
 pub fn kill_group(pgid: i32) {
-    let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
+    #[cfg(unix)]
+    {
+        let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
+    }
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &pgid.to_string(), "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
 }
 
 /// Makes SIGINT, SIGTERM and SIGHUP stop the running programs along with the oracle: a thread
 /// waits for them, kills every running group and exits with 128 + the signal.
 pub fn install_signal_handlers() {
-    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
-    let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
-        return;
-    };
-    std::thread::spawn(move || {
-        if let Some(sig) = signals.forever().next() {
-            if let Ok(groups) = RUNNING.lock() {
-                for &pgid in groups.iter() {
-                    kill_group(pgid);
+    #[cfg(unix)]
+    {
+        use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+        let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
+            return;
+        };
+        std::thread::spawn(move || {
+            if let Some(sig) = signals.forever().next() {
+                if let Ok(groups) = RUNNING.lock() {
+                    for &pgid in groups.iter() {
+                        kill_group(pgid);
+                    }
                 }
-            }
-            if let Ok(callbacks) = AT_SIGNAL.lock() {
-                for f in callbacks.iter() {
-                    f();
+                if let Ok(callbacks) = AT_SIGNAL.lock() {
+                    for f in callbacks.iter() {
+                        f();
+                    }
                 }
+                std::process::exit(128 + sig);
             }
-            std::process::exit(128 + sig);
-        }
-    });
+        });
+    }
 }
 
 /// The first argument that makes a binary act as the exec helper.
@@ -212,6 +233,7 @@ fn exec_helper(args: &[OsString]) -> String {
     }
     #[cfg(not(target_os = "linux"))]
     let _ = parent;
+    #[cfg(unix)]
     if let Some(limit) = stack {
         use nix::sys::resource::{RLIM_INFINITY, Resource, getrlimit, setrlimit};
         let (_, max) = match getrlimit(Resource::RLIMIT_STACK) {
@@ -227,6 +249,8 @@ fn exec_helper(args: &[OsString]) -> String {
             return format!("setrlimit: {e}");
         }
     }
+    #[cfg(not(unix))]
+    let _ = stack;
     // spec 035 FR7: the private `/etc/hosts` is Linux's (user and mount namespaces).
     #[cfg(not(target_os = "linux"))]
     if hosts.is_some() {
@@ -271,8 +295,18 @@ fn exec_helper(args: &[OsString]) -> String {
             return format!("mount --bind {} /etc/hosts: {e}", hosts.display());
         }
     }
-    let e = Command::new(program).args(&args[i + 1..]).exec();
-    format!("exec {}: {e}", Path::new(program).display())
+    #[cfg(unix)]
+    {
+        let e = Command::new(program).args(&args[i + 1..]).exec();
+        format!("exec {}: {e}", Path::new(program).display())
+    }
+    #[cfg(not(unix))]
+    {
+        match Command::new(program).args(&args[i + 1..]).status() {
+            Ok(st) => std::process::exit(st.code().unwrap_or(1)),
+            Err(e) => format!("spawn {}: {e}", Path::new(program).display()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -496,8 +530,11 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     cmd.current_dir(&spec.cwd)
         .stdin(Stdio::null())
         .stdout(out)
-        .stderr(err)
-        .process_group(0);
+        .stderr(err);
+    #[cfg(unix)]
+    cmd.process_group(0);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0000_0200); // CREATE_NEW_PROCESS_GROUP
     for (k, v) in &spec.env {
         match v {
             Some(v) => cmd.env(k, v),
@@ -522,7 +559,8 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     }
     let load1 = crate::machine::load_average();
     let start = Instant::now();
-    let child = cmd
+    #[allow(unused_mut)]
+    let mut child = cmd
         .spawn()
         .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
     let pid = child.id() as i32;
@@ -586,25 +624,40 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         }
     }
     let major_faults = zombie_major_faults(pid);
-    let reaped = {
+    #[cfg(unix)]
+    let (reaped, user_s, sys_s, max_rss_kb) = {
         use wait4::Wait4;
-        child.wait4()
+        match child.wait4() {
+            Ok(r) => (
+                Ok(r.status),
+                r.rusage.utime.as_secs_f64(),
+                r.rusage.stime.as_secs_f64(),
+                r.rusage.maxrss / 1024,
+            ),
+            Err(e) => (Err(e), 0.0, 0.0, 0),
+        }
     };
+    #[cfg(not(unix))]
+    let (reaped, user_s, sys_s, max_rss_kb) = (child.wait(), 0.0, 0.0, 0u64);
     let wall = start.elapsed();
     let _ = done_tx.send(());
     let _ = watchdog.join();
     // Make sure nothing the program left behind in its group keeps running.
     kill_group(pid);
     RUNNING.lock().unwrap().retain(|&p| p != pid);
-    let r = reaped.map_err(|e| format!("wait4: {e}"))?;
+    let status = reaped.map_err(|e| format!("wait: {e}"))?;
+    #[cfg(unix)]
+    let sig_exit = status.signal().map(Exit::Signal);
+    #[cfg(not(unix))]
+    let sig_exit: Option<Exit> = None;
     let exit = if fired_rx.try_recv().is_ok() {
         Exit::Timeout
     } else if mem_rx.try_recv().is_ok() {
         Exit::Memory
-    } else if let Some(code) = r.status.code() {
+    } else if let Some(code) = status.code() {
         Exit::Code(code)
-    } else if let Some(sig) = r.status.signal() {
-        Exit::Signal(sig)
+    } else if let Some(e) = sig_exit {
+        e
     } else {
         Exit::Code(-1)
     };
@@ -628,9 +681,9 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         exit,
         usage: Usage {
             wall_s: wall.as_secs_f64(),
-            user_s: r.rusage.utime.as_secs_f64(),
-            sys_s: r.rusage.stime.as_secs_f64(),
-            max_rss_kb: r.rusage.maxrss / 1024,
+            user_s,
+            sys_s,
+            max_rss_kb,
             major_faults,
             instructions,
             cycles,

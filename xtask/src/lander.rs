@@ -1384,8 +1384,9 @@ pub fn wait_with_budget(
     c: &mut Command,
     budget: std::time::Duration,
 ) -> Result<std::process::ExitStatus, String> {
-    use std::os::unix::process::CommandExt;
-    let mut child = c.process_group(0).spawn().map_err(|e| e.to_string())?;
+    let mut child = crate::util::own_process_group(c)
+        .spawn()
+        .map_err(|e| e.to_string())?;
     let start = std::time::Instant::now();
     loop {
         if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
@@ -1410,9 +1411,7 @@ fn run_with_budget(
     budget: std::time::Duration,
 ) -> std::io::Result<(std::process::Output, bool)> {
     use std::io::Read;
-    use std::os::unix::process::CommandExt;
-    let mut child = c
-        .process_group(0)
+    let mut child = crate::util::own_process_group(c)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()?;

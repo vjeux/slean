@@ -450,8 +450,21 @@ fn run_session(
         // A process that stopped answering is stopped; one that exited is reaped.
         let _ = child.kill();
     }
-    use wait4::Wait4 as _;
-    let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
+    #[cfg(unix)]
+    let (cpu_s, rss_kb, exit) = {
+        use wait4::Wait4 as _;
+        let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
+        (
+            (r.rusage.utime + r.rusage.stime).as_secs_f64(),
+            r.rusage.maxrss / 1024,
+            format!("{:?}", r.status.code()),
+        )
+    };
+    #[cfg(not(unix))]
+    let (cpu_s, rss_kb, exit) = {
+        let st = child.wait().map_err(|e| format!("wait: {e}"))?;
+        (0.0, 0u64, format!("{:?}", st.code()))
+    };
     let _ = reader.join();
     let err = std::fs::read(&err_path).unwrap_or_default();
     let _ = std::fs::remove_file(&err_path);
@@ -462,11 +475,11 @@ fn run_session(
         import_s,
         rest_s: wall_s - import_s,
         wall_s,
-        cpu_s: (r.rusage.utime + r.rusage.stime).as_secs_f64(),
-        rss_kb: r.rusage.maxrss / 1024,
+        cpu_s,
+        rss_kb,
         responses,
         latencies,
-        exit: format!("{:?}", r.status.code()),
+        exit,
     })
 }
 
@@ -1183,7 +1196,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             .spawn()
             .map_err(|e| format!("repl --serve: {e}"))?;
         let t0 = Instant::now();
-        while std::os::unix::net::UnixStream::connect(&sock).is_err() {
+        while !crate::util::socket_ready(&sock) {
             if t0.elapsed() > Duration::from_secs(60) {
                 let _ = server.kill();
                 return Err("repl --serve: no socket after 60 s".into());
@@ -1254,9 +1267,22 @@ fn verify_batch_run(
     if strict {
         cmd.arg("--strict");
     }
-    let child = cmd.spawn().map_err(|e| format!("verify-batch: {e}"))?;
-    use wait4::Wait4 as _;
-    let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
+    #[allow(unused_mut)]
+    let mut child = cmd.spawn().map_err(|e| format!("verify-batch: {e}"))?;
+    #[cfg(unix)]
+    let (cpu_s, rss_kb) = {
+        use wait4::Wait4 as _;
+        let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
+        (
+            (r.rusage.utime + r.rusage.stime).as_secs_f64(),
+            r.rusage.maxrss / 1024,
+        )
+    };
+    #[cfg(not(unix))]
+    let (cpu_s, rss_kb) = {
+        let _ = child.wait().map_err(|e| format!("wait: {e}"))?;
+        (0.0, 0u64)
+    };
     let wall = started.elapsed().as_secs_f64();
     let out = std::fs::read_to_string(&output).unwrap_or_default();
     let ok = out
@@ -1265,12 +1291,7 @@ fn verify_batch_run(
         .filter(|v| v.get("ok").and_then(|o| o.as_bool()) == Some(true))
         .count();
     let _ = std::fs::remove_dir_all(&dir);
-    Ok((
-        wall,
-        (r.rusage.utime + r.rusage.stime).as_secs_f64(),
-        r.rusage.maxrss / 1024,
-        ok,
-    ))
+    Ok((wall, cpu_s, rss_kb, ok))
 }
 
 /// The tactics a prover's first attempts try on each problem (a portfolio, DSP-style).

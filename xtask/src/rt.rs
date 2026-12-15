@@ -131,18 +131,21 @@ fn normalize(out: &str) -> String {
     r
 }
 
+#[cfg(unix)]
 #[repr(C)]
 struct RLimit {
     cur: u64,
     max: u64,
 }
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
     fn getrlimit(resource: i32, rlim: *mut RLimit) -> i32;
     fn setrlimit(resource: i32, rlim: *const RLimit) -> i32;
 }
 
+#[cfg(unix)]
 const RLIMIT_STACK: i32 = 3;
 
 /// Runs `cmd` with stdout and stderr together, returns (exit code, output); kills it after `timeout`.
@@ -152,24 +155,29 @@ fn run_capture(
     timeout: Duration,
     max_stack: bool,
 ) -> Result<(i32, String), String> {
-    use std::os::unix::process::CommandExt;
     let f = std::fs::File::create(out).map_err(|e| e.to_string())?;
     let f2 = f.try_clone().map_err(|e| e.to_string())?;
     // `ulimit -S -s 8192` (tests/util.sh), or the hard limit for `set_stack_size_to_maximum`.
-    // SAFETY: only async-signal-safe calls between fork and exec.
-    unsafe {
-        cmd.pre_exec(move || {
-            let mut l = RLimit { cur: 0, max: 0 };
-            getrlimit(RLIMIT_STACK, &mut l);
-            l.cur = if max_stack {
-                l.max
-            } else {
-                (8192 * 1024).min(l.max)
-            };
-            setrlimit(RLIMIT_STACK, &l);
-            Ok(())
-        });
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: only async-signal-safe calls between fork and exec.
+        unsafe {
+            cmd.pre_exec(move || {
+                let mut l = RLimit { cur: 0, max: 0 };
+                getrlimit(RLIMIT_STACK, &mut l);
+                l.cur = if max_stack {
+                    l.max
+                } else {
+                    (8192 * 1024).min(l.max)
+                };
+                setrlimit(RLIMIT_STACK, &l);
+                Ok(())
+            });
+        }
     }
+    #[cfg(not(unix))]
+    let _ = max_stack;
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(f)
@@ -183,13 +191,29 @@ fn run_capture(
     });
     let code = match rx.recv_timeout(timeout) {
         Ok(Ok(st)) => {
-            use std::os::unix::process::ExitStatusExt;
-            st.code().unwrap_or_else(|| 128 + st.signal().unwrap_or(0))
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::ExitStatusExt;
+                st.code().unwrap_or_else(|| 128 + st.signal().unwrap_or(0))
+            }
+            #[cfg(not(unix))]
+            {
+                st.code().unwrap_or(1)
+            }
         }
         Ok(Err(e)) => return Err(e.to_string()),
         Err(_) => {
+            #[cfg(unix)]
             // SAFETY: signalling our own child.
-            unsafe { kill(pid, 9) };
+            unsafe {
+                kill(pid, 9);
+            }
+            #[cfg(windows)]
+            {
+                let _ = Command::new("taskkill")
+                    .args(["/PID", &pid.to_string(), "/T", "/F"])
+                    .status();
+            }
             return Err(format!("timed out after {}s", timeout.as_secs()));
         }
     };

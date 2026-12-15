@@ -1117,11 +1117,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         // Its own process group, stopped with this one by a signal (an orphaned pre-push would
         // go on building).
-        use std::os::unix::process::CommandExt;
-        let mut child = Command::new("cargo")
-            .args(&a)
-            .current_dir(&root)
-            .process_group(0)
+        let mut cmd = Command::new("cargo");
+        cmd.args(&a).current_dir(&root);
+        let mut child = crate::util::own_process_group(&mut cmd)
             .spawn()
             .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
         let pgid = child.id() as i32;

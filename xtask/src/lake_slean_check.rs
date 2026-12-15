@@ -1331,6 +1331,12 @@ fn max_threads(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(i32, usi
 }
 
 /// The processes whose parent is `pid` and whose command is `lean`, from `/proc`.
+#[cfg(not(unix))]
+fn stop_check(_ws: &Path, _lake: &Path, _env: &[(&str, &str)]) -> Result<(bool, String), String> {
+    Ok((true, "skipped on non-Unix".into()))
+}
+
+#[cfg(unix)]
 fn lean_children(pid: u32) -> Vec<u32> {
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return Vec::new();
@@ -1356,6 +1362,7 @@ fn lean_children(pid: u32) -> Vec<u32> {
 }
 
 /// Whether process `pid` still runs (a zombie does not).
+#[cfg(unix)]
 fn running(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat"))
         .ok()
@@ -1366,6 +1373,7 @@ fn running(pid: u32) -> bool {
 /// Step 14: `lake build` of a module whose elaboration sleeps, SIGTERM to `lake` once its `lean`
 /// runs; whether lake exited with 143 within seconds, its `lean` stopped and no temporary file
 /// stayed in the build directory, with what was seen.
+#[cfg(unix)]
 fn stop_check(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(bool, String), String> {
     use nix::sys::signal::{Signal, kill};
     use nix::unistd::Pid;

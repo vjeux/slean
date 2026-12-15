@@ -44,7 +44,7 @@ fn runnable(slean: &Path) -> Result<PathBuf, String> {
     let sysroot = crate::gen_check::lean_sysroot()?;
     for d in ["lib", "include"] {
         if !tc.join(d).exists() {
-            std::os::unix::fs::symlink(sysroot.join(d), tc.join(d))
+            crate::util::symlink_any(&sysroot.join(d), &tc.join(d))
                 .map_err(|e| format!("{}: {e}", tc.join(d).display()))?;
         }
     }

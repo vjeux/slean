@@ -18,6 +18,77 @@ pub fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Creates a symbolic link `dst -> src` on Unix, or a Windows file/directory link (falling back
+/// to a directory junction or hard link/copy when unprivileged Windows refuses symlinks).
+pub fn symlink_any(src: &Path, dst: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(src, dst)
+    }
+    #[cfg(windows)]
+    {
+        let resolved = if src.is_absolute() {
+            src.to_path_buf()
+        } else {
+            dst.parent()
+                .map(|p| p.join(src))
+                .unwrap_or_else(|| src.to_path_buf())
+        };
+        let is_dir = resolved.is_dir();
+        let res = if is_dir {
+            std::os::windows::fs::symlink_dir(src, dst)
+        } else {
+            std::os::windows::fs::symlink_file(src, dst)
+        };
+        if res.is_ok() {
+            return Ok(());
+        }
+        if is_dir {
+            let dst_win = dst.to_string_lossy().replace('/', "\\");
+            let res_win = resolved.to_string_lossy().replace('/', "\\");
+            let mut cmd = std::process::Command::new("cmd");
+            cmd.args(["/C", "mklink", "/J", &dst_win, &res_win]);
+            if cmd.output().is_ok_and(|o| o.status.success()) {
+                return Ok(());
+            }
+            return Err(res.unwrap_err());
+        }
+        std::fs::hard_link(&resolved, dst).or_else(|_| std::fs::copy(&resolved, dst).map(|_| ()))
+    }
+}
+
+/// Places a child command in its own process group (`process_group(0)` on Unix,
+/// `CREATE_NEW_PROCESS_GROUP` on Windows).
+pub fn own_process_group(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        cmd.creation_flags(0x0000_0200);
+    }
+    cmd
+}
+
+/// Whether a REPL/daemon socket file at `sock` is accepting connections (Unix domain socket on
+/// Unix, loopback TCP address file on Windows).
+pub fn socket_ready(sock: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::net::UnixStream::connect(sock).is_ok()
+    }
+    #[cfg(windows)]
+    {
+        let Ok(addr) = std::fs::read_to_string(sock) else {
+            return false;
+        };
+        std::net::TcpStream::connect(addr.trim()).is_ok()
+    }
+}
+
 /// The repository root (the parent of `xtask/`).
 pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -70,6 +70,8 @@ const HOST_TARGET: &str = if cfg!(all(target_os = "macos", target_arch = "aarch6
     "aarch64-apple-darwin"
 } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
     "aarch64-unknown-linux-gnu"
+} else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+    "x86_64-pc-windows-gnullvm"
 } else {
     "x86_64-unknown-linux-gnu"
 };
@@ -349,7 +351,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
         vec!["--features", "slean-runtime,asan", "--target", HOST_TARGET]
-    } else if !codegen.is_empty() {
+    } else if !codegen.is_empty() || cfg!(windows) {
         let mut f = features.to_vec();
         f.extend(["--target", HOST_TARGET]);
         f
@@ -382,7 +384,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         )]
     };
     // where cargo puts the binaries
-    let bin_dir = if asan || !codegen.is_empty() {
+    let bin_dir = if asan || !codegen.is_empty() || cfg!(windows) {
         target.join(HOST_TARGET).join(profile)
     } else {
         target.join(profile)
@@ -435,7 +437,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         // flags, and the binaries' build below compiles none of them again.
         let mirror = scan_mirrors_binaries(&codegen, asan);
         let (scan_target, scan_link) = if !codegen.is_empty() && !mirror {
-            if let Some(i) = scan.iter().position(|a| a == "--target") {
+            if !cfg!(windows)
+                && let Some(i) = scan.iter().position(|a| a == "--target")
+            {
                 scan.drain(i..i + 2);
             }
             let normal = if minor.is_default() {
@@ -443,7 +447,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             } else {
                 root.join(format!("target/slean-{}", minor.minor_str()))
             };
-            (root.join("target"), normal.join("link-args.txt"))
+            (target.clone(), normal.join("link-args.txt"))
         } else {
             (target.clone(), base_link.clone())
         };
@@ -530,7 +534,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     if shared_out.is_some() {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&linker_wrapper);
-        std::os::unix::fs::symlink(&exe, &linker_wrapper)
+        crate::util::symlink_any(&exe, &linker_wrapper)
             .map_err(|e| format!("{}: {e}", linker_wrapper.display()))?;
     }
     let build = |args: &[String], bin_args: &[String]| -> Result<(bool, String), String> {
@@ -610,7 +614,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let built: Vec<(PathBuf, &str)> = binaries
         .iter()
-        .map(|(bin, name)| (bin_dir.join(bin), *name))
+        .map(|(bin, name)| {
+            (
+                bin_dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX)),
+                *name,
+            )
+        })
         .collect();
     for (path, name) in &built {
         eprintln!("{name}: {}", path.display());
@@ -673,9 +682,41 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             None
         };
         crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;
+    } else if cfg!(windows) && minor.is_default() {
+        // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
+        // `libsynchronization.a` so `leanc.exe` and `lake.exe build` link native Windows
+        // executables with zero external Visual Studio or MinGW installation.
+        let rt = build_rt_static(&cargo, &root)?;
+        let dst = toolchain
+            .join("lib/lean")
+            .join(crate::shared_lib::RT_STATIC);
+        std::fs::copy(&rt, &dst)
+            .map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
+        let cc = resolve_cc(
+            &args
+                .value("cc")
+                .map(String::from)
+                .or_else(|| std::env::var("CC").ok())
+                .unwrap_or_else(|| "clang".into()),
+        );
+        for lib in ["libntdll.a", "libsynchronization.a"] {
+            let dst = toolchain.join("lib").join(lib);
+            if !dst.is_file()
+                && let Some(dir) = cc_lib_dir(&cc, lib)
+                && dir.join(lib).is_file()
+            {
+                std::fs::copy(dir.join(lib), &dst).map_err(|e| {
+                    format!("{} -> {}: {e}", dir.join(lib).display(), dst.display())
+                })?;
+            }
+        }
     }
     // Symbolic links to it: slean-rt's `IO.appPath` names the tool started.
-    link_tools(&toolchain.join("bin"), MULTICALL_TOOLS, "lean")?;
+    link_tools(
+        &toolchain.join("bin"),
+        MULTICALL_TOOLS,
+        if cfg!(windows) { "lean.exe" } else { "lean" },
+    )?;
     // spec 004 FR31: Lean's library built from its sources by this toolchain, in place of the
     // release's module files.
     if args.has("library-from-source") {
@@ -706,12 +747,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut paths = vec![bin.clone()];
     paths.extend(std::env::split_paths(&path));
-    let has_leanchecker = bin.join("leanchecker").exists();
+    let lc_name = format!("leanchecker{}", std::env::consts::EXE_SUFFIX);
+    let has_leanchecker = bin.join(&lc_name).exists();
     let st = if !has_leanchecker {
         None
     } else {
         Some(
-            std::process::Command::new(bin.join("leanchecker"))
+            std::process::Command::new(bin.join(&lc_name))
                 .arg("Init.Data.Nat.Basic")
                 .env(
                     "PATH",
@@ -1010,7 +1052,12 @@ fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
     }
-    Ok(target.join("release").join(crate::shared_lib::RT_STATIC))
+    let out_dir = if cfg!(windows) {
+        target.join(HOST_TARGET).join("release")
+    } else {
+        target.join("release")
+    };
+    Ok(out_dir.join(crate::shared_lib::RT_STATIC))
 }
 
 /// [`build_rt_static`]'s cargo command and target directory.
@@ -1029,6 +1076,9 @@ fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
         .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS");
+    if cfg!(windows) {
+        cmd.args(["--target", HOST_TARGET]);
+    }
     if INITIAL_EXEC_TLS {
         cmd.env("CARGO_ENCODED_RUSTFLAGS", "-Ztls-model=initial-exec")
             .env("RUSTC_BOOTSTRAP", "1");
@@ -1049,29 +1099,35 @@ fn assemble_toolchain(
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     // Replace rather than overwrite in place: the old binary may be running.
     for (from, name) in built {
-        let tmp = bin.join(format!("{name}.tmp"));
+        let exe_name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+        let tmp = bin.join(format!("{exe_name}.tmp"));
         std::fs::copy(from, &tmp)
             .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
-        std::fs::rename(&tmp, bin.join(name)).map_err(|e| e.to_string())?;
+        let dst = bin.join(&exe_name);
+        if cfg!(windows) {
+            let _ = std::fs::remove_file(&dst);
+        }
+        std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
     }
     let entries =
         std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name == "lean"
-            || name == "lake"
-            || name == "leanexport"
-            || name == "leanir"
-            || name == "leanchecker"
-            || name == "leanc"
-        {
+        let stem = name
+            .to_string_lossy()
+            .strip_suffix(std::env::consts::EXE_SUFFIX)
+            .map(str::to_string)
+            .unwrap_or_else(|| name.to_string_lossy().into_owned());
+        if matches!(
+            stem.as_str(),
+            "lean" | "lake" | "leanexport" | "leanir" | "leanchecker" | "leanc"
+        ) {
             continue;
         }
         let (from, to) = (entry.path(), bin.join(&name));
         let _ = std::fs::remove_file(&to);
         if let Ok(target) = std::fs::read_link(&from) {
-            std::os::unix::fs::symlink(&target, &to)
-                .map_err(|e| format!("{}: {e}", to.display()))?;
+            crate::util::symlink_any(&target, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         } else if std::fs::hard_link(&from, &to).is_err() {
             std::fs::copy(&from, &to)
                 .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
@@ -1086,10 +1142,9 @@ fn assemble_toolchain(
     mirror_lib(&base.join("lib"), &dir.join("lib"))?;
     let link = dir.join("include");
     let target = base.join("include");
-    if std::fs::read_link(&link).ok().as_deref() != Some(target.as_path()) {
+    if std::fs::read_link(&link).ok().as_deref() != Some(target.as_path()) && !link.exists() {
         let _ = std::fs::remove_file(&link);
-        std::os::unix::fs::symlink(&target, &link)
-            .map_err(|e| format!("{}: {e}", link.display()))?;
+        crate::util::symlink_any(&target, &link).map_err(|e| format!("{}: {e}", link.display()))?;
     }
     Ok(dir.to_path_buf())
 }
@@ -1130,7 +1185,7 @@ pub(crate) fn mirror_lib(from: &Path, to: &Path) -> Result<(), String> {
         if e.file_type().map_err(|x| io(&src, x))?.is_dir() {
             link_tree(&src, &dst).map_err(|x| io(&src, x))?;
         } else {
-            std::os::unix::fs::symlink(&src, &dst).map_err(|x| io(&dst, x))?;
+            crate::util::symlink_any(&src, &dst).map_err(|x| io(&dst, x))?;
         }
     }
     std::fs::write(tmp.join(LIB_MIRROR_STAMP), &stamp).map_err(|e| io(&tmp, e))?;
@@ -1165,7 +1220,7 @@ fn link_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         if t.is_dir() {
             link_tree(&src, &dst)?;
         } else if t.is_symlink() {
-            std::os::unix::fs::symlink(std::fs::read_link(&src)?, &dst)?;
+            crate::util::symlink_any(&std::fs::read_link(&src)?, &dst)?;
         } else if std::fs::hard_link(&src, &dst).is_err() {
             std::fs::copy(&src, &dst)?;
         }
@@ -1194,25 +1249,31 @@ pub const MULTICALL_TOOLS: &[&str] = &[
 /// `hard` a hard link, whose own path `/proc/self/exe` gives.
 pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String> {
     for tool in tools {
-        let link = bin.join(tool);
-        if std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
+        let name = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
+        let link = bin.join(&name);
+        if !cfg!(windows) && std::fs::read_link(&link).ok().as_deref() == Some(Path::new(target)) {
             continue;
         }
         let _ = std::fs::remove_file(&link);
-        std::os::unix::fs::symlink(target, &link)
+        crate::util::symlink_any(Path::new(target), &link)
             .map_err(|e| format!("{}: {e}", link.display()))?;
     }
     Ok(())
 }
 
 /// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C, its
-/// archives' objects, its CaDiCaL and system libraries): elan's release of the default Lean
-/// version, when it can serve ([`crate::stock_lean::usable`]) and no Lean build is named with
-/// `--lean-build`. Another Lean version links Lean's compiled modules (not all of them are ported),
-/// which needs the C of all of them: a Lean build.
+/// archives' objects, its CaDiCaL and system libraries): `--toolchain-base` when given and usable,
+/// else elan's release of the default Lean version, when it can serve ([`crate::stock_lean::usable`])
+/// and no Lean build is named with `--lean-build`. Another Lean version links Lean's compiled
+/// modules (not all of them are ported), which needs the C of all of them: a Lean build.
 fn stock_toolchain(args: &Args, minor: slean_version::LeanMinor) -> Option<PathBuf> {
     if args.value("lean-build").is_some() || !minor.is_default() {
         return None;
+    }
+    if let Some(base) = args.value("toolchain-base").map(PathBuf::from)
+        && crate::stock_lean::usable(&base)
+    {
+        return Some(base);
     }
     official_toolchain_for(minor).filter(|d| crate::stock_lean::usable(d))
 }
@@ -1385,16 +1446,23 @@ fn out_dir(args: &Args) -> PathBuf {
 /// what is compiled (macros and cfg included). Lake's ports live in `slean-lake`, which only
 /// `lake` and `leanchecker` link, and only they link Lake's modules.
 fn rlib_symbols(stdout: &[u8], root: &Path) -> Result<BTreeSet<String>, String> {
-    let workspace = format!("path+file://{}", root.display());
+    let norm = root.to_string_lossy().replace('\\', "/");
+    let workspace = if norm.starts_with('/') {
+        format!("path+file://{norm}")
+    } else {
+        format!("path+file:///{norm}")
+    };
+    let workspace_lower = workspace.to_ascii_lowercase();
     let mut symbols = BTreeSet::new();
     for line in String::from_utf8_lossy(stdout).lines() {
         let Ok(msg) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
         };
         if msg["reason"] != "compiler-artifact"
-            || !msg["package_id"]
-                .as_str()
-                .is_some_and(|p| p.starts_with(&workspace))
+            || !msg["package_id"].as_str().is_some_and(|p| {
+                p.starts_with(&workspace)
+                    || (cfg!(windows) && p.to_ascii_lowercase().starts_with(&workspace_lower))
+            })
         {
             continue;
         }
@@ -1586,7 +1654,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             continue;
         };
         let o = out.join("obj").join(rel).with_extension("o");
-        let module = rel.with_extension("").to_string_lossy().replace('/', ".");
+        let module = rel
+            .with_extension("")
+            .to_string_lossy()
+            .replace(['/', '\\'], ".");
         units.push(Unit {
             c,
             o,
@@ -1944,11 +2015,15 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // (`global:<symbol>`): instrumented, the C copy registers with ASan under the same name as the
     // Rust global and every process stops on an odr-violation.
     let asan = args.has("asan");
-    // Mach-O (spec 035 FR7): llvm-objcopy cannot add the `slean_lean_<symbol>` aliases there
-    // (`--add-symbol` is ELF-only), so the recompile makes them: the replaced zero-initialized
-    // globals weak as well (`#pragma weak`), and each replaced function and zero-initialized
-    // global aliased in the module's own assembly (`.set`, at the same place).
+    // Mach-O (spec 035 FR7) and Windows COFF (spec 035 FR11): llvm-objcopy cannot add the
+    // `slean_lean_<symbol>` aliases there (`--add-symbol`/`--weaken-symbol` are ELF-only), so the
+    // recompile makes them: the replaced zero-initialized globals weak as well (`#pragma weak`),
+    // and each replaced function and zero-initialized global aliased in the module's own assembly
+    // (`.set`, at the same place; Mach-O prefixes C symbols with `_`, COFF x64 does not).
     let mach_o = cfg!(target_vendor = "apple");
+    let coff = cfg!(windows);
+    let weak_via_cc = mach_o || coff;
+    let sym_prefix = if mach_o { "_" } else { "" };
     type Weak<'a> = (&'a Unit, Vec<String>, Vec<String>, Vec<String>);
     let weak_candidates: Vec<Weak> = units
         .iter()
@@ -1974,7 +2049,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 Vec::new()
             };
             let mut aliased = Vec::new();
-            if mach_o {
+            if weak_via_cc {
                 let zeroed = crate::symbols::object_data_symbols(&u.o)?;
                 aliased.extend(functions.iter().cloned());
                 aliased.extend(
@@ -2008,7 +2083,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 .collect();
             for s in aliased {
                 header.push_str(&format!(
-                    "__asm__(\".globl _slean_lean_{s}\\n.set _slean_lean_{s}, _{s}\");\n"
+                    "__asm__(\".globl {sym_prefix}slean_lean_{s}\\n.set {sym_prefix}slean_lean_{s}, {sym_prefix}{s}\");\n"
                 ));
             }
             let ignored = asan_ignorelist(globals);
@@ -2151,15 +2226,16 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         // moves a zero-initialized global into `__DATA,__data`, and a weak global taken for
         // initialized data was renamed on top of its alias, a duplicate `slean_lean_` symbol and an
         // original initializing its own copy, so slean read the global unset at startup.)
-        let zeroed = crate::symbols::object_data_symbols(if mach_o { &u.o } else { obj })?;
+        let zeroed = crate::symbols::object_data_symbols(if weak_via_cc { &u.o } else { obj })?;
         let mut renamed = String::new();
-        let mut args = vec![format!("--redefine-syms={}", map.display())];
+        let map_arg = map.to_string_lossy().replace('\\', "/");
+        let mut args = vec![format!("--redefine-syms={map_arg}")];
         for s in defs.iter().filter(|s| replaced.contains(*s)) {
             let weak_alias = locations.get(s).is_some_and(|(_, _, f)| *f)
                 || zeroed.get(s).copied().unwrap_or(false);
             match locations.get(s) {
-                // Mach-O: weak and aliased when the module was compiled again (above).
-                Some(_) if mach_o && weak_alias => {}
+                // Mach-O and COFF: weak and aliased when the module was compiled again (above).
+                Some(_) if weak_via_cc && weak_alias => {}
                 Some((section, offset, function))
                     if *function || zeroed.get(s).copied().unwrap_or(false) =>
                 {
@@ -2293,7 +2369,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         let rsp = lib_dir.join(format!("lib{name}.rsp"));
         let list: String = members
             .iter()
-            .map(|o| format!("\"{}\"\n", o.display()))
+            .map(|o| format!("\"{}\"\n", o.to_string_lossy().replace('\\', "/")))
             .collect();
         let newest_member = members.iter().filter_map(|o| mtime(o)).max();
         let same_list = std::fs::read_to_string(&rsp).ok().as_deref() == Some(list.as_str());
@@ -2379,7 +2455,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             tail.push(format!("-Wl,-T,{}", ld_path.display()));
         }
     }
-    tail.push(linker.export_dynamic().into());
+    if let Some(flag) = linker.export_dynamic() {
+        tail.push(flag.into());
+    }
     if minor.is_default() {
         tail.extend(all_rust_hidden_forwards(&root, &out, linker)?);
     }
@@ -2394,6 +2472,19 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     driver_specs.push(("leanchecker", leanchecker_main_o.as_path()));
     let drivers = multicall_drivers(&out, &driver_specs)?;
     let mut link: Vec<String> = drivers.iter().map(|p| p.display().to_string()).collect();
+    // spec 035 FR11: PE32+ caps export ordinals at 65,535 (`u16::MAX`), whereas slean defines
+    // ~117k Lean/C ABI symbols. On Windows, generate an in-process sorted symbol table exporting a
+    // single PE function `slean_win_symtab_lookup(const char *)`, queried first by slean-rt-core
+    // and slean-ir.
+    if linker == Linker::LldMingw {
+        let hidden = if minor.is_default() {
+            crate::originals::forward_symbols(&root, original_kept)
+        } else {
+            BTreeSet::new()
+        };
+        let symtab_o = build_win_symtab(&cc, &out, &archives, replaced, &hidden)?;
+        link.push(symtab_o.display().to_string());
+    }
     link.extend(linker.whole_archives(archives.iter().map(|a| a.display().to_string())));
     link.extend(tail);
     let link_file = out.join("link-args.txt");
@@ -2417,20 +2508,21 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     Ok(link_file)
 }
 
-/// The linker the link-argument files are for (spec 035 FR7): GNU ld or lld on Linux, Apple's ld64
-/// on macOS. ld64 links an archive whole with `-force_load` (one per archive), needs no group (it
-/// searches the archives until nothing more resolves), names C symbols with a leading underscore,
-/// and exports an executable's symbols to `dlsym` with `-export_dynamic`.
+/// The linker the link-argument files are for (spec 035 FR7, FR11): GNU ld or lld on Linux,
+/// Apple's ld64 on macOS, or LLVM-MinGW's ld.lld on Windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Linker {
     Gnu,
     Ld64,
+    LldMingw,
 }
 
 impl Linker {
     fn host() -> Linker {
         if cfg!(target_vendor = "apple") {
             Linker::Ld64
+        } else if cfg!(windows) {
+            Linker::LldMingw
         } else {
             Linker::Gnu
         }
@@ -2439,7 +2531,7 @@ impl Linker {
     /// `archives`, every member linked.
     fn whole_archives(self, archives: impl IntoIterator<Item = String>) -> Vec<String> {
         match self {
-            Linker::Gnu => {
+            Linker::Gnu | Linker::LldMingw => {
                 let mut v = vec!["-Wl,--whole-archive".to_string()];
                 v.extend(archives);
                 v.push("-Wl,--no-whole-archive".into());
@@ -2457,18 +2549,99 @@ impl Linker {
     /// had found, which no symbol uses (spec 035 FR4, FR7).
     fn drop_unused_dylibs(self) -> Option<&'static str> {
         match self {
-            Linker::Gnu => None,
+            Linker::Gnu | Linker::LldMingw => None,
             Linker::Ld64 => Some("-Wl,-dead_strip_dylibs"),
         }
     }
 
-    /// Exports the executable's symbols, which slean finds by `dlsym` (spec 002 FR22).
-    fn export_dynamic(self) -> &'static str {
+    /// Exports the executable's symbols, which slean finds by `dlsym` (spec 002 FR22). On Windows
+    /// (spec 035 FR11), PE32+ caps export ordinals at 65,535 so `slean_win_symtab_lookup` serves
+    /// dynamic lookups instead of `--export-all-symbols`.
+    fn export_dynamic(self) -> Option<&'static str> {
         match self {
-            Linker::Gnu => "-rdynamic",
-            Linker::Ld64 => "-Wl,-export_dynamic",
+            Linker::Gnu => Some("-rdynamic"),
+            Linker::Ld64 => Some("-Wl,-export_dynamic"),
+            Linker::LldMingw => None,
         }
     }
+}
+
+/// spec 035 FR11: generates `win_symtab.c` -> `win_symtab.o` containing a sorted table of every
+/// Lean/C ABI symbol linked into `slean.exe` (excluding `hidden` all-Rust forwarders), exported via
+/// one PE function `__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)`.
+fn build_win_symtab(
+    cc: &str,
+    out: &Path,
+    archives: &[PathBuf],
+    rust_symbols: &BTreeSet<String>,
+    hidden: &BTreeSet<String>,
+) -> Result<PathBuf, String> {
+    fn is_lean_abi(s: &str) -> bool {
+        s.starts_with("l_")
+            || s.starts_with("lp_")
+            || s.starts_with("lean_")
+            || s.starts_with("initialize_")
+            || s.starts_with("runtime_initialize_")
+            || s.starts_with("meta_initialize_")
+            || s.starts_with("slean_")
+            || s.starts_with("_ZN4lean")
+    }
+    let mut syms: BTreeSet<String> = BTreeSet::new();
+    for s in rust_symbols {
+        if is_lean_abi(s) && !hidden.contains(s) && !s.starts_with("slean_win_symtab") {
+            syms.insert(s.clone());
+        }
+    }
+    for a in archives {
+        let lib = crate::symbols::Library::read(a)?;
+        for s in lib.defined() {
+            if is_lean_abi(&s) && !hidden.contains(&s) {
+                syms.insert(s);
+            }
+        }
+    }
+    let c_path = out.join("win_symtab.c");
+    let o_path = out.join("win_symtab.o");
+    let mut src = String::with_capacity(syms.len() * 64 + 1024);
+    src.push_str("#include <stddef.h>\n#include <string.h>\n");
+    for s in &syms {
+        src.push_str(&format!("extern char {s}[];\n"));
+    }
+    src.push_str("typedef struct { const char *name; void *addr; } slean_sym_t;\n");
+    src.push_str("static const slean_sym_t slean_win_syms[] = {\n");
+    for s in &syms {
+        src.push_str(&format!("  {{\"{s}\", (void *)&{s}}},\n"));
+    }
+    src.push_str("};\n");
+    src.push_str(
+        "__declspec(dllexport) void *slean_win_symtab_lookup(const char *name) {\n\
+         size_t lo = 0, hi = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
+         while (lo < hi) {\n\
+           size_t mid = lo + (hi - lo) / 2;\n\
+           int c = strcmp(slean_win_syms[mid].name, name);\n\
+           if (c == 0) return slean_win_syms[mid].addr;\n\
+           if (c < 0) lo = mid + 1; else hi = mid;\n\
+         }\n\
+         return NULL;\n\
+         }\n",
+    );
+    write_if_changed(&c_path, &src)?;
+    let stale = match (mtime(&o_path), mtime(&c_path)) {
+        (Some(o), Some(c)) => o < c,
+        _ => true,
+    };
+    if stale {
+        let st = Command::new(cc)
+            .args(["-c", "-O2", "-o"])
+            .arg(&o_path)
+            .arg(&c_path)
+            .status()
+            .map_err(|e| format!("{cc}: {e}"))?;
+        if !st.success() {
+            return Err(format!("{cc} -c {} failed", c_path.display()));
+        }
+    }
+    Ok(o_path)
 }
 
 /// spec 002 FR28: whether the multi-call binary links the `stdlib` archive `name`. The link is
@@ -2528,6 +2701,8 @@ fn all_rust_hidden_forwards(
                 file.display()
             )])
         }
+        // Windows hides all-Rust forwarders by omitting them from `build_win_symtab` (spec 035 FR11).
+        Linker::LldMingw => Ok(Vec::new()),
     }
 }
 
@@ -2562,33 +2737,75 @@ fn multicall_drivers(out: &Path, drivers: &[(&str, &Path)]) -> Result<Vec<PathBu
                 n.to_string()
             }
         };
-        let kept: BTreeSet<String> = file
-            .symbols()
-            .filter(|s| s.is_global() && s.is_definition())
-            .filter_map(|s| s.name().ok().map(str::to_string))
-            .filter(|n| KEPT.iter().any(|k| c_name(n).starts_with(k)))
-            .collect();
-        let list: String = kept.iter().map(|s| format!("{s}\n")).collect();
-        let keep = dir.join(format!("{tool}.keep"));
-        let list_changed = std::fs::read_to_string(&keep).ok().as_deref() != Some(list.as_str());
-        if list_changed {
-            std::fs::write(&keep, &list).map_err(|e| format!("{}: {e}", keep.display()))?;
-        }
+        let coff = file.format() == object::BinaryFormat::Coff;
         let name = o
             .file_name()
             .ok_or_else(|| format!("{}: no file name", o.display()))?;
         let copy = dir.join(name);
-        let fresh =
-            !list_changed && matches!((mtime(&copy), mtime(o)), (Some(c), Some(s)) if c > s);
-        if !fresh {
-            let status = Command::new(&objcopy)
-                .arg(format!("--keep-global-symbols={}", keep.display()))
-                .arg(o)
-                .arg(&copy)
-                .status()
-                .map_err(|e| format!("{objcopy}: {e}"))?;
-            if !status.success() {
-                return Err(format!("{objcopy} failed on {}", o.display()));
+        if coff {
+            // llvm-objcopy does not support `--keep-global-symbols` on COFF (spec 035 FR11):
+            // rename every non-kept global definition to a tool-private name via `--redefine-syms`.
+            let renamed: String = file
+                .symbols()
+                .filter(|s| s.is_global() && s.is_definition())
+                .filter_map(|s| s.name().ok().map(str::to_string))
+                .filter(|n| !n.starts_with('.') && !n.starts_with('@'))
+                .filter(|n| !KEPT.iter().any(|k| n.starts_with(k)))
+                .map(|n| format!("{n} __slean_priv_{tool}_{n}\n"))
+                .collect();
+            let redef = dir.join(format!("{tool}.redef"));
+            let list_changed =
+                std::fs::read_to_string(&redef).ok().as_deref() != Some(renamed.as_str());
+            if list_changed {
+                std::fs::write(&redef, &renamed)
+                    .map_err(|e| format!("{}: {e}", redef.display()))?;
+            }
+            let fresh =
+                !list_changed && matches!((mtime(&copy), mtime(o)), (Some(c), Some(s)) if c > s);
+            if !fresh {
+                if renamed.is_empty() {
+                    std::fs::copy(o, &copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+                } else {
+                    let status = Command::new(&objcopy)
+                        .arg(format!(
+                            "--redefine-syms={}",
+                            redef.to_string_lossy().replace('\\', "/")
+                        ))
+                        .arg(o)
+                        .arg(&copy)
+                        .status()
+                        .map_err(|e| format!("{objcopy}: {e}"))?;
+                    if !status.success() {
+                        return Err(format!("{objcopy} failed on {}", o.display()));
+                    }
+                }
+            }
+        } else {
+            let kept: BTreeSet<String> = file
+                .symbols()
+                .filter(|s| s.is_global() && s.is_definition())
+                .filter_map(|s| s.name().ok().map(str::to_string))
+                .filter(|n| KEPT.iter().any(|k| c_name(n).starts_with(k)))
+                .collect();
+            let list: String = kept.iter().map(|s| format!("{s}\n")).collect();
+            let keep = dir.join(format!("{tool}.keep"));
+            let list_changed =
+                std::fs::read_to_string(&keep).ok().as_deref() != Some(list.as_str());
+            if list_changed {
+                std::fs::write(&keep, &list).map_err(|e| format!("{}: {e}", keep.display()))?;
+            }
+            let fresh =
+                !list_changed && matches!((mtime(&copy), mtime(o)), (Some(c), Some(s)) if c > s);
+            if !fresh {
+                let status = Command::new(&objcopy)
+                    .arg(format!("--keep-global-symbols={}", keep.display()))
+                    .arg(o)
+                    .arg(&copy)
+                    .status()
+                    .map_err(|e| format!("{objcopy}: {e}"))?;
+                if !status.success() {
+                    return Err(format!("{objcopy} failed on {}", o.display()));
+                }
             }
         }
         objects.push(copy);
@@ -2873,7 +3090,7 @@ mod tests {
         let lib = d.join("tc/lib");
         std::fs::create_dir_all(d.join("tc")).unwrap();
         // The layout before Dec 13: a link to the stock `lib`, replaced, not followed.
-        std::os::unix::fs::symlink(&stock, &lib).unwrap();
+        crate::util::symlink_any(&stock, &lib).unwrap();
         super::mirror_lib(&stock, &lib).unwrap();
         let md = |p: &std::path::Path| std::fs::symlink_metadata(p).unwrap().file_type();
         assert!(md(&lib).is_dir() && md(&lib.join("lean")).is_dir());
@@ -3037,13 +3254,14 @@ mod tests {
                 "-Wl,--no-whole-archive"
             ]
         );
-        assert_eq!(Linker::Gnu.export_dynamic(), "-rdynamic");
+        assert_eq!(Linker::Gnu.export_dynamic(), Some("-rdynamic"));
         assert_eq!(Linker::Gnu.drop_unused_dylibs(), None);
         assert_eq!(
             Linker::Ld64.whole_archives(archives()),
             ["-Wl,-force_load,a/libInit.a", "-Wl,-force_load,a/libLean.a"]
         );
-        assert_eq!(Linker::Ld64.export_dynamic(), "-Wl,-export_dynamic");
+        assert_eq!(Linker::Ld64.export_dynamic(), Some("-Wl,-export_dynamic"));
+        assert_eq!(Linker::LldMingw.export_dynamic(), None);
         assert_eq!(
             Linker::Ld64.drop_unused_dylibs(),
             Some("-Wl,-dead_strip_dylibs")
@@ -3129,6 +3347,7 @@ mod tests {
     /// spec 004 FR26: the toolchain's tools are relative symbolic links to the multi-call binary in
     /// its `bin` (replacing the binaries of an older build), which elan unpacks and which keep
     /// Lean's library at the binary's real path.
+    #[cfg(unix)]
     #[test]
     fn tools_are_links_to_the_multicall_binary() {
         use std::os::unix::fs::MetadataExt;
@@ -3479,6 +3698,16 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
             ));
         }
         t
+    } else if cfg!(windows) {
+        // COFF / MinGW lld takes no ELF `PROVIDE_HIDDEN` script (spec 035 FR11): emit weak C
+        // stubs so any strong definition in Rust or C wins.
+        let mut t = GATE_TRAP_C.to_string();
+        for s in &list {
+            t.push_str(&format!(
+                "__attribute__((weak)) void {s}(void) {{ slean_gate_unresolved(); }}\n"
+            ));
+        }
+        t
     } else {
         GATE_TRAP_C.to_string()
     };
@@ -3491,9 +3720,13 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
         }
     };
     if stale(&trap_o, &trap_c) {
-        let s = Command::new(cc)
-            .args(MACOS_MIN)
-            .args(["-c", "-O2", "-fPIC", "-o"])
+        let mut c = Command::new(cc);
+        c.args(MACOS_MIN).args(["-c", "-O2"]);
+        if !cfg!(windows) {
+            c.arg("-fPIC");
+        }
+        let s = c
+            .arg("-o")
             .arg(&trap_o)
             .arg(&trap_c)
             .status()
@@ -3527,8 +3760,8 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
     let gate_file = |f: &Path| -> Result<PathBuf, String> {
         let out = gate_file_name(f);
         let base = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        let text = if cfg!(target_vendor = "apple") {
-            // ld64 takes no `--error-limit` or `--no-demangle`; the trap object carries the aliases.
+        let text = if cfg!(target_vendor = "apple") || cfg!(windows) {
+            // ld64 and Windows COFF carry trap aliases/weak stubs in `trap_o`.
             format!("{}\n{}\n", base.trim_end(), trap_o.display())
         } else {
             format!(

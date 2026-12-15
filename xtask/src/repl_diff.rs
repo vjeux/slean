@@ -1319,7 +1319,7 @@ fn served_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
         .spawn()
         .map_err(|e| format!("repl --serve: {e}"))?;
     let t0 = std::time::Instant::now();
-    while std::os::unix::net::UnixStream::connect(&sock).is_err() {
+    while !crate::util::socket_ready(&sock) {
         if t0.elapsed() > std::time::Duration::from_secs(60) {
             let _ = server.kill();
             return Err("repl --serve: no socket after 60 s".into());

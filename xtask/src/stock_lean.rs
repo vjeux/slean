@@ -31,7 +31,12 @@ pub const DRIVERS: &[(&str, &str, &str)] = &[
 /// Whether `dir` is a stock toolchain this build can use: its `lean`, its sources and its
 /// archives.
 pub fn usable(dir: &Path) -> bool {
-    dir.join("bin/lean").is_file()
+    let lean = if cfg!(windows) {
+        "bin/lean.exe"
+    } else {
+        "bin/lean"
+    };
+    dir.join(lean).is_file()
         && dir.join("src/lean/Init.lean").is_file()
         && dir.join("lib/lean/libLean.a").is_file()
         && dir.join("lib/lean/libcadical.a").is_file()
@@ -63,7 +68,10 @@ pub fn modules(stock: &Path, packages: &[&str]) -> Result<HashMap<String, String
             continue;
         }
         let rel = f.strip_prefix(&lib).map_err(|e| e.to_string())?;
-        let module = rel.with_extension("").to_string_lossy().replace('/', ".");
+        let module = rel
+            .with_extension("")
+            .to_string_lossy()
+            .replace(['/', '\\'], ".");
         if !module
             .split('.')
             .all(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_'))
@@ -188,7 +196,10 @@ fn sources(stock: &Path, out: &Path) -> Result<Vec<Source>, String> {
             }
             let rel = lean.strip_prefix(&src).map_err(|e| e.to_string())?;
             sources.push(Source {
-                module: rel.with_extension("").to_string_lossy().replace('/', "."),
+                module: rel
+                    .with_extension("")
+                    .to_string_lossy()
+                    .replace(['/', '\\'], "."),
                 root: src.clone(),
                 lean: lean.clone(),
                 c: out.join(rel).with_extension("c"),
@@ -217,7 +228,11 @@ fn sources(stock: &Path, out: &Path) -> Result<Vec<Source>, String> {
 /// into `out` (see [`sources`]), on `jobs` threads. A C file is generated again only when the
 /// toolchain's `lean` or the module's source changed (its `.key` sidecar).
 pub fn generate_c(stock: &Path, out: &Path, jobs: usize) -> Result<(), String> {
-    let lean = stock.join("bin/lean");
+    let lean = stock.join(if cfg!(windows) {
+        "bin/lean.exe"
+    } else {
+        "bin/lean"
+    });
     let meta = std::fs::metadata(&lean).map_err(|e| format!("{}: {e}", lean.display()))?;
     let lean_id = format!(
         "{}\n{}\n{:?}",
@@ -309,7 +324,11 @@ pub fn generate_c(stock: &Path, out: &Path, jobs: usize) -> Result<(), String> {
 /// runtime is slean-rt), with the toolchain's `lib` searched first, for the static libc++ its
 /// CaDiCaL was built against.
 pub fn ldflags(stock: &Path) -> Result<Vec<String>, String> {
-    let leanc = stock.join("bin/leanc");
+    let leanc = stock.join(if cfg!(windows) {
+        "bin/leanc.exe"
+    } else {
+        "bin/leanc"
+    });
     let out = Command::new(&leanc)
         .arg("--print-ldflags")
         .output()
@@ -317,10 +336,12 @@ pub fn ldflags(stock: &Path) -> Result<Vec<String>, String> {
     if !out.status.success() {
         return Err(format!("{} --print-ldflags failed", leanc.display()));
     }
-    Ok(ldflags_of(
-        &String::from_utf8_lossy(&out.stdout),
-        &stock.join("lib"),
-    ))
+    let mut flags = ldflags_of(&String::from_utf8_lossy(&out.stdout), &stock.join("lib"));
+    if cfg!(windows) {
+        // Stock Windows Lean ships `libleanmanifest.a` in `lib/lean/`.
+        flags.push(format!("-L{}", stock.join("lib/lean").display()));
+    }
+    Ok(flags)
 }
 
 /// [`ldflags`] of `leanc --print-ldflags`'s output `text`, with `lib` the toolchain's `lib`.

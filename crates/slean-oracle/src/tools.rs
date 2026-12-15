@@ -35,7 +35,7 @@ fn which(name: &str) -> Option<PathBuf> {
 
 fn link(target: &Path, at: &Path) -> Result<(), String> {
     crate::fetch::remove_tree(at)?;
-    std::os::unix::fs::symlink(target, at).map_err(|e| format!("{}: {e}", at.display()))
+    crate::fetch::symlink_any(target, at).map_err(|e| format!("{}: {e}", at.display()))
 }
 
 fn python(bin: &Path, notes: &mut Vec<String>) -> Result<(), String> {

@@ -94,6 +94,7 @@ fn os_as_bytes(s: &OsStr) -> Cow<'_, [u8]> {
     }
 }
 
+#[cfg(any(test, not(target_os = "linux")))]
 fn file_read_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
     #[cfg(unix)]
     {
@@ -106,6 +107,7 @@ fn file_read_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> std::io::R
     }
 }
 
+#[allow(unused_mut)]
 fn file_read_exact_at(
     file: &std::fs::File,
     mut buf: &mut [u8],
@@ -113,7 +115,6 @@ fn file_read_exact_at(
 ) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        let _ = &mut offset;
         file.read_exact_at(buf, offset)
     }
     #[cfg(windows)]
@@ -134,10 +135,10 @@ fn file_read_exact_at(
     }
 }
 
+#[allow(unused_mut)]
 fn file_write_all_at(file: &std::fs::File, mut buf: &[u8], mut offset: u64) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        let _ = &mut offset;
         file.write_all_at(buf, offset)
     }
     #[cfg(windows)]
@@ -842,6 +843,7 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
     let mut items: Vec<(Vec<u8>, PathBuf)> = files
         .into_iter()
         .filter_map(|f| {
+            #[allow(unused_mut)]
             let mut rel = os_as_bytes(f.strip_prefix(dir).ok()?.as_os_str()).into_owned();
             #[cfg(windows)]
             for b in &mut rel {
@@ -1205,6 +1207,7 @@ pub fn is_current(dir: &Path) -> bool {
         let Ok(rel) = f.strip_prefix(dir) else {
             return false;
         };
+        #[allow(unused_mut)]
         let mut rel_b = os_as_bytes(rel.as_os_str()).into_owned();
         #[cfg(windows)]
         for b in &mut rel_b {

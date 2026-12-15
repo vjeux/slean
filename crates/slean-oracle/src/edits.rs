@@ -689,7 +689,7 @@ fn run_sequence(
     fetch::copy_tree(&t.project, &dir, &[".lake", ".git"])?;
     if let Some(p) = &t.packages {
         std::fs::create_dir_all(dir.join(".lake")).map_err(|e| e.to_string())?;
-        std::os::unix::fs::symlink(p, dir.join(".lake").join("packages"))
+        crate::fetch::symlink_any(p, &dir.join(".lake").join("packages"))
             .map_err(|e| format!("linking {}: {e}", p.display()))?;
     }
     let logs = ctx

@@ -18,7 +18,10 @@ pub const REPO: &str = slean_cdn::SLEAN_REPO;
 pub fn platform() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => Some("linux"),
+        ("linux", "aarch64") => Some("linux_aarch64"),
         ("macos", "aarch64") => Some("darwin_aarch64"),
+        ("macos", "x86_64") => Some("darwin"),
+        ("windows", "x86_64") => Some("windows"),
         _ => None,
     }
 }
@@ -40,7 +43,11 @@ pub fn elan_home() -> Option<PathBuf> {
     std::env::var_os("ELAN_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|h| PathBuf::from(h).join(".elan"))
+        })
 }
 
 /// The digest `SHA256SUMS` gives `name` (lines `<hex>  <name>`).

@@ -50,7 +50,7 @@ pub fn build_project(
     fetch::copy_tree(src, &dir, &[".lake", ".git"])?;
     if let Some(p) = packages {
         std::fs::create_dir_all(dir.join(".lake")).map_err(|e| e.to_string())?;
-        std::os::unix::fs::symlink(p, dir.join(".lake").join("packages"))
+        crate::fetch::symlink_any(p, &dir.join(".lake").join("packages"))
             .map_err(|e| e.to_string())?;
     }
     let mut spec = ctx

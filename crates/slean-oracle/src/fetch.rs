@@ -32,6 +32,44 @@ pub fn git_checkout(url: &str, rev: &str, dest: &Path, logs: &Path) -> Result<()
     Ok(())
 }
 
+/// Creates a symbolic link `dst -> src` on Unix, or a Windows file/directory link (falling back
+/// to a copy when unprivileged Windows rejects symlinks).
+pub fn symlink_any(src: &Path, dst: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(src, dst)
+    }
+    #[cfg(windows)]
+    {
+        let resolved = if src.is_absolute() {
+            src.to_path_buf()
+        } else {
+            dst.parent()
+                .map(|p| p.join(src))
+                .unwrap_or_else(|| src.to_path_buf())
+        };
+        let is_dir = resolved.is_dir();
+        let res = if is_dir {
+            std::os::windows::fs::symlink_dir(src, dst)
+        } else {
+            std::os::windows::fs::symlink_file(src, dst)
+        };
+        if res.is_ok() {
+            return Ok(());
+        }
+        if is_dir {
+            let mut cmd = std::process::Command::new("cmd");
+            cmd.args(["/C", "mklink", "/J"]);
+            cmd.arg(dst).arg(&resolved);
+            if cmd.output().is_ok_and(|o| o.status.success()) {
+                return Ok(());
+            }
+            return copy_tree(&resolved, dst, &[]).map_err(std::io::Error::other);
+        }
+        std::fs::hard_link(&resolved, dst).or_else(|_| std::fs::copy(&resolved, dst).map(|_| ()))
+    }
+}
+
 /// Copies the directory tree `src` to `dest` (which must not exist), symbolic links as
 /// links, skipping entries named in `skip`.
 pub fn copy_tree(src: &Path, dest: &Path, skip: &[&str]) -> Result<(), String> {
@@ -48,8 +86,7 @@ pub fn copy_tree(src: &Path, dest: &Path, skip: &[&str]) -> Result<(), String> {
         let ft = e.file_type().map_err(|e| e.to_string())?;
         if ft.is_symlink() {
             let target = std::fs::read_link(&from).map_err(|e| e.to_string())?;
-            std::os::unix::fs::symlink(&target, &to)
-                .map_err(|e| format!("{}: {e}", to.display()))?;
+            symlink_any(&target, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         } else if ft.is_dir() {
             copy_tree(&from, &to, skip)?;
         } else {

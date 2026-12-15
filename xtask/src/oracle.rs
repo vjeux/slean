@@ -314,7 +314,7 @@ pub fn isolated_work(name: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     for d in ["src", "toolchains", "tools", "cache"] {
         if !work.join(d).exists() && shared.join(d).exists() {
-            std::os::unix::fs::symlink(shared.join(d), work.join(d))
+            crate::util::symlink_any(&shared.join(d), &work.join(d))
                 .map_err(|e| format!("{}: {e}", work.join(d).display()))?;
         }
     }

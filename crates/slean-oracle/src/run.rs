@@ -19,7 +19,7 @@ fn make_tree(tree: &ScriptTree, dest: &Path) -> Result<(), String> {
         fetch::copy_tree(&tree.src.join(sub), &dest.join(sub), &[".git", ".lake"])?;
     }
     for sub in &tree.link {
-        std::os::unix::fs::symlink(tree.src.join(sub), dest.join(sub))
+        fetch::symlink_any(&tree.src.join(sub), &dest.join(sub))
             .map_err(|e| format!("{}: {e}", dest.join(sub).display()))?;
     }
     let template = dest.join("tests").join("with_env.sh.in");

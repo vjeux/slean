@@ -321,7 +321,7 @@ fn mirror(from: &Path, to: &Path) -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", src.display()))?;
         if kind.is_symlink() {
             let target = std::fs::read_link(&src).map_err(|e| format!("{}: {e}", src.display()))?;
-            std::os::unix::fs::symlink(&target, &dst)
+            crate::util::symlink_any(&target, &dst)
                 .map_err(|e| format!("{}: {e}", dst.display()))?;
         } else if kind.is_dir() {
             mirror(&src, &dst)?;

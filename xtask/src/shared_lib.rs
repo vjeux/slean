@@ -389,7 +389,8 @@ pub fn install(lib: &Path, lib_lean: &Path) -> Result<(), String> {
     for alias in ALIASES {
         let p = lib_lean.join(alias);
         let _ = std::fs::remove_file(&p);
-        std::os::unix::fs::symlink(SONAME, &p).map_err(|e| format!("{}: {e}", p.display()))?;
+        crate::util::symlink_any(Path::new(SONAME), &p)
+            .map_err(|e| format!("{}: {e}", p.display()))?;
     }
     Ok(())
 }

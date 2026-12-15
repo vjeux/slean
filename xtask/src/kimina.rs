@@ -340,7 +340,7 @@ fn start_repl_server(args: &Args, sock: &str) -> Result<(std::process::Child, u3
         .map_err(|e| format!("{repl} --serve {sock}: {e}"))?;
     let pid = child.id();
     let started = Instant::now();
-    while std::os::unix::net::UnixStream::connect(sock).is_err() {
+    while !crate::util::socket_ready(std::path::Path::new(sock)) {
         if started.elapsed() > std::time::Duration::from_secs(60) {
             stop_tree(child, pid);
             return Err(format!(

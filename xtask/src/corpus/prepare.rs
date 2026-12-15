@@ -890,7 +890,7 @@ mod page_cache_tests {
         std::fs::write(dir.join("bin-lean"), vec![1u8; 3 << 20]).unwrap();
         std::fs::write(dir.join("lib/lean/Lean/Elab.olean"), vec![2u8; 1000]).unwrap();
         std::fs::write(dir.join("lib/lean/Init.olean"), b"").unwrap();
-        std::os::unix::fs::symlink(dir.join("bin-lean"), dir.join("lib/link")).unwrap();
+        crate::util::symlink_any(&dir.join("bin-lean"), &dir.join("lib/link")).unwrap();
         assert_eq!(super::warm_page_cache(&dir).unwrap(), (3 << 20) + 1000);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -905,7 +905,7 @@ mod replacement_tests {
         let root = std::env::temp_dir().join(format!("corpus-reps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("real/work")).unwrap();
-        std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+        crate::util::symlink_any(&root.join("real"), &root.join("link")).unwrap();
         let reps = super::replacements(&root.join("tc"), &root.join("link/work"));
         let real = root.join("real/work").canonicalize().unwrap();
         let line = format!("error: {}/A.lean: no such file", real.display());

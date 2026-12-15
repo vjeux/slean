@@ -1147,11 +1147,11 @@ pub fn test_toolchain(
             Some(lib) if name == "lib" => lib.clone(),
             _ => e.path(),
         };
-        std::os::unix::fs::symlink(from, dir.join(&name)).map_err(|e| e.to_string())?;
+        crate::fetch::symlink_any(&from, &dir.join(&name)).map_err(|e| e.to_string())?;
     }
     if let Some(src) = src {
         std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
-        std::os::unix::fs::symlink(src, dir.join("src").join("lean")).map_err(|e| e.to_string())?;
+        crate::fetch::symlink_any(src, &dir.join("src").join("lean")).map_err(|e| e.to_string())?;
     }
     link_test_bin(
         &ref_dir.join("bin"),
@@ -1186,7 +1186,8 @@ fn link_test_bin(
     }
     let link = |name: &std::ffi::OsStr| -> Result<(), String> {
         let to = bin.join(name);
-        std::os::unix::fs::symlink("lean", &to).map_err(|e| format!("{}: {e}", to.display()))
+        crate::fetch::symlink_any(Path::new("lean"), &to)
+            .map_err(|e| format!("{}: {e}", to.display()))
     };
     for e in std::fs::read_dir(reference_bin).map_err(|e| e.to_string())? {
         let e = e.map_err(|e| e.to_string())?;
@@ -2570,6 +2571,7 @@ mod tests {
     /// (a hard link hid a `current_exe()` bug), and so is every other tool slean links to its
     /// binary; `lean` is slean's binary, the reference's other executables stay, and a lake of its
     /// own stays a file.
+    #[cfg(unix)]
     #[test]
     fn a_linked_lake_keeps_its_name() {
         use std::os::unix::fs::MetadataExt;

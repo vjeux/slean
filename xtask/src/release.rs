@@ -14,8 +14,8 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -138,6 +138,7 @@ impl Platform {
             ("linux", "aarch64") => Some(Platform::LinuxAarch64),
             ("macos", "x86_64") => Some(Platform::Darwin),
             ("macos", "aarch64") => Some(Platform::DarwinAarch64),
+            ("windows", "x86_64") => Some(Platform::Windows),
             _ => None,
         }
     }
@@ -210,14 +211,21 @@ impl Tag {
     }
 }
 
-/// spec 035 FR9: the bootstrapper of platform `p` (spec 037 FR7), `slean-install-<platform>`: no
-/// elan needle in it, so elan never picks it.
+/// spec 035 FR9: the bootstrapper of platform `p` (spec 037 FR7), `slean-install-<platform>` (on
+/// Windows `slean-install-windows-x86_64.exe` so it keeps `.exe` without containing elan's
+/// `"windows."` archive needle, spec 035 FR3).
 pub fn bootstrapper_name(p: Platform) -> String {
-    format!("slean-install-{}", p.informal())
+    match p {
+        Platform::Windows => "slean-install-windows-x86_64.exe".into(),
+        _ => format!("slean-install-{}", p.informal()),
+    }
 }
 
 /// The platform a bootstrapper's name names.
 pub fn parse_bootstrapper_name(name: &str) -> Option<Platform> {
+    if name == "slean-install-windows-x86_64.exe" {
+        return Some(Platform::Windows);
+    }
     let p = Platform::parse(name.strip_prefix("slean-install-")?)?;
     (bootstrapper_name(p) == name).then_some(p)
 }
@@ -265,7 +273,12 @@ fn bootstrapped_core_is_cached(installed: &Path, regions: &Path) -> Result<Strin
     let file = dir.join("ImportLean.lean");
     std::fs::write(&file, "import Lean\n").map_err(|e| format!("{}: {e}", file.display()))?;
     let t = Instant::now();
-    let o = Command::new(installed.join("bin/lean"))
+    let lean_bin = if cfg!(windows) {
+        "bin/lean.exe"
+    } else {
+        "bin/lean"
+    };
+    let o = Command::new(installed.join(lean_bin))
         .arg(&file)
         .env("SLEAN_INTERNAL_REGION_CACHE", regions)
         .output()
@@ -445,11 +458,14 @@ pub fn write_tar<W: Write>(w: W, stage: &Path, stem: &str, mtime: u64) -> Result
         name: &Path,
         mtime: u64,
     ) -> Result<(), String> {
+        #[cfg(unix)]
         let mode = std::fs::metadata(dir)
             .map_err(io(dir))?
             .permissions()
             .mode()
             & 0o777;
+        #[cfg(not(unix))]
+        let mode = 0o755u32;
         b.append_data(
             &mut header(tar::EntryType::Directory, mode, 0, mtime),
             name,
@@ -477,12 +493,15 @@ pub fn write_tar<W: Write>(w: W, stage: &Path, stem: &str, mtime: u64) -> Result
             } else if md.is_dir() {
                 add(b, &path, &n, mtime)?;
             } else if md.is_file() {
-                let mut h = header(
-                    tar::EntryType::Regular,
-                    md.permissions().mode() & 0o777,
-                    md.len(),
-                    mtime,
-                );
+                #[cfg(unix)]
+                let fmode = md.permissions().mode() & 0o777;
+                #[cfg(not(unix))]
+                let fmode = if path.extension().is_some_and(|e| e == "exe" || e == "dll") {
+                    0o755u32
+                } else {
+                    0o644u32
+                };
+                let mut h = header(tar::EntryType::Regular, fmode, md.len(), mtime);
                 let f = std::fs::File::open(&path).map_err(io(&path))?;
                 b.append_data(&mut h, &n, BufReader::with_capacity(1 << 20, f))
                     .map_err(io(&path))?;
@@ -589,7 +608,13 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        None => build_toolchain(&root, profile, &tag.lean)?,
+        None => build_toolchain(
+            &root,
+            profile,
+            &tag.lean,
+            args.value("stock"),
+            args.value("jobs"),
+        )?,
     };
     let stamp = check_toolchain(&toolchain)?;
     let stock = match args.value("stock") {
@@ -633,6 +658,36 @@ fn build(args: &Args) -> Result<(), String> {
         }
         let rt = default_version.then_some(rt.as_path());
         crate::shared_lib::replace_stock_libs(&stage, &shared, rt)?;
+    } else if platform == Platform::Windows && tag.lean == LEAN_VERSION {
+        // spec 035 FR11: copy slean's static runtime and LLVM-MinGW's `libntdll.a` and
+        // `libsynchronization.a` so the Windows release archive links native executables with
+        // zero Visual Studio installation.
+        let rt_src = toolchain
+            .join("lib/lean")
+            .join(crate::shared_lib::RT_STATIC);
+        if !rt_src.is_file() {
+            return Err(format!(
+                "spec 035 FR11: {} lacks lib/lean/{}: rebuild it",
+                toolchain.display(),
+                crate::shared_lib::RT_STATIC
+            ));
+        }
+        std::fs::copy(
+            &rt_src,
+            stage.join("lib/lean").join(crate::shared_lib::RT_STATIC),
+        )
+        .map_err(|e| format!("{}: {e}", rt_src.display()))?;
+        for lib in ["libntdll.a", "libsynchronization.a"] {
+            let src = toolchain.join("lib").join(lib);
+            if !src.is_file() {
+                return Err(format!(
+                    "spec 035 FR11: {} lacks lib/{lib}: rebuild it",
+                    toolchain.display()
+                ));
+            }
+            std::fs::copy(&src, stage.join("lib").join(lib))
+                .map_err(|e| format!("{}: {e}", src.display()))?;
+        }
     }
     for r in [util::BUILD_STAMP, "slean-profile.txt"] {
         if toolchain.join(r).is_file() {
@@ -744,7 +799,13 @@ fn build(args: &Args) -> Result<(), String> {
 /// panic locations otherwise name `$CARGO_HOME`'s registry and this checkout's build scripts, and
 /// the C and C++ that build scripts compile (the cxx bridge of CaDiCaL's bindings, zstd, BLAKE3)
 /// name their sources through `__FILE__` and debug info.
-fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, String> {
+fn build_toolchain(
+    root: &Path,
+    profile: &str,
+    lean: &str,
+    stock: Option<&str>,
+    jobs: Option<&str>,
+) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
         .map(|c| (c, "/cargo"))
         .into_iter()
@@ -760,6 +821,12 @@ fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, St
     cmd.args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }]);
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
+    }
+    if let Some(s) = stock {
+        cmd.args(["--toolchain-base", s]);
+    }
+    if let Some(j) = jobs {
+        cmd.args(["--jobs", j]);
     }
     for var in ["CFLAGS", "CXXFLAGS"] {
         let mut c = std::env::var(var).unwrap_or_default();
@@ -818,8 +885,9 @@ fn check_toolchain(dir: &Path) -> Result<serde_json::Value, String> {
         ));
     }
     for b in SLEAN_BINARIES {
-        if !dir.join("bin").join(b).is_file() {
-            return Err(format!("{}: no bin/{b}", dir.display()));
+        let name = format!("{b}{}", std::env::consts::EXE_SUFFIX);
+        if !dir.join("bin").join(&name).is_file() {
+            return Err(format!("{}: no bin/{name}", dir.display()));
         }
     }
     serde_json::from_str(&stamp).map_err(|e| e.to_string())
@@ -829,9 +897,18 @@ fn check_toolchain(dir: &Path) -> Result<serde_json::Value, String> {
 fn official_toolchain(lean: &str) -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))?;
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|h| PathBuf::from(h).join(".elan"))
+        })?;
     let dir = elan.join(format!("toolchains/leanprover--lean4---v{lean}"));
-    dir.join("bin/lean").exists().then_some(dir)
+    let lean_bin = if cfg!(windows) {
+        "bin/lean.exe"
+    } else {
+        "bin/lean"
+    };
+    dir.join(lean_bin).exists().then_some(dir)
 }
 
 /// The Lean version of a staged or unpacked toolchain, from its manifest (the default's before
@@ -845,7 +922,12 @@ fn manifest_lean_version(tc: &Path) -> String {
 }
 
 fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
-    let o = Command::new(dir.join("bin/lean"))
+    let lean_bin = if cfg!(windows) {
+        "bin/lean.exe"
+    } else {
+        "bin/lean"
+    };
+    let o = Command::new(dir.join(lean_bin))
         .arg("--version")
         .output()
         .map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -886,7 +968,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
         if md.file_type().is_symlink() {
             let target = std::fs::read_link(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
             if symlink_is_contained(&target) {
-                std::os::unix::fs::symlink(&target, &dst)
+                crate::util::symlink_any(&target, &dst)
                     .map_err(|e| format!("{}: {e}", io(&dst)))?;
                 continue;
             }
@@ -906,7 +988,10 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
 /// slean's own tools in the toolchain's `bin`: its six (spec 035 FR4) and any other the stock
 /// release lacks (slean's `kcheck`, ...).
 fn slean_tools(toolchain: &Path, stock: &Path) -> Result<Vec<String>, String> {
-    let mut tools: BTreeSet<String> = SLEAN_BINARIES.iter().map(|s| s.to_string()).collect();
+    let mut tools: BTreeSet<String> = SLEAN_BINARIES
+        .iter()
+        .map(|s| format!("{s}{}", std::env::consts::EXE_SUFFIX))
+        .collect();
     for e in sorted_entries(&toolchain.join("bin"))? {
         let name = e.file_name().to_string_lossy().to_string();
         let in_stock = std::fs::symlink_metadata(stock.join("bin").join(&name)).is_ok();
@@ -925,7 +1010,7 @@ fn stage_tool(src: &Path, dst: &Path) -> Result<(), String> {
     if let Ok(target) = std::fs::read_link(src)
         && symlink_is_contained(&target)
     {
-        return std::os::unix::fs::symlink(&target, dst)
+        return crate::util::symlink_any(&target, dst)
             .map_err(|e| format!("{}: {e}", dst.display()));
     }
     strip_binary(src, dst)
@@ -934,9 +1019,13 @@ fn stage_tool(src: &Path, dst: &Path) -> Result<(), String> {
 /// spec 035 FR9: `slean-install` built (release profile) and written stripped (signed again on
 /// Apple Silicon) beside the archives as the platform's bootstrapper, with its `.sha256`.
 fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<PathBuf, String> {
-    let st = Command::new("cargo")
-        .args(["build", "--release", "-p", "slean-install"])
-        .current_dir(root)
+    let mut cmd = Command::new("cargo");
+    cmd.args(["build", "--release", "-p", "slean-install"])
+        .current_dir(root);
+    if platform == Platform::Windows {
+        cmd.args(["--target", "x86_64-pc-windows-gnullvm"]);
+    }
+    let st = cmd
         .status()
         .map_err(|e| format!("cargo build -p slean-install: {e}"))?;
     if !st.success() {
@@ -945,9 +1034,14 @@ fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<Pat
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
+    let built = if platform == Platform::Windows {
+        target.join("x86_64-pc-windows-gnullvm/release/slean-install.exe")
+    } else {
+        target.join("release/slean-install")
+    };
     let name = bootstrapper_name(platform);
     let dst = out.join(&name);
-    strip_binary(&target.join("release/slean-install"), &dst)?;
+    strip_binary(&built, &dst)?;
     let sha = sha256_file(&dst)?;
     std::fs::write(sidecar(&dst, ".sha256"), format!("{sha}  {name}\n"))
         .map_err(|e| e.to_string())?;
@@ -960,7 +1054,8 @@ fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<Pat
 /// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
 /// Dec 12); the dynamic symbol table it resolves Lean's originals through stays.
 fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
-    let mut cmd = Command::new("strip");
+    let strip = if cfg!(windows) { "llvm-strip" } else { "strip" };
+    let mut cmd = Command::new(strip);
     cmd.arg(if cfg!(target_os = "macos") {
         "-x"
     } else {
@@ -971,7 +1066,7 @@ fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
         .arg(dst)
         .arg(src)
         .output()
-        .map_err(|e| format!("strip: {e}"))?;
+        .map_err(|e| format!("{strip}: {e}"))?;
     if !o.status.success() {
         return Err(format!(
             "strip {}: {}",
@@ -995,7 +1090,12 @@ fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
             ));
         }
     }
-    std::fs::set_permissions(dst, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
+    #[cfg(unix)]
+    {
+        std::fs::set_permissions(dst, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 fn walk_all(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -1029,19 +1129,35 @@ fn check_tree(dir: &Path) -> Result<(), String> {
             ));
         }
     }
+    let exe_ok = |m: &std::fs::Metadata| {
+        #[cfg(unix)]
+        {
+            m.is_file() && m.permissions().mode() & 0o111 != 0
+        }
+        #[cfg(not(unix))]
+        {
+            m.is_file()
+        }
+    };
     for b in SLEAN_BINARIES.iter().chain(HELPER_TOOLS.iter()) {
-        let p = dir.join("bin").join(b);
-        let md = std::fs::symlink_metadata(&p).map_err(|_| format!("no bin/{b} (spec 035 FR4)"))?;
+        // `leanmake` is a shell script without `.exe` in stock Windows Lean releases.
+        let bin_name = if cfg!(windows) && *b != "leanmake" {
+            format!("{b}.exe")
+        } else {
+            (*b).to_string()
+        };
+        let p = dir.join("bin").join(&bin_name);
+        let md = std::fs::symlink_metadata(&p)
+            .map_err(|_| format!("no bin/{bin_name} (spec 035 FR4)"))?;
         // A tool may be a link to the multi-call binary beside it (`lake -> lean`).
         let target_ok = || {
             std::fs::read_link(&p).is_ok_and(|t| symlink_is_contained(&t))
-                && std::fs::metadata(&p)
-                    .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                && std::fs::metadata(&p).is_ok_and(|m| exe_ok(&m))
         };
-        let file_ok = md.is_file() && md.permissions().mode() & 0o111 != 0;
+        let file_ok = exe_ok(&md);
         if !(file_ok || md.file_type().is_symlink() && target_ok()) {
             return Err(format!(
-                "bin/{b}: not an executable file or a link to one beside it (spec 035 FR4)"
+                "bin/{bin_name}: not an executable file or a link to one beside it (spec 035 FR4)"
             ));
         }
     }
@@ -1089,7 +1205,7 @@ pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
         let rel = f.strip_prefix(&lib).map_err(|e| e.to_string())?;
         let s = rel.to_string_lossy();
         if let Some(m) = s.strip_suffix(".olean") {
-            roots.push(slean_olean::closure::mod_name(&m.replace('/', ".")));
+            roots.push(slean_olean::closure::mod_name(&m.replace(['/', '\\'], ".")));
         }
     }
     roots.sort();
@@ -1568,25 +1684,43 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     // with its shim (Lean's compiled-only functions it calls, from the toolchain's IR).
     w(projm.join("lakefile.toml"), SMOKE_LAKEFILE_META)?;
     w(projm.join("Main.lean"), SMOKE_META_MAIN)?;
-    let exem = projm.join(".lake/build/bin/smokemeta");
     let bin = tc.join("bin");
-    let path = format!("{}:/usr/bin:/bin", bin.display());
-    let exe = proj.join(".lake/build/bin/smoke");
+    let bin_tool = |name: &str| {
+        bin.join(if cfg!(windows) {
+            format!("{name}.exe")
+        } else {
+            name.to_string()
+        })
+    };
+    let path = if cfg!(windows) {
+        let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        format!("{};{sys}\\System32;{sys}", bin.display())
+    } else {
+        format!("{}:/usr/bin:/bin", bin.display())
+    };
+    let exe = proj.join(format!(
+        ".lake/build/bin/smoke{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    let exem = projm.join(format!(
+        ".lake/build/bin/smokemeta{}",
+        std::env::consts::EXE_SUFFIX
+    ));
     let (lean_path, home256_s) = (
-        bin.join("lean").display().to_string(),
+        bin_tool("lean").display().to_string(),
         home256.display().to_string(),
     );
     let [cold_bar, save_bar, warm_bar] = import_bars(tc);
-    let steps: Vec<SmokeStep> = vec![
-        (
-            "lean --version",
-            bin.join("lean"),
-            vec!["--version"],
-            work,
-            vec![format!("version {lean},")],
-            vec![],
-            None,
-        ),
+    let mut steps: Vec<SmokeStep> = vec![(
+        "lean --version",
+        bin_tool("lean"),
+        vec!["--version"],
+        work,
+        vec![format!("version {lean},")],
+        vec![],
+        None,
+    )];
+    if cfg!(unix) {
         // A shell's open-file limit on macOS (256, launchd's default) while `lean` fills a cold region
         // cache with the Lean core: a fill once kept a file open per module and failed with "Too many
         // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold: this first
@@ -1594,64 +1728,95 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         // image, under the save bar; the third loads it, under the warm bar. Each run's image event is
         // expected (`SLEAN_LOG=image`), so that the warm bar holds a warm import (vjeux-mac, Dec 14:
         // the second run, an image save, had been barred as the warm one).
-        (
-            "lean ImportLean.lean (a cold cache, at most 256 open files)",
-            PathBuf::from("/bin/sh"),
-            vec![
-                "-c",
-                "ulimit -n 256 && exec \"$0\" \"$@\"",
-                &lean_path,
-                "ImportLean.lean",
-            ],
-            &elab,
-            vec!["marker ".into()],
-            vec![("HOME", &home256_s), ("SLEAN_LOG", "image")],
-            cold_bar,
-        ),
-        (
-            "lean ImportLean.lean (a warm cache, saving its import image)",
-            bin.join("lean"),
-            vec!["ImportLean.lean"],
-            &elab,
-            vec!["save ".into()],
-            vec![("HOME", &home256_s), ("SLEAN_LOG", "image")],
-            save_bar,
-        ),
-        (
-            "lean ImportLean.lean (a warm cache, from its import image)",
-            bin.join("lean"),
-            vec!["ImportLean.lean"],
-            &elab,
-            vec!["hit ".into()],
-            vec![("HOME", &home256_s), ("SLEAN_LOG", "image")],
-            warm_bar,
-        ),
-        (
-            "lean Smoke.lean (at most 256 open files)",
-            PathBuf::from("/bin/sh"),
-            vec![
-                "-c",
-                "ulimit -n 256 && exec \"$0\" \"$@\"",
-                &lean_path,
-                "Smoke.lean",
-            ],
-            &elab,
-            vec!["slean smoke: true".into(), "slean smoke 45".into()],
-            vec![("HOME", &home256_s)],
-            None,
-        ),
+        steps.extend([
+            (
+                "lean ImportLean.lean (a cold cache, at most 256 open files)",
+                PathBuf::from("/bin/sh"),
+                vec![
+                    "-c",
+                    "ulimit -n 256 && exec \"$0\" \"$@\"",
+                    &lean_path,
+                    "ImportLean.lean",
+                ],
+                elab.as_path(),
+                vec!["marker ".into()],
+                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
+                cold_bar,
+            ),
+            (
+                "lean ImportLean.lean (a warm cache, saving its import image)",
+                bin_tool("lean"),
+                vec!["ImportLean.lean"],
+                elab.as_path(),
+                vec!["save ".into()],
+                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
+                save_bar,
+            ),
+            (
+                "lean ImportLean.lean (a warm cache, from its import image)",
+                bin_tool("lean"),
+                vec!["ImportLean.lean"],
+                elab.as_path(),
+                vec!["hit ".into()],
+                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
+                warm_bar,
+            ),
+            (
+                "lean Smoke.lean (at most 256 open files)",
+                PathBuf::from("/bin/sh"),
+                vec![
+                    "-c",
+                    "ulimit -n 256 && exec \"$0\" \"$@\"",
+                    &lean_path,
+                    "Smoke.lean",
+                ],
+                elab.as_path(),
+                vec!["slean smoke: true".into(), "slean smoke 45".into()],
+                vec![("HOME", home256_s.as_str())],
+                None,
+            ),
+        ]);
+    } else {
+        steps.extend([
+            (
+                "lean ImportLean.lean (a cold cache)",
+                bin_tool("lean"),
+                vec!["ImportLean.lean"],
+                elab.as_path(),
+                vec![],
+                vec![
+                    ("HOME", home256_s.as_str()),
+                    ("LOCALAPPDATA", home256_s.as_str()),
+                ],
+                cold_bar,
+            ),
+            (
+                "lean ImportLean.lean (a warm cache)",
+                bin_tool("lean"),
+                vec!["ImportLean.lean"],
+                elab.as_path(),
+                vec![],
+                vec![
+                    ("HOME", home256_s.as_str()),
+                    ("LOCALAPPDATA", home256_s.as_str()),
+                ],
+                warm_bar,
+            ),
+        ]);
+    }
+    steps.extend([
         (
             "lean Smoke.lean",
-            bin.join("lean"),
+            bin_tool("lean"),
             vec!["Smoke.lean"],
-            &elab,
+            elab.as_path(),
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
             vec![],
             None,
         ),
         (
             "lake --version",
-            bin.join("lake"),
+            bin_tool("lake"),
             vec!["--version"],
             work,
             vec![format!("(Lean version {lean})")],
@@ -1660,18 +1825,18 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         ),
         (
             "lake build",
-            bin.join("lake"),
+            bin_tool("lake"),
             vec!["build"],
-            &proj,
+            proj.as_path(),
             vec![],
             vec![],
             None,
         ),
         (
             "lake build (lakefile.lean)",
-            bin.join("lake"),
+            bin_tool("lake"),
             vec!["build"],
-            &projl,
+            projl.as_path(),
             vec![],
             vec![],
             None,
@@ -1680,32 +1845,38 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             "smoke executable",
             exe,
             vec![],
-            &proj,
+            proj.as_path(),
             vec!["slean smoke exe 42".into()],
             vec![],
             None,
         ),
-        (
-            "lake build (an executable importing Lean)",
-            bin.join("lake"),
-            vec!["build"],
-            &projm,
-            vec![],
-            vec![],
-            None,
-        ),
-        (
-            "smoke executable importing Lean",
-            exem,
-            vec![],
-            &projm,
-            vec!["slean smoke meta exe true".into()],
-            vec![],
-            None,
-        ),
+    ]);
+    if cfg!(unix) {
+        steps.extend([
+            (
+                "lake build (an executable importing Lean)",
+                bin_tool("lake"),
+                vec!["build"],
+                projm.as_path(),
+                vec![],
+                vec![],
+                None,
+            ),
+            (
+                "smoke executable importing Lean",
+                exem,
+                vec![],
+                projm.as_path(),
+                vec!["slean smoke meta exe true".into()],
+                vec![],
+                None,
+            ),
+        ]);
+    }
+    steps.extend([
         (
             "leanchecker Init.Data.Nat.Basic",
-            bin.join("leanchecker"),
+            bin_tool("leanchecker"),
             vec!["Init.Data.Nat.Basic"],
             work,
             vec![],
@@ -1714,7 +1885,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         ),
         (
             "leanc --version",
-            bin.join("leanc"),
+            bin_tool("leanc"),
             vec!["--version"],
             work,
             vec!["clang version".into()],
@@ -1726,37 +1897,44 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         // `SLEAN_OLEAN=1` altogether, Dec 14).
         (
             "SLEAN_OLEAN=1 lean Smoke.lean",
-            bin.join("lean"),
+            bin_tool("lean"),
             vec!["Smoke.lean"],
-            &elab,
+            elab.as_path(),
             vec!["slean smoke: true".into(), "slean smoke 45".into()],
             vec![("SLEAN_OLEAN", "1")],
             None,
         ),
         (
             "SLEAN_OLEAN=1 lake build",
-            bin.join("lake"),
+            bin_tool("lake"),
             vec!["build"],
-            &projo,
+            projo.as_path(),
             vec![],
             vec![("SLEAN_OLEAN", "1")],
             None,
         ),
-    ];
+    ]);
     let mut out = Vec::new();
     for (label, program, args, cwd, expect, env, bar) in steps {
         let t0 = Instant::now();
-        let mut child = Command::new(&program)
-            .args(&args)
+        let mut cmd = Command::new(&program);
+        cmd.args(&args)
             .current_dir(cwd)
             .env_clear()
             .env("PATH", &path)
             .env("HOME", &home)
-            .env("TMPDIR", &tmp)
-            .envs(env)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0)
+            .env("TMPDIR", &tmp);
+        if cfg!(windows) {
+            if let Ok(sr) = std::env::var("SystemRoot") {
+                cmd.env("SystemRoot", sr);
+            }
+            cmd.env("USERPROFILE", &home)
+                .env("LOCALAPPDATA", &home)
+                .env("TEMP", &tmp)
+                .env("TMP", &tmp);
+        }
+        cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = crate::util::own_process_group(&mut cmd)
             .spawn()
             .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
         let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
@@ -1783,10 +1961,20 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         let mut stdout = String::new();
         let _ = so.read_to_string(&mut stdout);
         // Reaped with its resource usage (and its waited-for children's).
-        let reaped = {
+        #[cfg(unix)]
+        let (reaped, user_s, rss_mb) = {
             use wait4::Wait4;
-            child.wait4()
+            match child.wait4() {
+                Ok(r) => (
+                    Ok(r.status),
+                    r.rusage.utime.as_secs_f64(),
+                    r.rusage.maxrss >> 20,
+                ),
+                Err(e) => (Err(e), 0.0, 0),
+            }
         };
+        #[cfg(not(unix))]
+        let (reaped, user_s, rss_mb) = (child.wait(), 0.0, 0u64);
         let _ = done.send(());
         let timed_out = watchdog.join().unwrap_or(false);
         let stderr = reader.join().unwrap_or_default();
@@ -1795,8 +1983,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
             ));
         }
-        let r = reaped.map_err(|e| format!("smoke `{label}`: wait4: {e}"))?;
-        let st = r.status;
+        let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
         let missing: Vec<&String> = expect
             .iter()
             .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
@@ -1809,13 +1996,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         let secs = t0.elapsed().as_secs_f64();
         out.push(match bar {
             None => format!("ok: {label} ({secs:.1} s)"),
-            Some(bar) => under_bar(
-                label,
-                secs,
-                r.rusage.utime.as_secs_f64(),
-                r.rusage.maxrss >> 20,
-                bar,
-            )?,
+            Some(bar) => under_bar(label, secs, user_s, rss_mb, bar)?,
         });
     }
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
@@ -1929,8 +2110,20 @@ fn smoke_inner(args: &Args) -> Result<(), String> {
     // Absolute before the working directory changes: a relative `--toolchain` (`release smoke
     // --toolchain target/slean-toolchain`, perf-db's macOS run) named nothing from the work
     // directory.
-    let absolute =
-        |p: PathBuf| std::fs::canonicalize(&p).map_err(|e| format!("{}: {e}", p.display()));
+    let absolute = |p: PathBuf| {
+        std::fs::canonicalize(&p)
+            .map(|c| {
+                #[cfg(windows)]
+                {
+                    let s = c.to_string_lossy();
+                    if let Some(rest) = s.strip_prefix(r"\\?\") {
+                        return PathBuf::from(rest);
+                    }
+                }
+                c
+            })
+            .map_err(|e| format!("{}: {e}", p.display()))
+    };
     let tc = absolute(PathBuf::from(args.value("toolchain").ok_or("--toolchain")?))?;
     let work = absolute(PathBuf::from(args.value("work").ok_or("--work")?))?;
     std::env::set_current_dir(&work).map_err(|e| e.to_string())?;
@@ -2129,7 +2322,12 @@ fn verify(args: &Args) -> Result<(), String> {
         let installed = elan
             .join("toolchains")
             .join(slean_install::toolchain_dir_name(DEFAULT_REPO, &tag.name()));
-        let v = Command::new(installed.join("bin/lean"))
+        let lean_bin = if cfg!(windows) {
+            "bin/lean.exe"
+        } else {
+            "bin/lean"
+        };
+        let v = Command::new(installed.join(lean_bin))
             .arg("--version")
             .output()
             .map_err(|e| format!("{}: {e}", installed.display()))?;
@@ -2926,7 +3124,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("bin")).unwrap();
         std::fs::create_dir_all(dir.join("lib/lean")).unwrap();
-        std::os::unix::fs::symlink(sysroot.join("bin/lean"), dir.join("bin/lean")).unwrap();
+        crate::util::symlink_any(&sysroot.join("bin/lean"), &dir.join("bin/lean")).unwrap();
         check_stock(&dir, LEAN_VERSION).unwrap();
         for f in [
             slean_cdn::core::MARKER,
@@ -3080,6 +3278,7 @@ mod tests {
     /// spec 035 FR3: an archive `write_tar` writes has one top-level directory, files as files and
     /// a contained symlink as a symlink, and unpacks like elan; a link out is not written, and
     /// hard links, a second top-level directory, escaping symlinks and refused names don't unpack.
+    #[cfg(unix)]
     #[test]
     fn archives_have_one_top_directory_and_no_links_out() {
         let d = scratch("tar");
@@ -3160,6 +3359,7 @@ mod tests {
     /// spec 035 FR4: slean's tools may be links in `bin` to one multi-call binary beside them:
     /// `stage_tool` keeps such a link a link, and the toolchain check accepts it, but not a link
     /// leaving `bin`, a dangling one or one to a file that is not executable.
+    #[cfg(unix)]
     #[test]
     fn tools_may_be_links_to_one_binary() {
         let d = scratch("multicall");

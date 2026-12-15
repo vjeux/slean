@@ -35,8 +35,12 @@ fn walk(dir: &Path, rel: &str, out: &mut BTreeMap<String, Stamp>) -> Result<(), 
                 walk(&e.path(), &r, out)?;
             }
         } else {
-            use std::os::unix::fs::MetadataExt;
-            let mtime = md.mtime() as i128 * 1_000_000_000 + md.mtime_nsec() as i128;
+            let mtime = md
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos() as i128)
+                .unwrap_or(0);
             out.insert(r, (md.len(), mtime));
         }
     }

@@ -23,6 +23,11 @@ pub fn c_name<'a>(file: &object::File<'_>, name: &'a str) -> &'a str {
     }
 }
 
+/// Whether `name` is a compiler/linker-internal COFF symbol (`.refptr.*`, `.weak.*`, `@feat.00`,
+/// section labels) rather than a Lean/C ABI symbol (spec 035 FR11).
+fn is_internal_coff_sym(file: &object::File<'_>, name: &str) -> bool {
+    file.format() == object::BinaryFormat::Coff && (name.starts_with('.') || name.starts_with('@'))
+}
 /// Views a `u64` buffer as bytes.
 fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
     // SAFETY: u8 has no alignment or validity requirements and the length covers exactly the
@@ -87,13 +92,13 @@ impl Library {
                 let Ok(sym_name) = sym.name().map(|n| c_name(&file, n)) else {
                     continue;
                 };
-                if sym_name.is_empty() {
+                if sym_name.is_empty() || is_internal_coff_sym(&file, sym_name) {
                     continue;
                 }
-                if sym.is_undefined() {
+                if sym.is_undefined() && !sym.is_weak() {
                     m.undefined.insert(sym_name.to_string());
-                } else if sym.is_global()
-                    && (sym.is_definition() || sym.is_common())
+                } else if (sym.is_global() && (sym.is_definition() || sym.is_common())
+                    || (file.format() == object::BinaryFormat::Coff && sym.is_weak()))
                     && !(strong_only && sym.is_weak())
                 {
                     m.defined.insert(sym_name.to_string());
@@ -148,18 +153,32 @@ pub fn object_definitions(path: &Path) -> Result<BTreeSet<String>, String> {
     Ok(file
         .symbols()
         .filter(|s| s.is_global() && s.is_definition() && !s.is_weak())
-        .filter_map(|s| s.name().ok().map(|n| c_name(&file, n).to_string()))
+        .filter_map(|s| {
+            s.name()
+                .ok()
+                .map(|n| c_name(&file, n))
+                .filter(|n| !n.is_empty() && !is_internal_coff_sym(&file, n))
+                .map(str::to_string)
+        })
         .collect())
 }
 
-/// The weak symbols the object file at `path` defines.
+/// The weak symbols the object file at `path` defines (including COFF weak externals, which the
+/// `object` crate reports with `is_weak() && !is_definition()`, spec 035 FR11).
 pub fn object_weak_definitions(path: &Path) -> Result<BTreeSet<String>, String> {
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    let is_coff = file.format() == object::BinaryFormat::Coff;
     Ok(file
         .symbols()
-        .filter(|s| s.is_definition() && s.is_weak())
-        .filter_map(|s| s.name().ok().map(|n| c_name(&file, n).to_string()))
+        .filter(|s| s.is_weak() && (s.is_definition() || is_coff))
+        .filter_map(|s| {
+            s.name()
+                .ok()
+                .map(|n| c_name(&file, n))
+                .filter(|n| !n.is_empty() && !is_internal_coff_sym(&file, n))
+                .map(str::to_string)
+        })
         .collect())
 }
 
@@ -169,12 +188,13 @@ pub fn object_undefined(path: &Path) -> Result<BTreeSet<String>, String> {
     let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(file
         .symbols()
-        .filter(|s| s.is_undefined())
+        .filter(|s| s.is_undefined() && !s.is_weak())
         .filter_map(|s| {
             s.name()
                 .ok()
-                .filter(|n| !n.is_empty())
-                .map(|n| c_name(&file, n).to_string())
+                .map(|n| c_name(&file, n))
+                .filter(|n| !n.is_empty() && !is_internal_coff_sym(&file, n))
+                .map(str::to_string)
         })
         .collect())
 }

@@ -20,6 +20,9 @@ pub const USAGE: &str =
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
+#[cfg(windows)]
+use std::net::{TcpListener, TcpStream};
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
@@ -77,21 +80,38 @@ pub fn main(args: &[String]) -> Result<(), String> {
     }
 }
 
+#[cfg(unix)]
+type Stream = UnixStream;
+#[cfg(windows)]
+type Stream = TcpStream;
+
+fn connect_server() -> std::io::Result<Stream> {
+    #[cfg(unix)]
+    {
+        UnixStream::connect(socket())
+    }
+    #[cfg(windows)]
+    {
+        let addr = std::fs::read_to_string(socket())?;
+        TcpStream::connect(addr.trim())
+    }
+}
+
 /// One request to the running server.
 fn request_running(req: &Value) -> Result<Value, String> {
-    let s = UnixStream::connect(socket()).map_err(|e| format!("ra: no server ({e})"))?;
+    let s = connect_server().map_err(|e| format!("ra: no server ({e})"))?;
     exchange(s, req)
 }
 
 /// One request, starting the server when none runs.
 fn request(req: &Value) -> Result<Value, String> {
-    let s = match UnixStream::connect(socket()) {
+    let s = match connect_server() {
         Ok(s) => s,
         Err(_) => {
             start_server()?;
             let t = Instant::now();
             loop {
-                if let Ok(s) = UnixStream::connect(socket()) {
+                if let Ok(s) = connect_server() {
                     break s;
                 }
                 if t.elapsed() > Duration::from_secs(60) {
@@ -107,7 +127,7 @@ fn request(req: &Value) -> Result<Value, String> {
     exchange(s, req)
 }
 
-fn exchange(mut s: UnixStream, req: &Value) -> Result<Value, String> {
+fn exchange(mut s: Stream, req: &Value) -> Result<Value, String> {
     writeln!(s, "{req}").map_err(|e| e.to_string())?;
     let mut line = String::new();
     BufReader::new(s)
@@ -124,13 +144,12 @@ fn start_server() -> Result<(), String> {
         "ra: starting rust-analyzer for {} (the first index takes a few minutes)",
         repo_root().display()
     );
-    use std::os::unix::process::CommandExt;
-    Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
-        .args(["ra", "serve"])
+    let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+    cmd.args(["ra", "serve"])
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(|e| e.to_string())?)
-        .stderr(log)
-        .process_group(0)
+        .stderr(log);
+    crate::util::own_process_group(&mut cmd)
         .spawn()
         .map_err(|e| format!("ra serve: {e}"))?;
     Ok(())
@@ -390,7 +409,15 @@ fn serve() -> Result<(), String> {
         Duration::from_secs(120),
     )?;
     lsp.notify("initialized", json!({}))?;
+    #[cfg(unix)]
     let listener = UnixListener::bind(socket()).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let listener = {
+        let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+        let addr = l.local_addr().map_err(|e| e.to_string())?;
+        std::fs::write(socket(), addr.to_string()).map_err(|e| e.to_string())?;
+        l
+    };
     eprintln!("ra: listening on {}", socket().display());
     for conn in listener.incoming() {
         let Ok(mut conn) = conn else { continue };
