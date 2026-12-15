@@ -24,6 +24,21 @@ IO.rand = core_data::init::data::random::io_rand
 instRandomGenStdGen._lam_0 = core_data::init::data::random::inst_random_gen_std_gen_lam_0
 instReprStdGen._lam_0 = core_data::init::data::random::inst_repr_std_gen_lam_0
 _private.Init.Data.Random.0.initFn._@.Init.Data.Random.2456098205._hygCtx._hyg.2 = core_data::init::data::random::init_fn_std_gen_ref
+Id.instMonad._lam_0 = core_data::init::control::id::inst_monad_lam_0
+Id.instMonad._lam_1 = core_data::init::control::id::inst_monad_lam_1
+Id.instMonad._lam_2 = core_data::init::control::id::inst_monad_lam_2
+Id.instMonad._lam_3 = core_data::init::control::id::inst_monad_lam_3
+Id.instMonad._lam_4 = core_data::init::control::id::inst_monad_lam_4
+Id.instMonad._lam_5 = core_data::init::control::id::inst_monad_lam_5
+Id.instMonad._lam_6 = core_data::init::control::id::inst_monad_lam_6
+Id.instOfNat = core_data::init::control::id::inst_of_nat
+Id.instOfNat._aux_1 = core_data::init::control::id::inst_of_nat_aux_1
+Id.run = core_data::init::control::id::run
+Id.instMonadLiftTOfPure = core_data::init::control::id::inst_monad_lift_t_of_pure
+Id.instMonadLiftTOfPure._redArg._lam_0 = core_data::init::control::id::inst_monad_lift_t_of_pure_lam_0
+ForIn.toArray = core_data::init::control::id::for_in_to_array
+ForIn.toArray._redArg._lam_0 = core_data::init::control::id::for_in_to_array_lam_0
+ForIn.toList = core_data::init::control::id::for_in_to_list
 
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 
@@ -37,6 +52,9 @@ _private.Init.Data.Random.0.initFn._@.Init.Data.Random.2456098205._hygCtx._hyg.2
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Id.hasBind = gen_constants::c_l_id_hasbind
+Id.instMonad = gen_constants::c_l_id_instmonad
+Id.instMonadAttach = gen_constants::c_l_id_instmonadattach
 instInhabitedStdGen = gen_constants::c_l_instinhabitedstdgen
 instRandomGenStdGen = gen_constants::c_l_instrandomgenstdgen
 instReprStdGen = gen_constants::c_l_instreprstdgen

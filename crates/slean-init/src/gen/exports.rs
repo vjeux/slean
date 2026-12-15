@@ -3,7 +3,83 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3dda45590df4ceb9
+//! ports.txt fingerprint: 48585229a7662201
+
+lean_obj::export! {
+    module init_control_id = "Init.Control.Id";
+    initializers runtime_initialize_Init_Control_Id, meta_initialize_Init_Control_Id, initialize_Init_Control_Id;
+    imports [
+        Init_Control_MonadAttach: runtime_initialize_Init_Control_MonadAttach, initialize_Init_Control_MonadAttach;
+    ];
+    phases runtime [runtime_initialize_Init_Control_MonadAttach] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Id.instMonad._lam_0" = crate::core_data::init::control::id::inst_monad_lam_0 {
+        fn l_Id_instMonad___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Id.instMonad._lam_1" = crate::core_data::init::control::id::inst_monad_lam_1 {
+        fn l_Id_instMonad___lam__1(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Id_instMonad___lam__1___boxed;
+    }
+    port "Id.instMonad._lam_2" = crate::core_data::init::control::id::inst_monad_lam_2 {
+        fn l_Id_instMonad___lam__2(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Id_instMonad___lam__2___boxed;
+    }
+    port "Id.instMonad._lam_3" = crate::core_data::init::control::id::inst_monad_lam_3 {
+        fn l_Id_instMonad___lam__3(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Id.instMonad._lam_4" = crate::core_data::init::control::id::inst_monad_lam_4 {
+        fn l_Id_instMonad___lam__4(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Id_instMonad___lam__4___boxed;
+    }
+    port "Id.instMonad._lam_5" = crate::core_data::init::control::id::inst_monad_lam_5 {
+        fn l_Id_instMonad___lam__5(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Id_instMonad___lam__5___boxed;
+    }
+    port "Id.instMonad._lam_6" = crate::core_data::init::control::id::inst_monad_lam_6 {
+        fn l_Id_instMonad___lam__6(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Id.instOfNat" = crate::core_data::init::control::id::inst_of_nat {
+        fn l_Id_instOfNat(x0: _ O, x1: &lean_obj::Nat, x2: &lean_types::init::prelude::OfNat<lean_obj::Obj>) -> lean_types::init::prelude::OfNat<lean_obj::Obj>;
+        boxed l_Id_instOfNat___boxed;
+        red_arg l_Id_instOfNat___redArg(x2 borrowed) boxed l_Id_instOfNat___redArg___boxed;
+    }
+    port "Id.instOfNat._aux_1" = crate::core_data::init::control::id::inst_of_nat_aux_1 {
+        fn l_Id_instOfNat___aux__1(x0: _ O, x1: &lean_obj::Nat, x2: &lean_types::init::prelude::OfNat<lean_obj::Obj>) -> lean_types::init::prelude::OfNat<lean_obj::Obj>;
+        boxed l_Id_instOfNat___aux__1___boxed;
+        red_arg l_Id_instOfNat___aux__1___redArg(x2 borrowed) boxed l_Id_instOfNat___aux__1___redArg___boxed;
+    }
+    port "Id.run" = crate::core_data::init::control::id::run {
+        fn l_Id_run(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Id_run___boxed;
+        red_arg l_Id_run___redArg(x1 borrowed) boxed l_Id_run___redArg___boxed;
+    }
+    port "Id.instMonadLiftTOfPure" = crate::core_data::init::control::id::inst_monad_lift_t_of_pure {
+        fn l_Id_instMonadLiftTOfPure(x0: _ O, x1: lean_types::init::prelude::Pure<lean_obj::Obj>) -> lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Id_instMonadLiftTOfPure___redArg(x1);
+    }
+    port "Id.instMonadLiftTOfPure._redArg._lam_0" = crate::core_data::init::control::id::inst_monad_lift_t_of_pure_lam_0 {
+        fn l_Id_instMonadLiftTOfPure___redArg___lam__0(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ForIn.toArray" = crate::core_data::init::control::id::for_in_to_array {
+        fn l_ForIn_toArray(x0: _ O, x1: _ O, x2: lean_types::init::core::ForIn<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
+        red_arg l_ForIn_toArray___redArg(x2, x3);
+    }
+    port "ForIn.toArray._redArg._lam_0" = crate::core_data::init::control::id::for_in_to_array_lam_0 {
+        fn l_ForIn_toArray___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "ForIn.toList" = crate::core_data::init::control::id::for_in_to_list {
+        fn l_ForIn_toList(x0: _ O, x1: _ O, x2: lean_types::init::core::ForIn<lean_obj::Obj, lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::List<lean_obj::Obj>;
+        red_arg l_ForIn_toList___redArg(x2, x3);
+    }
+    global l_Id_hasBind = crate::gen_constants::c_l_id_hasbind;
+    global l_Id_instMonad = crate::gen_constants::c_l_id_instmonad;
+    global l_Id_instMonadAttach = crate::gen_constants::c_l_id_instmonadattach;
+}
 
 lean_obj::export! {
     module init_data_random = "Init.Data.Random";
@@ -70,5 +146,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_data_random];
+    entry_points [init_control_id, init_data_random];
 }

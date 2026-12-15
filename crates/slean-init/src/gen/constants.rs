@@ -4,10 +4,131 @@
 
 lean_obj::import! {
     fn f_l_mkstdgen(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_mkStdGen";
+    pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
+    pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
+    pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
+    pap fn p_l_id_instmonad_lam_3_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__3" / 4;
+    pap fn p_l_id_instmonad_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__4___boxed" / 4;
+    pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
+    pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
     pap fn p_l_instrandomgenstdgen_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instRandomGenStdGen___lam__0___boxed" / 1;
     pap fn p_l_instreprstdgen_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprStdGen___lam__0___boxed" / 2;
     pap fn p_l_stdnext_0() -> lean_obj::closure::Closure = "l_stdNext" / 1;
     pap fn p_l_stdsplit_0() -> lean_obj::closure::Closure = "l_stdSplit" / 1;
+}
+
+/// `Id.hasBind`
+pub fn c_l_id_hasbind() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_id_instmonad_closed_6());
+    V.get().clone()
+}
+
+/// `Id.instMonad`
+pub fn c_l_id_instmonad() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_id_instmonad_closed_9());
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_0`
+pub fn c_l_id_instmonad_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_0_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_1`
+pub fn c_l_id_instmonad_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_1_boxed_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_2`
+pub fn c_l_id_instmonad_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_2_boxed_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_3`
+pub fn c_l_id_instmonad_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_3_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_4`
+pub fn c_l_id_instmonad_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_4_boxed_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_5`
+pub fn c_l_id_instmonad_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_5_boxed_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_6`
+pub fn c_l_id_instmonad_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_id_instmonad_lam_6_0()));
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_7`
+pub fn c_l_id_instmonad_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_id_instmonad_closed_1();
+        let x_2 = c_l_id_instmonad_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_8`
+pub fn c_l_id_instmonad_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_id_instmonad_closed_5();
+        let x_2 = c_l_id_instmonad_closed_4();
+        let x_3 = c_l_id_instmonad_closed_3();
+        let x_4 = c_l_id_instmonad_closed_2();
+        let x_5 = c_l_id_instmonad_closed_7();
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_5.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Id.instMonad._closed_9`
+pub fn c_l_id_instmonad_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_id_instmonad_closed_6();
+        let x_2 = c_l_id_instmonad_closed_8();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Id.instMonadAttach`
+pub fn c_l_id_instmonadattach() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_id_instmonad_closed_2());
+    V.get().clone()
 }
 
 /// `instInhabitedStdGen`
