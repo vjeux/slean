@@ -440,9 +440,11 @@ impl RustIndex {
         krate: &str,
         rust_path: &str,
     ) -> Option<(PathBuf, String)> {
+        // A raw identifier names its module's file without `r#` (`r#try` is `try.rs`).
         let segs: Vec<&str> = rust_path
             .split("::")
             .filter(|s| !s.is_empty() && *s != "crate")
+            .map(|s| s.trim_start_matches("r#"))
             .collect();
         let fn_name = (*segs.last()?).to_owned();
         let mod_segs: Vec<&str> = segs[..segs.len() - 1]
@@ -1085,6 +1087,28 @@ mod tests {
 
         let c = normalize_lean_source("public def foo (x : Nat) := x + 2");
         assert_ne!(strip_lean_modifiers(&a), strip_lean_modifiers(&c));
+    }
+
+    /// spec 036 FR5: a port in a raw-identifier module (`r#try`) resolves to that module's file
+    /// (`try.rs`), not to its parent's (positive control: the parent `mod.rs` exists and also
+    /// defines nothing named `f`, which the lookup without `r#` stripped returned).
+    #[test]
+    fn raw_identifier_modules_resolve_to_their_files() {
+        let root = Path::new("/r");
+        let parent = root.join("crates/c/src/elab/tactic/mod.rs");
+        let file = root.join("crates/c/src/elab/tactic/try.rs");
+        let idx = RustIndex {
+            files: HashMap::from([
+                (parent.clone(), "pub mod r#try;".to_owned()),
+                (file.clone(), "fn f() {}".to_owned()),
+            ]),
+            crate_files: HashMap::from([("c".to_owned(), vec![parent, file.clone()])]),
+            call_sites: HashMap::new(),
+        };
+        assert_eq!(
+            idx.resolve_rust_fn(root, "c", "elab::tactic::r#try::exports::f"),
+            Some((file, "f".to_owned()))
+        );
     }
 
     /// spec 036 FR5: version-gate filtering is boundary-specific — a v4.37 gate does NOT mask an
