@@ -1,11 +1,13 @@
 //! `Lean.Meta.Tactic.Assert` (`Lean/Meta/Tactic/Assert.lean`): adding hypotheses to a goal
 //! (`assert`, `note`, `define`, `assertExt`, `assertAfter`, `assertHypotheses`).
 
-use crate::calls;
-use crate::meta::tactic::fvar_subst;
-use crate::meta::tactic::intro::{intro_np, intro1p};
-use crate::meta::tactic::revert::revert_after;
-use crate::meta::tactic::util::{
+use crate::basic::{LocalDeclExt, MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::fvar_subst;
+use crate::meta_tactic::intro::{intro_np, intro1p};
+use crate::meta_tactic::revert::revert_after;
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar,
 };
 use lean_obj::{LArray, LeanStatic};
@@ -15,8 +17,6 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::prelude::*;
-use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_ASSERT: LeanStatic<Name> = LeanStatic::new();
 static NAME_DEFINE: LeanStatic<Name> = LeanStatic::new();
@@ -25,7 +25,7 @@ static NAME_ASSERT_HYPOTHESES: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
-    crate::names::simple(s)
+    crate::meta_tactic::names::simple(s)
 }
 
 /// The module's closed terms, built once at initialization.
@@ -330,7 +330,6 @@ pub mod exports {
         ty: Expr,
         val: Expr,
     ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
-        crate::init_ports();
         super::assert_after(m, &mvar_id, &fvar_id, user_name, ty, val)
             .map(super::assert_after_result_to_lean)
     }
@@ -343,7 +342,6 @@ pub mod exports {
         ty: Expr,
         val: Expr,
     ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
-        crate::init_ports();
         super::assert_after_prime(m, &mvar_id, &fvar_id, user_name, ty, val)
             .map(super::assert_after_result_to_lean)
     }
@@ -354,7 +352,6 @@ pub mod exports {
         hs: LArray<lean_types::lean::meta::tactic::assert::Hypothesis>,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
         use lean_types::lean::meta::tactic::assert::HypothesisApi;
-        crate::init_ports();
         let hs: Vec<super::Hypothesis> = hs
             .iter()
             .map(|h| super::Hypothesis {
@@ -376,7 +373,6 @@ pub mod exports {
         ty: Expr,
         val: Expr,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::assert(m, &mvar_id, name, ty, val)
     }
 
@@ -387,7 +383,6 @@ pub mod exports {
         v: Expr,
         t: lean_types::Option<Expr>,
     ) -> MetaResult<Prod<FVarId, MVarId>> {
-        crate::init_ports();
         let (f, g) = super::note(m, &g, h, v, t.get().cloned())?;
         Ok(Prod::new(f, g))
     }
@@ -399,7 +394,6 @@ pub mod exports {
         ty: Expr,
         val: Expr,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::define(m, &mvar_id, name, ty, val)
     }
 
@@ -411,7 +405,6 @@ pub mod exports {
         val: Expr,
         h_name: Name,
     ) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::assert_ext(m, &mvar_id, name, ty, val, h_name)
     }
 }

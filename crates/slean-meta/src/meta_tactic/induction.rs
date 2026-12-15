@@ -1,15 +1,17 @@
 //! `Lean.Meta.Tactic.Induction` (`Lean/Meta/Tactic/Induction.lean`): `MVarId.induction` with a
 //! recursor (`mkRecursorAppPrefix`, `getMajorTypeIndices`, the subgoal loop `finalize`).
 
-use crate::calls;
-use crate::expr_util::app_fn_args;
-use crate::meta::tactic::fvar_subst;
-use crate::meta::tactic::util::{
+use crate::basic::MetaOps;
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::expr_util::app_fn_args;
+use crate::meta_tactic::fvar_subst;
+use crate::meta_tactic::names;
+use crate::meta_tactic::{clear, intro, revert};
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, mk_tactic_ex_msg,
     throw_error, throw_tactic_ex,
 };
-use crate::meta::tactic::{clear, intro, revert};
-use crate::names;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -26,8 +28,6 @@ use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
 use slean_core::rt::trace::trace;
-use slean_meta::basic::MetaOps;
-use slean_meta::imports::MetaResult;
 
 static NAME_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_X: LeanStatic<Name> = LeanStatic::new();
@@ -102,7 +102,7 @@ fn add_rec_params(
             }
             None => {
                 let ty = m.infer_type(recursor.clone())?;
-                let ty = slean_meta::meta_basic::exports::whnf_forall(m, ty)?;
+                let ty = crate::meta_basic::exports::whnf_forall(m, ty)?;
                 let ExprView::ForallE { binder_type, .. } = ty.view() else {
                     return throw_tactic_ex(
                         m,
@@ -126,7 +126,7 @@ fn add_rec_params(
 
 /// `getTypeBody mvarId type x`: the body of the `∀` `type` instantiated with `x`.
 fn get_type_body(m: &mut MetaM<'_>, mvar_id: &MVarId, ty: Expr, x: &Expr) -> MetaResult<Expr> {
-    let ty = slean_meta::meta_basic::exports::whnf_forall(m, ty)?;
+    let ty = crate::meta_basic::exports::whnf_forall(m, ty)?;
     match ty.view() {
         ExprView::ForallE { body, .. } => Ok(calls::instantiate1(body, x)),
         _ => throw_tactic_ex(m, NAME_INDUCTION.get(), mvar_id, Some(MSG_ILL_FORMED.get())),
@@ -203,7 +203,7 @@ fn finalize(
     let mut consumed_major = false;
     let mut subgoals: Vec<InductionSubgoal> = Vec::new();
     loop {
-        recursor_type = slean_meta::meta_basic::exports::whnf_forall(m, recursor_type)?;
+        recursor_type = crate::meta_basic::exports::whnf_forall(m, recursor_type)?;
         let is_forall = matches!(recursor_type.view(), ExprView::ForallE { .. });
         if !(is_forall && pos < ri.num_args) {
             break;
@@ -408,11 +408,11 @@ pub fn mk_recursor_app_prefix(
     let major = Expr::fvar(major_fvar_id.clone());
     let target = get_type(m, mvar_id)?;
     let target_level = calls::get_level(m, target.clone())?;
-    let target_level = slean_meta::meta_basic::exports::normalize_level(m, target_level)?;
+    let target_level = crate::meta_basic::exports::normalize_level(m, target_level)?;
     let major_decl = m.get_fvar_decl(major_fvar_id)?;
     let major_decl_type = decl_type(&major_decl);
     let Some(major_type) =
-        slean_meta::whnf::exports::whnf_until(m, major_decl_type.clone(), &ri.type_name)?
+        crate::whnf::exports::whnf_until(m, major_decl_type.clone(), &ri.type_name)?
             .get()
             .cloned()
     else {
@@ -460,11 +460,8 @@ pub fn mk_recursor_app_prefix(
         let major_ty = m.infer_type(major.clone())?;
         // `motive.abstractM #[major]`: `MetavarContext.abstractRange`, whose `elimMVarDeps`
         // replaces a metavariable whose context holds `major` by a fresh one applied to it.
-        let body = slean_meta::binding::exports::abstract_m(
-            m,
-            target,
-            &LArray::from_vec(vec![major.clone()]),
-        )?;
+        let body =
+            crate::binding::exports::abstract_m(m, target, &LArray::from_vec(vec![major.clone()]))?;
         Expr::lam(NAME_X.get().clone(), major_ty, body, BinderInfo::Default)
     } else {
         target
@@ -495,14 +492,14 @@ pub fn induction(
         check_not_assigned(m, mvar_id, NAME_INDUCTION.get())?;
         let major_decl = m.get_fvar_decl(major_fvar_id)?;
         let major_decl_type = decl_type(&major_decl);
-        let info = slean_meta::recursor_info::exports::mk_recursor_info(
+        let info = crate::recursor_info::exports::mk_recursor_info(
             m,
             recursor_name.clone(),
             lean_types::Option::none(),
         )?;
         let ri = RecInfo::of(&info);
         let Some(major_type) =
-            slean_meta::whnf::exports::whnf_until(m, major_decl_type.clone(), &ri.type_name)?
+            crate::whnf::exports::whnf_until(m, major_decl_type.clone(), &ri.type_name)?
                 .get()
                 .cloned()
         else {
@@ -579,7 +576,6 @@ pub mod exports {
         info: RecursorInfo,
         major_type: Expr,
     ) -> MetaResult<LArray<Expr>> {
-        crate::init_ports();
         let r = super::get_major_type_indices(m, &mvar_id, &tactic_name, &info, &major_type)?;
         Ok(LArray::from_vec(r))
     }
@@ -592,7 +588,6 @@ pub mod exports {
         info: RecursorInfo,
         indices: &LArray<Expr>,
     ) -> MetaResult<Expr> {
-        crate::init_ports();
         let indices: Vec<Expr> = indices.iter().cloned().collect();
         super::mk_recursor_app_prefix(m, &mvar_id, &tactic_name, &major_fvar_id, &info, &indices)
     }
@@ -604,7 +599,6 @@ pub mod exports {
         recursor_name: Name,
         given_names: LArray<AltVarNames>,
     ) -> MetaResult<LArray<InductionSubgoal>> {
-        crate::init_ports();
         let given: Vec<AltVarNames> = given_names.iter().cloned().collect();
         let r = super::induction(m, &mvar_id, &major_fvar_id, &recursor_name, &given)?;
         Ok(LArray::from_vec(r))

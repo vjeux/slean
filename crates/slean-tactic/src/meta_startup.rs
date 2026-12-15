@@ -3,9 +3,9 @@
 //! `IO.mkRef none` and registerSimpAttr `initFn`s, ported from source for the all-Rust link
 //! (tactics, compiler-ir's Meta startup slice, each module's owner agreed). Modules:
 //! Lean.Meta.Tactic.AC.Main Lean.Meta.Tactic.Acyclic Lean.Meta.Tactic.Cases
-//! Lean.Meta.Tactic.Contradiction Lean.Meta.Tactic.Induction Lean.Meta.Tactic.Injection
+//! Lean.Meta.Tactic.Contradiction
 //! Lean.Meta.Tactic.LibrarySearch Lean.Meta.Tactic.NormCast Lean.Meta.Tactic.Rewrites
-//! Lean.Meta.Tactic.SolveByElim Lean.Meta.Tactic.SplitIf Lean.Meta.Tactic.Subst
+//! Lean.Meta.Tactic.SolveByElim Lean.Meta.Tactic.SplitIf (Induction, Injection and Subst: slean-meta)
 
 #[allow(unused_imports)]
 use slean_meta::startup::*;
@@ -34,18 +34,6 @@ slean_data::builtin_trace_classes! {
 }
 
 slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Tactic", "Induction"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_tactic_induction = 2221195325: "Meta.Tactic.induction", false;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Tactic", "Injection"];
-    namespace [];
-    init_fn_meta_tactic_injection = 1583609249: "Meta.Tactic.injection", false;
-}
-
-slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "LibrarySearch"];
     namespace ["Lean", "Meta", "LibrarySearch"];
     init_fn_tactic_library_search = 4259869437: "Tactic.librarySearch", false;
@@ -69,12 +57,6 @@ slean_data::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "SplitIf"];
     namespace ["Lean", "Meta"];
     init_fn_meta_tactic_split_if = 3526097586: "Meta.Tactic.splitIf", false;
-}
-
-slean_data::builtin_trace_classes! {
-    module ["Lean", "Meta", "Tactic", "Subst"];
-    namespace ["Lean", "Meta"];
-    init_fn_meta_tactic_subst = 1630641459: "Meta.Tactic.subst", false;
 }
 
 /// `builtin_initialize … : IO.Ref (Option …) ← IO.mkRef none` (Lean.Meta.Tactic.LibrarySearch): its `initFn`.

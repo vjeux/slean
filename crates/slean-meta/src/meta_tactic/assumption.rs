@@ -1,19 +1,19 @@
 //! `Lean.Meta.Tactic.Assumption` (`Lean/Meta/Tactic/Assumption.lean`): closing a goal with a
 //! hypothesis.
 
-use crate::calls;
-use crate::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
+use crate::basic::{LocalDeclExt, MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::tactic_util::{check_not_assigned, get_type, throw_tactic_ex};
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, FVarId, MVarId};
-use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_ASSUMPTION.set(crate::names::simple("assumption"));
+    NAME_ASSUMPTION.set(crate::meta_tactic::names::simple("assumption"));
 }
 
 /// `findLocalDeclWithType? type`: the last hypothesis (not an implementation detail) whose type
@@ -63,7 +63,6 @@ pub mod exports {
         m: &mut MetaM<'_>,
         ty: Expr,
     ) -> MetaResult<lean_types::Option<FVarId>> {
-        crate::init_ports();
         Ok(match super::find_local_decl_with_type(m, &ty)? {
             Some(f) => lean_types::Option::some(f),
             None => lean_types::Option::none(),
@@ -71,12 +70,10 @@ pub mod exports {
     }
 
     pub fn assumption_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        crate::init_ports();
         super::assumption_core(m, &mvar_id)
     }
 
     pub fn assumption(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
-        crate::init_ports();
         super::assumption(m, &mvar_id)
     }
 }

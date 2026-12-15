@@ -1,11 +1,13 @@
 //! `Lean.Meta.Tactic.Refl` (`Lean/Meta/Tactic/Refl.lean`): `MVarId.refl` (`Eq.refl`),
 //! `heqOfEq`, `eqOfHEq` and `hrefl`.
 
-use crate::calls;
-use crate::expr_util::{app_fn_args, mk_app_n};
-use crate::meta::tactic::apply::{apply, default_config};
-use crate::meta::tactic::util::{check_not_assigned, get_type_prime, throw_tactic_ex};
-use crate::names;
+use crate::basic::MetaOps;
+use crate::imports::MetaResult;
+use crate::meta_tactic::apply::{apply, default_config};
+use crate::meta_tactic::calls;
+use crate::meta_tactic::expr_util::{app_fn_args, mk_app_n};
+use crate::meta_tactic::names;
+use crate::tactic_util::{check_not_assigned, get_type_prime, throw_tactic_ex};
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::containers::ListView;
@@ -15,8 +17,6 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_meta::basic::MetaOps;
-use slean_meta::imports::MetaResult;
 
 static NAME_REFL: LeanStatic<Name> = LeanStatic::new();
 static NAME_RFL: LeanStatic<Name> = LeanStatic::new();
@@ -144,22 +144,18 @@ pub mod exports {
     use super::*;
 
     pub fn refl(m: &mut MetaM<'_>, mvar_id: MVarId, check: bool) -> MetaResult<()> {
-        crate::init_ports();
         super::refl(m, &mvar_id, check)
     }
 
     pub fn heq_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::heq_of_eq(m, &mvar_id)
     }
 
     pub fn eq_of_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::eq_of_heq(m, &mvar_id)
     }
 
     pub fn hrefl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
-        crate::init_ports();
         super::hrefl(m, &mvar_id)
     }
 }

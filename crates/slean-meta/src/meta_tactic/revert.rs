@@ -1,25 +1,25 @@
 //! `Lean.Meta.Tactic.Revert` (`Lean/Meta/Tactic/Revert.lean`): moving hypotheses back into the
 //! goal.
 
-use crate::calls;
-use crate::meta::tactic::clear::clear;
-use crate::meta::tactic::util::{check_not_assigned, get_tag, set_tag, throw_error};
+use crate::basic::{LocalDeclExt, MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::clear::clear;
+use crate::tactic_util::{check_not_assigned, get_tag, set_tag, throw_error};
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::metavar_context::MetavarKind;
 use slean_core::m;
-use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
-use slean_meta::imports::MetaResult;
 
 static NAME_REVERT: LeanStatic<Name> = LeanStatic::new();
 static NAME_REVERT_ALL: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
-    NAME_REVERT.set(crate::names::simple("revert"));
-    NAME_REVERT_ALL.set(crate::names::simple("revertAll"));
+    NAME_REVERT.set(crate::meta_tactic::names::simple("revert"));
+    NAME_REVERT_ALL.set(crate::meta_tactic::names::simple("revertAll"));
 }
 
 fn decl_kind(d: &LocalDecl) -> LocalDeclKind {
@@ -193,7 +193,6 @@ pub mod exports {
         preserve_order: bool,
         clear_aux_decls_instead_of_revert: bool,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         let ids: Vec<FVarId> = fvar_ids.iter().cloned().collect();
         Ok(pair(super::revert(
             m,
@@ -209,7 +208,6 @@ pub mod exports {
         mvar_id: MVarId,
         fvar_id: FVarId,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         Ok(pair(super::revert_after(m, &mvar_id, &fvar_id)?))
     }
 
@@ -218,12 +216,10 @@ pub mod exports {
         mvar_id: MVarId,
         fvar_id: FVarId,
     ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        crate::init_ports();
         Ok(pair(super::revert_from(m, &mvar_id, &fvar_id)?))
     }
 
     pub fn revert_all(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::revert_all(m, &mvar_id)
     }
 }

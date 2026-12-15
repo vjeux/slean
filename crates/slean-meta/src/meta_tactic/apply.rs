@@ -5,15 +5,17 @@
 //!
 //! The error message of a failed `apply` (`throwApplyError`, a lazy message built with Lean's
 //! pretty-printing helpers) and the approximate unifier call (`isDefEqApply`) are the compiled
-//! originals, through [`crate::calls`].
+//! originals, through [`crate::meta_tactic::calls`].
 
-use crate::calls;
-use crate::expr_util::{app_fn_args, mk_app_n};
-use crate::meta::tactic::util::{
+use crate::basic::{MetaM, MetaOps, TransparencyMode};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::expr_util::{app_fn_args, mk_app_n};
+use crate::meta_tactic::names;
+use crate::tactic_util::{
     append_tag, check_not_assigned, get_tag, get_type, get_type_prime, head_beta_type,
     mk_fresh_expr_synthetic_opaque_mvar, set_tag, throw_error, throw_tactic_ex,
 };
-use crate::names;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
@@ -23,8 +25,6 @@ use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_meta::basic::{MetaM, MetaOps, TransparencyMode};
-use slean_meta::imports::MetaResult;
 
 static NAME_APPLY: LeanStatic<Name> = LeanStatic::new();
 static NAME_SPLIT_AND: LeanStatic<Name> = LeanStatic::new();
@@ -642,11 +642,11 @@ fn approx_config(m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
 pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
     if approx {
         let cfg = approx_config(m);
-        slean_meta::imports::with_config(m, cfg, |m| {
-            slean_meta::meta_basic::is_expr_def_eq_guarded(m, a, b)
+        crate::imports::with_config(m, cfg, |m| {
+            crate::meta_basic::is_expr_def_eq_guarded(m, a, b)
         })
     } else {
-        slean_meta::meta_basic::is_expr_def_eq_guarded(m, a, b)
+        crate::meta_basic::is_expr_def_eq_guarded(m, a, b)
     }
 }
 
@@ -708,14 +708,14 @@ pub fn throw_apply_error<T>(
                     m!("")
                 };
                 let (conclusion_type, target_type) =
-                    slean_meta::check::add_pp_explicit_to_expose_diff(m, conclusion_type, target)?;
+                    crate::check::add_pp_explicit_to_expose_diff(m, conclusion_type, target)?;
                 let word = if conclusion.is_none() {
                     "type"
                 } else {
                     "conclusion"
                 };
                 let unfold =
-                    slean_meta::check::mk_unfold_axioms_note(m, &conclusion_type, &target_type)?;
+                    crate::check::mk_unfold_axioms_note(m, &conclusion_type, &target_type)?;
                 Ok(m!(
                     "could not unify the ",
                     word,
@@ -731,7 +731,7 @@ pub fn throw_apply_error<T>(
             // v4.33-v4.35's `throwApplyError` has no `withConfig` around the message (and no
             // `approx`): it renders under the configuration it is reported with (spec 036).
             slean_version::if_else_ge_4_36!({
-                slean_meta::imports::with_config(m, config, body)
+                crate::imports::with_config(m, config, body)
             } else {{
                 let _ = config;
                 body(m)
@@ -740,8 +740,8 @@ pub fn throw_apply_error<T>(
             .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
         },
     );
-    let msg = slean_meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), es);
-    crate::meta::tactic::util::throw_tactic_ex(m, NAME_APPLY.get(), mvar_id, Some(&msg))
+    let msg = crate::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), es);
+    crate::tactic_util::throw_tactic_ex(m, NAME_APPLY.get(), mvar_id, Some(&msg))
 }
 
 /// types out. Each builds the ports' closed terms first (the init hook is not wired yet).
@@ -752,7 +752,6 @@ pub mod exports {
         mvars: lean_obj::LArray<Expr>,
         new_goals: ApplyNewGoals,
     ) -> MetaResult<lean_types::List<MVarId>> {
-        crate::init_ports();
         let mvars: Vec<Expr> = mvars.iter().cloned().collect();
         Ok(lean_types::List::from_vec(super::reorder_goals(
             m, &mvars, new_goals,
@@ -766,7 +765,6 @@ pub mod exports {
 
     /// `isDefEqApply approx a b` (private).
     pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
-        crate::init_ports();
         super::is_def_eq_apply(m, approx, a, b)
     }
 
@@ -781,7 +779,6 @@ pub mod exports {
         term: LOption<MessageData>,
         approx: bool,
     ) -> MetaResult<lean_obj::Obj> {
-        crate::init_ports();
         super::throw_apply_error(
             m,
             &mvar_id,
@@ -805,13 +802,11 @@ pub mod exports {
         m: &mut MetaM<'_>,
         e: Expr,
     ) -> MetaResult<Prod<Nat, Boxed<bool>>> {
-        crate::init_ports();
         let (n, b) = super::get_expected_num_args_aux(m, e)?;
         Ok(Prod::new(Nat::small(n), Boxed::new(b)))
     }
 
     pub fn get_expected_num_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
-        crate::init_ports();
         Ok(Nat::small(super::get_expected_num_args(m, e)?))
     }
 
@@ -825,7 +820,6 @@ pub mod exports {
         synth_assigned_instances: bool,
         allow_synth_failures: bool,
     ) -> MetaResult<()> {
-        crate::init_ports();
         super::synth_app_instances(
             m,
             &tactic_name,
@@ -843,7 +837,6 @@ pub mod exports {
         new_mvars: &LArray<Expr>,
         binder_infos: &LArray<Boxed<BinderInfo>>,
     ) -> MetaResult<()> {
-        crate::init_ports();
         super::append_parent_tag(m, &mvar_id, &exprs(new_mvars), &infos(binder_infos))
     }
 
@@ -857,7 +850,6 @@ pub mod exports {
         synth_assigned_instances: bool,
         allow_synth_failures: bool,
     ) -> MetaResult<()> {
-        crate::init_ports();
         super::postprocess_app_mvars(
             m,
             &tactic_name,
@@ -876,7 +868,6 @@ pub mod exports {
         cfg: ApplyConfig,
         term: LOption<MessageData>,
     ) -> MetaResult<List<MVarId>> {
-        crate::init_ports();
         super::apply(m, &mvar_id, e, &cfg, term.get().cloned())
     }
 
@@ -886,7 +877,6 @@ pub mod exports {
         c: Name,
         cfg: ApplyConfig,
     ) -> MetaResult<List<MVarId>> {
-        crate::init_ports();
         super::apply_const(m, &mvar_id, &c, &cfg)
     }
 
@@ -897,7 +887,6 @@ pub mod exports {
         n: Nat,
         use_approx_def_eq: bool,
     ) -> MetaResult<List<MVarId>> {
-        crate::init_ports();
         super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
     }
 
@@ -906,12 +895,10 @@ pub mod exports {
     }
 
     pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
-        crate::init_ports();
         super::split_and_core(m, &mvar_id)
     }
 
     pub fn exfalso(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::exfalso(m, &mvar_id)
     }
 
@@ -922,27 +909,22 @@ pub mod exports {
         expected: LOption<Nat>,
         goal: MVarId,
     ) -> MetaResult<List<MVarId>> {
-        crate::init_ports();
         super::nth_constructor(m, &name, &idx, expected.get(), &goal)
     }
 
     pub fn iff_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::iff_of_eq(m, &mvar_id)
     }
 
     pub fn propext(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        crate::init_ports();
         super::propext(m, &mvar_id)
     }
 
     pub fn proof_irrel_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        crate::init_ports();
         super::proof_irrel_heq(m, &mvar_id)
     }
 
     pub fn subsingleton_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        crate::init_ports();
         super::subsingleton_elim(m, &mvar_id)
     }
 }

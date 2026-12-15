@@ -52,12 +52,6 @@ pub mod lean {
                     pub static INST_INHABITED_ELIM_INFO_DEFAULT: lean_types::lean::meta::tactic::elim_info::ElimInfo = crate::exports::lean_meta_tactic_eliminfo::l_Lean_Meta_instInhabitedElimInfo_default;
                 }
             }
-            pub mod f_var_subst {
-                lean_obj::own_global! {
-                    /// `Lean.Meta.FVarSubst.empty`
-                    pub static EMPTY: lean_types::lean::meta::tactic::f_var_subst::FVarSubst = crate::exports::lean_meta_tactic_fvarsubst::l_Lean_Meta_FVarSubst_empty;
-                }
-            }
             pub mod fun_ind_collect {
                 lean_obj::own_global! {
                     /// `Lean.Meta.FunInd.instEmptyCollectionSeenCalls`

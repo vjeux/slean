@@ -2,13 +2,15 @@
 //! of constructor applications (`injectionCore`, `injectionIntro`, `injection`) and
 //! `getCtorNumPropFields`, and `injections`.
 
-use crate::calls;
-use crate::meta::tactic::subst::heq_to_eq;
-use crate::meta::tactic::util::{
+use crate::basic::{MetaOps, TransparencyMode};
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::names;
+use crate::meta_tactic::subst::heq_to_eq;
+use crate::meta_tactic::{clear, intro};
+use crate::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
-use crate::meta::tactic::{clear, intro};
-use crate::names;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
@@ -25,8 +27,6 @@ use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
 use slean_core::rt::trace::trace;
-use slean_meta::basic::{MetaOps, TransparencyMode};
-use slean_meta::imports::MetaResult;
 
 static NAME_INJECTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_INJECTIONS: LeanStatic<Name> = LeanStatic::new();
@@ -130,8 +130,8 @@ fn injection_go(
         );
     };
     let target = get_type(m, mvar_id)?;
-    let a_ctor = slean_meta::dec_level::exports::is_constructor_app_prime_q(m, a)?;
-    let b_ctor = slean_meta::dec_level::exports::is_constructor_app_prime_q(m, b)?;
+    let a_ctor = crate::dec_level::exports::is_constructor_app_prime_q(m, a)?;
+    let b_ctor = crate::dec_level::exports::is_constructor_app_prime_q(m, b)?;
     let (Some(a_ctor), Some(b_ctor)) = (a_ctor.get().cloned(), b_ctor.get().cloned()) else {
         return throw_tactic_ex(
             m,
@@ -349,7 +349,7 @@ pub fn injections_go(
             continue;
         }
         let ty = decl_type(&m.get_fvar_decl(&fvar_id)?);
-        let Some((_, lhs, rhs)) = slean_meta::match_util::match_eq_heq_q(m, &ty)? else {
+        let Some((_, lhs, rhs)) = crate::match_util::match_eq_heq_q(m, &ty)? else {
             continue;
         };
         let lhs = m.whnf(lhs)?;
@@ -408,7 +408,6 @@ pub mod exports {
     use super::*;
 
     pub fn get_ctor_num_prop_fields(m: &mut MetaM<'_>, ctor: ConstructorVal) -> MetaResult<Nat> {
-        crate::init_ports();
         Ok(Nat::small(super::get_ctor_num_prop_fields(m, &ctor)?))
     }
 
@@ -417,7 +416,6 @@ pub mod exports {
         mvar_id: MVarId,
         fvar_id: FVarId,
     ) -> MetaResult<InjectionResultCore> {
-        crate::init_ports();
         super::injection_core(m, &mvar_id, &fvar_id)
     }
 
@@ -428,7 +426,6 @@ pub mod exports {
         new_names: List<Name>,
         try_to_clear: bool,
     ) -> MetaResult<InjectionResult> {
-        crate::init_ports();
         let n = num_eqs.to_small().unwrap_or(usize::MAX);
         super::injection_intro(m, &mvar_id, n, new_names, try_to_clear)
     }
@@ -439,7 +436,6 @@ pub mod exports {
         fvar_id: FVarId,
         new_names: List<Name>,
     ) -> MetaResult<InjectionResult> {
-        crate::init_ports();
         super::injection(m, &mvar_id, &fvar_id, new_names)
     }
 
@@ -451,7 +447,6 @@ pub mod exports {
         fvar_ids: LArray<FVarId>,
         remaining_names: List<Name>,
     ) -> MetaResult<InjectionResult> {
-        crate::init_ports();
         let n = n.to_small().unwrap_or(usize::MAX);
         super::injection_intro_go(
             m,
@@ -470,7 +465,6 @@ pub mod exports {
         max_depth: Nat,
         forbidden: super::FVarIdSet,
     ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
-        crate::init_ports();
         let d = max_depth.to_small().unwrap_or(usize::MAX);
         super::injections(m, &mvar_id, new_names, d, forbidden)
     }
@@ -483,7 +477,6 @@ pub mod exports {
         new_names: List<Name>,
         forbidden: super::FVarIdSet,
     ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
-        crate::init_ports();
         let d = depth.to_small().unwrap_or(usize::MAX);
         super::injections_go(
             m,

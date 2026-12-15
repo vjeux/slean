@@ -2,14 +2,14 @@
 //! the equations `cases` and `induction` introduce (substitution, `injection`, offsets, or a
 //! reduction).
 
-use crate::calls;
-use crate::meta::tactic::injection::injection_core;
-use crate::meta::tactic::subst::subst_core_q;
-use crate::meta::tactic::util::{
-    get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_error,
-};
-use crate::meta::tactic::{assert, clear};
-use crate::names;
+use crate::basic::MetaOps;
+use crate::imports::MetaResult;
+use crate::meta_tactic::calls;
+use crate::meta_tactic::injection::injection_core;
+use crate::meta_tactic::names;
+use crate::meta_tactic::subst::subst_core_q;
+use crate::meta_tactic::{assert, clear};
+use crate::tactic_util::{get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_error};
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -22,8 +22,6 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_meta::basic::MetaOps;
-use slean_meta::imports::MetaResult;
 
 static ELIM_OFFSET: LeanStatic<Name> = LeanStatic::new();
 
@@ -82,13 +80,13 @@ fn heq_to_eq_prime(m: &mut MetaM<'_>, mvar_id: &MVarId, eq_decl: &LocalDecl) -> 
 
 /// `toOffset? e`: `(0, k)` for a numeral `k`, else `isOffset? e`.
 fn to_offset_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Nat)>> {
-    if let Some(k) = slean_meta::offset::exports::eval_nat(m, e.clone())?.get() {
+    if let Some(k) = crate::offset::exports::eval_nat(m, e.clone())?.get() {
         return Ok(Some((
             slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
             k.clone(),
         )));
     }
-    Ok(slean_meta::offset::exports::is_offset_q(m, e)?
+    Ok(crate::offset::exports::is_offset_q(m, e)?
         .get()
         .map(|p| (p.fst().clone(), p.snd().clone())))
 }
@@ -162,8 +160,8 @@ pub fn unify_eq_q(
         if let Some(g) = injection_offset_q(m, mvar_id, eq_fvar_id, &a2, &b2)? {
             return Ok(Some(result(g, subst, 1)));
         }
-        if slean_meta::dec_level::exports::is_constructor_app(m, a2.clone())?
-            && slean_meta::dec_level::exports::is_constructor_app(m, b2.clone())?
+        if crate::dec_level::exports::is_constructor_app(m, a2.clone())?
+            && crate::dec_level::exports::is_constructor_app(m, b2.clone())?
         {
             let r = injection_core(m, mvar_id, eq_fvar_id)?;
             return match r.view() {
@@ -241,7 +239,7 @@ fn injection_offset_q(
     let tag = get_tag(m, mvar_id)?;
     let new_mvar = mk_fresh_expr_synthetic_opaque_mvar(m, new_target, tag)?;
     let c = Expr::r#const(ELIM_OFFSET.get().clone(), List::cons(u, List::nil()));
-    let val = crate::expr_util::mk_app_n(
+    let val = crate::meta_tactic::expr_util::mk_app_n(
         c,
         vec![
             target,
@@ -276,7 +274,6 @@ pub mod exports {
         acyclic: Obj,
         case_name: LOption<Name>,
     ) -> MetaResult<LOption<UnifyEqResult>> {
-        crate::init_ports();
         let acyclic = Closure::from_obj(acyclic);
         let mut ac = |m: &mut MetaM<'_>, g: &MVarId, h: Expr| -> MetaResult<bool> {
             let r = acyclic
