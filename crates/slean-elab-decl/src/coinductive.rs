@@ -767,12 +767,9 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
     let attrs = LArray::from_vec(vec![attr("cases_eliminator"), attr("elab_as_elim")]);
     let (k, _scope_k) =
         slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-            lean_calls::lean::elab::term::term_elab_m::apply_attributes(
-                m,
-                cases_on_name.clone(),
-                attrs.clone(),
-            )
-            .map_err(|e| e.into_obj())
+            slean_elab::term::term_elab_m::apply_attributes(m, cases_on_name.clone(), attrs.clone())
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
         });
     slean_elab::term::term_elab_m::term_elab_m_run_prime(
         m,
