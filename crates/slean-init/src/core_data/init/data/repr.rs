@@ -6,6 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
+use lean_types::{BoxedApi as _, ListApi as _};
 
 /// `Nat.digitChar n`: `0`-`9`, `a`-`f`, else `*`.
 fn digit_char(n: u32) -> char {
@@ -179,4 +180,45 @@ pub fn inst_repr_uint64_lam(x: u64, _prec: &lean_obj::Obj) -> lean_obj::Obj {
 /// `instReprUSize`'s `reprPrec` (`_lam_0`).
 pub fn inst_repr_usize_lam(x: usize, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(nat_repr_fast(Nat::from_u64(x as u64)))
+}
+
+/// `Char.quoteCore c inString`: `c` escaped as in a character literal (in a string literal with
+/// `inString`, where `'` stays).
+pub fn char_quote_core(c: char, in_string: bool) -> LString {
+    let mut out = String::new();
+    quote_core(c, in_string, &mut out);
+    LString::new(&out)
+}
+
+/// `Nat.superDigitChar n`: the superscript digit of `n < 10`, else `*`.
+pub fn nat_super_digit_char(n: &Nat) -> char {
+    const DIGITS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+    n.to_u64()
+        .and_then(|d| DIGITS.get(d as usize).copied())
+        .unwrap_or('*')
+}
+
+/// `Nat.toSuperDigitsAux n ds`: `n`'s superscript digits before `ds`.
+pub fn nat_to_super_digits_aux(
+    n: Nat,
+    ds: lean_types::List<lean_types::Boxed<u32>>,
+) -> lean_types::List<lean_types::Boxed<u32>> {
+    let mut acc = ds;
+    let mut n = n;
+    let ten = Nat::small(10);
+    loop {
+        let d = nat_super_digit_char(&n.modulo(&ten));
+        acc = lean_types::List::cons(lean_types::Boxed::new(d as u32), acc);
+        n = n.div(&ten);
+        if n.is_zero() {
+            return acc;
+        }
+    }
+}
+
+/// `reprStr a`: `reprPrec a 0` rendered at the default width.
+pub fn repr_str(inst: Repr<Obj>, a: Obj) -> LString {
+    let f = repr_prec_with(inst.as_obj(), a, 0);
+    let w = crate::core_data::init::data::format::basic::def_width();
+    crate::core_data::init::data::format::basic::pretty(f, &w, Nat::small(0), Nat::small(0))
 }

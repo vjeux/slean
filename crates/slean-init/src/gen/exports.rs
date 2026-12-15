@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cfe2c8771e1b9623
+//! ports.txt fingerprint: 6ba596a1349a55f4
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -2248,8 +2248,6 @@ lean_obj::export! {
         l_Bool_repr___boxed(O, O) -> O; // Bool.repr (boxed)
         l_Bool_repr___redArg(u8) -> O; // Bool.repr._redArg def (UInt8) : TObject
         l_Bool_repr___redArg___boxed(O) -> O; // Bool.repr._redArg (boxed)
-        l_Char_quoteCore(u32, u8) -> O; // Char.quoteCore def (UInt32, UInt8) : Object
-        l_Char_quoteCore___boxed(O, O) -> O; // Char.quoteCore (boxed)
         l_Char_repr(u32) -> O; // Char.repr def (UInt32) : Object
         l_Char_repr___boxed(O) -> O; // Char.repr (boxed)
         l_Decidable_repr(O, u8, O) -> O; // Decidable.repr def (Erased, UInt8, @& TObject) : TObject
@@ -2265,8 +2263,6 @@ lean_obj::export! {
         l_Nat_digitChar___boxed(O) -> O; // Nat.digitChar (boxed)
         l_Nat_subDigitChar(O) -> u32; // Nat.subDigitChar def (@& TObject) : UInt32
         l_Nat_subDigitChar___boxed(O) -> O; // Nat.subDigitChar (boxed)
-        l_Nat_superDigitChar(O) -> u32; // Nat.superDigitChar def (@& TObject) : UInt32
-        l_Nat_superDigitChar___boxed(O) -> O; // Nat.superDigitChar (boxed)
         l_Nat_toDigits(O, O) -> O; // Nat.toDigits def (@& TObject, TObject) : TObject
         l_Nat_toDigitsCore(O, O, O, O) -> O; // Nat.toDigitsCore def (@& TObject, TObject, TObject, TObject) : TObject
         l_Nat_toDigitsCore___boxed(O, O, O, O) -> O; // Nat.toDigitsCore (boxed)
@@ -2275,7 +2271,6 @@ lean_obj::export! {
         l_Nat_toSubDigitsAux(O, O) -> O; // Nat.toSubDigitsAux def (TObject, TObject) : TObject
         l_Nat_toSubscriptString(O) -> O; // Nat.toSubscriptString def (TObject) : Object
         l_Nat_toSuperDigits(O) -> O; // Nat.toSuperDigits def (TObject) : TObject
-        l_Nat_toSuperDigitsAux(O, O) -> O; // Nat.toSuperDigitsAux def (TObject, TObject) : TObject
         l_Option_repr(O, O, O, O) -> O; // Option.repr def (Erased, Object, TObject, @& TObject) : TObject
         l_Option_repr___boxed(O, O, O, O) -> O; // Option.repr (boxed)
         l_Option_repr___redArg(O, O, O) -> O; // Option.repr._redArg def (Object, TObject, @& TObject) : TObject
@@ -2334,8 +2329,6 @@ lean_obj::export! {
         l_instReprULift___redArg(O) -> O; // instReprULift._redArg def (Object) : Object
         l_reprArg(O, O, O) -> O; // reprArg def (Erased, Object, TObject) : TObject
         l_reprArg___redArg(O, O) -> O; // reprArg._redArg def (Object, TObject) : TObject
-        l_reprStr(O, O, O) -> O; // reprStr def (Erased, Object, TObject) : Object
-        l_reprStr___redArg(O, O) -> O; // reprStr._redArg def (Object, TObject) : Object
     ];
     extern_boxed [
         l_USize_repr___boxed = lean_string_of_usize(usize) -> O; // USize.repr (boxed, over its extern symbol)
@@ -2355,6 +2348,21 @@ lean_obj::export! {
     }
     port "Nat.toSuperscriptString" = crate::core_data::init::data::repr::nat_to_superscript_string {
         fn l_Nat_toSuperscriptString(x0: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "Char.quoteCore" = crate::core_data::init::data::repr::char_quote_core {
+        fn l_Char_quoteCore(x0: char, x1: bool) -> lean_obj::LString;
+        boxed l_Char_quoteCore___boxed;
+    }
+    port "Nat.superDigitChar" = crate::core_data::init::data::repr::nat_super_digit_char {
+        fn l_Nat_superDigitChar(x0: &lean_obj::Nat) -> char;
+        boxed l_Nat_superDigitChar___boxed;
+    }
+    port "Nat.toSuperDigitsAux" = crate::core_data::init::data::repr::nat_to_super_digits_aux {
+        fn l_Nat_toSuperDigitsAux(x0: lean_obj::Nat, x1: lean_types::List<lean_types::Boxed<u32>>) -> lean_types::List<lean_types::Boxed<u32>>;
+    }
+    port "reprStr" = crate::core_data::init::data::repr::repr_str {
+        fn l_reprStr(x0: _ O, x1: lean_types::init::data::repr::Repr<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_obj::LString;
+        red_arg l_reprStr___redArg(x1, x2);
     }
     port "Repr.addAppParen" = crate::core_data::init::data::repr::repr_add_app_paren {
         fn l_Repr_addAppParen(x0: lean_types::init::data::format::basic::Format, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
@@ -2752,8 +2760,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_String_Substring, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search] meta [];
     forward [
         l_Lean_Name_instToString___lam__0(O) -> O; // Lean.Name.instToString._lam_0 def (TObject) : Object
-        l_Lean_Name_toStringWithSep(O, u8, O, O) -> O; // Lean.Name.toStringWithSep def (@& Object, UInt8, TObject, Object) : Object
-        l_Lean_Name_toStringWithSep___boxed(O, O, O, O) -> O; // Lean.Name.toStringWithSep (boxed)
         l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(O, u8) -> O; // Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0 def (TObject, UInt8) : Object
         l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0___boxed(O, O) -> O; // Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0 (boxed)
         l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest(O, O) -> u8; // _private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest def (@& Object, TObject) : UInt8
@@ -2774,6 +2780,10 @@ lean_obj::export! {
     port "Lean.Name.toStringWithToken" = crate::core_data::init::data::to_string::name::name_to_string_with_token {
         fn l_Lean_Name_toStringWithToken(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_obj::Obj) -> lean_obj::LString;
         boxed l_Lean_Name_toStringWithToken___boxed;
+    }
+    port "Lean.Name.toStringWithSep" = crate::core_data::init::data::to_string::name::name_to_string_with_sep {
+        fn l_Lean_Name_toStringWithSep(x0: &lean_obj::LString, x1: bool, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lean_Name_toStringWithSep___boxed;
     }
     port "Lean.Name.toString" = crate::core_data::init::data::to_string::name::name_to_string {
         fn l_Lean_Name_toString(x0: lean_types::init::prelude::Name, x1: bool) -> lean_obj::LString;
