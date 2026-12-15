@@ -374,6 +374,13 @@ Lean.expandMacros = core_data::init::meta::defs::expand_macros
 Lean.evalPrec = core_data::init::meta::defs::eval_prec
 Lean.evalPrio = core_data::init::meta::defs::eval_prio
 Lean.Parser.Tactic.appendConfig = core_data::init::meta::defs::tactic_append_config
+Lean.instQuoteNameMkStr1._lam_0 = core_data::init::meta::defs::inst_quote_name_lam
+Lean.instQuoteNatNumLitKind._lam_0 = core_data::init::meta::defs::inst_quote_nat_lam
+Lean.instQuoteCharCharLitKind._lam_0 = core_data::init::meta::defs::inst_quote_char_lam
+Lean.instQuoteBoolMkStr1._lam_0 = core_data::init::meta::defs::inst_quote_bool_lam
+Lean.instQuoteRawMkStr1._lam_0 = core_data::init::meta::defs::inst_quote_raw_lam
+Lean.TSyntax.instCoeConsSyntaxNodeKindNil._redArg._lam_0 = core_data::init::meta::defs::tsyntax_coe_lam
+Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil._lam_0 = core_data::init::meta::defs::ident_to_decl_id_lam
 
 # Init.Syntax (Init/Syntax.lean)
 Lean.Syntax.setArgs = core_data::init::syntax::syntax_set_args
@@ -664,6 +671,7 @@ Std.HashSet.ofArray = core_data::lean_std::data::hash_set::basic::hash_set_of_ar
 
 # Init.GetElem (Init/GetElem.lean)
 List.get?Internal = core_data::init::get_elem::list_get_q_internal
+Lean.Syntax.instGetElemNatTrue._lam_0 = core_data::init::get_elem::syntax_get_elem_lam
 
 # Std.Data.DHashMap.Internal.AssocList.Basic and Std.Data.DHashMap.Internal.Defs (a bucket's operations)
 Std.DHashMap.Internal.AssocList.foldlM = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m

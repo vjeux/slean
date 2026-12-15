@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f4a7fe6aa3ef6135
+//! ports.txt fingerprint: d75a39132acc8ee9
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -3903,6 +3903,10 @@ lean_obj::export! {
         boxed l_List_get_x3fInternal___boxed;
         red_arg l_List_get_x3fInternal___redArg(x1 borrowed, x2) boxed l_List_get_x3fInternal___redArg___boxed;
     }
+    port "Lean.Syntax.instGetElemNatTrue._lam_0" = crate::core_data::init::get_elem::syntax_get_elem_lam {
+        fn l_Lean_Syntax_instGetElemNatTrue___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: _ O) -> lean_obj::Obj;
+        boxed l_Lean_Syntax_instGetElemNatTrue___lam__0___boxed;
+    }
     global l_LawfulGetElem_getElem_x21__def___autoParam = crate::gen_constants::c_l_lawfulgetelem_getelem_x21_def_autoparam;
     global l_LawfulGetElem_getElem_x3f__def___autoParam = crate::gen_constants::c_l_lawfulgetelem_getelem_x3f_def_autoparam;
     port "outOfBounds._redArg" = crate::gen_constants::d_l_outofbounds_redarg {
@@ -5194,6 +5198,30 @@ lean_obj::export! {
     }
     port "Lean.Parser.Tactic.appendConfig" = crate::core_data::init::meta::defs::tactic_append_config {
         fn l_Lean_Parser_Tactic_appendConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::TSyntax;
+    }
+    port "Lean.instQuoteNameMkStr1._lam_0" = crate::core_data::init::meta::defs::inst_quote_name_lam {
+        fn l_Lean_instQuoteNameMkStr1___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instQuoteNatNumLitKind._lam_0" = crate::core_data::init::meta::defs::inst_quote_nat_lam {
+        fn l_Lean_instQuoteNatNumLitKind___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instQuoteCharCharLitKind._lam_0" = crate::core_data::init::meta::defs::inst_quote_char_lam {
+        fn l_Lean_instQuoteCharCharLitKind___lam__0(x0: u32) -> lean_obj::Obj;
+        boxed l_Lean_instQuoteCharCharLitKind___lam__0___boxed;
+    }
+    port "Lean.instQuoteBoolMkStr1._lam_0" = crate::core_data::init::meta::defs::inst_quote_bool_lam {
+        fn l_Lean_instQuoteBoolMkStr1___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_instQuoteBoolMkStr1___lam__0___boxed;
+    }
+    port "Lean.instQuoteRawMkStr1._lam_0" = crate::core_data::init::meta::defs::inst_quote_raw_lam {
+        fn l_Lean_instQuoteRawMkStr1___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.TSyntax.instCoeConsSyntaxNodeKindNil._redArg._lam_0" = crate::core_data::init::meta::defs::tsyntax_coe_lam {
+        fn l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg___lam__0___boxed;
+    }
+    port "Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil._lam_0" = crate::core_data::init::meta::defs::ident_to_decl_id_lam {
+        fn l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

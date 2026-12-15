@@ -1811,3 +1811,90 @@ pub fn tactic_append_config(cfg: Syntax, cfg2: Syntax) -> TSyntax {
         LArray::from_vec(vec![mk_null_node(LArray::from_vec(items))]),
     ))
 }
+
+// ----- Compiled lambdas of Init.Meta.Defs' instances (untyped, as compiled lambdas are) -----
+
+static QUOTED_NAME: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["Lean", "Parser", "Term", "quotedName"]));
+static DECL_ID: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["Lean", "Parser", "Command", "declId"]));
+static BOOL_FALSE: LeanLazy<Name> = LeanLazy::new(|| lean_name(&["Bool", "false"]));
+static BOOL_TRUE: LeanLazy<Name> = LeanLazy::new(|| lean_name(&["Bool", "true"]));
+static TO_RAW_SUBSTRING: LeanLazy<Name> =
+    LeanLazy::new(|| lean_name(&["String", "toRawSubstring'"]));
+
+/// `instQuoteNameMkStr1`'s `quote n` (`_lam_0`): the name literal `` `a.b `` when the name prints
+/// with escapes (`getEscapedNameParts?`), in a `quotedName` node, else `quoteNameMk n`.
+pub fn inst_quote_name_lam(n: lean_obj::Obj) -> lean_obj::Obj {
+    let n = Name::from_obj(n);
+    match get_escaped_name_parts_q(List::nil(), n.clone()).get() {
+        None => quote_name_mk(n).into_obj(),
+        Some(parts) => {
+            let parts: Vec<&str> = parts.iter().map(|p| p.as_str()).collect();
+            let lit = syntax_mk_name_lit(
+                LString::new(&format!("`{}", parts.join("."))),
+                SourceInfo::none(),
+            );
+            Syntax::node(
+                SourceInfo::none(),
+                QUOTED_NAME.get().clone(),
+                LArray::from_vec(vec![lit.raw().clone()]),
+            )
+            .into_obj()
+        }
+    }
+}
+
+/// `instQuoteNatNumLitKind`'s `quote n` (`_lam_0`): `Syntax.mkNumLit (Nat.reprFast n)`.
+pub fn inst_quote_nat_lam(n: lean_obj::Obj) -> lean_obj::Obj {
+    let digits = crate::core_data::init::data::repr::nat_repr_fast(Nat::from_obj(n));
+    syntax_mk_num_lit(digits, SourceInfo::none()).into_obj()
+}
+
+/// `instQuoteCharCharLitKind`'s `quote c` (`_lam_0`): `Syntax.mkCharLit c`.
+pub fn inst_quote_char_lam(c: u32) -> lean_obj::Obj {
+    let c = char::from_u32(c).unwrap_or('\u{0}');
+    syntax_mk_char_lit(c, SourceInfo::none()).into_obj()
+}
+
+/// `instQuoteBoolMkStr1`'s `quote b` (`_lam_0`): the identifier `Bool.false` or `Bool.true`.
+pub fn inst_quote_bool_lam(b: u8) -> lean_obj::Obj {
+    let c = if b != 0 {
+        BOOL_TRUE.get()
+    } else {
+        BOOL_FALSE.get()
+    };
+    mk_c_ident(c.clone()).into_obj()
+}
+
+/// `instQuoteRawMkStr1`'s `quote s` (`_lam_0`): `String.toRawSubstring' "<s>"`.
+pub fn inst_quote_raw_lam(ss: lean_obj::Obj) -> lean_obj::Obj {
+    let ss = SubstringRaw::from_obj(ss);
+    let bytes = ss.str().as_bytes();
+    let b = (ss.start_pos().byte_idx().to_small().unwrap_or(0)).min(bytes.len());
+    let e = (ss.stop_pos().byte_idx().to_small().unwrap_or(0)).clamp(b, bytes.len());
+    let s = LString::new(&String::from_utf8_lossy(&bytes[b..e]));
+    let lit = syntax_mk_str_lit(s, SourceInfo::none());
+    let args = LArray::from_vec(vec![lit.raw().clone()]);
+    syntax_mk_c_app(TO_RAW_SUBSTRING.get().clone(), args.into_obj()).into_obj()
+}
+
+/// `TSyntax.instCoeConsSyntaxNodeKindNil`'s `coe` (`_lam_0`): the syntax itself.
+pub fn tsyntax_coe_lam(x: &lean_obj::Obj) -> lean_obj::Obj {
+    x.clone()
+}
+
+/// `Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil`'s `coe id` (`_lam_0`): the
+/// `declId` node of the identifier without universe parameters.
+pub fn ident_to_decl_id_lam(id: lean_obj::Obj) -> lean_obj::Obj {
+    let args = vec![
+        Syntax::from_obj(id),
+        mk_null_node(LArray::from_vec(Vec::new())),
+    ];
+    Syntax::node(
+        SourceInfo::none(),
+        DECL_ID.get().clone(),
+        LArray::from_vec(args),
+    )
+    .into_obj()
+}
