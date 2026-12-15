@@ -19,6 +19,7 @@ const BIG_NAME_NUMBER: &str = "fast_kernel_big_name_number.lean";
 const MUTUAL_BLOCK: &str = "fast_kernel_mutual_block.lean";
 const OTHER_IMPORTS: &str = "fast_kernel_other_imports.lean";
 const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
+const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
@@ -161,6 +162,23 @@ fn a_bool_true_with_levels_is_not_bool_true() {
         String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "{text}");
     assert!(!text.contains("accepts the solution"), "{text}");
+}
+
+/// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
+/// name, which Lean's kernel declares) is the reference kernel's, as the fast kernel's
+/// placeholder is the constant of that name: no disagreement, the reference's output, and the
+/// declarations after it checked as before.
+#[test]
+fn a_declaration_of_the_anonymous_name_is_the_references() {
+    let Some(out) = the_references_output(ANONYMOUS_NAME) else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert!(out.contains("expected identifier"), "{out}");
+    assert!(
+        out.contains("'after_the_anonymous_one' does not depend on any axioms"),
+        "{out}"
+    );
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a literal from 2^63 to 2^64 (a big number

@@ -593,7 +593,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ExprKind::Sort => ExprView::Sort(self.level(sort_level(e))),
                 ExprKind::Const => {
                     let n = self.name(const_name(e));
-                    if self.queued.insert(n) {
+                    if n == NameId::ANONYMOUS {
+                        // The fast kernel's placeholder (spec 014 FR20), never a constant of the
+                        // environment's to it: the check is the reference kernel's.
+                        self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
+                    } else if self.queued.insert(n) {
                         self.pending.push(const_name(e).clone());
                     }
                     let ls: Vec<LevelId> =
@@ -655,7 +659,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 ExprKind::Proj => {
                     let s = self.name(proj_sname(e));
-                    if self.queued.insert(s) {
+                    if s == NameId::ANONYMOUS {
+                        self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
+                    } else if self.queued.insert(s) {
                         self.pending.push(proj_sname(e).clone());
                     }
                     ExprView::Proj(s, self.index(proj_idx(e)), k[0])
@@ -832,6 +838,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// kept for the current check only ([`Known::locals`]).
     fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Obj) {
         let id = self.name(n);
+        if id == NameId::ANONYMOUS {
+            // Never a constant of the fast kernel's environment (spec 014 FR20).
+            self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
+            return;
+        }
         if skip.contains(&id) {
             return;
         }
@@ -953,7 +964,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         name: NameId,
         local: &mut slean_term::Local<'_>,
     ) -> Result<Option<ConstantInfo>, String> {
-        if self.skip.contains(&name) {
+        // The fast kernel's placeholder never resolves, whatever the environment declares
+        // (spec 014 FR20).
+        if name == NameId::ANONYMOUS || self.skip.contains(&name) {
             return Ok(None);
         }
         let n = lean_name(name, &*local, self.names);
@@ -1573,6 +1586,11 @@ const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
 /// Why a check whose terms hold an index or a count past 2^32 is the reference's
 /// ([`Dec::unsupported`]).
 const BIG_INDEX: &str = "an index or a count past 2^32";
+/// Why a declaration of the anonymous name, or a check whose terms name the constant of that
+/// name, is the reference's: Lean's kernel declares it (a declaration the parser recovered
+/// without its name), while the fast kernel's placeholder for an unused variable is that
+/// constant, which must never resolve (spec 014 FR20).
+const ANONYMOUS_CONSTANT: &str = "the anonymous name as a constant";
 
 /// Whether a term nested `depth` deep is near the reference's recursion limit, which reports
 /// `deepRecursion` where the fast kernel would not: such a check is the reference's.
@@ -1617,6 +1635,9 @@ fn decode_with<B: TermsMut>(
         }
     }
     let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.name(n)).collect();
+    if skip.contains(&NameId::ANONYMOUS) {
+        return Err(Verdict::Unsupported(ANONYMOUS_CONSTANT));
+    }
     // A block that declares a name twice: Lean's kernel rejects it (`add_mutual`'s duplicate
     // check), with its own message.
     if skip.len() < own_names.len() {
