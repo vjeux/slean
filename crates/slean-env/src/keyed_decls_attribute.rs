@@ -156,6 +156,23 @@ fn flush_pending(table_ref: &Obj) {
     });
 }
 
+/// Inserts every builtin entry still waiting (spec 017 FR24) into its table, through the table's
+/// reference. An import image's snapshot of the `[init]` effects (slean-image) calls it at the
+/// edges of the window it records: the window's table writes then go through their references,
+/// which the snapshot sees, and a process that restores the snapshot starts from the same tables
+/// as the one that made it (rather than inserting entries already in the restored tables).
+pub fn flush_all_pending() {
+    let tables: Vec<Obj> = PENDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|(t, _)| t.get().clone())
+        .collect();
+    for t in &tables {
+        flush_pending(t);
+    }
+}
+
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
 /// (folded as `SMap.fold` does: the stage-1 hash map, then the stage-2 persistent map).
 pub fn mk_state_of_table(table: Obj) -> ExtensionState<Obj> {
@@ -566,7 +583,6 @@ pub fn init(
         AttributeImplCoreApi,
     };
     use lean_types::lean::keyed_decls_attribute::{DefApi, KeyedDeclsAttributeApi};
-    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
     let after_compilation = || AttributeApplicationTime::AfterCompilation;
     let table_ref = st_mk_ref_k(Table::empty().into_obj());
     let d = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
