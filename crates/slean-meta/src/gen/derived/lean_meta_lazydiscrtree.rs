@@ -137,34 +137,3 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___REDARG___CLOSED__1
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__4
-            .get()
-            .clone();
-    x_2
-}

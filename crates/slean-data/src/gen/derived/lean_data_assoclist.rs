@@ -35,13 +35,3 @@ lean_types::lean_elim! {
     case x_4 owned, k x_6 owned;
     0 => k, 1 => (0, 1, 2), _ => unreachable
 }
-/// `Lean.instInhabitedAssocList._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_assoc_list_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
-}
-/// `Lean.instInhabitedAssocList.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_assoc_list_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    x_2
-}

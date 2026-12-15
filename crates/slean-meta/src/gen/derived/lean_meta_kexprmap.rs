@@ -21,17 +21,3 @@ pub fn lean_meta_inst_inhabited_kexpr_map_default() -> lean_obj::Obj {
         .clone();
     x_2
 }
-/// `Lean.Meta.instInhabitedKExprMap._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_inst_inhabited_kexpr_map_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Meta.instInhabitedKExprMap.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_inst_inhabited_kexpr_map_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___REDARG___CLOSED__1
-        .get()
-        .clone();
-    x_2
-}

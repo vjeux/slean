@@ -49,17 +49,3 @@ pub fn lake_inst_inhabited_facet_config_default_red_arg_lam_0(
     let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_7.clone()], 0).finish();
     x_10
 }
-/// `Lake.instInhabitedFacetConfig._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_facet_config_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lake.instInhabitedFacetConfig.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_inhabited_facet_config_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__2
-        .get()
-        .clone();
-    x_2
-}

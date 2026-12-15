@@ -1246,18 +1246,3 @@ pub fn lean_meta_grind_inst_hashable_ematch_diag_node_hash<A1: lean_obj::Value>(
         }
     }
 }
-/// `Lean.Meta.Grind.instInhabitedSolverExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_solver_extension_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___CLOSED__6
-            .get()
-            .clone();
-    x_2
-}

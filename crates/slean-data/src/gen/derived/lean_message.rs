@@ -394,14 +394,6 @@ pub fn lean_inst_from_json_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_ob
     );
     x_3
 }
-/// `Lean.instFromJsonBaseMessage._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_from_json_base_message_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_instfromjsonbasemessage_fromjson_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
-}
 /// `Lean.instFromJsonBaseMessage.fromJson`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_from_json_base_message_from_json<A2: lean_obj::Value, A3: lean_obj::Value>(
     x_2: A2,
@@ -965,62 +957,6 @@ pub fn lean_inst_from_json_base_message_from_json_red_arg<
         _ => unreachable!("a constructor the case lists"),
     }
 }
-/// `Lean.instInhabitedBaseMessage._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_base_message_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = K_L_LEAN_MKERRORSTRINGWITHPOS___CLOSED__2.get().clone();
-        let i1_3: lean_obj::Obj = G_L_LEAN_INSTINHABITEDPOSITION_DEFAULT.get().clone();
-        let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_5: u8 = 0u8;
-        let i1_6: u8 = 2u8;
-        let mut i1_7: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [
-                i1_2.clone(),
-                i1_3.clone(),
-                i1_4.clone(),
-                i1_2.clone(),
-                i1_1.clone(),
-            ],
-            3,
-        )
-        .finish();
-        i1_7.make_mut().expect("a new constructor").set_u8(0, i1_5);
-        i1_7.make_mut().expect("a new constructor").set_u8(1, i1_6);
-        i1_7.make_mut().expect("a new constructor").set_u8(2, i1_5);
-        i1_7
-    };
-    x_2
-}
-/// `Lean.instInhabitedBaseMessage.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_base_message_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_MKERRORSTRINGWITHPOS___CLOSED__2.get().clone();
-    let x_3: lean_obj::Obj = G_L_LEAN_INSTINHABITEDPOSITION_DEFAULT.get().clone();
-    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: u8 = 0u8;
-    let x_6: u8 = 2u8;
-    let mut x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(
-        0,
-        [
-            x_2.clone(),
-            x_3.clone(),
-            x_4.clone(),
-            x_2.clone(),
-            x_1.clone(),
-        ],
-        3,
-    )
-    .finish();
-    x_7.make_mut().expect("a new constructor").set_u8(0, x_5);
-    x_7.make_mut().expect("a new constructor").set_u8(1, x_6);
-    x_7.make_mut().expect("a new constructor").set_u8(2, x_5);
-    x_7
-}
 /// `Lean.instToJsonBaseMessage`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_to_json_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -1029,15 +965,6 @@ pub fn lean_inst_to_json_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_obj:
         x_2.clone(),
     ));
     x_3
-}
-/// `Lean.instToJsonBaseMessage._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_to_json_base_message_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_insttojsonbasemessage_tojson_2(
-        lean_obj::Obj::boxed(0),
-        x_1.clone(),
-    ));
-    x_2
 }
 /// `Lean.instToJsonBaseMessage.toJson`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_to_json_base_message_to_json<A2: lean_obj::Value, A3: lean_obj::Value>(

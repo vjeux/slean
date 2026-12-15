@@ -808,42 +808,11 @@ pub fn lean_inst_decidable_eq_olean_level<
     );
     (x_7) != 0
 }
-/// `Lean.instInhabitedEnvExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_env_extension_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
 /// `Lean.instInhabitedEnvExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_env_extension_default_red_arg() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__1
         .get()
         .clone();
-    x_2
-}
-/// `Lean.instInhabitedOLeanEntries._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_olean_entries_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
-    x_2
-}
-/// `Lean.instInhabitedOLeanEntries.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_olean_entries_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj =
-        lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
-    x_2
-}
-/// `Lean.instInhabitedVisibilityMap.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_inhabited_visibility_map_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone()], 0).finish();
     x_2
 }
 /// `Lean.Kernel.Exception.ctorElim._redArg`: a derived instance of a parametric type (its IR, straight-line).

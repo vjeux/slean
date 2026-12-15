@@ -55,14 +55,6 @@ pub fn lake_inst_repr_module_facet<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Ob
     );
     x_3
 }
-/// `Lake.instReprModuleFacet._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_repr_module_facet_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lake_instreprmodulefacet_repr_boxed_2(lean_obj::Obj::boxed(0), x_1.clone()),
-    );
-    x_2
-}
 /// `Lake.instReprModuleFacet.repr`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_inst_repr_module_facet_repr<
     A2: lean_obj::Value,
@@ -134,54 +126,4 @@ pub fn lake_inst_repr_module_facet_repr<
         i1_26
     };
     x_5
-}
-/// `Lake.instReprModuleFacet.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_inst_repr_module_facet_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__5
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__6
-        .get()
-        .clone();
-    let x_4: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__7
-        .get()
-        .clone();
-    let x_5: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_6: lean_obj::Obj = call_l_lean_name_reprprec(x_1.clone(), &x_5);
-    let x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_4.clone(), x_6.clone()], 0).finish();
-    let x_8: u8 = 0u8;
-    let mut x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_7.clone()], 1).finish();
-    x_9.make_mut().expect("a new constructor").set_u8(0, x_8);
-    let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_3.clone(), x_9.clone()], 0).finish();
-    let x_11: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__9
-        .get()
-        .clone();
-    let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_10.clone(), x_11.clone()], 0).finish();
-    let x_13: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_12.clone(), x_13.clone()], 0).finish();
-    let x_15: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__11
-        .get()
-        .clone();
-    let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_14.clone(), x_15.clone()], 0).finish();
-    let x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_16.clone(), x_2.clone()], 0).finish();
-    let x_18: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__13
-        .get()
-        .clone();
-    let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_17.clone(), x_18.clone()], 0).finish();
-    let x_20: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__16
-        .get()
-        .clone();
-    let x_21: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__17
-        .get()
-        .clone();
-    let x_22: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_21.clone(), x_19.clone()], 0).finish();
-    let x_23: lean_obj::Obj = K_L_LAKE_INSTREPRMODULEFACET_REPR___REDARG___CLOSED__18
-        .get()
-        .clone();
-    let x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_22.clone(), x_23.clone()], 0).finish();
-    let x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_20.clone(), x_24.clone()], 0).finish();
-    let mut x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_25.clone()], 1).finish();
-    x_26.make_mut().expect("a new constructor").set_u8(0, x_8);
-    x_26
 }

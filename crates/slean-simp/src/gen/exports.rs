@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ff5ecd1540be6cf
+//! ports.txt fingerprint: 964e4f5c4cabbf83
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -318,22 +318,15 @@ lean_obj::export! {
     port "Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr" = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_repr {
         fn l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr(x0: lean_types::init::data::nat::internal::linear::ExprCnstr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed;
+        red_arg l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___redArg(x0);
     }
     global l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean;
     port "Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr" = crate::derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr {
         fn l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr(x0: lean_types::init::data::nat::internal::linear::PolyCnstr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed;
+        red_arg l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___redArg(x0);
     }
     global l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean = crate::derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean;
-    port "Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg" = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_repr_red_arg {
-        fn l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr._redArg" = crate::derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_red_arg {
-        fn l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_1.spec_3" = crate::derived::list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_spec_0_spec_1_spec_3 {
-        fn l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__1_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0._redArg" = crate::derived::prod_repr_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_spec_0_spec_0_red_arg {
         fn l_Prod_repr___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__0___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -585,9 +578,7 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr" = crate::derived::_private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal_repr {
         fn l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instReprLiteral_repr(x0: lean_types::lean::meta::tactic::simp::builtin_simprocs::bit_vec::Literal, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instReprLiteral_repr___boxed;
-    }
-    port "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg" = crate::derived::_private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal_repr_red_arg {
-        fn l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instReprLiteral_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instReprLiteral_repr___redArg(x0);
     }
     port "BitVec.reduceNeg" = crate::builtin_simprocs::bitvec::exports::reduce_neg {
         fn l_BitVec_reduceNeg(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
@@ -1158,9 +1149,7 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr" = crate::derived::_private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value_repr {
         fn l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue_repr(x0: lean_types::lean::meta::tactic::simp::builtin_simprocs::fin::Value, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue_repr___boxed;
-    }
-    port "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg" = crate::derived::_private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value_repr_red_arg {
-        fn l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue_repr___redArg(x0);
     }
     port "Fin.reduceSucc" = crate::builtin_simprocs::fin::exports::reduce_succ {
         fn l_Fin_reduceSucc(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
@@ -3494,14 +3483,11 @@ lean_obj::export! {
     port "Lean.Meta.instReprSimpCongrTheorems.repr" = crate::derived::lean_meta_inst_repr_simp_congr_theorems_repr {
         fn l_Lean_Meta_instReprSimpCongrTheorems_repr(x0: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed;
+        red_arg l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg(x0 borrowed) boxed l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg___boxed;
     }
     global l_Lean_Meta_instReprSimpCongrTheorems = crate::derived::lean_meta_inst_repr_simp_congr_theorems;
     port "Lean.Meta.instReprSimpCongrTheorem.repr._redArg" = crate::derived::lean_meta_inst_repr_simp_congr_theorem_repr_red_arg {
         fn l_Lean_Meta_instReprSimpCongrTheorem_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Meta.instReprSimpCongrTheorems.repr._redArg" = crate::derived::lean_meta_inst_repr_simp_congr_theorems_repr_red_arg {
-        fn l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg___boxed;
     }
     port "Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0" = crate::derived::array_repr_at_lean_meta_inst_repr_simp_congr_theorem_repr_spec_0 {
         fn l_Array_repr___at___00Lean_Meta_instReprSimpCongrTheorem_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
@@ -3516,18 +3502,12 @@ lean_obj::export! {
     port "Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0._redArg._lam_0" = crate::derived::lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_red_arg_lam_0 {
         fn l_Lean_SMap_toList___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__0___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1._redArg" = crate::derived::list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_red_arg {
-        fn l_List_repr___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__1___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_1._redArg" = crate::derived::std_dhash_map_internal_assoc_list_foldl_m_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_1_red_arg {
         fn l_Std_DHashMap_Internal_AssocList_foldlM___at___00Lean_SMap_fold___at___00Lean_SMap_toList___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__0_spec__0_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_3._redArg" = crate::derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_3_red_arg {
         fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_SMap_fold___at___00Lean_SMap_toList___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__0_spec__0_spec__3___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_SMap_fold___at___00Lean_SMap_toList___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__0_spec__0_spec__3___redArg___boxed;
-    }
-    port "List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_3.spec_9" = crate::derived::list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_spec_3_spec_9 {
-        fn l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__1_spec__3_spec__9(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2._redArg" = crate::derived::prod_repr_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_spec_2_red_arg {
         fn l_Prod_repr___at___00List_repr___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__1_spec__2___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;

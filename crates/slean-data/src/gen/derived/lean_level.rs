@@ -164,35 +164,3 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     2 => (0, 1), _ => (0)
 }
-/// `Lean.instReprLevelMVarId.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_inst_repr_level_mvar_id_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_INSTREPRLEVELMVARID_REPR___REDARG___CLOSED__6
-        .get()
-        .clone();
-    let x_3: lean_obj::Obj = K_L_LEAN_INSTREPRLEVELMVARID_REPR___REDARG___CLOSED__7
-        .get()
-        .clone();
-    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: lean_obj::Obj = call_l_lean_name_reprprec(x_1.clone(), &x_4);
-    let x_6: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_3.clone(), x_5.clone()], 0).finish();
-    let x_7: u8 = 0u8;
-    let mut x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_6.clone()], 1).finish();
-    x_8.make_mut().expect("a new constructor").set_u8(0, x_7);
-    let x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_8.clone()], 0).finish();
-    let x_10: lean_obj::Obj = K_L_LEAN_INSTREPRLEVELMVARID_REPR___REDARG___CLOSED__10
-        .get()
-        .clone();
-    let x_11: lean_obj::Obj = K_L_LEAN_INSTREPRLEVELMVARID_REPR___REDARG___CLOSED__11
-        .get()
-        .clone();
-    let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_11.clone(), x_9.clone()], 0).finish();
-    let x_13: lean_obj::Obj = K_L_LEAN_INSTREPRLEVELMVARID_REPR___REDARG___CLOSED__12
-        .get()
-        .clone();
-    let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_12.clone(), x_13.clone()], 0).finish();
-    let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_10.clone(), x_14.clone()], 0).finish();
-    let mut x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_15.clone()], 1).finish();
-    x_16.make_mut().expect("a new constructor").set_u8(0, x_7);
-    x_16
-}

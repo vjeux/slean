@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e725d8c5df1b70cf
+//! ports.txt fingerprint: f690e8eff1c9eccb
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -433,6 +433,7 @@ lean_obj::export! {
     port "Lean.IR.instReprCtorInfo.repr" = crate::derived::lean_ir_inst_repr_ctor_info_repr {
         fn l_Lean_IR_instReprCtorInfo_repr(x0: lean_types::lean::compiler::ir::basic::CtorInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprCtorInfo_repr___boxed;
+        red_arg l_Lean_IR_instReprCtorInfo_repr___redArg(x0);
     }
     global l_Lean_IR_instReprCtorInfo = crate::derived::lean_ir_inst_repr_ctor_info;
     global l_Lean_IR_instInhabitedDecl = crate::derived::lean_ir_inst_inhabited_decl;
@@ -468,6 +469,7 @@ lean_obj::export! {
     port "Lean.IR.instReprJoinPointId.repr" = crate::derived::lean_ir_inst_repr_join_point_id_repr {
         fn l_Lean_IR_instReprJoinPointId_repr(x0: lean_types::lean::compiler::ir::basic::JoinPointId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprJoinPointId_repr___boxed;
+        red_arg l_Lean_IR_instReprJoinPointId_repr___redArg(x0);
     }
     global l_Lean_IR_instReprJoinPointId = crate::derived::lean_ir_inst_repr_join_point_id;
     port "Lean.IR.instBEqLitVal.beq" = crate::derived::lean_ir_inst_beq_lit_val_beq {
@@ -482,6 +484,7 @@ lean_obj::export! {
     port "Lean.IR.instReprParam.repr" = crate::derived::lean_ir_inst_repr_param_repr {
         fn l_Lean_IR_instReprParam_repr(x0: lean_types::lean::compiler::ir::basic::Param, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprParam_repr___boxed;
+        red_arg l_Lean_IR_instReprParam_repr___redArg(x0);
     }
     global l_Lean_IR_instReprParam = crate::derived::lean_ir_inst_repr_param;
     port "Lean.IR.instBEqVarId.beq" = crate::derived::lean_ir_inst_beq_var_id_beq {
@@ -499,6 +502,7 @@ lean_obj::export! {
     port "Lean.IR.instReprVarId.repr" = crate::derived::lean_ir_inst_repr_var_id_repr {
         fn l_Lean_IR_instReprVarId_repr(x0: lean_types::lean::compiler::ir::basic::VarId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprVarId_repr___boxed;
+        red_arg l_Lean_IR_instReprVarId_repr___redArg(x0);
     }
     global l_Lean_IR_instReprVarId = crate::derived::lean_ir_inst_repr_var_id;
     port "Lean.IR.LitVal.num.elim" = crate::derived::lean_ir_lit_val_num_elim {
@@ -739,18 +743,6 @@ lean_obj::export! {
     port "Lean.IR.IRType.erased.elim" = crate::derived::lean_ir_irtype_erased_elim {
         fn l_Lean_IR_IRType_erased_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_IR_IRType_erased_elim___redArg(x1, x3);
-    }
-    port "Lean.IR.instReprCtorInfo.repr._redArg" = crate::derived::lean_ir_inst_repr_ctor_info_repr_red_arg {
-        fn l_Lean_IR_instReprCtorInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.IR.instReprJoinPointId.repr._redArg" = crate::derived::lean_ir_inst_repr_join_point_id_repr_red_arg {
-        fn l_Lean_IR_instReprJoinPointId_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.IR.instReprParam.repr._redArg" = crate::derived::lean_ir_inst_repr_param_repr_red_arg {
-        fn l_Lean_IR_instReprParam_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.IR.instReprVarId.repr._redArg" = crate::derived::lean_ir_inst_repr_var_id_repr_red_arg {
-        fn l_Lean_IR_instReprVarId_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.IR.FnBody.ctorElim._redArg" = crate::derived::lean_ir_fn_body_ctor_elim_red_arg {
         fn l_Lean_IR_FnBody_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;

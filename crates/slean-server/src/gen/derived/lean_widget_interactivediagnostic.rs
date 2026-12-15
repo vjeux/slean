@@ -661,22 +661,6 @@ pub fn lean_widget_strict_or_lazy_ctor_elim<
     };
     x_8
 }
-/// `Lean.Widget.instInhabitedStrictOrLazy._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_inst_inhabited_strict_or_lazy_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-}
-/// `Lean.Widget.instInhabitedStrictOrLazy.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_inst_inhabited_strict_or_lazy_default_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
-    x_2
-}
 /// `Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgEmbed`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_msg_embed_enc_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1(
     a: lean_types::lean::widget::interactive_diagnostic::MsgEmbed,

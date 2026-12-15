@@ -77,17 +77,3 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     2 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Grind.instInhabitedTheorems._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_theorems_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Meta.Grind.instInhabitedTheorems.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_inst_inhabited_theorems_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___REDARG___CLOSED__1
-        .get()
-        .clone();
-    x_2
-}

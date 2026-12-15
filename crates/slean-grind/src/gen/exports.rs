@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7ba1771aa7c0432b
+//! ports.txt fingerprint: d6b81ba73e0743be
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -7719,6 +7719,7 @@ lean_obj::export! {
     port "Lean.Meta.Grind.instReprGenPatternInfo.repr" = crate::derived::lean_meta_grind_inst_repr_gen_pattern_info_repr {
         fn l_Lean_Meta_Grind_instReprGenPatternInfo_repr(x0: lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Grind_instReprGenPatternInfo_repr___boxed;
+        red_arg l_Lean_Meta_Grind_instReprGenPatternInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_Grind_instReprGenPatternInfo = crate::derived::lean_meta_grind_inst_repr_gen_pattern_info;
     port "Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind.repr" = crate::derived::lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind_repr {
@@ -7810,9 +7811,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim___boxed;
         red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.instReprGenPatternInfo.repr._redArg" = crate::derived::lean_meta_grind_inst_repr_gen_pattern_info_repr_red_arg {
-        fn l_Lean_Meta_Grind_instReprGenPatternInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Meta.Grind.mkOffsetPattern" = crate::e_match_theorem::mk_offset_pattern {
         fn l_Lean_Meta_Grind_mkOffsetPattern(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::lean::expr::Expr;
@@ -8272,6 +8270,7 @@ lean_obj::export! {
     port "Lean.Meta.Grind.instReprCnstrRHS.repr" = crate::derived::lean_meta_grind_inst_repr_cnstr_rhs_repr {
         fn l_Lean_Meta_Grind_instReprCnstrRHS_repr(x0: lean_types::lean::meta::tactic::grind::extension::CnstrRHS, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed;
+        red_arg l_Lean_Meta_Grind_instReprCnstrRHS_repr___redArg(x0);
     }
     global l_Lean_Meta_Grind_instReprCnstrRHS = crate::derived::lean_meta_grind_inst_repr_cnstr_rhs;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem;
@@ -8441,12 +8440,6 @@ lean_obj::export! {
     port "Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_not_def_eq_elim {
         fn l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.Grind.instReprCnstrRHS.repr._redArg" = crate::derived::lean_meta_grind_inst_repr_cnstr_rhs_repr_red_arg {
-        fn l_Lean_Meta_Grind_instReprCnstrRHS_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Array.repr._at_.Lean.Meta.Grind.instReprCnstrRHS.repr.spec_0" = crate::derived::array_repr_at_lean_meta_grind_inst_repr_cnstr_rhs_repr_spec_0 {
-        fn l_Array_repr___at___00Lean_Meta_Grind_instReprCnstrRHS_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Grind.instReprCnstrRHS.repr.spec_0.spec_0.spec_2.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_grind_inst_repr_cnstr_rhs_repr_spec_0_spec_0_spec_2_spec_3 {
         fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Grind_instReprCnstrRHS_repr_spec__0_spec__0_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
@@ -10522,9 +10515,11 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Order_instInhabitedWeight_default = crate::derived::lean_meta_grind_order_inst_inhabited_weight_default;
     port "Lean.Meta.Grind.Order.instInhabitedCnstr" = crate::derived::lean_meta_grind_order_inst_inhabited_cnstr {
         fn l_Lean_Meta_Grind_Order_instInhabitedCnstr(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::Cnstr<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Grind_Order_instInhabitedCnstr___redArg(x1);
     }
     port "Lean.Meta.Grind.Order.instInhabitedCnstr.default" = crate::derived::lean_meta_grind_order_inst_inhabited_cnstr_default {
         fn l_Lean_Meta_Grind_Order_instInhabitedCnstr_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::meta::tactic::grind::order::types::Cnstr<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Grind_Order_instInhabitedCnstr_default___redArg(x1);
     }
     port "Lean.Meta.Grind.Order.ToPropagate.eq.elim" = crate::derived::lean_meta_grind_order_to_propagate_eq_elim {
         fn l_Lean_Meta_Grind_Order_ToPropagate_eq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -10557,12 +10552,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Order_CnstrKind_le_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::order::types::CnstrKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_Order_CnstrKind_le_elim___boxed;
         red_arg l_Lean_Meta_Grind_Order_CnstrKind_le_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_Order_CnstrKind_le_elim___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.Order.instInhabitedCnstr._redArg" = crate::derived::lean_meta_grind_order_inst_inhabited_cnstr_red_arg {
-        fn l_Lean_Meta_Grind_Order_instInhabitedCnstr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg" = crate::derived::lean_meta_grind_order_inst_inhabited_cnstr_default_red_arg {
-        fn l_Lean_Meta_Grind_Order_instInhabitedCnstr_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Meta.Grind.Order.get'" = crate::order::order_m::get_prime {
         fn l_Lean_Meta_Grind_Order_get_x27(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::order::types::State via lean_types::monad::GoalM<'_>;
@@ -11634,9 +11623,11 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instReprOrigin = crate::derived::lean_meta_grind_inst_repr_origin;
     port "Lean.Meta.Grind.instInhabitedTheorems" = crate::derived::lean_meta_grind_inst_inhabited_theorems {
         fn l_Lean_Meta_Grind_instInhabitedTheorems(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Grind_instInhabitedTheorems___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedTheorems___redArg___boxed;
     }
     port "Lean.Meta.Grind.instInhabitedTheorems.default" = crate::derived::lean_meta_grind_inst_inhabited_theorems_default {
         fn l_Lean_Meta_Grind_instInhabitedTheorems_default(x0: _ O) -> lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg___boxed;
     }
     port "Lean.Meta.Grind.Origin.stx.elim" = crate::derived::lean_meta_grind_origin_stx_elim {
         fn l_Lean_Meta_Grind_Origin_stx_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -11658,14 +11649,6 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Origin.fvar.elim" = crate::derived::lean_meta_grind_origin_fvar_elim {
         fn l_Lean_Meta_Grind_Origin_fvar_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_Origin_fvar_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.Grind.instInhabitedTheorems._redArg" = crate::derived::lean_meta_grind_inst_inhabited_theorems_red_arg {
-        fn l_Lean_Meta_Grind_instInhabitedTheorems___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Grind_instInhabitedTheorems___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.instInhabitedTheorems.default._redArg" = crate::derived::lean_meta_grind_inst_inhabited_theorems_default_red_arg {
-        fn l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg___boxed;
     }
     port "Lean.Meta.Grind.Origin.key" = crate::theorems::key {
         fn l_Lean_Meta_Grind_Origin_key(x0: &lean_types::lean::meta::tactic::grind::theorems::Origin) -> lean_types::init::prelude::Name;
@@ -11856,9 +11839,11 @@ lean_obj::export! {
     }
     port "Lean.Meta.Grind.instInhabitedSolverExtension" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension {
         fn l_Lean_Meta_Grind_instInhabitedSolverExtension(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Grind_instInhabitedSolverExtension___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedSolverExtension___redArg___boxed;
     }
     port "Lean.Meta.Grind.instInhabitedSolverExtension.default" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default {
         fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default(x0: _ O) -> lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___boxed;
     }
     port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_1" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1 {
         fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
@@ -12041,14 +12026,6 @@ lean_obj::export! {
     port "Lean.Meta.Grind.instHashableEMatchDiagNode.hash" = crate::derived::lean_meta_grind_inst_hashable_ematch_diag_node_hash {
         fn l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash(x0: &lean_types::lean::meta::tactic::grind::types::EMatchDiagNode) -> u64;
         boxed l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash___boxed;
-    }
-    port "Lean.Meta.Grind.instInhabitedSolverExtension._redArg" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_red_arg {
-        fn l_Lean_Meta_Grind_instInhabitedSolverExtension___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg {
-        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___boxed;
     }
     port "Lean.Meta.Grind.Goal.getENode?" = crate::goal_types::goal_get_enode_q {
         fn l_Lean_Meta_Grind_Goal_getENode_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::types::ENode>;

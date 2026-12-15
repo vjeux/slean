@@ -89,18 +89,3 @@ lean_types::lean_elim! {
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0, 1), _ => (0)
 }
-/// `Lean.Meta.Sym.instInhabitedSymExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_sym_inst_inhabited_sym_extension_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_sym_inst_inhabited_sym_extension_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___CLOSED__1
-            .get()
-            .clone();
-    x_2
-}

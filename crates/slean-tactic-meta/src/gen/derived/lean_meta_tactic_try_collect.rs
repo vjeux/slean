@@ -30,18 +30,3 @@ pub fn lean_meta_try_collector_inst_inhabited_ord_set_default<
         .clone();
     x_4
 }
-/// `Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_try_collector_inst_inhabited_ord_set_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_try_collector_inst_inhabited_ord_set_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3
-            .get()
-            .clone();
-    x_2
-}

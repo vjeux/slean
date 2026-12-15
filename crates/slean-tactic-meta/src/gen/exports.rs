@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 813a8ffbad22a07a
+//! ports.txt fingerprint: ae2e57f9504dfce4
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1879,22 +1879,11 @@ lean_obj::export! {
     port "Lean.Meta.Ext.instReprExtTheorem.repr" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr {
         fn l_Lean_Meta_Ext_instReprExtTheorem_repr(x0: lean_types::lean::meta::tactic::ext::ExtTheorem, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed;
+        red_arg l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(x0);
     }
     global l_Lean_Meta_Ext_instReprExtTheorem = crate::derived::lean_meta_ext_inst_repr_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorems = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems;
     global l_Lean_Meta_Ext_instInhabitedExtTheorems_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems_default;
-    port "Lean.Meta.Ext.instReprExtTheorem.repr._redArg" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr_red_arg {
-        fn l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0" = crate::derived::array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0 {
-        fn l_Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0.spec_0" = crate::derived::std_format_join_sep_at_array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0_spec_0 {
-        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0.spec_0.spec_2" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0_spec_0_spec_2 {
-        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0.spec_0.spec_2.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0_spec_0_spec_2_spec_3 {
         fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2112,18 +2101,12 @@ lean_obj::export! {
     port "Lean.Meta.Try.Collector.instInhabitedOrdSet" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set {
         fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>>;
         boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___boxed;
+        red_arg l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg(void) boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg___boxed;
     }
     port "Lean.Meta.Try.Collector.instInhabitedOrdSet.default" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_default {
         fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>;
         boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___boxed;
-    }
-    port "Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_red_arg {
-        fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg___boxed;
-    }
-    port "Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_default_red_arg {
-        fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed;
+        red_arg l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg(void) boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed;
     }
     port "Lean.Meta.Try.Collector.inCurrentModule" = crate::meta::tactic::r#try::collect::exports::in_current_module {
         fn l_Lean_Meta_Try_Collector_inCurrentModule(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;

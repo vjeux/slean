@@ -163,19 +163,3 @@ pub fn lean_compiler_lcnf_inst_decidable_eq_phase<
     );
     (x_7) != 0
 }
-/// `Lean.Compiler.LCNF.instInhabitedCacheExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_inst_inhabited_cache_extension_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}
-/// `Lean.Compiler.LCNF.instInhabitedCacheExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_inst_inhabited_cache_extension_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}

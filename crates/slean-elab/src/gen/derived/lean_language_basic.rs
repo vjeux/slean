@@ -122,30 +122,6 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     1 => (0), _ => k
 }
-/// `Lean.Language.instInhabitedSnapshotTask._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_language_inst_inhabited_snapshot_task_red_arg<A1: lean_obj::Value>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = {
-        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
-        let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let i1_3: lean_obj::Obj =
-            K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0
-                .get()
-                .clone();
-        let i1_4: lean_obj::Obj =
-            lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
-        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
-            0,
-            [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
-            0,
-        )
-        .finish();
-        i1_5
-    };
-    x_2
-}
 /// `Lean.Language.instInhabitedSnapshotTask.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_language_inst_inhabited_snapshot_task_default_red_arg<A1: lean_obj::Value>(
     x_1: A1,

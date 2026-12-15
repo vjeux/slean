@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10b5ad4a7023511d
+//! ports.txt fingerprint: eccbee07df0b0784
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -895,6 +895,7 @@ lean_obj::export! {
     port "Lean.Doc.Parser.instReprBlockCtxt.repr" = crate::derived::lean_doc_parser_inst_repr_block_ctxt_repr {
         fn l_Lean_Doc_Parser_instReprBlockCtxt_repr(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed;
+        red_arg l_Lean_Doc_Parser_instReprBlockCtxt_repr___redArg(x0);
     }
     global l_Lean_Doc_Parser_instReprBlockCtxt = crate::derived::lean_doc_parser_inst_repr_block_ctxt;
     port "Lean.Doc.Parser.instBEqOrderedListType.beq" = crate::derived::lean_doc_parser_inst_beq_ordered_list_type_beq {
@@ -982,9 +983,6 @@ lean_obj::export! {
     port "Lean.Doc.Parser.instDecidableEqUnorderedListType" = crate::derived::lean_doc_parser_inst_decidable_eq_unordered_list_type {
         fn l_Lean_Doc_Parser_instDecidableEqUnorderedListType(x0: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x1: u8 as lean_types::lean::doc_string::parser::UnorderedListType) -> bool;
         boxed l_Lean_Doc_Parser_instDecidableEqUnorderedListType___boxed;
-    }
-    port "Lean.Doc.Parser.instReprBlockCtxt.repr._redArg" = crate::derived::lean_doc_parser_inst_repr_block_ctxt_repr_red_arg {
-        fn l_Lean_Doc_Parser_instReprBlockCtxt_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Doc.Parser.skipFn" = crate::safe::doc_entries::skip_fn {
         fn l_Lean_Doc_Parser_skipFn(x0: &lean_types::lean::parser::types::ParserContext, x1: &lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -2513,6 +2511,7 @@ lean_obj::export! {
     port "Lean.Parser.instReprRecoveryContext.repr" = crate::derived::lean_parser_inst_repr_recovery_context_repr {
         fn l_Lean_Parser_instReprRecoveryContext_repr(x0: lean_types::lean::parser::basic::RecoveryContext, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Parser_instReprRecoveryContext_repr___boxed;
+        red_arg l_Lean_Parser_instReprRecoveryContext_repr___redArg(x0);
     }
     global l_Lean_Parser_instReprRecoveryContext = crate::derived::lean_parser_inst_repr_recovery_context;
     port "Lean.Parser.LeadingIdentBehavior.both.elim" = crate::derived::lean_parser_leading_ident_behavior_both_elim {
@@ -2562,9 +2561,6 @@ lean_obj::export! {
     port "Lean.Parser.instDecidableEqRecoveryContext.decEq" = crate::derived::lean_parser_inst_decidable_eq_recovery_context_dec_eq {
         fn l_Lean_Parser_instDecidableEqRecoveryContext_decEq(x0: &lean_types::lean::parser::basic::RecoveryContext, x1: &lean_types::lean::parser::basic::RecoveryContext) -> bool;
         boxed l_Lean_Parser_instDecidableEqRecoveryContext_decEq___boxed;
-    }
-    port "Lean.Parser.instReprRecoveryContext.repr._redArg" = crate::derived::lean_parser_inst_repr_recovery_context_repr_red_arg {
-        fn l_Lean_Parser_instReprRecoveryContext_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Parser.andthen" = crate::safe::entries::andthen {
         fn l_Lean_Parser_andthen(x0: lean_types::lean::parser::types::Parser, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;

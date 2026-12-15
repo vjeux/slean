@@ -162,18 +162,3 @@ pub fn lean_server_server_request_response_ctor_elim<
     };
     x_7
 }
-/// `Lean.Server.instInhabitedServerRequestResponse._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_inst_inhabited_server_request_response_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lean.Server.instInhabitedServerRequestResponse.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_inst_inhabited_server_request_response_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___REDARG___CLOSED__0
-            .get()
-            .clone();
-    x_2
-}

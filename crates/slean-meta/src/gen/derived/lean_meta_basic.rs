@@ -893,57 +893,6 @@ pub fn lean_meta_inst_repr_can_unfold_predicate_config_repr<
     };
     x_3
 }
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_inst_repr_can_unfold_predicate_config_repr_red_arg<A1: lean_types::BoxedScalar>(
-    x_1: A1,
-) -> lean_obj::Obj {
-    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
-    let x_2: lean_obj::Obj =
-        K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__6
-            .get()
-            .clone();
-    let x_3: lean_obj::Obj =
-        K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__7
-            .get()
-            .clone();
-    let x_4: lean_obj::Obj = {
-        let (i1_1,): (u8,) = (x_1,);
-        match i1_1 as usize {
-            0 => {
-                let i1_2: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__1.get().clone();
-                i1_2
-            }
-            1 => {
-                let i1_3: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__3.get().clone();
-                i1_3
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_3.clone(), x_4.clone()], 0).finish();
-    let x_6: u8 = 0u8;
-    let mut x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_5.clone()], 1).finish();
-    x_7.make_mut().expect("a new constructor").set_u8(0, x_6);
-    let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_7.clone()], 0).finish();
-    let x_9: lean_obj::Obj =
-        K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__10
-            .get()
-            .clone();
-    let x_10: lean_obj::Obj =
-        K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__11
-            .get()
-            .clone();
-    let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_10.clone(), x_8.clone()], 0).finish();
-    let x_12: lean_obj::Obj =
-        K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__12
-            .get()
-            .clone();
-    let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_11.clone(), x_12.clone()], 0).finish();
-    let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_9.clone(), x_13.clone()], 0).finish();
-    let mut x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_14.clone()], 1).finish();
-    x_15.make_mut().expect("a new constructor").set_u8(0, x_6);
-    x_15
-}
 /// `Lean.Meta.instReprConfig_2`, from its IR.
 pub fn lean_meta_inst_repr_config_2() -> lean_obj::Obj {
     K_L_LEAN_META_INSTREPRCONFIG__2.get().clone()

@@ -21,17 +21,3 @@ pub fn lake_toml_inst_inhabited_rbdict_default<A3: lean_obj::Value>(_x_3: &A3) -
         .clone();
     x_4
 }
-/// `Lake.Toml.instInhabitedRBDict._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_toml_inst_inhabited_rbdict_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0
-        .get()
-        .clone();
-    x_2
-}
-/// `Lake.Toml.instInhabitedRBDict.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_toml_inst_inhabited_rbdict_default_red_arg() -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___REDARG___CLOSED__1
-        .get()
-        .clone();
-    x_2
-}
