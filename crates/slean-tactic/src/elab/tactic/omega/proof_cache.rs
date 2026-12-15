@@ -77,6 +77,21 @@ struct Run {
     preexisting: FxHashMap<usize, Obj>,
     /// The terms [`note_preexisting`] walked, by address.
     noted: FxHashMap<usize, Expr>,
+    /// The delayed proofs made in the run ([`register_proof`]), by address: the closure, the Rust
+    /// function that builds it and its Lean arguments; or the proof it runs ([`register_alias`]).
+    proof_closures: FxHashMap<usize, (Obj, ProofSource)>,
+    /// Their content digests, by address (memo of [`proof_digest`]).
+    proof_digests: FxHashMap<usize, u128>,
+    /// The structural digests of the Lean values among those arguments (memoized by address: the
+    /// values are kept alive in `kept`).
+    values: Option<lean_obj::graph::Walk>,
+    kept: FxHashMap<usize, Obj>,
+}
+
+/// What a delayed proof made in the run is.
+enum ProofSource {
+    Built(std::any::TypeId, Vec<Obj>),
+    Runs(Obj),
 }
 
 thread_local! {
@@ -165,9 +180,9 @@ pub enum Key {
     /// `atomsCoeffs`, by the atoms (the same atoms, recorded again in another state, give the same
     /// term, so the proofs over it stay cached).
     Atoms(Vec<usize>),
-    /// A linear combination's delayed proof: by the Rust function that builds it, its Lean
-    /// arguments and the atoms ([`atoms_key`]).
-    Proof(std::any::TypeId, Vec<usize>, std::rc::Rc<[usize]>),
+    /// A linear combination's delayed proof: by its content ([`proof_digest`]: the Rust function
+    /// that builds it and its Lean arguments, by value) and the atoms ([`atoms_key`]).
+    Proof(u128, std::rc::Rc<[usize]>),
 }
 
 impl Key {
@@ -519,4 +534,95 @@ pub fn lambda_branch(
         record_depths(r, &lam);
     });
     Some(lam)
+}
+
+/// Records `closure`, a delayed proof that runs the Rust function `site` over the Lean values
+/// `caps` ([`proof_digest`] reads it when a proof holding it is keyed).
+pub fn register_proof(closure: &Obj, site: std::any::TypeId, caps: &[Obj]) {
+    with_top(|r| {
+        r.proof_closures.insert(
+            addr(closure),
+            (closure.clone(), ProofSource::Built(site, caps.to_vec())),
+        )
+    });
+}
+
+/// Records `closure` as running the delayed proof `of` (its result is `of`'s).
+pub fn register_alias(closure: &Obj, of: &Obj) {
+    with_top(|r| {
+        r.proof_closures.insert(
+            addr(closure),
+            (closure.clone(), ProofSource::Runs(of.clone())),
+        )
+    });
+}
+
+/// A 128-bit digest of `words` (two independent `mixHash` lanes).
+fn digest_words(words: &[u128]) -> u128 {
+    let (mut a, mut b) = (0x243f_6a88_85a3_08d3u64, 0x1319_8a2e_0370_7344u64);
+    for &w in words {
+        for half in [w as u64, (w >> 64) as u64] {
+            a = slean_hash::mix_hash(a, half);
+            b = slean_hash::mix_hash(b, half ^ 0x9e37_79b9_7f4a_7c15);
+        }
+    }
+    (u128::from(a) << 64) | u128::from(b)
+}
+
+/// The content of a delayed proof that runs `site` over `caps`: the function, and each argument
+/// by value (its structural digest; a delayed proof made in the run by its own content; anything
+/// else, such as a big number, by identity). Two proofs with the same content build the same term
+/// over the same atoms (spec 001 FR2), so they share one cache entry. `None` outside a run.
+pub fn proof_digest(site: std::any::TypeId, caps: &[Obj]) -> Option<u128> {
+    RUNS.with(|runs| {
+        let mut runs = runs.borrow_mut();
+        let r = runs.last_mut()?;
+        Some(content_digest(r, site, caps, 0))
+    })
+}
+
+fn content_digest(r: &mut Run, site: std::any::TypeId, caps: &[Obj], depth: usize) -> u128 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    site.hash(&mut h);
+    let mut words = vec![u128::from(h.finish())];
+    for c in caps {
+        words.push(value_digest(r, c, depth));
+    }
+    digest_words(&words)
+}
+
+/// One argument's digest (tagged: 1 a delayed proof, 2 a value, 3 an identity).
+fn value_digest(r: &mut Run, c: &Obj, depth: usize) -> u128 {
+    let a = addr(c);
+    if let Some(&d) = r.proof_digests.get(&a) {
+        return digest_words(&[1, d]);
+    }
+    if depth < 64
+        && let Some((_, src)) = r.proof_closures.get(&a)
+    {
+        let d = match src {
+            ProofSource::Built(site, caps) => {
+                let (site, caps) = (*site, caps.clone());
+                content_digest(r, site, &caps, depth + 1)
+            }
+            ProofSource::Runs(of) => {
+                let of = of.clone();
+                let d = value_digest(r, &of, depth + 1);
+                // Its own digest is the proof's.
+                r.proof_digests.insert(a, d);
+                return d;
+            }
+        };
+        r.proof_digests.insert(a, d);
+        return digest_words(&[1, d]);
+    }
+    let walk = r
+        .values
+        .get_or_insert_with(|| lean_obj::graph::Walk::new(usize::MAX).in_memory());
+    r.kept.entry(a).or_insert_with(|| c.clone());
+    match walk.fingerprint(c) {
+        Some(d) => digest_words(&[2, d]),
+        None => digest_words(&[3, a as u128]),
+    }
 }

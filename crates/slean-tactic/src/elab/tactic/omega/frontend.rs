@@ -813,21 +813,29 @@ fn proof_fn_with<F>(caps: Vec<Obj>, f: F) -> Obj
 where
     F: Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + Send + Sync + 'static,
 {
+    // In a caching run, recorded with its content ([`super::proof_cache::proof_digest`]).
+    let site = std::any::TypeId::of::<F>();
+    let recorded = super::proof_cache::active().then(|| caps.clone());
     let f = move |m: &mut OmegaM<'_>, caps: &[Obj]| shared_proof(m, caps, &f);
     // A closure holds at most 15 captures and arguments and an `OmegaM` action takes 10 of
     // them, so more than 5 captures travel in one array.
-    if caps.len() <= 5 {
-        return Closure::from_monadic_fn_with::<OmegaFamily>(caps, 0, move |m, caps, _| {
+    let closure = if caps.len() <= 5 {
+        Closure::from_monadic_fn_with::<OmegaFamily>(caps, 0, move |m, caps, _| {
             f(m, caps).map(|e| e.into_obj())
         })
-        .into_obj();
+        .into_obj()
+    } else {
+        let packed = LArray::<Obj>::from_vec(caps).into_obj();
+        Closure::from_monadic_fn_with::<OmegaFamily>(vec![packed], 0, move |m, c, _| {
+            let caps: Vec<Obj> = LArray::<Obj>::cast_ref(&c[0]).iter().cloned().collect();
+            f(m, &caps).map(|e| e.into_obj())
+        })
+        .into_obj()
+    };
+    if let Some(caps) = recorded {
+        super::proof_cache::register_proof(&closure, site, &caps);
     }
-    let packed = LArray::<Obj>::from_vec(caps).into_obj();
-    Closure::from_monadic_fn_with::<OmegaFamily>(vec![packed], 0, move |m, c, _| {
-        let caps: Vec<Obj> = LArray::<Obj>::cast_ref(&c[0]).iter().cloned().collect();
-        f(m, &caps).map(|e| e.into_obj())
-    })
-    .into_obj()
+    closure
 }
 
 /// `f m caps`, built once per run for the same function, arguments and atoms, and shared
@@ -840,11 +848,10 @@ where
     let Some(atoms) = super::omega_m::atoms_key(m) else {
         return f(m, caps);
     };
-    let key = super::proof_cache::Key::Proof(
-        std::any::TypeId::of::<F>(),
-        caps.iter().map(Obj::addr).collect(),
-        atoms,
-    );
+    let Some(content) = super::proof_cache::proof_digest(std::any::TypeId::of::<F>(), caps) else {
+        return f(m, caps);
+    };
+    let key = super::proof_cache::Key::Proof(content, atoms);
     let keep: Vec<&Obj> = caps.iter().collect();
     super::proof_cache::memo(m, key, &keep, |m| f(m, caps))
 }
@@ -994,6 +1001,8 @@ pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
             r
         },
     );
+    // Its result is `proof`'s, whose content keys it.
+    super::proof_cache::register_alias(run_prime.as_obj(), &proof);
     let mut st = m.state();
     let (k, lc2) = (e.clone(), lc.clone());
     st.update(|c| {
