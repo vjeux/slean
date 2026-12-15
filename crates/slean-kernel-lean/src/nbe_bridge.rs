@@ -593,6 +593,14 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         })
     }
 
+    /// A projection's index; from 2^32 - 1 on, [`BIG_PROJ`], which no structure reaches (Lean
+    /// v4.36's kernel takes 32-bit indices and refuses the others as invalid projections, as it
+    /// refuses one past a structure's fields; [`Enc`] gives such a projection back only as the
+    /// term it was decoded from).
+    fn proj_index(&mut self, o: &Obj) -> u32 {
+        nat_u32(o).filter(|&i| i < BIG_PROJ).unwrap_or(BIG_PROJ)
+    }
+
     /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
     /// the store's records hold ([`Dec::unsupported`]).
     fn count(&mut self, v: usize) -> u32 {
@@ -849,7 +857,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     if self.queued.insert(s) {
                         self.pending.push(proj_sname(e).clone());
                     }
-                    ExprView::Proj(s, self.index(proj_idx(e)), k[0])
+                    ExprView::Proj(s, self.proj_index(proj_idx(e)), k[0])
                 }
             };
             let id = self.b.intern_expr(v);
@@ -1826,6 +1834,8 @@ const QUERY_MVAR: &str = "a metavariable in a query";
 /// Why a check whose terms hold a name with a number past 2^64 is the reference's
 /// ([`Dec::unsupported`]).
 const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
+/// The projection index of every index from 2^32 - 1 on ([`Dec::proj_index`]).
+const BIG_PROJ: u32 = u32::MAX;
 /// Why a check whose terms hold an index or a count past 2^32 is the reference's
 /// ([`Dec::unsupported`]).
 const BIG_INDEX: &str = "an index or a count past 2^32";
@@ -2385,6 +2395,9 @@ impl<'t, T: Terms> Enc<'t, T> {
                     mk_lit(&Obj::mk_cnstr(1, &[&crate::obj::mk_string(self.t.str(s))]))
                 }
                 ExprView::Proj(s, i, x) => {
+                    if i == BIG_PROJ {
+                        return None;
+                    }
                     let s = self.name(s);
                     mk_proj(&s, &Nat::from_u64(u64::from(i)), &get(&self.exprs, x)?)
                 }

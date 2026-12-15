@@ -22,6 +22,7 @@ const WORD_LITERALS: &str = "fast_kernel_word_literals.lean";
 const ANONYMOUS_NAME: &str = "fast_kernel_anonymous_name.lean";
 const HEARTBEATS: &str = "fast_kernel_heartbeats.lean";
 const DIAGNOSTICS: &str = "fast_kernel_diagnostics.lean";
+const BIG_PROJECTIONS: &str = "fast_kernel_big_projections.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
 const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
@@ -848,4 +849,41 @@ fn diagnostics_count_unfoldings_as_lean_does() {
     for l in census.lines() {
         assert!(!l.contains("diagnostics"), "{census}");
     }
+}
+
+/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.36's kernel takes,
+/// and past any structure's fields) is an invalid projection, as the reference reports it: the
+/// queries and the declaration are the fast kernel's, but a reduction that makes a new such
+/// projection, which is given back only as the term it was decoded from, is the reference's.
+#[test]
+fn projection_indices_past_32_bits_are_invalid_projections() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-big-projections-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        BIG_PROJECTIONS,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(&lean, BIG_PROJECTIONS, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("(P.mk 7 9).4294967297"), "{nbe}");
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    let left: Vec<&str> = census
+        .lines()
+        .filter(|l| !l.contains("mkCasesOn"))
+        .collect();
+    assert!(
+        left.iter()
+            .all(|l| l.contains("Kernel.whnf a term not given back")),
+        "{census}"
+    );
+    assert_eq!(left.len(), 3, "{census}");
 }
