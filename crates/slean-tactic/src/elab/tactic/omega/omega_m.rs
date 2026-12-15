@@ -348,14 +348,28 @@ pub fn atoms_list(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
     slean_meta::app_builder::exports::mk_list_lit(meta(m), int_ty(), List::from_vec(xs))
 }
 
-/// `atomsCoeffs`: the atoms as a `Coeffs`, built once per atoms state in an `omega` run
+/// `atomsCoeffs`: the atoms as a `Coeffs`, built once per list of atoms in an `omega` run
 /// ([`super::proof_cache`]).
 pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
-    let st = m.inner_mut().get_state().into_obj();
-    let key = super::proof_cache::Key::atoms(&st);
-    super::proof_cache::memo(m, key, &[&st], |m| {
+    let xs = atoms(m);
+    let key = super::proof_cache::Key::atoms(&xs);
+    let keep: Vec<&Obj> = xs.iter().map(|a| a.as_obj()).collect();
+    super::proof_cache::memo(m, key, &keep, |m| {
         let l = atoms_list(m)?;
         Ok(Expr::app(cnst(&NAME_COEFFS_OF_LIST, vec![]), l))
+    })
+}
+
+/// The atoms' addresses, the key of the proofs built over them ([`super::proof_cache::atoms_key`]);
+/// `None` outside a caching run.
+pub fn atoms_key(m: &mut OmegaM<'_>) -> Option<std::rc::Rc<[usize]>> {
+    if !super::proof_cache::active() {
+        return None;
+    }
+    let st = m.inner_mut().get_state();
+    let obj = st.clone().into_obj();
+    super::proof_cache::atoms_key(&obj, || {
+        atoms_vec(&st).iter().map(|a| a.as_obj().addr()).collect()
     })
 }
 

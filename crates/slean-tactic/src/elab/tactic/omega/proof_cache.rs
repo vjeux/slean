@@ -24,6 +24,7 @@ use lean_types::prelude::*;
 type Coeffs = lean_types::List<Int>;
 use lean_types::lean::expr::Expr;
 use rustc_hash::FxHashMap;
+use slean_leanobj::obj::ExprExt as _;
 use std::cell::RefCell;
 
 /// An integer as a cache key: its value.
@@ -59,6 +60,8 @@ struct Run {
     constraints: FxHashMap<(Option<IntKey>, Option<IntKey>), Expr>,
     /// The proofs built in MetaM ([`memo`]).
     proofs: FxHashMap<Key, Entry>,
+    /// By atoms state (kept alive here): its atoms' addresses ([`atoms_key`]).
+    atoms_keys: FxHashMap<usize, (Obj, std::rc::Rc<[usize]>)>,
     /// The case splits' hypotheses in scope, outermost first ([`in_branch`]).
     branches: Vec<Expr>,
     /// For cached proofs and the terms [`lambda_branch`] built, and each of their subterms, by
@@ -137,14 +140,18 @@ pub fn constraint_expr(s: &Constraint, build: impl FnOnce() -> Expr) -> Expr {
 
 /// A proof [`memo`] keeps, by the addresses of the objects it is the proof of (kept alive by its
 /// entry).
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Key {
     /// `Justification.proof v assumptions j`, by `j` and `v`.
     Justification(usize, usize),
     /// An assumption's delayed proof, by the closure and `v`.
     Assumption(usize, usize),
-    /// `atomsCoeffs`, by the atoms state.
-    Atoms(usize),
+    /// `atomsCoeffs`, by the atoms (the same atoms, recorded again in another state, give the same
+    /// term, so the proofs over it stay cached).
+    Atoms(Vec<usize>),
+    /// A linear combination's delayed proof: by the Rust function that builds it, its Lean
+    /// arguments and the atoms ([`atoms_key`]).
+    Proof(std::any::TypeId, Vec<usize>, std::rc::Rc<[usize]>),
 }
 
 impl Key {
@@ -154,9 +161,27 @@ impl Key {
     pub fn assumption(p: &Obj, v: &Expr) -> Key {
         Key::Assumption(addr(p), addr(v.as_obj()))
     }
-    pub fn atoms(state: &Obj) -> Key {
-        Key::Atoms(addr(state))
+    pub fn atoms(atoms: &[Expr]) -> Key {
+        Key::Atoms(atoms.iter().map(|a| addr(a.as_obj())).collect())
     }
+}
+
+/// Whether an `omega` run is caching proofs on this thread.
+pub fn active() -> bool {
+    with_top(|_| ()).is_some()
+}
+
+/// The addresses of the atoms of the atoms state `state` (`atoms` computes them), once per state;
+/// `None` outside a run.
+pub fn atoms_key(state: &Obj, atoms: impl FnOnce() -> Vec<usize>) -> Option<std::rc::Rc<[usize]>> {
+    if let Some(Some(k)) = with_top(|r| r.atoms_keys.get(&addr(state)).map(|(_, k)| k.clone())) {
+        return Some(k);
+    }
+    let k: std::rc::Rc<[usize]> = atoms().into();
+    with_top(|r| {
+        r.atoms_keys.insert(addr(state), (state.clone(), k.clone()));
+        k
+    })
 }
 
 /// What each build of a [`memo`] proof after the first draws from the name generator.
@@ -238,13 +263,19 @@ pub fn memo<M: FreshNames, E>(
         }
         Hit::Miss => {
             let t = build(m)?;
+            // A proof with metavariables may read differently once they are assigned: rebuilt.
+            let draws = if t.has_mvar() {
+                Draws::Always
+            } else {
+                Draws::Unknown
+            };
             with_top(|r| {
                 r.proofs.insert(
                     key,
                     Entry {
                         _keep: keep.iter().map(|o| (*o).clone()).collect(),
                         term: t.clone(),
-                        draws: Draws::Unknown,
+                        draws,
                     },
                 );
                 record_depths(r, &t);

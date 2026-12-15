@@ -809,10 +809,11 @@ fn nat_to_expr(n: &Nat) -> Expr {
 
 /// An `OmegaM Expr` closure running `f` over the Lean values `caps` (the closure's own fixed
 /// arguments, spec 003 FR13).
-fn proof_fn_with(
-    caps: Vec<Obj>,
-    f: impl Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + Send + Sync + 'static,
-) -> Obj {
+fn proof_fn_with<F>(caps: Vec<Obj>, f: F) -> Obj
+where
+    F: Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + Send + Sync + 'static,
+{
+    let f = move |m: &mut OmegaM<'_>, caps: &[Obj]| shared_proof(m, caps, &f);
     // A closure holds at most 15 captures and arguments and an `OmegaM` action takes 10 of
     // them, so more than 5 captures travel in one array.
     if caps.len() <= 5 {
@@ -827,6 +828,25 @@ fn proof_fn_with(
         f(m, &caps).map(|e| e.into_obj())
     })
     .into_obj()
+}
+
+/// `f m caps`, built once per run for the same function, arguments and atoms, and shared
+/// ([`super::proof_cache::memo`]: the linear combinations' proofs, cached by `asLinearCombo`, are
+/// parts of many facts' proofs).
+fn shared_proof<F>(m: &mut OmegaM<'_>, caps: &[Obj], f: &F) -> Result<Expr, Obj>
+where
+    F: Fn(&mut OmegaM<'_>, &[Obj]) -> Result<Expr, Obj> + 'static,
+{
+    let Some(atoms) = super::omega_m::atoms_key(m) else {
+        return f(m, caps);
+    };
+    let key = super::proof_cache::Key::Proof(
+        std::any::TypeId::of::<F>(),
+        caps.iter().map(Obj::addr).collect(),
+        atoms,
+    );
+    let keep: Vec<&Obj> = caps.iter().collect();
+    super::proof_cache::memo(m, key, &keep, |m| f(m, caps))
 }
 
 fn meta_err<T>(r: MetaResult<T>) -> Result<T, Obj> {
