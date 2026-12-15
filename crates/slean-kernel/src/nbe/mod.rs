@@ -286,20 +286,30 @@ fn zeroed_atomics<A: ZeroAtomic>(n: usize) -> Vec<A> {
 /// The constants each expression names, as one more than the largest declaration order
 /// among them (1: none; 0 in the table: not computed yet), shared by the workers. A
 /// worker that checks a declaration after a later one keeps what it learnt only if the
-/// declaration names no constant from its own position on ([`check_export_nbe`]).
-pub struct ConstOrders(Vec<std::sync::atomic::AtomicU32>);
+/// declaration names no constant from its own position on ([`check_export_nbe`]). A literal
+/// names its type, `Nat` or `String`, which its declaration must see (spec 014 FR20).
+pub struct ConstOrders {
+    table: Vec<std::sync::atomic::AtomicU32>,
+    nat: NameId,
+    string: NameId,
+}
 
 impl ConstOrders {
     /// An empty table for the expressions of `store`.
     pub fn new(store: &Frozen) -> ConstOrders {
-        ConstOrders(zeroed_atomics(store.expr_capacity() as usize))
+        let mut l = slean_term::Local::new(store);
+        ConstOrders {
+            table: zeroed_atomics(store.expr_capacity() as usize),
+            nat: l.mk_name_from_dotted("Nat"),
+            string: l.mk_name_from_dotted("String"),
+        }
     }
 
     /// Fills the table in id order (a node's children have lower ids): one sequential pass,
     /// run beside the workers, so that their lookups mostly find the entry.
     pub fn fill(&self, store: &Frozen, env: &crate::env::Env) {
         use std::sync::atomic::Ordering::Relaxed;
-        let t = &self.0;
+        let t = &self.table;
         let order = |c: NameId| env.get(c).map_or(u32::MAX, |c| c.order.saturating_add(1));
         let get = |x: ExprId| t.get(x.0 as usize).map_or(u32::MAX, |a| a.load(Relaxed));
         // Read straight from the store's block when it has one. An entry a worker filled
@@ -317,6 +327,8 @@ impl ConstOrders {
                 ExprView::Let(_, ty, v, b, _) => get(ty).max(get(v)).max(get(b)),
                 ExprView::Proj(s, _, y) => order(s).max(get(y)),
                 ExprView::MData(_, y) => get(y),
+                ExprView::NatSmall(_) | ExprView::NatBig(_) => order(self.nat),
+                ExprView::Str(_) => order(self.string),
                 _ => 1,
             };
             // Children come first in id order, so none is unfilled (0) here.
@@ -328,7 +340,7 @@ impl ConstOrders {
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
         use std::sync::atomic::Ordering::Relaxed;
-        let t = &self.0;
+        let t = &self.table;
         let get = |x: ExprId| t.get(x.0 as usize).map_or(0, |a| a.load(Relaxed));
         if get(e) != 0 {
             return get(e);
@@ -350,6 +362,8 @@ impl ConstOrders {
                 ExprView::Let(_, ty, v, b, _) => (1, [Some(ty), Some(v), Some(b)]),
                 ExprView::Proj(s, _, y) => (order(s), [Some(y), None, None]),
                 ExprView::MData(_, y) => (1, [Some(y), None, None]),
+                ExprView::NatSmall(_) | ExprView::NatBig(_) => (order(self.nat), [None; 3]),
+                ExprView::Str(_) => (order(self.string), [None; 3]),
                 _ => (1, [None; 3]),
             };
             let mut pending = false;
@@ -1019,8 +1033,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.w.string = self.mk_const(n.string, LevelsId::EMPTY);
         self.w.bool_true = self.mk_const(n.bool_true, LevelsId::EMPTY);
         self.w.bool_false = self.mk_const(n.bool_false, LevelsId::EMPTY);
-        let dont_care = self.st.mk_name_from_dotted("dontcare");
-        self.w.dummy = self.mk_const(dont_care, LevelsId::EMPTY);
+        // A placeholder no declaration can be: the anonymous name, which the checkers refuse to
+        // declare, never resolves, never reduces and is defeq only to itself (spec 014 FR20).
+        self.w.dummy = self.mk_const(NameId::ANONYMOUS, LevelsId::EMPTY);
         self.w.sort0 = self.mk_sort(LevelId::ZERO);
         let one = self.st.mk_succ(LevelId::ZERO);
         self.w.sort1 = self.mk_sort(one);
@@ -1756,9 +1771,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         (n.tag == Tag::Const).then_some((NameId(n.a), LevelsId(n.b), k))
     }
 
-    fn is_const(&self, v: V, c: NameId) -> bool {
+    /// Whether `v` is the constant `c` without universe levels.
+    fn is_const0(&self, v: V, c: NameId) -> bool {
         let n = self.node(v);
-        n.tag == Tag::Const && n.a == c.0
+        n.tag == Tag::Const && n.a == c.0 && self.st.levels(LevelsId(n.b)).is_empty()
     }
 
     // -------------------------------------------------------------------------------------

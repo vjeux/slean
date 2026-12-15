@@ -41,6 +41,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
+        crate::builtins::check_not_anonymous(cv.name)?;
+        // A constant the loader holds is declared already, though the check holds its own copy
+        // of the declaration (spec 014 FR20).
+        if L::LOADS
+            && self.env.get(cv.name).is_none()
+            && let Some(loading) = self.loading
+        {
+            match loading.loader().load(cv.name, &mut self.st) {
+                Ok(Some(_)) => {
+                    return reject(format!("already declared '{}'", self.name_str(cv.name)));
+                }
+                Ok(None) => {}
+                Err(m) => {
+                    return crate::tc::decline(format!(
+                        "constant '{}' could not be loaded: {m}",
+                        self.name_str(cv.name)
+                    ));
+                }
+            }
+        }
         if self.decl(cv.name).is_some() {
             return reject(format!("already declared '{}'", self.name_str(cv.name)));
         }
@@ -722,12 +742,13 @@ fn check_nbe_impl<
                         // own types; its constructors' types are checked with its constructors
                         // and recursors hidden, so a block whose types or constructors' types
                         // name one of those (an invalid export) also starts afresh.
-                        let own = u32::from(matches!(decls[k], ExportDecl::Inductive { .. }));
+                        // The types of a block's types name only constants before it: one that
+                        // names the block (an inductive-inductive block, an invalid export) must
+                        // not meet what was learnt about the block's types after it (spec 014 FR20).
                         if latest.is_some_and(|l| k < l)
-                            && (decl_terms(&decls[k])
-                                .iter()
-                                .any(|&e| orders.of(store, env, e) > k as u32 + own)
-                                || names_own_ctor_or_rec(store, &decls[k])
+                            && (decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
+                                orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
+                            }) || names_own_ctor_or_rec(store, &decls[k])
                                 || value_left_out(&decls[k]))
                         {
                             w.reset();
@@ -1015,4 +1036,15 @@ pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
 /// after a later declaration.
 fn value_left_out(d: &ExportDecl) -> bool {
     matches!(d, ExportDecl::Constant(ConstantInfo::Thm(t)) if t.value == ExprId::NONE)
+}
+
+/// How far past its own position the `i`th term of [`decl_terms`] of `d` may name constants
+/// for a worker to keep what it learnt after a later declaration: an inductive block's
+/// constructors and recursors name its types (1), its types' types only the constants before
+/// it (0), as Lean's kernel checks them.
+fn own_ok(d: &ExportDecl, i: usize) -> u32 {
+    match d {
+        ExportDecl::Inductive { types, .. } => u32::from(i >= types.len()),
+        ExportDecl::Constant(_) => 0,
+    }
 }

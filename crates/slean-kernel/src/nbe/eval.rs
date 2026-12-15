@@ -321,10 +321,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some((c, _, k)) = self.const_head(x)
             && let Some(ConstantInfo::Ctor(cv)) = self.decl(c)
             && cv.induct == s
-            && cv.num_params + i < k
+            // In `usize`: an export's projection index can be near `u32::MAX` (spec 014 FR20).
+            && (cv.num_params as usize) + (i as usize) < k as usize
         {
             let args = self.args(x);
-            return Some(args[(cv.num_params + i) as usize]);
+            return Some(args[cv.num_params as usize + i as usize]);
         }
         None
     }

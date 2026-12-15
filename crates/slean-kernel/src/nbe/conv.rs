@@ -193,7 +193,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(r) = self.quick(t, s)? {
             return Ok(r);
         }
-        if (!self.open(t) || self.eager) && self.is_const(s, self.names.bool_true) {
+        // `Bool.true` without universe levels: a constant of that name with levels is another
+        // value (spec 014 FR20).
+        if (!self.open(t) || self.eager) && self.is_const0(s, self.names.bool_true) {
             if self.debug {
                 self.debug_ctx.push("bool-true");
             }
@@ -201,7 +203,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if self.debug {
                 self.debug_ctx.pop();
             }
-            if self.is_const(w, self.names.bool_true) {
+            if self.is_const0(w, self.names.bool_true) {
                 return Ok(true);
             }
         }
@@ -861,8 +863,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     fn string_lit_expansion(&mut self, t: V, s: V) -> R<Option<bool>> {
         if self.tag(t) == Tag::Str
-            && let Some((c, _, 1)) = self.const_head(s)
+            && let Some((c, ls, 1)) = self.const_head(s)
             && c == self.names.string_of_list
+            && self.st.levels(ls).is_empty()
         {
             let e = self.str_to_ctor(t)?;
             let w = self.whnf(e)?;
