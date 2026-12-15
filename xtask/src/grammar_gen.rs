@@ -1355,6 +1355,19 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     if !out.contains("Nat::") && !out.contains(": Nat") {
         out = out.replacen("use lean_obj::{LString, Nat};", "use lean_obj::LString;", 1);
     }
+    // spec 024 FR13: the parsers inside one `parser_fns!` invocation (the module's own declarative
+    // macro), one line each, broken past 120 columns: rustfmt leaves a macro invocation as written.
+    const HEADER_END: &str = "use slean_core::rt::names::name;\n";
+    if let Some(at) = out.find(HEADER_END).map(|i| i + HEADER_END.len())
+        && at < out.len()
+    {
+        let fns = out.split_off(at);
+        out.push_str(PARSER_FNS_MACRO);
+        out.push_str(&format!(
+            "\nparser_fns! {{{}}}\n",
+            crate::grammar_gen_pp::wrap_long_lines_with(&fns, 120, true)
+        ));
+    }
     left_out.extend(
         attr_left_out
             .into_iter()
@@ -1362,6 +1375,16 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     );
     Ok((out, left_out, emitted))
 }
+
+/// spec 024 FR13: the declarative macro a generated parser module's functions are written in.
+const PARSER_FNS_MACRO: &str = "
+/// The module's parsers, laid out one line each by the generator.
+macro_rules! parser_fns {
+    ($($i:item)*) => {
+        $($i)*
+    };
+}
+";
 
 /// A Rust name for parameter `i` named `n`: snake case, or `p{i}` for a macro-generated name
 /// (`a._@.Lean.Parser._hyg.12`).
