@@ -338,6 +338,10 @@ pub const OFF_FEATURES: &[Entry] = &[
         "The language server's fast reports of edits inside one command (spec 006 FR9).",
     ),
     e(
+        "server-collect",
+        "The language server's file worker giving memory back after each reported version (spec 030 FR30).",
+    ),
+    e(
         "repl-header-cache",
         "The REPL's cache of imported headers: every request imports again.",
     ),
