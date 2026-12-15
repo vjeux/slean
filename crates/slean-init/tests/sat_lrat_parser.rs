@@ -14,21 +14,6 @@ use slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::{
 };
 use std::path::PathBuf;
 
-/// Lean's compiled `mkPanicMessageWithDecl`, which this test is linked without: `lratProofToBinary`
-/// panics on a literal past 64 bits (as the generator makes some) and an empty message serves, the
-/// panic's result (`ByteArray`'s default) being what the test compares.
-#[unsafe(no_mangle)]
-pub extern "C" fn l_mkPanicMessageWithDecl(
-    _module: *mut slean_rt::lean::lean_object,
-    _decl: *mut slean_rt::lean::lean_object,
-    _line: *mut slean_rt::lean::lean_object,
-    _col: *mut slean_rt::lean::lean_object,
-    _msg: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    // SAFETY: zero bytes of text, and the runtime's allocator needs no setup in this process.
-    unsafe { slean_rt::lean::lean_mk_string_from_bytes(c"".as_ptr(), 0) }
-}
-
 const DRIVER: &str = r#"import Std.Tactic.BVDecide.LRAT.Parser
 open Std.Tactic.BVDecide.LRAT
 
