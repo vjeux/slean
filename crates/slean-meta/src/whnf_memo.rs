@@ -25,11 +25,11 @@
 //! the context holds. A hit needs `currRecDepth` at most the recorded one, so that it cannot skip
 //! a `maxRecDepth` error.
 //!
-//! Without a heartbeat limit (`maxHeartbeats` 0), or under one while at least an eighth of it is
-//! left (`SLEAN_TUNE=whnf-memo-limited=0`: only without one): a replayed count is the recorded
-//! call's, which an allocation-counted rerun need not match, so near the limit real work decides
-//! where it is hit. A term is recorded only once it was seen making at least
-//! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 8): a cheaper call costs less
+//! Only without a heartbeat limit (`maxHeartbeats` 0): a replayed count is the recorded call's,
+//! which an allocation-counted rerun need not match, so with a limit the memo stays out of the
+//! way of where it is hit. `SLEAN_TUNE=whnf-memo-limited=1` lets it run under a limit too, while
+//! at least an eighth of the limit is left (off by default, for measurements). A term is recorded only once it was seen making at least
+//! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 64): a cheaper call costs less
 //! than its entry.
 //! Entries per thread: two generations of `CAP / 2`, a hit in the old one moving to the young one.
 //! `SLEAN_OFF=whnf-memo` turns it off; `SLEAN_LOG=whnf-memo` reports each thread's counts.
@@ -69,7 +69,7 @@ const EVENT_BUDGET: usize = 1 << 22;
 /// compute much; and not time, which a loaded machine would make decide differently.
 fn min_cost() -> u64 {
     static MIN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work").unwrap_or(8))
+    *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work").unwrap_or(64))
 }
 
 thread_local! {
@@ -614,9 +614,9 @@ fn replayable(a: &Snap, b: &Snap, writes: &[u32; 6], logged: &[u32; 6]) -> bool 
         && a.replaced == b.replaced
 }
 
-/// Whether the call runs without a heartbeat limit (`maxHeartbeats` 0), or with at least an eighth
-/// of its limit left (unless `SLEAN_TUNE=whnf-memo-limited=0`): below that, real work decides where
-/// the limit is hit.
+/// Whether the call runs without a heartbeat limit (`maxHeartbeats` 0), or, with
+/// `SLEAN_TUNE=whnf-memo-limited=1` (off by default), with at least an eighth of its limit left:
+/// below that, real work decides where the limit is hit.
 fn unlimited(m: &MetaM<'_>) -> bool {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().ctx().to_cold();
@@ -625,7 +625,7 @@ fn unlimited(m: &MetaM<'_>) -> bool {
         return true;
     }
     static LIMITED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if !*LIMITED.get_or_init(|| slean_config::tune::<u64>("whnf-memo-limited") != Some(0)) {
+    if !*LIMITED.get_or_init(|| slean_config::tune::<u64>("whnf-memo-limited") == Some(1)) {
         return false;
     }
     let init = cold.init_heartbeats().to_u64().unwrap_or(0);
