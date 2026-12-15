@@ -168,6 +168,13 @@ pub const USAGE: &str =
       toolchain's lib/lean in place of the release's module files (spec 004 FR31);
       --library-src DIR builds it from a release's `src` directory at hand instead (a
       toolchain's `src/lean`).
+      Zero-C (spec 002 FR30): on Linux the default Lean version links Init, Std and Lake compiled
+      from the release's IR by slean's AOT backend (the cold tail, target/slean/lib/
+      libInitStdIR.a), no C of theirs; --c-init-std links Init's and Std's C archives instead (as
+      macOS and Windows still do by default); --cold-tail asks for the cold tail anywhere,
+      --cold-tail-packages P,... adds packages to it (Lake), --cold-tail-ir-from DIR compiles
+      it from a slean-built library's .slean files, --cold-tail-trace records each function's
+      first run (`SLEAN_LOG=cold-tail-trace`).
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
       Linux only: Mach-O executables on Apple Silicon are position-independent).
@@ -243,6 +250,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "pgo-generate",
                 "cold-tail",
                 "cold-tail-trace",
+                "c-init-std",
             ],
         ]
         .concat(),
@@ -284,6 +292,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "library-from-source",
                 "cold-tail",
                 "cold-tail-trace",
+                "c-init-std",
             ],
         ]
         .concat(),
@@ -2576,7 +2585,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // override calls the original where it needs Lake's own (lean-obj-macros `keeps_originals`),
     // and what slean-lake no longer ports is Lake's. With `--cold-tail-packages …,Lake` Lake is in
     // that archive already.
-    let lake_in_cold_tail = args.has("cold-tail")
+    let lake_in_cold_tail = cold_tail_on(args, minor)
         && crate::cold_tail::packages(args.value("cold-tail-packages"))
             .iter()
             .any(|p| p == "Lake");
@@ -2619,7 +2628,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let link_file = out.join("link-args.txt");
     let mut text = link.join("\n") + "\n";
     // spec 002 FR30: Init and Std compiled from their IR in place of their C archives.
-    if args.has("cold-tail") {
+    if cold_tail_on(args, minor) {
         let pkgs = crate::cold_tail::packages(args.value("cold-tail-packages"));
         let archive = crate::cold_tail::build(
             &out,
@@ -2638,6 +2647,19 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     write_if_changed(&link_file, &text)?;
     eprintln!("stdlib: wrote {}", link_file.display());
     Ok(link_file)
+}
+
+/// spec 002 FR30: whether Init and Std are linked compiled from their IR (the cold tail) in place of
+/// their C archives: with `--cold-tail`, and by default for the default Lean version on Linux
+/// (vjeux, Dec 15: zero-C, the C-linked build only with `--c-init-std`). macOS and Windows keep
+/// the C archives by default until the cold tail is measured there.
+fn cold_tail_on(args: &Args, minor: slean_version::LeanMinor) -> bool {
+    args.has("cold-tail") || (cold_tail_default(minor) && !args.has("c-init-std"))
+}
+
+/// Whether [`cold_tail_on`] holds without a flag: the default Lean version on Linux.
+fn cold_tail_default(minor: slean_version::LeanMinor) -> bool {
+    minor.is_default() && cfg!(target_os = "linux")
 }
 
 /// The linker the link-argument files are for (spec 035 FR7, FR11): GNU ld or lld on Linux,
@@ -3160,6 +3182,27 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 002 FR30: zero-C is the default build of the default Lean version on Linux;
+    /// `--c-init-std` links the C archives instead; another Lean version keeps them unless
+    /// `--cold-tail` asks.
+    #[test]
+    fn the_cold_tail_is_the_default_linux_build() {
+        use slean_version::LeanMinor;
+        let args =
+            |v: &[&str]| crate::util::Args::parse(v.iter().map(|s| s.to_string()), &[]).unwrap();
+        let linux = cfg!(target_os = "linux");
+        assert_eq!(super::cold_tail_on(&args(&[]), LeanMinor::V4_36), linux);
+        assert!(!super::cold_tail_on(
+            &args(&["--c-init-std"]),
+            LeanMinor::V4_36
+        ));
+        assert!(!super::cold_tail_on(&args(&[]), LeanMinor::V4_37));
+        assert!(super::cold_tail_on(
+            &args(&["--cold-tail"]),
+            LeanMinor::V4_37
+        ));
+    }
+
     /// spec 036 FR4: another Lean version's initFn aliases reach each linker in its own form: a linker
     /// script for GNU ld and lld, an alias list for Apple's ld64, which takes no linker script (the
     /// v4.35 macOS release build of Dec 15 failed on `-T`).
