@@ -191,6 +191,9 @@ pub struct Checker<'a, C = Kernel> {
     pub lparams: Option<Vec<NameId>>,
     /// Safety of the declaration being checked.
     pub safety: DefinitionSafety,
+    /// Lean v4.36.0's order in `inductive_reduce_rec`, the major premise reduced before structure
+    /// eta, for the terms a query returns (spec 014 FR29); otherwise eta first, as Lean's master.
+    pub v4_36_rec_order: bool,
     eager_reduce: bool,
     infer_cache: [FxHashMap<u32, ExprId>; 2],
     whnf_core_cache: FxHashMap<u32, ExprId>,
@@ -317,6 +320,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             fvar_cache: FxHashMap::default(),
             lparams: None,
             safety: DefinitionSafety::Safe,
+            v4_36_rec_order: false,
             eager_reduce: false,
             infer_cache: [FxHashMap::default(), FxHashMap::default()],
             whnf_core_cache: FxHashMap::default(),
@@ -1107,6 +1111,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// parameters (`check`).
     pub fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
         let saved = self.lparams.replace(lparams.to_vec());
+        let r = self.infer_core(e, false);
+        self.lparams = saved;
+        r
+    }
+
+    /// `check_ignore_undefined_universes` (`Kernel.check`, spec 014 FR29): checks `e` and returns its
+    /// type, with every universe parameter allowed.
+    pub fn check_ignore_undefined_universes(&mut self, e: ExprId) -> R<ExprId> {
+        let saved = self.lparams.take();
         let r = self.infer_core(e, false);
         self.lparams = saved;
         r
@@ -1958,6 +1971,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit) && f.has_eta {
                 major = self.to_cnstr_when_eta(induct, major, cheap_rec, cheap_proj)?;
+            }
+        } else if self.v4_36_rec_order {
+            // Lean v4.36.0 (`inductive_reduce_rec`, src/kernel/inductive.h): the major premise reduced
+            // first, then structure eta for one that is not a constructor application or a literal.
+            if rec_val.k {
+                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
+            }
+            major = self.whnf_major(major, cheap_rec, cheap_proj)?;
+            if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit)
+                && let Some(induct) = self.major_induct(rec_val)
+            {
+                major =
+                    self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
             }
         } else {
             if rec_val.k {

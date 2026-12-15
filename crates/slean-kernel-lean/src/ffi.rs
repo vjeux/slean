@@ -8,6 +8,7 @@ use crate::environment::Environment;
 use crate::exception::{R, except_ok};
 use crate::interrupt::Scopes;
 use crate::local_ctx::LocalCtx;
+use crate::nbe_bridge::Query;
 use crate::obj::Obj;
 use crate::obj::ObjExt as _;
 use crate::type_checker::TypeChecker;
@@ -214,13 +215,41 @@ fn with_type_checker(env: Obj, lctx: Obj, f: impl FnOnce(&mut TypeChecker) -> R<
     r
 }
 
+/// spec 014 FR29: slean-kernel's answer to a query, if it gives one ([`nbe_bridge::kernel_query`]).
+fn fast_query(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Option<Obj> {
+    let kenv = to_kernel_env(elab_env);
+    crate::nbe_bridge::kernel_query(&kenv, lctx, q, args)
+}
+
+/// The answer to a query: slean-kernel's `fast` with the fast kernel deciding; the reference's
+/// otherwise (with `SLEAN_DEBUG=fast-kernel-check`, held against slean-kernel's).
+fn answer(q: Query, fast: Option<Obj>, reference: impl FnOnce() -> Obj) -> Obj {
+    match crate::nbe_bridge::mode() {
+        crate::nbe_bridge::Mode::Nbe => {
+            if let Some(v) = fast {
+                return except_ok(&v);
+            }
+        }
+        crate::nbe_bridge::Mode::Shadow => {
+            let r = reference();
+            crate::nbe_bridge::compare_query(q, fast.as_ref(), &r);
+            return r;
+        }
+        crate::nbe_bridge::Mode::Off => {}
+    }
+    crate::nbe_bridge::census(|| (q.label().into(), "entry".into()));
+    reference()
+}
+
 /// `Kernel.isDefEq (env : Environment) (lctx : LocalContext) (a b : Expr) : Except
 /// Kernel.Exception Bool` (all arguments owned).
 pub fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
     crate::initialize();
-    crate::nbe_bridge::census(|| ("Kernel.isDefEq".into(), "entry".into()));
-    with_type_checker(obj_env, lctx, move |tc| {
-        tc.is_def_eq(&a, &b).map(|v| Obj::boxed(usize::from(v)))
+    let fast = fast_query(&obj_env, &lctx, Query::IsDefEq, &[&a, &b]);
+    answer(Query::IsDefEq, fast, || {
+        with_type_checker(obj_env, lctx, move |tc| {
+            tc.is_def_eq(&a, &b).map(|v| Obj::boxed(usize::from(v)))
+        })
     })
 }
 
@@ -228,17 +257,21 @@ pub fn kernel_is_def_eq(obj_env: Obj, lctx: Obj, a: Obj, b: Obj) -> Obj {
 /// Expr` (all arguments owned).
 pub fn kernel_whnf(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
-    crate::nbe_bridge::census(|| ("Kernel.whnf".into(), "entry".into()));
-    with_type_checker(obj_env, lctx, move |tc| tc.whnf(&a))
+    let fast = fast_query(&obj_env, &lctx, Query::Whnf, &[&a]);
+    answer(Query::Whnf, fast, || {
+        with_type_checker(obj_env, lctx, move |tc| tc.whnf(&a))
+    })
 }
 
 /// `Kernel.check (env : Environment) (lctx : LocalContext) (e : Expr) : Except Kernel.Exception
 /// Expr` (all arguments owned).
 pub fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
     crate::initialize();
-    crate::nbe_bridge::census(|| ("Kernel.check".into(), "entry".into()));
-    with_type_checker(obj_env, lctx, move |tc| {
-        tc.check_ignore_undefined_universes(&a)
+    let fast = fast_query(&obj_env, &lctx, Query::Check, &[&a]);
+    answer(Query::Check, fast, || {
+        with_type_checker(obj_env, lctx, move |tc| {
+            tc.check_ignore_undefined_universes(&a)
+        })
     })
 }
 

@@ -470,6 +470,13 @@ struct Dec<'s, B: TermsMut> {
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
     queued: FxHashSet<NameId>,
+    /// The objects the decoded terms came from, by term: a query (`Kernel.whnf` and its kin) gives
+    /// them back for the terms it returns ([`kernel_query`]).
+    by_id: Option<FxHashMap<ExprId, Obj>>,
+    /// Decoding a query's terms ([`kernel_query`]): a free variable is one of its context's (in
+    /// `m.fvars`, the checker's own variables), and metadata, which the store's terms do not keep, is
+    /// the reference's ([`Dec::unsupported`]).
+    query: bool,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -484,6 +491,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             unsupported: None,
             pending: Vec::new(),
             queued: FxHashSet::default(),
+            by_id: None,
+            query: false,
         }
     }
 
@@ -626,10 +635,18 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 ExprKind::BVar => ExprView::BVar(self.index(bvar_idx(e))),
                 ExprKind::FVar => {
                     let n = self.name(fvar_name(e));
+                    if self.query && !self.m.fvars.contains_key(&n) {
+                        self.unsupported.get_or_insert(UNKNOWN_FVAR);
+                    }
                     let next = self.m.fvars.len() as u32;
                     ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
                 }
-                ExprKind::MVar => ExprView::MVar(self.name(mvar_name(e))),
+                ExprKind::MVar => {
+                    if self.query {
+                        self.unsupported.get_or_insert(QUERY_MVAR);
+                    }
+                    ExprView::MVar(self.name(mvar_name(e)))
+                }
                 ExprKind::Sort => ExprView::Sort(self.level(sort_level(e))),
                 ExprKind::Const => {
                     let n = self.name(const_name(e));
@@ -686,6 +703,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     }
                 }
                 ExprKind::MData => {
+                    if self.query {
+                        self.unsupported.get_or_insert(QUERY_MDATA);
+                    }
                     // The kernel reads through metadata: its contents never matter.
                     let m = match self.m.mdata {
                         Some(m) => m,
@@ -713,6 +733,9 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 if !self.scratch {
                     self.m.retain(e);
                 }
+            }
+            if let Some(t) = &mut self.by_id {
+                t.entry(id).or_insert_with(|| e.clone());
             }
             done.push(id);
         }
@@ -1626,6 +1649,15 @@ fn decode_own_into(
 /// Why a check whose terms hold a natural number literal with a negative number is the
 /// reference's ([`Dec::unsupported`]).
 const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
+/// Why a query whose terms hold a free variable its context does not declare is the reference's
+/// (which reports it).
+const UNKNOWN_FVAR: &str = "a free variable outside the context";
+/// Why a query whose terms hold metadata is the reference's: the store's terms do not keep it, and
+/// the term returned would not be the reference's.
+const QUERY_MDATA: &str = "metadata in a query";
+/// Why a query whose terms hold a metavariable is the reference's (which reports it, or reduces
+/// around it).
+const QUERY_MVAR: &str = "a metavariable in a query";
 /// Why a check whose terms hold a name with a number past 2^64 is the reference's
 /// ([`Dec::unsupported`]).
 const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
@@ -1747,6 +1779,18 @@ fn decode_with<B: TermsMut>(
             known.builtins = false;
         }
     }
+    bring_base(env, dec, known, skip)
+}
+
+/// The rest of [`decode_with`], and what a query decodes ([`decode_query`]): the constants
+/// slean-kernel builds terms with and those earlier checks loaded, into the store, but those of
+/// `skip` (the names the declaration declares).
+fn bring_base<B: TermsMut>(
+    env: &Environment,
+    dec: &mut Dec<'_, B>,
+    known: &mut Known,
+    skip: FxHashSet<NameId>,
+) -> Result<FxHashSet<NameId>, Verdict> {
     // spec 014 FR15: the constants the declaration names are loaded when its check first needs one
     // ([`Loader`], inductive blocks' through slean-kernel's reference port): only the constants
     // slean-kernel builds terms with, and those earlier checks loaded, are decoded here, without
@@ -1998,6 +2042,9 @@ struct Enc<'t, T: Terms> {
     names: FxHashMap<NameId, Obj>,
     levels: FxHashMap<LevelId, Obj>,
     exprs: FxHashMap<ExprId, Obj>,
+    /// The objects of the free variables a query's answer may hold, by the checker's variable
+    /// ([`kernel_query`]).
+    fvars: FxHashMap<u32, Obj>,
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2007,6 +2054,7 @@ impl<'t, T: Terms> Enc<'t, T> {
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
+            fvars: FxHashMap::default(),
         }
     }
 
@@ -2151,6 +2199,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                     let s = self.name(s);
                     mk_proj(&s, &Nat::from_u64(u64::from(i)), &get(&self.exprs, x)?)
                 }
+                ExprView::FVar(FVarId(i)) => self.fvars.get(&i)?.clone(),
                 _ => return None,
             };
             self.exprs.insert(e, o);
@@ -2260,47 +2309,8 @@ fn prepare(
     Result<FxHashSet<NameId>, Verdict>,
     Option<Vec<ConstantInfo>>,
 ) {
-    // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
-    if known.epoch != regions_epoch() {
-        *known = Known::new(known.theorems);
-    }
-    // A store holds the constants of one set of imports: a check uses an imported constant it
-    // holds without asking the environment for it, so an environment of other imports (another
-    // `importModules` or `mkEmptyEnvironment`: the REPL, a program's own environments) starts
-    // afresh (spec 014 FR15).
-    let imports = env.imports_identity();
-    if !known
-        .imports
-        .as_ref()
-        .is_some_and(|i| i.get().ptr_eq(&imports))
-    {
-        *known = Known::new(known.theorems);
-        known.imports = Some(lean_obj::Shared::new(imports));
-    }
-    // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
-    // one may hold others under their names, which are loaded when needed.
-    if !known.locals.is_empty() {
-        for id in std::mem::take(&mut known.locals) {
-            if known.objs.remove(&id).is_some() {
-                known.env.hide(id);
-            }
-        }
-        known.builtins = false;
-    }
     let t0 = Instant::now();
-    let store = match known.store.take().map(Frozen::thaw) {
-        Some(Ok(s)) => s,
-        _ => {
-            *known = Known::new(known.theorems);
-            known
-                .store
-                .take()
-                .expect("a new store")
-                .thaw()
-                .ok()
-                .expect("a heap store thaws")
-        }
-    };
+    let store = thaw_for(known, env);
     let t_thaw = t0.elapsed();
     let decoded = decode(env, d, kind, &store, known);
     let t_decode = t0.elapsed();
@@ -2329,6 +2339,51 @@ fn prepare(
         ])
     });
     (decoded, expected)
+}
+
+/// `known`'s store, thawed for a check in `env`: started afresh when regions were freed since or `env`
+/// is of other imports, this file's constants the last check decoded dropped.
+fn thaw_for(known: &mut Known, env: &Environment) -> Store {
+    // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
+    if known.epoch != regions_epoch() {
+        *known = Known::new(known.theorems);
+    }
+    // A store holds the constants of one set of imports: a check uses an imported constant it
+    // holds without asking the environment for it, so an environment of other imports (another
+    // `importModules` or `mkEmptyEnvironment`: the REPL, a program's own environments) starts
+    // afresh (spec 014 FR15).
+    let imports = env.imports_identity();
+    if !known
+        .imports
+        .as_ref()
+        .is_some_and(|i| i.get().ptr_eq(&imports))
+    {
+        *known = Known::new(known.theorems);
+        known.imports = Some(lean_obj::Shared::new(imports));
+    }
+    // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
+    // one may hold others under their names, which are loaded when needed.
+    if !known.locals.is_empty() {
+        for id in std::mem::take(&mut known.locals) {
+            if known.objs.remove(&id).is_some() {
+                known.env.hide(id);
+            }
+        }
+        known.builtins = false;
+    }
+    match known.store.take().map(Frozen::thaw) {
+        Some(Ok(s)) => s,
+        _ => {
+            *known = Known::new(known.theorems);
+            known
+                .store
+                .take()
+                .expect("a new store")
+                .thaw()
+                .ok()
+                .expect("a heap store thaws")
+        }
+    }
 }
 
 /// What slean-kernel makes of an inductive declaration when it decides.
@@ -2477,6 +2532,235 @@ pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
         }
     }
     env.add(d, false)
+}
+
+/// What `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` ask of the kernel (spec 014 FR29).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Query {
+    Whnf,
+    IsDefEq,
+    Check,
+}
+
+impl Query {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Query::Whnf => "Kernel.whnf",
+            Query::IsDefEq => "Kernel.isDefEq",
+            Query::Check => "Kernel.check",
+        }
+    }
+}
+
+/// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` (`q` of `args` in the local
+/// context `lctx`, over the kernel environment `env`) answered by slean-kernel's reference port as
+/// the reference kernel's `type_checker` answers them: a term (Lean's objects, the original ones for
+/// the parts that came from `args` or `lctx`) or a `Bool`. `None` when the query is the
+/// reference's: with `SLEAN_KERNEL=ref`, a metavariable or metadata in the terms it reads, a free
+/// variable `lctx` does not declare, an error (the reference's exception and message stand), a
+/// decline, or an answer slean-term's terms cannot give back.
+pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj]) -> Option<Obj> {
+    if mode() == Mode::Off || args.iter().any(|a| crate::expr::has_mvar(a)) {
+        return None;
+    }
+    let decls = query_decls(lctx, args)?;
+    with_known(|known| {
+        let store = thaw_for(known, env);
+        let based = decode_query(env, &store, known);
+        known.store = Some(store.freeze());
+        based.ok()?;
+        let frozen = known.store.as_ref()?;
+        let skip = FxHashSet::default();
+        let loading = slean_kernel::Loading::new(Loader::new(
+            env,
+            known.theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+        ));
+        let theorems = known.theorems;
+        let env_ref = &known.env;
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        let run = || -> Option<Obj> {
+            if room < slean_kernel::tc::STACK_MARGIN {
+                return None;
+            }
+            let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
+            tc.set_stack_room(room);
+            tc.begin_declaration(None, td::DefinitionSafety::Safe);
+            // The reference's terms: its order of reduction where the fast kernel's differs.
+            tc.v4_36_rec_order = true;
+            let mut memo = Memo::default();
+            let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
+            let mut fvars: FxHashMap<u32, Obj> = FxHashMap::default();
+            // The context's declarations as the checker's own variables, in the context's order.
+            for d in &decls {
+                let (fv, name, ty, value) = {
+                    let mut dec = Dec::new(&mut tc.st, std::mem::take(&mut memo), theorems);
+                    dec.scratch = true;
+                    dec.query = true;
+                    dec.by_id = Some(std::mem::take(&mut by_id));
+                    let ty = dec.expr(d.get_type());
+                    let value = d.get_value().map(|v| dec.expr(&v));
+                    let name = dec.name(d.get_user_name());
+                    let fv = dec.name(d.get_name());
+                    if dec.unsupported.is_some() {
+                        return None;
+                    }
+                    by_id = dec.by_id.take().unwrap_or_default();
+                    memo = std::mem::take(&mut dec.m);
+                    (fv, name, ty, value)
+                };
+                let i = tc.lctx.len() as u32;
+                match value {
+                    Some(v) => tc.mk_let_decl(name, ty, v),
+                    None => tc.mk_local_decl(name, ty, tbinder(d.get_info())),
+                };
+                memo.fvars.insert(fv, i);
+                fvars.insert(i, d.mk_ref());
+            }
+            let ids: Vec<ExprId> = {
+                let mut dec = Dec::new(&mut tc.st, memo, theorems);
+                dec.scratch = true;
+                dec.query = true;
+                dec.by_id = Some(std::mem::take(&mut by_id));
+                let ids = args.iter().map(|a| dec.expr(a)).collect();
+                if dec.unsupported.is_some() {
+                    return None;
+                }
+                by_id = dec.by_id.take().unwrap_or_default();
+                ids
+            };
+            let answer = match q {
+                Query::Whnf => tc.whnf(ids[0]).ok().map(Ok),
+                Query::Check => tc.check_ignore_undefined_universes(ids[0]).ok().map(Ok),
+                Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).ok().map(Err),
+            }?;
+            match answer {
+                Ok(e) => {
+                    let mut enc = Enc::new(&tc.st);
+                    enc.exprs = by_id;
+                    enc.fvars = fvars;
+                    enc.expr(e)
+                }
+                Err(b) => Some(Obj::boxed(usize::from(b))),
+            }
+        };
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        // The imported constants the query loaded go to the store before the next check.
+        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+        let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        drop(loading);
+        known.keep_loaded(imported, fresh, asked);
+        r.ok().flatten()
+    })
+}
+
+/// slean-term's binder information for Lean's.
+fn tbinder(bi: BinderInfo) -> TBinderInfo {
+    match bi {
+        BinderInfo::Default => TBinderInfo::Default,
+        BinderInfo::Implicit => TBinderInfo::Implicit,
+        BinderInfo::StrictImplicit => TBinderInfo::StrictImplicit,
+        BinderInfo::InstImplicit => TBinderInfo::InstImplicit,
+    }
+}
+
+/// The declarations of `lctx` that `args` name, with those their types and values name, in the
+/// context's order; `None` when one is not `lctx`'s (the reference reports it).
+fn query_decls(lctx: &Obj, args: &[&Obj]) -> Option<Vec<crate::local_ctx::LocalDecl>> {
+    let l = crate::local_ctx::LocalCtx::from_obj(lctx.clone());
+    let mut found: Vec<(u64, crate::local_ctx::LocalDecl)> = Vec::new();
+    let mut names: Vec<Obj> = Vec::new();
+    let mut seen: FxHashSet<usize> = FxHashSet::default();
+    let mut todo: Vec<Obj> = args.iter().map(|a| (*a).clone()).collect();
+    while let Some(root) = todo.pop() {
+        let mut stack = vec![root];
+        while let Some(e) = stack.pop() {
+            if !crate::expr::has_fvar(&e) || !seen.insert(e.addr()) {
+                continue;
+            }
+            match expr_kind(&e) {
+                ExprKind::FVar => {
+                    let n = fvar_name(&e);
+                    if names.iter().any(|m| crate::name::name_eq(m, n)) {
+                        continue;
+                    }
+                    names.push(n.clone());
+                    let d = l.find_local_decl(n)?;
+                    let k = Nat::view(d.0.field(0));
+                    if !k.is_small() {
+                        return None;
+                    }
+                    todo.push(d.get_type().clone());
+                    if let Some(v) = d.get_value() {
+                        todo.push(v);
+                    }
+                    found.push((k.get_small_value() as u64, d));
+                }
+                ExprKind::App => stack.extend([app_fn(&e).clone(), app_arg(&e).clone()]),
+                ExprKind::Lambda | ExprKind::Pi => {
+                    stack.extend([binding_domain(&e).clone(), binding_body(&e).clone()])
+                }
+                ExprKind::Let => stack.extend([
+                    let_type(&e).clone(),
+                    let_value(&e).clone(),
+                    let_body(&e).clone(),
+                ]),
+                ExprKind::MData => stack.push(mdata_expr(&e).clone()),
+                ExprKind::Proj => stack.push(proj_expr(&e).clone()),
+                _ => {}
+            }
+        }
+    }
+    found.sort_by_key(|(k, _)| *k);
+    Some(found.into_iter().map(|(_, d)| d).collect())
+}
+
+/// What a query decodes into the store before its terms ([`bring_base`]: the constants
+/// slean-kernel builds terms with, and those earlier checks loaded).
+fn decode_query(
+    env: &Environment,
+    store: &Store,
+    known: &mut Known,
+) -> Result<FxHashSet<NameId>, Verdict> {
+    let mut b = store.builder();
+    let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
+    dec.values = false;
+    let r = bring_base(env, &mut dec, known, FxHashSet::default());
+    known.memo = std::mem::take(&mut dec.m);
+    b.give_back();
+    r
+}
+
+/// spec 014 FR29: with `SLEAN_DEBUG=fast-kernel-check`, a query slean-kernel answered and the
+/// reference's answer `reference` (an `Except`), a different answer reported as a disagreement.
+pub(crate) fn compare_query(q: Query, fast: Option<&Obj>, reference: &Obj) {
+    let Some(fast) = fast else {
+        return;
+    };
+    let same = reference.obj_tag() == 1 && {
+        let r = reference.field(0);
+        match q {
+            Query::IsDefEq => r.unbox() == fast.unbox(),
+            Query::Whnf | Query::Check => crate::instantiate::is_equal(r, fast),
+        }
+    };
+    if !same {
+        log_line(&format!(
+            "slean-kernel disagreement: {} reference={} fast=answer",
+            q.label(),
+            if reference.obj_tag() == 1 {
+                "another answer"
+            } else {
+                "exception"
+            }
+        ));
+    }
 }
 
 /// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
