@@ -2376,8 +2376,14 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // spec 002 FR30: Init and Std compiled from their IR in place of their C archives.
     if args.has("cold-tail") {
         let pkgs = crate::cold_tail::packages(args.value("cold-tail-packages"));
-        let archive =
-            crate::cold_tail::build(&out, &crate::cold_tail::lib_lean()?, &pkgs, &ar, jobs)?;
+        let archive = crate::cold_tail::build(
+            &out,
+            &crate::cold_tail::lib_lean()?,
+            &pkgs,
+            Some(&ported),
+            &ar,
+            jobs,
+        )?;
         text = crate::cold_tail::replace_archives(&text, &archive, &pkgs);
     }
     write_if_changed(&link_file, &text)?;

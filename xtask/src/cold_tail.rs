@@ -27,7 +27,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_else(|| root.join("target/slean"));
     let ar = args.value("ar").unwrap_or("ar").to_string();
     let pkgs = packages(args.value("packages"));
-    let archive = build(&out, &lib_lean()?, &pkgs, &ar, util::jobs(&args))?;
+    // Standalone, the swapped modules are those with files in `orig/` (stdlib's build passes its own).
+    let archive = build(&out, &lib_lean()?, &pkgs, None, &ar, util::jobs(&args))?;
     eprintln!("cold-tail: {}", archive.display());
     Ok(())
 }
@@ -85,9 +86,18 @@ pub fn package_modules(lib_lean: &Path, pkgs: &[String]) -> Vec<String> {
 /// The symbols a ported module's original defines as `slean_lean_<symbol>`: those stdlib's
 /// objcopy options weaken (functions and zero-initialized data, aliased) and its `.syms` map
 /// renames (initialized data), by module (spec 002 DEC-8).
-pub fn renames(orig: &Path, modules: &[String]) -> BTreeMap<String, BTreeMap<String, String>> {
+pub fn renames(
+    orig: &Path,
+    modules: &[String],
+    ported: Option<&BTreeSet<&str>>,
+) -> BTreeMap<String, BTreeMap<String, String>> {
     let mut out = BTreeMap::new();
     for m in modules {
+        // Only the modules swapped in this build: a module swapped once and no longer leaves its
+        // files in `orig/`, and its definitions must keep their own names.
+        if ported.is_some_and(|p| !p.contains(m.as_str())) {
+            continue;
+        }
         let mut map = BTreeMap::new();
         if let Ok(text) = std::fs::read_to_string(orig.join(format!("{m}.objcopy"))) {
             for w in text.split_whitespace() {
@@ -148,6 +158,7 @@ pub fn build(
     out: &Path,
     lib_lean: &Path,
     pkgs: &[String],
+    ported: Option<&BTreeSet<&str>>,
     ar: &str,
     jobs: usize,
 ) -> Result<PathBuf, String> {
@@ -158,7 +169,7 @@ pub fn build(
             lib_lean.display()
         ));
     }
-    let renamed = renames(&out.join("lib").join("orig"), &modules);
+    let renamed = renames(&out.join("lib").join("orig"), &modules, ported);
     let mut irs = vec![];
     for m in &modules {
         let p = lib_lean.join(format!("{}.ir", m.replace('.', "/")));
@@ -286,13 +297,18 @@ mod tests {
         )
         .unwrap();
         std::fs::write(d.join("Std.P.syms"), "l_Std_P_c slean_lean_l_Std_P_c\n").unwrap();
-        let r = renames(&d, &["Std.P".into(), "Std.Q".into()]);
+        let r = renames(&d, &["Std.P".into(), "Std.Q".into()], None);
         assert_eq!(r.len(), 1);
         let p = &r["Std.P"];
         assert_eq!(p["initialize_Std_P"], "slean_lean_initialize_Std_P");
         assert_eq!(p["l_Std_P_f"], "slean_lean_l_Std_P_f");
         assert_eq!(p["l_Std_P_c"], "slean_lean_l_Std_P_c");
         assert_eq!(p.len(), 3);
+        // spec 002 FR30: stdlib's build passes the modules it swaps now; files left in `orig/` by a
+        // module swapped once (elaborator core's Init.Prelude, Dec 14: 520 undefined symbols) rename
+        // nothing.
+        let swapped: BTreeSet<&str> = ["Std.Q"].into_iter().collect();
+        assert!(renames(&d, &["Std.P".into(), "Std.Q".into()], Some(&swapped)).is_empty());
         let _ = std::fs::remove_dir_all(&d);
     }
 
