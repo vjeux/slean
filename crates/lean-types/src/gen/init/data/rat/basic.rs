@@ -13,5 +13,9 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Hashable, lean_derive::DecidableEq)]
+    #[lean(name = "Rat", rust = crate::init::data::rat::basic::Rat, structure)]
+    #[lean(raw = num)]
+    #[lean(raw = den)]
     pub struct Rat;
 }

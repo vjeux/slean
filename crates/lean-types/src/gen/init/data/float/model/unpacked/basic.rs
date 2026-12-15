@@ -17,5 +17,15 @@ lean_inductive! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Float.Model.UnpackedFloat", rust = crate::init::data::float::model::unpacked::basic::UnpackedFloat, inductive)]
+    #[lean(ctor = "infinity", variant = Infinity, mk = <crate::init::data::float::model::unpacked::basic::UnpackedFloat as crate::init::data::float::model::unpacked::basic::UnpackedFloatApi>::infinity(sign), fields(sign: crate::init::data::float::model::unpacked::sign::Sign = "sign"))]
+    #[lean(reprctor = "Float.Model.UnpackedFloat.infinity", variant = Infinity, args(sign))]
+    #[lean(ctor = "notANumber", variant = NotANumber, mk = <crate::init::data::float::model::unpacked::basic::UnpackedFloat as crate::init::data::float::model::unpacked::basic::UnpackedFloatApi>::not_a_number(), fields())]
+    #[lean(reprctor = "Float.Model.UnpackedFloat.notANumber", variant = NotANumber, args())]
+    #[lean(ctor = "zero", variant = Zero, mk = <crate::init::data::float::model::unpacked::basic::UnpackedFloat as crate::init::data::float::model::unpacked::basic::UnpackedFloatApi>::zero(sign), fields(sign: crate::init::data::float::model::unpacked::sign::Sign = "sign"))]
+    #[lean(reprctor = "Float.Model.UnpackedFloat.zero", variant = Zero, args(sign))]
+    #[lean(ctor = "finite", variant = Finite, mk = <crate::init::data::float::model::unpacked::basic::UnpackedFloat as crate::init::data::float::model::unpacked::basic::UnpackedFloatApi>::finite(sign, mantissa, exponent), fields(sign: crate::init::data::float::model::unpacked::sign::Sign = "sign", mantissa: lean_obj::Nat = "mantissa", exponent: lean_obj::Int = "exponent"))]
+    #[lean(reprctor = "Float.Model.UnpackedFloat.finite", variant = Finite, args(sign, mantissa, exponent, _))]
     pub struct UnpackedFloat;
 }
