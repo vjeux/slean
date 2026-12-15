@@ -78,3 +78,5 @@ slean reads its settings from `SLEAN_*` variables, which stock Lean ignores:
 Lean v4.37's experimental `LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS=true` (the language server reads memory-backed `.ilean.mmap` files) is not supported: the server reads each `.ilean` itself, with the same references, and prints no summary of failed memory-backed loads.
 
 slean's Lean v4.33 and v4.34 toolchains elaborate `do` blocks with v4.35's rules for the experimental intrinsic-verification syntax: the loop clauses (`invariant`, which v4.35 renamed `doLoopInvariant` and extended with `decreasing`) and v4.35's `erased` mutable variables. Ordinary `do` blocks elaborate as in those versions.
+
+slean's Lean v4.33–v4.35 toolchains elaborate opt-in Verso doc strings (`set_option doc.verso true`) with v4.36's Verso doc-string elaborator and attributes (`doc_role`, `doc_directive`, `doc_code_block`, `doc_command` and their suggestion and builtin forms), which v4.36 rewrote over its new Verso parser. Markdown doc strings, the default, are unaffected.

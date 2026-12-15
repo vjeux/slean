@@ -1427,6 +1427,9 @@ pub fn given_instance(m: &mut DocM<'_>, show: u8, xs: Obj) -> R<Inl> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1352"
 )]
 pub fn suggest_name(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     suggest_name_r(m, code.clone()).map(suggestions)
 }
 /// `suggestTactic`.
@@ -1438,6 +1441,9 @@ pub fn suggest_name(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1428"
 )]
 pub fn suggest_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     suggest_tactic_r(m, code.clone()).map(suggestions)
 }
 /// `suggestCat`.
@@ -1449,6 +1455,9 @@ pub fn suggest_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1508"
 )]
 pub fn suggest_cat(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     suggest_cat_r(m, code.clone()).map(suggestions)
 }
 /// `suggestSyntax`.
@@ -1460,6 +1469,9 @@ pub fn suggest_cat(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1520"
 )]
 pub fn suggest_syntax(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     suggest_syntax_r(m, code.clone()).map(suggestions)
 }
 /// `suggestModule`.
@@ -1471,6 +1483,9 @@ pub fn suggest_syntax(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1541"
 )]
 pub fn suggest_module(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     suggest_module_r(m, code.clone()).map(suggestions)
 }
 
@@ -1589,6 +1604,9 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1445"
 )]
 pub fn suggest_conv_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code(code);
     let ok = lean_obj::except::try_catch(
         m,
@@ -1944,6 +1962,9 @@ names! {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1337"
 )]
 pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -> R<Inl> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let content = LArray::<TSyntax>::from_obj(content);
     let dom_str = ds::name_to_string(&slean_init::core_data::init::prelude::syntax_get_id(
         domain.raw(),
@@ -1988,6 +2009,9 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
     lean_src = "Lean/Elab/DocString/Builtin.lean:1370"
 )]
 pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let stx = parse_verso_code(m, parser_fn(contents::given_contents), code)?;
     if slean_init::core_data::init::prelude::syntax_is_missing(&at(&at(&stx, 1), 1))
         && slean_init::core_data::init::prelude::syntax_is_missing(&at(&at(&stx, 2), 1))
@@ -2009,6 +2033,9 @@ pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1463"
 )]
 pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::parser::types::ParserApi;
     let yes = || suggestions(LArray::from_vec(vec![code_suggestion(ATTR_ROLE.get())]));
     // `Some(r)`: the function returns `r`; `None`: the attempt failed.
@@ -2066,6 +2093,9 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     lean_src = "Lean/Elab/DocString/Builtin.lean:1489"
 )]
 pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::parser::types::ParserApi;
     let ok = lean_obj::except::try_catch(
         m,
@@ -2239,6 +2269,9 @@ fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean:
     lean_src = "Lean/Elab/DocString/Builtin.lean:1380"
 )]
 pub fn suggest_lean(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let ok = lean_obj::except::try_catch(
         m,
         |m| {
@@ -2280,6 +2313,9 @@ pub fn suggest_lean_term_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
 ) -> R<LArray<lean_types::lean::elab::doc_string::CodeBlockSuggestion>> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let ok = lean_obj::except::try_catch(
         m,
         |m| {
@@ -2314,6 +2350,9 @@ pub fn suggest_lean_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
 ) -> R<LArray<lean_types::lean::elab::doc_string::CodeBlockSuggestion>> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::parser::types::ParserApi;
     let cmd = slean_parser::safe::extension::wrap_entries::command_parser(Nat::small(0))
         .r#fn()
@@ -2517,6 +2556,9 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
     lean_src = "Lean/Elab/DocString/Builtin.lean:1126"
 )]
 pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
     let stx = parsing::parse_verso_code_block(m, &term_contents_parser(), &code)?;
     let (_, trees) = with_highlighting_info_trees(m, |m| {
@@ -2801,6 +2843,9 @@ pub fn output(
     >,
     code: TSyntax,
 ) -> R<Blk> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::meta::hint::{
         DiffGranularity, Suggestion as HintSuggestion, SuggestionApi as _,
     };
@@ -3061,6 +3106,9 @@ fn doc_code_append(
     lean_src = "Lean/Elab/DocString/Builtin.lean:1238"
 )]
 pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::builtin::{LeanTerm, LeanTermApi};
     use slean_meta::basic::MetaOps;
     let codes = parsing::only_codes(m, <LArray<TSyntax> as lean_obj::Value>::cast_ref(xs))?;
@@ -3195,6 +3243,9 @@ pub fn lean_flag_hint(
     hint_text: MessageData,
     suggestions: LArray<LString>,
 ) -> R<LOption<MessageData>> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
     use lean_types::lean::data::position::FileMapApi;
     use lean_types::lean::doc_string::view::{
@@ -3638,6 +3689,9 @@ pub fn lean_entry(
     show: u8,
     code: &TSyntax,
 ) -> R<Blk> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     lean(m, name, error != 0, warning != 0, show != 0, code)
 }
 

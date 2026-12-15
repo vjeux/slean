@@ -1358,6 +1358,9 @@ pub fn kw_impl(
     suggest: bool,
     s: TSyntax,
 ) -> R<ds::Inl> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     kw_impl_r(t, cat.clone(), of, suggest, s)
 }
 fn pairs(candidates: &LArray<Prod<Name, Name>>) -> Vec<(Name, Name)> {
@@ -1387,6 +1390,9 @@ pub fn kw_impl_make_hint(
     hint_text: lean_types::lean::message::MessageData,
     suggestions: LArray<LString>,
 ) -> R<LOption<lean_types::lean::message::MessageData>> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     kw_impl_make_hint_r(t, hint_text, suggestions.iter().cloned().collect())
         .map(LOption::from_option)
 }
@@ -1423,6 +1429,9 @@ pub fn suggest_kw(
     m: &mut lean_types::monad::DocM<'_>,
     code: &TSyntax,
 ) -> R<LArray<lean_types::lean::elab::doc_string::CodeSuggestion>> {
+    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
+    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
+    // through the ports-compat trampolines (DIFFERENCES.md).
     let v = suggest_kw_r(m, code)?;
     Ok(LArray::from_vec(
         v.iter().map(|o| Value::from_obj(o.clone())).collect(),
