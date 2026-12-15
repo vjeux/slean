@@ -171,6 +171,35 @@ pub extern "C" fn lean_cadical_solver_solve(s: Obj) -> u8 {
     to_status(with_solver(s, |p| ffi::solve(p)))
 }
 
+/// `callback_terminator::terminate` (Lean v4.37's src/runtime/cadical.cpp): `shouldTerminate ()`,
+/// the closure `state` points to, borrowed for the solve. Called by CaDiCaL only with the state
+/// `lean_cadical_solver_solve_with_terminator` gave it.
+fn should_terminate(state: *mut u8) -> bool {
+    let f = state as Obj;
+    // SAFETY: `state` is the live `BaseIO Bool` closure the solve borrows (the terminator is
+    // disconnected before the call returns); `lean_apply_1` consumes the reference `lean_inc`
+    // adds, as Lean's `lean_inc (m_should_terminate); lean_apply_1 (...)`.
+    unsafe {
+        slean_rt::lean::lean_inc(f);
+        slean_rt::lean::lean_unbox(slean_rt::lean::lean_apply_1(f, lean_box(0))) != 0
+    }
+}
+
+/// `Solver.solveWithTerminator (s : @& Solver) (shouldTerminate : @& BaseIO Bool) : BaseIO Status`
+/// (Lean v4.37): `solve` with a terminator asking the closure, connected for the call only.
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_cadical_solver_solve_with_terminator(s: Obj, should: Obj) -> u8 {
+    // SAFETY: the closure is borrowed by the caller for the whole call, which the terminator does
+    // not outlive (disconnected before it returns).
+    let mut terminator = unsafe { ffi::new_terminator(should as *mut u8, should_terminate) };
+    with_solver(s, |p| {
+        ffi::connect_terminator(p, &mut terminator);
+        let res = ffi::solve(p);
+        ffi::disconnect_terminator(p);
+        to_status(res)
+    })
+}
+
 /// `Solver.val (s : @& Solver) (lit : Int32) : BaseIO Int32`.
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_val(s: Obj, lit: u32) -> u32 {
@@ -536,6 +565,52 @@ mod tests {
         assert_eq!(crate::quiet_option_value("verbose", 2), Some(true));
         assert_eq!(crate::quiet_option_value("quiet", 2), Some(false));
         assert_eq!(crate::quiet_option_value("phase", 0), None);
+    }
+
+    /// The closure `fun _ => pure true` (`BaseIO Bool` applied to the world): a terminator that
+    /// always stops.
+    unsafe extern "C-unwind" fn always(_world: Obj) -> Obj {
+        lean_box(1)
+    }
+
+    /// The closure `fun _ => pure false`.
+    unsafe extern "C-unwind" fn never(_world: Obj) -> Obj {
+        lean_box(0)
+    }
+
+    /// spec 028 DEC-3: `Solver.solveWithTerminator` (Lean v4.37) asks the closure while it searches:
+    /// one that always says stop leaves a hard problem unknown, one that never does lets it end.
+    #[test]
+    fn the_terminator_asks_the_closure() {
+        // Random 3-SAT at the threshold, 200 variables: well past CaDiCaL's first terminator check.
+        let mut seed: u64 = 7;
+        let mut next = move || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 33) as u32
+        };
+        let solve = |f: unsafe extern "C-unwind" fn(Obj) -> Obj, next: &mut dyn FnMut() -> u32| {
+            let s = lean_cadical_solver_new();
+            for _ in 0..852 {
+                for _ in 0..3 {
+                    let v = (next() % 200 + 1) as i32;
+                    lean_cadical_solver_add(s, lit(if next() % 2 == 0 { v } else { -v }));
+                }
+                lean_cadical_solver_add(s, 0);
+            }
+            // SAFETY: a closure of arity 1 over no captures, released after the solve.
+            let c = unsafe { slean_rt::lean::lean_alloc_closure(f as *mut c_void, 1, 0) };
+            let status = lean_cadical_solver_solve_with_terminator(s, c);
+            // SAFETY: the closure's and the solver's only references.
+            unsafe {
+                lean_dec_ref(c);
+                lean_dec_ref(s);
+            }
+            status
+        };
+        assert_eq!(solve(always, &mut next), 2); // unknown: terminated
+        assert_ne!(solve(never, &mut next), 2);
     }
 
     /// spec 028 DEC-3: `Lean.Cadical.Internal.Status`'s constructor for CaDiCaL's codes.
