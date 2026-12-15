@@ -53,7 +53,6 @@ impl Obj {
         lean_is_scalar(self.ptr).then(|| lean_unbox(self.ptr))
     }
 
-    #[inline(always)]
     /// spec 010 FR26: makes every object reachable from this value never counted and never freed,
     /// so that no reference taken or dropped later writes to it (`slean_rt::object::freeze_persistent`):
     /// before forking children that read it, or before threads share it. What it reaches is never
@@ -65,6 +64,7 @@ impl Obj {
         unsafe { slean_rt::object::freeze_persistent(self.as_raw()) }
     }
 
+    #[inline(always)]
     pub fn is_scalar(&self) -> bool {
         lean_is_scalar(self.ptr)
     }
