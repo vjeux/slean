@@ -526,6 +526,17 @@ impl Archive {
 
     /// Maps `e`'s region at its base address, or else where the kernel puts it (the reader then
     /// relocates its pointers, as for a region read into a buffer).
+    /// Reads `buf.len()` bytes of entry `e`'s region, from its byte `at` on, from the archive file
+    /// rather than a mapping (spec 017 FR26: the reader's header and root slot, so that loading a
+    /// region touches none of its mapped pages): whether all of them were read.
+    pub fn read_region_bytes(&self, e: &Entry, at: u64, buf: &mut [u8]) -> bool {
+        if !self.inside(e) || at.saturating_add(buf.len() as u64) > e.size {
+            return false;
+        }
+        self.with_file(|file| file_read_exact_at(file, buf, e.offset + at).ok())
+            .is_some()
+    }
+
     pub fn map_anywhere(&self, e: &Entry) -> Option<*mut u8> {
         self.map_with(e, true)
     }

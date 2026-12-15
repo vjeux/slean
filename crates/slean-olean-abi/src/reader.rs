@@ -148,13 +148,20 @@ pub unsafe fn read_file_with(
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Result<Loaded, String> {
-    // An archived region maps from the directory's archive, without opening its file.
-    if let Some((archive, e)) = crate::archive::lookup(path)
-        && let Some(buffer) = archive.map_anywhere(&e)
-        // SAFETY: the mapping holds the region's bytes.
-        && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy) }
-    {
-        return r;
+    // An archived region maps from the directory's archive, without opening its file; its header
+    // and the 16 bytes after it read from the archive file first, as a file's are (spec 017 FR26).
+    if let Some((archive, e)) = crate::archive::lookup(path) {
+        let mut first = [0u8; HEADER_SIZE + 16];
+        let want = first.len().min(e.size as usize);
+        let first = (want >= HEADER_SIZE + 8
+            && archive.read_region_bytes(&e, 0, &mut first[..want]))
+        .then_some(first);
+        if let Some(buffer) = archive.map_anywhere(&e)
+            // SAFETY: the mapping holds the region's bytes.
+            && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy, first) }
+        {
+            return r;
+        }
     }
     #[cfg(unix)]
     let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
@@ -187,7 +194,10 @@ pub unsafe fn read_file_with(
             return Err(format!("failed to read file '{path}': {}", strerror()));
         }
         let (version, base_addr) = region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;
-        let head: Option<[u8; 16]> = (n as usize == HEADER_SIZE + 16)
+        // A region file shorter than that (a module's 96-byte `.olean.server` or `.olean.private`:
+        // the root slot alone) gives the bytes it has, the rest zero ([`finish`] reads only those
+        // inside the file).
+        let head: Option<[u8; 16]> = (n as usize >= HEADER_SIZE + 8)
             .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
 
         // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
@@ -350,11 +360,16 @@ unsafe fn from_archive(
     e: &crate::archive::Entry,
     deps: Vec<RegionView>,
     policy: Policy,
+    first: Option<[u8; HEADER_SIZE + 16]>,
 ) -> Option<Result<Loaded, String>> {
     // SAFETY: the function's contract.
     unsafe {
         let size = e.size as usize;
-        let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
+        // The header read from the archive file when it was (the mapping's pages untouched).
+        let header = match &first {
+            Some(f) => &f[..HEADER_SIZE],
+            None => std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE)),
+        };
         let ok = region_header(path, header).is_ok_and(|(_, base)| base as u64 == e.base_addr);
         if !ok {
             slean_olean::archive::unmap_at(buffer, size);
@@ -382,7 +397,7 @@ unsafe fn from_archive(
             deps,
             policy,
             Some(id),
-            None,
+            first.map(|f| f[HEADER_SIZE..].try_into().expect("16 bytes")),
         ))
     }
 }
@@ -633,7 +648,7 @@ unsafe fn finish(
                 .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
         };
         let u64_at = |o: usize| {
-            head.filter(|_| (HEADER_SIZE..=HEADER_SIZE + 8).contains(&o))
+            head.filter(|_| (HEADER_SIZE..=HEADER_SIZE + 8).contains(&o) && o + 8 <= size)
                 .map(|h| {
                     u64::from_le_bytes(h[o - HEADER_SIZE..o - HEADER_SIZE + 8].try_into().unwrap())
                 })
@@ -758,7 +773,7 @@ unsafe fn finish(
         deps,
         // The root slot, the data section's first word, as read from the file.
         root: head
-            .filter(|_| data_off + 8 <= HEADER_SIZE + 16 && data_sz >= 8)
+            .filter(|_| data_off + 8 <= (HEADER_SIZE + 16).min(size) && data_sz >= 8)
             .map(|h| {
                 let o = data_off - HEADER_SIZE;
                 u64::from_le_bytes(h[o..o + 8].try_into().unwrap()) as usize
