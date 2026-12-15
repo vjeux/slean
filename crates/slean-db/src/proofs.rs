@@ -24,6 +24,13 @@ pub const DEFAULT_BLOCK: usize = 256 * 1024;
 /// The default budget of the cache of decompressed blocks (`SLEAN_TUNE=db-proof-cache-mb` overrides).
 pub const DEFAULT_CACHE_BYTES: usize = 256 << 20;
 
+/// The most zstd expands its input: a 128 KiB block from a 4-byte run-length block (spec 003 FR18:
+/// a block claiming more than its compressed bytes could hold is refused before anything is
+/// allocated for it).
+const MAX_ZSTD_RATIO: u64 = 32 * 1024;
+/// zstd's largest block.
+const MAX_ZSTD_BLOCK: u64 = 128 * 1024;
+
 /// `ProofMetaRec::kind`.
 pub mod kind {
     /// No proofs: an interface-only database.
@@ -357,10 +364,51 @@ impl ProofStore {
             data,
             cache: BlockCache::new(default_cache_budget()),
         };
-        if s.offset_table()?.len() != meta.count as usize + 1 {
-            return Err(Error::Corrupt("proof offsets".into()));
-        }
+        s.check_tables()?;
         Ok(s)
+    }
+
+    /// spec 003 FR14, FR18: the offsets and blocks a reader indexes with, checked when the store
+    /// opens: one offset per proof and one past the last, in order, inside the stream; compressed,
+    /// blocks starting at proof 0 in order, each inside the compressed section and holding no more
+    /// than zstd can expand its bytes to (so that no block's size, read from the file, sizes an
+    /// allocation zstd could not fill).
+    fn check_tables(&self) -> Result<()> {
+        let corrupt = |what: &str| Err(Error::Corrupt(format!("proof {what}")));
+        let offs = self.offset_table()?;
+        if offs.len() != self.meta.count as usize + 1 || !offs.is_sorted() {
+            return corrupt("offsets");
+        }
+        let end = *offs.last().unwrap_or(&0);
+        if self.meta.compressed == 0 {
+            if end > self.sec(&self.data).len() as u64 {
+                return corrupt("offsets past the proofs");
+            }
+            return Ok(());
+        }
+        let blocks = self.block_table()?;
+        let zdata = self.sec(&self.data).len() as u64;
+        for (i, b) in blocks.iter().enumerate() {
+            let next = blocks.get(i + 1).map_or(Some(end), |n| {
+                (n.first > b.first)
+                    .then(|| offs.get(n.first as usize).copied())
+                    .flatten()
+            });
+            let ok = (i > 0 || b.first == 0)
+                && b.first < self.meta.count
+                && b.zoff.checked_add(b.zlen).is_some_and(|e| e <= zdata)
+                && next.is_some_and(|hi| {
+                    let lo = offs[b.first as usize];
+                    hi >= lo && hi - lo <= b.zlen.saturating_mul(MAX_ZSTD_RATIO) + MAX_ZSTD_BLOCK
+                });
+            if !ok {
+                return corrupt(&format!("block {i}"));
+            }
+        }
+        if self.meta.count > 0 && blocks.is_empty() {
+            return corrupt("blocks");
+        }
+        Ok(())
     }
 
     fn sec(&self, r: &Range<usize>) -> &[u8] {
@@ -422,23 +470,35 @@ impl ProofStore {
             return Err(bad());
         };
         let blk = blocks[bi];
-        let lo = offs[blk.first as usize] as usize;
+        // (Checked when the store opened; read with checks all the same.)
+        let at = |p: u32| offs.get(p as usize).map(|&o| o as usize).ok_or_else(bad);
+        let lo = at(blk.first)?;
         let hi = match blocks.get(bi + 1) {
-            Some(n) => offs[n.first as usize] as usize,
-            None => offs[self.meta.count as usize] as usize,
+            Some(n) => at(n.first)?,
+            None => at(self.meta.count)?,
+        };
+        let (n, from, to) = match (hi.checked_sub(lo), a.checked_sub(lo), b.checked_sub(lo)) {
+            (Some(n), Some(from), Some(to)) if to <= n => (n, from, to),
+            _ => return Err(bad()),
         };
         let z = self
             .sec(&self.data)
-            .get(blk.zoff as usize..(blk.zoff + blk.zlen) as usize)
+            .get(blk.zoff as usize..)
+            .and_then(|s| s.get(..blk.zlen as usize))
             .ok_or_else(bad)?;
         let block = self.cache.get(bi as u32, || {
-            let out = zstd::bulk::decompress(z, hi - lo)
-                .map_err(|e| Error::Corrupt(format!("proof block {bi}: {e}")))?;
-            if out.len() != hi - lo {
-                return Err(Error::Corrupt(format!("proof block {bi}: size")));
+            let fail = |e: String| Error::Corrupt(format!("proof block {bi}: {e}"));
+            // spec 003 FR18: an allocation that fails is an error, not an abort.
+            let mut out = Vec::new();
+            out.try_reserve_exact(n).map_err(|e| fail(e.to_string()))?;
+            out.resize(n, 0);
+            let got = zstd::bulk::decompress_to_buffer(z, &mut out[..])
+                .map_err(|e| fail(e.to_string()))?;
+            if got != n {
+                return Err(fail("size".into()));
             }
             Ok(out)
         })?;
-        Ok(ProofBytes::Block(block, a - lo..b - lo))
+        Ok(ProofBytes::Block(block, from..to))
     }
 }

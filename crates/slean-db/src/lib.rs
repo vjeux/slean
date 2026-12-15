@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod build;
+mod check;
 pub mod compact;
 pub mod dtree;
 pub mod error;
@@ -329,12 +330,13 @@ impl Db {
             codecs: h.codecs.clone(),
             bytes,
         };
-        // Cheap structural checks; `validate` checks every reference.
+        // Structural checks, then every reference the records hold (spec 003 FR14, FR18).
         format::records::<ModuleRec>(db.sec(&db.modules))?;
         format::records::<ConstRec>(db.sec(&db.consts))?;
         if db.name_first().len() != db.terms.counts().names as usize {
             return Err(Error::Corrupt("name index size".into()));
         }
+        db.validate_records()?;
         Ok(db)
     }
 
@@ -451,7 +453,7 @@ impl Db {
         if r.kind != kind::THM {
             return Err(Error::Unsupported("not a theorem".into()));
         }
-        proof::decode(&self.proof_blob(r.value)?, t)
+        proof::decode(&self.proof_blob(r.value)?, t, &self.terms.counts())
     }
 
     /// The `NameId` of a dotted name, if the database holds that name.
@@ -643,32 +645,127 @@ impl Db {
     /// Check every reference of the database: term store ids, record ids, proof offsets.
     pub fn validate(&self) -> Result<()> {
         self.terms.validate().map_err(Error::Corrupt)?;
+        self.validate_records()
+    }
+
+    /// spec 003 FR14, FR18: every id and range the database's tables hold, checked against what
+    /// it points into (another table, or the term store's names, strings, natural numbers and
+    /// expressions), so that no accessor reads past a table, loops or panics on a damaged or
+    /// crafted file. [`Db::from_backing`] runs it (the term store checked itself when it opened).
+    fn validate_records(&self) -> Result<()> {
+        use check::within;
         let c = self.terms.counts();
-        let nmods = self.modules().len() as u32;
-        for (i, r) in self.consts().iter().enumerate() {
-            let ok = r.name < c.names
+        let corrupt = |what: String| Err(Error::Corrupt(what));
+        let name = |n: u32| n < c.names;
+        let opt_name = |n: u32| n == NONE || n < c.names;
+        let expr = |e: u32| e < c.exprs;
+        let modules = self.modules();
+        let consts = self.consts();
+        let nmods = modules.len() as u32;
+        for (m, r) in modules.iter().enumerate() {
+            if !name(r.name) || !within(r.consts_off, r.consts_len, consts.len()) {
+                return corrupt(format!("module record {m}"));
+            }
+            let entries = self.import_entries(m as u32).ok_or_else(|| {
+                Error::Corrupt(format!("module {m}'s imports run past the imports table"))
+            })?;
+            if let Some(e) = entries.as_chunks::<2>().0.iter().find(|e| e[0] >= nmods) {
+                return corrupt(format!("module {m} imports {}", e[0]));
+            }
+        }
+        if let Some(r) = self.roots().into_iter().find(|&r| r >= nmods) {
+            return corrupt(format!("root module {r}"));
+        }
+        for (i, r) in consts.iter().enumerate() {
+            // A record's next record of the same name comes after it (so every chain ends).
+            let ok = name(r.name)
                 && r.module < nmods
-                && r.ty < c.exprs
-                && (r.next == NONE || (r.next as usize) < self.consts().len());
+                && expr(r.ty)
+                && (r.next == NONE || (r.next as usize > i && (r.next as usize) < consts.len()));
             let value_ok = match r.kind {
-                kind::DEFN | kind::OPAQUE => r.value < c.exprs,
+                kind::DEFN | kind::OPAQUE => expr(r.value),
                 kind::THM => (r.value as usize) < self.num_proofs(),
                 _ => true,
             };
-            if !ok || !value_ok {
-                return Err(Error::Corrupt(format!("constant record {i}")));
+            if !ok || !value_ok || !check::constant_refs(&self.constant(i as u32)?, &c) {
+                return corrupt(format!("constant record {i}"));
             }
-            self.constant(i as u32)?;
         }
-        for m in 0..nmods {
-            let entries = self.import_entries(m).ok_or_else(|| {
-                Error::Corrupt(format!("module {m}'s imports run past the imports table"))
-            })?;
-            for c in entries.as_chunks::<2>().0 {
-                if c[0] >= nmods {
-                    return Err(Error::Corrupt(format!("module {m} imports {}", c[0])));
-                }
+        let inst = self.instances();
+        check::keys(inst.keys, &c, "instance")?;
+        check::trie(&inst.trie, inst.entries.len(), |_| true, &c, "instance")?;
+        for (e, r) in inst.entries.iter().enumerate() {
+            if r.module >= nmods
+                || !expr(r.val)
+                || !opt_name(r.global_name)
+                || !opt_name(r.scoped)
+                || !within(r.keys, r.nkeys, inst.keys.len())
+                || !within(r.synth, r.nsynth, inst.synth.len())
+            {
+                return corrupt(format!("instance entry {e}"));
             }
+        }
+        for (i, d) in inst.defaults.iter().enumerate() {
+            if d.module >= nmods || !name(d.class_name) || !name(d.instance_name) {
+                return corrupt(format!("default instance entry {i}"));
+            }
+        }
+        let simp = self.simp();
+        check::keys(simp.keys, &c, "simp")?;
+        // The tries' values are theorems, whose proofs the trie's readers compare.
+        let thm = |e: u32| simp.entries[e as usize].kind == format::simp_kind::THM;
+        check::trie(&simp.tries(), simp.entries.len(), thm, &c, "simp")?;
+        for (s, r) in simp.sets.iter().enumerate() {
+            if !name(r.name)
+                || !within(r.first, r.count, simp.entries.len())
+                || !within(r.pre_roots, r.npre, simp.roots.len())
+                || !within(r.post_roots, r.npost, simp.roots.len())
+            {
+                return corrupt(format!("simp set {s}"));
+            }
+        }
+        for (e, r) in simp.entries.iter().enumerate() {
+            if r.set as usize >= simp.sets.len()
+                || r.module >= nmods
+                || (r.kind == format::simp_kind::THM && !expr(r.proof))
+                || !name(r.name)
+                || !opt_name(r.scoped)
+                || !within(r.keys, r.nkeys, simp.keys.len())
+                || !within(r.extra, r.nextra, simp.extra.len())
+            {
+                return corrupt(format!("simp entry {e}"));
+            }
+        }
+        // A theorem's universe parameters, a `toUnfoldThms` entry's theorems: names.
+        if let Some(i) = simp.extra.iter().position(|&n| !name(n)) {
+            return corrupt(format!("simp extra word {i}"));
+        }
+        if self.fp_tables().names.len() != c.names as usize {
+            return corrupt("the name fingerprints".into());
+        }
+        let const_fps: &[u128] = format::records(self.sec(&self.fp[3])).unwrap_or(&[]);
+        if const_fps.len() != 2 * consts.len() {
+            return corrupt("the constant fingerprints".into());
+        }
+        let ext_names = self.u32s(&self.ext[0]);
+        if let Some(i) = ext_names.iter().position(|&n| !name(n)) {
+            return corrupt(format!("extension name {i}"));
+        }
+        let ext_mods = self.u32s(&self.ext[1]);
+        let arrays: &[format::ExtArrayRec] = format::records(self.sec(&self.ext[2])).unwrap_or(&[]);
+        if ext_mods.len() != 2 * modules.len() {
+            return corrupt("the extension arrays of the modules".into());
+        }
+        for (m, w) in ext_mods.as_chunks::<2>().0.iter().enumerate() {
+            if !within(w[0], w[1], arrays.len()) {
+                return corrupt(format!("module {m}'s extension arrays"));
+            }
+        }
+        if let Some(i) = arrays
+            .iter()
+            .position(|a| a.ext as usize >= ext_names.len())
+        {
+            return corrupt(format!("extension array {i}"));
         }
         Ok(())
     }
@@ -902,12 +999,12 @@ fn lean_quote(s: &str) -> String {
 impl InstanceIndex<'_> {
     pub fn keys(&self, e: u32) -> &[dtree::KeyRec] {
         let r = &self.entries[e as usize];
-        &self.keys[r.keys as usize..(r.keys + r.nkeys) as usize]
+        &self.keys[r.keys as usize..][..r.nkeys as usize]
     }
 
     pub fn synth_order(&self, e: u32) -> &[u32] {
         let r = &self.entries[e as usize];
-        &self.synth[r.synth as usize..(r.synth + r.nsynth) as usize]
+        &self.synth[r.synth as usize..][..r.nsynth as usize]
     }
 
     /// Where entry `e` is inserted in the environment (module position, entry position), or
@@ -938,7 +1035,7 @@ impl InstanceIndex<'_> {
         let first = self
             .global_entries(env)
             .into_iter()
-            .map(|e| by_key[&self.keys(e)[0]]);
+            .filter_map(|e| self.keys(e).first().and_then(|k| by_key.get(k)).copied());
         self.trie.roots(self.db.terms(), first)
     }
 
@@ -1057,6 +1154,17 @@ impl<'a> SimpIndex<'a> {
             .map(|i| i as u32)
     }
 
+    /// The arrays every set's tries share, with every set's roots.
+    fn tries(&self) -> dtree::Trie<'a> {
+        dtree::Trie {
+            nodes: self.nodes,
+            children: self.children,
+            values: self.values,
+            mods: self.mods,
+            roots: self.roots,
+        }
+    }
+
     /// The pre (`post = false`) or post trie of set `s`.
     pub fn trie(&self, s: u32, post: bool) -> dtree::Trie<'a> {
         let r = &self.sets[s as usize];
@@ -1070,19 +1178,19 @@ impl<'a> SimpIndex<'a> {
             children: self.children,
             values: self.values,
             mods: self.mods,
-            roots: &self.roots[a as usize..(a + n) as usize],
+            roots: &self.roots[a as usize..][..n as usize],
         }
     }
 
     pub fn keys(&self, e: u32) -> &[dtree::KeyRec] {
         let r = &self.entries[e as usize];
-        &self.keys[r.keys as usize..(r.keys + r.nkeys) as usize]
+        &self.keys[r.keys as usize..][..r.nkeys as usize]
     }
 
     /// Universe parameters of a theorem, or the theorems of a `toUnfoldThms` entry.
     pub fn extra(&self, e: u32) -> &[u32] {
         let r = &self.entries[e as usize];
-        &self.extra[r.extra as usize..(r.extra + r.nextra) as usize]
+        &self.extra[r.extra as usize..][..r.nextra as usize]
     }
 
     fn order(&self, env: &Env, e: u32) -> Option<(u32, u32)> {
@@ -1117,7 +1225,7 @@ impl<'a> SimpIndex<'a> {
                     && r.scoped == NONE
                     && (r.flags & format::simp_flag::POST != 0) == post
             })
-            .map(|e| by_key[&self.keys(e)[0]]);
+            .filter_map(|e| self.keys(e).first().and_then(|k| by_key.get(k)).copied());
         trie.roots(self.db.terms(), inserted)
     }
 
@@ -1267,7 +1375,11 @@ impl InstanceIndex<'_> {
             |n| self.values(n, env),
             |e| {
                 let r = &self.entries[e as usize];
-                by_module[r.module as usize][r.index as usize]
+                by_module
+                    .get(r.module as usize)
+                    .and_then(|a| a.get(r.index as usize))
+                    .copied()
+                    .unwrap_or_default()
             },
         )
     }
@@ -1289,7 +1401,11 @@ impl SimpIndex<'_> {
             |n| self.values(s, post, n, env),
             |e| {
                 let r = &self.entries[e as usize];
-                by_module[r.module as usize][r.index as usize]
+                by_module
+                    .get(r.module as usize)
+                    .and_then(|a| a.get(r.index as usize))
+                    .copied()
+                    .unwrap_or_default()
             },
         )
     }

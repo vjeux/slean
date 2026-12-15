@@ -16,7 +16,7 @@ use rustc_hash::FxHashMap;
 use slean_term::{
     BinderInfo, DataValue, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, LevelsId, MDataId,
     NameId, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId, Substring, SyntaxId,
-    SyntaxNode, Terms, TermsMut,
+    SyntaxNode, TermCounts, Terms, TermsMut,
 };
 
 const T_STR: u8 = 0;
@@ -512,31 +512,68 @@ impl Dec<'_> {
 
 /// The object a reference names: a store id, or the record `distance` back from the record being
 /// read (`objs.len()` records read so far).
-fn resolve(r: u64, objs: &[u32]) -> Result<u32> {
+/// The kinds of the objects a proof blob builds and refers to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum K {
+    Str,
+    Name,
+    Level,
+    Levels,
+    Nat,
+    MData,
+    Syntax,
+    Expr,
+}
+
+/// A reference `r` to an object of kind `k`: an object of the base store (`base` its counts), or
+/// one of the blob's earlier records. spec 003 FR14, FR18: an id past the base store's objects of
+/// its kind, or a record of another kind, is refused before the overlay reads it (a damaged blob
+/// made the overlay index past its tables).
+fn resolve(r: u64, objs: &[(u32, K)], k: K, base: &TermCounts) -> Result<u32> {
     let bad = || Error::Corrupt("bad reference in proof blob".into());
     if r & 1 == 0 {
-        u32::try_from(r >> 1).map_err(|_| bad())
+        let id = u32::try_from(r >> 1).map_err(|_| bad())?;
+        let n = match k {
+            K::Str => base.strs,
+            K::Name => base.names,
+            K::Level => base.levels,
+            K::Levels => base.level_lists,
+            K::Nat => base.nats,
+            K::MData => base.mdatas,
+            K::Syntax => base.syntaxes,
+            K::Expr => base.exprs,
+        };
+        if id >= n {
+            return Err(bad());
+        }
+        Ok(id)
     } else {
         let d = usize::try_from(r >> 1).map_err(|_| bad())?;
         if d == 0 || d > objs.len() {
             return Err(bad());
         }
-        Ok(objs[objs.len() - d])
+        match objs[objs.len() - d] {
+            (id, kind) if kind == k => Ok(id),
+            _ => Err(bad()),
+        }
     }
 }
 
-/// Decode a proof blob into `t`, returning the root expression.
-pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
+/// Decode a proof blob into `t` (an overlay on a store whose counts are `base`), returning the root
+/// expression.
+pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T, base: &TermCounts) -> Result<ExprId> {
     let mut d = Dec { b: blob, pos: 0 };
-    let mut objs: Vec<u32> = Vec::new();
+    let mut objs: Vec<(u32, K)> = Vec::new();
     let bad = || Error::Corrupt("bad index in proof blob".into());
     loop {
         let tag = d.byte()?;
         // A reference to a store object or to an earlier record.
-        let get = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<u32> { resolve(d.var()?, objs) };
+        let get = |d: &mut Dec<'_>, objs: &Vec<(u32, K)>, k: K| -> Result<u32> {
+            resolve(d.var()?, objs, k, base)
+        };
         let id = match tag {
             0xff => {
-                let root = get(&mut d, &objs)?;
+                let root = get(&mut d, &objs, K::Expr)?;
                 return Ok(ExprId(root));
             }
             T_STR => {
@@ -550,22 +587,22 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 t.intern_str(s).0
             }
             T_NAME_STR => {
-                let p = NameId(get(&mut d, &objs)?);
-                let s = StrId(get(&mut d, &objs)?);
+                let p = NameId(get(&mut d, &objs, K::Name)?);
+                let s = StrId(get(&mut d, &objs, K::Str)?);
                 t.intern_name(NameView::Str(p, s)).0
             }
             T_NAME_NUM => {
-                let p = NameId(get(&mut d, &objs)?);
+                let p = NameId(get(&mut d, &objs, K::Name)?);
                 let v = d.var()?;
                 t.mk_name_num(p, v).0
             }
             T_SUCC => {
-                let a = LevelId(get(&mut d, &objs)?);
+                let a = LevelId(get(&mut d, &objs, K::Level)?);
                 t.mk_succ(a).0
             }
             T_MAX | T_IMAX => {
-                let a = LevelId(get(&mut d, &objs)?);
-                let b = LevelId(get(&mut d, &objs)?);
+                let a = LevelId(get(&mut d, &objs, K::Level)?);
+                let b = LevelId(get(&mut d, &objs, K::Level)?);
                 if tag == T_MAX {
                     t.mk_max(a, b).0
                 } else {
@@ -573,7 +610,7 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 }
             }
             T_PARAM | T_LMVAR => {
-                let n = NameId(get(&mut d, &objs)?);
+                let n = NameId(get(&mut d, &objs, K::Name)?);
                 if tag == T_PARAM {
                     t.mk_param(n).0
                 } else {
@@ -584,7 +621,7 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 let n = d.var()? as usize;
                 let mut ls = Vec::with_capacity(n.min(1 << 16));
                 for _ in 0..n {
-                    ls.push(LevelId(get(&mut d, &objs)?));
+                    ls.push(LevelId(get(&mut d, &objs, K::Level)?));
                 }
                 t.intern_levels(&ls).0
             }
@@ -604,17 +641,17 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 let n = d.var()? as usize;
                 let mut kvs = Vec::with_capacity(n.min(1 << 16));
                 for _ in 0..n {
-                    let k = NameId(get(&mut d, &objs)?);
-                    let nat_value = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<NatValue> {
+                    let k = NameId(get(&mut d, &objs, K::Name)?);
+                    let nat_value = |d: &mut Dec<'_>, objs: &Vec<(u32, K)>| -> Result<NatValue> {
                         Ok(match d.var()? {
                             0 => NatValue::Small(d.var()?),
-                            _ => NatValue::Big(NatId(resolve(d.var()?, objs)?)),
+                            _ => NatValue::Big(NatId(resolve(d.var()?, objs, K::Nat, base)?)),
                         })
                     };
                     let v = match d.var()? {
-                        0 => DataValue::String(StrId(get(&mut d, &objs)?)),
+                        0 => DataValue::String(StrId(get(&mut d, &objs, K::Str)?)),
                         1 => DataValue::Bool(d.var()? != 0),
-                        2 => DataValue::Name(NameId(get(&mut d, &objs)?)),
+                        2 => DataValue::Name(NameId(get(&mut d, &objs, K::Name)?)),
                         3 => DataValue::Nat(nat_value(&mut d, &objs)?),
                         4 => {
                             let neg = d.var()? != 0;
@@ -623,7 +660,7 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                                 mag: nat_value(&mut d, &objs)?,
                             }
                         }
-                        5 => DataValue::Syntax(SyntaxId(get(&mut d, &objs)?)),
+                        5 => DataValue::Syntax(SyntaxId(get(&mut d, &objs, K::Syntax)?)),
                         _ => return Err(Error::Corrupt("data value tag in proof blob".into())),
                     };
                     kvs.push((k, v));
@@ -631,15 +668,15 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 t.intern_mdata(KVMap(kvs)).0
             }
             T_SYNTAX => {
-                let substring = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<Substring> {
-                    let s = resolve(d.var()?, objs)?;
+                let substring = |d: &mut Dec<'_>, objs: &Vec<(u32, K)>| -> Result<Substring> {
+                    let s = resolve(d.var()?, objs, K::Str, base)?;
                     Ok(Substring {
                         str: StrId(s),
                         start: d.var()?,
                         stop: d.var()?,
                     })
                 };
-                let info = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<SourceInfo> {
+                let info = |d: &mut Dec<'_>, objs: &Vec<(u32, K)>| -> Result<SourceInfo> {
                     Ok(match d.var()? {
                         0 => {
                             let leading = substring(d, objs)?;
@@ -668,11 +705,11 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                     0 => SyntaxNode::Missing,
                     1 => {
                         let i = info(&mut d, &objs)?;
-                        let kind = NameId(get(&mut d, &objs)?);
+                        let kind = NameId(get(&mut d, &objs, K::Name)?);
                         let n = d.var()? as usize;
                         let mut args = Vec::with_capacity(n.min(1 << 16));
                         for _ in 0..n {
-                            args.push(SyntaxId(get(&mut d, &objs)?));
+                            args.push(SyntaxId(get(&mut d, &objs, K::Syntax)?));
                         }
                         SyntaxNode::Node {
                             info: i,
@@ -684,24 +721,24 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                         let i = info(&mut d, &objs)?;
                         SyntaxNode::Atom {
                             info: i,
-                            val: StrId(get(&mut d, &objs)?),
+                            val: StrId(get(&mut d, &objs, K::Str)?),
                         }
                     }
                     _ => {
                         let i = info(&mut d, &objs)?;
                         let raw_val = substring(&mut d, &objs)?;
-                        let val = NameId(get(&mut d, &objs)?);
+                        let val = NameId(get(&mut d, &objs, K::Name)?);
                         let n = d.var()? as usize;
                         let mut pre = Vec::with_capacity(n.min(1 << 16));
                         for _ in 0..n {
                             pre.push(if d.var()? == 0 {
-                                Preresolved::Namespace(NameId(get(&mut d, &objs)?))
+                                Preresolved::Namespace(NameId(get(&mut d, &objs, K::Name)?))
                             } else {
-                                let x = NameId(get(&mut d, &objs)?);
+                                let x = NameId(get(&mut d, &objs, K::Name)?);
                                 let m = d.var()? as usize;
                                 let mut fs = Vec::with_capacity(m.min(1 << 16));
                                 for _ in 0..m {
-                                    fs.push(StrId(get(&mut d, &objs)?));
+                                    fs.push(StrId(get(&mut d, &objs, K::Str)?));
                                 }
                                 Preresolved::Decl(x, fs)
                             });
@@ -721,31 +758,31 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 t.mk_bvar(i).0
             }
             T_FVAR => {
-                let n = get(&mut d, &objs)?;
+                let n = get(&mut d, &objs, K::Name)?;
                 t.mk_fvar(FVarId(n)).0
             }
             T_MVAR => {
-                let n = NameId(get(&mut d, &objs)?);
+                let n = NameId(get(&mut d, &objs, K::Name)?);
                 t.mk_mvar(n).0
             }
             T_SORT => {
-                let l = LevelId(get(&mut d, &objs)?);
+                let l = LevelId(get(&mut d, &objs, K::Level)?);
                 t.mk_sort(l).0
             }
             T_CONST => {
-                let n = NameId(get(&mut d, &objs)?);
-                let ls = LevelsId(get(&mut d, &objs)?);
+                let n = NameId(get(&mut d, &objs, K::Name)?);
+                let ls = LevelsId(get(&mut d, &objs, K::Levels)?);
                 t.mk_const(n, ls).0
             }
             T_APP => {
-                let f = ExprId(get(&mut d, &objs)?);
-                let a = ExprId(get(&mut d, &objs)?);
+                let f = ExprId(get(&mut d, &objs, K::Expr)?);
+                let a = ExprId(get(&mut d, &objs, K::Expr)?);
                 t.mk_app(f, a).0
             }
             T_LAM | T_PI => {
-                let n = NameId(get(&mut d, &objs)?);
-                let ty = ExprId(get(&mut d, &objs)?);
-                let b = ExprId(get(&mut d, &objs)?);
+                let n = NameId(get(&mut d, &objs, K::Name)?);
+                let ty = ExprId(get(&mut d, &objs, K::Expr)?);
+                let b = ExprId(get(&mut d, &objs, K::Expr)?);
                 let bi = BinderInfo::from_bits(d.var()? as u8);
                 if tag == T_LAM {
                     t.mk_lam(n, ty, b, bi).0
@@ -754,10 +791,10 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 }
             }
             T_LET => {
-                let n = NameId(get(&mut d, &objs)?);
-                let ty = ExprId(get(&mut d, &objs)?);
-                let v = ExprId(get(&mut d, &objs)?);
-                let b = ExprId(get(&mut d, &objs)?);
+                let n = NameId(get(&mut d, &objs, K::Name)?);
+                let ty = ExprId(get(&mut d, &objs, K::Expr)?);
+                let v = ExprId(get(&mut d, &objs, K::Expr)?);
+                let b = ExprId(get(&mut d, &objs, K::Expr)?);
                 let nd = d.var()? != 0;
                 t.mk_let(n, ty, v, b, nd).0
             }
@@ -766,26 +803,36 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                 t.mk_nat_small(v).0
             }
             T_NAT_BIG => {
-                let n = NatId(get(&mut d, &objs)?);
+                let n = NatId(get(&mut d, &objs, K::Nat)?);
                 t.intern_expr(ExprView::NatBig(n)).0
             }
             T_STR_LIT => {
-                let s = StrId(get(&mut d, &objs)?);
+                let s = StrId(get(&mut d, &objs, K::Str)?);
                 t.intern_expr(ExprView::Str(s)).0
             }
             T_MDATA_E => {
-                let m = MDataId(get(&mut d, &objs)?);
-                let b = ExprId(get(&mut d, &objs)?);
+                let m = MDataId(get(&mut d, &objs, K::MData)?);
+                let b = ExprId(get(&mut d, &objs, K::Expr)?);
                 t.mk_mdata(m, b).0
             }
             T_PROJ => {
-                let s = NameId(get(&mut d, &objs)?);
+                let s = NameId(get(&mut d, &objs, K::Name)?);
                 let i = u32::try_from(d.var()?).map_err(|_| bad())?;
-                let b = ExprId(get(&mut d, &objs)?);
+                let b = ExprId(get(&mut d, &objs, K::Expr)?);
                 t.mk_proj(s, i, b).0
             }
             _ => return Err(Error::Corrupt(format!("proof blob tag {tag}"))),
         };
-        objs.push(id);
+        let kind = match tag {
+            T_STR => K::Str,
+            T_NAME_STR | T_NAME_NUM => K::Name,
+            T_SUCC | T_MAX | T_IMAX | T_PARAM | T_LMVAR => K::Level,
+            T_LEVELS => K::Levels,
+            T_NAT => K::Nat,
+            T_MDATA => K::MData,
+            T_SYNTAX => K::Syntax,
+            _ => K::Expr,
+        };
+        objs.push((id, kind));
     }
 }

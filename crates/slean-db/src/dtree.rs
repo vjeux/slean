@@ -396,7 +396,7 @@ impl Trie<'_> {
     /// Whether node `n` exists in the environment.
     pub fn visible(&self, n: u32, env: &Env) -> bool {
         let r = &self.nodes[n as usize];
-        self.mods[r.mods as usize..(r.mods + r.nmods) as usize]
+        self.mods[r.mods as usize..][..r.nmods as usize]
             .iter()
             .any(|&m| env.contains(m))
     }
@@ -404,7 +404,7 @@ impl Trie<'_> {
     /// The children of `n` that exist in the environment, in Lean's array order.
     pub fn children(&self, n: u32, env: &Env) -> Vec<u32> {
         let r = &self.nodes[n as usize];
-        self.children[r.children as usize..(r.children + r.nchildren) as usize]
+        self.children[r.children as usize..][..r.nchildren as usize]
             .iter()
             .copied()
             .filter(|&c| self.visible(c, env))
@@ -414,7 +414,7 @@ impl Trie<'_> {
     /// The raw values of `n` (every module), in global order.
     pub fn raw_values(&self, n: u32) -> &[u32] {
         let r = &self.nodes[n as usize];
-        &self.values[r.values as usize..(r.values + r.nvalues) as usize]
+        &self.values[r.values as usize..][..r.nvalues as usize]
     }
 
     /// The values of `n` in the environment: insertion order, `same` values replaced in place.
