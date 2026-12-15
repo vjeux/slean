@@ -719,6 +719,44 @@ impl TSyntaxApi for TSyntax {
     }
 }
 
+/// The fields of [`Membership`] (`Membership`), borrowed.
+pub struct MembershipView<'a, T1> {
+    #[doc(hidden)]
+    pub _p: core::marker::PhantomData<&'a (T1,)>,
+}
+
+impl<T1: lean_obj::Value> lean_obj::Kind for kinds::Membership<T1> {
+    type View<'a> = MembershipView<'a, T1>;
+    fn view(o: &lean_obj::Obj) -> MembershipView<'_, T1> {
+        let c = ();
+        assert!(o.unbox() == Some(0), "Membership: not a Membership: {o:?}");
+        MembershipView {
+            _p: {
+                let _ = c;
+                core::marker::PhantomData
+            },
+        }
+    }
+    fn matches(o: &lean_obj::Obj) -> bool {
+        o.unbox() == Some(0)
+    }
+}
+
+/// `Membership`
+pub type Membership<T1> = lean_obj::Lean<kinds::Membership<T1>>;
+
+/// Constructor, fields and updates of [`Membership`].
+pub trait MembershipApi<T1>: Sized {
+    /// `Membership.mk`
+    fn mk() -> Self;
+}
+
+impl<T1: lean_obj::Value> MembershipApi<T1> for Membership<T1> {
+    fn mk() -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
+    }
+}
+
 lean_structure! {
     "Monad" Monad MonadView MonadApi [T0]
     tag 0 shape(2, 0)
@@ -1351,6 +1389,7 @@ pub mod kinds {
     #[lean(name = "Lean.TSyntax", rust = crate::init::prelude::TSyntax, structure)]
     #[lean(reprfield = "raw", get = raw)]
     pub struct TSyntax;
+    pub struct Membership<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct Monad<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct MonadExcept<T1>(core::marker::PhantomData<fn() -> (T1,)>);
     pub struct MonadExceptOf<T1>(core::marker::PhantomData<fn() -> (T1,)>);
