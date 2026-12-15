@@ -1262,17 +1262,14 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                             msg_log,
                         );
                     }
-                    // spec 023 FR8: in non-LSP batch `run_frontend`, extract `.ilean` spans
-                    // per command (when `-i` is active) and drop the `InfoTree` immediately
-                    // instead of holding every command's tree in RAM until EOF.
-                    if crate::info_tree::batch::is_batch() {
-                        if crate::info_tree::batch::writes_ilean() {
-                            crate::info_tree::batch::record_command_ilean_tree(
-                                begin_pos.byte_idx().to_small().unwrap_or(0),
-                                ictx.file_map(),
-                                info_tree,
-                            );
-                        }
+                    // spec 023 FR8: in non-LSP batch `run_frontend` without `-i`, no caller reads
+                    // `SnapshotLeaf.info_tree_q` after `run_linters` and `trace.Elab.info`, so
+                    // drop each command's `InfoTree` immediately instead of holding all trees until
+                    // EOF. When `-i` writes `.ilean`, keep `info_tree` so whole-file
+                    // `combine_idents` resolves cross-command aliases (e.g. `@[to_additive]`).
+                    if crate::info_tree::batch::is_batch()
+                        && !crate::info_tree::batch::writes_ilean()
+                    {
                         LOption::none()
                     } else {
                         LOption::some(info_tree)

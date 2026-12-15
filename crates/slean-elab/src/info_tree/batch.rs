@@ -27,18 +27,14 @@
 #![forbid(unsafe_code)]
 
 use std::cell::Cell;
-use std::cmp::Ordering as CmpOrdering;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use lean_obj::{LArray, LString, LeanLazy, Obj, Value as _};
-use lean_types::Prod;
+use lean_obj::{LArray, LeanLazy, Value as _};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::command::{Linter, LinterApi as _};
-use lean_types::lean::elab::info_tree::types::{Info, InfoTree, InfoView};
+use lean_types::lean::elab::info_tree::types::{Info, InfoView};
 use lean_types::prelude::*;
 
 use crate::options::name_of;
@@ -49,192 +45,12 @@ static BATCH_ACTIVE: AtomicU32 = AtomicU32::new(0);
 static BATCH_WRITES_ILEAN: AtomicBool = AtomicBool::new(false);
 /// Per-command flag: safe to elide LSP-only info leaves on worker threads of this command.
 static BATCH_SLIM_LEAVES: AtomicBool = AtomicBool::new(false);
-/// Per-command flag: safe to elide `TacticInfo.{mctxBefore,goalsBefore,goalsAfter}`.
+/// Per-command flag: safe to elide `TacticInfo.mctxBefore`.
 static BATCH_ELIDE_TACTIC_BEFORE: AtomicBool = AtomicBool::new(false);
 /// Process-wide re-entrant depth of [`FullInfoGuard`] (`#info_trees`, `#eval`, `try?`,
 /// `autoTry`, Verso highlighting). Atomic (not thread-local) so parallel sub-tactics such as
 /// `first_par` inside `try?` inherit full `InfoTree` recording across worker threads.
 static FULL_INFO_DEPTH: AtomicU32 = AtomicU32::new(0);
-/// Tie-breaker sequence number for per-command `.ilean` chunks with the same `begin_pos`.
-static ILEAN_SEQ: AtomicU64 = AtomicU64::new(0);
-
-/// Pure-Rust representation of a `Lean.Lsp.Location` (Send + Sync; pins zero Lean heap objects).
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct RustRefLoc {
-    start_line: u64,
-    start_char: u64,
-    end_line: u64,
-    end_char: u64,
-    parent_decl: String,
-}
-
-impl RustRefLoc {
-    fn span(&self) -> (u64, u64, u64, u64) {
-        (
-            self.start_line,
-            self.start_char,
-            self.end_line,
-            self.end_char,
-        )
-    }
-
-    fn from_lean(l: &lean_types::lean::data::lsp::internal::Location) -> Self {
-        use lean_types::lean::data::lsp::internal::LocationApi as _;
-        Self {
-            start_line: l.start_pos_line().to_u64().unwrap_or(0),
-            start_char: l.start_pos_character().to_u64().unwrap_or(0),
-            end_line: l.end_pos_line().to_u64().unwrap_or(0),
-            end_char: l.end_pos_character().to_u64().unwrap_or(0),
-            parent_decl: l.parent_decl().as_str().to_owned(),
-        }
-    }
-
-    fn to_lean(&self) -> lean_types::lean::data::lsp::internal::Location {
-        use lean_obj::Nat;
-        use lean_types::lean::data::lsp::internal::{Location, LocationApi as _};
-        Location::mk(
-            Nat::from_u64(self.start_line),
-            Nat::from_u64(self.start_char),
-            Nat::from_u64(self.end_line),
-            Nat::from_u64(self.end_char),
-            LString::new(&self.parent_decl),
-        )
-    }
-}
-
-/// Pure-Rust representation of `Lean.Lsp.RefIdent`.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum RustRefIdent {
-    Const { module: String, name: String },
-    Fvar { module: String, id: String },
-}
-
-impl RustRefIdent {
-    fn from_lean(id: &lean_types::lean::data::lsp::internal::RefIdent) -> Self {
-        use lean_types::lean::data::lsp::internal::RefIdentView;
-        match id.view() {
-            RefIdentView::Const {
-                module_name,
-                ident_name,
-            } => Self::Const {
-                module: module_name.as_str().to_owned(),
-                name: ident_name.as_str().to_owned(),
-            },
-            RefIdentView::Fvar { module_name, id } => Self::Fvar {
-                module: module_name.as_str().to_owned(),
-                id: id.as_str().to_owned(),
-            },
-            _ => unreachable!(),
-        }
-    }
-
-    fn to_lean(&self) -> lean_types::lean::data::lsp::internal::RefIdent {
-        use lean_types::lean::data::lsp::internal::{RefIdent, RefIdentApi as _};
-        match self {
-            Self::Const { module, name } => {
-                RefIdent::r#const(LString::new(module), LString::new(name))
-            }
-            Self::Fvar { module, id } => RefIdent::fvar(LString::new(module), LString::new(id)),
-        }
-    }
-}
-
-/// Pure-Rust representation of `Lean.Lsp.RefInfo`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct RustRefInfo {
-    definition: Option<RustRefLoc>,
-    usages: Vec<RustRefLoc>,
-}
-
-impl RustRefInfo {
-    /// Merge `other` into `self` in command order: keep the FIRST definition (matching
-    /// `Lean.Server.RefInfo.addRef`) and append usages deduplicating identical ranges.
-    fn merge_first_def(&mut self, other: RustRefInfo) {
-        if self.definition.is_none() {
-            self.definition = other.definition;
-        }
-        for u in other.usages {
-            let sp = u.span();
-            if !self.usages.iter().any(|prev| prev.span() == sp) {
-                self.usages.push(u);
-            }
-        }
-    }
-
-    fn from_lean(info: &lean_types::lean::data::lsp::internal::RefInfo) -> Self {
-        use lean_types::lean::data::lsp::internal::RefInfoApi as _;
-        Self {
-            definition: info.definition_q().get().map(RustRefLoc::from_lean),
-            usages: info.usages().iter().map(RustRefLoc::from_lean).collect(),
-        }
-    }
-
-    fn to_lean(&self) -> lean_types::lean::data::lsp::internal::RefInfo {
-        use lean_types::Option as LOption;
-        use lean_types::lean::data::lsp::internal::{RefInfo, RefInfoApi as _};
-        RefInfo::mk(
-            LOption::from_option(self.definition.as_ref().map(RustRefLoc::to_lean)),
-            LArray::from_vec(self.usages.iter().map(RustRefLoc::to_lean).collect()),
-        )
-    }
-}
-
-/// Pure-Rust representation of `Lean.Lsp.DeclInfo` (8 `Nat` coordinates = 64 bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct RustDeclInfo([u64; 8]);
-
-impl RustDeclInfo {
-    fn from_lean(d: &lean_types::lean::data::lsp::internal::DeclInfo) -> Self {
-        use lean_types::lean::data::lsp::internal::DeclInfoApi as _;
-        Self([
-            d.range_start_pos_line().to_u64().unwrap_or(0),
-            d.range_start_pos_character().to_u64().unwrap_or(0),
-            d.range_end_pos_line().to_u64().unwrap_or(0),
-            d.range_end_pos_character().to_u64().unwrap_or(0),
-            d.selection_range_start_pos_line().to_u64().unwrap_or(0),
-            d.selection_range_start_pos_character()
-                .to_u64()
-                .unwrap_or(0),
-            d.selection_range_end_pos_line().to_u64().unwrap_or(0),
-            d.selection_range_end_pos_character().to_u64().unwrap_or(0),
-        ])
-    }
-
-    fn to_lean(self) -> lean_types::lean::data::lsp::internal::DeclInfo {
-        use lean_obj::Nat;
-        use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
-        let a = self.0;
-        DeclInfo::mk(
-            Nat::from_u64(a[0]),
-            Nat::from_u64(a[1]),
-            Nat::from_u64(a[2]),
-            Nat::from_u64(a[3]),
-            Nat::from_u64(a[4]),
-            Nat::from_u64(a[5]),
-            Nat::from_u64(a[6]),
-            Nat::from_u64(a[7]),
-        )
-    }
-}
-
-/// Serialized per-command `.ilean` chunk holding ONLY pure-Rust `(line, char)` spans and
-/// declaration names — zero Lean heap objects, zero `InfoTree`, `ContextInfo`, `MetavarContext`,
-/// `Syntax`, or `Environment` references!
-struct IleanChunk {
-    begin_pos: usize,
-    seq: u64,
-    refs: Vec<(RustRefIdent, RustRefInfo)>,
-    decls: Vec<(String, RustDeclInfo)>,
-}
-
-type IleanCollector = Arc<Mutex<Vec<IleanChunk>>>;
-
-/// Stack of active batch `run_frontend` `.ilean` collectors (supports nested `run_frontend` and
-/// concurrent `Elab.async` command tasks).
-fn ilean_stack() -> &'static Mutex<Vec<IleanCollector>> {
-    static STACK: OnceLock<Mutex<Vec<IleanCollector>>> = OnceLock::new();
-    STACK.get_or_init(|| Mutex::new(Vec::new()))
-}
 
 thread_local! {
     /// Whether the current command's `infoState.enabled` was automatically turned off by batch
@@ -267,17 +83,11 @@ pub struct BatchFrontendGuard {
     prev_ilean: bool,
     prev_slim: bool,
     prev_tactic_before: bool,
-    pushed_collector: bool,
 }
 
 impl Drop for BatchFrontendGuard {
     fn drop(&mut self) {
         if self.active {
-            if self.pushed_collector
-                && let Ok(mut s) = ilean_stack().lock()
-            {
-                let _ = s.pop();
-            }
             BATCH_WRITES_ILEAN.store(self.prev_ilean, Ordering::Release);
             BATCH_SLIM_LEAVES.store(self.prev_slim, Ordering::Release);
             BATCH_ELIDE_TACTIC_BEFORE.store(self.prev_tactic_before, Ordering::Release);
@@ -295,19 +105,8 @@ pub fn enter_batch(writes_ilean: bool, allow_elision: bool) -> BatchFrontendGuar
             prev_ilean: false,
             prev_slim: false,
             prev_tactic_before: false,
-            pushed_collector: false,
         };
     }
-    let pushed_collector = if writes_ilean {
-        if let Ok(mut s) = ilean_stack().lock() {
-            s.push(Arc::new(Mutex::new(Vec::new())));
-            true
-        } else {
-            false
-        }
-    } else {
-        false
-    };
     let prev_ilean = BATCH_WRITES_ILEAN.swap(writes_ilean, Ordering::AcqRel);
     let prev_slim = BATCH_SLIM_LEAVES.swap(false, Ordering::AcqRel);
     let prev_tactic_before = BATCH_ELIDE_TACTIC_BEFORE.swap(false, Ordering::AcqRel);
@@ -317,120 +116,7 @@ pub fn enter_batch(writes_ilean: bool, allow_elision: bool) -> BatchFrontendGuar
         prev_ilean,
         prev_slim,
         prev_tactic_before,
-        pushed_collector,
     }
-}
-
-/// Extract a single command's `.ilean` references (`LspModuleRefs` + `Decls`) immediately on
-/// command completion into compact pure-Rust structs so its `InfoTree` and every Lean heap object
-/// it references can be dropped immediately instead of retained until EOF (spec 023 FR8).
-pub fn record_command_ilean_tree(begin_pos: usize, file_map: &FileMap, tree: InfoTree) {
-    use lean_containers::tree_map::TreeMapExt as _;
-    use lean_types::lean::data::lsp::internal::{DeclInfo, RefIdent, RefInfo as LspRefInfo};
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-
-    let collector = ilean_stack().lock().ok().and_then(|s| s.last().cloned());
-    let Some(collector) = collector else {
-        return;
-    };
-    let fm = file_map.clone();
-    let ts = LArray::from_vec(vec![tree]);
-    // slean-server sits above slean-elab in the crate DAG
-    let find_refs = lean_calls::lean::server::references::find_module_refs; // lean-calls: above slean-elab
-    let to_lsp = lean_calls::lean::server::references::module_refs_to_lsp_module_refs; // lean-calls: above slean-elab
-    let references = find_refs(fm, &ts, false, false);
-    let prod = to_lsp(references.into_obj());
-
-    type LspModuleRefs = TreeMap<RefIdent, LspRefInfo>;
-    type Decls = TreeMap<LString, DeclInfo>;
-
-    let refs_map = LspModuleRefs::from_obj(prod.fst().clone());
-    let refs = refs_map.foldl(Vec::new(), |mut acc, k, v| {
-        acc.push((RustRefIdent::from_lean(k), RustRefInfo::from_lean(v)));
-        acc
-    });
-    let decls_map = Decls::from_obj(prod.snd().clone());
-    let decls = decls_map.foldl(Vec::new(), |mut acc, k, v| {
-        acc.push((k.as_str().to_owned(), RustDeclInfo::from_lean(v)));
-        acc
-    });
-    if refs.is_empty() && decls.is_empty() {
-        return;
-    }
-    let seq = ILEAN_SEQ.fetch_add(1, Ordering::Relaxed);
-    if let Ok(mut v) = collector.lock() {
-        v.push(IleanChunk {
-            begin_pos,
-            seq,
-            refs,
-            decls,
-        });
-    }
-}
-
-fn cmp_ref_ident(
-    a: &lean_types::lean::data::lsp::internal::RefIdent,
-    b: &lean_types::lean::data::lsp::internal::RefIdent,
-) -> CmpOrdering {
-    let ord = slean_data::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
-        .get()
-        .clone();
-    let r = lean_obj::closure::Closure::from_obj(ord.into_obj())
-        .apply2(a.clone().into_obj(), b.clone().into_obj());
-    match r.unbox() {
-        Some(0) => CmpOrdering::Less,
-        Some(1) => CmpOrdering::Equal,
-        _ => CmpOrdering::Greater,
-    }
-}
-
-fn cmp_lstring(a: &LString, b: &LString) -> CmpOrdering {
-    a.as_str().cmp(b.as_str())
-}
-
-/// Drain and merge all per-command `.ilean` chunks collected during the active batch
-/// `run_frontend` call in exact command order (`(begin_pos, seq)`). Returns `None` when not in
-/// streaming batch `-i` mode.
-pub fn take_merged_ilean_refs() -> Option<Prod<Obj, Obj>> {
-    use lean_containers::tree_map::TreeMapExt as _;
-    use lean_types::lean::data::lsp::internal::{DeclInfo, RefIdent, RefInfo as LspRefInfo};
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use std::collections::BTreeMap;
-
-    let collector = ilean_stack().lock().ok().and_then(|s| s.last().cloned())?;
-    let mut chunks = {
-        let mut guard = collector.lock().ok()?;
-        std::mem::take(&mut *guard)
-    };
-    chunks.sort_by_key(|c| (c.begin_pos, c.seq));
-
-    let mut rust_refs: BTreeMap<RustRefIdent, RustRefInfo> = BTreeMap::new();
-    let mut rust_decls: BTreeMap<String, RustDeclInfo> = BTreeMap::new();
-    for chunk in chunks {
-        for (k, v) in chunk.refs {
-            rust_refs
-                .entry(k)
-                .and_modify(|prev| prev.merge_first_def(v.clone()))
-                .or_insert(v);
-        }
-        for (k, v) in chunk.decls {
-            rust_decls.insert(k, v);
-        }
-    }
-
-    type LspModuleRefs = TreeMap<RefIdent, LspRefInfo>;
-    type Decls = TreeMap<LString, DeclInfo>;
-
-    let mut merged_refs: LspModuleRefs = TreeMap::empty();
-    for (k, v) in rust_refs {
-        merged_refs = merged_refs.insert(cmp_ref_ident, k.to_lean(), v.to_lean());
-    }
-    let mut merged_decls: Decls = TreeMap::empty();
-    for (k, v) in rust_decls {
-        merged_decls = merged_decls.insert(cmp_lstring, LString::new(&k), v.to_lean());
-    }
-
-    Some(Prod::new(merged_refs.into_obj(), merged_decls.into_obj()))
 }
 
 /// RAII guard forcing full `InfoTree` recording across all threads (used by `#info_trees`,
@@ -1049,29 +735,5 @@ mod tests {
         assert!(!is_batch());
         assert!(!elide_lsp_only_leaves());
         assert!(!elide_tactic_before_state());
-    }
-
-    /// spec 023 FR8: streaming `.ilean` merge keeps the first definition (matching
-    /// `Lean.Server.RefInfo.addRef`) and preserves usage order while deduplicating identical spans.
-    #[test]
-    fn ilean_merge_keeps_first_def_and_dedups_usages() {
-        let mk = |l, c| RustRefLoc {
-            start_line: l,
-            start_char: c,
-            end_line: l,
-            end_char: c + 3,
-            parent_decl: String::new(),
-        };
-        let mut a = RustRefInfo {
-            definition: Some(mk(1, 0)),
-            usages: vec![mk(2, 4)],
-        };
-        let b = RustRefInfo {
-            definition: Some(mk(5, 0)),
-            usages: vec![mk(2, 4), mk(6, 2)],
-        };
-        a.merge_first_def(b);
-        assert_eq!(a.definition, Some(mk(1, 0)));
-        assert_eq!(a.usages, vec![mk(2, 4), mk(6, 2)]);
     }
 }
