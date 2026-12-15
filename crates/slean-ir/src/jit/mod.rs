@@ -696,6 +696,9 @@ pub struct Jit {
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
     /// checked exclusive where they die.
     stack_checks: std::collections::HashSet<VarId>,
+    /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
+    /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
+    alloc_charges: std::collections::HashSet<VarId>,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -1019,6 +1022,7 @@ impl Jit {
             trace_sym: None,
             stack_ctors: Default::default(),
             stack_checks: Default::default(),
+            alloc_charges: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -1786,6 +1790,9 @@ impl Translator<'_, '_> {
                         self.b.ins().jump(h, &[]);
                         return Ok(());
                     }
+                    if self.jit.alloc_charges.contains(x) {
+                        self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+                    }
                     if let Expr::Ctor(i, ys) = e
                         && self.jit.stack_ctors.contains(x)
                     {
@@ -2043,6 +2050,8 @@ impl Translator<'_, '_> {
             3,
         ));
         let o = self.b.ins().stack_addr(types::I64, slot, 0);
+        // The heartbeat the allocation would count (`lean_alloc_small`).
+        self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
         let rc = self.b.ins().iconst(types::I32, 0);
         self.b.ins().store(NOTRAP, rc, o, 0);
         let cs = self.b.ins().iconst(types::I16, size as i64);

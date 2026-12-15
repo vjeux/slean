@@ -719,6 +719,7 @@ fn compile_module_with(
         trace_sym: None,
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
+        alloc_charges: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -833,11 +834,14 @@ fn compile_module_with(
             env.decl(f)
         };
         let inlined = if inline {
-            super::inline::inline_calls(d, &callee)
+            super::inline::inline_calls_charging(d, &callee)
         } else {
             None
         };
-        let d = inlined.as_ref().unwrap_or(d);
+        if let Some((_, charges)) = &inlined {
+            jit.alloc_charges = charges.clone();
+        }
+        let d: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
         let planned = if stack_alloc {
             super::stack_alloc::plan(d, &summary, &|f: &Name| env.decl(f))
         } else {
@@ -861,6 +865,7 @@ fn compile_module_with(
         let r = jit.define(&d);
         jit.stack_ctors.clear();
         jit.stack_checks.clear();
+        jit.alloc_charges.clear();
         r?;
         stats.functions += 1;
     }
