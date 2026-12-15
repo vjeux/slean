@@ -869,7 +869,7 @@ fn run_package(
         match prepare::build_side(pkg, &prepared, &base_listing, &b) {
             Ok(run) => {
                 if side == "reference" {
-                    if run.exit != process::Exit::Timeout {
+                    if !run.exit.limit() {
                         let _ = std::fs::create_dir_all(ref_cache.parent().unwrap());
                         let _ = slean_oracle::cache::write_atomic(
                             &ref_cache,

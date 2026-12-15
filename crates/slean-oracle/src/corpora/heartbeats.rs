@@ -131,7 +131,7 @@ fn run(
         output,
         usage: o.usage,
     };
-    if r.exit != Exit::Timeout {
+    if !r.exit.limit() {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -380,7 +380,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
         status: Status::NotRun,
         detail: String::new(),
         decline_reason: None,
-        reference_ok: Some(exits.iter().all(|e| *e == exits[0]) && exits[0] != Exit::Timeout),
+        reference_ok: Some(exits.iter().all(|e| *e == exits[0]) && !exits[0].limit()),
         reference_detail: String::new(),
         reference_verdict: None,
         reference_usage: Some(reference[0].usage),
@@ -409,7 +409,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
             res.slean_usage = Some(s.usage);
             return Ok(res);
         }
-        if s.exit == Exit::Timeout {
+        if s.exit.limit() {
             res.status = Status::Timeout;
             return Ok(res);
         }

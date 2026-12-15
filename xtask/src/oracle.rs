@@ -325,8 +325,14 @@ pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
     explicit
         .or_else(|| std::env::var_os("SLEAN_ORACLE_DIR").map(PathBuf::from))
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join(".cache")
+            // spec 040 FR57: under `XDG_CACHE_HOME` when set (a cache directory outside the home
+            // directory a backup copies), else `~/.cache`.
+            std::env::var_os("XDG_CACHE_HOME")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache")
+                })
                 .join("slean-oracle")
         })
 }

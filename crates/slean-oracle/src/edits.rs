@@ -773,7 +773,7 @@ fn run_sequence(
             usage: total,
         });
     }
-    if exit0 == Exit::Timeout {
+    if exit0.limit() {
         return Ok(fail("the first build timed out".into(), total));
     }
     let (seed, steps) = match t.kind {

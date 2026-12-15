@@ -91,6 +91,37 @@ pub fn install_signal_handlers() {
 /// The first argument that makes a binary act as the exec helper.
 pub const EXEC_HELPER: &str = "__slean-oracle-exec";
 
+/// spec 040 FR57: set when this binary can act as the exec helper (its `main` called
+/// [`exec_helper_if_requested`]): on Linux every program then starts through the helper, which
+/// has the kernel kill it when the oracle dies.
+static HELPER_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 040 FR57: the resident memory a program the oracle runs may reach before its process
+/// group is killed (`SLEAN_ORACLE_MAX_RSS_GB`, a decimal number of GiB; 16 by default: the
+/// largest of Lean's tests peaks under 4 GiB on either side, and one runaway test reached
+/// 37.8 GB on a shared box on Dec 14).
+pub fn max_rss_kb() -> u64 {
+    max_rss_kb_of(std::env::var("SLEAN_ORACLE_MAX_RSS_GB").ok().as_deref())
+}
+
+/// [`max_rss_kb`] from the variable's value.
+pub fn max_rss_kb_of(value: Option<&str>) -> u64 {
+    let gb = value
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|g| *g > 0.0)
+        .unwrap_or(16.0);
+    (gb * 1024.0 * 1024.0) as u64
+}
+
+/// The resident set (`VmRSS`, in KiB) a `/proc/<pid>/status` text gives.
+pub fn rss_kb_of(status: &str) -> Option<u64> {
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.split_whitespace().next())
+        .and_then(|n| n.parse().ok())
+}
+
 /// This process's executable, to start again as a helper or subcommand. When the file was
 /// replaced while running (a rebuild during a long run), Linux names it `<path> (deleted)`:
 /// the new file at `<path>` is used then.
@@ -113,6 +144,7 @@ pub fn self_exe() -> std::io::Result<PathBuf> {
 pub fn exec_helper_if_requested() {
     let args: Vec<OsString> = std::env::args_os().collect();
     if args.get(1).map(|a| a.as_os_str()) != Some(OsStr::new(EXEC_HELPER)) {
+        HELPER_READY.store(true, std::sync::atomic::Ordering::Relaxed);
         return;
     }
     let e = exec_helper(&args[2..]);
@@ -124,8 +156,20 @@ fn exec_helper(args: &[OsString]) -> String {
     let mut i = 0;
     let mut stack: Option<u64> = None;
     let mut hosts: Option<PathBuf> = None;
+    let mut parent: Option<i32> = None;
     while i < args.len() {
         match args[i].to_str() {
+            Some("--die-with") => {
+                match args
+                    .get(i + 1)
+                    .and_then(|a| a.to_str())
+                    .and_then(|s| s.parse().ok())
+                {
+                    Some(p) => parent = Some(p),
+                    None => return "--die-with needs the parent's process id".into(),
+                }
+                i += 2;
+            }
             Some("--stack") => {
                 match args
                     .get(i + 1)
@@ -154,6 +198,20 @@ fn exec_helper(args: &[OsString]) -> String {
     let Some(program) = args.get(i) else {
         return "no program after --".into();
     };
+    // spec 040 FR57: the kernel kills the program when the oracle that started it dies (a killed
+    // `xtask` left 38 GB test processes running on a shared box, Dec 14). The parent may already
+    // be gone by now: then the program does not start.
+    #[cfg(target_os = "linux")]
+    if let Some(p) = parent {
+        if let Err(e) = nix::sys::prctl::set_pdeathsig(Some(Signal::SIGKILL)) {
+            return format!("prctl(PR_SET_PDEATHSIG): {e}");
+        }
+        if nix::unistd::getppid().as_raw() != p {
+            return format!("the oracle (process {p}) exited before the program started");
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = parent;
     if let Some(limit) = stack {
         use nix::sys::resource::{RLIM_INFINITY, Resource, getrlimit, setrlimit};
         let (_, max) = match getrlimit(Resource::RLIMIT_STACK) {
@@ -223,6 +281,8 @@ pub enum Exit {
     Code(i32),
     Signal(i32),
     Timeout,
+    /// Killed for passing the memory limit ([`max_rss_kb`], spec 040 FR57).
+    Memory,
 }
 
 impl Exit {
@@ -232,6 +292,12 @@ impl Exit {
             _ => None,
         }
     }
+
+    /// Whether the run was cut short by a limit (the time limit, or the memory limit of spec 040
+    /// FR57): an outcome of the machine as much as of the program, never cached.
+    pub fn limit(&self) -> bool {
+        matches!(self, Exit::Timeout | Exit::Memory)
+    }
 }
 
 impl std::fmt::Display for Exit {
@@ -240,6 +306,7 @@ impl std::fmt::Display for Exit {
             Exit::Code(c) => write!(f, "exit code {c}"),
             Exit::Signal(s) => write!(f, "killed by signal {s}"),
             Exit::Timeout => write!(f, "timed out"),
+            Exit::Memory => write!(f, "killed past the memory limit"),
         }
     }
 }
@@ -284,6 +351,8 @@ pub struct Spec {
     /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
     /// mount namespace, where it is bind-mounted over `/etc/hosts`.
     pub hosts_file: Option<PathBuf>,
+    /// The resident memory (KiB) past which the program's group is killed ([`max_rss_kb`]).
+    pub max_rss_kb: u64,
 }
 
 impl Spec {
@@ -297,6 +366,7 @@ impl Spec {
             stack_limit: None,
             perf: false,
             hosts_file: None,
+            max_rss_kb: max_rss_kb(),
         }
     }
 
@@ -392,10 +462,18 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         (spec.program.as_os_str().to_owned(), spec.args.clone())
     };
     // A stack limit or a private /etc/hosts: the exec helper applies them in the child, then
-    // runs the program (outside `perf stat`, so that its instructions aren't counted).
-    let mut cmd = if spec.stack_limit.is_some() || spec.hosts_file.is_some() {
+    // runs the program (outside `perf stat`, so that its instructions aren't counted). On Linux,
+    // in a binary that can act as the helper, every program starts through it, to die with the
+    // oracle (spec 040 FR57).
+    let die_with =
+        cfg!(target_os = "linux") && HELPER_READY.load(std::sync::atomic::Ordering::Relaxed);
+    let mut cmd = if spec.stack_limit.is_some() || spec.hosts_file.is_some() || die_with {
         let exe = self_exe().map_err(|e| format!("the oracle's binary: {e}"))?;
         let mut helper: Vec<OsString> = vec![EXEC_HELPER.into()];
+        if die_with {
+            helper.push("--die-with".into());
+            helper.push(std::process::id().to_string().into());
+        }
         if let Some(limit) = spec.stack_limit {
             helper.push("--stack".into());
             helper.push(limit.to_string().into());
@@ -458,10 +536,35 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             .min(d.saturating_duration_since(Instant::now())),
         None => spec.timeout,
     };
+    // spec 040 FR57: the watchdog also kills the group when the program's resident memory passes
+    // [`max_rss_kb`] (Linux, read from `/proc` twice a second).
+    let (mem_tx, mem_rx) = mpsc::channel::<u64>();
+    let cap = spec.max_rss_kb;
     let watchdog = std::thread::spawn(move || {
-        if let Err(mpsc::RecvTimeoutError::Timeout) = done_rx.recv_timeout(timeout) {
-            let _ = fired_tx.send(());
-            kill_group(pid);
+        let started = Instant::now();
+        loop {
+            let left = timeout.saturating_sub(started.elapsed());
+            if left.is_zero() {
+                let _ = fired_tx.send(());
+                kill_group(pid);
+                return;
+            }
+            match done_rx.recv_timeout(left.min(Duration::from_millis(500))) {
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                _ => return,
+            }
+            if !cfg!(target_os = "linux") {
+                continue;
+            }
+            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
+                .ok()
+                .as_deref()
+                .and_then(rss_kb_of);
+            if rss.is_some_and(|r| r > cap) {
+                let _ = mem_tx.send(rss.unwrap_or_default());
+                kill_group(pid);
+                return;
+            }
         }
     });
     // Wait for the exit without reaping, to read the major faults the child is done with, then
@@ -496,6 +599,8 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     let r = reaped.map_err(|e| format!("wait4: {e}"))?;
     let exit = if fired_rx.try_recv().is_ok() {
         Exit::Timeout
+    } else if mem_rx.try_recv().is_ok() {
+        Exit::Memory
     } else if let Some(code) = r.status.code() {
         Exit::Code(code)
     } else if let Some(sig) = r.status.signal() {
@@ -513,7 +618,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     } else {
         (None, None)
     };
-    if spec.perf && instructions.is_none() && exit != Exit::Timeout {
+    if spec.perf && instructions.is_none() && !matches!(exit, Exit::Timeout | Exit::Memory) {
         return Err(format!(
             "perf stat gave no instruction count for {}",
             spec.display()
@@ -581,6 +686,41 @@ mod tests {
 
     /// Tests that run processes hold this lock: the run-wide deadline is global.
     static PROCESS_TESTS: Mutex<()> = Mutex::new(());
+
+    /// spec 040 FR57: the memory limit is 16 GiB unless `SLEAN_ORACLE_MAX_RSS_GB` names another
+    /// positive number, and a program's resident set is read from `/proc/<pid>/status`.
+    #[test]
+    fn the_memory_limit_and_resident_sets_are_read() {
+        assert_eq!(max_rss_kb_of(None), 16 * 1024 * 1024);
+        assert_eq!(max_rss_kb_of(Some("2.5")), 2_621_440);
+        assert_eq!(max_rss_kb_of(Some("0")), 16 * 1024 * 1024);
+        assert_eq!(max_rss_kb_of(Some("lots")), 16 * 1024 * 1024);
+        let status = "Name:\tlean\nVmPeak:\t 9000 kB\nVmRSS:\t   12345 kB\nRssAnon:\t 100 kB\n";
+        assert_eq!(rss_kb_of(status), Some(12345));
+        assert_eq!(rss_kb_of("Name:\tzombie\nState:\tZ (zombie)\n"), None);
+        assert!(Exit::Memory.limit() && Exit::Timeout.limit());
+        assert!(!Exit::Code(0).limit() && !Exit::Signal(9).limit());
+    }
+
+    /// spec 040 FR57: a program past the memory limit has its group killed and reports so
+    /// (positive control: the same program under a generous limit exits normally).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_past_the_memory_limit_is_killed() {
+        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("slean-oracle-mem-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |limit_kb: u64| {
+            let mut spec = Spec::new("sleep", &dir)
+                .arg("3")
+                .timeout(Duration::from_secs(30));
+            spec.max_rss_kb = limit_kb;
+            run(&spec, &dir.join("log")).unwrap().exit
+        };
+        assert_eq!(run(1), Exit::Memory);
+        assert_eq!(run(16 * 1024 * 1024), Exit::Code(0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn perf_output() {

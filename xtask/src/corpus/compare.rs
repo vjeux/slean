@@ -338,7 +338,7 @@ pub fn lean_result(block: &str) -> Option<String> {
 /// the proof-term cache) and are not compared.
 pub fn compare_lean_results(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
     use slean_oracle::process::Exit;
-    if r.exit == Exit::Timeout || s.exit == Exit::Timeout {
+    if r.exit.limit() || s.exit.limit() {
         return (
             Verdict::Timeout,
             vec![format!("reference: {}, slean: {}", r.exit, s.exit)],
@@ -432,7 +432,7 @@ pub fn output_differences(
 /// The verdict and the problems (each one line, lists cut at `max`).
 pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
     use slean_oracle::process::Exit;
-    if r.exit == Exit::Timeout || s.exit == Exit::Timeout {
+    if r.exit.limit() || s.exit.limit() {
         return (
             Verdict::Timeout,
             vec![format!("reference: {}, slean: {}", r.exit, s.exit)],

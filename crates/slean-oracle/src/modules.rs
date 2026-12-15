@@ -263,7 +263,7 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
 /// Basic exited 1 on a loaded box shared with other runs), and a kept failure would repeat on
 /// every later run.
 fn cacheable(slean_side: bool, exit: &Exit) -> bool {
-    *exit != Exit::Timeout && (slean_side || *exit == Exit::Code(0))
+    !exit.limit() && (slean_side || *exit == Exit::Code(0))
 }
 
 /// `--keep-outputs DIR`: a compilation's output files copied to `DIR/<module>/<side>/`, for a diff
@@ -356,7 +356,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
         res.decline_reason = Some(reason);
         return Ok(res);
     }
-    if s.exit == Exit::Timeout {
+    if s.exit.limit() {
         res.status = Status::Timeout;
         return Ok(res);
     }

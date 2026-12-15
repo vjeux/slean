@@ -568,7 +568,7 @@ fn verdict(exit: Exit) -> Verdict {
         Exit::Code(0) => Verdict::Accepted,
         Exit::Code(1) => Verdict::Rejected,
         Exit::Code(2) => Verdict::Declined,
-        Exit::Timeout => Verdict::Timeout,
+        Exit::Timeout | Exit::Memory => Verdict::Timeout,
         _ => Verdict::Error,
     }
 }
@@ -597,7 +597,7 @@ fn run_kernel_cmd(
         output: read_tail(&log, 4000),
     };
     // A timeout depends on the machine's load; it is not cached.
-    if r.exit != Exit::Timeout {
+    if !r.exit.limit() {
         ctx.cache.put(ns, key, &r)?;
     }
     Ok(r)
@@ -1409,7 +1409,7 @@ pub fn reference_padding_count(ctx: &Ctx) -> u64 {
 /// such a failure was cached and served as a permanent fail until `--rerun`).
 fn transient(is_slean: bool, r: &ScriptRun) -> bool {
     is_slean
-        && !matches!(r.exit, Exit::Timeout | Exit::Code(0))
+        && !matches!(r.exit, Exit::Timeout | Exit::Memory | Exit::Code(0))
         && r.produced.as_deref().is_none_or(|p| p.trim().is_empty())
         && r.usage.user_s < 0.5
 }
@@ -1698,7 +1698,7 @@ fn check_script(
     };
     let s = run_script(ctx, side, item, t, src_tree)?;
     res.slean_usage = Some(s.usage);
-    res.status = if s.exit == Exit::Timeout {
+    res.status = if s.exit.limit() {
         Status::Timeout
     } else if let Some(reason) = s.declined.clone() {
         res.decline_reason = Some(reason);
@@ -1863,7 +1863,7 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
     let o = run_split(&spec, &out, &log)?;
     let log_text = read_tail(&log, 4000);
-    let run = if o.exit == Exit::Timeout {
+    let run = if o.exit.limit() {
         DeclsRun {
             status: Status::Timeout,
             detail: String::new(),
@@ -2307,7 +2307,7 @@ fn run_cmd_side_with(
         }
     };
     let _ = std::fs::remove_file(&trace);
-    if run.exit != Exit::Timeout && cached {
+    if !run.exit.limit() && cached {
         ctx.cache.put(ns, &key, &run)?;
     }
     Ok((run, false))
@@ -2367,7 +2367,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     }
     res.slean_usage = Some(s.usage);
     let declined = decline_marker(&s.output);
-    res.status = if s.exit == Exit::Timeout {
+    res.status = if s.exit.limit() {
         Status::Timeout
     } else if let Some(reason) = declined {
         res.decline_reason = Some(reason);
@@ -3058,5 +3058,5 @@ fn cpus() -> usize {
 /// The failure still counts in the run that saw it; the next run executes again.
 fn cacheable(is_slean: bool, r: &ScriptRun, cpus: usize) -> bool {
     let overloaded = r.usage.load1.is_some_and(|l| l > cpus as f64);
-    r.exit != Exit::Timeout && !transient(is_slean, r) && !(overloaded && r.exit != Exit::Code(0))
+    !r.exit.limit() && !transient(is_slean, r) && !(overloaded && r.exit != Exit::Code(0))
 }
