@@ -184,6 +184,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
         "pgo-use",
         "cold-tail-packages",
+        "cold-tail-ir-from",
     ];
     let args = Args::parse(args, &flags)?;
     args.check(
@@ -2494,7 +2495,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         let pkgs = crate::cold_tail::packages(args.value("cold-tail-packages"));
         let archive = crate::cold_tail::build(
             &out,
-            &crate::cold_tail::lib_lean()?,
+            &crate::cold_tail::ir_source(
+                args.value("cold-tail-ir-from").map(std::path::Path::new),
+                &pkgs,
+            )?,
             &pkgs,
             Some(&ported),
             args.has("cold-tail-trace"),
