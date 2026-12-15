@@ -442,7 +442,7 @@ pub fn verso_doc_string_of_text(
         s.stx_stack(),
     ));
     let blocks = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::doc_string::syntax::get_verso_blocks(&doc)
+        lean_obj::Value::into_obj(slean_parser::safe::doc_constants::get_verso_blocks(&doc))
     } else {
         lean_calls::init::prelude::get_args(doc.raw()).into_obj()
     });
@@ -500,7 +500,7 @@ pub fn verso_doc_string(
             return Ok(empty_result());
         };
         let blocks = slean_version::if_else_ge_4_36!({
-            lean_calls::lean::doc_string::syntax::get_verso_blocks(&stx)
+            lean_obj::Value::into_obj(slean_parser::safe::doc_constants::get_verso_blocks(&stx))
         } else {
             lean_calls::init::prelude::get_args(stx.raw()).into_obj()
         });
@@ -556,7 +556,7 @@ pub fn verso_mod_doc_string(
         .map(ds::nat_succ);
     let level = level.unwrap_or_else(|| Nat::small(0));
     let blocks = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::doc_string::syntax::get_verso_blocks(doc)
+        lean_obj::Value::into_obj(slean_parser::safe::doc_constants::get_verso_blocks(doc))
     } else {
         lean_calls::init::prelude::get_args(doc.raw()).into_obj()
     });
