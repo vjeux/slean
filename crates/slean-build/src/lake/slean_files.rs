@@ -100,9 +100,10 @@ pub fn part_hashes(
             .map(|(s, h)| (s.to_string(), Hash(h)))
             .collect());
     }
-    // Decoding runs on a thread of its own: the build's jobs run on rayon's threads, and a
-    // decoder waiting on its own pool from one of them may run another build job meanwhile,
-    // one that waits for this one (a deadlock: Lake's tests/lake/tests/trace, a numeric trace).
+    // Decoding runs on a thread of its own, outside the build's workers: a decoder using rayon's
+    // pool from a worker that is one of its threads may run another build job meanwhile, one that
+    // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
+    // a numeric trace).
     let search = || dirs.to_vec();
     let files = std::thread::scope(|s| {
         s.spawn(|| slean_db::native::module_files(held, name, &search))

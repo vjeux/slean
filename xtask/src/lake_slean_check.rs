@@ -30,7 +30,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       must be built and replayed; SIGTERM to a building `lake` must stop its `lean` (exit 143,
       the child gone, no temporary file left); a failing rebuild must leave no `.slean` of the
       module, natively and through Lake's own build (SLEAN_OFF=lake-native); and a failed module's
-      report and its dependents' module-system warnings must be Lake's own build's. BIN is a
+      report and its dependents' module-system warnings must be Lake's own build's; and a no-op
+      must run on a handful of threads whatever the core count. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -652,11 +653,54 @@ pub fn run(args: &Args) -> Result<(), String> {
             got.1.join("\n")
         ),
     );
+    // 17. A no-op starts no pool of threads (spec 030 FR17): `lake`'s workers start as nodes become
+    // ready, so a no-op of the native fixture runs on a handful of threads whatever the machine's
+    // core count (rayon's pool of `available_parallelism` threads made a 192-core machine's no-op
+    // take 330 MB).
+    let (code, threads) = max_threads(&native_ws, &lake, &native_env)?;
+    step(
+        17,
+        "a no-op starts no pool of threads",
+        code == 0 && threads <= 6,
+        format!("no-op exit {code}, at most {threads} threads"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// `lake build` in `ws` and the most threads its process had while it ran (from `/proc`).
+fn max_threads(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(i32, usize), String> {
+    let mut child = Command::new(lake)
+        .arg("build")
+        .current_dir(ws)
+        .env("SLEAN_CDN", "0")
+        .env("SLEAN_PROOF_CACHE", "0")
+        .env_remove("SLEAN_DAEMON")
+        .envs(env.iter().copied())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", lake.display()))?;
+    let status = format!("/proc/{}/status", child.id());
+    let mut most = 0;
+    let code = loop {
+        if let Ok(s) = std::fs::read_to_string(&status) {
+            let n = s
+                .lines()
+                .find_map(|l| l.strip_prefix("Threads:"))
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            most = most.max(n);
+        }
+        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+            break s.code().unwrap_or(-1);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    Ok((code, most))
 }
 
 /// The processes whose parent is `pid` and whose command is `lean`, from `/proc`.

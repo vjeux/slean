@@ -613,6 +613,30 @@ fn precompile_clang_wanted(value: Option<&str>) -> bool {
 /// instead: `clang` asked (`SLEAN_TUNE=precompile=clang`), native code linked in (`moreLinkArgs`),
 /// or an extern symbol slean cannot call in one of its modules (perf-jit's detector: every
 /// module's source, and the IR of the modules built, for externs a macro generates).
+/// `f` over `items`, in order, on scoped threads: one per 64 items, up to the machine's
+/// parallelism, none for fewer (a header is read in microseconds, and a thread costs its
+/// allocator heaps: rayon's pool of `available_parallelism` threads made a 192-core machine's
+/// `lake` no-op take 330 MB).
+fn map_bounded<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    const PER_THREAD: usize = 64;
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let threads = (items.len() / PER_THREAD).clamp(1, cores);
+    if threads == 1 {
+        return items.iter().map(&f).collect();
+    }
+    let chunk = items.len().div_ceil(threads);
+    std::thread::scope(|s| {
+        let parts: Vec<_> = items
+            .chunks(chunk)
+            .map(|c| s.spawn(|| c.iter().map(&f).collect::<Vec<R>>()))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|h| h.join().expect("a header reader panicked"))
+            .collect()
+    })
+}
+
 /// spec 015 FR21: whether Lake built shared libraries for package `p`: a `.so`, `.dylib` or `.dll`
 /// trace file in its library directories (a module's library in `leanLibDir`, a library's in
 /// `nativeLibDir`). Native precompilation writes none, and a natively built workspace has no
@@ -1159,11 +1183,8 @@ impl Plan {
         // spec 015 FR21 (spec 031 DEC-6): the precompiled libraries whose every module the plan builds.
         let mut whole: HashSet<(usize, usize)> = HashSet::new();
         while !frontier.is_empty() {
-            use rayon::prelude::*;
-            let read: Vec<(usize, Result<Input, String>)> = frontier
-                .par_iter()
-                .map(|&i| (i, read_input(&modules[i])))
-                .collect();
+            let read: Vec<(usize, Result<Input, String>)> =
+                map_bounded(&frontier, |&i| (i, read_input(&modules[i])));
             frontier.clear();
             for (i, r) in read {
                 let mut input = r?;

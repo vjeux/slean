@@ -35,10 +35,21 @@ struct State {
     pending: Vec<usize>,
     running: usize,
     left: usize,
+    /// Worker threads started, and those waiting for a node.
+    workers: usize,
+    idle: usize,
 }
 
-/// Runs `job` on every node with `jobs` worker threads, respecting `deps` (node `i` runs after
-/// every node in `deps[i]`). Nodes in a cycle never run.
+/// Runs `job` on every node with at most `jobs` worker threads, respecting `deps` (node `i` runs
+/// after every node in `deps[i]`). Nodes in a cycle never run.
+///
+/// A worker starts only when a node is ready and every worker is busy, as Lean's task manager
+/// grows Lake's pool: a thread costs its allocator heaps (~2 MB once it has run anything), and a
+/// pool of `available_parallelism` threads started up front cost 330 MB on a 192-core machine for
+/// a no-op (kernel-perf, Dec 14: `lake` at 318-336 MB against stock's 176 on lean-bench's
+/// 40-module `ModulePkg`). Workers end with the run; the heaps of exited threads are adopted by
+/// the next ones (slean-rt-core's allocator), so a warm daemon's repeated builds do not grow
+/// (spec 030 FR17).
 pub fn run(deps: &[Vec<usize>], priority: &[u64], jobs: usize, job: impl Fn(usize) + Sync) {
     let n = deps.len();
     let mut rdeps: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -52,52 +63,89 @@ pub fn run(deps: &[Vec<usize>], priority: &[u64], jobs: usize, job: impl Fn(usiz
         .filter(|&i| pending[i] == 0)
         .map(|i| (priority[i], i))
         .collect();
+    let jobs = jobs.max(1);
+    let first = ready.len().clamp(1, jobs);
     let state = Mutex::new(State {
         ready,
         pending,
         running: 0,
         left: n,
+        workers: first,
+        idle: 0,
     });
     let cv = Condvar::new();
-    // The workers are rayon's threads, which outlive the build: a warm daemon's builds reuse them
-    // instead of starting `jobs` threads each (spec 030 FR17: every exiting thread leaves its
-    // allocator heap behind, and with `available_parallelism` threads per build the daemon grew
-    // by megabytes a request). No job uses rayon itself, so workers waiting on `cv` never hold
-    // up work they wait for.
-    rayon::scope(|s| {
-        for _ in 0..jobs.max(1) {
-            s.spawn(|_| {
-                loop {
-                    let i = {
-                        let mut st = state.lock().unwrap();
-                        loop {
-                            if let Some((_, i)) = st.ready.pop() {
-                                st.running += 1;
-                                break i;
-                            }
-                            if st.left == 0 || st.running == 0 {
-                                // Done, or nothing running and nothing ready (a cycle).
-                                cv.notify_all();
-                                return;
-                            }
-                            st = cv.wait(st).unwrap();
-                        }
-                    };
-                    job(i);
-                    let mut st = state.lock().unwrap();
-                    st.running -= 1;
-                    st.left -= 1;
-                    for &r in &rdeps[i] {
-                        st.pending[r] -= 1;
-                        if st.pending[r] == 0 {
-                            st.ready.push((priority[r], r));
-                        }
-                    }
-                    cv.notify_all();
-                }
-            });
+    let shared = Shared {
+        state: &state,
+        cv: &cv,
+        rdeps: &rdeps,
+        priority,
+        jobs,
+        job: &job,
+    };
+    std::thread::scope(|s| {
+        for _ in 0..first {
+            s.spawn(move || shared.work(s));
         }
     });
+}
+
+/// What [`run`]'s workers share.
+#[derive(Clone, Copy)]
+struct Shared<'a> {
+    state: &'a Mutex<State>,
+    cv: &'a Condvar,
+    rdeps: &'a [Vec<usize>],
+    priority: &'a [u64],
+    jobs: usize,
+    job: &'a (dyn Fn(usize) + Sync),
+}
+
+impl<'a> Shared<'a> {
+    /// A worker: runs ready nodes until none is left (or the rest wait on a cycle), starting
+    /// workers for the nodes its own finished one made ready when every worker is busy.
+    fn work<'scope>(self, s: &'scope std::thread::Scope<'scope, 'a>) {
+        loop {
+            let i = {
+                let mut st = self.state.lock().unwrap();
+                loop {
+                    if let Some((_, i)) = st.ready.pop() {
+                        st.running += 1;
+                        break i;
+                    }
+                    if st.left == 0 || st.running == 0 {
+                        // Done, or nothing running and nothing ready (a cycle).
+                        self.cv.notify_all();
+                        return;
+                    }
+                    st.idle += 1;
+                    st = self.cv.wait(st).unwrap();
+                    st.idle -= 1;
+                }
+            };
+            (self.job)(i);
+            let more = {
+                let mut st = self.state.lock().unwrap();
+                st.running -= 1;
+                st.left -= 1;
+                for &r in &self.rdeps[i] {
+                    st.pending[r] -= 1;
+                    if st.pending[r] == 0 {
+                        st.ready.push((self.priority[r], r));
+                    }
+                }
+                // This worker takes one ready node and each idle one another: start workers for
+                // the rest, up to `jobs`.
+                let wanted = st.ready.len().saturating_sub(1 + st.idle);
+                let more = wanted.min(self.jobs - st.workers);
+                st.workers += more;
+                self.cv.notify_all();
+                more
+            };
+            for _ in 0..more {
+                s.spawn(move || self.work(s));
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -119,30 +167,40 @@ mod tests {
         assert!(pos(0) < pos(1) && pos(0) < pos(2) && pos(1) < pos(3) && pos(2) < pos(3));
     }
 
-    /// spec 030 FR17: a build's jobs run on rayon's threads, which outlive it (none started per
-    /// build, so a warm daemon's memory does not grow with its builds' threads). The threads two
-    /// builds use may differ (a pool of many idle threads hands a build's workers to any of them),
-    /// but every one is a thread of rayon's global pool.
+    /// A worker starts only when a node is ready and every worker is busy, up to `jobs`: a chain
+    /// runs on one thread, independent nodes on at most `jobs`, a fan-out after a chain on the
+    /// workers it needs then (a 192-core machine's no-op started 192 threads before: 330 MB of
+    /// `lake`'s memory).
     #[test]
-    fn builds_reuse_their_worker_threads() {
-        let deps: Vec<Vec<usize>> = vec![vec![]; 64];
-        let prio = vec![0; 64];
-        let pool = rayon::current_num_threads();
-        for _ in 0..2 {
-            let outside = Mutex::new(0usize);
-            run(&deps, &prio, 4, |_| {
-                if rayon::current_thread_index().is_none() {
-                    *outside.lock().unwrap() += 1;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(1));
+    fn workers_start_as_nodes_become_ready() {
+        let threads = |deps: &[Vec<usize>], jobs: usize| {
+            let seen = Mutex::new(std::collections::HashSet::new());
+            let prio = vec![0; deps.len()];
+            run(deps, &prio, jobs, |_| {
+                seen.lock().unwrap().insert(std::thread::current().id());
+                std::thread::sleep(std::time::Duration::from_millis(2));
             });
-            assert_eq!(
-                outside.into_inner().unwrap(),
-                0,
-                "a job ran on a thread outside rayon's pool"
-            );
-        }
-        assert_eq!(rayon::current_num_threads(), pool, "the pool grew");
+            seen.into_inner().unwrap().len()
+        };
+        let chain: Vec<Vec<usize>> = (0..16)
+            .map(|i| if i == 0 { vec![] } else { vec![i - 1] })
+            .collect();
+        assert_eq!(threads(&chain, 8), 1, "a chain needs one worker");
+        let wide: Vec<Vec<usize>> = vec![vec![]; 64];
+        let w = threads(&wide, 4);
+        assert!(
+            (1..=4).contains(&w),
+            "64 independent nodes, 4 jobs: {w} workers"
+        );
+        let mut fan: Vec<Vec<usize>> = (0..4)
+            .map(|i| if i == 0 { vec![] } else { vec![i - 1] })
+            .collect();
+        fan.extend((0..12).map(|_| vec![3]));
+        let f = threads(&fan, 6);
+        assert!(
+            (2..=6).contains(&f),
+            "a fan-out of 12 after a chain, 6 jobs: {f} workers"
+        );
     }
 
     #[test]
