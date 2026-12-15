@@ -536,6 +536,8 @@ struct Dec<'s, B: TermsMut> {
     /// The store's and the loaded constants' metadata objects ([`KvTable`]): their terms' metadata
     /// gets markers there, for the terms the fast kernel gives back.
     kvt: Option<&'s std::cell::RefCell<KvTable>>,
+    /// [`ANONYMOUS_STAND_IN`]'s id, once asked for ([`Dec::stand_in`]).
+    stand_in: Option<NameId>,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -555,6 +557,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             outside: Vec::new(),
             kvt: None,
             mdatas: None,
+            stand_in: None,
         }
     }
 
@@ -617,6 +620,33 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             self.m.names.insert(c.addr(), id);
             self.m.retain(c);
         }
+        id
+    }
+
+    /// The id of the constant name `n`: the anonymous name's is [`ANONYMOUS_STAND_IN`]'s (spec 014
+    /// FR20).
+    fn const_name(&mut self, n: &Obj) -> NameId {
+        if name_is_anonymous(n) {
+            return self.stand_in();
+        }
+        let id = self.name(n);
+        if id == self.stand_in() {
+            self.unsupported.get_or_insert(STAND_IN_NAME);
+        }
+        id
+    }
+
+    fn const_names(&mut self, l: &Obj) -> Vec<NameId> {
+        list_iter(l).map(|n| self.const_name(n)).collect()
+    }
+
+    /// [`ANONYMOUS_STAND_IN`]'s id.
+    fn stand_in(&mut self) -> NameId {
+        if let Some(id) = self.stand_in {
+            return id;
+        }
+        let id = self.b.mk_name_str(NameId::ANONYMOUS, ANONYMOUS_STAND_IN);
+        self.stand_in = Some(id);
         id
     }
 
@@ -716,12 +746,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 ExprKind::Sort => ExprView::Sort(self.level(sort_level(e))),
                 ExprKind::Const => {
-                    let n = self.name(const_name(e));
-                    if n == NameId::ANONYMOUS {
-                        // The fast kernel's placeholder (spec 014 FR20), never a constant of the
-                        // environment's to it: the check is the reference kernel's.
-                        self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
-                    } else if self.queued.insert(n) {
+                    let n = self.const_name(const_name(e));
+                    if self.queued.insert(n) {
                         self.pending.push(const_name(e).clone());
                     }
                     let ls: Vec<LevelId> =
@@ -796,10 +822,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     }
                 }
                 ExprKind::Proj => {
-                    let s = self.name(proj_sname(e));
-                    if s == NameId::ANONYMOUS {
-                        self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
-                    } else if self.queued.insert(s) {
+                    let s = self.const_name(proj_sname(e));
+                    if self.queued.insert(s) {
                         self.pending.push(proj_sname(e).clone());
                     }
                     ExprView::Proj(s, self.index(proj_idx(e)), k[0])
@@ -821,7 +845,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     }
 
     fn queue_name(&mut self, n: &Obj) {
-        let id = self.name(n);
+        let id = self.const_name(n);
         if self.queued.insert(id) {
             self.pending.push(n.clone());
         }
@@ -829,7 +853,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 
     fn cval(&mut self, v: crate::declaration::Val<'_>) -> td::ConstantVal {
         td::ConstantVal {
-            name: self.name(v.get_name()),
+            name: self.const_name(v.get_name()),
             level_params: self.names(v.get_lparams()),
             ty: self.expr(v.get_type()),
         }
@@ -863,7 +887,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             },
             hints: Self::hints(v.get_hints()),
             safety: Self::safety(v.get_safety()),
-            all: self.names(o.field(3)),
+            all: self.const_names(o.field(3)),
         }
     }
 
@@ -885,13 +909,13 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 } else {
                     ExprId::NONE
                 },
-                all: self.names(o.field(2)),
+                all: self.const_names(o.field(2)),
             }),
             ConstantInfoKind::Opaque => ConstantInfo::Opaque(td::OpaqueVal {
                 cval: self.cval(v),
                 value: ExprId::NONE,
                 is_unsafe: v.opaque_is_unsafe(),
-                all: self.names(o.field(2)),
+                all: self.const_names(o.field(2)),
             }),
             ConstantInfoKind::Quot => {
                 let cval = self.cval(v);
@@ -915,8 +939,8 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     cval: self.cval(v),
                     num_params: self.count(v.ind_nparams()),
                     num_indices: self.count(v.ind_nindices()),
-                    all: self.names(v.ind_all()),
-                    ctors: self.names(v.ind_cnstrs()),
+                    all: self.const_names(v.ind_all()),
+                    ctors: self.const_names(v.ind_cnstrs()),
                     num_nested: self.count(v.ind_nnested()),
                     is_rec: v.inductive_is_rec(),
                     is_unsafe: v.inductive_is_unsafe(),
@@ -927,7 +951,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 self.queue_name(v.ctor_induct());
                 ConstantInfo::Ctor(td::ConstructorVal {
                     cval: self.cval(v),
-                    induct: self.name(v.ctor_induct()),
+                    induct: self.const_name(v.ctor_induct()),
                     cidx: self.count(v.ctor_cidx()),
                     num_params: self.count(v.ctor_nparams()),
                     num_fields: self.count(v.ctor_nfields()),
@@ -942,7 +966,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     .map(|r| {
                         self.queue_name(rule_cnstr(r));
                         td::RecursorRule {
-                            ctor: self.name(rule_cnstr(r)),
+                            ctor: self.const_name(rule_cnstr(r)),
                             nfields: self.count(rule_nfields(r)),
                             rhs: self.expr(rule_rhs(r)),
                         }
@@ -950,7 +974,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     .collect();
                 ConstantInfo::Rec(td::RecursorVal {
                     cval: self.cval(v),
-                    all: self.names(v.rec_all()),
+                    all: self.const_names(v.rec_all()),
                     num_params: self.count(v.rec_nparams()),
                     num_indices: self.count(v.rec_nindices()),
                     num_motives: self.count(v.rec_nmotives()),
@@ -978,12 +1002,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// persistent: one Lean's elaborator can take back, or declare again in another branch) is
     /// kept for the current check only ([`Known::locals`]).
     fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Obj) {
-        let id = self.name(n);
-        if id == NameId::ANONYMOUS {
-            // Never a constant of the fast kernel's environment (spec 014 FR20).
-            self.unsupported.get_or_insert(ANONYMOUS_CONSTANT);
-            return;
-        }
+        let id = self.const_name(n);
         if skip.contains(&id) {
             return;
         }
@@ -1090,6 +1109,8 @@ fn lean_name<T: Terms>(
     }
     let o = match t.name(n).view() {
         NameView::Anonymous => Obj::nil(),
+        // The fast kernel's name for the anonymous constant (spec 014 FR20).
+        NameView::Str(NameId::ANONYMOUS, s) if t.str(s) == ANONYMOUS_STAND_IN => Obj::nil(),
         NameView::Str(p, s) => crate::name::name_mk_str(&lean_name(p, t, cache), t.str(s)),
         NameView::Num(p, k) => {
             crate::name::name_mk_num_obj(&lean_name(p, t, cache), &Nat::from_u64(k))
@@ -1500,8 +1521,14 @@ fn check_with(
                                     .expect("an inductive block")
                             })
                         };
+                        // A block with a type of the anonymous name: its generated constants are
+                        // named after the fast kernel's name for it (FR20), the reference's after
+                        // the anonymous name, the same once given back; not compared.
+                        let anonymous = !quot
+                            && list_iter(ind_decl_types(d))
+                                .any(|t| name_is_anonymous(ind_type_name(t)));
                         let mismatch = match (&r, &expected) {
-                            (Ok(generated), Some(expected)) => generated_mismatch(
+                            (Ok(generated), Some(expected)) if !anonymous => generated_mismatch(
                                 &tc.st,
                                 generated,
                                 expected,
@@ -1676,7 +1703,7 @@ fn decode_own<B: TermsMut>(
             own.push(ExportDecl::Constant(ConstantInfo::Thm(td::TheoremVal {
                 cval,
                 value: dec.expr(v.get_value()),
-                all: dec.names(o.field(2)),
+                all: dec.const_names(o.field(2)),
             })));
         }
         DeclKind::Opaque => {
@@ -1687,7 +1714,7 @@ fn decode_own<B: TermsMut>(
                 cval,
                 value: dec.expr(v.get_value()),
                 is_unsafe: v.opaque_is_unsafe(),
-                all: dec.names(o.field(2)),
+                all: dec.const_names(o.field(2)),
             })));
         }
         DeclKind::MutualDefinition => {
@@ -1703,12 +1730,12 @@ fn decode_own<B: TermsMut>(
                 let mut ctors = Vec::new();
                 for c in list_iter(ind_type_cnstrs(t)) {
                     ctors.push(slean_kernel::inductive::IndCtor {
-                        name: dec.name(constructor_name(c)),
+                        name: dec.const_name(constructor_name(c)),
                         ty: dec.expr(constructor_type(c)),
                     });
                 }
                 types.push(slean_kernel::inductive::IndType {
-                    name: dec.name(ind_type_name(t)),
+                    name: dec.const_name(ind_type_name(t)),
                     ty: dec.expr(ind_type_type(t)),
                     ctors,
                     // Lean v4.36's declarations have no flags (spec 014 FR27).
@@ -1761,11 +1788,14 @@ const BIG_NAME_NUMBER: &str = "a name with a number past 2^64";
 /// Why a check whose terms hold an index or a count past 2^32 is the reference's
 /// ([`Dec::unsupported`]).
 const BIG_INDEX: &str = "an index or a count past 2^32";
-/// Why a declaration of the anonymous name, or a check whose terms name the constant of that
-/// name, is the reference's: Lean's kernel declares it (a declaration the parser recovered
-/// without its name), while the fast kernel's placeholder for an unused variable is that
-/// constant, which must never resolve (spec 014 FR20).
-const ANONYMOUS_CONSTANT: &str = "the anonymous name as a constant";
+/// The name the fast kernel gives the constant of the anonymous name (spec 014 FR20): Lean's kernel
+/// declares and resolves one (a declaration the parser recovered without its name), while the fast
+/// kernel's placeholder for an unused variable is the constant of the anonymous name, which never
+/// resolves. [`Enc`] gives the anonymous name back for it.
+const ANONYMOUS_STAND_IN: &str = "\u{0}anonymous";
+/// Why a check whose terms hold a name of Lean's that is [`ANONYMOUS_STAND_IN`] is the reference's
+/// ([`Dec::unsupported`]).
+const STAND_IN_NAME: &str = "the name the fast kernel gives the anonymous constant";
 
 /// Why a mutual block (`Declaration.mutualDefnDecl`) is the reference kernel's, if it is. slean-kernel
 /// checks a block's members one after another, the others visible while it checks a value (its
@@ -1870,10 +1900,7 @@ fn decode_with<B: TermsMut>(
             )));
         }
     }
-    let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.name(n)).collect();
-    if skip.contains(&NameId::ANONYMOUS) {
-        return Err(Verdict::Unsupported(ANONYMOUS_CONSTANT));
-    }
+    let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
     // A block that declares a name twice: Lean's kernel rejects it (`add_mutual`'s duplicate
     // check), with its own message.
     if !lax && skip.len() < own_names.len() {
@@ -2180,6 +2207,10 @@ impl<'t, T: Terms> Enc<'t, T> {
         }
         let o = match self.t.name_view(n) {
             NameView::Anonymous => Obj::nil(),
+            // The fast kernel's name for the anonymous constant (spec 014 FR20).
+            NameView::Str(NameId::ANONYMOUS, s) if self.t.str(s) == ANONYMOUS_STAND_IN => {
+                Obj::nil()
+            }
             NameView::Str(p, s) => {
                 let p = self.name(p);
                 crate::name::name_mk_str(&p, self.t.str(s))

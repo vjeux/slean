@@ -337,20 +337,45 @@ fn a_bool_true_with_levels_is_not_bool_true() {
 }
 
 /// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
-/// name, which Lean's kernel declares) is the reference kernel's, as the fast kernel's
-/// placeholder is the constant of that name: no disagreement, the reference's output, and the
-/// declarations after it checked as before.
+/// name, which Lean's kernel declares) and a declaration that names it are the fast kernel's,
+/// under the name it gives that constant (its own placeholder is the constant of the anonymous
+/// name, which never resolves), with the reference's output; a constant of Lean's with that name
+/// is the reference's.
 #[test]
-fn a_declaration_of_the_anonymous_name_is_the_references() {
-    let Some(out) = the_references_output(ANONYMOUS_NAME) else {
+fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
+    let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
-    assert!(out.contains("expected identifier"), "{out}");
-    assert!(
-        out.contains("'after_the_anonymous_one' does not depend on any axioms"),
-        "{out}"
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-anonymous-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        ANONYMOUS_NAME,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
+    let reference = run(&lean, ANONYMOUS_NAME, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("expected identifier"), "{nbe}");
+    for n in ["after_the_anonymous_one", "names_the_anonymous_one"] {
+        let line = format!("'{n}' does not depend on any axioms");
+        assert!(nbe.contains(&line), "{nbe}");
+    }
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    let left: Vec<&str> = census
+        .lines()
+        .filter(|l| !l.contains("mkCasesOn"))
+        .collect();
+    assert!(
+        left.iter()
+            .all(|l| l.contains("the name the fast kernel gives")),
+        "{census}"
+    );
+    assert_eq!(left.len(), 2, "{census}");
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a literal from 2^63 to 2^64 (a big number

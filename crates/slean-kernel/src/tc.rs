@@ -33,13 +33,19 @@ pub enum Failure {
 /// checker's store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Detail {
+    /// `unknownConstant`: the constant.
     UnknownConstant(NameId),
+    /// `alreadyDeclared`: the name.
     AlreadyDeclared(NameId),
     /// `declTypeMismatch`: the declaration's value has this type.
     DeclTypeMismatch(ExprId),
+    /// `declHasMVars`: the declaration, the term with a metavariable.
     DeclHasMVars(NameId, ExprId),
+    /// `declHasFVars`: the declaration, the term with a free variable.
     DeclHasFVars(NameId, ExprId),
+    /// `funExpected`: the application whose function's type is not a function's.
     FunExpected(ExprId),
+    /// `typeExpected`: the term whose type is not a sort.
     TypeExpected(ExprId),
     /// `letTypeMismatch`: the variable, its value's type, its declared type.
     LetTypeMismatch(NameId, ExprId, ExprId),
@@ -47,7 +53,9 @@ pub enum Detail {
     ExprTypeMismatch(ExprId, ExprId),
     /// `appTypeMismatch`: the application, its function's type, its argument's type.
     AppTypeMismatch(ExprId, ExprId, ExprId),
+    /// `invalidProj`: the projection.
     InvalidProj(ExprId),
+    /// `thmTypeIsNotProp`: the theorem, its type.
     ThmTypeIsNotProp(NameId, ExprId),
     /// `other`: the message (the error's) as Lean's kernel words it.
     Other,
@@ -56,6 +64,7 @@ pub enum Detail {
 /// A rejection as Lean's kernel reports it (spec 014 FR31).
 #[derive(Clone, Debug)]
 pub struct Rejection {
+    /// The exception's kind and terms.
     pub detail: Detail,
     /// The local context then: the variables of the binders being checked, outermost first.
     pub lctx: Vec<(u32, LocalDecl)>,
