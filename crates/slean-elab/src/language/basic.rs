@@ -10,7 +10,6 @@
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
-use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LTask, LeanLazy, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -32,6 +31,7 @@ use lean_types::lean::syntax::Range;
 use lean_types::lean::util::trace::TraceState;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
+use slean_data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 
 lean_obj::import! {
     /// `SnapshotTask.bindIO`'s `fun a => (·.task) <$> act a`, over `act`.

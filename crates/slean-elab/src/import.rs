@@ -12,7 +12,6 @@ use lean_calls::init::prelude::{
 };
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::parser::module::parse_header;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
@@ -26,6 +25,7 @@ use lean_types::lean::setup::{Import, ModuleHeader, Plugin};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use slean_rt_std::string as rstr;
 
 lean_obj::import! {
