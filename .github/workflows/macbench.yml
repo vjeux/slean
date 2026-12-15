@@ -1,10 +1,12 @@
 name: macbench
 
 # slean-kcheck's speed on Apple Silicon (vjeux, Dec 15: "Can we optimize for mac too?"). By hand
-# only: Actions, "Run workflow", or `gh workflow run macbench.yml --ref BRANCH`. Builds
-# slean-kcheck at the run's ref, checks the Lean v4.36.0 toolchain's own .olean files with it
-# (`slean check --olean`), timed, then profiles one check with macOS's `sample`. Reports in the
-# job summary; the whole profile is an artifact. Nothing is written to the repository.
+# only: Actions, "Run workflow", or `gh workflow run macbench.yml --ref main -f head=REF -f
+# base=REF`. Builds slean-kcheck at `head` (default: the run's ref) and, if given, at `base`,
+# checks the Lean v4.36.0 toolchain's own .olean files with them (`slean check --olean`), timed
+# in alternation so that both see the same runner, then profiles one check of `head` with macOS's
+# `sample`. Reports in the job summary; the whole profile is an artifact. Nothing is written to
+# the repository.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +18,14 @@ on:
         description: "slean-kcheck's cargo features (for example rt-heap)"
         required: false
         default: ""
+      head:
+        description: "The commit or branch to time (default: the run's ref)"
+        required: false
+        default: ""
+      base:
+        description: "A commit or branch to time against it, in alternation (default: none)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -23,41 +33,62 @@ permissions:
 jobs:
   bench:
     runs-on: macos-15
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       CARGO_INCREMENTAL: 0
       RUNS: ${{ inputs.runs }}
       FEATURES: ${{ inputs.features }}
+      HEAD_REF: ${{ inputs.head }}
+      BASE_REF: ${{ inputs.base }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
       - run: sh /tmp/elan-init.sh -y --default-toolchain none
       - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0
       - run: sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize && sw_vers
-      - run: cargo build --release -p slean-kcheck --features "$FEATURES"
+      - name: Build
+        run: |
+          # Each side is built in a worktree of its own commit, into the one target directory (a
+          # side builds again only what differs).
+          build() {
+            git worktree add --detach "/tmp/src-$1" "$2"
+            echo "$1: $(git -C "/tmp/src-$1" log --oneline -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+            (cd "/tmp/src-$1" && cargo build --release -p slean-kcheck --features "$FEATURES" --target-dir "$GITHUB_WORKSPACE/target")
+            cp target/release/slean-kcheck "/tmp/kcheck-$1"
+          }
+          resolve() {
+            git rev-parse --verify -q "origin/$1^{commit}" || git rev-parse --verify "$1^{commit}"
+          }
+          build head "$(if [ -n "$HEAD_REF" ]; then resolve "$HEAD_REF"; else git rev-parse HEAD; fi)"
+          if [ -n "$BASE_REF" ]; then build base "$(resolve "$BASE_REF")"; fi
       - name: Timings
         run: |
           L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
-          K=target/release/slean-kcheck
+          sides="head"
+          if [ -n "$BASE_REF" ]; then sides="base head"; fi
           # A first, untimed check reads the .olean files into the page cache.
-          $K check --olean --roots=Lean "$L" -j 3 > /dev/null
-          echo '| closure | -j | run | verdict | real s | user s | max RSS |' >> "$GITHUB_STEP_SUMMARY"
-          echo '|---|---|---|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          /tmp/kcheck-head check --olean --roots=Lean "$L" -j 3 > /dev/null
+          echo '| side | closure | -j | run | verdict | real s | user s | max RSS |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|---|---|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
           for spec in "Lean 3" "Init 1"; do
             set -- $spec
             for i in $(seq "$RUNS"); do
-              v=$(/usr/bin/time -l $K check --olean --roots=$1 "$L" -j $2 2> /tmp/t.txt | tail -1)
-              real=$(awk '/ real /{print $1}' /tmp/t.txt)
-              user=$(awk '/ real /{print $3}' /tmp/t.txt)
-              rss=$(awk '/maximum resident set size/{print $1}' /tmp/t.txt)
-              echo "| $1 | $2 | $i | $v | $real | $user | $rss |" | tee -a "$GITHUB_STEP_SUMMARY"
+              for side in $sides; do
+                v=$(/usr/bin/time -l "/tmp/kcheck-$side" check --olean --roots=$1 "$L" -j $2 2> /tmp/t.txt | tail -1)
+                real=$(awk '/ real /{print $1}' /tmp/t.txt)
+                user=$(awk '/ real /{print $3}' /tmp/t.txt)
+                rss=$(awk '/maximum resident set size/{print $1}' /tmp/t.txt)
+                echo "| $side | $1 | $2 | $i | $v | $real | $user | $rss |" | tee -a "$GITHUB_STEP_SUMMARY"
+              done
             done
           done
       - name: Profile
         run: |
           L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
-          target/release/slean-kcheck check --olean --roots=Init "$L" -j 1 > /dev/null &
+          /tmp/kcheck-head check --olean --roots=Init "$L" -j 1 > /dev/null &
           pid=$!
           sleep 2
           sudo sample "$pid" 4 1 -file /tmp/profile.txt || true
