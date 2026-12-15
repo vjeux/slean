@@ -478,6 +478,7 @@ pub fn checkpoint_def_eq(
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
 ) -> MetaResult<bool> {
     let s = m.save_state()?;
+    crate::whnf_memo::log_reset(lean::CACHE_DEF_EQ_TRANS);
     lean::modify_meta_cache_field(
         m,
         lean::CACHE_DEF_EQ_TRANS,
@@ -530,6 +531,7 @@ pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
     let ctx = slean_core::rt::core_m::copy_of(m.context())
         .with_def_eq_ctx_q(lean_types::Option::some(dctx));
     m.with_meta_ctx(&ctx, |m| {
+        crate::whnf_memo::log_reset(lean::CACHE_DEF_EQ_PERM);
         lean::modify_meta_cache_field(
             m,
             lean::CACHE_DEF_EQ_PERM,

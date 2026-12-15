@@ -547,7 +547,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "whnf-memo-min-work",
-        "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 16; spec 027 FR12, FR13).",
+        "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 64; spec 027 FR12, FR13).",
     ),
     e(
         "whnf-memo-limited",

@@ -1350,6 +1350,11 @@ fn synth_instance_search(
                 m.ctx().synth_pending_depth().clone(),
             );
             let cached = m.with_state(|s| s.cache().synth_instance().find(&key).cloned());
+            crate::whnf_memo::log_lookup(
+                crate::imports::CACHE_SYNTH_INSTANCE,
+                key.as_obj(),
+                cached.as_ref().map(|a| a.as_obj()),
+            );
             if let Some(abst) = cached {
                 trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
                 let result = cache::apply_cached_abstract_result_q(m, ty.clone(), abst)?;
@@ -2166,6 +2171,13 @@ pub mod cache {
                 .cloned()
         };
         let transient = m.with_state(|s| s.cache().synth_instance().clone());
+        // spec 027 FR12: what the transient tier holds for `key` decides the path (the persistent
+        // one is the environment's, which a replay memo's entry is keyed by).
+        crate::whnf_memo::log_lookup(
+            crate::imports::CACHE_SYNTH_INSTANCE,
+            key.as_obj(),
+            transient.find(&key).map(|v| v.as_obj()),
+        );
         let (entry, persistent) = if let Some(e) = find(&transient) {
             (e, false)
         } else if let Some(e) = find(&crate::cache_keys::exports::environment_synth_cache(&env)) {

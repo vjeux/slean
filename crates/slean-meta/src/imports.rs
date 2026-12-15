@@ -1011,6 +1011,7 @@ pub fn panic_meta<T>(
 
 /// `Meta.Cache` field indices.
 pub const CACHE_INFER_TYPE: usize = 0;
+pub const CACHE_FUN_INFO: usize = 1;
 pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
@@ -1019,6 +1020,9 @@ pub const CACHE_DEF_EQ_PERM: usize = 5;
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.
 pub fn modify_meta_cache_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl FnOnce(T) -> T) {
+    // spec 027 FR12: the replay memos replay a call only when each cache write it made is one of
+    // its recorded events.
+    crate::whnf_memo::note_write(i);
     m.state().update(|s| {
         let mut o = s.into_obj();
         {

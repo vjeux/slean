@@ -484,7 +484,13 @@ fn check_infer_type_cache_v436(
         e.clone(),
         m.context().keyed_config().key(),
     );
-    if let Some(t) = m.with_state(|s| s.cache().infer_type().find(&key).cloned()) {
+    let found = m.with_state(|s| s.cache().infer_type().find(&key).cloned());
+    crate::whnf_memo::log_lookup(
+        lean::CACHE_INFER_TYPE,
+        key.as_obj(),
+        found.as_ref().map(|t| t.as_obj()),
+    );
+    if let Some(t) = found {
         return Ok(t);
     }
     lean::core_check_interrupted(m.inner_mut())?;

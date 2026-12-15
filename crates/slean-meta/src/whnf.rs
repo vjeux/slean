@@ -2072,7 +2072,13 @@ fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             let use_cache = use_whnf_cache(m, &e);
             if use_cache {
                 let key = whnf_cache_key(m, &e);
-                if let Some(r) = m.with_state(|s| s.cache().whnf().find(&key).cloned()) {
+                let found = m.with_state(|s| s.cache().whnf().find(&key).cloned());
+                crate::whnf_memo::log_lookup(
+                    lean::CACHE_WHNF,
+                    key.as_obj(),
+                    found.as_ref().map(|r| r.as_obj()),
+                );
+                if let Some(r) = found {
                     return Ok(r);
                 }
             }

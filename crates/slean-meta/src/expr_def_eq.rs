@@ -3486,15 +3486,26 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
             });
             let transient = t.has_mvar() || s.has_mvar() || has_custom_unfold;
             let key = mk_def_eq_cache_key(m, t.clone(), s.clone());
-            let cached = m.with_state(|st| {
+            let cache_field = if transient {
+                lean::CACHE_DEF_EQ_TRANS
+            } else {
+                lean::CACHE_DEF_EQ_PERM
+            };
+            let found = m.with_state(|st| {
                 use lean_containers::PersistentHashMapExt;
                 let c = if transient {
                     st.cache().def_eq_trans()
                 } else {
                     st.cache().def_eq_perm()
                 };
-                c.find(&key).map(|b| b.get())
+                c.find(&key).cloned()
             });
+            crate::whnf_memo::log_lookup(
+                cache_field,
+                key.as_obj(),
+                found.as_ref().map(|b| b.as_obj()),
+            );
+            let cached = found.map(|b| b.get());
             match cached {
                 Some(true) => {
                     trace(m, C_CACHE.get(), |_| {
@@ -3529,21 +3540,33 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
                             let lhs = m.instantiate_mvars(key.lhs().clone());
                             let rhs = m.instantiate_mvars(key.rhs().clone());
                             let key = mk_def_eq_cache_key(m, lhs, rhs);
+                            let value = lean_types::Boxed::new(result);
+                            crate::whnf_memo::log_insert(
+                                lean::CACHE_DEF_EQ_TRANS,
+                                key.as_obj(),
+                                value.as_obj(),
+                            );
                             lean::modify_meta_cache_field(
                                 m,
                                 lean::CACHE_DEF_EQ_TRANS,
                                 |c: DefEqCache| {
                                     use lean_containers::PersistentHashMapExt;
-                                    c.insert(key, lean_types::Boxed::new(result))
+                                    c.insert(key, value)
                                 },
                             );
                         } else {
+                            let value = lean_types::Boxed::new(result);
+                            crate::whnf_memo::log_insert(
+                                lean::CACHE_DEF_EQ_PERM,
+                                key.as_obj(),
+                                value.as_obj(),
+                            );
                             lean::modify_meta_cache_field(
                                 m,
                                 lean::CACHE_DEF_EQ_PERM,
                                 |c: DefEqCache| {
                                     use lean_containers::PersistentHashMapExt;
-                                    c.insert(key, lean_types::Boxed::new(result))
+                                    c.insert(key, value)
                                 },
                             );
                         }

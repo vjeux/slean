@@ -4,13 +4,18 @@
 //! `getStuckMVar?`'s `whnf` of major premises) spend most of their time redoing them.
 //!
 //! An entry is the call's result, how far it moved the name generator's counter, the heartbeats it
-//! took and the whnf / inferType cache inserts it made (nested ones included). A hit moves the
-//! counter as far, charges those heartbeats, makes those inserts again and returns the result (the
-//! caller's own term when the call returned its term), so names, caches and so the module's bytes
-//! are those of the real call. A call is recorded only when it returned normally and left
-//! everything else as it found it: the core state but the name generator (same prefix), the
-//! metavariable context, `zetaDeltaFVarIds`, `postponed`, the diagnostics, and every Meta cache but
-//! those two, with no cache replaced wholesale.
+//! took and what it did with the Meta caches, in order (nested calls' included): the lookups it
+//! made and what they found, its inserts into the whnf, inferType and unification caches, and its
+//! emptyings of the unification caches. A hit first makes those lookups again: a call meeting the
+//! same answers takes the same path, so only when each finds what it found does the hit move the
+//! counter as far, charge those heartbeats, make those inserts and emptyings again and return the
+//! result (the caller's own term when the call returned its term); else the call runs. Names and
+//! caches are then those of the real call, and so are messages and modules (spec 001 DEC-8). A
+//! call is recorded only when it returned normally and left everything else as it found it: the
+//! core state but the name generator (same prefix), the metavariable context,
+//! `zetaDeltaFVarIds`, `postponed`, the diagnostics, and every other Meta cache, with each write
+//! to a cache one of its recorded events and no cache replaced wholesale. The states are held
+//! while a call is recorded, so that a write copies what it changes and shows.
 //!
 //! An entry is keyed by the term (structural equality), the Meta and core contexts (configuration,
 //! `zetaDeltaSet`, local instances, `synthPendingDepth`, options) by object, all held
@@ -24,7 +29,7 @@
 //! which an allocation-counted rerun need not match, so with a limit the memo stays out of the
 //! way of where it is hit. `SLEAN_TUNE=whnf-memo-limited=1` lets it run under a limit too, while
 //! at least an eighth of the limit is left (off by default, for measurements). A term is recorded only once it was seen making at least
-//! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 16): a cheaper call costs less
+//! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 64): a cheaper call costs less
 //! than its entry.
 //! Entries per thread: two generations of `CAP / 2`, a hit in the old one moving to the young one.
 //! `SLEAN_OFF=whnf-memo` turns it off; `SLEAN_LOG=whnf-memo` reports each thread's counts.
@@ -49,10 +54,14 @@ const CAP: usize = 300_000;
 /// The most entries one key keeps (the same term under different local declarations).
 const PER_KEY: usize = 4;
 
-/// The most cache inserts a recorded call may make (nested calls' included): past it, the call
-/// and every call around it go unrecorded, so that the inserts of a large unification (millions,
-/// each frame copying its callees') are not held.
-const MAX_INSERTS: usize = 1024;
+/// The most cache events (lookups, inserts, emptyings) a recorded call may make, nested calls'
+/// included: past it, the call and every call around it go unrecorded, so that the events of a
+/// large unification (millions, each frame copying its callees') are not held.
+const MAX_EVENTS: usize = 1 << 16;
+
+/// The most events a thread's entries hold, over both generations: past half of it, the young
+/// generation becomes the old one (as at `CAP / 2` entries).
+const EVENT_BUDGET: usize = 1 << 22;
 
 /// The fewest Meta core entries a call must make (its own included: [`tick`]) to be recorded
 /// (`SLEAN_TUNE=whnf-memo-min-work`): a cheaper call costs less than recording it and checking
@@ -60,7 +69,7 @@ const MAX_INSERTS: usize = 1024;
 /// compute much; and not time, which a loaded machine would make decide differently.
 fn min_cost() -> u64 {
     static MIN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work").unwrap_or(16))
+    *MIN.get_or_init(|| slean_config::tune::<u64>("whnf-memo-min-work").unwrap_or(64))
 }
 
 thread_local! {
@@ -116,12 +125,39 @@ thread_local! {
     )> = RefCell::new(Default::default());
 }
 
-/// A recorded cache insert: the `Meta.Cache` field, its key and value.
+/// What a recorded call did with `Meta.Cache` (its field, by index), in order.
 #[derive(Clone)]
-struct Insert {
-    field: usize,
-    key: Obj,
-    value: Obj,
+enum Event {
+    /// An insert of `value` at `key`.
+    Insert { field: usize, key: Obj, value: Obj },
+    /// A lookup of `key`, and what it found (held, so that its address stays its own).
+    Lookup {
+        field: usize,
+        key: Obj,
+        found: Option<Obj>,
+    },
+    /// The field emptied.
+    Reset { field: usize },
+}
+
+/// A call being recorded: where its events (nested calls' included) start in the thread's
+/// buffer, how many writes each of `Meta.Cache`'s fields saw (each must be one of the events,
+/// else the call is not replayed), and whether it made more than [`MAX_EVENTS`] events.
+struct Frame {
+    start: usize,
+    writes: [u32; 6],
+    overflowed: bool,
+    /// The thread's count of inserts and emptyings per field when the call started.
+    logged0: [u32; 6],
+}
+
+/// What a hit replays: the result, how far the call moved the name generator's index, the
+/// heartbeats it took, and its cache events.
+struct Payload<R> {
+    result: R,
+    ngen: Nat,
+    heartbeats: u64,
+    events: Vec<Event>,
 }
 
 struct Entry {
@@ -138,14 +174,10 @@ struct Entry {
     /// `currRecDepth` when recorded: a hit needs a depth at most this, so that it cannot skip a
     /// `maxRecDepth` error the real call would raise.
     depth: u64,
-    result: Expr,
     /// The result was the term itself (whnf left it as it was): a hit returns the caller's term,
     /// so that the callers' pointer-equality checks (`r == e`: nothing changed) still see it.
     result_is_input: bool,
-    /// How far the call moved the name generator's index.
-    ngen: Nat,
-    heartbeats: u64,
-    inserts: Vec<Insert>,
+    payload: std::rc::Rc<Payload<Expr>>,
 }
 
 #[derive(Default)]
@@ -157,6 +189,8 @@ struct Stats {
     impure: u64,
     /// Pure calls not recorded: cheaper than `min_cost`.
     cheap: u64,
+    /// Entries that fitted but whose lookups found something else now.
+    unverified: u64,
     clears: u64,
 }
 
@@ -166,8 +200,9 @@ struct Memo {
     /// The young generation and the old one.
     map: HashMap<[u64; 2], Vec<Entry>>,
     old: HashMap<[u64; 2], Vec<Entry>>,
-    /// Entries in `map`.
+    /// Entries in `map`, and the events they hold.
     young_len: usize,
+    young_events: usize,
     stats: Stats,
     last_dump: Option<std::time::Instant>,
 }
@@ -258,9 +293,16 @@ fn decls_match(lctx: &lean_types::lean::local_context::LocalContext, decls: &[(O
 
 thread_local! {
     static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
-    /// The inserts of the calls being recorded, innermost last.
-    /// `None`: more than [`MAX_INSERTS`] (the call is not recorded, nor any call around it).
-    static LOG: RefCell<Vec<Option<Vec<Insert>>>> = const { RefCell::new(Vec::new()) };
+    /// The calls being recorded, innermost last, the events they made in order, and the first
+    /// frame that has not overflowed (overflowing goes outside in: an outer frame holds more).
+    static LOG: RefCell<Log> = const {
+        RefCell::new(Log {
+            frames: Vec::new(),
+            buf: Vec::new(),
+            ok_from: 0,
+            logged: [0; 6],
+        })
+    };
     /// Wholesale replacements of the Meta cache on this thread.
     static REPLACED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -271,23 +313,213 @@ pub fn enabled() -> bool {
     *ON.get_or_init(|| !slean_config::off("whnf-memo"))
 }
 
-/// Records an insert into `Meta.Cache` field `field` for the calls being recorded.
-pub fn log_insert(field: usize, key: &Obj, value: &Obj) {
-    if !enabled() {
-        return;
-    }
+/// The calls being recorded on a thread, innermost last, the events they made in order, the first
+/// frame that has not overflowed (overflowing goes outside in: an outer frame holds more), and
+/// the inserts and emptyings per field pushed so far.
+struct Log {
+    frames: Vec<Frame>,
+    buf: Vec<Event>,
+    ok_from: usize,
+    logged: [u32; 6],
+}
+
+/// The calls being recorded on every thread: the hooks below cost a load while it is 0.
+static FRAMES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn recording() -> bool {
+    FRAMES.load(std::sync::atomic::Ordering::Relaxed) > 0
+}
+
+/// Adds the events `make` gives to the calls being recorded on this thread, unless none of them can
+/// store any more (all past [`MAX_EVENTS`]), when `make` is not called.
+fn push_events<I: IntoIterator<Item = Event>>(make: impl FnOnce() -> I) {
     LOG.with(|l| {
-        if let Some(top) = l.borrow_mut().last_mut() {
-            match top {
-                Some(v) if v.len() < MAX_INSERTS => v.push(Insert {
-                    field,
-                    key: key.clone(),
-                    value: value.clone(),
-                }),
-                _ => *top = None,
+        let mut l = l.borrow_mut();
+        let Log {
+            frames,
+            buf,
+            ok_from,
+            logged,
+        } = &mut *l;
+        if *ok_from >= frames.len() {
+            return;
+        }
+        for ev in make() {
+            if let Event::Insert { field, .. } | Event::Reset { field } = &ev {
+                if let Some(n) = logged.get_mut(*field) {
+                    *n += 1;
+                }
             }
+            buf.push(ev);
+        }
+        while *ok_from < frames.len() && buf.len() - frames[*ok_from].start > MAX_EVENTS {
+            frames[*ok_from].overflowed = true;
+            *ok_from += 1;
+        }
+        // Events no frame can store are dropped.
+        if *ok_from == frames.len() {
+            let keep = frames.last().map_or(0, |f| f.start);
+            buf.truncate(keep);
         }
     });
+}
+
+/// Records an insert into `Meta.Cache` field `field` for the calls being recorded.
+pub fn log_insert(field: usize, key: &Obj, value: &Obj) {
+    if recording() {
+        push_events(|| {
+            [Event::Insert {
+                field,
+                key: key.clone(),
+                value: value.clone(),
+            }]
+        });
+    }
+}
+
+/// Records a lookup in `Meta.Cache` field `field` and what it found, for the calls being
+/// recorded.
+pub fn log_lookup(field: usize, key: &Obj, found: Option<&Obj>) {
+    if recording() {
+        push_events(|| {
+            [Event::Lookup {
+                field,
+                key: key.clone(),
+                found: found.cloned(),
+            }]
+        });
+    }
+}
+
+/// Records the emptying of `Meta.Cache` field `field`, for the calls being recorded.
+pub fn log_reset(field: usize) {
+    if recording() {
+        push_events(|| [Event::Reset { field }]);
+    }
+}
+
+/// Counts a write to `Meta.Cache` field `field` (`modify_meta_cache_field`), for the calls being
+/// recorded.
+pub fn note_write(field: usize) {
+    if recording() {
+        LOG.with(|l| {
+            if let Some(f) = l.borrow_mut().frames.last_mut() {
+                if let Some(w) = f.writes.get_mut(field) {
+                    *w += 1;
+                }
+            }
+        });
+    }
+}
+
+/// Starts recording a call.
+fn open_frame() {
+    FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    LOG.with(|l| {
+        let mut l = l.borrow_mut();
+        let start = l.buf.len();
+        let logged0 = l.logged;
+        l.frames.push(Frame {
+            start,
+            writes: [0; 6],
+            overflowed: false,
+            logged0,
+        });
+    });
+}
+
+/// The innermost recorded call so far: whether it overflowed, its writes per field, and its
+/// inserts and emptyings per field.
+fn frame_state() -> (bool, [u32; 6], [u32; 6]) {
+    LOG.with(|l| {
+        let l = l.borrow();
+        let f = l.frames.last().expect("an open frame");
+        let mut logged = [0u32; 6];
+        for (i, n) in logged.iter_mut().enumerate() {
+            *n = l.logged[i] - f.logged0[i];
+        }
+        (f.overflowed, f.writes, logged)
+    })
+}
+
+/// The innermost recorded call's events, repeated lookups dropped.
+fn frame_events() -> Vec<Event> {
+    LOG.with(|l| {
+        let l = l.borrow();
+        let f = l.frames.last().expect("an open frame");
+        compact(&l.buf[f.start.min(l.buf.len())..])
+    })
+}
+
+/// Ends recording the innermost call: its writes count for its caller too, whose events hold its
+/// own.
+fn close_frame() {
+    LOG.with(|l| {
+        let mut l = l.borrow_mut();
+        let Log {
+            frames,
+            buf,
+            ok_from,
+            ..
+        } = &mut *l;
+        let f = frames.pop().expect("an open frame");
+        *ok_from = (*ok_from).min(frames.len());
+        match frames.last_mut() {
+            Some(p) => {
+                for (a, b) in p.writes.iter_mut().zip(f.writes) {
+                    *a += b;
+                }
+                if p.overflowed {
+                    buf.truncate(f.start);
+                }
+            }
+            None => buf.clear(),
+        }
+    });
+    FRAMES.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A shallow fingerprint of a cache key: its fields' addresses and its scalars (keys are made
+/// afresh for each lookup, of the same objects).
+fn key_print(key: &Obj) -> u64 {
+    use std::hash::{BuildHasher, Hash, Hasher};
+    let mut h = slean_leanobj::fx::FxBuildHasher::default().build_hasher();
+    match key.ctor() {
+        Some(c) => {
+            for i in 0..c.num_objs() {
+                c.field(i).addr().hash(&mut h);
+            }
+            let n = c.scalar_size();
+            c.tag().hash(&mut h);
+            for off in 0..n {
+                c.u8(off).hash(&mut h);
+            }
+        }
+        None => key.addr().hash(&mut h),
+    }
+    h.finish()
+}
+
+/// `events` without the lookups that repeat an earlier one (the same field, key and answer)
+/// with no insert or emptying of their field between: they find what it found.
+fn compact(events: &[Event]) -> Vec<Event> {
+    let mut seen: slean_leanobj::fx::FxHashSet<(usize, u64, usize)> = Default::default();
+    let mut out = Vec::with_capacity(events.len());
+    for ev in events {
+        match ev {
+            Event::Lookup { field, key, found } => {
+                let answer = found.as_ref().map_or(0, |o| o.addr());
+                if seen.insert((*field, key_print(key), answer)) {
+                    out.push(ev.clone());
+                }
+            }
+            Event::Insert { field, .. } | Event::Reset { field } => {
+                seen.retain(|k| k.0 != *field);
+                out.push(ev.clone());
+            }
+        }
+    }
+    out
 }
 
 /// Notes a wholesale replacement of the Meta cache (a reset or a restore).
@@ -316,26 +548,30 @@ struct Snap {
     meta: Vec<usize>,
     cache: Vec<usize>,
     replaced: u64,
+    /// The core and Meta states, held: a write during the call then copies what it changes
+    /// rather than updating it in place, so that the addresses above show every change.
+    _held: [Obj; 2],
 }
 
 fn snap(m: &MetaM<'_>) -> Snap {
-    let (ngen_obj, prefix, idx, core) = m.inner().with_state(|s| {
+    let (ngen_obj, prefix, idx, core, core_obj) = m.inner().with_state(|s| {
         let ng = s.ngen();
         (
             ng.as_obj().addr(),
             ng.name_prefix().as_obj().addr(),
             ng.idx().clone(),
             fields(s.as_obj()),
+            s.as_obj().clone(),
         )
     });
-    let (meta, cache) = m.with_state(|s| {
+    let (meta, cache, meta_obj) = m.with_state(|s| {
         let o = s.as_obj();
         let cache = o
             .ctor()
             .filter(|c| c.num_objs() > 1)
             .map(|c| fields(c.field(1)))
             .unwrap_or_default();
-        (fields(o), cache)
+        (fields(o), cache, o.clone())
     });
     Snap {
         ngen_obj,
@@ -345,32 +581,37 @@ fn snap(m: &MetaM<'_>) -> Snap {
         meta,
         cache,
         replaced: REPLACED.with(|r| r.get()),
+        _held: [core_obj, meta_obj],
     }
 }
 
-/// Whether a call that went from `a` to `b`, making `inserts`, changed nothing but the name
-/// generator's counter and the whnf / inferType caches through `inserts`.
-fn replayable(a: &Snap, b: &Snap, inserts: &[Insert]) -> bool {
-    use crate::imports::{CACHE_INFER_TYPE, CACHE_WHNF};
+/// The caches a hit replays: whnf, inferType and the unification caches.
+fn replayed_field(i: usize) -> bool {
+    use crate::imports::{CACHE_DEF_EQ_PERM, CACHE_DEF_EQ_TRANS, CACHE_INFER_TYPE, CACHE_WHNF};
+    i == CACHE_WHNF || i == CACHE_INFER_TYPE || i == CACHE_DEF_EQ_TRANS || i == CACHE_DEF_EQ_PERM
+}
+
+/// Whether a call that went from `a` to `b`, with `writes` to and `logged` inserts and emptyings
+/// of each cache field, changed nothing but the name generator's counter and the replayed caches,
+/// each write to those one of its events.
+fn replayable(a: &Snap, b: &Snap, writes: &[u32; 6], logged: &[u32; 6]) -> bool {
+    if (0..6).any(|i| writes[i] > logged[i] || (logged[i] > 0 && !replayed_field(i))) {
+        return false;
+    }
     let ngen_field = a.core.iter().position(|&x| x == a.ngen_obj);
     let core_same = a.core.len() == b.core.len()
         && (0..a.core.len()).all(|i| a.core[i] == b.core[i] || Some(i) == ngen_field);
     let meta_same =
         a.meta.len() == b.meta.len() && (0..a.meta.len()).all(|i| i == 1 || a.meta[i] == b.meta[i]);
-    let logged = |f: usize| inserts.iter().any(|i| i.field == f);
     let cache_same = a.cache.len() == b.cache.len()
-        && (0..a.cache.len()).all(|i| {
-            a.cache[i] == b.cache[i] || ((i == CACHE_WHNF || i == CACHE_INFER_TYPE) && logged(i))
-        });
+        && (0..a.cache.len())
+            .all(|i| a.cache[i] == b.cache[i] || (replayed_field(i) && logged[i] > 0));
     a.prefix == b.prefix
         && b.idx >= a.idx
         && core_same
         && meta_same
         && cache_same
         && a.replaced == b.replaced
-        && inserts
-            .iter()
-            .all(|i| i.field == CACHE_WHNF || i.field == CACHE_INFER_TYPE)
 }
 
 /// Whether the call runs without a heartbeat limit (`maxHeartbeats` 0), or, with
@@ -392,18 +633,126 @@ fn unlimited(m: &MetaM<'_>) -> bool {
     max.saturating_sub(used) >= max / 8
 }
 
-/// Makes `ins` again (and records it for the calls being recorded).
-fn replay_insert(m: &mut MetaM<'_>, ins: &Insert) {
-    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::meta::basic::ExprConfigCacheKey;
-    let key = ExprConfigCacheKey::from_obj(ins.key.clone());
-    let value = Expr::from_obj(ins.value.clone());
-    crate::imports::modify_meta_cache_field(
-        m,
-        ins.field,
-        |c: PersistentHashMap<ExprConfigCacheKey, Expr>| c.insert(key, value),
-    );
-    log_insert(ins.field, &ins.key, &ins.value);
+/// `key`'s entry in `Meta.Cache` field `field` of `c`.
+fn cache_find(c: &lean_types::lean::meta::basic::Cache, field: usize, key: &Obj) -> Option<Obj> {
+    use crate::imports::*;
+    use lean_types::lean::meta::basic::{
+        CacheApi as _, DefEqCacheKey, ExprConfigCacheKey, InfoCacheKey, SynthInstanceCacheKey,
+    };
+    match field {
+        CACHE_INFER_TYPE => c
+            .infer_type()
+            .find(ExprConfigCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()),
+        CACHE_FUN_INFO => c
+            .fun_info()
+            .find(InfoCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()),
+        CACHE_SYNTH_INSTANCE => c
+            .synth_instance()
+            .find(SynthInstanceCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()),
+        CACHE_WHNF => c
+            .whnf()
+            .find(ExprConfigCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()),
+        CACHE_DEF_EQ_TRANS => c
+            .def_eq_trans()
+            .find(DefEqCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()),
+        CACHE_DEF_EQ_PERM => c
+            .def_eq_perm()
+            .find(DefEqCacheKey::cast_ref(key))
+            .map(|v| v.as_obj().clone()),
+        _ => None,
+    }
+}
+
+/// `c` with `value` inserted at `key` in its field `field` (a replayed one).
+fn cache_insert(
+    c: lean_types::lean::meta::basic::Cache,
+    field: usize,
+    key: &Obj,
+    value: &Obj,
+) -> lean_types::lean::meta::basic::Cache {
+    use crate::imports::*;
+    use lean_types::lean::meta::basic::{CacheApi as _, DefEqCacheKey, ExprConfigCacheKey};
+    match field {
+        CACHE_INFER_TYPE => {
+            let map = c.infer_type().clone().insert(
+                ExprConfigCacheKey::from_obj(key.clone()),
+                Expr::from_obj(value.clone()),
+            );
+            c.with_infer_type(map)
+        }
+        CACHE_WHNF => {
+            let map = c.whnf().clone().insert(
+                ExprConfigCacheKey::from_obj(key.clone()),
+                Expr::from_obj(value.clone()),
+            );
+            c.with_whnf(map)
+        }
+        CACHE_DEF_EQ_TRANS => {
+            let map = c.def_eq_trans().clone().insert(
+                DefEqCacheKey::from_obj(key.clone()),
+                lean_types::Boxed::from_obj(value.clone()),
+            );
+            c.with_def_eq_trans(map)
+        }
+        CACHE_DEF_EQ_PERM => {
+            let map = c.def_eq_perm().clone().insert(
+                DefEqCacheKey::from_obj(key.clone()),
+                lean_types::Boxed::from_obj(value.clone()),
+            );
+            c.with_def_eq_perm(map)
+        }
+        _ => c,
+    }
+}
+
+/// `c` with its field `field` (a unification cache) emptied.
+fn cache_reset(
+    c: lean_types::lean::meta::basic::Cache,
+    field: usize,
+) -> lean_types::lean::meta::basic::Cache {
+    use crate::imports::*;
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::meta::basic::CacheApi as _;
+    match field {
+        CACHE_DEF_EQ_TRANS => c.with_def_eq_trans(PersistentHashMapExt::empty()),
+        CACHE_DEF_EQ_PERM => c.with_def_eq_perm(PersistentHashMapExt::empty()),
+        _ => c,
+    }
+}
+
+/// Makes a recorded call's cache events again, when each of its lookups finds now what it found
+/// then (the call would then take the same path, minting the same names), and adds them to the
+/// calls being recorded; false, changing nothing, when one finds something else.
+fn replay_events(m: &mut MetaM<'_>, events: &[Event]) -> bool {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let mut c = m.with_state(|s| s.cache().clone());
+    for ev in events {
+        match ev {
+            Event::Lookup { field, key, found } => {
+                let now = cache_find(&c, *field, key);
+                let same = match (&now, found) {
+                    (None, None) => true,
+                    (Some(x), Some(y)) => x.addr() == y.addr(),
+                    _ => false,
+                };
+                if !same {
+                    return false;
+                }
+            }
+            Event::Insert { field, key, value } => c = cache_insert(c, *field, key, value),
+            Event::Reset { field } => c = cache_reset(c, *field),
+        }
+    }
+    m.state().update(|s| s.with_cache(c));
+    if recording() {
+        push_events(|| events.iter().cloned());
+    }
+    true
 }
 
 /// What a `whnf` call reads of its contexts, as numbers, with the objects they name. Meta's: the
@@ -510,6 +859,7 @@ pub fn whnf(
             memo.map.clear();
             memo.old.clear();
             memo.young_len = 0;
+            memo.young_events = 0;
             memo.env = env;
         }
         memo.stats.lookups += 1;
@@ -520,87 +870,72 @@ pub fn whnf(
                 && slean_leanobj::expr_eq::expr_equal(&en.e, &e)
                 && decls_match(lctx, &en.decls)
         };
-        let hit = |en: &Entry| {
-            (
-                if en.result_is_input {
-                    e.clone()
-                } else {
-                    en.result.clone()
-                },
-                en.ngen.clone(),
-                en.heartbeats,
-                en.inserts.clone(),
-            )
-        };
-        if let Some(en) = memo
-            .map
-            .get(&key)
-            .and_then(|v| v.iter().find(|en| fits(en)))
-        {
-            return Some(hit(en));
-        }
-        // The old generation: a hit moves the entry to the young one.
-        let pos = memo
-            .old
-            .get(&key)
-            .and_then(|v| v.iter().position(|en| fits(en)))?;
-        let v = memo.old.get_mut(&key).expect("found");
-        let en = v.swap_remove(pos);
-        if v.is_empty() {
-            memo.old.remove(&key);
-        }
-        let r = hit(&en);
-        memo.young_len += 1;
-        memo.map.entry(key).or_default().push(en);
-        Some(r)
-    });
-    if let Some((result, ngen, heartbeats, inserts)) = found {
-        {
-            m.inner_mut().state().update(|s| {
-                let ng = s.ngen().clone();
-                let idx = ng.idx().add(&ngen);
-                s.with_ngen(NameGenerator::mk(ng.name_prefix().clone(), idx))
-            });
-            crate::exact_index::set_heartbeats(
-                crate::exact_index::heartbeats().saturating_add(heartbeats),
-            );
-            for ins in &inserts {
-                replay_insert(m, ins);
+        // The entries that fit, the young generation's first: (old, payload, result is input).
+        let mut out = Vec::new();
+        for (old, generation) in [(false, &memo.map), (true, &memo.old)] {
+            if let Some(v) = generation.get(&key) {
+                out.extend(
+                    v.iter()
+                        .filter(|en| fits(en))
+                        .map(|en| (old, en.payload.clone(), en.result_is_input)),
+                );
             }
-            MEMO.with(|memo| memo.borrow_mut().stats.hits += 1);
-            dump();
-            return Ok(result);
         }
+        out
+    });
+    let tried = !found.is_empty();
+    for (old, p, result_is_input) in found {
+        if !replay_events(m, &p.events) {
+            continue;
+        }
+        m.inner_mut().state().update(|s| {
+            let ng = s.ngen().clone();
+            let idx = ng.idx().add(&p.ngen);
+            s.with_ngen(NameGenerator::mk(ng.name_prefix().clone(), idx))
+        });
+        crate::exact_index::set_heartbeats(
+            crate::exact_index::heartbeats().saturating_add(p.heartbeats),
+        );
+        MEMO.with(|memo| {
+            let mut memo = memo.borrow_mut();
+            let memo = &mut *memo;
+            memo.stats.hits += 1;
+            // A hit in the old generation moves the entry to the young one.
+            if old {
+                if let Some(v) = memo.old.get_mut(&key) {
+                    if let Some(pos) = v.iter().position(|en| std::rc::Rc::ptr_eq(&en.payload, &p))
+                    {
+                        let en = v.swap_remove(pos);
+                        if v.is_empty() {
+                            memo.old.remove(&key);
+                        }
+                        memo.young_len += 1;
+                        memo.map.entry(key).or_default().push(en);
+                    }
+                }
+            }
+        });
+        dump();
+        return Ok(if result_is_input { e } else { p.result.clone() });
+    }
+    if tried {
+        MEMO.with(|memo| memo.borrow_mut().stats.unverified += 1);
     }
     // A recorded call.
     let before = snap(m);
     let hb = crate::exact_index::heartbeats();
     let w0 = work();
-    LOG.with(|l| l.borrow_mut().push(Some(Vec::new())));
+    open_frame();
     let held = e.clone();
     let r = f(m, e);
-    let inserts = LOG.with(|l| {
-        let mut l = l.borrow_mut();
-        let mine = l.pop().flatten();
-        if let Some(parent) = l.last_mut() {
-            match (&mut *parent, &mine) {
-                (Some(p), Some(v)) if p.len() + v.len() <= MAX_INSERTS => {
-                    p.extend(v.iter().cloned())
-                }
-                _ => *parent = None,
-            }
-        }
-        mine
-    });
+    let (overflowed, writes, logged) = frame_state();
     match &r {
         Ok(result) => {
             let after = snap(m);
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
             let took = work().wrapping_sub(w0);
             note_cost(data, took);
-            let pure = inserts
-                .as_ref()
-                .is_some_and(|ins| replayable(&before, &after, ins));
+            let pure = !overflowed && replayable(&before, &after, &writes, &logged);
             let cheap = took < min_cost();
             if pure && cheap {
                 MEMO.with(|memo| memo.borrow_mut().stats.cheap += 1);
@@ -610,31 +945,27 @@ pub fn whnf(
             } else {
                 None
             };
+            let events = if decls.is_some() {
+                frame_events()
+            } else {
+                Vec::new()
+            };
+            close_frame();
             if let Some(decls) = decls {
                 MEMO.with(|memo| {
                     let mut memo = memo.borrow_mut();
                     let memo = &mut *memo;
-                    if memo.young_len >= CAP / 2 {
+                    if memo.young_len >= CAP / 2 || memo.young_events >= EVENT_BUDGET / 2 {
                         memo.old = std::mem::take(&mut memo.map);
                         memo.young_len = 0;
+                        memo.young_events = 0;
                         memo.stats.clears += 1;
                     }
                     memo.stats.stores += 1;
+                    memo.young_events += events.len();
                     let v = memo.map.entry(key).or_default();
-                    // The same problem recorded again (at another depth): keep the deepest.
-                    if let Some(en) = v.iter_mut().find(|en| {
-                        en.parts == parts
-                            && en.decls.len() == decls.len()
-                            && en
-                                .decls
-                                .iter()
-                                .zip(&decls)
-                                .all(|(a, b)| a.1.addr() == b.1.addr())
-                            && slean_leanobj::expr_eq::expr_equal(&en.e, &held)
-                    }) {
-                        en.depth = en.depth.max(depth);
-                        return;
-                    }
+                    // The same problem may be recorded again (at another depth, or with caches
+                    // that answered otherwise): the oldest entry goes.
                     if v.len() >= PER_KEY {
                         v.remove(0);
                         memo.young_len -= 1;
@@ -647,10 +978,12 @@ pub fn whnf(
                         decls,
                         depth,
                         result_is_input,
-                        result: result.clone(),
-                        ngen: after.idx.sub(&before.idx),
-                        heartbeats: delta,
-                        inserts: inserts.unwrap_or_default(),
+                        payload: std::rc::Rc::new(Payload {
+                            result: result.clone(),
+                            ngen: after.idx.sub(&before.idx),
+                            heartbeats: delta,
+                            events,
+                        }),
                     });
                     memo.young_len += 1;
                 });
@@ -658,7 +991,10 @@ pub fn whnf(
                 MEMO.with(|memo| memo.borrow_mut().stats.impure += 1);
             }
         }
-        Err(_) => MEMO.with(|memo| memo.borrow_mut().stats.not_ok += 1),
+        Err(_) => {
+            close_frame();
+            MEMO.with(|memo| memo.borrow_mut().stats.not_ok += 1)
+        }
     }
     dump();
     r
@@ -685,15 +1021,16 @@ fn dump() {
             let d = d.borrow();
             let t = &d.stats;
             format!(
-                "isDefEq: {} lookups, {} hits, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries",
-                t.lookups, t.hits, t.stores, t.not_ok, t.impure, t.cheap, t.clears, d.young_len
+                "isDefEq: {} lookups, {} hits, {} unverified, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries",
+                t.lookups, t.hits, t.unverified, t.stores, t.not_ok, t.impure, t.cheap, t.clears, d.young_len
             )
         });
         to.write(&format!(
-            "whnf-memo: thread {:?}: whnf: {} lookups, {} hits, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries; {}\n",
+            "whnf-memo: thread {:?}: whnf: {} lookups, {} hits, {} unverified, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries; {}\n",
             std::thread::current().id(),
             s.lookups,
             s.hits,
+            s.unverified,
             s.stores,
             s.not_ok,
             s.impure,
@@ -716,11 +1053,7 @@ struct DefEqEntry {
     _held: Vec<Obj>,
     decls: Vec<(Obj, Obj)>,
     depth: u64,
-    result: bool,
-    /// How far the call moved the name generator's index.
-    ngen: Nat,
-    heartbeats: u64,
-    inserts: Vec<Insert>,
+    payload: std::rc::Rc<Payload<bool>>,
 }
 
 #[derive(Default)]
@@ -729,40 +1062,12 @@ struct DefEqMemo {
     map: HashMap<[u64; 2], Vec<DefEqEntry>>,
     old: HashMap<[u64; 2], Vec<DefEqEntry>>,
     young_len: usize,
+    young_events: usize,
     stats: Stats,
 }
 
 thread_local! {
     static DEFEQ: RefCell<DefEqMemo> = RefCell::new(DefEqMemo::default());
-}
-
-/// [`replayable`] for a unification problem: its own caches (`defEqTrans`, `defEqPerm`) may have
-/// changed too, and are not replayed: a later question they would have answered is asked again
-/// and answered the same (spec 001's semantic equivalence: names it mints then may differ).
-fn replayable_def_eq(a: &Snap, b: &Snap, inserts: &[Insert]) -> bool {
-    use crate::imports::{CACHE_DEF_EQ_PERM, CACHE_DEF_EQ_TRANS, CACHE_INFER_TYPE, CACHE_WHNF};
-    let ngen_field = a.core.iter().position(|&x| x == a.ngen_obj);
-    let core_same = a.core.len() == b.core.len()
-        && (0..a.core.len()).all(|i| a.core[i] == b.core[i] || Some(i) == ngen_field);
-    let meta_same =
-        a.meta.len() == b.meta.len() && (0..a.meta.len()).all(|i| i == 1 || a.meta[i] == b.meta[i]);
-    let logged = |f: usize| inserts.iter().any(|i| i.field == f);
-    let cache_same = a.cache.len() == b.cache.len()
-        && (0..a.cache.len()).all(|i| {
-            a.cache[i] == b.cache[i]
-                || i == CACHE_DEF_EQ_TRANS
-                || i == CACHE_DEF_EQ_PERM
-                || ((i == CACHE_WHNF || i == CACHE_INFER_TYPE) && logged(i))
-        });
-    a.prefix == b.prefix
-        && b.idx >= a.idx
-        && core_same
-        && meta_same
-        && cache_same
-        && a.replaced == b.replaced
-        && inserts
-            .iter()
-            .all(|i| i.field == CACHE_WHNF || i.field == CACHE_INFER_TYPE)
 }
 
 /// The cost-table key of a pair (apart from single terms').
@@ -822,6 +1127,7 @@ pub fn is_def_eq(
             memo.map.clear();
             memo.old.clear();
             memo.young_len = 0;
+            memo.young_events = 0;
             memo.env = env;
         }
         memo.stats.lookups += 1;
@@ -833,80 +1139,70 @@ pub fn is_def_eq(
                 && slean_leanobj::expr_eq::expr_equal(&en.s, &s)
                 && decls_match(lctx, &en.decls)
         };
-        let hit = |en: &DefEqEntry| {
-            (
-                en.result,
-                en.ngen.clone(),
-                en.heartbeats,
-                en.inserts.clone(),
-            )
-        };
-        if let Some(en) = memo
-            .map
-            .get(&key)
-            .and_then(|v| v.iter().find(|en| fits(en)))
-        {
-            return Some(hit(en));
+        let mut out = Vec::new();
+        for (old, generation) in [(false, &memo.map), (true, &memo.old)] {
+            if let Some(v) = generation.get(&key) {
+                out.extend(
+                    v.iter()
+                        .filter(|en| fits(en))
+                        .map(|en| (old, en.payload.clone())),
+                );
+            }
         }
-        let pos = memo
-            .old
-            .get(&key)
-            .and_then(|v| v.iter().position(|en| fits(en)))?;
-        let v = memo.old.get_mut(&key).expect("found");
-        let en = v.swap_remove(pos);
-        if v.is_empty() {
-            memo.old.remove(&key);
-        }
-        let r = hit(&en);
-        memo.young_len += 1;
-        memo.map.entry(key).or_default().push(en);
-        Some(r)
+        out
     });
-    if let Some((result, ngen, heartbeats, inserts)) = found {
+    let tried = !found.is_empty();
+    for (old, p) in found {
+        if !replay_events(m, &p.events) {
+            continue;
+        }
         m.inner_mut().state().update(|st| {
             let ng = st.ngen().clone();
-            let idx = ng.idx().add(&ngen);
+            let idx = ng.idx().add(&p.ngen);
             st.with_ngen(NameGenerator::mk(ng.name_prefix().clone(), idx))
         });
         crate::exact_index::set_heartbeats(
-            crate::exact_index::heartbeats().saturating_add(heartbeats),
+            crate::exact_index::heartbeats().saturating_add(p.heartbeats),
         );
-        for ins in &inserts {
-            replay_insert(m, ins);
-        }
-        DEFEQ.with(|memo| memo.borrow_mut().stats.hits += 1);
+        DEFEQ.with(|memo| {
+            let mut memo = memo.borrow_mut();
+            let memo = &mut *memo;
+            memo.stats.hits += 1;
+            if old {
+                if let Some(v) = memo.old.get_mut(&key) {
+                    if let Some(pos) = v.iter().position(|en| std::rc::Rc::ptr_eq(&en.payload, &p))
+                    {
+                        let en = v.swap_remove(pos);
+                        if v.is_empty() {
+                            memo.old.remove(&key);
+                        }
+                        memo.young_len += 1;
+                        memo.map.entry(key).or_default().push(en);
+                    }
+                }
+            }
+        });
         dump();
-        return Ok(result);
+        return Ok(p.result);
+    }
+    if tried {
+        DEFEQ.with(|memo| memo.borrow_mut().stats.unverified += 1);
     }
     // A recorded call.
     let before = snap(m);
     let hb = crate::exact_index::heartbeats();
     let w0 = work();
-    LOG.with(|l| l.borrow_mut().push(Some(Vec::new())));
+    open_frame();
     let (held_t, held_s) = (t.clone(), s.clone());
     let r = f(m, t, s);
-    let inserts = LOG.with(|l| {
-        let mut l = l.borrow_mut();
-        let mine = l.pop().flatten();
-        if let Some(parent) = l.last_mut() {
-            match (&mut *parent, &mine) {
-                (Some(p), Some(v)) if p.len() + v.len() <= MAX_INSERTS => {
-                    p.extend(v.iter().cloned())
-                }
-                _ => *parent = None,
-            }
-        }
-        mine
-    });
+    let (overflowed, writes, logged) = frame_state();
     match &r {
         Ok(result) => {
             let after = snap(m);
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
             let took = work().wrapping_sub(w0);
             note_cost(data, took);
-            let pure = inserts
-                .as_ref()
-                .is_some_and(|ins| replayable_def_eq(&before, &after, ins));
+            let pure = !overflowed && replayable(&before, &after, &writes, &logged);
             let cheap = took < min_cost();
             if pure && cheap {
                 DEFEQ.with(|memo| memo.borrow_mut().stats.cheap += 1);
@@ -924,32 +1220,26 @@ pub fn is_def_eq(
             } else {
                 None
             };
+            let events = if decls.is_some() {
+                frame_events()
+            } else {
+                Vec::new()
+            };
+            close_frame();
             if let Some(decls) = decls {
                 let result = *result;
                 DEFEQ.with(|memo| {
                     let mut memo = memo.borrow_mut();
                     let memo = &mut *memo;
-                    if memo.young_len >= CAP / 2 {
+                    if memo.young_len >= CAP / 2 || memo.young_events >= EVENT_BUDGET / 2 {
                         memo.old = std::mem::take(&mut memo.map);
                         memo.young_len = 0;
+                        memo.young_events = 0;
                         memo.stats.clears += 1;
                     }
                     memo.stats.stores += 1;
+                    memo.young_events += events.len();
                     let v = memo.map.entry(key).or_default();
-                    if let Some(en) = v.iter_mut().find(|en| {
-                        en.parts == parts
-                            && en.decls.len() == decls.len()
-                            && en
-                                .decls
-                                .iter()
-                                .zip(&decls)
-                                .all(|(a, b)| a.1.addr() == b.1.addr())
-                            && slean_leanobj::expr_eq::expr_equal(&en.t, &held_t)
-                            && slean_leanobj::expr_eq::expr_equal(&en.s, &held_s)
-                    }) {
-                        en.depth = en.depth.max(depth);
-                        return;
-                    }
                     if v.len() >= PER_KEY {
                         v.remove(0);
                         memo.young_len -= 1;
@@ -961,10 +1251,12 @@ pub fn is_def_eq(
                         _held: held_ctx,
                         decls,
                         depth,
-                        result,
-                        ngen: after.idx.sub(&before.idx),
-                        heartbeats: delta,
-                        inserts: inserts.unwrap_or_default(),
+                        payload: std::rc::Rc::new(Payload {
+                            result,
+                            ngen: after.idx.sub(&before.idx),
+                            heartbeats: delta,
+                            events,
+                        }),
                     });
                     memo.young_len += 1;
                 });
@@ -972,7 +1264,10 @@ pub fn is_def_eq(
                 DEFEQ.with(|memo| memo.borrow_mut().stats.impure += 1);
             }
         }
-        Err(_) => DEFEQ.with(|memo| memo.borrow_mut().stats.not_ok += 1),
+        Err(_) => {
+            close_frame();
+            DEFEQ.with(|memo| memo.borrow_mut().stats.not_ok += 1)
+        }
     }
     dump();
     r
