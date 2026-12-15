@@ -98,6 +98,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
     "slean_aot_resolve",
+    "slean_cold_tail_hit",
     "slean_ir_throw",
 ];
 
