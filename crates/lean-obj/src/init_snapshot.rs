@@ -3,7 +3,7 @@
 
 use crate::Obj;
 
-pub use slean_rt::init_snapshot::start;
+pub use slean_rt::init_snapshot::{producing, start};
 
 /// What a recording saw (`slean_rt::init_snapshot::Recorded`).
 pub struct Recorded {
@@ -11,6 +11,8 @@ pub struct Recorded {
     /// write, each with the value it held before that write (`None` when the write found the cell
     /// taken by another thread).
     pub written: Vec<(Obj, Option<Obj>)>,
+    /// For each cell of `written`, the initializers that wrote it (`producing`).
+    pub writers: Vec<Vec<String>>,
     /// How many cells the recording thread created.
     pub created: usize,
     /// Writes by other threads during the recording.
@@ -20,6 +22,7 @@ pub struct Recorded {
 /// Ends the recording (`slean_rt::init_snapshot::stop`).
 pub fn stop() -> Recorded {
     let r = slean_rt::init_snapshot::stop();
+    let writers = r.written.iter().map(|w| w.writers.clone()).collect();
     let written = r
         .written
         .into_iter()
@@ -36,6 +39,7 @@ pub fn stop() -> Recorded {
         .collect();
     Recorded {
         written,
+        writers,
         created: r.created,
         foreign: r.foreign,
     }

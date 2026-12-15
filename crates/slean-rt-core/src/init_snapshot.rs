@@ -28,9 +28,20 @@ struct Log {
     created: HashSet<usize>,
     /// Writes by other threads.
     foreign: u64,
+    /// The initializers [`producing`] named, in the order they started (a producer's id is its
+    /// index plus one).
+    producers: Vec<String>,
+    /// For each cell written: the producers that wrote it, each once, in the order of their first
+    /// write (writes outside any producer are not listed).
+    writers: HashMap<usize, Vec<u32>>,
 }
 
 static LOG: Mutex<Option<Log>> = Mutex::new(None);
+
+thread_local! {
+    /// The recording thread's producer running now ([`producing`]): its id, 0 for none.
+    static PRODUCER: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
+}
 
 fn on_recorder() -> bool {
     RECORDER.load(Ordering::Relaxed) == crate::alloc::thread_id()
@@ -55,7 +66,17 @@ fn note_write_slow(r: *mut lean_object, old: *mut lean_object) {
         return;
     }
     let k = r as usize;
-    if log.created.contains(&k) || log.before.contains_key(&k) {
+    if log.created.contains(&k) {
+        return;
+    }
+    let by = PRODUCER.with(|p| p.get());
+    if by != 0 {
+        let w = log.writers.entry(k).or_default();
+        if !w.contains(&by) {
+            w.push(by);
+        }
+    }
+    if log.before.contains_key(&k) {
         return;
     }
     // SAFETY: `r` is a live cell and `old` a live value (or null or a scalar), both borrowed by
@@ -88,6 +109,35 @@ fn note_create_slow(r: *mut lean_object) {
     }
 }
 
+/// spec 011 FR19: runs `f` as the initializer `name` (an `[init]` declaration's run, which IR's
+/// interpreter wraps in this): while a recording runs on this thread, the cells written meanwhile
+/// are tagged with `name` ([`Written::writers`]), so that an image can leave out an initializer's
+/// value and run it again on a hit, knowing it wrote no cell. Nested producers tag with the
+/// innermost. Otherwise just `f()`.
+pub fn producing<R>(name: &str, f: impl FnOnce() -> R) -> R {
+    if !RECORDING.load(Ordering::Relaxed) || !on_recorder() {
+        return f();
+    }
+    let id = {
+        let mut g = LOG.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(log) = g.as_mut() else {
+            drop(g);
+            return f();
+        };
+        log.producers.push(name.to_owned());
+        log.producers.len() as u32
+    };
+    // the producer before, put back even if `f` unwinds
+    struct Restore(u32);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PRODUCER.with(|p| p.set(self.0));
+        }
+    }
+    let _restore = Restore(PRODUCER.with(|p| p.replace(id)));
+    f()
+}
+
 /// Starts recording the calling thread's writes to reference cells: false (nothing started) when a
 /// recording already runs.
 pub fn start() -> bool {
@@ -102,10 +152,12 @@ pub fn start() -> bool {
 }
 
 /// One cell the recording saw written: the cell and the value it held before its first write
-/// (null when that write found it taken), each an owned reference.
+/// (null when that write found it taken), each an owned reference, and the initializers that wrote
+/// it ([`producing`]; writes outside any are not listed).
 pub struct Written {
     pub cell: *mut lean_object,
     pub before: *mut lean_object,
+    pub writers: Vec<String>,
 }
 
 /// What a recording saw.
@@ -133,6 +185,15 @@ pub fn stop() -> Recorded {
         .map(|&c| Written {
             cell: c as *mut lean_object,
             before: log.before[&c] as *mut lean_object,
+            writers: log
+                .writers
+                .get(&c)
+                .map(|w| {
+                    w.iter()
+                        .map(|&i| log.producers[i as usize - 1].clone())
+                        .collect()
+                })
+                .unwrap_or_default(),
         })
         .collect();
     Recorded {
@@ -147,10 +208,14 @@ mod tests {
     use super::*;
     use crate::object::{lean_st_mk_ref, lean_st_ref_get, lean_st_ref_swap, lean_st_ref_take};
 
+    /// One recording runs at a time in the process: the tests take turns.
+    static SERIAL: Mutex<()> = Mutex::new(());
+
     /// spec 011 FR19: a recording notes the cells written once each, with their value before,
     /// leaves out the cells it saw created, and counts other threads' writes.
     #[test]
     fn a_recording_notes_the_cells_written_and_their_values_before() {
+        let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         // SAFETY: cells and values created and owned here.
         unsafe {
             let old = lean_box(1);
@@ -187,6 +252,49 @@ mod tests {
             lean_dec(untouched);
             lean_dec(fresh);
             assert_eq!(stop().written.len(), 0, "nothing recorded after stop");
+        }
+    }
+
+    /// spec 011 FR19: the cells written inside [`producing`] are tagged with the producer (each once,
+    /// the innermost when nested); writes outside any are not; outside a recording, `producing` only
+    /// runs its function.
+    #[test]
+    fn writes_are_tagged_with_the_initializer_producing_them() {
+        let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: cells and values created and owned here.
+        unsafe {
+            let (a, b) = (lean_st_mk_ref(lean_box(0)), lean_st_mk_ref(lean_box(0)));
+            assert_eq!(producing("Outside", || 7), 7);
+            assert!(start());
+            lean_dec(lean_st_ref_swap(a, lean_box(1)));
+            producing("Init.first", || {
+                lean_dec(lean_st_ref_swap(a, lean_box(2)));
+                lean_dec(lean_st_ref_swap(a, lean_box(3)));
+                producing("Init.inner", || lean_dec(lean_st_ref_swap(b, lean_box(4))));
+            });
+            producing("Init.second", || lean_dec(lean_st_ref_swap(a, lean_box(5))));
+            let r = stop();
+            let writers: Vec<(usize, Vec<String>)> = r
+                .written
+                .iter()
+                .map(|w| (w.cell as usize, w.writers.clone()))
+                .collect();
+            assert_eq!(
+                writers,
+                vec![
+                    (
+                        a as usize,
+                        vec!["Init.first".to_string(), "Init.second".to_string()]
+                    ),
+                    (b as usize, vec!["Init.inner".to_string()]),
+                ]
+            );
+            for w in r.written {
+                lean_dec(w.cell);
+                lean_dec(w.before);
+            }
+            lean_dec(a);
+            lean_dec(b);
         }
     }
 }
