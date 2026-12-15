@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f9b7ef5b1625b67f
+//! ports.txt fingerprint: 04f1113501a64530
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6391,6 +6391,117 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_util = "Lean.Meta.Tactic.Util";
+    initializers runtime_initialize_Lean_Meta_Tactic_Util, meta_initialize_Lean_Meta_Tactic_Util, initialize_Lean_Meta_Tactic_Util;
+    imports [
+        Lean_Util_ForEachExprWhere: runtime_initialize_Lean_Util_ForEachExprWhere, initialize_Lean_Util_ForEachExprWhere;
+        Lean_Meta_PPGoal: runtime_initialize_Lean_Meta_PPGoal, initialize_Lean_Meta_PPGoal;
+        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
+    ];
+    phases runtime [runtime_initialize_Lean_Util_ForEachExprWhere, runtime_initialize_Lean_Meta_PPGoal, runtime_initialize_Lean_Meta_AppBuilder] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Meta_debug_terminalTacticsAsSorry, l_Lean_Meta_tactic_skipAssignedInstances];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4_ -> l_Lean_Meta_debug_terminalTacticsAsSorry, init l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4_ -> l_Lean_Meta_tactic_skipAssignedInstances] meta [];
+    port "Lean.MVarId.getTag" = crate::tactic_util::exports::get_tag {
+        fn l_Lean_MVarId_getTag(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getTag___boxed;
+    }
+    port "Lean.MVarId.setTag" = crate::tactic_util::exports::set_tag {
+        fn l_Lean_MVarId_setTag(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_setTag___boxed;
+        red_arg l_Lean_MVarId_setTag___redArg(x0, x1, x3 borrowed, void) boxed l_Lean_MVarId_setTag___redArg___boxed;
+    }
+    port "Lean.Meta.appendTag" = crate::tactic_util::exports::append_tag {
+        fn l_Lean_Meta_appendTag(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Meta_appendTag___boxed;
+    }
+    port "Lean.Meta.appendTagSuffix" = crate::tactic_util::exports::append_tag_suffix {
+        fn l_Lean_Meta_appendTagSuffix(x0: lean_types::lean::expr::MVarId, x1: &lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_appendTagSuffix___boxed;
+    }
+    port "Lean.Meta.mkFreshExprSyntheticOpaqueMVar" = crate::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar {
+        fn l_Lean_Meta_mkFreshExprSyntheticOpaqueMVar(x0: lean_types::lean::expr::Expr, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkFreshExprSyntheticOpaqueMVar___boxed;
+    }
+    port "Lean.Meta.mkTacticExMsg" = crate::tactic_util::exports::mk_tactic_ex_msg {
+        fn l_Lean_Meta_mkTacticExMsg(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MVarId.checkNotAssigned" = crate::tactic_util::exports::check_not_assigned {
+        fn l_Lean_MVarId_checkNotAssigned(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_checkNotAssigned___boxed;
+    }
+    port "Lean.MVarId.getType" = crate::tactic_util::exports::get_type {
+        fn l_Lean_MVarId_getType(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getType___boxed;
+    }
+    port "Lean.MVarId.getType'" = crate::tactic_util::exports::get_type_prime {
+        fn l_Lean_MVarId_getType_x27(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getType_x27___boxed;
+    }
+    port "Lean.MVarId.admit" = crate::tactic_util::exports::admit {
+        fn l_Lean_MVarId_admit(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_admit___boxed;
+    }
+    port "Lean.MVarId.headBetaType" = crate::tactic_util::exports::head_beta_type {
+        fn l_Lean_MVarId_headBetaType(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_headBetaType___boxed;
+    }
+    port "Lean.MVarId.getNondepPropHyps" = crate::tactic_util::exports::get_nondep_prop_hyps {
+        fn l_Lean_MVarId_getNondepPropHyps(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::expr::FVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_getNondepPropHyps___boxed;
+    }
+    port "Lean.Meta.exactlyOne" = crate::tactic_util::exports::exactly_one {
+        fn l_Lean_Meta_exactlyOne(x0: &lean_types::List<lean_types::lean::expr::MVarId>, x1: lean_types::lean::message::MessageData, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_exactlyOne___boxed;
+    }
+    port "Lean.Meta.ensureAtMostOne" = crate::tactic_util::exports::ensure_at_most_one {
+        fn l_Lean_Meta_ensureAtMostOne(x0: &lean_types::List<lean_types::lean::expr::MVarId>, x1: lean_types::lean::message::MessageData, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_ensureAtMostOne___boxed;
+    }
+    port "Lean.Meta.getPropHyps" = crate::tactic_util::exports::get_prop_hyps {
+        fn l_Lean_Meta_getPropHyps(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::expr::FVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getPropHyps___boxed;
+    }
+    port "Lean.MVarId.inferInstance" = crate::tactic_util::exports::infer_instance {
+        fn l_Lean_MVarId_inferInstance(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_inferInstance___boxed;
+    }
+    port "Lean.MVarId.isSubsingleton" = crate::tactic_util::exports::is_subsingleton {
+        fn l_Lean_MVarId_isSubsingleton(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_isSubsingleton___boxed;
+    }
+    port "Lean.Meta.throwTacticEx" = crate::tactic_util::exports::throw_tactic_ex {
+        fn l_Lean_Meta_throwTacticEx(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::MVarId, x3: lean_types::Option<lean_types::lean::message::MessageData>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_throwTacticEx___boxed;
+        red_arg l_Lean_Meta_throwTacticEx___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_throwTacticEx___redArg___boxed;
+    }
+    port "Lean.Meta.throwNestedTacticEx" = crate::tactic_util::exports::throw_nested_tactic_ex {
+        fn l_Lean_Meta_throwNestedTacticEx(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::exception::Exception, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_throwNestedTacticEx___boxed;
+        red_arg l_Lean_Meta_throwNestedTacticEx___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_throwNestedTacticEx___redArg___boxed;
+    }
+    port "Lean.Meta.saturate" = crate::tactic_util::exports::saturate {
+        fn l_Lean_Meta_saturate(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_saturate___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_debug_terminal_tactics_as_sorry {
+        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4" = crate::tactic_util_startup::init_fn_tactic_skip_assigned_instances {
+        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2" = crate::tactic_util_startup::init_fn_meta_tactic_trace_class {
+        fn l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_transform = "Lean.Meta.Transform";
     initializers runtime_initialize_Lean_Meta_Transform, meta_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
     imports [
@@ -7025,5 +7136,26 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_defeqattrib, lean_meta, lean_meta_aclt, lean_meta_abstractmvars, lean_meta_abstractnestedproofs, lean_meta_appbuilder, lean_meta_argspacker, lean_meta_argspacker_basic, lean_meta_basic, lean_meta_bindernamehint, lean_meta_canonicalizer, lean_meta_casesinfo, lean_meta_check, lean_meta_checktactic, lean_meta_closure, lean_meta_coe, lean_meta_coeattr, lean_meta_collectfvars, lean_meta_collectmvars, lean_meta_completionname, lean_meta_congrtheorems, lean_meta_ctoridxhinj, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_diagnostics, lean_meta_discrtree, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_discrtree_util, lean_meta_eqns, lean_meta_eval, lean_meta_exprdefeq, lean_meta_exprlens, lean_meta_exprtraverse, lean_meta_foreachexpr, lean_meta_funinfo, lean_meta_generalizetelescope, lean_meta_generalizevars, lean_meta_getunfoldableconst, lean_meta_hasassignablemvar, lean_meta_hasnotbit, lean_meta_havetelescope, lean_meta_hint, lean_meta_inductive, lean_meta_infertype, lean_meta_injective, lean_meta_instances, lean_meta_intinsttesters, lean_meta_iterator, lean_meta_kabstract, lean_meta_kexprmap, lean_meta_lazydiscrtree, lean_meta_lettohave, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_matchutil, lean_meta_methodspecs, lean_meta_mkiffofinductiveprop, lean_meta_monadsimp, lean_meta_natinsttesters, lean_meta_nattable, lean_meta_native, lean_meta_offset, lean_meta_order, lean_meta_ppbinder, lean_meta_ppgoal, lean_meta_pprodn, lean_meta_prodn, lean_meta_recext, lean_meta_recursorinfo, lean_meta_reduce, lean_meta_reduceeval, lean_meta_samectorutils, lean_meta_sorry, lean_meta_splitsparsecaseson, lean_meta_stringlitproof, lean_meta_structure, lean_meta_synthinstance, lean_meta_transform, lean_meta_transparencymode, lean_meta_trythis, lean_meta_unificationhint, lean_meta_whnf, lean_meta_wrapinstance, lean_reservednameaction, lean_util_instantiatelevelparams];
+    pending lean_meta_tactic_util_pending;
+    port "Lean.Meta.TacticResultCNM.modified.elim" = crate::derived::lean_meta_tactic_result_cnm_modified_elim {
+        fn l_Lean_Meta_TacticResultCNM_modified_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_TacticResultCNM_modified_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.TacticResultCNM.ctorElim" = crate::derived::lean_meta_tactic_result_cnm_ctor_elim {
+        fn l_Lean_Meta_TacticResultCNM_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::util::TacticResultCNM, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_TacticResultCNM_ctorElim___boxed;
+        red_arg l_Lean_Meta_TacticResultCNM_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.TacticResultCNM.noChange.elim" = crate::derived::lean_meta_tactic_result_cnm_no_change_elim {
+        fn l_Lean_Meta_TacticResultCNM_noChange_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_TacticResultCNM_noChange_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.TacticResultCNM.closed.elim" = crate::derived::lean_meta_tactic_result_cnm_closed_elim {
+        fn l_Lean_Meta_TacticResultCNM_closed_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_TacticResultCNM_closed_elim___redArg(x1, x3);
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_defeqattrib, lean_meta, lean_meta_aclt, lean_meta_abstractmvars, lean_meta_abstractnestedproofs, lean_meta_appbuilder, lean_meta_argspacker, lean_meta_argspacker_basic, lean_meta_basic, lean_meta_bindernamehint, lean_meta_canonicalizer, lean_meta_casesinfo, lean_meta_check, lean_meta_checktactic, lean_meta_closure, lean_meta_coe, lean_meta_coeattr, lean_meta_collectfvars, lean_meta_collectmvars, lean_meta_completionname, lean_meta_congrtheorems, lean_meta_ctoridxhinj, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_diagnostics, lean_meta_discrtree, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_discrtree_util, lean_meta_eqns, lean_meta_eval, lean_meta_exprdefeq, lean_meta_exprlens, lean_meta_exprtraverse, lean_meta_foreachexpr, lean_meta_funinfo, lean_meta_generalizetelescope, lean_meta_generalizevars, lean_meta_getunfoldableconst, lean_meta_hasassignablemvar, lean_meta_hasnotbit, lean_meta_havetelescope, lean_meta_hint, lean_meta_inductive, lean_meta_infertype, lean_meta_injective, lean_meta_instances, lean_meta_intinsttesters, lean_meta_iterator, lean_meta_kabstract, lean_meta_kexprmap, lean_meta_lazydiscrtree, lean_meta_lettohave, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_matchutil, lean_meta_methodspecs, lean_meta_mkiffofinductiveprop, lean_meta_monadsimp, lean_meta_natinsttesters, lean_meta_nattable, lean_meta_native, lean_meta_offset, lean_meta_order, lean_meta_ppbinder, lean_meta_ppgoal, lean_meta_pprodn, lean_meta_prodn, lean_meta_recext, lean_meta_recursorinfo, lean_meta_reduce, lean_meta_reduceeval, lean_meta_samectorutils, lean_meta_sorry, lean_meta_splitsparsecaseson, lean_meta_stringlitproof, lean_meta_structure, lean_meta_synthinstance, lean_meta_tactic_util, lean_meta_transform, lean_meta_transparencymode, lean_meta_trythis, lean_meta_unificationhint, lean_meta_whnf, lean_meta_wrapinstance, lean_reservednameaction, lean_util_instantiatelevelparams];
 }
