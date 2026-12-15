@@ -40,19 +40,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     4 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofLeDiseq.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_of_le_diseq_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofLeDiseq.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_of_le_diseq_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core.elim`: an eliminator (its IR's `case`).
@@ -60,33 +52,17 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 3 => (0, 1), 4 => (0, 1, 2), 7 => (0, 1, 2), 8 => (0, 1), 11 => (0, 1, 2), 12 => (0, 1, 2, 3, 4, 5), 13 => (0, 1, 2, 3, 4, 5, 6), 14 => (0, 1), 15 => (0, 1, 2), 16 => (0, 1, 2), 17 => (0, 1, 2, 3), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.norm.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_norm_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.norm.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_norm_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combine.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_combine_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combine.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_combine_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.reorder.elim`: an eliminator (its IR's `case`).
@@ -94,33 +70,17 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     1 => (0, 1, 2, 3), 4 => (0, 1), 5 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2), 12 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.bound.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_bound_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.bound.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_bound_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.reorder.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_reorder_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.reorder.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_reorder_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.subst.elim`: an eliminator (its IR's `case`).
@@ -128,33 +88,17 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 6 => (0, 1, 2), 8 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.divCoeffs.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_div_coeffs_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.divCoeffs.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_div_coeffs_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreNeg.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_core_neg_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreNeg.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_core_neg_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ctorElim`: an eliminator (its IR's `case`).
@@ -208,19 +152,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 3 => (0, 1), 4 => (0, 1, 2), 7 => (0, 1, 2), 8 => (0, 1), 11 => (0, 1, 2), 12 => (0, 1, 2, 3, 4, 5), 13 => (0, 1, 2, 3, 4, 5, 6), 14 => (0, 1), 15 => (0, 1, 2), 16 => (0, 1, 2), 17 => (0, 1, 2, 3), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofDiseqSplit.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_of_diseq_split_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofDiseqSplit.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_of_diseq_split_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.core.elim`: an eliminator (its IR's `case`).
@@ -258,19 +194,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     1 => (0, 1, 2, 3), 4 => (0, 1), 5 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2), 12 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_subst_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_subst_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.pow.elim`: an eliminator (its IR's `case`).
@@ -314,19 +242,11 @@ lean_types::lean_elim! {
     case x_3 owned, k x_5 owned;
     4 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.negDvdTight.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_neg_dvd_tight_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.negDvdTight.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_neg_dvd_tight_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.ctorElim`: an eliminator (its IR's `case`).
@@ -404,19 +324,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 6 => (0, 1, 2), 8 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreToInt.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_core_to_int_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreToInt.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_core_to_int_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofLeGe.elim`: an eliminator (its IR's `case`).
@@ -430,47 +342,23 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 3 => (0, 1), 4 => (0, 1, 2), 7 => (0, 1, 2), 8 => (0, 1), 11 => (0, 1, 2), 12 => (0, 1, 2, 3, 4, 5), 13 => (0, 1, 2, 3, 4, 5, 6), 14 => (0, 1), 15 => (0, 1, 2), 16 => (0, 1, 2), 17 => (0, 1, 2, 3), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combineDivCoeffs.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_combine_div_coeffs_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combineDivCoeffs.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_combine_div_coeffs_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.commRingNorm.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_comm_ring_norm_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.commRingNorm.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_comm_ring_norm_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofNatNonneg.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_of_nat_nonneg_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofNatNonneg.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_of_nat_nonneg_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.norm.elim`: an eliminator (its IR's `case`).
@@ -484,19 +372,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 3 => (0, 1), 4 => (0, 1, 2), 7 => (0, 1, 2), 8 => (0, 1), 11 => (0, 1, 2), 12 => (0, 1, 2, 3, 4, 5), 13 => (0, 1, 2, 3, 4, 5, 6), 14 => (0, 1), 15 => (0, 1, 2), 16 => (0, 1, 2), 17 => (0, 1, 2, 3), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.cooper.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_cooper_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.cooper.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_cooper_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defn.elim`: an eliminator (its IR's `case`).
@@ -510,19 +390,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     4 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dec.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_dec_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dec.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_dec_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.subst.elim`: an eliminator (its IR's `case`).
@@ -554,19 +426,11 @@ lean_types::lean_elim! {
     case x_3 owned, k x_5 owned;
     0 => (0, 1), 1 => (0, 1, 2, 3), 2 => (0, 1, 2, 3, 4), 6 => (0, 1, 2), 8 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dvdTight.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_dvd_tight_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dvdTight.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_dvd_tight_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ofEq.elim`: an eliminator (its IR's `case`).
@@ -580,19 +444,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     1 => (0, 1, 2, 3), 4 => (0, 1), 5 => (0, 1), 7 => (0, 1), 8 => (0, 1, 2), 12 => (0, 1, 2), _ => (0)
 }
-/// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.core.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_core_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj =
-        call_l_lean_meta_grind_arith_cutsat_lecnstrproof_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.core.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_grind_arith_cutsat_le_cnstr_proof_core_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0, 1), 2 => ([o 0] [s u8 0] [o 1] [o 2] [o 3]), 5 => (0), 8 => (0, 1), 9 => (0, 1, 2), 10 => (0, 1, 2), 11 => (0, 1), 12 => (0, 1, 2, 3), 14 => (0, 1), 15 => (0, 1), 17 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mod.elim`: an eliminator (its IR's `case`).

@@ -87,289 +87,39 @@ pub fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6()
         _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_closure(),
     ))
 }
-/// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.git.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_load_manifest_0_lake_package_entry_v6_git_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(i1_5 as usize);
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_7.clone(), i1_6.clone()]);
-                i1_8
-            }
-            1 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
-                let i1_16: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_17: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_16.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                            i1_14.clone(),
-                            i1_15.clone(),
-                        ],
-                    );
-                i1_17
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.git.elim`: an eliminator (its IR's `case`).
+    pub fn _private_lake_load_manifest_0_lake_package_entry_v6_git_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [o 1] [s u8 0] [o 2]), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3] [o 4] [o 5]), _ => unreachable
 }
-/// `Lake.PackageEntrySrc.git.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_package_entry_src_git_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_11: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_7.clone(), i1_8.clone(), i1_9.clone(), i1_10.clone()],
-                    );
-                i1_11
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.PackageEntrySrc.git.elim`: an eliminator (its IR's `case`).
+    pub fn lake_package_entry_src_git_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [s u8 0]), 1 => (0, 1, 2, 3), _ => unreachable
 }
-/// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_load_manifest_0_lake_package_entry_v6_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(i1_5 as usize);
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_7.clone(), i1_6.clone()]);
-                i1_8
-            }
-            1 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
-                let i1_16: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_17: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_16.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                            i1_14.clone(),
-                            i1_15.clone(),
-                        ],
-                    );
-                i1_17
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.ctorElim`: an eliminator (its IR's `case`).
+    pub fn _private_lake_load_manifest_0_lake_package_entry_v6_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => ([o 0] [o 1] [s u8 0] [o 2]), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3] [o 4] [o 5]), _ => unreachable
 }
-/// `Lake.PackageEntrySrc.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_package_entry_src_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_11: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_7.clone(), i1_8.clone(), i1_9.clone(), i1_10.clone()],
-                    );
-                i1_11
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lake.PackageEntrySrc.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lake_package_entry_src_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => ([o 0] [s u8 0]), 1 => (0, 1, 2, 3), _ => unreachable
 }
-/// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.path.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_load_manifest_0_lake_package_entry_v6_path_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_7: lean_obj::Obj = lean_obj::Obj::boxed(i1_5 as usize);
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_7.clone(), i1_6.clone()]);
-                i1_8
-            }
-            1 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_11: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
-                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
-                let i1_16: lean_obj::Obj = lean_obj::Obj::boxed(i1_11 as usize);
-                let i1_17: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![
-                            i1_9.clone(),
-                            i1_10.clone(),
-                            i1_16.clone(),
-                            i1_12.clone(),
-                            i1_13.clone(),
-                            i1_14.clone(),
-                            i1_15.clone(),
-                        ],
-                    );
-                i1_17
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.path.elim`: an eliminator (its IR's `case`).
+    pub fn _private_lake_load_manifest_0_lake_package_entry_v6_path_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [o 1] [s u8 0] [o 2]), 1 => ([o 0] [o 1] [s u8 0] [o 2] [o 3] [o 4] [o 5]), _ => unreachable
 }
-/// `Lake.PackageEntrySrc.path.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_package_entry_src_path_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: u8 = i1_1.ctor().expect("a constructor").u8(0);
-                let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_4 as usize);
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_5.clone()]);
-                i1_6
-            }
-            1 => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
-                let i1_11: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-                        vec![i1_7.clone(), i1_8.clone(), i1_9.clone(), i1_10.clone()],
-                    );
-                i1_11
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lake.PackageEntrySrc.path.elim`: an eliminator (its IR's `case`).
+    pub fn lake_package_entry_src_path_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => ([o 0] [s u8 0]), 1 => (0, 1, 2, 3), _ => unreachable
 }
