@@ -54,6 +54,10 @@ pub fn choose_root_alt(s: &LcnfSimpM<'_>, alts: &LArray<Alt>) -> Option<(Alt, Ve
 /// `addDefaultAlt alts`: the alternatives alpha-equivalent to the root one (and without used
 /// parameters) replaced by one `default` alternative.
 pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
+    // v4.36 rewrote it; before, the most shared alternative became the default.
+    if slean_version::LEAN_MINOR <= 35 {
+        return add_default_alt_v435(s, alts);
+    }
     if alts.len() <= 1 {
         return Ok(alts);
     }
@@ -131,4 +135,60 @@ pub mod entries {
     pub fn has_no_used_params(s: &mut LcnfSimpM<'_>, alt: &Alt) -> Res<bool> {
         Ok(super::has_no_used_params(s, alt))
     }
+}
+
+/// v4.35 and earlier's `addDefaultAlt alts` (`Simp/DefaultAlt.lean` before v4.36): unless there is
+/// a `default` alternative already, the alternative whose code the most later arms share (alpha
+/// equivalence, `getMaxOccs`) replaces them all by one `default` alternative.
+fn add_default_alt_v435(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
+    use lean_types::lean::compiler::lcnf::basic::Purity;
+    if alts.len() <= 1
+        || alts
+            .iter()
+            .any(|a| matches!(a.view(), AltView::Default { .. }))
+    {
+        return Ok(alts);
+    }
+    let v: Vec<Alt> = alts.iter().cloned().collect();
+    let eqv = |a: &Alt, b: &Alt| {
+        crate::lcnf::alpha_eqv::code_alpha_eqv_entry(
+            Purity::Pure,
+            alt_code(a).clone(),
+            alt_code(b).clone(),
+        )
+    };
+    // `getMaxOccs`: the first alternative with the most alpha-equivalent alternatives after it.
+    let occs = |i: usize| 1 + v[i + 1..].iter().filter(|a| eqv(a, &v[i])).count();
+    let (mut max_i, mut max) = (0, occs(0));
+    for i in 1..v.len() {
+        let c = occs(i);
+        if c > max {
+            (max_i, max) = (i, c);
+        }
+    }
+    if max == 1 {
+        return Ok(alts);
+    }
+    let max_alt = v[max_i].clone();
+    mark_simplified(s);
+    let m = s.inner_mut().inner_mut();
+    let mut alts_new = Vec::new();
+    let mut first = true;
+    for alt in &v {
+        if eqv(alt, &max_alt) {
+            crate::lcnf::compiler_m_ports::entries::erase_params(
+                m,
+                Purity::Pure,
+                &alt_params(alt),
+            )?;
+            if !first {
+                crate::lcnf::compiler_m_ports::entries::erase_code(m, Purity::Pure, alt_code(alt))?;
+            }
+            first = false;
+        } else {
+            alts_new.push(alt.clone());
+        }
+    }
+    alts_new.push(Alt::default(alt_code(&max_alt).clone()));
+    Ok(LArray::from_vec(alts_new))
 }

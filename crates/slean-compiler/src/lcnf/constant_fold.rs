@@ -2524,7 +2524,14 @@ pub fn folder_mk_binary_usize(
     };
     let r64 = unbox_u64(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
     let r32 = unbox_u32(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
-    if r64 as u32 != r32 {
+    // v4.36 compares the 32-bit result with the 64-bit one's low bits; before, the 64-bit result
+    // with the 32-bit one widened (a 64-bit result past 32 bits does not fold).
+    let differ = if slean_version::LEAN_MINOR >= 36 {
+        r64 as u32 != r32
+    } else {
+        u64::from(r32) != r64
+    };
+    if differ {
         return fnone();
     }
     fsome(mk_usize_lit(r64))

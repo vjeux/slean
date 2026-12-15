@@ -43,23 +43,28 @@ mod imports {
 /// application (or natural number literal) it is bound to.
 pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorInfo>> {
     let map = DiscrCtorMap::from_obj(d.ctx().discr_ctor_map().clone());
-    if let Some(info) = map.get(fvar_cmp, fvar_id) {
-        return Ok(Some(info.clone()));
+    // v4.36 reads the map first; before, only for a variable whose value is neither a natural
+    // literal nor a constant application.
+    let new_order = slean_version::LEAN_MINOR >= 36;
+    let from_map = || map.get(fvar_cmp, fvar_id).cloned();
+    if new_order && let Some(info) = from_map() {
+        return Ok(Some(info));
     }
+    let otherwise = || if new_order { None } else { from_map() };
     let decl = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
         compiler(d),
         lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         fvar_id,
     )?;
     let Some(decl) = decl.get() else {
-        return Ok(None);
+        return Ok(otherwise());
     };
     match decl.value().view() {
         LetValueView::Lit { value } => match value.view() {
             lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
                 Ok(Some(CtorInfo::nat_val(val.clone())))
             }
-            _ => Ok(None),
+            _ => Ok(otherwise()),
         },
         LetValueView::Const {
             decl_name, args, ..
@@ -75,7 +80,7 @@ pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorI
                 None => Ok(None),
             }
         }
-        _ => Ok(None),
+        _ => Ok(otherwise()),
     }
 }
 
