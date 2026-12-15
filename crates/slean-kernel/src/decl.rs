@@ -327,14 +327,14 @@ impl Checker<'_> {
         }
         self.check_name_free(q.cval.name)?;
         self.check_duplicated_univ_params(&q.cval.level_params)?;
-        // The package comes whole and in order, as `add_quot` declares it: `Quot.mk` names the
-        // quotient type, `Quot.lift` and `Quot.ind` both (spec 014 FR20).
+        // The package's constants come after its `Quot` (their types name it), `Quot.ind` after
+        // `Quot.mk` too (its type names it); `Quot.lift` may come before `Quot.mk`, as a
+        // references-first order of the records puts it (slean-olean's, for leanchecker),
+        // since Lean adds the four at once (spec 014 FR20).
         let needs: &[(NameId, QuotKind)] = match q.kind {
             QuotKind::Type => &[],
-            QuotKind::Ctor => &[(n.quot, QuotKind::Type)],
-            QuotKind::Lift | QuotKind::Ind => {
-                &[(n.quot, QuotKind::Type), (n.quot_mk, QuotKind::Ctor)]
-            }
+            QuotKind::Ctor | QuotKind::Lift => &[(n.quot, QuotKind::Type)],
+            QuotKind::Ind => &[(n.quot, QuotKind::Type), (n.quot_mk, QuotKind::Ctor)],
         };
         for &(c, k) in needs {
             self.ensure(c)?;
