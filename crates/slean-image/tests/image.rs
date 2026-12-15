@@ -1152,3 +1152,56 @@ fn an_image_keeps_the_initializers_state_beside_its_root() {
         lean_dec(state);
     }
 }
+
+/// spec 003 FR14 (gap 3), spec 011 FR11: an image cut short anywhere, or with any one byte changed
+/// anywhere (header, data, closure table, relocation table, code names, MAC), is refused cleanly;
+/// the untouched copy loads (positive control). Loads go through the MAC check (a copy has no
+/// marker), before anything in the file is mapped or followed.
+#[test]
+fn every_cut_and_flip_of_an_image_is_refused() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let orig = sample_graph(lean_array_get_core(regions, 0));
+        let dir = temp_dir("sweep");
+        let path = dir.join("s.img");
+        save_image(&path, "fp-s", orig, None, dep_regions(regions)).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let loads = |b: &[u8], name: &str| {
+            let p = dir.join(name);
+            std::fs::write(&p, b).unwrap();
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600)).unwrap();
+            }
+            let ok = load_image(&p, "fp-s", dep_regions(regions)).is_some();
+            let _ = std::fs::remove_file(&p);
+            let _ = std::fs::remove_file(slean_image::marker_path(&p));
+            ok
+        };
+        assert!(loads(&bytes, "copy.img"), "positive control: a copy loads");
+        // every length short of the whole (stepping through the file, plus the last bytes)
+        let n = bytes.len();
+        let mut cuts: Vec<usize> = (0..n).step_by((n / 300).max(1)).collect();
+        cuts.extend(n.saturating_sub(64)..n);
+        for cut in cuts {
+            assert!(
+                !loads(&bytes[..cut], "cut.img"),
+                "cut to {cut} of {n} bytes"
+            );
+        }
+        // one byte changed, at positions across every section
+        let mut at: Vec<usize> = (0..n).step_by((n / 400).max(1)).collect();
+        at.extend(n.saturating_sub(64)..n);
+        for i in at {
+            for mask in [0x01u8, 0x80] {
+                let mut b = bytes.clone();
+                b[i] ^= mask;
+                assert!(!loads(&b, "flip.img"), "byte {i} of {n} xor {mask:#x}");
+            }
+        }
+        lean_dec(orig);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
