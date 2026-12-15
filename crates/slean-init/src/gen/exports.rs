@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 92bdc1597d9a7cd0
+//! ports.txt fingerprint: eb9bd07fb5dfce63
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -3549,6 +3549,10 @@ lean_obj::export! {
     port "Lean.Name.toString" = crate::core_data::init::data::to_string::name::name_to_string {
         fn l_Lean_Name_toString(x0: lean_types::init::prelude::Name, x1: bool) -> lean_obj::LString;
         boxed l_Lean_Name_toString___boxed;
+    }
+    port "Lean.Name.toStringWithSep._at_.Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0.spec_0" = crate::core_data::init::data::to_string::name::to_string_with_sep_no_tokens {
+        fn l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0_spec__0(x0: &lean_obj::Obj, x1: u8, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0_spec__0___boxed;
     }
 }
 

@@ -1946,3 +1946,36 @@ fn to_string_hashable_and_format_lambdas_match_lean() {
         "\"tok\""
     );
 }
+
+/// spec 002 FR29: `Name.toString`'s specialized `toStringWithSep` (no token parts) escapes as
+/// `Name.toString` does, joins with the separator, and prints `[anonymous]` and numerals.
+#[test]
+fn name_to_string_with_sep_spec_matches_lean() {
+    use slean_init::core_data::init::data::to_string::name::to_string_with_sep_no_tokens as spec;
+    let st = |o: lean_obj::Obj| LString::from_obj(o).as_str().to_string();
+    let n = Name::num(name(&["a", "b c"]), Nat::small(3));
+    assert_eq!(
+        st(spec(&s(".").into_obj(), 1, n.clone().into_obj())),
+        "a.«b c».3"
+    );
+    assert_eq!(
+        st(spec(&s(".").into_obj(), 0, n.clone().into_obj())),
+        "a.b c.3"
+    );
+    assert_eq!(
+        st(spec(&s("::").into_obj(), 1, name(&["x", "y"]).into_obj())),
+        "x::y"
+    );
+    assert_eq!(
+        st(spec(&s(".").into_obj(), 1, Name::anonymous().into_obj())),
+        "[anonymous]"
+    );
+    assert_eq!(
+        st(spec(
+            &s(".").into_obj(),
+            1,
+            Name::num(Name::anonymous(), Nat::small(7)).into_obj()
+        )),
+        "7"
+    );
+}
