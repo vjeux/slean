@@ -270,7 +270,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // -6 (runtime, vjeux's Dec 15 ask to shrink the budgets): LString's size and capacity read in one
     // helper, copy_nonlinear and LScalarArray::from_slice through the functions that
     // already do the same, and the array builder's push through LArray::push.
-    ("lean-obj", 149),
+    // +2 (runtime, spec 011 FR19): graph::with_fields, the shallow copies (a constructor's and a
+    // closure's) through which an import image's initializers' state refers to older objects.
+    ("lean-obj", 151),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the

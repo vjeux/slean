@@ -16,8 +16,17 @@
 //! Mathlib's one `Std.Mutex`) fails the image's save: an `[init]` value holding one is then left
 //! out, its declaration recorded to run again on a hit ([`take_rerun`]), unless it also wrote a cell
 //! (`init_snapshot::producing` tags each write with its initializer) or a cell holds one, which
-//! refuse the state. The image keeps the state as the third field of its root, beside the
-//! environment; [`restore`] on a hit stores the `[init]` values, then writes each cell.
+//! refuse the state.
+//!
+//! A kept value refers to the objects that existed before the recording instead of holding them
+//! ([`Baseline`]: those reachable from a written cell's value before its first write, such as a
+//! registry's older elements, which hold the builtin initialization's Rust closures): the new
+//! objects leading to one are copied with a placeholder and a patch (cell, field path), and a hit
+//! resolves the patches against its own cells, whose builtin initialization filled them the same
+//! way (each referred cell must have the shape the saving process saw).
+//!
+//! The image keeps the state as the third field of its root, beside the environment; [`restore`]
+//! on a hit stores the `[init]` values, then writes each cell.
 
 use lean_obj::monad::LeanRef;
 use lean_obj::threads::Shared;
@@ -135,15 +144,15 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
     // the initializers that wrote any cell (running one of them again would write it twice)
     let cell_writers: HashSet<String> = rec.writers.iter().flatten().cloned().collect();
     // the cells whose value changed (a `modify` that put the same value back changed nothing)
-    let changed: Vec<(Obj, Obj)> = rec
+    let changed: Vec<(Obj, Option<Obj>, Obj)> = rec
         .written
         .into_iter()
         .filter_map(|(cell, old)| {
             let now = LeanRef::<Obj>::new(cell.clone())?.get();
-            (!old.is_some_and(|o| o.ptr_eq(&now))).then_some((cell, now))
+            (!old.as_ref().is_some_and(|o| o.ptr_eq(&now))).then_some((cell, old, now))
         })
         .collect();
-    let wanted: HashSet<usize> = changed.iter().map(|(c, _)| c.addr()).collect();
+    let wanted: HashSet<usize> = changed.iter().map(|(c, _, _)| c.addr()).collect();
     // each written cell's global: of the exported slots holding it, the first `l_` name
     let mut globals: HashMap<usize, &[u8]> = HashMap::new();
     for &(name, _, w) in slots {
@@ -155,27 +164,51 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
         }
     }
     let by_value: HashMap<usize, &Name> = values.iter().map(|(n, o)| (o.addr(), n)).collect();
-    let (mut cell_globals, mut cell_named) = (Vec::new(), Vec::new());
-    for (cell, now) in changed {
+    // each written cell's label (its global's symbol, or its `[init]` name), value before and now
+    let (mut by_global, mut by_name) = (Vec::new(), Vec::new());
+    for (cell, old, now) in changed {
         if let Some(sym) = globals.get(&cell.addr()) {
             let sym = std::str::from_utf8(sym).map_err(|e| e.to_string())?;
-            cell_globals.push(pair(LString::new(sym).into_obj(), now));
+            by_global.push((LString::new(sym).into_obj(), old, now));
         } else if let Some(n) = by_value.get(&cell.addr()) {
-            cell_named.push(pair(name_obj(n), now));
+            by_name.push((name_obj(n), old, now));
         } else {
             return Err(
                 "an initializer wrote a reference cell no global or [init] value names".into(),
             );
         }
     }
-    // No walk of the values here: through the initializers' interpreted closures they reach the
-    // whole environment (tens of millions of objects for Mathlib), which the image's compactor
-    // walks once anyway. A value it cannot hold (an external object) fails that save, which is
-    // then made again without the state ([`refused_entries`] names the entries).
-    let named: Vec<Obj> = values
+    // The objects the cells held before (the builtin initialization's): referred to, not kept
+    // ([`Baseline`]); cell `i` is the `i`th of the globals' cells then the named ones.
+    let roots: Vec<(u32, Obj)> = by_global
         .iter()
-        .filter(|(n, _)| !before.contains(&key(n)))
-        .map(|(n, o)| pair(name_obj(n), o.clone()))
+        .chain(&by_name)
+        .enumerate()
+        .filter_map(|(i, (_, old, _))| Some((i as u32, old.clone()?)))
+        .collect();
+    let base = Baseline::build(&roots)?;
+    let mut rw = Rewrite::new(&base);
+    // No walk for external objects here: through the initializers' interpreted closures the values
+    // reach the whole environment (tens of millions of objects for Mathlib), which the image's
+    // compactor walks once anyway. A value it cannot hold fails that save, which is then made
+    // again without the `[init]` values holding one, or without the state ([`without_refused`]).
+    let mut entries = |cells: Vec<(Obj, Option<Obj>, Obj)>| -> Result<Vec<Obj>, String> {
+        cells
+            .into_iter()
+            .map(|(label, _, now)| rw.entry(label, &now))
+            .collect()
+    };
+    let (cell_globals, cell_named) = (entries(by_global)?, entries(by_name)?);
+    let mut named = Vec::new();
+    for (n, o) in values.iter().filter(|(n, _)| !before.contains(&key(n))) {
+        named.push(rw.entry(name_obj(n), o)?);
+    }
+    // each referred cell's shape, which a hit's own must have
+    let cells_used: HashSet<u32> = base.index.values().map(|(c, _)| *c).collect();
+    let shapes: Vec<Obj> = roots
+        .iter()
+        .filter(|(c, _)| cells_used.contains(c))
+        .map(|(c, old)| pair(nat(*c as usize), nat(shape(old) as usize)))
         .collect();
     let summary = Summary {
         globals: cell_globals.len(),
@@ -191,6 +224,10 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
             LArray::from_vec(named).into_obj(),
             // the `[init]` declarations left out, to run again on a hit ([`without_refused`])
             LArray::<Obj>::from_vec(Vec::new()).into_obj(),
+            // the references to older objects, the copies a hit rebuilds, the cells' shapes
+            LArray::from_vec(rw.patches).into_obj(),
+            LArray::from_vec(rw.dirty).into_obj(),
+            LArray::from_vec(shapes).into_obj(),
         ],
         0,
     )
@@ -198,6 +235,252 @@ fn end_with(slots: &[(&[u8], usize, usize)]) -> Result<Summary, String> {
     *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Shared::new(state));
     *CELL_WRITERS.lock().unwrap_or_else(|e| e.into_inner()) = Some(cell_writers);
     Ok(summary)
+}
+
+/// The children of an object as the baseline's paths walk them: constructor and closure fields
+/// and array elements. A reference cell's or a thunk's value is not followed: the recording may
+/// have set or computed it (a hit's own differs), so such an object is a leaf.
+fn path_children(o: &Obj) -> Vec<Obj> {
+    use lean_obj::graph::Node;
+    match lean_obj::graph::node(o) {
+        Node::Ctor { fields, .. } => fields.to_vec(),
+        Node::Array(xs) => xs.to_vec(),
+        Node::Closure { fixed, .. } => fixed.to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+/// spec 011 FR19: the objects that existed before the recording, as kept values reach them:
+/// every object reachable from the value a written cell held before its first write, by address,
+/// with that cell (its index among the state's cells: the globals', then the named ones) and the
+/// field path from that value ([`path_children`]). The state refers to such an object instead of
+/// holding it (a registry\'s older elements hold the builtin initialization\'s Rust closures, which
+/// no image can hold), and a hit resolves the reference against its own cells, which its own
+/// builtin initialization filled the same way.
+struct Baseline {
+    index: HashMap<usize, (u32, Vec<u32>), std::hash::BuildHasherDefault<AddrHasher>>,
+}
+
+/// The most objects a baseline indexes.
+const BASELINE_BUDGET: usize = 1 << 22;
+
+impl Baseline {
+    fn build(roots: &[(u32, Obj)]) -> Result<Baseline, String> {
+        let mut index: HashMap<usize, (u32, Vec<u32>), _> = HashMap::default();
+        for (cell, root) in roots {
+            let mut queue = std::collections::VecDeque::from([(root.clone(), Vec::new())]);
+            while let Some((o, path)) = queue.pop_front() {
+                if o.unbox().is_some() || index.contains_key(&o.addr()) {
+                    continue;
+                }
+                if index.len() >= BASELINE_BUDGET {
+                    return Err("the cells' older values reach too many objects".into());
+                }
+                for (i, k) in path_children(&o).into_iter().enumerate() {
+                    let mut p = path.clone();
+                    p.push(i as u32);
+                    queue.push_back((k, p));
+                }
+                index.insert(o.addr(), (*cell, path));
+            }
+        }
+        Ok(Baseline { index })
+    }
+
+    fn get(&self, o: &Obj) -> Option<&(u32, Vec<u32>)> {
+        if o.unbox().is_some() {
+            return None;
+        }
+        self.index.get(&o.addr())
+    }
+}
+
+/// Kept values rewritten against a [`Baseline`]: each baseline object they reach replaced by a
+/// placeholder (`box 0`) and a patch `(container, field, cell, path)`, the new objects leading to
+/// one copied (each copy `dirty`: a hit rebuilds it), every other object kept as it is.
+struct Rewrite<'a> {
+    base: &'a Baseline,
+    /// Each object visited: its copy, or none when it needs none.
+    memo: HashMap<usize, Option<Obj>, std::hash::BuildHasherDefault<AddrHasher>>,
+    patches: Vec<Obj>,
+    dirty: Vec<Obj>,
+}
+
+fn nat(n: usize) -> Obj {
+    lean_obj::Nat::from_u64(n as u64).into_obj()
+}
+
+impl<'a> Rewrite<'a> {
+    fn new(base: &'a Baseline) -> Rewrite<'a> {
+        Rewrite {
+            base,
+            memo: HashMap::default(),
+            patches: Vec::new(),
+            dirty: Vec::new(),
+        }
+    }
+
+    fn patch(&mut self, container: &Obj, field: usize, at: &(u32, Vec<u32>)) {
+        let path: Vec<Obj> = at.1.iter().map(|&i| nat(i as usize)).collect();
+        self.patches.push(
+            Obj::new_ctor(
+                0,
+                [
+                    container.clone(),
+                    nat(field),
+                    nat(at.0 as usize),
+                    LArray::from_vec(path).into_obj(),
+                ],
+                0,
+            )
+            .finish(),
+        );
+    }
+
+    /// `v` rewritten (a new value: `v` itself is not in the baseline): its copy when it reaches a
+    /// baseline object, else `v`. Refused when an object to copy is not a constructor, array or
+    /// closure (a reference cell, thunk or task between a kept value and an older object).
+    fn value(&mut self, v: &Obj) -> Result<Obj, String> {
+        let mut stack = vec![(v.clone(), false)];
+        while let Some((o, expanded)) = stack.pop() {
+            if o.unbox().is_some() || self.base.get(&o).is_some() {
+                continue;
+            }
+            if !expanded {
+                if self.memo.contains_key(&o.addr()) {
+                    continue;
+                }
+                // provisional (a cycle through a reference cell is not followed twice)
+                self.memo.insert(o.addr(), None);
+                stack.push((o.clone(), true));
+                for k in path_children(&o) {
+                    if k.unbox().is_none() && !self.memo.contains_key(&k.addr()) {
+                        stack.push((k, false));
+                    }
+                }
+                continue;
+            }
+            let kids = path_children(&o);
+            let mut patched = Vec::new();
+            let mut changed = false;
+            let fields: Vec<Obj> = kids
+                .iter()
+                .enumerate()
+                .map(|(i, k)| {
+                    if let Some(at) = self.base.get(k) {
+                        patched.push((i, at.clone()));
+                        changed = true;
+                        Obj::boxed(0)
+                    } else if let Some(Some(copy)) =
+                        (k.unbox().is_none()).then(|| self.memo.get(&k.addr()).cloned().flatten())
+                    {
+                        changed = true;
+                        copy
+                    } else {
+                        k.clone()
+                    }
+                })
+                .collect();
+            if !changed {
+                continue;
+            }
+            let copy = lean_obj::graph::with_fields(&o, fields).ok_or(
+                "a reference cell, thunk or task lies between a kept value and an older object",
+            )?;
+            for (i, at) in &patched {
+                self.patch(&copy, *i, at);
+            }
+            self.dirty.push(copy.clone());
+            self.memo.insert(o.addr(), Some(copy));
+        }
+        Ok(match self.memo.get(&v.addr()) {
+            Some(Some(copy)) => copy.clone(),
+            _ => v.clone(),
+        })
+    }
+
+    /// The entry `pair(label, v)`, `v` rewritten; `v` itself in the baseline is a patch of the
+    /// pair's second field.
+    fn entry(&mut self, label: Obj, v: &Obj) -> Result<Obj, String> {
+        if let Some(at) = self.base.get(v).cloned() {
+            let p = pair(label, Obj::boxed(0));
+            self.patch(&p, 1, &at);
+            self.dirty.push(p.clone());
+            return Ok(p);
+        }
+        Ok(pair(label, self.value(v)?))
+    }
+}
+
+/// The object at `path` from `root` ([`path_children`]), or why it is not there.
+fn follow(root: &Obj, path: &[usize]) -> Result<Obj, String> {
+    let mut o = root.clone();
+    for &i in path {
+        o = path_children(&o)
+            .into_iter()
+            .nth(i)
+            .ok_or("an older object is not where the image found it")?;
+    }
+    Ok(o)
+}
+
+/// A hit's copy of a state object the save copied (`dirty`): its fields, each patched one the
+/// resolved older object, each dirty one rebuilt, the others as the image holds them.
+fn rebuild(
+    root: &Obj,
+    patches: &HashMap<usize, Vec<(usize, Obj)>>,
+    dirty: &HashSet<usize>,
+    memo: &mut HashMap<usize, Obj>,
+) -> Result<Obj, String> {
+    let mut stack = vec![(root.clone(), false)];
+    while let Some((o, expanded)) = stack.pop() {
+        if memo.contains_key(&o.addr()) {
+            continue;
+        }
+        let kids = path_children(&o);
+        if !expanded {
+            stack.push((o.clone(), true));
+            for k in kids {
+                if k.unbox().is_none() && dirty.contains(&k.addr()) && !memo.contains_key(&k.addr())
+                {
+                    stack.push((k, false));
+                }
+            }
+            continue;
+        }
+        let mut fields: Vec<Obj> = kids
+            .iter()
+            .map(|k| match k.unbox() {
+                None if dirty.contains(&k.addr()) => {
+                    memo.get(&k.addr()).cloned().unwrap_or_else(|| k.clone())
+                }
+                _ => k.clone(),
+            })
+            .collect();
+        for (i, target) in patches.get(&o.addr()).into_iter().flatten() {
+            *fields
+                .get_mut(*i)
+                .ok_or("a malformed initializers' state")? = target.clone();
+        }
+        let copy =
+            lean_obj::graph::with_fields(&o, fields).ok_or("a malformed initializers' state")?;
+        memo.insert(o.addr(), copy);
+    }
+    memo.get(&root.addr())
+        .cloned()
+        .ok_or_else(|| "a malformed initializers' state".into())
+}
+
+/// What a hit's cell value must look like for an image's references into it: an array's length,
+/// a constructor's tag and field count, a closure's field count (0 for anything else).
+fn shape(o: &Obj) -> u64 {
+    use lean_obj::graph::Node;
+    match lean_obj::graph::node(o) {
+        Node::Array(xs) => (1 << 48) | xs.len() as u64,
+        Node::Ctor { tag, fields, .. } => (2 << 48) | (u64::from(tag) << 16) | fields.len() as u64,
+        Node::Closure { fixed, .. } => (3 << 48) | fixed.len() as u64,
+        _ => 0,
+    }
 }
 
 /// A hasher for object addresses (8-aligned, distinct): one multiplication.
@@ -347,6 +630,12 @@ pub(crate) fn without_refused(state: &Obj) -> Result<(Obj, usize), String> {
         }
     }
     let n = rerun.len();
+    let field = |i: usize| {
+        c.fields()
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| LArray::<Obj>::from_vec(Vec::new()).into_obj())
+    };
     let reduced = Obj::new_ctor(
         0,
         [
@@ -354,6 +643,9 @@ pub(crate) fn without_refused(state: &Obj) -> Result<(Obj, usize), String> {
             c.field(1).clone(),
             LArray::from_vec(kept).into_obj(),
             LArray::from_vec(rerun).into_obj(),
+            field(4),
+            field(5),
+            field(6),
         ],
         0,
     )
@@ -401,15 +693,24 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
         .map(Shared::into_inner)
         .ok_or("the image holds no initializers' state")?;
     let c = state.ctor().ok_or("a malformed initializers' state")?;
-    let entries = |i: usize| -> Result<Vec<(Obj, Obj)>, String> {
+    // each entry: its pair (which a hit may have to rebuild), label and value as the image holds them
+    let entries = |i: usize| -> Result<Vec<(Obj, Obj, Obj)>, String> {
         LArray::<Obj>::cast_ref(c.field(i))
             .iter()
-            .map(|p| {
-                let p = p.ctor().ok_or("a malformed initializers' state")?;
-                Ok((p.field(0).clone(), p.field(1).clone()))
+            .map(|o| {
+                let p = o.ctor().ok_or("a malformed initializers' state")?;
+                Ok((o.clone(), p.field(0).clone(), p.field(1).clone()))
             })
             .collect()
     };
+    let list = |i: usize| -> Vec<Obj> {
+        c.fields()
+            .get(i)
+            .map(|f| LArray::<Obj>::cast_ref(f).as_slice().to_vec())
+            .unwrap_or_default()
+    };
+    let malformed = || "a malformed initializers' state".to_string();
+    let nat_of = |o: &Obj| o.unbox().ok_or_else(malformed);
     let name = |o: &Obj| obj_name(o).ok_or_else(|| "a malformed [init] name".to_string());
     // check: every global holds a cell, every named cell exists, no named value is stored yet
     let stored: HashMap<String, Obj> = init_values()
@@ -417,7 +718,7 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
         .map(|(n, o)| (key(&n), o))
         .collect();
     let mut named = Vec::new();
-    for (n, v) in entries(2)? {
+    for (p, n, v) in entries(2)? {
         let n = name(&n)?;
         if stored.contains_key(&key(&n)) {
             return Err(format!(
@@ -425,10 +726,10 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
                 n.display_cpp()
             ));
         }
-        named.push((n, v));
+        named.push((n, p, v));
     }
     let mut cells = Vec::new();
-    for (sym, v) in entries(0)? {
+    for (p, sym, v) in entries(0)? {
         let sym = LString::cast_ref(&sym).as_str().to_string();
         let addr = slot(&sym).ok_or_else(|| format!("no global {sym} in this binary"))?;
         // SAFETY: `sym` named an object global holding a reference cell in the process that saved
@@ -437,18 +738,65 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
         let cell = unsafe { lean_obj::dynsym::slot_obj(addr) }
             .and_then(LeanRef::<Obj>::new)
             .ok_or_else(|| format!("{sym} holds no reference cell"))?;
-        cells.push((cell, v));
+        cells.push((cell, p, v));
     }
     let named_cells = entries(1)?;
-    for (n, v) in &named_cells {
+    for (p, n, v) in &named_cells {
         let n = name(n)?;
         let cell = stored
             .get(&key(&n))
             .cloned()
             .and_then(LeanRef::<Obj>::new)
             .ok_or_else(|| format!("{}: no [init] reference cell", n.display_cpp()))?;
-        cells.push((cell, v.clone()));
+        cells.push((cell, p.clone(), v.clone()));
     }
+    // the references to older objects, resolved against this process's own cell values (read
+    // before any is written): each referred cell must have the shape the image saw
+    let current: Vec<Obj> = cells.iter().map(|(cell, _, _)| cell.get()).collect();
+    for s in list(6) {
+        let s = s.ctor().ok_or_else(malformed)?;
+        let (i, code) = (nat_of(s.field(0))?, nat_of(s.field(1))?);
+        let now = current.get(i).ok_or_else(malformed)?;
+        if shape(now) != code as u64 {
+            return Err(format!(
+                "cell {i} does not hold what the image's process held"
+            ));
+        }
+    }
+    let mut patches: HashMap<usize, Vec<(usize, Obj)>> = HashMap::new();
+    for p in list(4) {
+        let p = p.ctor().ok_or_else(malformed)?;
+        let (field, i) = (nat_of(p.field(1))?, nat_of(p.field(2))?);
+        let path: Vec<usize> = LArray::<Obj>::cast_ref(p.field(3))
+            .iter()
+            .map(nat_of)
+            .collect::<Result<_, _>>()?;
+        let target = follow(current.get(i).ok_or_else(malformed)?, &path)?;
+        patches
+            .entry(p.field(0).addr())
+            .or_default()
+            .push((field, target));
+    }
+    let dirty: HashSet<usize> = list(5).iter().map(|o| o.addr()).collect();
+    let mut memo = HashMap::new();
+    let mut value_of = |p: &Obj, v: &Obj| -> Result<Obj, String> {
+        if dirty.contains(&p.addr()) {
+            let p = rebuild(p, &patches, &dirty, &mut memo)?;
+            Ok(p.ctor().ok_or_else(malformed)?.field(1).clone())
+        } else if v.unbox().is_none() && dirty.contains(&v.addr()) {
+            rebuild(v, &patches, &dirty, &mut memo)
+        } else {
+            Ok(v.clone())
+        }
+    };
+    let named: Vec<(Name, Obj)> = named
+        .into_iter()
+        .map(|(n, p, v)| Ok((n, value_of(&p, &v)?)))
+        .collect::<Result<_, String>>()?;
+    let cells: Vec<(LeanRef<Obj>, Obj)> = cells
+        .into_iter()
+        .map(|(cell, p, v)| Ok((cell, value_of(&p, &v)?)))
+        .collect::<Result<_, String>>()?;
     // the declarations whose values were left out (an external object), run again by the caller
     let rerun: Vec<Obj> = match c.fields().get(3) {
         Some(r) => LArray::<Obj>::cast_ref(r).as_slice().to_vec(),
@@ -617,5 +965,85 @@ mod tests {
         *CELL_WRITERS.lock().unwrap() = Some(HashSet::from(["Test.mutexValue".to_string()]));
         let why = without_refused(&state).unwrap_err();
         assert!(why.contains("wrote reference cells"), "{why}");
+
+        // a registry the builtin initialization filled with Rust closures (envExtensionsRef), which an
+        // initializer appends to: the state refers to the older elements instead of holding them, and a
+        // hit resolves the references against its own registry
+        let rust = |i: usize| {
+            let f = lean_obj::closure::Closure::from_fn(1, |a| a[0].clone()).into_obj();
+            Obj::new_ctor(0, [Obj::boxed(i), f], 0).finish()
+        };
+        let registry = |n: usize| LArray::from_vec((0..n).map(rust).collect::<Vec<_>>()).into_obj();
+        cell.set(registry(2));
+        assert!(begin());
+        let ext = Obj::new_ctor(0, [Obj::boxed(2), Obj::boxed(9)], 0).finish();
+        cell.modify(|v| {
+            let mut xs = LArray::<Obj>::from_obj(v).as_slice().to_vec();
+            xs.push(ext.clone());
+            LArray::from_vec(xs).into_obj()
+        });
+        end_with(&slots).unwrap();
+        let state = take_pending().unwrap();
+        assert!(
+            refused_entries(&state, 1 << 20).is_empty(),
+            "no Rust closure kept"
+        );
+        // a hit: its own builtin registry, other objects of the same shape
+        let own = registry(2);
+        cell.set(own.clone());
+        set_loaded(Some(state.clone()));
+        assert_eq!(restore_with(&lookup).unwrap().globals, 1);
+        let now = LArray::<Obj>::from_obj(cell.get());
+        let own = LArray::<Obj>::from_obj(own);
+        assert_eq!(now.len(), 3);
+        assert!(
+            now.as_slice()[0].ptr_eq(&own.as_slice()[0])
+                && now.as_slice()[1].ptr_eq(&own.as_slice()[1])
+        );
+        assert_eq!(now.as_slice()[2].ctor().unwrap().field(1).unbox(), Some(9));
+        // a hit whose registry differs (another length): refused, nothing written
+        cell.set(registry(3));
+        set_loaded(Some(state));
+        let why = restore_with(&lookup).unwrap_err();
+        assert!(why.contains("does not hold"), "{why}");
+        assert_eq!(LArray::<Obj>::from_obj(cell.get()).len(), 3);
+
+        // a map update (Std.HashMap's buckets): a new bucket list whose tail is an older one, beside
+        // older buckets: the new nodes are copied, the older ones referred to
+        let map = |b0: Obj, b1: Obj| {
+            Obj::new_ctor(
+                0,
+                [Obj::boxed(2), LArray::from_vec(vec![b0, b1]).into_obj()],
+                0,
+            )
+            .finish()
+        };
+        let bucket = |k: usize, tail: Obj| Obj::new_ctor(1, [rust(k), tail], 0).finish();
+        cell.set(map(bucket(0, Obj::boxed(0)), bucket(1, Obj::boxed(0))));
+        assert!(begin());
+        cell.modify(|m| {
+            let c = m.ctor().unwrap();
+            let bs = LArray::<Obj>::cast_ref(c.field(1)).as_slice().to_vec();
+            let fresh = Obj::new_ctor(1, [Obj::boxed(7), bs[1].clone()], 0).finish();
+            map(bs[0].clone(), fresh)
+        });
+        end_with(&slots).unwrap();
+        let state = take_pending().unwrap();
+        assert!(
+            refused_entries(&state, 1 << 20).is_empty(),
+            "no Rust closure kept"
+        );
+        let (o0, o1) = (bucket(0, Obj::boxed(0)), bucket(1, Obj::boxed(0)));
+        cell.set(map(o0.clone(), o1.clone()));
+        set_loaded(Some(state));
+        restore_with(&lookup).unwrap();
+        let m = cell.get();
+        let bs = LArray::<Obj>::cast_ref(m.ctor().unwrap().field(1))
+            .as_slice()
+            .to_vec();
+        assert!(bs[0].ptr_eq(&o0));
+        let fresh = bs[1].ctor().unwrap();
+        assert_eq!(fresh.field(0).unbox(), Some(7));
+        assert!(fresh.field(1).ptr_eq(&o1));
     }
 }

@@ -48,6 +48,51 @@ pub enum Node<'a> {
     Opaque(u8),
 }
 
+/// spec 011 FR19: a shallow copy of `o` whose object fields are `fields` (as many as it has): a
+/// constructor (the same tag, its scalar bytes copied), an array, or a closure (the same function
+/// and arity). `None` for any other kind, or a different number of fields.
+pub fn with_fields(o: &Obj, fields: Vec<Obj>) -> Option<Obj> {
+    match node(o) {
+        Node::Ctor {
+            tag,
+            fields: old,
+            scalars,
+        } if old.len() == fields.len() => {
+            // SAFETY: a fresh constructor of `o`'s shape: each field slot takes over one owned
+            // reference, and the scalar area (as large as `o`'s) gets `o`'s bytes.
+            unsafe {
+                let p = slean_rt::lean::lean_alloc_ctor(
+                    tag as u32,
+                    fields.len() as u32,
+                    scalars.len() as u32,
+                );
+                let fs = lean_ctor_obj_cptr(p);
+                for (i, f) in fields.into_iter().enumerate() {
+                    *fs.add(i) = f.into_raw();
+                }
+                std::ptr::copy_nonoverlapping(
+                    scalars.as_ptr(),
+                    lean_ctor_scalar_cptr(p),
+                    scalars.len(),
+                );
+                Some(Obj::from_raw(p))
+            }
+        }
+        Node::Array(old) if old.len() == fields.len() => Some(crate::Value::into_obj(
+            crate::LArray::<Obj>::from_vec(fields),
+        )),
+        Node::Closure { fun, arity, fixed } if fixed.len() == fields.len() => {
+            // SAFETY: the function and arity of a live closure, with as many fixed arguments: the
+            // shape compiled code (or `pap`) built it with.
+            let c = unsafe {
+                crate::closure::Closure::pap(fun as *const core::ffi::c_void, arity as u32, fields)
+            };
+            Some(crate::Value::into_obj(c))
+        }
+        _ => None,
+    }
+}
+
 /// Reads `o`'s layout by its tag (lean.h, v4.36.0, whose names the tag constants keep). A thunk
 /// not computed yet reads as `Thunk(None)` (nothing is forced).
 pub fn node(o: &Obj) -> Node<'_> {
