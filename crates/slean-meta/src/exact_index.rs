@@ -138,8 +138,33 @@ fn cache_dir() -> Option<PathBuf> {
 /// `slean gc` (spec 007 FR9): the index directory kept under its budget now.
 pub fn gc() {
     if let Some(p) = policy() {
-        evict(&p.dir, max_bytes(p.max_bytes), Path::new(""));
+        evict_all(&p.dir, max_bytes(p.max_bytes));
     }
+}
+
+/// spec 027 FR7, spec 007 FR9: the directory under one budget, its indexes and their slices
+/// together: the indexes within `max_bytes` (the least recently used first), then the slices
+/// within what the indexes leave. `slean gc` left the slices alone (13.7 GiB of them against a
+/// 5 GiB budget on a shared agent box), and each save kept them under the whole budget on their
+/// own (perf-snapshot, at the elaborator core's crate: a small fix).
+pub fn evict_all(dir: &Path, max_bytes: u64) {
+    evict(dir, max_bytes, Path::new(""));
+    evict_slices(
+        &dir.join("slices"),
+        max_bytes.saturating_sub(index_bytes(dir)),
+    );
+}
+
+/// The bytes of the indexes (`*.exact`) directly in `dir`.
+fn index_bytes(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "exact"))
+        .filter_map(|e| e.metadata().ok())
+        .map(|m| m.len())
+        .sum()
 }
 
 /// The directory's budget: `SLEAN_TUNE=exact-index-max-bytes`, else the policy's.
@@ -978,7 +1003,9 @@ impl Slices {
                     for (data, p) in items.iter().zip(paths.iter()) {
                         save_slice(data, deps, Path::new(p.as_str()));
                     }
-                    evict_slices(dir, max);
+                    // the slices in what the indexes leave of the directory's budget
+                    let indexes = dir.parent().map_or(0, index_bytes);
+                    evict_slices(dir, max.saturating_sub(indexes));
                 }));
                 finished.store(true, std::sync::atomic::Ordering::SeqCst);
                 Obj::boxed(0)
@@ -1121,6 +1148,30 @@ mod tests {
         evict(&d, 70, &c);
         assert!(!a.exists() && b.exists() && c.exists());
         assert!(!old_lock.exists() && new_tmp.exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 027 FR7, spec 007 FR9: the indexes and their slices share the directory's budget: the
+    /// indexes within it first, the slices in what they leave (the least recently used go).
+    #[test]
+    fn indexes_and_slices_share_the_directory_budget() {
+        let d = scratch("evict-all");
+        let a = file(&d, "s-a.exact", 100, 300);
+        let b = file(&d, "s-b.exact", 50, 200);
+        std::fs::create_dir_all(d.join("slices")).unwrap();
+        let s1 = file(&d.join("slices"), "1.slice", 40, 500);
+        let s2 = file(&d.join("slices"), "2.slice", 40, 400);
+        let s3 = file(&d.join("slices"), "3.slice", 40, 100);
+        // 200 bytes: both indexes (150) stay, the slices keep 50 (the newest one)
+        evict_all(&d, 200);
+        assert!(a.exists() && b.exists());
+        assert!(!s1.exists() && !s2.exists() && s3.exists());
+        // 120 bytes: the older index goes, then the slices keep 70
+        evict_all(&d, 120);
+        assert!(!a.exists() && b.exists() && s3.exists());
+        // 50 bytes: the remaining index fills it, no slice is left
+        evict_all(&d, 50);
+        assert!(b.exists() && !s3.exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
 
